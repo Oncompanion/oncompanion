@@ -84,8 +84,8 @@ import com.github.se.oncompanion.ui.common.PickerTestTags
 import com.github.se.oncompanion.ui.common.SaveButton
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.common.StoneCard
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isCompactHeight
-import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.elevation1
 import com.github.se.oncompanion.ui.theme.lakeColors
@@ -93,9 +93,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 // The start date in a medication's row, short like the rest of the row: "29 Sep"
-private val shortDateFormatter
-  @Composable get() = rememberAppDateFormatter("d MMM")
-
 /**
  * The prescription form: the user types a prescription and its medications, then saves it. Given a
  * view model that corrects a saved prescription, it shows that prescription once read, or why it
@@ -674,23 +671,23 @@ private fun ClosedMedication(
 }
 
 /**
- * "1 tablet · Twice a day · from 29 Sep · 5 days · Reminders 09:00, 18:00", without the fields left
- * empty.
+ * "1 tablet · Twice a day · from Sep 29, 2026 · 5 days · Reminders 9:00 AM, 6:00 PM", without the
+ * fields left empty.
  */
 @Composable
 private fun MedicationDraft.summary(): String {
+  val formats = displayDateTimeFormats()
   val duration = durationDays?.let {
     pluralStringResource(R.plurals.prescription_form_duration_days, it, it)
   }
-  val start =
-      stringResource(R.string.prescription_form_from_date, startDate.format(shortDateFormatter))
+  val start = stringResource(R.string.prescription_form_from_date, formats.date(startDate))
   val reminders =
       reminderTimes
           .takeIf { it.isNotEmpty() }
           ?.let { times ->
             stringResource(
                 R.string.medication_reminders_summary,
-                times.joinToString(", ") { it.format(reminderTimeFormatter) },
+                times.joinToString(", ") { formats.time(it) },
             )
           }
   return listOfNotNull(dosage.trim(), frequency.trim(), start, duration, reminders)
@@ -714,7 +711,7 @@ private fun DateField(
   var pickerOpen by rememberSaveable { mutableStateOf(false) }
 
   ClickableReadOnlyField(
-      value = date.format(prescriptionDateFormatter),
+      value = displayDateTimeFormats().date(date),
       label = label,
       onClick = { pickerOpen = true },
       onClickLabel = stringResource(R.string.prescription_form_pick_date),

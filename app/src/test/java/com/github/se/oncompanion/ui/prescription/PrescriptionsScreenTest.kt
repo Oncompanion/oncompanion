@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.prescription
@@ -477,11 +478,11 @@ class PrescriptionsScreenTest {
     composeTestRule.onNodeWithTag(chemoTag).assertIsDisplayed()
     // Every medication of the prescription is named, in the order it was saved
     assertTextInside("Ondansetron, Dexamethasone", chemoTag)
-    assertTextInside("Dr. Martin · 29 Sep 2026", chemoTag)
+    assertTextInside("Dr. Martin · Sep 29, 2026", chemoTag)
 
     val nauseaTag = C.Tag.prescriptionsItem("nausea")
     assertTextInside("Metoclopramide 10 mg", nauseaTag)
-    assertTextInside("Dr. Dubois · 20 Aug 2026", nauseaTag)
+    assertTextInside("Dr. Dubois · Aug 20, 2026", nauseaTag)
 
     composeTestRule.onAllNodesWithTag(chemoTag).assertCountEquals(1)
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_empty).assertDoesNotExist()
@@ -495,7 +496,7 @@ class PrescriptionsScreenTest {
 
     val feverTag = C.Tag.prescriptionsItem("fever")
     assertTextInside("Paracetamol 1 g", feverTag)
-    assertTextInside("1 Sep 2026", feverTag)
+    assertTextInside("Sep 1, 2026", feverTag)
     composeTestRule
         .onNode(
             hasText("·", substring = true) and hasAnyAncestor(hasTestTag(feverTag)),
@@ -508,7 +509,7 @@ class PrescriptionsScreenTest {
   fun blankPrescriber_isTreatedAsMissing() {
     setContent(loaded.copy(prescriptions = listOf(fever.copy(prescribedBy = "  "))))
 
-    assertTextInside("1 Sep 2026", C.Tag.prescriptionsItem("fever"))
+    assertTextInside("Sep 1, 2026", C.Tag.prescriptionsItem("fever"))
   }
 
   @Test

@@ -783,3 +783,6 @@ Textual month names and AM/PM labels use the app locale.
 
 Symptom dates and times, including the Overview check-in, use the shared formatter. The journal
 keeps Today and Yesterday as relative headings.
+
+Prescription dates and medication reminder labels use the same preferences. The form keeps the
+selected dates and times when saving.
