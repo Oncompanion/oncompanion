@@ -786,3 +786,6 @@ keeps Today and Yesterday as relative headings.
 
 Prescription dates and medication reminder labels use the same preferences. The form keeps the
 selected dates and times when saving.
+
+Appointment fields and the time picker use the selected formats. Appointment details convert the
+saved start to the phone time zone before formatting it.

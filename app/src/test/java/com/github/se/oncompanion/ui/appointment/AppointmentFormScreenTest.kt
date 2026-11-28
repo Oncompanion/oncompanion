@@ -11,9 +11,13 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.settings.DateFormatPreference
+import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.*
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.common.SavePhase
 import java.time.*
 import java.util.Locale
@@ -192,6 +196,57 @@ class AppointmentFormScreenTest {
     compose.runOnIdle { vm.save() }
     compose.waitForIdle()
     assertEquals(1, saves)
+  }
+
+  @Test
+  @Config(qualifiers = "en-rUS")
+  fun savedFormatsChangeTheFieldsAndPickerButKeepTheSubmittedInstant() {
+    val auth = FakeAuthRepository()
+    runTest { auth.signInWithGoogle("patient") }
+    val repo = FakeAppointmentRepository()
+    val cases =
+        listOf(
+            TimeFormatPreference.TWELVE_HOUR to "2:30 PM",
+            TimeFormatPreference.TWENTY_FOUR_HOUR to "14:30",
+        )
+    val forms = cases.map {
+      AppointmentFormViewModel(day, zone, repo, auth).apply {
+        onTitleChange("Consultation")
+        onTimeChange(LocalTime.of(14, 30))
+      }
+    }
+    var formIndex by mutableIntStateOf(0)
+    compose.setContent {
+      val formats =
+          DateTimeFormats(
+              Locale.US,
+              "MMM d, y",
+              true,
+              DateFormatPreference.YEAR_MONTH_DAY,
+              cases[formIndex].first,
+          )
+      key(formIndex) {
+        CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+          AppointmentFormScreen(forms[formIndex], {}, {})
+        }
+      }
+    }
+
+    for ((index, entry) in cases.withIndex()) {
+      compose.runOnIdle { formIndex = index }
+      compose.onNodeWithTag(C.Tag.appointment_date).assertTextContains("2026-10-15")
+      compose.onNodeWithTag(C.Tag.appointment_time).assertTextContains(entry.second).performClick()
+      val period = compose.onNodeWithContentDescription("Select AM or PM", useUnmergedTree = true)
+      if (entry.first == TimeFormatPreference.TWELVE_HOUR) period.assertExists()
+      else period.assertDoesNotExist()
+      compose.onNodeWithTag(C.Tag.appointment_confirm).performClick()
+      compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().performClick()
+      compose.waitForIdle()
+    }
+    assertEquals(
+        List(2) { Instant.parse("2026-10-15T12:30:00Z") },
+        repo.appointments("uid-patient").map { it.scheduledAt },
+    )
   }
 
   /** Picker cancellation does not save and both dialogs expose confirmation. */

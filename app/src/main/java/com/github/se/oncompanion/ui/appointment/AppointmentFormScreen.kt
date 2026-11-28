@@ -4,15 +4,12 @@
 
 package com.github.se.oncompanion.ui.appointment
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -34,8 +31,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /**
  * Collects the appointment draft and forwards confirmed input to its ViewModel.
@@ -112,6 +107,7 @@ fun AppointmentFormContent(
 ) {
   var dateOpen by remember { mutableStateOf(false) }
   var timeOpen by remember { mutableStateOf(false) }
+  val formats = displayDateTimeFormats()
   LaunchedEffect(state.editable) {
     if (!state.editable) {
       dateOpen = false
@@ -231,10 +227,7 @@ fun AppointmentFormContent(
           modifier = Modifier.fillMaxWidth().testTag(C.Tag.appointment_title),
       )
       ClickableReadOnlyField(
-          state.date.format(
-              DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-                  .withLocale(LocalConfiguration.current.locales[0])
-          ),
+          formats.date(state.date),
           stringResource(R.string.appointment_date),
           { if (state.editable) dateOpen = true },
           stringResource(R.string.appointment_pick_date),
@@ -243,10 +236,8 @@ fun AppointmentFormContent(
           },
           modifier = Modifier.testTag(C.Tag.appointment_date),
       )
-      val use24Hours = DateFormat.is24HourFormat(LocalContext.current)
       ClickableReadOnlyField(
-          state.time?.format(DateTimeFormatter.ofPattern(if (use24Hours) "HH:mm" else "h:mm a"))
-              ?: "",
+          state.time?.let { formats.time(it) }.orEmpty(),
           stringResource(R.string.appointment_time),
           { if (state.editable) timeOpen = true },
           stringResource(R.string.appointment_pick_time),
@@ -366,7 +357,7 @@ fun AppointmentFormContent(
         rememberTimePickerState(
             state.time?.hour ?: 12,
             state.time?.minute ?: 0,
-            is24Hour = DateFormat.is24HourFormat(LocalContext.current),
+            is24Hour = formats.is24Hour,
         )
     AlertDialog(
         onDismissRequest = { timeOpen = false },
