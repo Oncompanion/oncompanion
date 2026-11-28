@@ -22,8 +22,8 @@ internal typealias Phrase = List<String>
  * @property determiners small words a list of symptoms may have before each one ("the", "de")
  * @property clauseBreaks words that end what a negation applies to ("but", "mais")
  * @property groupJoins words that join symptoms said together ("the nausea and pain")
- * @property stateVerbs verbs that say the symptom after them is a state ("I'm tired"), which is
- *   never part of a group of symptoms said together
+ * @property stateVerbs verbs that say the symptom after them is a state ("I'm tired"), which a
+ *   plural ending ("are gone") doesn't say is over
  * @param endings phrases that say the symptom said just before them is over ("the nausea is gone")
  * @param pluralEndings phrases that say the symptoms said together just before them are over ("the
  *   nausea and pain are gone")
