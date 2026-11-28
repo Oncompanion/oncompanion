@@ -102,7 +102,39 @@ data class WhoseCareUiState(
   /** Whether someone logged something since the caregiver last had their day open. */
   val hasNew: Boolean
     get() = newsKey != null
+
+  /**
+   * Who sails behind [shownUid] on the caregiver's lake: the one with something new first, then by
+   * first name, so the boat behind is the one most worth a tap. Nobody while the list is loading or
+   * can't be read: only the person shown sails then.
+   */
+  fun lakeBoats(shownUid: String): LakeBoats {
+    if (isLoading || hasError) return LakeBoats()
+    val others =
+        patients
+            .filter { it.uid != shownUid }
+            .sortedByDescending { news[it.uid]?.isNew == true } // stable: by name otherwise
+    return LakeBoats(
+        back = others.getOrNull(0),
+        far = others.getOrNull(1),
+        more = (others.size - 1).coerceAtLeast(0),
+    )
+  }
 }
+
+/**
+ * Who sails behind the person shown on the caregiver's lake (design: M3, "Overview · Caregiver ·
+ * Whose care? · Anne's day · Three people").
+ *
+ * @property back the next person, on their own boat: tapping it shows their day
+ * @property far the one after, on the small far boat that opens "Whose care?", standing for [more]
+ *   people: them and everyone without a boat
+ */
+data class LakeBoats(
+    val back: FollowedPatient? = null,
+    val far: FollowedPatient? = null,
+    val more: Int = 0,
+)
 
 /**
  * Lists the patients a caregiver follows, with what each one shares with them, so they can choose

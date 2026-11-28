@@ -17,11 +17,13 @@ import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.overview.toLatestEntry
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -551,5 +553,43 @@ class WhoseCareViewModelTest {
     vm.show("p-anne")
     advanceUntilIdle()
     assertNull(opened("p-anne"))
+  }
+
+  @Test
+  fun lakeBoats_theNextPersonBehind_thenTheFarBoatForTheRest_newsFirst() {
+    fun person(name: String) = FollowedPatient("p-$name", name, setOf(CarePermission.PLANNING))
+    val (alex, anne, jean, lea, marc) = listOf("Alex", "Anne", "Jean", "Léa", "Marc").map(::person)
+    val loaded = WhoseCareUiState(isLoading = false, isConfirmed = true)
+    fun with(vararg people: FollowedPatient) = loaded.copy(patients = people.toList())
+    val cases =
+        listOf(
+            // Only the person shown, also while loading or after an error
+            WhoseCareUiState(patients = listOf(alex, anne)) to LakeBoats(),
+            with(alex, anne).copy(hasError = true) to LakeBoats(),
+            with(anne) to LakeBoats(),
+            with(alex, anne) to LakeBoats(back = alex),
+            // By name behind the person shown, Anne skipped wherever she is in the list
+            with(anne, alex, jean) to LakeBoats(back = alex, far = jean, more = 1),
+            with(alex, anne, jean, lea, marc) to LakeBoats(back = alex, far = jean, more = 3),
+        )
+    for ((state, expected) in cases) assertEquals(
+        state.toString(),
+        expected,
+        state.lakeBoats(anne.uid),
+    )
+
+    // Léa logged something new: she sails behind first
+    val entry = SymptomEntry(types = listOf(SymptomType.NAUSEA), occurredAt = Instant.EPOCH)
+    val news = mapOf(lea.uid to PatientNews(entry.toLatestEntry(ZoneOffset.UTC), isNew = true))
+    assertEquals(
+        LakeBoats(back = lea, far = alex, more = 3),
+        with(alex, anne, jean, lea, marc).copy(news = news).lakeBoats(anne.uid),
+    )
+    // Seen, she's back in her place
+    val seen = news.mapValues { it.value.copy(isNew = false) }
+    assertEquals(
+        LakeBoats(back = alex, far = jean, more = 3),
+        with(alex, anne, jean, lea, marc).copy(news = seen).lakeBoats(anne.uid),
+    )
   }
 }

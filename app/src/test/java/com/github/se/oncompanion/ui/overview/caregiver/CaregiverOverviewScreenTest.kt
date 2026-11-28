@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
@@ -824,6 +825,42 @@ class CaregiverOverviewScreenTest {
       compose.onAllNodesWithTag(C.Tag.whose_care_sheet).fetchSemanticsNodes().isNotEmpty()
     }
     assertEquals(emptyList<String>(), whoseCareCalls)
+  }
+
+  @Test
+  fun lake_alexInFront_annesBoatBehind_showsHerDay() {
+    showAlexsOverview()
+    compose.waitUntil(5_000) {
+      compose
+          .onAllNodesWithTag(C.Tag.caregiverLakeSwitch("p-anne"))
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+
+    compose
+        .onNodeWithTag(C.Tag.caregiver_lake_shown, useUnmergedTree = true)
+        .assertContentDescriptionEquals("Alex, day shown")
+    compose.onNodeWithTag(C.Tag.caregiverLakeSwitch("p-anne")).performClick()
+
+    assertEquals(listOf("choose Anne"), whoseCareCalls)
+    // The lifted lake, with room for the boats (design: M3, "Paper lake header (lifted)")
+    compose.onNodeWithTag(C.Tag.overview_header).assertHeightIsAtLeast(315.dp)
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun lake_phoneHeldSideways_hasNoBoats_theButtonStillSwitches() {
+    showAlexsOverview()
+    compose.waitUntil(5_000) { !whoseCareViewModel.uiState.value.isLoading }
+    compose.waitForIdle()
+
+    compose
+        .onNodeWithTag(C.Tag.caregiverLakeBoat("patient"), useUnmergedTree = true)
+        .assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.caregiverLakeSwitch("p-anne")).assertDoesNotExist()
+    openWhoseCare()
+    // Nor does the sheet speak of boats
+    compose.onNodeWithTag(C.Tag.whose_care_lake_hint).assertDoesNotExist()
   }
 
   @Test

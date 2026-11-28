@@ -516,6 +516,21 @@ object C {
     const val overview_whose_care_dot = "overview_whose_care_dot"
     const val overview_whose_care_glow = "overview_whose_care_glow"
 
+    /** The sheet's "You can also tap a boat on the lake." */
+    const val whose_care_lake_hint = "whose_care_lake_hint"
+
+    /** [uid]'s boat on the caregiver's lake, wherever it sails. */
+    fun caregiverLakeBoat(uid: String) = "caregiver_lake_boat_$uid"
+
+    /** The label of the person shown now, under the notch's boat. */
+    const val caregiver_lake_shown = "caregiver_lake_shown"
+
+    /** What tapping [uid]'s boat behind does: show their day. */
+    fun caregiverLakeSwitch(uid: String) = "caregiver_lake_switch_$uid"
+
+    /** The small far boat that opens "Whose care?", for the people without a boat. */
+    const val caregiver_lake_more = "caregiver_lake_more"
+
     const val removed_from_circle_snackbar = "removed_from_circle_snackbar"
 
     // Caregiver mode: a section the patient doesn't share
