@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -242,6 +243,14 @@ fun AddSymptomContent(
                 onAction = onRetry,
                 actionTestTag = C.Tag.symptom_edit_retry,
                 modifier = Modifier.testTag(C.Tag.symptom_edit_error),
+            )
+          }
+      uiState.isEditUnavailable ->
+          MessageArea(Modifier.padding(innerPadding)) {
+            LakeMessageState(
+                title = stringResource(R.string.symptom_edit_unavailable_title),
+                message = stringResource(R.string.symptom_edit_unavailable_hint),
+                modifier = Modifier.testTag(C.Tag.symptom_edit_unavailable),
             )
           }
       uiState.isNotFound ->

@@ -2304,16 +2304,35 @@ class AddSymptomViewModelTest {
         assertEquals(logged.types, viewModel.state.types)
       }
 
-  /** Read-only access cannot load a caregiver edit form. */
+  /** A revoked edit grant clears the draft, and regrant loads the saved entry. */
   @Test
-  fun caregiverReadOnlyAccessCannotEdit() =
+  fun caregiverEditRevocationShowsAccessFeedbackAndRegrantReloads() =
       runTest(dispatcher) {
-        val patient = FollowedPatient(SYMPTOMS, canAdd = setOf(SYMPTOMS))
+        val patient =
+            FollowedPatient(
+                SYMPTOMS,
+                canAdd = setOf(SYMPTOMS),
+                canEditAndDelete = setOf(SYMPTOMS),
+            )
         val vm = caregiverEditing(patient = patient)
         advanceUntilIdle()
-        assertTrue(vm.state.isNotFound)
-        assertTrue(vm.state.types.isEmpty())
+        vm.onNotesChange("Unsaved notes")
+
+        patient.shares(SYMPTOMS, canAdd = setOf(SYMPTOMS))
+        advanceUntilIdle()
+        assertTrue(vm.state.isEditUnavailable)
+        assertFalse(vm.state.isNotFound)
+        assertTrue(vm.state.notes.isEmpty())
         assertFalse(vm.state.canSave)
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(listOf(logged), repository.symptoms("patient"))
+
+        patient.shares(SYMPTOMS, canAdd = setOf(SYMPTOMS), canEditAndDelete = setOf(SYMPTOMS))
+        advanceUntilIdle()
+        assertTrue(vm.state.isFormShown)
+        assertFalse(vm.state.isEditUnavailable)
+        assertEquals(logged.notes.orEmpty(), vm.state.notes)
       }
 
   /** Signing out while a caregiver draft is open clears the patient's details. */
@@ -2353,6 +2372,8 @@ class AddSymptomViewModelTest {
         patient.removesTheCaregiver()
         advanceUntilIdle()
         assertTrue(viewModel.state.types.isEmpty())
+        assertTrue(viewModel.state.isEditUnavailable)
+        assertFalse(viewModel.state.isNotFound)
         viewModel.save()
         advanceUntilIdle()
         assertEquals(listOf(logged), repository.symptoms("patient"))

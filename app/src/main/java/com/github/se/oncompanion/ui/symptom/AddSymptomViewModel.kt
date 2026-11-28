@@ -100,6 +100,7 @@ data class EditedSymptom(val entry: SymptomEntry, val date: LocalDate, val time:
  * @property edited the symptom being edited, once it is loaded
  * @property isLoading the symptom to edit is loading
  * @property hasLoadError the symptom to edit couldn't be loaded (or nobody is signed in)
+ * @property isEditUnavailable the caregiver cannot currently edit this symptom
  * @property isNotFound the symptom to edit doesn't exist (e.g. deleted on another device)
  * @property canDictate the phone has a speech recognizer, so the symptom can be dictated
  * @property voice where dictating is, shown instead of the form; `null` while the form shows
@@ -127,6 +128,7 @@ data class AddSymptomUiState(
     val isLoading: Boolean = false,
     val hasLoadError: Boolean = false,
     val isNotFound: Boolean = false,
+    val isEditUnavailable: Boolean = false,
     val canDictate: Boolean = false,
     val voice: VoiceUiState? = null,
     val isDrafted: Boolean = false,
@@ -317,7 +319,7 @@ class AddSymptomViewModel(
 
   private fun observeCaregiverEdit(id: String) {
     editObservation?.cancel()
-    clearCaregiverDraft(loading = true)
+    clearCaregiverDraft(EditFeedback.LOADING)
     editObservation = viewModelScope.launch {
       observeSection(CarePermission.SYMPTOMS, patientUid) { owner ->
             symptomRepository.observeSymptom(owner, id)
@@ -326,27 +328,34 @@ class AddSymptomViewModel(
             val actor = editingActor
             when {
               actor == null || authRepository.currentUser?.uid != actor ->
-                  clearCaregiverDraft(error = true)
+                  clearCaregiverDraft(EditFeedback.FAILED)
               section is CareSection.Shown && section.canEditEntries -> {
                 if (!editAccess.permits(actor)) {
                   val entry = section.data
-                  if (entry == null) clearCaregiverDraft()
+                  if (entry == null) clearCaregiverDraft(EditFeedback.NOT_FOUND)
                   else {
                     editAccess.grant(actor)
                     _uiState.update { it.filledWith(entry).withFutureCheck() }
                   }
                 }
               }
-              section is CareSection.Loading -> clearCaregiverDraft(loading = true)
-              section is CareSection.Failed -> clearCaregiverDraft(error = true)
-              else -> clearCaregiverDraft()
+              section is CareSection.Loading -> clearCaregiverDraft(EditFeedback.LOADING)
+              section is CareSection.Failed -> clearCaregiverDraft(EditFeedback.FAILED)
+              else -> clearCaregiverDraft(EditFeedback.UNAVAILABLE)
             }
           }
     }
   }
 
+  private enum class EditFeedback {
+    LOADING,
+    FAILED,
+    NOT_FOUND,
+    UNAVAILABLE,
+  }
+
   // Permission loss clears typed and dictated details and invalidates pending saves.
-  private fun clearCaregiverDraft(loading: Boolean = false, error: Boolean = false) {
+  private fun clearCaregiverDraft(feedback: EditFeedback) {
     editAccess.invalidate()
     cancelVoice()
     _uiState.value =
@@ -354,9 +363,10 @@ class AddSymptomViewModel(
             now = LocalDateTime.now(clock),
             isEditing = true,
             canDictate = canDictate,
-            isLoading = loading,
-            hasLoadError = error,
-            isNotFound = !loading && !error,
+            isLoading = feedback == EditFeedback.LOADING,
+            hasLoadError = feedback == EditFeedback.FAILED,
+            isNotFound = feedback == EditFeedback.NOT_FOUND,
+            isEditUnavailable = feedback == EditFeedback.UNAVAILABLE,
         )
   }
 
