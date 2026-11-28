@@ -53,6 +53,7 @@ import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.theme.Spacing
@@ -304,7 +305,7 @@ private fun EntryRow(
           journalEntry.addedByName?.let { AddedBy(it) }
         }
         Text(
-            text = journalEntry.time.format(symptomTimeFormatter),
+            text = displayDateTimeFormats().time(journalEntry.time),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

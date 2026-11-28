@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.symptom
@@ -51,6 +52,7 @@ import com.github.se.oncompanion.ui.common.LakeBanner
 import com.github.se.oncompanion.ui.common.LakeBannerTone
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
@@ -430,7 +432,7 @@ private fun PickedUp(draft: SymptomDraft, today: LocalDate) {
     }
     if (draft.date != null || draft.time != null) {
       val day = dayLabel(draft.date ?: today, today)
-      add(draft.time?.let { "$day · ${it.format(symptomTimeFormatter)}" } ?: day)
+      add(draft.time?.let { "$day · ${displayDateTimeFormats().time(it)}" } ?: day)
     }
   }
   if (labels.isEmpty()) return

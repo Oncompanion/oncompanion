@@ -119,7 +119,7 @@ class CheckInSheetTest {
         .onNodeWithText("How strong is your nausea? (optional)")
         .performScrollTo()
         .assertIsDisplayed()
-    node(C.Tag.overview_check_in_sheet_when).assertTextContains("Now, 09:30 · Change")
+    node(C.Tag.overview_check_in_sheet_when).assertTextContains("Now, 9:30 AM · Change")
     node(C.Tag.overview_check_in_sheet_save).performScrollTo().assertIsEnabled()
     node(C.Tag.overview_check_in_sheet_saving).assertDoesNotExist()
   }
@@ -189,12 +189,12 @@ class CheckInSheetTest {
     // (state) to (the row's text, flagged)
     listOf(
             nausea.copy(date = LocalDate.of(2026, 10, 2), time = LocalTime.of(21, 0)) to
-                ("Yesterday, 21:00 · Change" to false),
+                ("Yesterday, 9:00 PM · Change" to false),
             nausea.copy(
                 date = morning.toLocalDate(),
                 time = LocalTime.of(23, 0),
                 isInFuture = true,
-            ) to ("Today, 23:00 · Change" to true),
+            ) to ("Today, 11:00 PM · Change" to true),
         )
         .forEach { (state, expected) ->
           showSheet(state)
@@ -412,12 +412,12 @@ class CheckInSheetTest {
     val overview = overview(clock)
     tapCheckInTile(SymptomType.NAUSEA)
     val whenRow = node(C.Tag.overview_check_in_sheet_when).performScrollTo()
-    whenRow.assertTextContains(context.getString(R.string.overview_check_in_sheet_now, "09:30"))
+    whenRow.assertTextContains(context.getString(R.string.overview_check_in_sheet_now, "9:30 AM"))
 
     // Ten minutes later, at the next tick
     clock.now = morning.plusMinutes(10).toInstant(ZoneOffset.UTC)
     composeTestRule.mainClock.advanceTimeBy(60_000)
-    whenRow.assertTextContains(context.getString(R.string.overview_check_in_sheet_now, "09:40"))
+    whenRow.assertTextContains(context.getString(R.string.overview_check_in_sheet_now, "9:40 AM"))
 
     // A time still to come can't be saved, until the clock passes it
     composeTestRule.runOnIdle { overview.checkIn.onTimeChange(LocalTime.of(9, 45)) }

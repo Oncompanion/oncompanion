@@ -780,3 +780,6 @@ The preview uses one fixed example appointment and shares its formatting with th
 `AppAppearanceRoot` supplies the resolved formatter to Compose screens and shared pickers.
 Follow device uses the phone's date order and rereads the system clock mode on resume.
 Textual month names and AM/PM labels use the app locale.
+
+Symptom dates and times, including the Overview check-in, use the shared formatter. The journal
+keeps Today and Yesterday as relative headings.

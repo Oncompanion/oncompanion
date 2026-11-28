@@ -13,10 +13,8 @@ import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.symptom.Severity
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
-import com.github.se.oncompanion.ui.common.formatDateHeading
-import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** The label of a symptom type, as shown in the app. */
@@ -61,28 +59,13 @@ val Severity.label: Int
         Severity.SEVERE -> R.string.symptom_severity_severe
       }
 
-/** "Mon 28 Sep". Day and month names follow the app language. */
-private val dayFormatter
-  @Composable get() = rememberAppDateFormatter("EEE d MMM")
-
-/** "Mon 28 Sep 2025", for a day of another year. */
-private val dayWithYearFormatter
-  @Composable get() = rememberAppDateFormatter("EEE d MMM yyyy")
-
-/** "14:30", the time of day shown by the symptom screens. */
-internal val symptomTimeFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
-
-/**
- * "Today", "Yesterday" or the day of [date], seen on [today]; with its year if it isn't this year.
- */
+/** Keeps relative day labels for recent entries and formats the other dates. */
 @Composable
 fun dayLabel(date: LocalDate, today: LocalDate): String =
-    when {
-      date == today -> stringResource(R.string.symptom_journal_today)
-      date == today.minusDays(1) -> stringResource(R.string.symptom_journal_yesterday)
-      date.year == today.year -> dayFormatter.formatDateHeading(date)
-      else -> dayWithYearFormatter.formatDateHeading(date)
+    when (date) {
+      today -> stringResource(R.string.symptom_journal_today)
+      today.minusDays(1) -> stringResource(R.string.symptom_journal_yesterday)
+      else -> displayDateTimeFormats().date(date)
     }
 
 /**
