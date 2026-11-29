@@ -32,6 +32,7 @@
     <string name="planning_date_unavailable">Date hors de la plage prise en charge</string>
     <string name="planning_title">Planning</string>
     <string name="day_picker_title">Choisir une date</string>
+    <string name="day_picker_headline">%1$s, %2$s</string>
     <string name="time_picker_title">Choisir une heure</string>
 
     <!-- Events -->

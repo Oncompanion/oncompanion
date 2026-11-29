@@ -903,6 +903,7 @@
 
     <!-- Shared day picker, above the selected day -->
     <string name="day_picker_title">Select date</string>
+    <string name="day_picker_headline">%1$s, %2$s</string>
     <!-- Shared time picker, above the clock -->
     <string name="time_picker_title">Select time</string>
 

@@ -61,21 +61,23 @@ class DayPickerDialogTest {
   private lateinit var typography: Typography
   private var primaryText = Color.Unspecified
 
-  private fun setContent(date: LocalDate) {
+  private fun setContent(date: LocalDate, formats: DateTimeFormats? = null) {
     composeTestRule.setContent {
       OncompanionTheme {
         colors = MaterialTheme.colorScheme
         typography = MaterialTheme.typography
         primaryText = MaterialTheme.lakeColors.primaryText
-        DayPickerDialog(
-            date = date,
-            onConfirm = { events += "confirm=$it" },
-            onDismiss = { events += "dismiss" },
-            confirmLabel = "OK",
-            cancelLabel = "Cancel",
-            testTags = tags,
-            latestDate = LocalDate.of(2026, 10, 5),
-        )
+        CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+          DayPickerDialog(
+              date = date,
+              onConfirm = { events += "confirm=$it" },
+              onDismiss = { events += "dismiss" },
+              confirmLabel = "OK",
+              cancelLabel = "Cancel",
+              testTags = tags,
+              latestDate = LocalDate.of(2026, 10, 5),
+          )
+        }
       }
     }
   }
@@ -91,30 +93,27 @@ class DayPickerDialogTest {
   }
 
   @Test
+  @Config(qualifiers = "en-rGB")
+  fun followDeviceHeadlineKeepsTheWeekday() {
+    val formats = DateTimeFormats(Locale.UK, "d MMM y", false)
+    setContent(LocalDate.of(2026, 10, 3), formats)
+
+    composeTestRule.onNodeWithText("Sat, 3 Oct 2026").assertIsDisplayed()
+  }
+
+  @Test
+  @Config(qualifiers = "en-rGB")
   fun savedDateFormatChangesTheHeadlineAndKeepsTheConfirmedDay() {
     val formats =
         DateTimeFormats(
-            Locale.US,
-            "MMM d, y",
+            Locale.UK,
+            "d MMM y",
             false,
             dateChoice = DateFormatPreference.DAY_MONTH_YEAR,
         )
-    composeTestRule.setContent {
-      OncompanionTheme {
-        CompositionLocalProvider(LocalDateTimeFormats provides formats) {
-          DayPickerDialog(
-              date = LocalDate.of(2026, 10, 3),
-              onConfirm = { events += "confirm=$it" },
-              onDismiss = {},
-              confirmLabel = "OK",
-              cancelLabel = "Cancel",
-              testTags = tags,
-          )
-        }
-      }
-    }
+    setContent(LocalDate.of(2026, 10, 3), formats)
 
-    composeTestRule.onNodeWithText("03/10/2026").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Sat, 03/10/2026").assertIsDisplayed()
     composeTestRule.onNodeWithTag(tags.confirm).performClick()
     assertEquals(listOf("confirm=2026-10-03"), events)
   }

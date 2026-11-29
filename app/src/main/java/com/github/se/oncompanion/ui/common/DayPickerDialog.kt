@@ -29,9 +29,9 @@ data class PickerTestTags(val picker: String, val confirm: String, val cancel: S
 
 /**
  * A dialog to pick a calendar day, starting on [date] (design: Brand & Theme, "Log symptoms – Date
- * picker"): white, with the selected day in the app's date format and no switch to typing the date.
- * [onConfirm] gets the picked day. Dismissing or cancelling calls [onDismiss]. The caller closes
- * the dialog in both cases.
+ * picker"): white, with the weekday and the selected day in the app's date format, and no switch to
+ * typing the date. [onConfirm] gets the picked day. Dismissing or cancelling calls [onDismiss]. The
+ * caller closes the dialog in both cases.
  *
  * @param latestDate the last day that can be picked (e.g. today, for something that already
  *   happened), or `null` for no limit
@@ -95,8 +95,15 @@ fun DayPickerDialog(
           val selectedDay = (pickerState.selectedDateMillis ?: date.toPickerMillis()).toPickerDate()
           val formats = LocalDateTimeFormats.current
           Text(
-              formats?.date(selectedDay)
-                  ?: selectedDay.format(rememberDayFormatter(HEADLINE_SKELETON)),
+              if (formats == null) {
+                selectedDay.format(rememberDayFormatter(HEADLINE_SKELETON))
+              } else {
+                stringResource(
+                    R.string.day_picker_headline,
+                    rememberAppDateFormatter("EEE").format(selectedDay),
+                    formats.date(selectedDay),
+                )
+              },
               style = MaterialTheme.typography.headlineSmall,
               color = MaterialTheme.colorScheme.onSurface,
               modifier =
