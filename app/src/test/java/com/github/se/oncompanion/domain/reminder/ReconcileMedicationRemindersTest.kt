@@ -94,9 +94,9 @@ class ReconcileMedicationRemindersTest {
     runCurrent()
   }
 
-  private fun TestScope.watch(zone: ZoneId = ZoneOffset.UTC): Job {
+  private fun TestScope.watch(zone: ZoneId = ZoneOffset.UTC, repair: Boolean = false): Job {
     val reconcile = ReconcileMedicationReminders(medications, auth, scheduler, plans, clock, zone)
-    val job = backgroundScope.launch { reconcile.observe().collect { states += it } }
+    val job = backgroundScope.launch { reconcile.observe(repair).collect { states += it } }
     runCurrent()
     return job
   }
@@ -261,6 +261,22 @@ class ReconcileMedicationRemindersTest {
     watch()
     assertEquals(MedicationReminderSync.SYNCHRONIZED, states.last())
     assertEquals(3, scheduler.reminders.size)
+  }
+
+  @Test
+  fun alarmsAndroidRemoved_areScheduledAgain_onlyWhenAskedToRepair() = runTest {
+    save(medication())
+    stop(watch())
+    // Android dropped the alarms (exact alarm access revoked), but the saved list still has them
+    scheduler.reminders.clear()
+    stop(watch())
+    assertTrue(scheduler.reminders.isEmpty())
+    watch(repair = true)
+    assertEquals(3, scheduler.reminders.size)
+    // Only the first snapshot repairs: a later change schedules nothing twice
+    val count = scheduler.scheduled.size
+    save(medication())
+    assertEquals(count, scheduler.scheduled.size)
   }
 
   @Test
