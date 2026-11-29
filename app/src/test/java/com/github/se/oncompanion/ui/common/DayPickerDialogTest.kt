@@ -102,6 +102,15 @@ class DayPickerDialogTest {
   }
 
   @Test
+  @Config(qualifiers = "fr-rFR")
+  fun frenchHeadlineSeparatesWeekdayAndDateWithASpace() {
+    val formats = DateTimeFormats(Locale.FRANCE, "d MMM y", false)
+    setContent(LocalDate.of(2026, 10, 3), formats)
+
+    composeTestRule.onNodeWithText("sam. 3 oct. 2026").assertIsDisplayed()
+  }
+
+  @Test
   @Config(qualifiers = "en-rGB")
   fun savedDateFormatChangesTheHeadlineAndKeepsTheConfirmedDay() {
     val formats =
