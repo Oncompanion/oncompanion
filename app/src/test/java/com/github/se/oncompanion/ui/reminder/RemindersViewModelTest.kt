@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.reminder
 
@@ -7,10 +8,15 @@ import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.github.se.oncompanion.domain.auth.SignOut
+import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
+import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
 import com.github.se.oncompanion.model.appointment.*
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.medication.FakeMedicationRepository
+import com.github.se.oncompanion.model.medication.Medication
+import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.reminder.*
 import com.github.se.oncompanion.model.session.*
 import com.github.se.oncompanion.model.user.*
@@ -28,13 +34,15 @@ import org.robolectric.annotation.Config
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class AppointmentRemindersViewModelTest {
+class RemindersViewModelTest {
   private val dispatcher = StandardTestDispatcher()
   private val auth = FakeAuthRepository { AuthUser(it) }
   private val profiles = FakeUserProfileRepository()
   private val appointments = FakeAppointmentRepository()
   private val alarms = FakeReminderScheduler()
   private val receipts = FakeAppointmentReminderPlans()
+  private val medications = FakeMedicationRepository()
+  private val medicationPlans = FakeMedicationReminderPlans()
   private val store = ViewModelStore()
   private val now = Instant.parse("2030-01-01T12:00:00Z")
   private val key = ReminderKey("patient", "appointment", "visit")
@@ -73,7 +81,7 @@ class AppointmentRemindersViewModelTest {
   private fun model(
       saved: SavedStateHandle = SavedStateHandle(),
       account: AuthRepository = auth,
-  ): AppointmentRemindersViewModel {
+  ): RemindersViewModel {
     val text = AppointmentReminderText { appointment, _ ->
       ReminderText(appointment.title, "Fictional date")
     }
@@ -87,9 +95,17 @@ class AppointmentRemindersViewModelTest {
             receipts,
             clock,
         )
-    return AppointmentRemindersViewModel(saved, coordinator, account, profiles, signOut).also {
-      store.put("reminders", it)
-    }
+    val medicationReminders =
+        ReconcileMedicationReminders(
+            medications,
+            account,
+            alarms,
+            medicationPlans,
+            clock,
+            ZoneOffset.UTC,
+        )
+    return RemindersViewModel(saved, coordinator, account, profiles, signOut, medicationReminders)
+        .also { store.put("reminders", it) }
   }
 
   private suspend fun seed() {
@@ -124,6 +140,73 @@ class AppointmentRemindersViewModelTest {
           runCurrent()
         }
         assertEquals(count, alarms.scheduled.size)
+      }
+
+  /** A fictional medication taken at 18:00 today, the only reminder still to come. */
+  private fun seedMedication() {
+    val today = LocalDate.of(2030, 1, 1)
+    medications.seed(
+        "patient",
+        Prescription(
+            "rx",
+            prescribedOn = today,
+            medications =
+                listOf(
+                    Medication(
+                        "med",
+                        "rx",
+                        "Fictional tablet",
+                        startDate = today,
+                        durationDays = 1,
+                        reminderTimes = listOf(LocalTime.of(18, 0)),
+                    )
+                ),
+        ),
+    )
+  }
+
+  private val medicationKey = ReminderKey("patient", "medication", "med@2030-01-01T18:00")
+
+  @Test
+  fun medicationReminders_ring_andResumeRestoresTheAlarmsAndroidRemoved() =
+      runTest(dispatcher) {
+        seedMedication()
+        val vm = model()
+        runCurrent()
+        assertEquals(MedicationReminderSync.SYNCHRONIZED, vm.uiState.value.medicationSync)
+        assertEquals("Fictional tablet", alarms.reminders[medicationKey]?.title)
+        // Android removed the alarm while the exact alarm access was off
+        alarms.reminders.clear()
+        vm.refresh()
+        runCurrent()
+        assertEquals(now.plusSeconds(6 * 3600), alarms.reminders[medicationKey]?.at)
+      }
+
+  @Test
+  fun aMedicationReadFailure_neverStopsTheAppointmentReminders_andResumeRetriesIt() =
+      runTest(dispatcher) {
+        seed()
+        seedMedication()
+        val vm = model()
+        runCurrent()
+        medications.failRunningReads(IllegalStateException("fictional failure"))
+        runCurrent()
+        assertEquals(MedicationReminderSync.FAILED, vm.uiState.value.medicationSync)
+        // The appointments are still followed: a new one is scheduled
+        appointments.seed(
+            "patient",
+            Appointment(
+                "later",
+                "Fictional check-up",
+                now.plusSeconds(9000),
+                AppointmentType.OTHER,
+            ),
+        )
+        runCurrent()
+        assertNotNull(alarms.reminders[ReminderKey("patient", "appointment", "later")])
+        vm.refresh()
+        runCurrent()
+        assertEquals(MedicationReminderSync.SYNCHRONIZED, vm.uiState.value.medicationSync)
       }
 
   @Test
@@ -238,7 +321,7 @@ class AppointmentRemindersViewModelTest {
         runCurrent()
         assertEquals(
             com.github.se.oncompanion.domain.reminder.AppointmentReminderSync.FAILED,
-            vm.uiState.value.sync,
+            vm.uiState.value.appointmentSync,
         )
         assertNull(vm.uiState.value.appointmentId)
         profiles.getProfileError = null
@@ -248,7 +331,7 @@ class AppointmentRemindersViewModelTest {
         assertTrue(vm.consume())
         assertEquals(
             com.github.se.oncompanion.domain.reminder.AppointmentReminderSync.SYNCHRONIZED,
-            vm.uiState.value.sync,
+            vm.uiState.value.appointmentSync,
         )
       }
 
