@@ -108,6 +108,10 @@ class RemindersViewModelTest {
         .also { store.put("reminders", it) }
   }
 
+  private fun appointment(id: String) = ReminderTarget(ReminderTarget.Kind.APPOINTMENT, id)
+
+  private fun prescription(id: String) = ReminderTarget(ReminderTarget.Kind.PRESCRIPTION, id)
+
   private suspend fun seed() {
     appointments.seed(
         "patient",
@@ -165,7 +169,7 @@ class RemindersViewModelTest {
     )
   }
 
-  private val medicationKey = ReminderKey("patient", "medication", "med@2030-01-01T18:00")
+  private val medicationKey = ReminderKey("patient", "medication", "rx/med@2030-01-01T18:00")
 
   @Test
   fun medicationReminders_ring_andResumeRestoresTheAlarmsAndroidRemoved() =
@@ -214,25 +218,25 @@ class RemindersViewModelTest {
       runTest(dispatcher) {
         auth.signOut()
         val vm = model()
-        vm.open("patient", "visit")
+        vm.open("patient", appointment("visit"))
         runCurrent()
-        assertNull(vm.uiState.value.appointmentId)
+        assertNull(vm.uiState.value.target)
         auth.signInWithGoogle("patient")
         runCurrent()
-        assertEquals("visit", vm.uiState.value.appointmentId)
+        assertEquals(appointment("visit"), vm.uiState.value.target)
         assertTrue(vm.consume())
         assertFalse(vm.consume())
         for (uid in listOf("other", "caregiver")) {
           profiles.seed(UserProfile(uid, Role.CAREGIVER, "Sam"))
           auth.signInWithGoogle(uid)
-          vm.open("patient", "visit")
+          vm.open("patient", appointment("visit"))
           runCurrent()
-          assertNull(vm.uiState.value.appointmentId)
+          assertNull(vm.uiState.value.target)
           assertFalse(vm.consume())
         }
-        vm.open("caregiver", "visit")
+        vm.open("caregiver", appointment("visit"))
         runCurrent()
-        assertNull(vm.uiState.value.appointmentId)
+        assertNull(vm.uiState.value.target)
       }
 
   @Test
@@ -240,22 +244,22 @@ class RemindersViewModelTest {
       runTest(dispatcher) {
         val saved = SavedStateHandle()
         val vm = model(saved)
-        vm.open("patient", "visit")
+        vm.open("patient", appointment("visit"))
         runCurrent()
         auth.signInWithGoogle("other") // Don't dispatch the observation yet.
         assertFalse(vm.consume())
         auth.signInWithGoogle("patient")
-        vm.open("patient", "visit")
+        vm.open("patient", appointment("visit"))
         runCurrent()
         SessionAccess.block()
         assertFalse(vm.consume())
         SessionAccess.reopen()
-        vm.open("patient", "visit")
+        vm.open("patient", appointment("visit"))
         runCurrent()
         signOut.begin {}
         runCurrent()
-        assertNull(vm.uiState.value.appointmentId)
-        assertNull(saved.get<List<String>>("appointment_reminder_request"))
+        assertNull(vm.uiState.value.target)
+        assertNull(saved.get<List<String>>("reminder_request"))
       }
 
   @Test
@@ -270,17 +274,17 @@ class RemindersViewModelTest {
         val vm = model(account = account)
         for (next in listOf(null, AuthUser("other"))) {
           current = next
-          vm.open("patient", "visit")
+          vm.open("patient", appointment("visit"))
           vm.refresh()
           runCurrent()
-          assertNull(vm.uiState.value.appointmentId)
+          assertNull(vm.uiState.value.target)
           assertFalse(vm.consume())
           runCurrent()
         }
         current = AuthUser("patient")
-        vm.open("patient", "visit")
+        vm.open("patient", appointment("visit"))
         runCurrent()
-        assertEquals("visit", vm.uiState.value.appointmentId)
+        assertEquals(appointment("visit"), vm.uiState.value.target)
         current = null // No observable callback before navigation consumes the request.
         assertFalse(vm.consume())
       }
@@ -289,27 +293,24 @@ class RemindersViewModelTest {
   fun savedRequest_survivesRecreation_butHandledRequestDoesNot() =
       runTest(dispatcher) {
         val saved = SavedStateHandle()
-        model(saved).open("patient", "visit")
+        model(saved).open("patient", appointment("visit"))
         runCurrent()
         val restored =
             SavedStateHandle(
-                mapOf(
-                    "appointment_reminder_request" to
-                        saved.get<List<String>>("appointment_reminder_request")
-                )
+                mapOf("reminder_request" to saved.get<List<String>>("reminder_request"))
             )
         store.clear()
         val vm = model(restored)
         runCurrent()
-        assertEquals("visit", vm.uiState.value.appointmentId)
+        assertEquals(appointment("visit"), vm.uiState.value.target)
         assertTrue(vm.consume())
         vm.refresh()
         runCurrent()
-        assertNull(vm.uiState.value.appointmentId)
-        vm.open("", "visit")
-        vm.open("patient", "")
+        assertNull(vm.uiState.value.target)
+        vm.open("", appointment("visit"))
+        vm.open("patient", appointment(""))
         runCurrent()
-        assertNull(vm.uiState.value.appointmentId)
+        assertNull(vm.uiState.value.target)
       }
 
   @Test
@@ -317,17 +318,17 @@ class RemindersViewModelTest {
       runTest(dispatcher) {
         profiles.getProfileError = java.io.IOException()
         val vm = model()
-        vm.open("patient", "visit")
+        vm.open("patient", appointment("visit"))
         runCurrent()
         assertEquals(
             com.github.se.oncompanion.domain.reminder.AppointmentReminderSync.FAILED,
             vm.uiState.value.appointmentSync,
         )
-        assertNull(vm.uiState.value.appointmentId)
+        assertNull(vm.uiState.value.target)
         profiles.getProfileError = null
         vm.refresh()
         runCurrent()
-        assertEquals("visit", vm.uiState.value.appointmentId)
+        assertEquals(appointment("visit"), vm.uiState.value.target)
         assertTrue(vm.consume())
         assertEquals(
             com.github.se.oncompanion.domain.reminder.AppointmentReminderSync.SYNCHRONIZED,
@@ -340,35 +341,63 @@ class RemindersViewModelTest {
       runTest(dispatcher) {
         auth.signInWithGoogle("new-patient")
         val vm = model()
-        vm.open("new-patient", "visit")
+        vm.open("new-patient", appointment("visit"))
         runCurrent()
-        assertNull(vm.uiState.value.appointmentId)
+        assertNull(vm.uiState.value.target)
         assertFalse(vm.consume())
-        vm.open("new-patient", "visit")
+        vm.open("new-patient", appointment("visit"))
         runCurrent()
         profiles.seed(UserProfile("new-patient", Role.PATIENT, "Alex"))
         runCurrent()
-        assertEquals("visit", vm.uiState.value.appointmentId)
+        assertEquals(appointment("visit"), vm.uiState.value.target)
         assertTrue(vm.consume())
       }
 
   @Test
-  fun intent_acceptsOnlyAppointmentKeys_andPreservesEncodedIdentifiers() {
+  fun intent_acceptsOnlyReminderKeys_andPreservesEncodedIdentifiers() {
     val cases =
         listOf(
             "oncompanion-reminder://local/patient/appointment/visit%2Fone" to
-                ("patient" to "visit/one"),
-            "oncompanion-reminder://local/patient/medication/visit" to null,
+                ("patient" to appointment("visit/one")),
+            // A medication reminder opens the prescription its ID starts with
+            "oncompanion-reminder://local/patient/medication/rx%2Fmed%402030-01-01T18%3A00" to
+                ("patient" to prescription("rx")),
+            "oncompanion-reminder://local/patient/medication/med%402030-01-01T18%3A00" to null,
+            "oncompanion-reminder://local/patient/medication/%2Fmed" to null,
+            "oncompanion-reminder://local/patient/event/visit" to null,
             "https://local/patient/appointment/visit" to null,
             "oncompanion-reminder://other/patient/appointment/visit" to null,
             "oncompanion-reminder://local/patient/appointment" to null,
             "oncompanion-reminder://local/%20/appointment/visit" to null,
         )
     for ((uri, expected) in cases) assertEquals(
+        uri,
         expected,
-        Intent(Intent.ACTION_VIEW, uri.toUri()).appointmentReminder(),
+        Intent(Intent.ACTION_VIEW, uri.toUri()).reminderTarget(),
     )
-    assertNull(Intent().appointmentReminder())
-    assertNull(Intent(Intent.ACTION_MAIN, cases.first().first.toUri()).appointmentReminder())
+    assertNull(Intent().reminderTarget())
+    assertNull(Intent(Intent.ACTION_MAIN, cases.first().first.toUri()).reminderTarget())
   }
+
+  @Test
+  fun aPrescriptionTap_isCheckedLikeAnAppointmentOne_thenConsumedOnce() =
+      runTest(dispatcher) {
+        val vm = model()
+        vm.open("patient", prescription("rx"))
+        runCurrent()
+        assertEquals(prescription("rx"), vm.uiState.value.target)
+        assertTrue(vm.consume())
+        assertNull(vm.uiState.value.target)
+        assertFalse(vm.consume())
+      }
+
+  @Test
+  fun aSavedRequestFromAnOlderVersion_isDropped() =
+      runTest(dispatcher) {
+        val saved = SavedStateHandle(mapOf("reminder_request" to listOf("patient", "visit")))
+        val vm = model(saved)
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        assertNull(saved.get<List<String>>("reminder_request"))
+      }
 }
