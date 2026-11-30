@@ -4,6 +4,8 @@ package com.github.se.oncompanion.model.reminder
 
 import android.content.Context
 import androidx.annotation.VisibleForTesting
+import androidx.core.content.edit
+import androidx.core.net.toUri
 
 /** Cancels an account's device reminders and forgets receipts only after cancellation succeeds. */
 fun interface ReminderCleanup {
@@ -28,8 +30,9 @@ class ReminderCleanupPreferences(
           queue.getStringSet(ownerUid, emptySet()).orEmpty() +
               deliveries.all.keys.filter { keyOf(it)?.ownerUid == ownerUid }
       // Cancellation invalidates delivery versions first; this queue must outlive that step.
-      check(queue.edit().putStringSet(ownerUid, pending).commit()) {
-        "Could not save reminder cleanup"
+      queue.edit {
+        putStringSet(ownerUid, pending)
+        check(commit()) { "Could not save reminder cleanup" }
       }
       for (tag in pending) {
         val key = checkNotNull(keyOf(tag)) { "Invalid cleanup identity" }
@@ -37,23 +40,21 @@ class ReminderCleanupPreferences(
         scheduler.cancel(key)
       }
       for (name in listOf("appointment_reminder_plans", "medication_reminder_plans")) {
-        check(
-            context
-                .getSharedPreferences(name, Context.MODE_PRIVATE)
-                .edit()
-                .remove(ownerUid)
-                .commit()
-        ) {
-          "Could not clear reminder receipts"
+        context.getSharedPreferences(name, Context.MODE_PRIVATE).edit {
+          remove(ownerUid)
+          check(commit()) { "Could not clear reminder receipts" }
         }
       }
-      check(queue.edit().remove(ownerUid).commit()) { "Could not finish reminder cleanup" }
+      queue.edit {
+        remove(ownerUid)
+        check(commit()) { "Could not finish reminder cleanup" }
+      }
     }
   }
 
   private fun keyOf(tag: String): ReminderKey? {
-    val uri = android.net.Uri.parse(tag)
-    val parts = uri.pathSegments
+    val uri = tag.toUri()
+    val parts = uri.pathSegments.toList()
     if (
         uri.scheme != "oncompanion-reminder" ||
             uri.authority != "local" ||
@@ -71,12 +72,7 @@ object ReminderCleanupProvider {
   /**
    * Resolves at cleanup time so installation may follow construction of the sign-out coordinator.
    */
-  val cleanup: ReminderCleanup =
-      object : ReminderCleanup {
-        override fun clear(ownerUid: String?) {
-          current?.clear(ownerUid)
-        }
-      }
+  val cleanup: ReminderCleanup = ReminderCleanup { current?.clear(it) }
 
   /** Keeps an existing installation across Activity recreation. */
   @Synchronized

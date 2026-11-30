@@ -52,6 +52,9 @@ class PreferencesCleanupJournalTest {
     org.junit.Assert.assertThrows(IllegalStateException::class.java) {
       PreferencesCleanupJournal(preferences).setPending(true)
     }
+    org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+      PreferencesCleanupJournal(preferences).markPending("one")
+    }
     assertFalse(applied)
     assertFalse(PreferencesCleanupJournal(actual).pending)
   }
