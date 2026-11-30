@@ -53,6 +53,9 @@ internal typealias Phrase = List<String>
  * @param clockWords what makes a number a time of day ("9 o'clock", "9 heures")
  * @param clockBefore what must come before a time of day said without "am" or "pm" ("à 9h"), where
  *   it could also be a duration ("j'ai dormi 4h"); empty where it never could
+ * @param timeRangeStarts what comes before the first end of a range of times joined by a word of
+ *   [clockBefore] ("de 9 à 10h"), which tells it apart from a strength followed by a time ("mal à
+ *   la tête 7 à 10h")
  * @param morning what says a time is before noon
  * @param afternoon what says a time is after noon
  */
@@ -87,6 +90,7 @@ internal class SpokenVocabulary(
     otherDays: List<String>,
     clockWords: List<String>,
     clockBefore: List<String>,
+    timeRangeStarts: List<String>,
     morning: List<String>,
     afternoon: List<String>,
 ) {
@@ -116,6 +120,7 @@ internal class SpokenVocabulary(
   val otherDays: List<Phrase> = phrases(otherDays)
   val clockWords: List<Phrase> = phrases(clockWords)
   val clockBefore: List<Phrase> = phrases(clockBefore)
+  val timeRangeStarts: List<Phrase> = phrases(timeRangeStarts)
   val morning: List<Phrase> = phrases(morning)
   val afternoon: List<Phrase> = phrases(afternoon)
 
@@ -288,6 +293,8 @@ internal class SpokenVocabulary(
             clockWords = listOf("o'clock"),
             // "o'clock", "am" and "pm" never say a duration
             clockBefore = emptyList(),
+            // No word must come before a time, so a number before "to" is always a range
+            timeRangeStarts = emptyList(),
             morning = listOf("am", "in the morning"),
             afternoon = listOf("pm", "in the afternoon", "in the evening", "at night"),
         )
@@ -421,6 +428,8 @@ internal class SpokenVocabulary(
                 ),
             clockWords = listOf("h", "heure", "heures"),
             clockBefore = listOf("à", "vers"),
+            // "entre 9 et 10h" needs none: "et" never says the time
+            timeRangeStarts = listOf("de"),
             morning = listOf("du matin"),
             afternoon = listOf("de l'après-midi", "du soir"),
         )

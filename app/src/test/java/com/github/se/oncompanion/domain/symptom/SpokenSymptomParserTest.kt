@@ -98,6 +98,7 @@ class SpokenSymptomParserTest {
             // A range of times could be either end: not guessed, but the day is still sure
             Case("nausea at 9 or 10 am", listOf(NAUSEA)),
             Case("nausea from 9 to 10 am", listOf(NAUSEA)),
+            Case("nausea between 9 and 10 am", listOf(NAUSEA)),
             Case("nausea at 9 am or 10 am", listOf(NAUSEA)),
             Case("nausea yesterday at 9 or 10 am", listOf(NAUSEA), date = yesterday),
             // A day that can't be placed: no time on today either
@@ -203,6 +204,9 @@ class SpokenSymptomParserTest {
             Case("nausées de 9h à 10h", listOf(NAUSEA)),
             Case("nausées à 9h ou 10h", listOf(NAUSEA)),
             Case("nausées vers 9 ou 10 heures", listOf(NAUSEA)),
+            Case("nausées de 9 à 10h", listOf(NAUSEA)),
+            Case("nausées de 7 à 8 heures", listOf(NAUSEA)),
+            Case("nausées entre 7 et 8 heures du matin", listOf(NAUSEA)),
             Case("nausées avant-hier de 9h à 10h", listOf(NAUSEA), date = today.minusDays(2)),
             // "à" before a time says the time, not a range from the strength
             Case(

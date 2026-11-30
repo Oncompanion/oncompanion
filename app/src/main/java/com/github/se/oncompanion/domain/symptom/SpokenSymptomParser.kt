@@ -612,9 +612,11 @@ private class SpokenWhen(
     // "de 9h à 10h": the first end needs no "à" to be a time
     val end = i - (vocabulary.rangeJoins.maxOfOrNull { lengthEndingAt(i, it) } ?: 0)
     if ((0 until end).any { k -> clockAt(k)?.let { k + it.length == end } == true }) return true
-    // "at 9 or 10 am", but not "mal à la tête 7 à 10h", where "à" says the time and 7 the strength
+    // "at 9 or 10 am", "de 9 à 10h", but not "mal à la tête 7 à 10h", where "à" says the time and
+    // 7 the strength
     val before = numberAt(words, end - 1, vocabulary) ?: return false
-    return before <= 23 && words.subList(end, i) !in vocabulary.clockBefore
+    val startsRange = vocabulary.timeRangeStarts.any { lengthEndingAt(end - 1, it) > 0 }
+    return before <= 23 && (startsRange || words.subList(end, i) !in vocabulary.clockBefore)
   }
 
   /** Whether [SpokenVocabulary.clockBefore] is said just before word [i], or isn't needed. */
