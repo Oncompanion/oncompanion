@@ -94,6 +94,8 @@ import com.github.se.oncompanion.ui.settings.AppearanceScreen
 import com.github.se.oncompanion.ui.settings.DateFormatScreen
 import com.github.se.oncompanion.ui.settings.DateTimeSettingsScreen
 import com.github.se.oncompanion.ui.settings.LanguageScreen
+import com.github.se.oncompanion.ui.settings.NotificationSettingsScreen
+import com.github.se.oncompanion.ui.settings.NotificationSettingsViewModel
 import com.github.se.oncompanion.ui.settings.SettingsScreen
 import com.github.se.oncompanion.ui.settings.SettingsViewModel
 import com.github.se.oncompanion.ui.settings.TimeFormatScreen
@@ -791,6 +793,17 @@ private fun SessionNavHost(
             onAppearance = { navigationActions.navigateTo(Screen.APPEARANCE) },
             onLanguage = { navigationActions.navigateTo(Screen.LANGUAGE) },
             onDateTime = { navigationActions.navigateTo(Screen.DATE_TIME_SETTINGS) },
+            // A caregiver's reminders for the patients they follow are not built yet
+            onNotifications =
+                if (chosenPatient == null) {
+                  { navigationActions.navigateTo(Screen.NOTIFICATION_SETTINGS) }
+                } else null,
+        )
+      }
+      composable(Screen.NOTIFICATION_SETTINGS) {
+        NotificationSettingsScreen(
+            viewModel { NotificationSettingsViewModel() },
+            onBack = navigationActions::goBack,
         )
       }
       composable(Screen.LANGUAGE) { LanguageScreen(onBack = navigationActions::goBack) }

@@ -891,6 +891,17 @@
     <string name="settings_text_size">Taille du texte</string>
     <string name="settings_text_size_percent">%1$d%% · Réglage du téléphone</string>
     <string name="settings_text_size_unavailable">Impossible d’ouvrir les réglages de taille du texte du téléphone.</string>
+    <string name="notification_settings_title">Notifications</string>
+    <string name="notification_settings_summary">Choisissez les rappels que vous recevez</string>
+    <string name="notification_settings_intro">Choisissez les rappels qu’oncompanion vous envoie. Vos choix sont enregistrés avec votre compte.</string>
+    <string name="notification_settings_appointments">Rendez-vous</string>
+    <string name="notification_settings_appointments_hint">Avant les rendez-vous pour lesquels vous avez choisi un rappel</string>
+    <string name="notification_settings_events">Événements</string>
+    <string name="notification_settings_events_hint">Avant les événements auxquels vous êtes inscrit·e</string>
+    <string name="notification_settings_medications">Médicaments</string>
+    <string name="notification_settings_medications_hint">Aux heures choisies pour vos médicaments</string>
+    <string name="notification_settings_offer">Autorisez les notifications pour recevoir ces rappels.</string>
+    <string name="notification_settings_blocked">Les notifications sont bloquées dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
 
     <!-- Circle notifications -->
     <string name="circle_sheet_added">%1$s · %2$s · ajoutée</string>
