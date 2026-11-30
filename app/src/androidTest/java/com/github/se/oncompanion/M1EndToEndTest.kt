@@ -38,8 +38,13 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.github.se.oncompanion.domain.reminder.AppointmentReminderSync
+import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
+import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
 import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.medication.Medication
+import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
+import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.reminder.*
 import com.github.se.oncompanion.model.settings.AppearancePreference
 import com.github.se.oncompanion.model.settings.DateFormatPreference
@@ -55,9 +60,13 @@ import com.github.se.oncompanion.utils.EndToEndTestDriver
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.ScriptedSpeechRecognizer
 import java.io.File
+import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.flow.first
@@ -235,6 +244,105 @@ class M1EndToEndTest {
       device.executeShellCommand("screencap -p /sdcard/Download/oncompanion-reminder-detail.png")
     } finally {
       scheduler.cancel(key)
+      opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
+      instrumentation.removeMonitor(monitor)
+    }
+  }
+
+  /** A medication reminder reaches Android's notifications, and its tap opens its prescription. */
+  @Test
+  fun medicationReminder_deliversAndOpensItsPrescription() {
+    ui.startApp(signIn)
+    signInAndOnboard(firstName = "Sam")
+    val context = compose.activity.applicationContext
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val device = UiDevice.getInstance(instrumentation)
+    if (Build.VERSION.SDK_INT >= 33) {
+      instrumentation.uiAutomation.grantRuntimePermission(
+          context.packageName,
+          Manifest.permission.POST_NOTIFICATIONS,
+      )
+    }
+    if (Build.VERSION.SDK_INT >= 31) {
+      instrumentation.uiAutomation
+          .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+          .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+    }
+    ReminderSchedulerProvider.install(context)
+    MedicationReminderPlansProvider.install(context)
+    val owner = checkNotNull(FirebaseEmulator.auth.currentUser).uid
+    // The reminder is set a minute ago, for a clock two minutes behind: it's still to come for the
+    // app, so it's scheduled, and Android rings it at once instead of in a minute
+    val zone = ZoneId.systemDefault()
+    val clock = Clock.offset(Clock.system(zone), Duration.ofMinutes(-2))
+    val time = LocalTime.now(zone).minusMinutes(1).truncatedTo(ChronoUnit.MINUTES)
+    val repository = MedicationRepositoryProvider.repository
+    val prescriptionId = repository.newId()
+    val medicationId = repository.newId()
+    val today = LocalDate.now(clock)
+    runBlocking {
+      repository.addPrescription(
+          owner,
+          Prescription(
+              prescriptionId,
+              prescribedOn = today,
+              medications =
+                  listOf(
+                      Medication(
+                          medicationId,
+                          prescriptionId,
+                          "Fictional tablet",
+                          dosage = "1 tablet",
+                          startDate = today,
+                          durationDays = 1,
+                          reminderTimes = listOf(time),
+                      )
+                  ),
+          ),
+      )
+    }
+    val manager = context.getSystemService(NotificationManager::class.java)
+    val key = ReminderKey(owner, "medication", "$prescriptionId/$medicationId@${today}T$time")
+    val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
+    var opened: android.app.Activity? = null
+    try {
+      runBlocking {
+        val result =
+            kotlinx.coroutines.withTimeout(15_000) {
+              ReconcileMedicationReminders(clock = clock, zoneId = zone).observe().first {
+                it != MedicationReminderSync.IDLE
+              }
+            }
+        org.junit.Assert.assertEquals(MedicationReminderSync.SYNCHRONIZED, result)
+      }
+      val posted = { notification: android.service.notification.StatusBarNotification ->
+        notification.notification.extras.getString(android.app.Notification.EXTRA_TITLE) ==
+            "Fictional tablet"
+      }
+      compose.waitUntil(timeoutMillis = 15_000) { manager.activeNotifications.any(posted) }
+      device.openNotification()
+      device.wait(Until.hasObject(By.text("Fictional tablet")), 5_000)
+      device.executeShellCommand(
+          "screencap -p /sdcard/Download/oncompanion-medication-reminder.png"
+      )
+      device.pressBack()
+      manager.activeNotifications.first(posted).notification.contentIntent.send()
+      opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
+      assertTrue("Notification tap opens MainActivity", opened != null)
+      compose.waitForIdle()
+      val shown =
+          device.wait(
+              Until.hasObject(By.text(context.getString(R.string.prescription_detail_title))),
+              10_000,
+          ) && device.wait(Until.hasObject(By.textContains("Fictional tablet")), 10_000)
+      device.executeShellCommand(
+          "screencap -p /sdcard/Download/oncompanion-medication-reminder-prescription.png"
+      )
+      val hierarchy = java.io.ByteArrayOutputStream()
+      if (!shown) device.dumpWindowHierarchy(hierarchy)
+      assertTrue("The prescription is shown: $hierarchy", shown)
+    } finally {
+      ReminderSchedulerProvider.scheduler.cancel(key)
       opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
       instrumentation.removeMonitor(monitor)
     }
