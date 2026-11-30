@@ -353,21 +353,18 @@ private class SpokenSymptoms(
   }
 
   /**
-   * How many words a strength that isn't one number takes from the number at [i], with its "out of
-   * 10" if said, or 0: a range ("7 or 8", "7-8") or a half ("7 and a half").
+   * How many words a strength that isn't one number takes from the number at [i], or 0: a range ("7
+   * or 8", "7-8") or a half ("7 and a half"). The "out of 10" that may follow is too far from the
+   * symptom to be read as a strength.
    */
   private fun notOneStrengthAt(i: Int): Int {
     val half = anyAt(words, i + 1, vocabulary.andAHalf)
     val join = anyAt(words, i + 1, vocabulary.rangeJoins)
-    val end =
-        when {
-          half > 0 -> i + 1 + half
-          numberAt(words, i + 1 + join, vocabulary) != null -> i + 2 + join
-          else -> return 0
-        }
-    val outOf = anyAt(words, end, vocabulary.outOf)
-    val scale = if (outOf > 0 && numberAt(words, end + outOf, vocabulary) == 10) outOf + 1 else 0
-    return end + scale - i
+    return when {
+      half > 0 -> 1 + half
+      numberAt(words, i + 1 + join, vocabulary) != null -> 2 + join
+      else -> 0
+    }
   }
 
   /**
