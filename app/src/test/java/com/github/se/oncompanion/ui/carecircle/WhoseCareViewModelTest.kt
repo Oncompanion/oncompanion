@@ -502,6 +502,20 @@ class WhoseCareViewModelTest {
   }
 
   @Test
+  fun neverOpenedOnThisPhone_whatTheyLogWhileTheirDayIsShown_isSeen() = runTest {
+    follow("p-anne", "Anne", CarePermission.SYMPTOMS, joinedAt = at(7, 0))
+    val vm = viewModel()
+    advanceUntilIdle()
+    vm.show("p-anne")
+    advanceUntilIdle()
+    logs("p-anne", "a1", loggedAt = at(9, 10))
+    advanceUntilIdle()
+    vm.show(null)
+    advanceUntilIdle()
+    assertEquals(emptySet<String>(), vm.newIds)
+  }
+
+  @Test
   fun aPhoneClockAheadOfTheServers_stillShowsWhatIsLoggedAfterTheDayCloses() = runTest {
     follow("p-anne", "Anne", CarePermission.SYMPTOMS)
     logs("p-anne", "a1", loggedAt = at(8, 0))
