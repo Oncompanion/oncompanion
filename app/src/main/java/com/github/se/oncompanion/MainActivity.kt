@@ -20,6 +20,7 @@ import com.github.se.oncompanion.model.hospital.HospitalRepositoryProvider
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsPreferences
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsProvider
 import com.github.se.oncompanion.model.reminder.MedicationReminderPlansProvider
+import com.github.se.oncompanion.model.reminder.ReminderCleanupProvider
 import com.github.se.oncompanion.model.reminder.ReminderSchedulerProvider
 import com.github.se.oncompanion.model.session.PreferencesCleanupJournal
 import com.github.se.oncompanion.model.settings.SettingsRepositoryProvider
@@ -44,6 +45,7 @@ class MainActivity : AppCompatActivity() {
     val splashScreen = installSplashScreen()
     val journal = PreferencesCleanupJournal(getSharedPreferences("session_cleanup", MODE_PRIVATE))
     // Capture legacy queue owners before any ViewModel can start Firestore operations.
+    ReminderCleanupProvider.install(applicationContext)
     SignOutProvider.signOut.initialize(journal)
     // The phone's speech recognizer keeps the app's context, so ViewModels never handle one
     SpeechRecognizerProvider.install(applicationContext)
