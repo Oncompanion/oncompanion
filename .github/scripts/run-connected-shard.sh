@@ -2,8 +2,9 @@
 # Co-authored-by: Claude Code <noreply@anthropic.com>
 #
 # Runs one shard of the connected tests on the running emulator, without Gradle: waits for the
-# "Build APKs" job of this run, installs its two APKs, runs this shard's test methods with
-# AndroidJUnitRunner's testFile (shared out by connected_shards.py), then saves the JUnit report and the coverage.
+# "Build APKs" job of this run, waits until Android can install, installs its two APKs, runs this
+# shard's test methods with AndroidJUnitRunner's testFile (shared out by connected_shards.py), then
+# saves the JUnit report and the coverage.
 #
 # Usage: run-connected-shard.sh <shard, from 1> <number of shards>
 # Needs GH_TOKEN, GITHUB_RUN_ID and GITHUB_REPOSITORY (set by GitHub Actions).
@@ -44,15 +45,39 @@ for attempt in 1 2 3; do
   sleep $((attempt * 15))
 done
 
+# "Booted" doesn't mean Android can install yet: a few seconds after boot, an install can fail with
+# an empty error, or the device can't even start a shell ("fork failed: Out of memory"). Waits
+# until the package manager answers, at most 2 min
+wait_for_package_manager() {
+  for _ in $(seq 60); do
+    [[ "$(adb shell pm path android 2>/dev/null)" == package:* ]] && return 0
+    sleep 2
+  done
+  echo "Android's package manager didn't answer within 2 min"
+  exit 1
+}
+
+# The same install as Gradle's: replace, and allow test-only packages; no permission granted.
+# Three tries, as a passing failure would cost a rerun of the whole shard
+install_apk() {
+  for attempt in 1 2 3; do
+    adb install -r -t "$1" && return 0
+    [ "$attempt" = 3 ] && { echo "Couldn't install $1"; exit 1; }
+    sleep $((attempt * 10))
+    wait_for_package_manager
+  done
+}
+
+wait_for_package_manager
+
 # No "isn't responding" dialogs: on the slow emulator they take the focus from the app under
 # test. The whole device's logcat is recorded, to see what happened when a test fails
 adb shell settings put global hide_error_dialogs 1
 adb logcat -v time > emulator-logcat.txt &
 
-# The same install as Gradle's: replace, and allow test-only packages; no permission granted.
 # The artifact keeps the folders under app/build/outputs/apk
-adb install -r -t apks/debug/app-debug.apk
-adb install -r -t apks/androidTest/debug/app-debug-androidTest.apk
+install_apk apks/debug/app-debug.apk
+install_apk apks/androidTest/debug/app-debug-androidTest.apk
 
 # For about half a minute after booting, the emulator is still settling (Play services updating):
 # Android can relaunch the test's activity, which leaves a test that set its screen once with
