@@ -183,6 +183,40 @@ class RemindersViewModelTest {
       }
 
   @Test
+  fun aMedicationChangeDuringSignOut_schedulesNothing() =
+      runTest(dispatcher) {
+        seedMedication()
+        model()
+        runCurrent()
+        assertNotNull(alarms.reminders[medicationKey])
+        // Sign-out waits for the server, still signed in: only the ViewModel can stop scheduling
+        local.synchronizeAction = { awaitCancellation() }
+        signOut.begin {}
+        runCurrent()
+        val count = alarms.scheduled.size
+        medications.seed(
+            "patient",
+            Prescription(
+                "rx",
+                prescribedOn = LocalDate.of(2030, 1, 1),
+                medications =
+                    listOf(
+                        Medication(
+                            "med",
+                            "rx",
+                            "Fictional tablet",
+                            startDate = LocalDate.of(2030, 1, 1),
+                            durationDays = 1,
+                            reminderTimes = listOf(LocalTime.of(18, 0), LocalTime.of(20, 0)),
+                        )
+                    ),
+            ),
+        )
+        runCurrent()
+        assertEquals(count, alarms.scheduled.size)
+      }
+
+  @Test
   fun aMedicationReadFailure_neverStopsTheAppointmentReminders_andResumeRetriesIt() =
       runTest(dispatcher) {
         seed()
