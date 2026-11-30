@@ -94,9 +94,9 @@ class ReconcileMedicationRemindersTest {
     runCurrent()
   }
 
-  private fun TestScope.watch(zone: ZoneId = ZoneOffset.UTC): Job {
+  private fun TestScope.watch(zone: ZoneId = ZoneOffset.UTC, repair: Boolean = false): Job {
     val reconcile = ReconcileMedicationReminders(medications, auth, scheduler, plans, clock, zone)
-    val job = backgroundScope.launch { reconcile.observe().collect { states += it } }
+    val job = backgroundScope.launch { reconcile.observe(repair).collect { states += it } }
     runCurrent()
     return job
   }
@@ -261,6 +261,35 @@ class ReconcileMedicationRemindersTest {
     watch()
     assertEquals(MedicationReminderSync.SYNCHRONIZED, states.last())
     assertEquals(3, scheduler.reminders.size)
+  }
+
+  @Test
+  fun alarmsAndroidRemoved_areScheduledAgain_onlyWhenAskedToRepair() = runTest {
+    save(medication())
+    stop(watch())
+    // Android dropped the alarms (exact alarm access revoked), but the saved list still has them
+    scheduler.reminders.clear()
+    stop(watch())
+    assertTrue(scheduler.reminders.isEmpty())
+    watch(repair = true)
+    assertEquals(3, scheduler.reminders.size)
+    // Only the first snapshot repairs: a later change schedules nothing twice
+    val count = scheduler.scheduled.size
+    save(medication())
+    assertEquals(count, scheduler.scheduled.size)
+  }
+
+  @Test
+  fun repairing_neverCatchesUpATimeThatPassed_butRestoresTheLaterOnes() = runTest {
+    save(medication())
+    stop(watch())
+    // Android dropped the alarms, and 18:00 today passed before the app opened again
+    scheduler.reminders.clear()
+    val count = scheduler.scheduled.size
+    clock.now = at("2030-01-01T19:00:00Z")
+    watch(repair = true)
+    assertEquals(listOf(at("2030-01-02T09:00:00Z"), at("2030-01-02T18:00:00Z")), pending())
+    assertTrue(scheduler.scheduled.drop(count).none { it.at <= clock.now })
   }
 
   @Test
