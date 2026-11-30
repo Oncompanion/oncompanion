@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.planning.PlanningItem
@@ -53,6 +55,7 @@ import java.time.format.DateTimeFormatter
  * entry too.
  *
  * @param isToday the agenda shows today: a medication's time says "Today"
+ * @param timeColumnWidth the list's column of times, from [rememberTimeColumnWidth]
  * @param onClick opens the entry's page, or `null` when it has none
  */
 @Composable
@@ -61,6 +64,7 @@ internal fun PlanningRow(
     zoneId: ZoneId,
     timeFormatter: DateTimeFormatter,
     isToday: Boolean,
+    timeColumnWidth: Dp,
     onClick: (() -> Unit)?,
 ) {
   val timed = item.timing as? PlanningTiming.Timed
@@ -99,7 +103,7 @@ internal fun PlanningRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-      Box(Modifier.widthIn(min = TIME_COLUMN_WIDTH)) { timeLabel(Modifier) }
+      Box(Modifier.width(timeColumnWidth)) { timeLabel(Modifier) }
       card(Modifier.weight(1f))
     }
   }
@@ -218,7 +222,23 @@ private fun MedicationLine(frequency: String?) {
   )
 }
 
-/** The column of times, so the cards line up (DESIGN.md: at least 52 dp, growing with the text). */
+/**
+ * The width of the list's column of times: its widest time, at least 52 dp (DESIGN.md: the column
+ * grows with the text so titles align). Every row gets it, so a wide time ("12:30 PM",
+ * "Aujourd’hui") moves every card, not just its own.
+ */
+@Composable
+internal fun rememberTimeColumnWidth(times: List<String>): Dp {
+  val measurer = rememberTextMeasurer()
+  val style = MaterialTheme.typography.labelLarge
+  val density = LocalDensity.current
+  return remember(times, style, density) {
+    val widest = times.maxOfOrNull { measurer.measure(it, style).size.width } ?: 0
+    maxOf(TIME_COLUMN_WIDTH, with(density) { widest.toDp() })
+  }
+}
+
+/** The narrowest column of times (DESIGN.md: at least 52 dp). */
 private val TIME_COLUMN_WIDTH = 52.dp
 
 /** The kind's disc (R3: 36 dp) and its icon. */

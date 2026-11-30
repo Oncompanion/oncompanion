@@ -38,6 +38,7 @@ import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
+import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
@@ -400,6 +401,18 @@ internal fun PlanningAgenda(
   val timeFormatter =
       remember(timePattern, locale) { DateTimeFormatter.ofPattern(timePattern, locale) }
   val isToday = state.selectedDate == state.today
+  // One column of times for the whole list, as wide as its widest time, so the cards line up
+  val timeColumnWidth =
+      rememberTimeColumnWidth(
+          state.scheduledItems.mapNotNull {
+            (it.timing as? PlanningTiming.Timed)?.instant?.atZone(zoneId)?.format(timeFormatter)
+          } +
+              listOfNotNull(
+                  stringResource(R.string.planning_today).takeIf {
+                    isToday && state.untimedItems.isNotEmpty()
+                  }
+              )
+      )
   val row =
       @Composable { item: PlanningItem ->
         PlanningRow(
@@ -407,6 +420,7 @@ internal fun PlanningAgenda(
             zoneId,
             timeFormatter,
             isToday,
+            timeColumnWidth,
             onItemClick.takeIf { canOpenItem(item) }?.let { open -> { open(item) } },
         )
       }

@@ -13,9 +13,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -203,6 +205,38 @@ class PlanningRowTest {
       assertSameColor("$theme disc", colors.tertiaryContainer, root.colorAt(x - 13.dp, y))
       assertSameColor("$theme card", lake.stone.card, root.colorAt(x - 22.dp, y))
     }
+  }
+
+  /**
+   * On a 12-hour clock "12:30 PM" is wider than "9:00 AM": the column of times takes the widest, so
+   * both cards start at the same place.
+   */
+  @Test
+  fun onA12HourClock_theCardsStillLineUp() {
+    Settings.System.putString(resolver, Settings.System.TIME_12_24, "12")
+    val morning =
+        physio.copy(
+            source = PlanningSource.Appointment("morning"),
+            timing = PlanningTiming.Timed(at("09:00")),
+        )
+    val noon =
+        physio.copy(
+            source = PlanningSource.Appointment("noon"),
+            timing = PlanningTiming.Timed(at("12:30")),
+        )
+    render(listOf(morning, noon))
+    val lefts =
+        compose
+            .onAllNodesWithContentDescription(
+                context.getString(R.string.planning_type_appointment),
+                useUnmergedTree = true,
+            )
+            .fetchSemanticsNodes()
+            .map { it.boundsInRoot.left }
+    assertEquals(2, lefts.size)
+    assertEquals(lefts[0], lefts[1])
+    // The wider time still fits its column, on one line
+    compose.onNodeWithText("12:30 PM", useUnmergedTree = true).assertIsDisplayed()
   }
 
   /** The last row of a long day, scrolled into view, is fully visible and clear of Add. */
