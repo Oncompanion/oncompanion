@@ -305,6 +305,12 @@
     <string name="caregiver_overview_error_title">Impossible de charger la journée de %1$s</string>
     <string name="caregiver_overview_medications">Médicaments du jour</string>
     <string name="caregiver_overview_medications_count">Médicaments du jour · %1$d</string>
+    <string name="caregiver_help_title">Aider %1$s</string>
+    <string name="caregiver_help_symptom">Noter un symptôme pour %1$s</string>
+    <string name="caregiver_help_prescription">Ajouter une ordonnance pour %1$s</string>
+    <string name="caregiver_help_prescription_hint">La scanner ou la saisir · %1$s confirme</string>
+    <string name="caregiver_help_appointment">Ajouter un rendez-vous pour %1$s</string>
+    <string name="caregiver_help_note">Les actions n’apparaissent que si %1$s les autorise.</string>
     <string name="tab_overview">Aperçu</string>
     <string name="overview_check_in_sheet_title">Comment vous sentez-vous\u202F?</string>
     <string name="overview_check_in_sheet_close">Fermer sans enregistrer</string>
