@@ -93,6 +93,11 @@ class SpokenSymptomParserTest {
             // A bare number isn't a time, and a time that hasn't come yet is dropped
             Case("headache at 9", listOf(HEADACHE)),
             Case("headache at 3 pm", listOf(HEADACHE)),
+            // A range of times could be either end: not guessed, but the day is still sure
+            Case("nausea at 9 or 10 am", listOf(NAUSEA)),
+            Case("nausea from 9 to 10 am", listOf(NAUSEA)),
+            Case("nausea at 9 am or 10 am", listOf(NAUSEA)),
+            Case("nausea yesterday at 9 or 10 am", listOf(NAUSEA), date = yesterday),
             // A day that can't be placed: no time on today either
             Case("headache tomorrow at 9 am", listOf(HEADACHE)),
             Case("headache the day after tomorrow at 9 am", listOf(HEADACHE)),
@@ -192,6 +197,18 @@ class SpokenSymptomParserTest {
             Case("nausées lundi à 9h", listOf(NAUSEA)),
             Case("nausées la semaine dernière", listOf(NAUSEA)),
             Case("nausées hier à 9h", listOf(NAUSEA), emptyMap(), yesterday),
+            // A range of times could be either end: not guessed, but the day is still sure
+            Case("nausées de 9h à 10h", listOf(NAUSEA)),
+            Case("nausées à 9h ou 10h", listOf(NAUSEA)),
+            Case("nausées vers 9 ou 10 heures", listOf(NAUSEA)),
+            Case("nausées avant-hier de 9h à 10h", listOf(NAUSEA), date = today.minusDays(2)),
+            // "à" before a time says the time, not a range from the strength
+            Case(
+                "mal à la tête 7 sur 10 à 10h",
+                listOf(HEADACHE),
+                mapOf(HEADACHE to 7),
+                time = at(10),
+            ),
             // A duration and an hour sound the same: a time needs "à", "vers" or "du matin"
             Case("j'ai dormi que 4 heures"),
             Case("j'ai dormi 4h"),

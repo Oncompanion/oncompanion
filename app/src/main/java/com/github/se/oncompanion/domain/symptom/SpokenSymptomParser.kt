@@ -447,6 +447,8 @@ private class SpokenWhen(
   private val clockTimes = mutableListOf<Pair<List<Int>, Int>>()
   /** Whether a day other than today or [SpokenVocabulary.daysAgo] was said. */
   private var otherDay = false
+  /** Whether a time of day was said as one end of a range ("de 9h à 10h", "at 9 or 10 am"). */
+  private var timeRange = false
 
   /** The day and time said, each `null` if not said or unclear. */
   fun resolve(): Pair<LocalDate?, LocalTime?> {
@@ -461,6 +463,8 @@ private class SpokenWhen(
       return at.toLocalDate() to at.toLocalTime()
     }
     val date = days.singleOrNull()?.let { now.toLocalDate().minusDays(it) }
+    // Either end of a range could be the time: the day is still sure
+    if (timeRange) return date to null
     val day = date ?: now.toLocalDate()
     // Only the hours that have already come on that day are possible
     val times =
@@ -555,11 +559,22 @@ private class SpokenWhen(
   /**
    * A time of day: "15h30", "3:30 pm", "9 o'clock", "à 8 heures du soir". A number alone isn't one,
    * and neither is one said without [SpokenVocabulary.clockBefore] or "am" or "pm", which could be
-   * a duration ("j'ai dormi 4 heures"). Without "am" or "pm", an hour up to 12 could be morning or
-   * evening. Returns how many words it takes, or 0.
+   * a duration ("j'ai dormi 4 heures"). Returns how many words it takes, or 0.
    */
   private fun readClock(i: Int): Int {
-    val word = words[i]
+    val clock = clockAt(i) ?: return 0
+    if (!clock.saysHalfOfDay && !saysClock(i)) return 0
+    if (inTimeRange(i, clock.length)) timeRange = true
+    clockTimes += clock.hours to clock.minutes
+    return clock.length
+  }
+
+  /**
+   * A time of day said at word [i], whatever comes before it, or `null`. Without "am" or "pm", an
+   * hour up to 12 could be morning or evening.
+   */
+  private fun clockAt(i: Int): Clock? {
+    val word = words.getOrNull(i) ?: return null
     val clock = Regex("(\\d{1,2})h(\\d{2})?").matchEntire(word)
     var length: Int
     val hour: Int
@@ -569,16 +584,15 @@ private class SpokenWhen(
       minutes = clock.groupValues[2].ifEmpty { "0" }.toInt()
       length = 1
     } else {
-      hour = numberAt(words, i, vocabulary) ?: return 0
+      hour = numberAt(words, i, vocabulary) ?: return null
       minutes = 0
       length = 1 + anyAt(words, i + 1, vocabulary.clockWords)
     }
     val morning = anyAt(words, i + length, vocabulary.morning)
     val afternoon = anyAt(words, i + length, vocabulary.afternoon)
     // A number needs "o'clock", "heures", "am" or "pm" to be a time
-    if (length == 1 && clock == null && morning + afternoon == 0) return 0
-    if (!saysClock(i) && morning + afternoon == 0) return 0
-    if (hour > 23 || minutes > 59) return 0
+    if (length == 1 && clock == null && morning + afternoon == 0) return null
+    if (hour > 23 || minutes > 59) return null
     length += morning + afternoon
     val hours =
         when {
@@ -587,12 +601,46 @@ private class SpokenWhen(
           afternoon > 0 -> listOf(hour % 12 + 12)
           else -> listOf(hour % 12, hour % 12 + 12)
         }
-    clockTimes += hours to minutes
-    return length
+    return Clock(hours, minutes, length, morning + afternoon > 0)
+  }
+
+  /**
+   * Whether the time of day said in the [length] words from [i] is one end of a range: another
+   * time, or a number, joined to it by [SpokenVocabulary.rangeJoins] or said right next to it.
+   */
+  private fun inTimeRange(i: Int, length: Int): Boolean {
+    // "à 9h ou 10h", "at 9 am or 10 am"
+    val after = i + length
+    if (clockAt(after + anyAt(words, after, vocabulary.rangeJoins)) != null) return true
+    // "de 9h à 10h": the first end needs no "à" to be a time
+    val end = i - (vocabulary.rangeJoins.maxOfOrNull { lengthEndingAt(i, it) } ?: 0)
+    if ((0 until end).any { k -> clockAt(k)?.let { k + it.length == end } == true }) return true
+    // "at 9 or 10 am", but not "mal à la tête 7 à 10h", where "à" says the time and 7 the strength
+    val before = numberAt(words, end - 1, vocabulary) ?: return false
+    return before <= 23 && words.subList(end, i) !in vocabulary.clockBefore
   }
 
   /** Whether [SpokenVocabulary.clockBefore] is said just before word [i], or isn't needed. */
   private fun saysClock(i: Int): Boolean =
-      vocabulary.clockBefore.isEmpty() ||
-          vocabulary.clockBefore.any { i >= it.size && matchAt(words, i - it.size, it) == it.size }
+      vocabulary.clockBefore.isEmpty() || vocabulary.clockBefore.any { lengthEndingAt(i, it) > 0 }
+
+  /** How many words [phrase] takes if it ends just before word [i], or 0. */
+  private fun lengthEndingAt(i: Int, phrase: Phrase): Int =
+      if (i >= phrase.size && matchAt(words, i - phrase.size, phrase) == phrase.size) phrase.size
+      else 0
+
+  /**
+   * A time of day read at a word.
+   *
+   * @property hours the hours it could be: one, or one in the morning and one in the evening
+   * @property minutes its minutes
+   * @property length how many words it takes
+   * @property saysHalfOfDay whether "am", "pm", "du matin" or "du soir" was said with it
+   */
+  private class Clock(
+      val hours: List<Int>,
+      val minutes: Int,
+      val length: Int,
+      val saysHalfOfDay: Boolean,
+  )
 }
