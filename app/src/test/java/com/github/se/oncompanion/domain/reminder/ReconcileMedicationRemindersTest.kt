@@ -280,6 +280,19 @@ class ReconcileMedicationRemindersTest {
   }
 
   @Test
+  fun repairing_neverCatchesUpATimeThatPassed_butRestoresTheLaterOnes() = runTest {
+    save(medication())
+    stop(watch())
+    // Android dropped the alarms, and 18:00 today passed before the app opened again
+    scheduler.reminders.clear()
+    val count = scheduler.scheduled.size
+    clock.now = at("2030-01-01T19:00:00Z")
+    watch(repair = true)
+    assertEquals(listOf(at("2030-01-02T09:00:00Z"), at("2030-01-02T18:00:00Z")), pending())
+    assertTrue(scheduler.scheduled.drop(count).none { it.at <= clock.now })
+  }
+
+  @Test
   fun aReadFailure_cancelsNothing_andCollectingAgainRecovers() = runTest {
     save(medication())
     val job = watch()
