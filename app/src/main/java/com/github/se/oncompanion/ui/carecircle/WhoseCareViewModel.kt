@@ -64,7 +64,7 @@ data class FollowedPatient(
  * @property latest their newest journal entry that the caregiver didn't write, at the time it was
  *   logged, which is what decides whether it is new
  * @property isNew whether they logged it after the caregiver last had their day open, or, before
- *   this phone ever had it open, after the caregiver joined their circle
+ *   they ever had it open, after the caregiver joined their circle
  */
 data class PatientNews(val latest: LatestEntry, val isNew: Boolean)
 
@@ -116,8 +116,8 @@ data class WhoseCareUiState(
  * patient's circle, which a caregiver can read; a patient who removed them is left out.
  *
  * For each person who shares their journal, it also follows what they logged last, and whether that
- * is new: logged after the caregiver last had their day open ([show]), as the phone remembers in
- * [lastOpened], or after they joined the person's circle when this phone never had it open. Only
+ * is new: logged after the caregiver last had their day open ([show]), as [lastOpened] remembers on
+ * every phone of theirs, or after they joined the person's circle when they never had it open. Only
  * the server's times are compared, never the phone's clock, which can be behind or ahead.
  */
 class WhoseCareViewModel(
@@ -236,7 +236,7 @@ class WhoseCareViewModel(
           seeNews(caregiverUid, news, openedAt, shownUid)
           news.mapValues { (uid, latest) ->
             val entry = latest.entry
-            // Before this phone had their day open: what they logged since the caregiver joined
+            // Before their day was ever open: what they logged since the caregiver joined
             val since = openedAt?.let { it[uid] ?: latest.patient.joinedAt }
             PatientNews(
                 entry
