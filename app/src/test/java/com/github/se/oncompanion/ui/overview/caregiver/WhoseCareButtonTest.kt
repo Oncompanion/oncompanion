@@ -97,4 +97,26 @@ class WhoseCareButtonTest {
     compose.mainClock.advanceTimeBy(PULSE_MILLIS / 2L)
     glow().assertExists()
   }
+
+  @Test
+  fun newsSeenForOnePerson_doesntGlowAgain_butANewEntryDoes() {
+    var newsKey by mutableStateOf<String?>("anne/a1 paul/p1")
+    compose.setContent { WhoseCareButton(newsKey, onClick = {}, animate = true) }
+    compose.mainClock.advanceTimeBy(PULSES * pulse + pulse)
+    glow().assertDoesNotExist()
+    compose.mainClock.autoAdvance = false
+
+    // Anne's day was opened: her entry is seen, Paul's is still new
+    newsKey = "paul/p1"
+    compose.waitForIdle()
+    compose.mainClock.advanceTimeBy(PULSE_MILLIS / 2L)
+    glow().assertDoesNotExist()
+    dot().assertExists()
+
+    // Then Léa logs something: that is new
+    newsKey = "lea/l1 paul/p1"
+    compose.waitForIdle()
+    compose.mainClock.advanceTimeBy(PULSE_MILLIS / 2L)
+    glow().assertExists()
+  }
 }
