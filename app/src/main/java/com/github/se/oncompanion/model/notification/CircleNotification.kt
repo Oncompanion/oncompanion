@@ -15,6 +15,15 @@ import java.time.Instant
 enum class NotificationKind(val section: CarePermission) {
   /** A caregiver added a prescription that waits for the patient's review. */
   PRESCRIPTION_ADDED(CarePermission.PRESCRIPTIONS),
+
+  /** A caregiver logged a symptom in the patient's journal for them. */
+  SYMPTOM_LOGGED(CarePermission.SYMPTOMS),
+
+  /** A caregiver added an appointment to the patient's planning for them. */
+  APPOINTMENT_ADDED(CarePermission.PLANNING),
+
+  /** A caregiver confirmed the patient's registration to an event for them. */
+  EVENT_CONFIRMED(CarePermission.EVENTS),
 }
 
 /**
