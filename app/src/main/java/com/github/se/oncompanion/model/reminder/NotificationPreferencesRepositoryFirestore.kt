@@ -9,6 +9,7 @@ import com.github.se.oncompanion.model.session.SessionAccess
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -43,18 +44,19 @@ class NotificationPreferencesRepositoryFirestore(
           }
           .distinctUntilChanged()
 
-  override suspend fun set(uid: String, preferences: NotificationPreferences) =
+  override suspend fun set(uid: String, category: NotificationCategory, enabled: Boolean) =
       SessionAccess.operation {
+        // Merged, with only this category: writing all three would put back, from this phone's
+        // older copy, a category another phone changed meanwhile.
         // Not awaited: the task only completes once the server confirms, which never happens
         // offline
         document(uid)
             .set(
                 mapOf(
-                    FIELD_APPOINTMENTS to preferences.appointments,
-                    FIELD_EVENTS to preferences.events,
-                    FIELD_MEDICATIONS to preferences.medications,
+                    fieldOf(category) to enabled,
                     FIELD_UPDATED_AT to FieldValue.serverTimestamp(),
-                )
+                ),
+                SetOptions.merge(),
             )
             .addOnFailureListener { e ->
               Log.e(
@@ -71,6 +73,13 @@ class NotificationPreferencesRepositoryFirestore(
       db.collection(USERS_COLLECTION).document(uid).collection(COLLECTION).document(DOCUMENT)
 
   /** The preferences in [doc]; a missing or malformed field keeps its default, so it stays on. */
+  private fun fieldOf(category: NotificationCategory) =
+      when (category) {
+        NotificationCategory.APPOINTMENTS -> FIELD_APPOINTMENTS
+        NotificationCategory.EVENTS -> FIELD_EVENTS
+        NotificationCategory.MEDICATIONS -> FIELD_MEDICATIONS
+      }
+
   private fun preferencesIn(doc: DocumentSnapshot): NotificationPreferences {
     val defaults = NotificationPreferences()
     return NotificationPreferences(

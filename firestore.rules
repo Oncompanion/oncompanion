@@ -403,15 +403,16 @@ service cloud.firestore {
 
       // ---------- Notification preferences ----------
       // /users/{uid}/preferences/notifications: which kinds of reminders the patient wants,
-      // {appointments, events, medications, updatedAt}, each a Boolean. Only the owner reads and
-      // writes them; the app schedules the reminders on their own phone.
+      // {appointments, events, medications, updatedAt}, each a Boolean. A category is missing
+      // until the patient first changes it, as the app writes only the one changed. Only the owner
+      // reads and writes them; the app schedules the reminders on their own phone.
       match /preferences/notifications {
         function isValidNotificationPreferences(data) {
           return data.keys().hasOnly(['appointments', 'events', 'medications', 'updatedAt'])
-              && data.keys().hasAll(['appointments', 'events', 'medications', 'updatedAt'])
-              && data.appointments is bool
-              && data.events is bool
-              && data.medications is bool
+              && data.keys().hasAll(['updatedAt'])
+              && (!('appointments' in data) || data.appointments is bool)
+              && (!('events' in data) || data.events is bool)
+              && (!('medications' in data) || data.medications is bool)
               && data.updatedAt == request.time;
         }
         allow read, delete: if isOwner(uid);

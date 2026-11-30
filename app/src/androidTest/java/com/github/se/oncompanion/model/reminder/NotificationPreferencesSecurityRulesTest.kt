@@ -11,6 +11,7 @@ import com.github.se.oncompanion.utils.denied
 import com.github.se.oncompanion.utils.forgedTime
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import org.junit.After
@@ -20,7 +21,8 @@ import org.junit.runner.RunWith
 
 /**
  * Tests that firestore.rules let only the patient read and write their notification preferences, as
- * three Booleans and the server's time. alice is the patient, carol her caregiver, dave a stranger.
+ * up to three Booleans and the server's time. alice is the patient, carol her caregiver, dave a
+ * stranger.
  */
 @RunWith(AndroidJUnit4::class)
 class NotificationPreferencesSecurityRulesTest {
@@ -61,8 +63,21 @@ class NotificationPreferencesSecurityRulesTest {
   fun patient_savesChangesReadsAndDeletesTheirPreferences(): Unit = runBlocking {
     allowed(preferences().set(valid()))
     allowed(preferences().set(valid(mapOf("events" to true, "medications" to false))))
+    // As the app saves a choice: only its category, merged
+    allowed(
+        preferences()
+            .set(
+                mapOf("events" to false, "updatedAt" to FieldValue.serverTimestamp()),
+                SetOptions.merge(),
+            )
+    )
     allowed(preferences().get())
     allowed(preferences().delete())
+  }
+
+  @Test
+  fun aCategory_isMissingUntilFirstChanged(): Unit = runBlocking {
+    allowed(preferences().set(valid() - "appointments" - "events"))
   }
 
   @Test
@@ -74,7 +89,6 @@ class NotificationPreferencesSecurityRulesTest {
             valid(mapOf("medications" to null)),
             valid(mapOf("symptoms" to true)),
             valid(mapOf("updatedAt" to forgedTime)),
-            valid() - "medications",
             valid() - "updatedAt",
         )
     for (data in cases) {
@@ -111,7 +125,8 @@ class NotificationPreferencesSecurityRulesTest {
             "inviteCode": {"stringValue": "ABCDEFGHJK"}}""",
     )
     for (user in listOf("prefs-carol", "prefs-dave", null)) {
-      if (user == null) EmulatorTestData.signOut() else EmulatorTestData.signIn(user)
+      if (user == null) EmulatorTestData.signOutAndWaitForFirestore(aliceUid)
+      else EmulatorTestData.signIn(user)
       denied(preferences().get())
       denied(preferences().set(valid()))
       denied(preferences().delete())

@@ -19,6 +19,15 @@ data class NotificationPreferences(
     val medications: Boolean = true,
 )
 
+/**
+ * The kinds of reminders the patient turns on or off, one switch each in [NotificationPreferences].
+ */
+enum class NotificationCategory {
+  APPOINTMENTS,
+  EVENTS,
+  MEDICATIONS,
+}
+
 /** Saves the signed-in patient's [NotificationPreferences], on the device first. */
 interface NotificationPreferencesRepository {
 
@@ -28,8 +37,12 @@ interface NotificationPreferencesRepository {
    */
   fun observe(uid: String): Flow<NotificationPreferences>
 
-  /** Replaces [uid]'s preferences. It returns once saved on the device, also offline. */
-  suspend fun set(uid: String, preferences: NotificationPreferences)
+  /**
+   * Turns [uid]'s reminders of [category] on or off, as [enabled] says. Only that category is
+   * written, so a choice made for another one on another phone is never overwritten. It returns
+   * once saved on the device, also offline.
+   */
+  suspend fun set(uid: String, category: NotificationCategory, enabled: Boolean)
 }
 
 /** Gives ViewModels the app's [NotificationPreferencesRepository]; tests set a fake. */

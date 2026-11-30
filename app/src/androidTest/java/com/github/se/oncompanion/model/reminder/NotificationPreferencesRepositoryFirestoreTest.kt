@@ -62,7 +62,11 @@ class NotificationPreferencesRepositoryFirestoreTest {
   @Test
   fun theAppsRepository_savesInFirestore(): Unit = runBlocking {
     val off = NotificationPreferences(medications = false)
-    NotificationPreferencesRepositoryProvider.repository.set(aliceUid, off)
+    NotificationPreferencesRepositoryProvider.repository.set(
+        aliceUid,
+        NotificationCategory.MEDICATIONS,
+        false,
+    )
     assertEquals(off, withTimeout(10_000) { repository.observe(aliceUid).first { it == off } })
   }
 
@@ -72,19 +76,54 @@ class NotificationPreferencesRepositoryFirestoreTest {
   }
 
   @Test
-  fun eachChoice_isSavedOnItsOwn_andReadBack(): Unit = runBlocking {
+  fun eachChoice_isSavedOnItsOwn_andKeepsTheOthers(): Unit = runBlocking {
     val cases =
         listOf(
-            NotificationPreferences(appointments = false),
-            NotificationPreferences(events = false),
-            NotificationPreferences(medications = false),
-            NotificationPreferences(),
+            Triple(NotificationCategory.APPOINTMENTS, false, NotificationPreferences(false)),
+            Triple(NotificationCategory.EVENTS, false, NotificationPreferences(false, false)),
+            Triple(
+                NotificationCategory.MEDICATIONS,
+                false,
+                NotificationPreferences(false, false, false),
+            ),
+            Triple(
+                NotificationCategory.APPOINTMENTS,
+                true,
+                NotificationPreferences(true, false, false),
+            ),
         )
-    for (preferences in cases) {
-      repository.set(aliceUid, preferences)
+    for ((category, enabled, expected) in cases) {
+      repository.set(aliceUid, category, enabled)
       withTimeout(10_000) { db.waitForPendingWrites().await() }
-      assertEquals(preferences, current())
+      assertEquals(expected, current())
     }
+  }
+
+  @Test
+  fun twoPhonesChangingDifferentCategories_keepBothChoices(): Unit = runBlocking {
+    // Both phones start from the same saved preferences, all on
+    repository.set(aliceUid, NotificationCategory.EVENTS, true)
+    withTimeout(10_000) { db.waitForPendingWrites().await() }
+    db.disableNetwork().await()
+    try {
+      assertReturnsWithoutServer("set") {
+        repository.set(aliceUid, NotificationCategory.EVENTS, false)
+      }
+      // Meanwhile, the other phone turns appointments off on the server
+      EmulatorTestData.replaceRawDocument(
+          "users/$aliceUid/${NotificationPreferencesRepositoryFirestore.COLLECTION}",
+          NotificationPreferencesRepositoryFirestore.DOCUMENT,
+          """{"appointments": {"booleanValue": false}, "events": {"booleanValue": true}}""",
+      )
+    } finally {
+      db.enableNetwork().await()
+    }
+    withTimeout(10_000) { db.waitForPendingWrites().await() }
+
+    val server = withTimeout(10_000) { document().get(Source.SERVER).await() }
+    assertEquals(false, server.getBoolean("appointments"))
+    assertEquals(false, server.getBoolean("events"))
+    assertEquals(NotificationPreferences(appointments = false, events = false), current())
   }
 
   @Test
@@ -107,7 +146,9 @@ class NotificationPreferencesRepositoryFirestoreTest {
           async(Dispatchers.IO) {
             withTimeout(10_000) { repository.observe(aliceUid).first { it == off } }
           }
-      assertReturnsWithoutServer("set") { repository.set(aliceUid, off) }
+      assertReturnsWithoutServer("set") {
+        repository.set(aliceUid, NotificationCategory.EVENTS, false)
+      }
       assertEquals(off, observed.await())
     } finally {
       db.enableNetwork().await()
@@ -140,7 +181,7 @@ class NotificationPreferencesRepositoryFirestoreTest {
         listOf(
             "bob's preferences" to
                 {
-                  repository.set(bobUid, NotificationPreferences(appointments = false))
+                  repository.set(bobUid, NotificationCategory.APPOINTMENTS, false)
                 }
         ),
     )

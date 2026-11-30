@@ -288,7 +288,8 @@ Android notification access itself is device/app-wide. Channel blocking opens th
 settings; exact-alarm access opens Alarms & reminders separately. The patient's choice of which
 kinds of reminders they want is saved with their account by `NotificationPreferencesRepository`
 (`/users/{uid}/preferences/notifications`, three Booleans, all on while nothing is saved, and a
-malformed field stays on); its Settings switches and the reminders it stops are not built yet. Layouts reuse Planning, without its unrelated Figma restyle.
+malformed field stays on). Each change writes only its own category, merged, so choices made on
+two phones for different categories both survive; its Settings switches and the reminders it stops are not built yet. Layouts reuse Planning, without its unrelated Figma restyle.
 
 Scheduling from appointment saves, the saved reminder choices and notification-tap navigation are
 described under "Appointment reminder integration" and "Appointment reminder controls". Restoring
