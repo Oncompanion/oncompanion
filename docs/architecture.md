@@ -294,7 +294,10 @@ two phones for different categories both survive. `ReconcileAppointmentReminders
 cancelled and none is scheduled, and turning it on again schedules only the times still to come.
 An appointment reminder keeps a paused plan while off, so one whose time passed meanwhile is marked
 done instead of ringing late, also after the app restarts. A failed read of the preferences cancels
-nothing. The Events switch has no reminders to stop yet. A patient changes them in Settings →
+nothing. The Events switch has no reminders to stop yet. A caregiver has their own choices for each patient they follow, saved in the
+document of that joined circle (`observeFollowed`, `setFollowed`): the patient's choices never
+change them, and the patient removing the caregiver deletes them with the document. An update, not
+a set, so a choice made offline after that removal is rejected instead of bringing it back. A patient changes them in Settings →
 Notifications (`NotificationSettingsScreen`), one switch per kind; a caregiver doesn't see that
 row. Turning one on asks Android for the notification permission the first time; once refused,
 the screen says notifications are blocked and opens Android's settings. Layouts reuse Planning, without its unrelated Figma restyle.
@@ -632,7 +635,8 @@ See the [Firebase Android lifecycle reference](https://firebase.google.com/docs/
                                       day; only the patient writes
 /users/{uid}/appointments/{id}
 /users/{uid}/circle/{memberUid}       permissions granted to a care-circle member
-/users/{uid}/patients/{patientUid}    circles this caregiver joined
+/users/{uid}/patients/{patientUid}    circles this caregiver joined, with their reminder choices for
+                                      that patient (remindAppointments, remindEvents, remindMedications)
 /users/{uid}/eventRegistrations/{eventId}   events the user says they registered for (addedBy, addedByName when a caregiver confirmed it)
 /users/{uid}/notifications/{kind}_{itemId}  what the care circle did for the user, written by
                                       the caregiver's phone, deleted after 7 days (TTL on expiresAt)
