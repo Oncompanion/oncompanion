@@ -56,6 +56,10 @@ internal typealias Phrase = List<String>
  * @param timeRangeStarts what comes before the first end of a range of times joined by a word of
  *   [clockBefore] ("de 9 à 10h"), which tells it apart from a strength followed by a time ("mal à
  *   la tête 7 à 10h")
+ * @param minutesAfterHour what adds minutes to, or takes them from, the hour said before it ("9h et
+ *   demie", "9h moins le quart")
+ * @param minutesBeforeHour what adds minutes to, or takes them from, the hour said after it ("half
+ *   past 9 am", "quarter to 9 am")
  * @param morning what says a time is before noon
  * @param afternoon what says a time is after noon
  */
@@ -91,6 +95,8 @@ internal class SpokenVocabulary(
     clockWords: List<String>,
     clockBefore: List<String>,
     timeRangeStarts: List<String>,
+    minutesAfterHour: Map<String, Int>,
+    minutesBeforeHour: Map<String, Int>,
     morning: List<String>,
     afternoon: List<String>,
 ) {
@@ -121,6 +127,14 @@ internal class SpokenVocabulary(
   val clockWords: List<Phrase> = phrases(clockWords)
   val clockBefore: List<Phrase> = phrases(clockBefore)
   val timeRangeStarts: List<Phrase> = phrases(timeRangeStarts)
+  /** Longest first, so "moins le quart" isn't cut short by a shorter phrase. */
+  val minutesAfterHour: List<Pair<Phrase, Int>> =
+      minutesAfterHour
+          .map { (phrase, minutes) -> spokenWords(phrase) to minutes }
+          .sortedByDescending { it.first.size }
+  val minutesBeforeHour: List<Pair<Phrase, Int>> = minutesBeforeHour.map { (phrase, minutes) ->
+    spokenWords(phrase) to minutes
+  }
   val morning: List<Phrase> = phrases(morning)
   val afternoon: List<Phrase> = phrases(afternoon)
 
@@ -295,6 +309,8 @@ internal class SpokenVocabulary(
             clockBefore = emptyList(),
             // No word must come before a time, so a number before "to" is always a range
             timeRangeStarts = emptyList(),
+            minutesAfterHour = emptyMap(),
+            minutesBeforeHour = mapOf("half past" to 30, "quarter past" to 15, "quarter to" to -15),
             morning = listOf("am", "in the morning"),
             afternoon = listOf("pm", "in the afternoon", "in the evening", "at night"),
         )
@@ -430,6 +446,15 @@ internal class SpokenVocabulary(
             clockBefore = listOf("à", "vers"),
             // "entre 9 et 10h" needs none: "et" never says the time
             timeRangeStarts = listOf("de"),
+            minutesAfterHour =
+                mapOf(
+                    "et demie" to 30,
+                    "et demi" to 30,
+                    "et quart" to 15,
+                    "moins le quart" to -15,
+                    "moins quart" to -15,
+                ),
+            minutesBeforeHour = emptyMap(),
             morning = listOf("du matin"),
             afternoon = listOf("de l'après-midi", "du soir"),
         )

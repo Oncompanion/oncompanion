@@ -440,8 +440,8 @@ private class SpokenWhen(
 ) {
   private val durationsAgo = mutableListOf<Long>()
   private val daysAgo = mutableListOf<Long>()
-  /** The hours each time of day said could be, and its minutes. */
-  private val clockTimes = mutableListOf<Pair<List<Int>, Int>>()
+  /** The minutes of the day each time of day said could be. */
+  private val clockTimes = mutableListOf<List<Int>>()
   /** Whether a day other than today or [SpokenVocabulary.daysAgo] was said. */
   private var otherDay = false
   /** Whether a time of day was said as one end of a range ("de 9h à 10h", "at 9 or 10 am"). */
@@ -466,9 +466,9 @@ private class SpokenWhen(
     // Only the hours that have already come on that day are possible
     val times =
         clockTimes
-            .map { (hours, minutes) ->
-              hours
-                  .map { LocalTime.of(it, minutes) }
+            .map { minutesOfDay ->
+              minutesOfDay
+                  .map { LocalTime.ofSecondOfDay(it * 60L) }
                   .singleOrNull { !day.atTime(it).atZone(now.zone).isAfter(now) }
             }
             .distinct()
@@ -562,7 +562,7 @@ private class SpokenWhen(
     val clock = clockAt(i) ?: return 0
     if (!clock.saysHalfOfDay && !saysClock(i)) return 0
     if (inTimeRange(i, clock.length)) timeRange = true
-    clockTimes += clock.hours to clock.minutes
+    clockTimes += clock.minutesOfDay
     return clock.length
   }
 
@@ -575,7 +575,7 @@ private class SpokenWhen(
     val clock = Regex("(\\d{1,2})h(\\d{2})?").matchEntire(word)
     var length: Int
     val hour: Int
-    val minutes: Int
+    var minutes: Int
     if (clock != null) {
       hour = clock.groupValues[1].toInt()
       minutes = clock.groupValues[2].ifEmpty { "0" }.toInt()
@@ -585,6 +585,17 @@ private class SpokenWhen(
       minutes = 0
       length = 1 + anyAt(words, i + 1, vocabulary.clockWords)
     }
+    // "9h et demie", "9 heures moins le quart": only after an hour said as one
+    if (clock?.groupValues?.get(2).isNullOrEmpty() && (clock != null || length > 1)) {
+      longestAt(words, i + length, vocabulary.minutesAfterHour)?.let { (said, more) ->
+        minutes += more
+        length += said
+      }
+    }
+    // "half past 9 am", "quarter to 9 am"
+    vocabulary.minutesBeforeHour
+        .firstOrNull { lengthEndingAt(i, it.first) > 0 }
+        ?.let { minutes += it.second }
     val morning = anyAt(words, i + length, vocabulary.morning)
     val afternoon = anyAt(words, i + length, vocabulary.afternoon)
     // A number needs "o'clock", "heures", "am" or "pm" to be a time
@@ -598,7 +609,9 @@ private class SpokenWhen(
           afternoon > 0 -> listOf(hour % 12 + 12)
           else -> listOf(hour % 12, hour % 12 + 12)
         }
-    return Clock(hours, minutes, length, morning + afternoon > 0)
+    // "moins le quart" takes the time back into the hour before
+    val minutesOfDay = hours.map { Math.floorMod(it * 60 + minutes, MINUTES_PER_DAY) }
+    return Clock(minutesOfDay, length, morning + afternoon > 0)
   }
 
   /**
@@ -631,15 +644,18 @@ private class SpokenWhen(
   /**
    * A time of day read at a word.
    *
-   * @property hours the hours it could be: one, or one in the morning and one in the evening
-   * @property minutes its minutes
+   * @property minutesOfDay the minutes of the day it could be: one, or one in the morning and one
+   *   in the evening
    * @property length how many words it takes
    * @property saysHalfOfDay whether "am", "pm", "du matin" or "du soir" was said with it
    */
   private class Clock(
-      val hours: List<Int>,
-      val minutes: Int,
+      val minutesOfDay: List<Int>,
       val length: Int,
       val saysHalfOfDay: Boolean,
   )
+
+  private companion object {
+    const val MINUTES_PER_DAY = 24 * 60
+  }
 }
