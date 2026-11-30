@@ -698,11 +698,13 @@ Unreadable entries are forgotten: scheduling again replaces the alarm with the s
 `RemindersViewModel` collects it next to the appointment one, each on its own, so a failure of one
 never stops the other. On each resume it collects again with `repairUndelivered`: every reminder
 still to come is scheduled again, as Android removes the app's alarms when it loses the exact alarm
-access and the plans can't tell. Known limits: the tap that opens the prescription and the
-sign-out cleanup come later, and Android drops every alarm when the phone restarts; the next
-opening of the app schedules them again. As only the next 3 days are scheduled, a patient who
-doesn't open the app for 3 days gets no more medication reminders until they do; renewing them
-without opening the app is follow-up work.
+access and the plans can't tell. A reminder's ID starts with its prescription's
+(`rx/med@2030-01-01T18:00`), so a tap opens that prescription's detail, after the same account
+and patient checks as an appointment reminder (`ReminderTarget`). Known limits: the sign-out
+cleanup comes later, and Android drops every alarm when the phone restarts; the next opening of the
+app schedules them again. As only the next 3 days are scheduled, a patient who doesn't open the
+app for 3 days gets no more medication reminders until they do; renewing them without opening the
+app is follow-up work.
 
 ## Device settings
 
