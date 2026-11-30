@@ -700,7 +700,9 @@ never stops the other. On each resume it collects again with `repairUndelivered`
 still to come is scheduled again, as Android removes the app's alarms when it loses the exact alarm
 access and the plans can't tell. Known limits: the tap that opens the prescription and the
 sign-out cleanup come later, and Android drops every alarm when the phone restarts; the next
-opening of the app schedules them again.
+opening of the app schedules them again. As only the next 3 days are scheduled, a patient who
+doesn't open the app for 3 days gets no more medication reminders until they do; renewing them
+without opening the app is follow-up work.
 
 ## Device settings
 
