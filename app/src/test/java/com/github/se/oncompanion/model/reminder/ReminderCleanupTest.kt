@@ -45,6 +45,7 @@ class ReminderCleanupTest {
         .putString("one", "receipts")
         .putString("two", "other receipts")
         .commit()
+    scheduler.cancelled.clear()
     SessionAccess.reopen()
   }
 
@@ -121,5 +122,65 @@ class ReminderCleanupTest {
     ReminderCleanupProvider.install(context)
     deferred.clear("one")
     assertFalse(prefs("appointment_reminder_plans").contains("one"))
+  }
+
+  @Test
+  fun malformedIdentitiesAreIgnoredInRegistry_butRefusedInDurableQueue() {
+    val invalid =
+        listOf(
+            "https://local/one/appointment/id",
+            "oncompanion-reminder://other/one/appointment/id",
+            "oncompanion-reminder://local/one/id",
+            "oncompanion-reminder://local/one/appointment/%20",
+        )
+    for (tag in invalid) prefs("reminder_deliveries").edit().putString(tag, "version").commit()
+    ReminderCleanupPreferences(context, scheduler).clear("one")
+    assertEquals(setOf(one, tablet), scheduler.cancelled.toSet())
+    prefs("reminder_cleanup").edit().putStringSet("one", setOf(invalid.first())).commit()
+    assertThrows(IllegalStateException::class.java) {
+      ReminderCleanupPreferences(context, scheduler).clear("one")
+    }
+  }
+
+  @Test
+  fun failedQueueAndReceiptCommitsRemainRetryable_withoutDroppingCancellationIdentities() {
+    for ((name, failAt) in
+        listOf(
+            "reminder_cleanup" to 1,
+            "appointment_reminder_plans" to 1,
+            "medication_reminder_plans" to 1,
+            "reminder_cleanup" to 2,
+        )) {
+      before()
+      var commits = 0
+      val wrapped =
+          object : android.content.ContextWrapper(context) {
+            override fun getApplicationContext(): Context = this
+
+            override fun getSharedPreferences(
+                key: String,
+                mode: Int,
+            ): android.content.SharedPreferences {
+              val actual = context.getSharedPreferences(key, mode)
+              if (key != name) return actual
+              return object : android.content.SharedPreferences by actual {
+                override fun edit(): android.content.SharedPreferences.Editor {
+                  val editor = actual.edit()
+                  return object : android.content.SharedPreferences.Editor by editor {
+                    override fun commit(): Boolean =
+                        if (++commits == failAt) false else editor.commit()
+                  }
+                }
+              }
+            }
+          }
+      assertThrows(IllegalStateException::class.java) {
+        ReminderCleanupPreferences(wrapped, scheduler).clear("one")
+      }
+      if (name == "reminder_cleanup" && failAt == 1) assertTrue(scheduler.cancelled.isEmpty())
+      ReminderCleanupPreferences(context, scheduler).clear("one")
+      assertFalse(prefs("reminder_cleanup").contains("one"))
+      assertFalse(prefs("medication_reminder_plans").contains("one"))
+    }
   }
 }

@@ -24,12 +24,9 @@ interface CleanupJournal {
 
   /** Account retained until destructive cleanup finishes, also after authentication is cleared. */
   val ownerUid: String?
-    get() = null
 
   /** Persists [ownerUid] together with the recovery flag before credentials are removed. */
-  fun markPending(ownerUid: String?) {
-    setPending(true)
-  }
+  fun markPending(ownerUid: String?)
 
   /** Durably records or clears the recovery requirement; throws if storage fails. */
   fun setPending(pending: Boolean)
@@ -158,12 +155,13 @@ class SignOut(
       val recovery = checkNotNull(journal) { "Cleanup journal must be initialized" }
       withTimeout(timeoutMillis) { local.freeze() }
       withTimeout(timeoutMillis) { local.seal() }
-      recovery.markPending(recovery.ownerUid ?: expectedUid ?: auth.currentUser?.uid)
+      val owner = recovery.ownerUid ?: expectedUid ?: auth.currentUser?.uid
+      recovery.markPending(owner)
       clearMemory()
       // Keep trying independent cleanup stages, but never unlock after any failure.
       var failure: Exception? = null
       try {
-        reminders.clear(recovery.ownerUid ?: expectedUid ?: auth.currentUser?.uid)
+        reminders.clear(owner)
       } catch (error: Exception) {
         failure = error
       }

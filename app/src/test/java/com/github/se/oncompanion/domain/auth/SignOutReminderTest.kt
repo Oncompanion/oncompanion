@@ -85,4 +85,24 @@ class SignOutReminderTest {
     assertEquals(listOf("one"), owners)
     assertEquals(SignOutState.COMPLETE, signOut.state.value)
   }
+
+  @Test
+  fun legacyPendingJournalCanRecoverTheStillAuthenticatedOwner() = runTest {
+    val auth = FakeAuthRepository { com.github.se.oncompanion.model.auth.AuthUser(it) }
+    auth.signInWithGoogle("one")
+    val journal = com.github.se.oncompanion.model.session.FakeCleanupJournal(true)
+    val owners = mutableListOf<String?>()
+    val signOut =
+        SignOut(
+            auth,
+            FakeLocalSessionRepository(),
+            backgroundScope,
+            reminders = ReminderCleanup { owners += it },
+        )
+    signOut.initialize(journal)
+    signOut.retry {}
+    runCurrent()
+    assertEquals(listOf("one"), owners)
+    assertEquals(SignOutState.COMPLETE, signOut.state.value)
+  }
 }
