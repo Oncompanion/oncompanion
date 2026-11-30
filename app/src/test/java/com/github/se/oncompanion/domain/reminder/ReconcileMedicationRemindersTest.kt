@@ -130,7 +130,7 @@ class ReconcileMedicationRemindersTest {
         listOf(at("2030-01-01T18:00:00Z"), at("2030-01-02T09:00:00Z"), at("2030-01-02T18:00:00Z")),
         pending(),
     )
-    val reminder = scheduler.reminders.getValue(key("med@2030-01-01T18:00"))
+    val reminder = scheduler.reminders.getValue(key("rx/med@2030-01-01T18:00"))
     assertEquals("Ondansetron", reminder.title)
     assertEquals("1 tablet · Twice a day", reminder.text)
     assertEquals(MedicationReminderSync.SYNCHRONIZED, states.last())
@@ -193,7 +193,7 @@ class ReconcileMedicationRemindersTest {
     // A moved time cancels the old alarms
     save(medication(times = listOf("09:00", "19:00"), dosage = "2 tablets"))
     assertEquals(
-        listOf(key("med@2030-01-01T18:00"), key("med@2030-01-02T18:00")),
+        listOf(key("rx/med@2030-01-01T18:00"), key("rx/med@2030-01-02T18:00")),
         scheduler.cancelled,
     )
     assertEquals(
@@ -219,9 +219,9 @@ class ReconcileMedicationRemindersTest {
     for (change in cases) {
       save(medication())
       val job = watch()
-      assertEquals(3, scheduler.reminders.keys.count { it.itemId.startsWith("med@") })
+      assertEquals(3, scheduler.reminders.keys.count { it.itemId.startsWith("rx/med@") })
       change()
-      assertEquals(0, scheduler.reminders.keys.count { it.itemId.startsWith("med@") })
+      assertEquals(0, scheduler.reminders.keys.count { it.itemId.startsWith("rx/med@") })
       stop(job)
     }
   }
@@ -234,7 +234,7 @@ class ReconcileMedicationRemindersTest {
     save(medication(times = emptyList()))
     // The one at 18:00 rang: only the two to come are cancelled
     assertEquals(
-        listOf(key("med@2030-01-02T09:00"), key("med@2030-01-02T18:00")),
+        listOf(key("rx/med@2030-01-02T09:00"), key("rx/med@2030-01-02T18:00")),
         scheduler.cancelled,
     )
     assertTrue(plans.read("patient").isEmpty())
