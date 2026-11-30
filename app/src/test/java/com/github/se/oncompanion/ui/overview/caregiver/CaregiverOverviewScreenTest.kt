@@ -939,8 +939,11 @@ class CaregiverOverviewScreenTest {
     showAlexsOverview(alex)
     compose.waitForIdle()
 
-    // Seen while shown: remembered, and nothing new on the button
-    assertEquals(morningInstant, runBlocking { lastOpened.observe("caregiver").first() }["patient"])
+    // Seen while shown: remembered at the entry's time on the server, and nothing new on the button
+    assertEquals(
+        morningInstant.minusSeconds(30 * 60),
+        runBlocking { lastOpened.observe("caregiver").first() }["patient"],
+    )
     compose.onNodeWithTag(C.Tag.overview_whose_care_dot).assertDoesNotExist()
 
     compose.runOnUiThread { compose.activity.setContent {} }
