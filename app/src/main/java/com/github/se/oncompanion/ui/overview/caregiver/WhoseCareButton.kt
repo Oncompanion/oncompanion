@@ -52,10 +52,12 @@ internal fun WhoseCareButton(
   var isPulsing by remember { mutableStateOf(false) }
   val glow = remember { Animatable(0f) }
   LaunchedEffect(newsKey, animate) {
-    if (newsKey == null || newsKey == pulsedFor) return@LaunchedEffect
+    // Only an entry that wasn't new before: one being seen also changes the key
+    val before = pulsedFor?.split(" ").orEmpty()
+    val arrived = newsKey?.split(" ")?.any { it !in before } == true
     // Before the pulse, so a rotation in the middle doesn't start it over
     pulsedFor = newsKey
-    if (!animate) return@LaunchedEffect
+    if (!arrived || !animate) return@LaunchedEffect
     glow.snapTo(0f)
     isPulsing = true
     try {
