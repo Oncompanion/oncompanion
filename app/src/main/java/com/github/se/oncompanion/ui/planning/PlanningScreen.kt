@@ -42,7 +42,6 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.NotSharedMessage
-import com.github.se.oncompanion.ui.common.currentTime
 import com.github.se.oncompanion.ui.common.formatDateHeading
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
@@ -52,7 +51,6 @@ import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.reminder.ReminderPermissionViewModel
 import com.github.se.oncompanion.ui.reminder.rememberReminderPermissionNotice
 import com.github.se.oncompanion.ui.theme.Spacing
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -106,12 +104,6 @@ fun PlanningScreen(
     rememberReminderPermissionNotice(it, onAccessChanged = onReminderAccessChanged)
   }
   val state by viewModel.uiState.collectAsStateWithLifecycle()
-  // One clock for every row: their status moves on at each new minute while Planning is shown
-  val now by
-      remember(viewModel) { currentTime(viewModel.clock) }
-          .collectAsStateWithLifecycle(
-              initialValue = remember(viewModel) { viewModel.clock.instant() }
-          )
   val openItem: (PlanningItem) -> Unit = {
     openPlanningItem(it, onOpenAppointment, onOpenEvent, onOpenMedication)
   }
@@ -125,7 +117,6 @@ fun PlanningScreen(
       state = state,
       today = state.today,
       zoneId = viewModel.zoneId,
-      now = now,
       actions =
           PlanningActions(
               viewModel::selectDate,
@@ -166,7 +157,6 @@ internal fun openPlanningItem(
 /**
  * Stateless calendar and agenda; unavailable appointment actions are omitted.
  *
- * @param now the time the rows' status is worked out at: the screen's clock, a fixed time in tests
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
  */
 @Composable
@@ -176,7 +166,6 @@ fun PlanningContent(
     zoneId: ZoneId,
     actions: PlanningActions,
     modifier: Modifier = Modifier,
-    now: Instant,
     bottomBar: @Composable () -> Unit = {},
     caregiverOf: String? = null,
     reminderNotice: (@Composable () -> Unit)? = null,
@@ -204,7 +193,6 @@ fun PlanningContent(
             actions.onRetry,
             actions.onItemClick,
             Modifier.weight(1f),
-            now = now,
             listEnd = listEnd,
             canOpenItem = actions.canOpenItem,
             header =
@@ -397,7 +385,6 @@ internal fun PlanningAgenda(
     onRetry: () -> Unit,
     onItemClick: ((PlanningItem) -> Unit)?,
     modifier: Modifier = Modifier,
-    now: Instant,
     listEnd: Dp = 96.dp,
     canAdd: Boolean = false,
     canOpenItem: (PlanningItem) -> Boolean = { true },
@@ -417,7 +404,6 @@ internal fun PlanningAgenda(
       @Composable { item: PlanningItem ->
         PlanningRow(
             item,
-            now,
             zoneId,
             timeFormatter,
             isToday,
