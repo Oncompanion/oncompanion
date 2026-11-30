@@ -59,6 +59,7 @@ import com.github.se.oncompanion.ui.carecircle.ChosenPatient
 import com.github.se.oncompanion.ui.carecircle.JoinCareCircleScreen
 import com.github.se.oncompanion.ui.carecircle.JoinCareCircleViewModel
 import com.github.se.oncompanion.ui.carecircle.WhoseCareScreen
+import com.github.se.oncompanion.ui.carecircle.WhoseCareSwitch
 import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
 import com.github.se.oncompanion.ui.common.RejectedWriteSnackbar
 import com.github.se.oncompanion.ui.events.EventDetailScreen
@@ -312,7 +313,18 @@ private fun SessionNavHost(
 
     navigation(startDestination = Screen.OVERVIEW, route = Route.OVERVIEW) {
       composable(Screen.OVERVIEW) {
-        OverviewRoute(navigationActions, chosenPatient, clock, bottomBar)
+        // Only in caregiver mode: a patient never opens "Whose care?", so it never listens
+        val whoseCare: @Composable () -> WhoseCareSwitch = {
+          WhoseCareSwitch(
+              viewModel = viewModel { WhoseCareViewModel() },
+              // The Overview's ViewModel is keyed by the patient: their day replaces this one
+              onChoose = caregiverMode::choose,
+              // Back from the invite code returns to the Overview
+              onFollowSomeoneNew = { navigationActions.navigateTo(Screen.JOIN_CIRCLE) },
+              onSignedOut = signOut,
+          )
+        }
+        OverviewRoute(navigationActions, chosenPatient, clock, bottomBar, whoseCare)
       }
     }
 
@@ -340,7 +352,7 @@ private fun SessionNavHost(
         PlanningScreen(
             navigationActions,
             planningViewModel,
-            // A caregiver only sees "Add" when the patient lets them add appointments (US-41)
+            // A caregiver only sees "Add" when the patient lets them add appointments
             onAddAppointment = { navigationActions.navigateTo(Screen.appointmentAdd(it)) },
             onOpenAppointment = appointmentOpener(navigationActions),
             onOpenEvent = eventOpener(navigationActions),
@@ -359,7 +371,7 @@ private fun SessionNavHost(
       ) { entry ->
         val id = requireNotNull(entry.arguments?.getString(Screen.APPOINTMENT_ID))
         // In caregiver mode, the chosen patient's appointment, which the patient may let the
-        // caregiver edit and delete (US-46)
+        // caregiver edit and delete
         val detail: AppointmentDetailViewModel = viewModel {
           AppointmentDetailViewModel(id, patientUid = chosenPatient?.uid)
         }
@@ -379,7 +391,7 @@ private fun SessionNavHost(
           arguments = listOf(navArgument(Screen.APPOINTMENT_ID) { type = NavType.StringType }),
       ) { entry ->
         val id = requireNotNull(entry.arguments?.getString(Screen.APPOINTMENT_ID))
-        // In caregiver mode, the chosen patient's appointment (US-46)
+        // In caregiver mode, the chosen patient's appointment
         val form: AppointmentFormViewModel = viewModel {
           AppointmentFormViewModel(
               LocalDate.now(clock),
@@ -412,7 +424,7 @@ private fun SessionNavHost(
             runCatching { LocalDate.parse(entry.arguments?.getString(Screen.APPOINTMENT_DATE)) }
                 .getOrNull()
                 ?.takeIf { it.year in 1..9999 } ?: LocalDate.now(clock)
-        // In caregiver mode, the appointment goes in the chosen patient's planning (US-41)
+        // In caregiver mode, the appointment goes in the chosen patient's planning
         val form: AppointmentFormViewModel = viewModel {
           AppointmentFormViewModel(date, patientUid = chosenPatient?.uid)
         }
@@ -507,11 +519,11 @@ private fun SessionNavHost(
             entry.arguments?.getString(Screen.SYMPTOM_TYPE)?.let { name ->
               SymptomType.entries.firstOrNull { it.name == name }
             }
-        // "Speak how you feel" on the Overview opens it already listening (US-73)
+        // "Speak how you feel" on the Overview opens it already listening
         val speak = entry.arguments?.getBoolean(Screen.SYMPTOM_SPEAK) == true
         // Saving returns to where the form was opened: the journal, where the new entry is at the
         // top, or the Overview
-        // In caregiver mode, the symptom goes in the chosen patient's journal (US-22)
+        // In caregiver mode, the symptom goes in the chosen patient's journal
         // The app's context, not the activity's: the ViewModel outlives a rotation
         val app = LocalContext.current.applicationContext
         AddSymptomScreen(
@@ -535,7 +547,7 @@ private fun SessionNavHost(
       ) { entry ->
         val symptomId = entry.arguments?.getString(Screen.SYMPTOM_DETAIL_ID).orEmpty()
         // Saving returns to the detail, which shows the change
-        // In caregiver mode, the chosen patient's symptom (US-46)
+        // In caregiver mode, the chosen patient's symptom
         val app = LocalContext.current.applicationContext
         AddSymptomScreen(
             viewModel =
@@ -566,7 +578,7 @@ private fun SessionNavHost(
             onScan = dropUnlessResumed { navigationActions.navigateTo(Screen.PRESCRIPTION_SCAN) },
             onOpen = { id -> navigationActions.navigateTo(Screen.prescriptionDetail(id)) },
             caregiverOf = chosenPatient?.firstName,
-            // The patient reviews a prescription a caregiver added in the form (US-43)
+            // The patient reviews a prescription a caregiver added in the form
             onReview = { id -> navigationActions.navigateTo(Screen.prescriptionEdit(id)) },
             bottomBar = {
               if (chosenPatient == null) {
@@ -639,7 +651,7 @@ private fun SessionNavHost(
             onClose = dropUnlessResumed { navigationActions.goBack() },
             // Saving returns to the detail, which shows the correction
             onSaved = navigationActions::goBack,
-            // A rejected prescription has no detail any more: back to the list (US-43)
+            // A rejected prescription has no detail any more: back to the list
             onRejected = { navController.popBackStack(Screen.PRESCRIPTIONS, inclusive = false) },
         )
       }
@@ -665,7 +677,7 @@ private fun SessionNavHost(
         val handoff = scanHandoffViewModel(navController, entry)
         PrescriptionFormScreen(
             // Reviews the scanned prescription if it was just read, empty otherwise. In caregiver
-            // mode, it goes in the chosen patient's prescriptions, waiting for them (US-43)
+            // mode, it goes in the chosen patient's prescriptions, waiting for them
             viewModel =
                 viewModel {
                   PrescriptionFormViewModel(
@@ -864,6 +876,7 @@ private fun OverviewRoute(
     patient: ChosenPatient?,
     clock: Clock,
     bottomBar: BottomBarUiState,
+    whoseCare: @Composable () -> WhoseCareSwitch,
 ) {
   val onOpenAppointment = appointmentOpener(navigationActions)
   val onOpenEvent = eventOpener(navigationActions)
@@ -882,11 +895,11 @@ private fun OverviewRoute(
           viewModel(key = patient.uid) {
             CaregiverOverviewViewModel(patientUid = patient.uid, clock = clock)
           },
-      patientName = patient.firstName,
+      patient = patient,
       navigationActions = navigationActions,
       onOpenAppointment = onOpenAppointment,
       onOpenEvent = onOpenEvent,
-      onSwitchPatient = { navigationActions.navigateTo(Screen.WHOSE_CARE_SWITCH) },
+      whoseCare = whoseCare(),
       bottomBar = bottomBar,
   )
 }
