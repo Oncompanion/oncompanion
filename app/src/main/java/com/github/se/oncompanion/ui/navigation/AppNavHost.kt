@@ -90,6 +90,7 @@ import com.github.se.oncompanion.ui.profile.EditProfileViewModel
 import com.github.se.oncompanion.ui.profile.ProfileScreen
 import com.github.se.oncompanion.ui.profile.ProfileViewModel
 import com.github.se.oncompanion.ui.reminder.ReminderPermissionViewModel
+import com.github.se.oncompanion.ui.reminder.ReminderTarget
 import com.github.se.oncompanion.ui.settings.AppearanceScreen
 import com.github.se.oncompanion.ui.settings.DateFormatScreen
 import com.github.se.oncompanion.ui.settings.DateTimeSettingsScreen
@@ -126,7 +127,7 @@ fun AppNavHost(
     startRoute: String = Route.AUTH,
     credentialProvider: GoogleCredentialProvider = rememberGoogleCredentialProvider(),
     clock: Clock = Clock.systemDefaultZone(),
-    reminderAppointment: String? = null,
+    reminderTarget: ReminderTarget? = null,
     onReminderHandled: () -> Boolean = { true },
     onReminderAccessChanged: () -> Unit = {},
 ) {
@@ -147,7 +148,7 @@ fun AppNavHost(
             credentialProvider,
             savedState,
             clock,
-            reminderAppointment,
+            reminderTarget,
             onReminderHandled,
             onReminderAccessChanged,
         )
@@ -164,7 +165,7 @@ private fun SessionNavHost(
     credentialProvider: GoogleCredentialProvider,
     savedState: androidx.lifecycle.SavedStateHandle,
     clock: Clock,
-    reminderAppointment: String?,
+    reminderTarget: ReminderTarget?,
     onReminderHandled: () -> Boolean,
     onReminderAccessChanged: () -> Unit,
 ) {
@@ -194,14 +195,12 @@ private fun SessionNavHost(
   }
 
   val currentEntry by navController.currentBackStackEntryAsState()
-  LaunchedEffect(reminderAppointment, currentEntry) {
+  LaunchedEffect(reminderTarget, currentEntry) {
     // Wait until sign-in/onboarding/account resolution has installed the patient's graph.
     if (
-        canOpenAppointmentReminder(currentEntry?.destination) &&
-            reminderAppointment != null &&
-            onReminderHandled()
+        canOpenReminder(currentEntry?.destination) && reminderTarget != null && onReminderHandled()
     ) {
-      navigationActions.navigateTo(Screen.appointmentDetail(reminderAppointment))
+      navigationActions.navigateTo(reminderTarget.route())
     }
   }
 

@@ -29,7 +29,7 @@ import com.github.se.oncompanion.model.speech.SpeechRecognizerProvider
 import com.github.se.oncompanion.ui.navigation.AppNavHost
 import com.github.se.oncompanion.ui.navigation.StartViewModel
 import com.github.se.oncompanion.ui.reminder.RemindersViewModel
-import com.github.se.oncompanion.ui.reminder.appointmentReminder
+import com.github.se.oncompanion.ui.reminder.reminderTarget
 import com.github.se.oncompanion.ui.theme.AppAppearanceRoot
 import com.github.se.oncompanion.ui.theme.AppAppearanceViewModel
 
@@ -81,7 +81,7 @@ class MainActivity : AppCompatActivity() {
         startRoute?.let {
           AppNavHost(
               startRoute = it,
-              reminderAppointment = reminderState.appointmentId,
+              reminderTarget = reminderState.target,
               onReminderHandled = reminders::consume,
               onReminderAccessChanged = reminders::refresh,
           )
@@ -105,6 +105,6 @@ class MainActivity : AppCompatActivity() {
   private fun acceptReminder(intent: Intent) {
     // Recents may reuse the original notification intent after Back finished the root Activity.
     if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-    intent.appointmentReminder()?.let { (owner, item) -> reminders.open(owner, item) }
+    intent.reminderTarget()?.let { (owner, target) -> reminders.open(owner, target) }
   }
 }

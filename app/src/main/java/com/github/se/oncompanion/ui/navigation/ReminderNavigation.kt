@@ -1,13 +1,22 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.navigation
 
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
+import com.github.se.oncompanion.ui.reminder.ReminderTarget
 
 /** A notification waits for a graph and cannot skip account resolution, sign-in or onboarding. */
-internal fun canOpenAppointmentReminder(destination: NavDestination?): Boolean =
+internal fun canOpenReminder(destination: NavDestination?): Boolean =
     destination != null &&
         destination.hierarchy.none {
           it.route in setOf(Route.AUTH, Route.ONBOARDING, Route.ACCOUNT_CHECK)
         }
+
+/** The detail screen a tapped reminder opens. */
+internal fun ReminderTarget.route(): String =
+    when (kind) {
+      ReminderTarget.Kind.APPOINTMENT -> Screen.appointmentDetail(id)
+      ReminderTarget.Kind.PRESCRIPTION -> Screen.prescriptionDetail(id)
+    }

@@ -129,7 +129,9 @@ class ReminderBootTest {
     val tags =
         setOf(
             ReminderKey(owner, "appointment", id).uri().toString(),
-            ReminderKey(owner, "medication", "boot-med@${medicationDay}T$time").uri().toString(),
+            ReminderKey(owner, "medication", "boot-rx/boot-med@${medicationDay}T$time")
+                .uri()
+                .toString(),
         )
     fixture.edit {
       clear()

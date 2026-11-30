@@ -18,16 +18,16 @@ import org.robolectric.annotation.Config
 class ReminderNavigationTest {
   @Test
   fun tapWaitsForGraphAndEveryAccountFlow_includingItsChildScreens() {
-    assertFalse(canOpenAppointmentReminder(null))
+    assertFalse(canOpenReminder(null))
     for (route in listOf(Route.AUTH, Route.ONBOARDING, Route.ACCOUNT_CHECK)) {
       val graph = NavGraph(NavGraphNavigator(NavigatorProvider())).apply { this.route = route }
       val child = NavDestination("test").apply { this.route = "child" }
       graph.addDestination(child)
-      assertFalse(canOpenAppointmentReminder(graph))
-      assertFalse(canOpenAppointmentReminder(child))
+      assertFalse(canOpenReminder(graph))
+      assertFalse(canOpenReminder(child))
     }
     for (route in listOf(Route.OVERVIEW, Route.PLANNING)) {
-      assertTrue(canOpenAppointmentReminder(NavDestination("test").apply { this.route = route }))
+      assertTrue(canOpenReminder(NavDestination("test").apply { this.route = route }))
     }
   }
 }

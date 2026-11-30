@@ -35,7 +35,7 @@ enum class AppointmentReminderSync {
  * Reconciles the signed-in patient's appointment snapshots with device alarms. Nothing starts until
  * [observe] is collected by the Activity-owned integration. Receipts suppress repeated immediate
  * scheduling across normal process recreation, not a device reboot or an atomic transaction between
- * preferences and AlarmManager. Alarms are not restored after the phone restarts.
+ * preferences and AlarmManager. Reboot recovery invokes the same repair rules from cached data.
  */
 class ReconcileAppointmentReminders(
     private val text: AppointmentReminderText,
