@@ -440,7 +440,7 @@ class WhoseCareViewModelTest {
   fun theDayShownNow_isNeverNew_evenBeforeTheStoreHasCaughtUp() = runTest {
     follow("p-anne", "Anne", CarePermission.SYMPTOMS)
     lastOpened.markOpened(caregiver, "p-anne", at(7, 0))
-    // Remembers nothing more: as if writing to the phone were slow
+    // Remembers nothing more: as if the write were slow
     val slow =
         object : LastOpened by lastOpened {
           override fun markOpened(caregiverUid: String, patientUid: String, at: Instant) = Unit
@@ -472,18 +472,18 @@ class WhoseCareViewModelTest {
     follow("p-anne", "Anne", CarePermission.SYMPTOMS, joinedAt = at(7, 0))
     follow("p-paul", "Paul", CarePermission.SYMPTOMS, joinedAt = at(7, 0))
     logs("p-anne", "a1", loggedAt = at(8, 0))
-    // Only Anne's day was opened on this phone, after her entry
+    // Only Anne's day was opened, after her entry
     lastOpened.markOpened(caregiver, "p-anne", at(8, 0))
     val vm = viewModel()
     advanceUntilIdle()
-    // Paul's day was never opened on this phone, and he had logged nothing
+    // Paul's day was never opened, and he had logged nothing
     logs("p-paul", "p1", loggedAt = at(9, 10))
     advanceUntilIdle()
     assertEquals(setOf("p-paul"), vm.newIds)
   }
 
   @Test
-  fun neverOpenedOnThisPhone_onlyWhatWasLoggedSinceJoiningIsNew_evenAfterAnEmptyAnswer() = runTest {
+  fun neverOpened_onlyWhatWasLoggedSinceJoiningIsNew_evenAfterAnEmptyAnswer() = runTest {
     follow("p-anne", "Anne", CarePermission.SYMPTOMS, joinedAt = at(8, 30))
     val vm = viewModel()
     // First an empty journal, as the phone's cache can answer before the server
@@ -502,7 +502,7 @@ class WhoseCareViewModelTest {
   }
 
   @Test
-  fun neverOpenedOnThisPhone_whatTheyLogWhileTheirDayIsShown_isSeen() = runTest {
+  fun neverOpened_whatTheyLogWhileTheirDayIsShown_isSeen() = runTest {
     follow("p-anne", "Anne", CarePermission.SYMPTOMS, joinedAt = at(7, 0))
     val vm = viewModel()
     advanceUntilIdle()
