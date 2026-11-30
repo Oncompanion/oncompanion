@@ -74,6 +74,10 @@ wait_for_package_manager
 # test. The whole device's logcat is recorded, to see what happened when a test fails
 adb shell settings put global hide_error_dialogs 1
 adb logcat -v time > emulator-logcat.txt &
+# When the shard fails, the emulator is killed right after this script, before the recording above
+# has caught up with the log, so its end is missing: the log as it is then is dumped beside it. A
+# separate file, as the dump only holds the last 2 MB of the log while the recording holds it all
+trap '[ $? = 0 ] || adb logcat -d -v time > emulator-logcat-at-failure.txt' EXIT
 
 # The artifact keeps the folders under app/build/outputs/apk
 install_apk apks/debug/app-debug.apk
