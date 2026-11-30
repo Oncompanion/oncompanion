@@ -30,6 +30,7 @@ import com.github.se.oncompanion.model.speech.SpeechRecognizerProvider
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.reminder.ReminderTarget
 import com.github.se.oncompanion.ui.reminder.RemindersViewModel
 import com.github.se.oncompanion.ui.theme.AppAppearanceViewModel
 import com.github.se.oncompanion.ui.theme.SurfaceDark
@@ -82,7 +83,9 @@ class MainActivityTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun reminderRequest_keepsItsActivityOwnerAcrossRotation_withoutBypassingSignIn() {
     val model = ViewModelProvider(composeTestRule.activity)[RemindersViewModel::class.java]
-    composeTestRule.runOnIdle { model.open("patient", "visit") }
+    composeTestRule.runOnIdle {
+      model.open("patient", ReminderTarget(ReminderTarget.Kind.APPOINTMENT, "visit"))
+    }
     composeTestRule.activityRule.scenario.recreate()
     composeTestRule.waitForIdle()
     composeTestRule.runOnIdle {
@@ -90,7 +93,7 @@ class MainActivityTest {
           model,
           ViewModelProvider(composeTestRule.activity)[RemindersViewModel::class.java],
       )
-      assertEquals(null, model.uiState.value.appointmentId)
+      assertEquals(null, model.uiState.value.target)
     }
     composeTestRule.onNodeWithTag(C.Tag.sign_in_screen).assertIsDisplayed()
   }
@@ -120,7 +123,7 @@ class MainActivityTest {
       composeTestRule.waitForIdle()
       composeTestRule.runOnIdle {
         assertSame(model, ViewModelProvider(activity)[RemindersViewModel::class.java])
-        assertEquals(null, model.uiState.value.appointmentId)
+        assertEquals(null, model.uiState.value.target)
       }
       composeTestRule.onNodeWithTag(C.Tag.sign_in_screen).assertIsDisplayed()
     } finally {
@@ -156,8 +159,8 @@ class MainActivityTest {
       try {
         controller.create().start().resume()
         assertEquals(
-            if (fromHistory) null else listOf("patient", "visit"),
-            saved.get<List<String>>("appointment_reminder_request"),
+            if (fromHistory) null else listOf("patient", "APPOINTMENT", "visit"),
+            saved.get<List<String>>("reminder_request"),
         )
       } finally {
         controller.pause().stop().destroy()

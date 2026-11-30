@@ -180,7 +180,8 @@ class ReconcileMedicationReminders(
           medication.reminderTimes.mapNotNull { time ->
             // The patient chose the time on this phone, so it rings at that time where they are
             val at = day.atTime(time).atZone(zone).toInstant()
-            val id = "${medication.id}@${day}T$time"
+            // The prescription leads, so a tapped reminder knows which one to open
+            val id = "${medication.prescriptionId}/${medication.id}@${day}T$time"
             if (at > now) Reminder(key(owner, id), at, medication.name, text) else null
           }
         }
@@ -199,5 +200,9 @@ class ReconcileMedicationReminders(
 
     /** The [ReminderKey.feature] of medication reminders. */
     const val FEATURE = "medication"
+
+    /** The prescription a medication reminder's [ReminderKey.itemId] is about, if it says one. */
+    fun prescriptionOf(itemId: String): String? =
+        itemId.substringBefore('/', "").takeIf { it.isNotBlank() }
   }
 }
