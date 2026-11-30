@@ -414,6 +414,8 @@ class SpokenSymptomParserTest {
             Case("I'm tired and the nausea and pain are gone", listOf(FATIGUE)),
             Case("I feel really tired and the nausea and pain are gone", listOf(FATIGUE)),
             Case("I feel sick and the headache and pain are gone", listOf(NAUSEA)),
+            // ...but the same symptom named in the group is said and over: not guessed
+            Case("I feel sick and the nausea and pain are gone"),
             // ...but "went away" still ends a state said just before it
             Case("Feeling sick went away after lunch"),
             // "has gone" right after a symptom only
@@ -442,6 +444,7 @@ class SpokenSymptomParserTest {
             ),
             // ...but "la fatigue" is named, not a state: it is over with the others
             Case("la fatigue et les nausées sont passées"),
+            Case("je me sens nauséeuse et les nausées et les douleurs sont passées"),
             Case("la fièvre est tombée, je suis fatiguée", listOf(FATIGUE)),
             Case("j'avais mal à la tête mais c'est passé"),
             Case("j'ai mal depuis que le médecin est passé", listOf(PAIN)),

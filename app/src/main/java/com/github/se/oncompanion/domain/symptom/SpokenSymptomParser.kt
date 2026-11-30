@@ -179,8 +179,11 @@ private class SpokenSymptoms(
   /** The symptoms said together last ("the nausea and pain"), which "are gone" says are over. */
   private var group = mutableListOf<SymptomType>()
   private var groupState = GroupState.NONE
-  /** The symptoms of [group] said as a state ("I'm tired"), which "are gone" says nothing of. */
-  private var groupStates = mutableSetOf<SymptomType>()
+  /**
+   * The symptoms of [group] named rather than said as a state ("I'm tired"): those "are gone" says
+   * are over.
+   */
+  private var groupNamed = mutableListOf<SymptomType>()
   /** Every group of symptoms said together, with the word it starts at. */
   private val groups = mutableListOf<Pair<Int, List<SymptomType>>>()
   /** Where the last symptom said ends, or -1: a number alone can only follow a symptom. */
@@ -289,7 +292,7 @@ private class SpokenSymptoms(
     val after = state == GroupState.AFTER_SYMPTOM
     val pluralEnding = anyAt(words, i, vocabulary.pluralEndings, vocabulary.fillers)
     if (pluralEnding > 0) {
-      if (after) negated += group.filter { it !in groupStates }
+      if (after) negated += groupNamed
       return pluralEnding
     }
     return anyAt(words, i, vocabulary.endings, vocabulary.fillers).also {
@@ -309,12 +312,13 @@ private class SpokenSymptoms(
     } else {
       group = mutableListOf(type)
       groups += i to group
-      groupStates = mutableSetOf()
+      groupNamed = mutableListOf()
     }
     // A state ("I'm tired", "feel sick") is said together with the symptoms after it, but "are
-    // gone" is about those named only: "I'm tired and the nausea and pain are gone"
-    if (state == GroupState.AFTER_STATE_VERB || words[i] in vocabulary.stateVerbs) {
-      groupStates += type
+    // gone" is about those named only: "I'm tired and the nausea and pain are gone". The same
+    // symptom named after it is over, so it is left out ("I feel sick and the nausea... are gone")
+    if (state != GroupState.AFTER_STATE_VERB && words[i] !in vocabulary.stateVerbs) {
+      groupNamed += type
     }
     groupState = GroupState.AFTER_SYMPTOM
     symptomEnd = i + length
