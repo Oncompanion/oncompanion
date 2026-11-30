@@ -21,6 +21,7 @@ import com.github.se.oncompanion.model.medication.SeenPrescriptionsPreferences
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsProvider
 import com.github.se.oncompanion.model.reminder.MedicationReminderPlansProvider
 import com.github.se.oncompanion.model.reminder.ReminderCleanupProvider
+import com.github.se.oncompanion.model.reminder.ReminderRecovery
 import com.github.se.oncompanion.model.reminder.ReminderSchedulerProvider
 import com.github.se.oncompanion.model.session.PreferencesCleanupJournal
 import com.github.se.oncompanion.model.settings.SettingsRepositoryProvider
@@ -43,6 +44,7 @@ class MainActivity : AppCompatActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     // Android's splash screen stays until we know where to start (sign-in, onboarding or Overview)
     val splashScreen = installSplashScreen()
+    ReminderRecovery.foreground(applicationContext)
     val journal = PreferencesCleanupJournal(getSharedPreferences("session_cleanup", MODE_PRIVATE))
     // Capture legacy queue owners before any ViewModel can start Firestore operations.
     ReminderCleanupProvider.install(applicationContext)
@@ -90,6 +92,7 @@ class MainActivity : AppCompatActivity() {
 
   override fun onResume() {
     super.onResume()
+    ReminderRecovery.foreground(applicationContext)
     reminders.refresh()
   }
 

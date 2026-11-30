@@ -1,0 +1,149 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
+
+package com.github.se.oncompanion.model.reminder
+
+import android.Manifest
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.content.edit
+import androidx.core.net.toUri
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.github.se.oncompanion.domain.reminder.*
+import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.medication.*
+import com.github.se.oncompanion.utils.EmulatorTestData
+import com.github.se.oncompanion.utils.FirebaseEmulator
+import java.time.*
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.tasks.await
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Exercises Android's real recovery job without an Activity, with an optional two-process reboot
+ * fixture.
+ */
+@RunWith(AndroidJUnit4::class)
+class ReminderBootTest {
+  private val context = ApplicationProvider.getApplicationContext<Context>()
+  private val instrumentation = InstrumentationRegistry.getInstrumentation()
+  private val fixture = context.getSharedPreferences("reminder_boot_fixture", Context.MODE_PRIVATE)
+  private val versions = context.getSharedPreferences("reminder_deliveries", Context.MODE_PRIVATE)
+
+  @Test
+  fun bootRecoveryRestoresCachedAlarmsWithoutOpeningAScreen() = runBlocking {
+    val phase = InstrumentationRegistry.getArguments().getString("reminderBootPhase")
+    if (phase != "verify") prepare()
+    if (phase == "prepare") return@runBlocking
+    try {
+      if (phase != "verify") {
+        // Leave receipts intact, but remove device alarms, like Android does on reboot.
+        keys().forEach { AlarmReminderScheduler(context).cancel(it) }
+        ReminderBootReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+      }
+      val complete = java.util.concurrent.CountDownLatch(1)
+      fun restored(): Boolean =
+          keys().all {
+            val next = versions.getString(it.uri().toString(), null)
+            next != null && next != fixture.getString(it.uri().toString(), null)
+          }
+      val listener =
+          android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            if (restored()) complete.countDown()
+          }
+      versions.registerOnSharedPreferenceChangeListener(listener)
+      try {
+        if (restored()) complete.countDown()
+        assertTrue(
+            "Both cached reminder kinds were rebuilt by the Android job",
+            complete.await(20, java.util.concurrent.TimeUnit.SECONDS),
+        )
+      } finally {
+        versions.unregisterOnSharedPreferenceChangeListener(listener)
+      }
+      assertEquals(fixture.getString("owner", null), FirebaseEmulator.auth.currentUser?.uid)
+      assertEquals(2, keys().size)
+    } finally {
+      ReminderRecovery.foreground(context)
+      keys().forEach { AlarmReminderScheduler(context).cancel(it) }
+      FirebaseEmulator.auth.signOut()
+    }
+  }
+
+  private suspend fun prepare() {
+    ReminderRecovery.foreground(context)
+    val owner = EmulatorTestData.createUser("boot-reminders")
+    EmulatorTestData.createProfile("PATIENT", "Fictional Alex")
+    if (Build.VERSION.SDK_INT >= 33)
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    if (Build.VERSION.SDK_INT >= 31)
+        instrumentation.uiAutomation
+            .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+            .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+    val manager = context.getSystemService(NotificationManager::class.java)
+    manager.deleteNotificationChannel(REMINDER_CHANNEL_ID)
+    ReminderSchedulerProvider.install(context)
+    AppointmentRemindersProvider.install(context)
+    MedicationReminderPlansProvider.install(context)
+    val id =
+        AppointmentRepositoryProvider.repository.addAppointment(
+            owner,
+            Appointment(
+                "",
+                "Fictional reboot visit",
+                Instant.now().plusSeconds(86400),
+                AppointmentType.OTHER,
+            ),
+        )
+    val day = LocalDate.now()
+    val time = LocalTime.now().plusMinutes(30).withSecond(0).withNano(0)
+    val medicationDay = if (time < LocalTime.now()) day.plusDays(1) else day
+    MedicationRepositoryProvider.repository.addPrescription(
+        owner,
+        Prescription(
+            "boot-rx",
+            prescribedOn = day,
+            medications =
+                listOf(
+                    Medication(
+                        "boot-med",
+                        "boot-rx",
+                        "Fictional tablet",
+                        startDate = medicationDay,
+                        durationDays = 1,
+                        reminderTimes = listOf(time),
+                    )
+                ),
+        ),
+    )
+    FirebaseEmulator.firestore.waitForPendingWrites().await()
+    assertEquals(ReminderRestoration.COMPLETE, RestoreReminders()())
+    val tags =
+        setOf(
+            ReminderKey(owner, "appointment", id).uri().toString(),
+            ReminderKey(owner, "medication", "boot-med@${medicationDay}T$time").uri().toString(),
+        )
+    fixture.edit {
+      clear()
+      putString("owner", owner)
+      putStringSet("tags", tags)
+      for (tag in tags) putString(tag, checkNotNull(versions.getString(tag, null)))
+      assertTrue(commit())
+    }
+  }
+
+  private fun keys(): List<ReminderKey> =
+      fixture.getStringSet("tags", emptySet()).orEmpty().map { tag ->
+        val uri = tag.toUri()
+        val parts = uri.pathSegments.toList()
+        ReminderKey(parts[0], parts[1], parts[2])
+      }
+}
