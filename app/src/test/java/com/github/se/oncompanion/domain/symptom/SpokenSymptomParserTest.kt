@@ -86,6 +86,8 @@ class SpokenSymptomParserTest {
             Case("0 hours ago"),
             Case("headache at 9 am", listOf(HEADACHE), time = at(9)),
             Case("headache at 1:30 p.m.", listOf(HEADACHE), time = at(13, 30)),
+            // "1.30" is a time, not a decimal
+            Case("headache at 1.30 pm", listOf(HEADACHE), time = at(13, 30)),
             // 9 pm hasn't come yet, so only 9 in the morning is possible
             Case("headache at 9 o'clock", listOf(HEADACHE), time = at(9)),
             // Both 9:00 and 21:00 are possible yesterday: not guessed
@@ -349,8 +351,10 @@ class SpokenSymptomParserTest {
             Case("fièvre à 38", listOf(FEVER)),
             Case("un peu nauséeuse", listOf(NAUSEA)),
             Case("douleur 7,5 sur 10", listOf(PAIN)),
+            Case("douleur 7,5", listOf(PAIN)),
             Case("douleur sept et demi sur dix", listOf(PAIN)),
             Case("mal à la tête 7 ou 8 sur 10", listOf(HEADACHE)),
+            Case("mal à la tête 7 ou 8", listOf(HEADACHE)),
             Case("mal à la tête 7 à 8 sur 10", listOf(HEADACHE)),
             Case("mal à la tête entre 7 et 8 sur 10", listOf(HEADACHE)),
         ),
