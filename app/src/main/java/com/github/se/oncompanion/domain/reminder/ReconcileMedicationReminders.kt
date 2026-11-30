@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.domain.reminder
@@ -89,6 +90,13 @@ class ReconcileMedicationReminders(
     if (error is CancellationException) throw error
     emit(MedicationReminderSync.FAILED)
   }
+
+  /**
+   * Rebuilds [owner]'s cached reminders using the same timing and deduplication rules as live
+   * updates.
+   */
+  internal fun restore(owner: String, entries: List<Medication>): MedicationReminderSync =
+      reconcile(owner, entries, true)
 
   private fun reconcile(
       owner: String,

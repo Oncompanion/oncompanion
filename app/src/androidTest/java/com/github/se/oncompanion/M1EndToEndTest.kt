@@ -62,6 +62,7 @@ import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.tasks.await
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -237,6 +238,76 @@ class M1EndToEndTest {
       scheduler.cancel(key)
       opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
       instrumentation.removeMonitor(monitor)
+    }
+  }
+
+  @Test
+  fun appointmentReminders_restoreOffline_andReturnAfterSignOutAndSignIn() {
+    ui.startApp(signIn)
+    signInAndOnboard(firstName = "Sam")
+    val context = compose.activity.applicationContext
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    if (Build.VERSION.SDK_INT >= 33)
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    if (Build.VERSION.SDK_INT >= 31)
+        instrumentation.uiAutomation
+            .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+            .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+    ReminderSchedulerProvider.install(context)
+    com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider.install(context)
+    MedicationReminderPlansProvider.install(context)
+    ReminderCleanupProvider.install(context)
+    val owner = checkNotNull(FirebaseEmulator.auth.currentUser).uid
+    val id = runBlocking {
+      AppointmentRepositoryProvider.repository.addAppointment(
+          owner,
+          Appointment(
+              "",
+              "Fictional recovery visit",
+              Instant.now().plusSeconds(86400),
+              AppointmentType.OTHER,
+          ),
+      )
+    }
+    val key = ReminderKey(owner, "appointment", id)
+    val restore = com.github.se.oncompanion.domain.reminder.RestoreReminders()
+    try {
+      runBlocking {
+        FirebaseEmulator.firestore.waitForPendingWrites().await()
+        FirebaseEmulator.firestore.disableNetwork().await()
+        try {
+          org.junit.Assert.assertEquals(
+              com.github.se.oncompanion.domain.reminder.ReminderRestoration.COMPLETE,
+              restore(),
+          )
+          assertTrue(AppointmentReminderPlansProvider.repository.read(owner).containsKey(id))
+          ReminderSchedulerProvider.scheduler.cancel(key)
+          // Scheduling receipts survive Android losing alarms, as on reboot.
+          org.junit.Assert.assertEquals(
+              com.github.se.oncompanion.domain.reminder.ReminderRestoration.COMPLETE,
+              restore(),
+          )
+          assertTrue(AppointmentReminderPlansProvider.repository.read(owner).containsKey(id))
+        } finally {
+          FirebaseEmulator.firestore.enableNetwork().await()
+        }
+      }
+      ui.open(C.Tag.overview_shortcut_profile, hasTestTag(C.Tag.profile_screen))
+      signOut()
+      assertTrue(AppointmentReminderPlansProvider.repository.read(owner).isEmpty())
+      signInAgain(firstName = "Sam", nextAppointment = "Fictional recovery visit")
+      runBlocking {
+        org.junit.Assert.assertEquals(
+            com.github.se.oncompanion.domain.reminder.ReminderRestoration.COMPLETE,
+            restore(),
+        )
+      }
+      assertTrue(AppointmentReminderPlansProvider.repository.read(owner).containsKey(id))
+    } finally {
+      ReminderSchedulerProvider.scheduler.cancel(key)
     }
   }
 

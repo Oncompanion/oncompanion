@@ -1,0 +1,221 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
+
+package com.github.se.oncompanion.domain.reminder
+
+import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.medication.*
+import com.github.se.oncompanion.model.reminder.*
+import com.github.se.oncompanion.model.session.SessionAccess
+import com.github.se.oncompanion.model.user.*
+import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import java.time.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Cached restoration uses the live timing rules without replaying delivered reminders. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class RestoreRemindersTest {
+  private val auth = FakeAuthRepository { AuthUser(it) }
+  private val profiles = FakeUserProfileRepository()
+  private val appointments = FakeAppointmentRepository()
+  private val medications = FakeMedicationRepository()
+  private val scheduler = FakeReminderScheduler()
+  private val visits = FakeAppointmentReminderPlans()
+  private val tablets = FakeMedicationReminderPlans()
+  private val noon = Instant.parse("2030-01-01T12:00:00Z")
+  private val clock = Clock.fixed(noon, ZoneOffset.UTC)
+  private val appointmentCoordinator =
+      ReconcileAppointmentReminders(
+          AppointmentReminderText { appointment, _ ->
+            ReminderText(appointment.title, "Fictional date")
+          },
+          appointments,
+          auth,
+          profiles,
+          scheduler,
+          visits,
+          clock,
+      )
+  private val medicationCoordinator =
+      ReconcileMedicationReminders(
+          medications,
+          auth,
+          scheduler,
+          tablets,
+          clock,
+          ZoneOffset.UTC,
+      )
+
+  private fun restore(
+      repo: AppointmentRepository = appointments,
+      meds: MedicationRepository = medications,
+  ) =
+      RestoreReminders(
+          repo,
+          meds,
+          object : UserProfileRepository by profiles {
+            override suspend fun getCachedProfile(uid: String) = profiles.getProfile(uid)
+          },
+          auth,
+          appointmentCoordinator,
+          medicationCoordinator,
+      )
+
+  @Before
+  fun before() = runTest {
+    SessionAccess.reopen()
+    auth.signInWithGoogle("patient")
+    profiles.seed(UserProfile("patient", Role.PATIENT, "Alex"))
+    appointments.seed(
+        "patient",
+        Appointment("visit", "Fictional visit", noon.plusSeconds(7200), AppointmentType.OTHER),
+    )
+    medications.seed(
+        "patient",
+        Prescription(
+            "rx",
+            prescribedOn = LocalDate.of(2030, 1, 1),
+            medications =
+                listOf(
+                    Medication(
+                        "med",
+                        "rx",
+                        "Fictional tablet",
+                        startDate = LocalDate.of(2030, 1, 1),
+                        durationDays = 1,
+                        reminderTimes = listOf(LocalTime.of(9, 0), LocalTime.of(18, 0)),
+                    )
+                ),
+        ),
+    )
+  }
+
+  @After
+  fun after() {
+    SessionAccess.reopen()
+  }
+
+  @Test
+  fun rebootRebuildsBothKinds_despiteOldReceipts_andKeepsStableIdentities() = runTest {
+    assertEquals(ReminderRestoration.COMPLETE, restore()())
+    val expected = scheduler.reminders.toMap()
+    assertEquals(2, expected.size)
+    scheduler.reminders.clear()
+    assertEquals(ReminderRestoration.COMPLETE, restore()())
+    assertEquals(expected, scheduler.reminders)
+    assertTrue(scheduler.reminders.values.all { it.at > noon })
+    restore()()
+    assertEquals(2, scheduler.reminders.size)
+  }
+
+  @Test
+  fun cancelledAlarmsAndClearedReceipts_areRebuiltAfterSameAccountSignsInAgain() = runTest {
+    restore()()
+    val expected = scheduler.reminders.toMap()
+    expected.keys.forEach(scheduler::cancel)
+    visits.write("patient", emptyMap())
+    tablets.write("patient", emptyMap())
+    auth.signOut()
+    assertEquals(ReminderRestoration.IDLE, restore()())
+    auth.signInWithGoogle("patient")
+    restore()()
+    assertEquals(expected, scheduler.reminders)
+  }
+
+  @Test
+  fun noProfileCaregiverOrOtherAccount_cannotRestorePatientsAlarms() = runTest {
+    for (uid in listOf("unknown", "caregiver", "other")) {
+      profiles.seed(UserProfile("caregiver", Role.CAREGIVER, "Sam"))
+      profiles.seed(UserProfile("other", Role.PATIENT, "Other"))
+      auth.signInWithGoogle(uid)
+      restore()()
+      assertTrue(scheduler.scheduled.isEmpty())
+    }
+  }
+
+  @Test
+  fun failedCachedRead_isNotDeletion_andDoesNotPreventTheOtherKind() = runTest {
+    restore()()
+    val broken =
+        object : AppointmentRepository by appointments {
+          override suspend fun getCachedAppointments(uid: String): List<Appointment> =
+              error("Cache failed")
+        }
+    val count = scheduler.scheduled.size
+    assertEquals(ReminderRestoration.RETRY, restore(broken)())
+    assertTrue(scheduler.cancelled.isEmpty())
+    assertEquals(count + 1, scheduler.scheduled.size)
+    val brokenMeds =
+        object : MedicationRepository by medications {
+          override suspend fun getCachedMedications(uid: String): List<Medication> =
+              error("Cache failed")
+        }
+    assertEquals(ReminderRestoration.RETRY, restore(meds = brokenMeds)())
+  }
+
+  @Test
+  fun closedSessionAndProfileFailure_leaveTheExistingAlarmsUntouched() = runTest {
+    restore()()
+    val previous = scheduler.reminders.toMap()
+    profiles.getProfileError = IllegalStateException("Profile unavailable")
+    assertEquals(ReminderRestoration.RETRY, restore()())
+    profiles.getProfileError = null
+    SessionAccess.block()
+    assertEquals(ReminderRestoration.RETRY, restore()())
+    assertEquals(previous, scheduler.reminders)
+  }
+
+  @Test
+  fun staleAccountAfterCacheRead_andBlockedPermissions_cannotProduceAnAlarm() = runTest {
+    val changing =
+        object : AppointmentRepository by appointments {
+          override suspend fun getCachedAppointments(uid: String): List<Appointment> {
+            val entries = appointments.getCachedAppointments(uid)
+            auth.signInWithGoogle("other")
+            return entries
+          }
+        }
+    restore(changing)()
+    assertTrue(scheduler.scheduled.isEmpty())
+    auth.signInWithGoogle("patient")
+    scheduler.result = ReminderScheduleResult.EXACT_ALARMS_BLOCKED
+    restore()()
+    assertTrue(scheduler.reminders.isEmpty())
+    scheduler.result = ReminderScheduleResult.SCHEDULED
+    restore()()
+    assertEquals(2, scheduler.reminders.size)
+  }
+
+  @Test
+  fun cancellationAlwaysPropagates_andAlreadyDeliveredAppointmentIsNotReplayed() = runTest {
+    val cancelled =
+        object : AppointmentRepository by appointments {
+          override suspend fun getCachedAppointments(uid: String): List<Appointment> =
+              throw CancellationException()
+        }
+    try {
+      restore(cancelled)()
+      fail("Cancellation must propagate")
+    } catch (_: CancellationException) {}
+    appointments.seed(
+        "patient",
+        Appointment("visit", "Fictional visit", noon.plusSeconds(120), AppointmentType.OTHER),
+    )
+    restore()()
+    val key = ReminderKey("patient", "appointment", "visit")
+    scheduler.delivered += key
+    scheduler.reminders.clear()
+    val count = scheduler.scheduled.count { it.key == key }
+    restore()()
+    assertEquals(count, scheduler.scheduled.count { it.key == key })
+  }
+}

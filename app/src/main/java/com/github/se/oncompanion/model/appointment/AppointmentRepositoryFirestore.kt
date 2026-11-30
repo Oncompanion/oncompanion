@@ -13,8 +13,10 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.tasks.await
 
 /**
  * Appointment storage at `/users/{uid}/appointments/{id}`, using Firestore's offline cache. Writes
@@ -35,6 +37,12 @@ class AppointmentRepositoryFirestore(
   // Default ViewModel construction must also work before Firebase is initialized in unit tests.
   private val db: FirebaseFirestore
     get() = dbProvider()
+
+  override suspend fun getCachedAppointments(uid: String): List<Appointment> =
+      SessionAccess.operation {
+        requirePathSegment(uid)
+        collection(uid).get(Source.CACHE).await().documents.mapNotNull(::fromDocument)
+      }
 
   override fun observeAppointments(uid: String): Flow<List<Appointment>> {
     requirePathSegment(uid)

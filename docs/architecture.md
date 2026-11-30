@@ -789,3 +789,13 @@ cancellation and is removed last; retry after process death uses the journal’s
 is empty. Other accounts’ alarms and receipts are untouched. Staying signed in never invokes cleanup.
 The existing signed-in observers rebuild eligible reminders from saved choices after data is read
 again; Firestore cache deletion still means sign-in needs data to synchronize first.
+
+### Cached reminder restoration
+
+`RestoreReminders` reads the signed-in patient's profile and data exclusively from the device cache.
+Appointment and medication repositories expose bounded cached reads using `Source.CACHE`, sharing
+their existing decoders and confirmed-prescription filtering. No network response or live listener
+is required. The use case invokes the same reconciliation rules with repair enabled, preserves
+consumed appointment deliveries, skips elapsed medication times and rechecks the live account
+before scheduling. A read failure never stands for deletion and does not prevent restoration of
+the other reminder kind. Missing profiles, caregivers and signed-out sessions schedule nothing.

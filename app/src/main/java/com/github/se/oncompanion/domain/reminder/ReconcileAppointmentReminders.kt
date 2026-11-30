@@ -89,6 +89,13 @@ class ReconcileAppointmentReminders(
         emit(AppointmentReminderSync.FAILED)
       }
 
+  /**
+   * Rebuilds [owner]'s cached reminders using the same timing and deduplication rules as live
+   * updates.
+   */
+  internal fun restore(owner: String, entries: List<Appointment>): AppointmentReminderSync =
+      reconcile(owner, entries, true)
+
   private fun reconcile(
       owner: String,
       entries: List<Appointment>,
