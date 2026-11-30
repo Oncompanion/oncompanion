@@ -117,6 +117,18 @@ class SpokenSymptomParserTest {
             // Contradicting times or intensities: not guessed
             Case("yesterday, no, 2 hours ago"),
             Case("2 hours ago or 3 hours ago"),
+            Case("nausea 2 or 3 hours ago", listOf(NAUSEA)),
+            Case("nausea 2 to 3 hours ago", listOf(NAUSEA)),
+            Case("nausea 2 hours or 3 hours ago", listOf(NAUSEA)),
+            Case("nausea 2-3 hours ago", listOf(NAUSEA)),
+            // The 10 is the scale of the strength, not the other end of a range
+            Case(
+                "nausea 7 out of 10 2 hours ago",
+                listOf(NAUSEA),
+                mapOf(NAUSEA to 7),
+                today,
+                at(12),
+            ),
             Case("yesterday or the day before yesterday"),
             Case("5 out of 10 then 7 out of 10"),
             // Only 1 to 10 is an intensity
@@ -242,6 +254,9 @@ class SpokenSymptomParserTest {
                 at(12, 30),
             ),
             Case("nausées il y a 2h et demie", listOf(NAUSEA), emptyMap(), today, at(11, 30)),
+            // A range of durations could be either end: not guessed
+            Case("nausées il y a 2h ou 3h", listOf(NAUSEA)),
+            Case("nausées il y a 2 ou 3 heures", listOf(NAUSEA)),
             Case("nausées il y a 1h75", listOf(NAUSEA)),
             Case("4h de sommeil, je suis épuisée", listOf(FATIGUE)),
             // A transcript cut off before the duration

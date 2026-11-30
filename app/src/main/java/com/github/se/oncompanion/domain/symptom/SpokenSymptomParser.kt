@@ -446,6 +446,8 @@ private class SpokenWhen(
   private var otherDay = false
   /** Whether a time of day was said as one end of a range ("de 9h à 10h", "at 9 or 10 am"). */
   private var timeRange = false
+  /** Whether a duration ago was said as one end of a range ("2 or 3 hours ago"). */
+  private var durationRange = false
 
   /** The day and time said, each `null` if not said or unclear. */
   fun resolve(): Pair<LocalDate?, LocalTime?> {
@@ -454,7 +456,9 @@ private class SpokenWhen(
     val days = daysAgo.distinct()
     // A duration ago already says the day and time: anything else said contradicts it
     val contradicts = minutesAgo.isNotEmpty() && (days.isNotEmpty() || clockTimes.isNotEmpty())
-    if (otherDay || minutesAgo.size > 1 || days.size > 1 || contradicts) return null to null
+    // Either end of a range of durations could be the time, and the day around midnight
+    val unclear = otherDay || durationRange || minutesAgo.size > 1 || days.size > 1
+    if (unclear || contradicts) return null to null
     minutesAgo.singleOrNull()?.let {
       val at = now.minusMinutes(it).truncatedTo(ChronoUnit.MINUTES)
       return at.toLocalDate() to at.toLocalTime()
@@ -492,14 +496,32 @@ private class SpokenWhen(
     val before = anyAt(words, i, vocabulary.agoBefore)
     if (before > 0) {
       val (minutes, length) = durationAt(i + before) ?: return 0
+      if (inDurationRange(i + before, length)) durationRange = true
       durationsAgo += minutes
       return before + length
     }
     val (minutes, length) = durationAt(i) ?: return 0
     val after = anyAt(words, i + length, vocabulary.agoAfter)
     if (after == 0) return 0
+    if (inDurationRange(i, length)) durationRange = true
     durationsAgo += minutes
     return length + after
+  }
+
+  /**
+   * Whether the duration said in the [length] words from [i] is one end of a range: another
+   * duration, or a number, joined to it by [SpokenVocabulary.rangeJoins] or said right next to it.
+   */
+  private fun inDurationRange(i: Int, length: Int): Boolean {
+    // "il y a 2h ou 3h"
+    val after = i + length
+    if (durationAt(after + anyAt(words, after, vocabulary.rangeJoins)) != null) return true
+    // "2 hours or 3 hours ago", "2 or 3 hours ago", "2-3 hours ago"
+    val end = i - (vocabulary.rangeJoins.maxOfOrNull { lengthEndingAt(i, it) } ?: 0)
+    if ((0 until end).any { k -> durationAt(k)?.let { k + it.second == end } == true }) return true
+    // The 10 of "7 out of 10, 2 hours ago" is a scale, not the other end
+    val scale = vocabulary.outOf.any { lengthEndingAt(end - 1, it) > 0 }
+    return numberAt(words, end - 1, vocabulary) != null && !scale
   }
 
   /**
