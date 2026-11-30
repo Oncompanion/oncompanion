@@ -4,6 +4,8 @@ package com.github.se.oncompanion.ui.planning
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +17,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,6 +49,8 @@ import java.time.format.DateTimeFormatter
  * frequency.
  *
  * At a large font the time goes above the card, as on the Overview, so the title keeps its width.
+ * The time is part of the row: a screen reader reads it with the card, and a tap on it opens the
+ * entry too.
  *
  * @param isToday the agenda shows today: a medication's time says "Today"
  * @param onClick opens the entry's page, or `null` when it has none
@@ -69,15 +75,27 @@ internal fun PlanningRow(
           Text(it, modifier, color = timeColor, style = MaterialTheme.typography.labelLarge)
         }
       }
-  val card = @Composable { modifier: Modifier -> RowCard(item, onClick, modifier) }
+  // One node for the time and the card; the card shows the ripple, inside its rounded corners
+  val interaction = remember { MutableInteractionSource() }
+  val rowModifier =
+      Modifier.testTag(C.Tag.planningItem(item.key))
+          .then(
+              if (onClick == null) Modifier.semantics(mergeDescendants = true) {}
+              else Modifier.clickable(interaction, indication = null, onClick = onClick)
+          )
+  val card =
+      @Composable { modifier: Modifier ->
+        RowCard(item, showChevron = onClick != null, interaction, modifier)
+      }
   // At a large font the time goes above the card (R4 · 200%), so a long title isn't squeezed
   if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Column(rowModifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
       timeLabel(Modifier)
       card(Modifier)
     }
   } else {
     Row(
+        rowModifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
@@ -87,16 +105,20 @@ internal fun PlanningRow(
   }
 }
 
-/** The card: disc, title, detail, who added it, then a chevron when it opens a page. */
+/**
+ * The card: disc, title, detail, who added it, then a chevron when it opens a page. [interaction]
+ * is the row's: a tap anywhere on the row ripples here.
+ */
 @Composable
-private fun RowCard(item: PlanningItem, onClick: (() -> Unit)?, modifier: Modifier) {
+private fun RowCard(
+    item: PlanningItem,
+    showChevron: Boolean,
+    interaction: MutableInteractionSource,
+    modifier: Modifier,
+) {
   StoneCard(modifier) {
     Row(
-        Modifier.testTag(C.Tag.planningItem(item.key))
-            .then(
-                if (onClick == null) Modifier.semantics(mergeDescendants = true) {}
-                else Modifier.clickable(onClick = onClick)
-            )
+        Modifier.indication(interaction, ripple())
             .padding(horizontal = Spacing.md, vertical = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -114,7 +136,7 @@ private fun RowCard(item: PlanningItem, onClick: (() -> Unit)?, modifier: Modifi
         // confirmed it
         item.addedByName?.let { AddedBy(it, isConfirmed = item.isConfirmed) }
       }
-      if (onClick != null) {
+      if (showChevron) {
         Icon(
             painterResource(R.drawable.ic_chevron_right),
             contentDescription = null,

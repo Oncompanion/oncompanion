@@ -16,8 +16,10 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
@@ -25,6 +27,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
@@ -147,11 +150,22 @@ class PlanningRowTest {
 
   private fun row(item: PlanningItem) = compose.onNodeWithTag(C.Tag.planningItem(item.key))
 
+  /** The kind's icon, in the middle of its disc, so the card can be found inside the row. */
+  private fun discIcon() =
+      compose
+          .onNodeWithContentDescription(
+              context.getString(R.string.planning_type_appointment),
+              useUnmergedTree = true,
+          )
+          .fetchSemanticsNode()
+          .boundsInRoot
+
+  /** The time is read with the card, as one row: a screen reader says "14:00, Physiotherapy…". */
   @Test
   fun anAppointmentShowsItsPlace_aMedicationItsFrequency_andTheRowOpens() {
     render(listOf(ondansetron, physio))
-    row(physio).assertTextEquals("Physiotherapy", "Cabinet Rive")
-    row(ondansetron).assertTextEquals("Ondansetron", "Frequency: 3 times a day")
+    row(physio).assertTextEquals("14:00", "Physiotherapy", "Cabinet Rive")
+    row(ondansetron).assertTextEquals("Today", "Ondansetron", "Frequency: 3 times a day")
     compose
         .onNodeWithText("Physiotherapy", useUnmergedTree = true)
         .assertTextStyle(typography.cardItem, colors.onSurface)
@@ -166,9 +180,9 @@ class PlanningRowTest {
       fontScale = scale
       compose.waitForIdle()
       val time = compose.onNodeWithText("14:00", useUnmergedTree = true).fetchSemanticsNode()
-      val card = row(physio).fetchSemanticsNode()
-      assertEquals("at ${scale}x", above, time.boundsInRoot.bottom <= card.boundsInRoot.top)
-      if (!above) assertTrue(time.boundsInRoot.right <= card.boundsInRoot.left)
+      val icon = discIcon()
+      assertEquals("at ${scale}x", above, time.boundsInRoot.bottom <= icon.top)
+      if (!above) assertTrue(time.boundsInRoot.right <= icon.left)
     }
   }
 
@@ -179,18 +193,15 @@ class PlanningRowTest {
       dark = isDark
       compose.waitForIdle()
       val theme = if (isDark) "dark" else "light"
-      // Halfway down, clear of the rounded corners
-      val middle =
-          row(physio).fetchSemanticsNode().let {
-            it.size.height / 2f / it.layoutInfo.density.density
-          }
-      assertSameColor("$theme card", lake.stone.card, row(physio).colorAt(4.dp, middle.dp))
-      // The appointment's violet disc, beside its icon (12 dp padding, then the 36 dp disc)
-      assertSameColor(
-          "$theme disc",
-          colors.tertiaryContainer,
-          row(physio).colorAt(16.dp, middle.dp),
-      )
+      // Level with the disc's center: inside the 36 dp disc beside its 18 dp icon, then on the
+      // card just before the disc
+      val icon = discIcon()
+      val density = row(physio).fetchSemanticsNode().layoutInfo.density.density
+      val y = (icon.center.y / density).dp
+      val x = (icon.center.x / density).dp
+      val root = compose.onRoot()
+      assertSameColor("$theme disc", colors.tertiaryContainer, root.colorAt(x - 13.dp, y))
+      assertSameColor("$theme card", lake.stone.card, root.colorAt(x - 22.dp, y))
     }
   }
 
