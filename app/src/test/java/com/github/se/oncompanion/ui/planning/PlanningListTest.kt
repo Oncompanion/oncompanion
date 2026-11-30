@@ -478,4 +478,47 @@ class PlanningListTest {
     compose.onNodeWithTag(C.Tag.planningDayLine(later.toString())).assertIsDisplayed()
     assertEquals(later, topDays.last())
   }
+
+  @Test
+  fun opensOnTheLastLineWhenNothingIsPlannedFromTheSelectedDay() {
+    val last = today.plusDays(5)
+    setList(lines(everyDay(window.start, last)), selected = today.plusWeeks(3))
+    compose.waitForIdle()
+
+    compose.onNodeWithTag(C.Tag.planningItem(appointment(last).key)).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planningDayLine(window.start.toString())).assertDoesNotExist()
+  }
+
+  /**
+   * A short scroll asks for more days only within a week of a loaded edge, even when the first or
+   * last line isn't shown yet; a month heading at the top counts as its first day.
+   */
+  @Test
+  fun aShortScrollAsksForMoreOnlyWithinAWeekOfALoadedEdge() {
+    val all = lines(everyDay(window.start, window.end.minusDays(1)))
+    var selected by mutableStateOf(today)
+    compose.setContent {
+      OncompanionTheme { PlanningList(all, window, selected, today, false, actions) { Entry(it) } }
+    }
+    // Each side asks once per window, so the cases that ask nothing come first
+    val cases =
+        listOf(
+            // From 1 December, back onto its month heading: far from the start
+            Triple(LocalDate.of(2026, 12, 1), false, 0 to 0),
+            Triple(today.plusWeeks(2), true, 0 to 0),
+            Triple(window.start.plusDays(5), false, 1 to 0),
+            Triple(window.end.minusDays(9), true, 1 to 1),
+        )
+    for ((day, forward, expected) in cases) {
+      selected = day
+      compose.waitForIdle()
+      compose.onNodeWithTag(C.Tag.planning_list).performTouchInput {
+        val by = 40.dp.toPx()
+        if (forward) swipeUp(startY = centerY, endY = centerY - by)
+        else swipeDown(startY = centerY, endY = centerY + by)
+      }
+      compose.waitForIdle()
+      assertEquals("From $day", expected, earlier to later)
+    }
+  }
 }
