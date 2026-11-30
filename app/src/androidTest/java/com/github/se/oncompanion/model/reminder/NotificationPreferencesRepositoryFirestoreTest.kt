@@ -8,8 +8,13 @@ import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.assertEachRejectionIsReported
 import com.github.se.oncompanion.utils.assertReturnsWithoutServer
+import com.github.se.oncompanion.utils.retryAuthEmulator
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -125,6 +130,62 @@ class NotificationPreferencesRepositoryFirestoreTest {
     assertEquals(false, server.getBoolean("events"))
     assertEquals(NotificationPreferences(appointments = false, events = false), current())
   }
+
+  @Test
+  fun anOfflineChoice_isKeptAfterReopeningTheApp_beforeItSyncs(): Unit = runBlocking {
+    // A separate Firebase app, so its Firestore can be stopped and started again like after the
+    // app is closed, without touching the instance the other tests share
+    val email = FirebaseEmulator.auth.currentUser!!.email!!
+    val app =
+        FirebaseApp.initializeApp(
+            FirebaseApp.getInstance().applicationContext,
+            FirebaseApp.getInstance().options,
+            "prefs-reopen-${UUID.randomUUID()}",
+        )
+    val auth =
+        FirebaseAuth.getInstance(app).apply {
+          useEmulator(FirebaseEmulator.HOST, FirebaseEmulator.AUTH_PORT)
+        }
+    try {
+      retryAuthEmulator("Sign in") { auth.signInWithEmailAndPassword(email, "password123").await() }
+      val before = connectedFirestore(app)
+      before.disableNetwork().await()
+      assertReturnsWithoutServer("set") {
+        NotificationPreferencesRepositoryFirestore({ before }, rejectedWrites)
+            .set(aliceUid, NotificationCategory.MEDICATIONS, false)
+      }
+
+      // "Close the app" while the change still waits to sync: only the disk cache remains
+      before.terminate().await()
+      val after = connectedFirestore(app)
+      after.disableNetwork().await()
+      val reopened = NotificationPreferencesRepositoryFirestore({ after }, rejectedWrites)
+      assertEquals(
+          NotificationPreferences(medications = false),
+          withTimeout(10_000) { reopened.observe(aliceUid).first() },
+      )
+
+      // Back online, the change still reaches the server
+      after.enableNetwork().await()
+      withTimeout(10_000) { after.waitForPendingWrites().await() }
+      val server = withTimeout(10_000) { document().get(Source.SERVER).await() }
+      assertEquals(false, server.getBoolean("medications"))
+    } finally {
+      auth.signOut()
+      runCatching {
+        val db = FirebaseFirestore.getInstance(app)
+        db.terminate().await()
+        db.clearPersistence().await()
+      }
+      // Auth retains named apps in its emulator registry; deleting one breaks later emulator tests.
+    }
+  }
+
+  /** A new Firestore instance of [app], connected to the emulator. */
+  private fun connectedFirestore(app: FirebaseApp): FirebaseFirestore =
+      FirebaseFirestore.getInstance(app).apply {
+        useEmulator(FirebaseEmulator.HOST, FirebaseEmulator.FIRESTORE_PORT)
+      }
 
   @Test
   fun aMissingOrMalformedField_staysOn(): Unit = runBlocking {
