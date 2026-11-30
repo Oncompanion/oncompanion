@@ -35,10 +35,12 @@ import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.assertTextStyle
 import com.github.se.oncompanion.ui.colorAt
+import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.LakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.cardItem
@@ -58,7 +60,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The rows of the Planning list (Figma R3 · Parts and R4): content, layout, colors. */
+/** The rows of the Planning list (Figma R3 · Parts and R4): status, layout, colors. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PlanningRowTest {
@@ -69,6 +71,19 @@ class PlanningRowTest {
   private val day = LocalDate.of(2026, 11, 17)
 
   private fun at(time: String) = day.atTime(LocalTime.parse(time)).atZone(zone).toInstant()
+
+  /** "In 2 h · Cabinet Rive", with the no-break spaces of the app's string. */
+  private fun status(state: String, detail: String) =
+      context.getString(R.string.planning_status_detail, state, detail)
+
+  private fun until(time: String) = context.getString(R.string.planning_until, time)
+
+  /** "In 2 h" and "In 25 min", with the no-break space that keeps them on one line. */
+  private fun inHours(hours: Int) =
+      context.resources.getQuantityString(R.plurals.planning_in_hours, hours, hours)
+
+  private fun inMinutes(minutes: Int) =
+      context.resources.getQuantityString(R.plurals.planning_in_minutes, minutes, minutes)
 
   private val physio =
       PlanningItem(
@@ -94,6 +109,7 @@ class PlanningRowTest {
         )
       }
 
+  private var now by mutableStateOf(at("12:00"))
   private var dark by mutableStateOf(false)
   private var fontScale by mutableStateOf(1f)
   private lateinit var colors: ColorScheme
@@ -144,6 +160,7 @@ class PlanningRowTest {
                   onAddAppointment = {},
                   onItemClick = { opened += it },
               ),
+              now = now,
           )
         }
       }
@@ -162,9 +179,54 @@ class PlanningRowTest {
           .fetchSemanticsNode()
           .boundsInRoot
 
-  /** The time is read with the card, as one row: a screen reader says "14:00, Physiotherapy…". */
+  /** Held sideways, where "state · detail" fits on one line. */
   @Test
-  fun anAppointmentShowsItsPlace_aMedicationItsFrequency_andTheRowOpens() {
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun anAppointmentsRow_saysWhereItStands_andMovesOnWithTheClock() {
+    render(listOf(physio))
+    val cases =
+        listOf(
+            "12:00" to status(inHours(2), "Cabinet Rive"),
+            "13:35" to status(inMinutes(25), "Cabinet Rive"),
+            "14:20" to status("Happening now", until("15:00")),
+            "15:00" to "Cabinet Rive",
+        )
+    for ((time, expected) in cases) {
+      now = at(time)
+      compose.waitForIdle()
+      row(physio).assertTextEquals("14:00", "Physiotherapy", expected)
+      // Muted once over, as the R3 rows are
+      compose
+          .onNodeWithText("Physiotherapy", useUnmergedTree = true)
+          .assertTextStyle(
+              typography.cardItem,
+              if (time == "15:00") colors.onSurfaceVariant else colors.onSurface,
+          )
+    }
+    row(physio).assertHasClickAction().performClick()
+    assertEquals(listOf(physio), opened)
+  }
+
+  /** The time is read with the card, as one row: a screen reader says "14:00, Physiotherapy…". */
+  /** An event from yesterday to tomorrow says which day it ends, not just the time. */
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun anEventOverSeveralDays_saysWhichDayItEnds() {
+    val retreat =
+        PlanningItem(
+            PlanningSource.Event("retreat"),
+            PlanningTiming.Timed(at("09:00").minusSeconds(86_400), at("10:00").plusSeconds(86_400)),
+            "Retreat",
+            "Leysin",
+        )
+    render(listOf(retreat))
+    val wednesday = context.getString(R.string.planning_day_time, "Wed", "10:00")
+    row(retreat).assertTextEquals("09:00", "Retreat", status("Happening now", until(wednesday)))
+  }
+
+  @Test
+  fun onAnotherDay_anAppointmentShowsItsDetailOnly_andAMedicationItsFrequency() {
+    now = at("12:00").minusSeconds(86_400)
     render(listOf(ondansetron, physio))
     row(physio).assertTextEquals("14:00", "Physiotherapy", "Cabinet Rive")
     row(ondansetron).assertTextEquals("Today", "Ondansetron", "Frequency: 3 times a day")
@@ -173,6 +235,28 @@ class PlanningRowTest {
         .assertTextStyle(typography.cardItem, colors.onSurface)
     row(physio).assertHasClickAction().performClick()
     assertEquals(listOf(physio), opened)
+  }
+
+  /** A 390 dp phone, where "Happening now · until 15:00" doesn't fit beside the time column. */
+  @Test
+  @Config(qualifiers = PHONE)
+  fun onAPhone_theStateAndItsDetailTakeALineEach_withoutAHangingDot() {
+    now = at("14:20")
+    // Decided before drawing: the very first frame already has a line each, never the one line
+    // with the "·" left hanging then corrected a frame later
+    compose.mainClock.autoAdvance = false
+    render(listOf(physio))
+    compose.onNodeWithText("Happening now", useUnmergedTree = true).assertExists()
+    compose.mainClock.autoAdvance = true
+    row(physio).assertTextEquals("14:00", "Physiotherapy", "Happening now", until("15:00"))
+    // Two lines, no "·": the first leaves room for the live dot, the second starts at the edge
+    val first = compose.onNodeWithText("Happening now", useUnmergedTree = true).fetchSemanticsNode()
+    val second = compose.onNodeWithText(until("15:00"), useUnmergedTree = true).fetchSemanticsNode()
+    val firstText = compose.onNodeWithText("Happening now", useUnmergedTree = true).textLayout()
+    assertEquals(1, firstText.lineCount)
+    assertTrue(second.boundsInRoot.top >= first.boundsInRoot.bottom)
+    assertEquals(first.boundsInRoot.left, second.boundsInRoot.left)
+    assertTrue(firstText.getHorizontalPosition(0, true) > 0f)
   }
 
   @Test
