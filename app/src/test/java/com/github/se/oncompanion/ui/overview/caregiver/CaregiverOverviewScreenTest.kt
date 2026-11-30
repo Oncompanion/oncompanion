@@ -932,8 +932,11 @@ class CaregiverOverviewScreenTest {
     showAlexsOverview(alex)
     compose.waitForIdle()
 
-    // Seen while shown: remembered, and not new
-    assertEquals(morningInstant, runBlocking { lastOpened.observe("caregiver").first() }["patient"])
+    // Seen while shown: remembered at the entry's time on the server, and not new
+    assertEquals(
+        morningInstant.minusSeconds(30 * 60),
+        runBlocking { lastOpened.observe("caregiver").first() }["patient"],
+    )
     assertEquals(false, whoseCareViewModel.uiState.value.news["patient"]?.isNew)
 
     compose.runOnUiThread { compose.activity.setContent {} }
