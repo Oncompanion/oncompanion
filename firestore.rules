@@ -401,6 +401,24 @@ service cloud.firestore {
         allow delete: if isOwner(uid);
       }
 
+      // ---------- Notification preferences ----------
+      // /users/{uid}/preferences/notifications: which kinds of reminders the patient wants,
+      // {appointments, events, medications, updatedAt}, each a Boolean. Only the owner reads and
+      // writes them; the app schedules the reminders on their own phone.
+      match /preferences/notifications {
+        function isValidNotificationPreferences(data) {
+          return data.keys().hasOnly(['appointments', 'events', 'medications', 'updatedAt'])
+              && data.keys().hasAll(['appointments', 'events', 'medications', 'updatedAt'])
+              && data.appointments is bool
+              && data.events is bool
+              && data.medications is bool
+              && data.updatedAt == request.time;
+        }
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+                              && isValidNotificationPreferences(request.resource.data);
+      }
+
       // ---------- Symptoms ----------
       // /users/{uid}/symptoms/{symptomId}: the symptom journal. Editing an entry follows the same
       // validation as logging it, and keeps when it was first logged and who logged it. Edited and
