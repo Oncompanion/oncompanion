@@ -172,6 +172,7 @@ object C {
     const val bottom_navigation_tab_prescriptions = "bottom_navigation_tab_prescriptions"
     const val bottom_navigation_prescriptions_badge = "bottom_navigation_prescriptions_badge"
     const val planning_screen = "planning_screen"
+    const val planning_back = "planning_back"
     const val events_screen = "events_screen"
     const val events_title = "events_title"
     const val events_empty_state = "events_empty_state"

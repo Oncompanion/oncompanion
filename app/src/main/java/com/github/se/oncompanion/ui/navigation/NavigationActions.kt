@@ -232,6 +232,16 @@ open class NavigationActions(private val navController: NavHostController) {
   }
 
   /**
+   * Opens a tab from a page of the patient's day, which belongs to the Overview tab: the page is
+   * left first, so the tab opens as it would from the day, and Overview is the day again. Through
+   * [navigateToTab] alone, the Overview tab's saved state would bring the page back.
+   */
+  open fun navigateToTabFromPage(route: String) {
+    navController.popBackStack(Screen.OVERVIEW, inclusive = false)
+    navigateToTab(route)
+  }
+
+  /**
    * Opens the Planning tab on [date], whatever day it showed last: the Overview's links show the
    * day they're about, while the bottom bar's tab still returns to the last day seen.
    */

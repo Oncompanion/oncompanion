@@ -30,6 +30,8 @@
     <string name="planning_type_event">Événement de soutien</string>
     <string name="planning_type_medication">Médicament</string>
     <string name="planning_date_unavailable">Date hors de la plage prise en charge</string>
+    <string name="planning_title_for">Planning de %1$s</string>
+    <string name="planning_back">Retour</string>
     <string name="planning_title">Planning</string>
     <string name="day_picker_title">Choisir une date</string>
     <string name="time_picker_title">Choisir une heure</string>

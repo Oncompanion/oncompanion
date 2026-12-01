@@ -363,6 +363,10 @@ private fun SessionNavHost(
                 else null,
             bottomBar = bottomBar,
             onReminderAccessChanged = onReminderAccessChanged,
+            // A caregiver's bar has no Planning tab: the patient's planning is a page of their day.
+            // A second tap while it is leaving is dropped, so Back happens once
+            onBack =
+                dropUnlessResumed { navigationActions.goBack() }.takeIf { chosenPatient != null },
         )
       }
       composable(

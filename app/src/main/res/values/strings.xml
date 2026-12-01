@@ -23,6 +23,9 @@
     <string name="planning_type_event">Support event</string>
     <string name="planning_type_medication">Medication</string>
     <string name="planning_date_unavailable">Date outside supported range</string>
+    <!-- A caregiver's page of the patient's planning (design: M3, "← Alex's planning") -->
+    <string name="planning_title_for">%1$s\'s planning</string>
+    <string name="planning_back">Back</string>
 
     <!-- Placeholder titles, replaced when each screen is implemented -->
     <string name="onboarding_role_title">Who are you?</string>
