@@ -60,8 +60,8 @@ import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.carecircle.FakeLastOpened
 import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
-import com.github.se.oncompanion.model.carecircle.LastOpenedInMemory
 import com.github.se.oncompanion.model.carecircle.LastOpenedProvider
 import com.github.se.oncompanion.model.carecircle.Relationship
 import com.github.se.oncompanion.model.event.Event
@@ -202,7 +202,7 @@ class AppNavHostTest {
     // The patient's Overview reads the care circle's notifications for its sailboat
     NotificationRepositoryProvider.repository = notificationRepository
     // "Whose care?" remembers which days the caregiver opened: each test starts with none
-    LastOpenedProvider.store = LastOpenedInMemory()
+    LastOpenedProvider.store = FakeLastOpened()
     // MainActivity installs the phone's recognizer, which this test doesn't start
     SpeechRecognizerProvider.recognizer = FakeSpeechRecognizer()
     // Restoring the state needs the app's own NavController, which saves where the user was

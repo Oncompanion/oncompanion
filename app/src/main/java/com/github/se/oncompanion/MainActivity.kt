@@ -16,8 +16,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
-import com.github.se.oncompanion.model.carecircle.LastOpenedFirestore
-import com.github.se.oncompanion.model.carecircle.LastOpenedProvider
 import com.github.se.oncompanion.model.hospital.HospitalRepositoryProvider
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsPreferences
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsProvider
@@ -52,8 +50,6 @@ class MainActivity : AppCompatActivity() {
     // Which accepted prescriptions a caregiver closed is kept on the phone
     SeenPrescriptionsProvider.store =
         SeenPrescriptionsPreferences(getSharedPreferences("seen_prescriptions", MODE_PRIVATE))
-    // When a caregiver last opened each person's day is on Firestore, the same on every phone
-    LastOpenedProvider.store = LastOpenedFirestore()
     // Never restore an authenticated navigation stack after interrupted or completed sign-out.
     val restore =
         !journal.pending &&

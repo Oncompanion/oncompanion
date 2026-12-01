@@ -36,8 +36,8 @@ import com.github.se.oncompanion.model.carecircle.CarePermission.PLANNING
 import com.github.se.oncompanion.model.carecircle.CarePermission.PRESCRIPTIONS
 import com.github.se.oncompanion.model.carecircle.CarePermission.SYMPTOMS
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
+import com.github.se.oncompanion.model.carecircle.FakeLastOpened
 import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
-import com.github.se.oncompanion.model.carecircle.LastOpenedInMemory
 import com.github.se.oncompanion.model.medication.FakeTakenDosesRepository
 import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
@@ -714,7 +714,7 @@ class CaregiverOverviewScreenTest {
   private val journals = FakeSymptomRepository()
 
   /** When the caregiver last had each day open; this test's own, never the app's. */
-  private val lastOpened = LastOpenedInMemory()
+  private val lastOpened = FakeLastOpened()
 
   /** The Overview's morning, as an instant. */
   private val morningInstant = morning.toInstant(ZoneOffset.UTC)
