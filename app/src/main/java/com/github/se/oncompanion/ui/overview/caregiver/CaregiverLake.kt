@@ -183,7 +183,7 @@ private fun SailingBoat(boat: Sailing, lake: LakeFrame, animate: Boolean) {
       tone = if (boat.slot == Slot.FRONT) BoatTone.DUSK else BoatTone.DAWN,
       height = lake.size(size),
       modifier =
-          Modifier.placedAt(lake.x(boatX + size / 2), lake.y(boatY), centred = true)
+          Modifier.placedAt(lake.x(boatX + size / 2), lake.y(boatY), centered = true)
               .testTag(C.Tag.caregiverLakeBoat(boat.uid))
               .clearAndSetSemantics {},
   )
@@ -221,9 +221,9 @@ private fun BoatLabel(boat: Sailing, isFront: Boolean, lake: LakeFrame) {
       maxLines = 1,
       modifier =
           Modifier.placedAt(
-                  lake.x(boat.slot.labelCentreX),
+                  lake.x(boat.slot.labelCenterX),
                   lake.y(boat.slot.labelTop),
-                  centred = true,
+                  centered = true,
               )
               .then(
                   // In front, it says whose day is shown; behind, the target over it speaks
@@ -243,7 +243,7 @@ private fun Notch(lake: LakeFrame) {
       Modifier.placedAt(
               lake.x(LAKE_WIDTH.value / 2),
               lake.y(LAKE_HEIGHT.value - NOTCH_HEIGHT),
-              centred = true,
+              centered = true,
           )
           .size(lake.size(NOTCH_WIDTH), lake.size(NOTCH_HEIGHT))
           .background(
@@ -259,14 +259,14 @@ private fun Notch(lake: LakeFrame) {
 }
 
 /**
- * Places the content's left edge (or middle, if [centred]) at [x] and its top at [y] in the lake,
+ * Places the content's left edge (or middle, if [centered]) at [x] and its top at [y] in the lake,
  * whatever its own size.
  */
-private fun Modifier.placedAt(x: Dp, y: Dp, centred: Boolean = false): Modifier =
+private fun Modifier.placedAt(x: Dp, y: Dp, centered: Boolean = false): Modifier =
     layout { measurable, constraints ->
       val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
       layout(constraints.maxWidth, constraints.maxHeight) {
-        placeable.place(x.roundToPx() - if (centred) placeable.width / 2 else 0, y.roundToPx())
+        placeable.place(x.roundToPx() - if (centered) placeable.width / 2 else 0, y.roundToPx())
       }
     }
 
@@ -291,7 +291,7 @@ private enum class Slot(
     val boatX: Float,
     val boatY: Float,
     val boatSize: Float,
-    val labelCentreX: Float,
+    val labelCenterX: Float,
     val labelTop: Float,
     val target: FigmaRect?,
     val rippleAlpha: Float = RIPPLE_ALPHA,

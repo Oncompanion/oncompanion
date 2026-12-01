@@ -116,7 +116,7 @@ class CaregiverLakeTest {
   }
 
   @Test
-  fun theFrontBoat_isCentred_andTheOthersSailBehind_rightThenLeft() {
+  fun theFrontBoat_isCentered_andTheOthersSailBehind_rightThenLeft() {
     lake = lake.first to LakeBoats(back = alex, far = jean, more = 1)
     show()
 
