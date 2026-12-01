@@ -127,11 +127,9 @@ internal class SpokenVocabulary(
   val clockWords: List<Phrase> = phrases(clockWords)
   val clockBefore: List<Phrase> = phrases(clockBefore)
   val timeRangeStarts: List<Phrase> = phrases(timeRangeStarts)
-  /** Longest first, so "moins le quart" isn't cut short by a shorter phrase. */
-  val minutesAfterHour: List<Pair<Phrase, Int>> =
-      minutesAfterHour
-          .map { (phrase, minutes) -> spokenWords(phrase) to minutes }
-          .sortedByDescending { it.first.size }
+  val minutesAfterHour: List<Pair<Phrase, Int>> = minutesAfterHour.map { (phrase, minutes) ->
+    spokenWords(phrase) to minutes
+  }
   val minutesBeforeHour: List<Pair<Phrase, Int>> = minutesBeforeHour.map { (phrase, minutes) ->
     spokenWords(phrase) to minutes
   }
