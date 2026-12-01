@@ -260,9 +260,18 @@ class PlanningRowTest {
             "Retreat",
             "Leysin",
         )
-    render(listOf(retreat))
+    // A week or more away, its date: "Wed" alone would read as this week's
+    val conference =
+        retreat.copy(
+            source = PlanningSource.Event("conference"),
+            timing = PlanningTiming.Timed(at("08:00"), at("10:00").plusSeconds(8 * 86_400L)),
+            title = "Conference",
+        )
+    render(listOf(retreat, conference))
     val wednesday = context.getString(R.string.planning_day_time, "Wed", "10:00")
     row(retreat).assertTextEquals("09:00", "Retreat", status("Happening now", until(wednesday)))
+    val date = context.getString(R.string.planning_day_time, "Nov\u00A025", "10:00")
+    row(conference).assertTextEquals("08:00", "Conference", status("Happening now", until(date)))
   }
 
   @Test

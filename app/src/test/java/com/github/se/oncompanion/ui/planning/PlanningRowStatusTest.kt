@@ -48,11 +48,33 @@ class PlanningRowStatusTest {
     val retreat = PlanningTiming.Timed(at("09:00", day.minusDays(1)), at("10:00", tomorrow))
     val cases =
         listOf(
-            at("12:00") to PlanningRowStatus.HappeningNow(at("10:00", tomorrow), endsToday = false),
+            at("12:00") to PlanningRowStatus.HappeningNow(at("10:00", tomorrow), EndDay.THIS_WEEK),
             at("08:00", tomorrow) to PlanningRowStatus.HappeningNow(at("10:00", tomorrow)),
         )
     for ((now, expected) in cases) {
       assertEquals("at $now", expected, retreat.rowStatus(now, zone))
+    }
+  }
+
+  @Test
+  fun anEventEndingAWeekOrMoreLater_saysItsDate_untilItsLastWeek() {
+    // From yesterday 09:00 to 10:00 a week from today: a weekday alone would read as this week's
+    val end = at("10:00", day.plusDays(7))
+    val conference = PlanningTiming.Timed(at("09:00", day.minusDays(1)), end)
+    val cases =
+        listOf(
+            at("12:00") to EndDay.LATER,
+            at("23:59") to EndDay.LATER,
+            at("00:00", day.plusDays(1)) to EndDay.THIS_WEEK,
+            at("23:59", day.plusDays(6)) to EndDay.THIS_WEEK,
+            at("00:00", day.plusDays(7)) to EndDay.TODAY,
+        )
+    for ((now, expected) in cases) {
+      assertEquals(
+          "at $now",
+          PlanningRowStatus.HappeningNow(end, expected),
+          conference.rowStatus(now, zone),
+      )
     }
   }
 

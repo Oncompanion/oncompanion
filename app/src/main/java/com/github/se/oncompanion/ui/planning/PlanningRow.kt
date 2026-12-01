@@ -49,6 +49,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.AddedBy
 import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.StoneCard
+import com.github.se.oncompanion.ui.common.rememberDayFormatter
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.cardItem
 import com.github.se.oncompanion.ui.theme.lakeColors
@@ -247,16 +248,25 @@ private fun StatusLine(
         is PlanningRowStatus.HappeningNow -> stringResource(R.string.planning_happening_now)
         else -> null
       }
+  val weekday = rememberDayFormatter("EEE")
+  val date = rememberDayFormatter("MMMd")
   val after =
       (status as? PlanningRowStatus.HappeningNow)?.let {
         val end = it.until.atZone(zoneId)
         val time = end.format(timeFormatter)
-        // An event over several days says which day it ends: "until Wed 10:00"
+        // An event over several days says which day it ends: "until Wed 10:00", or its date
         val until =
-            if (it.endsToday) time
-            else {
-              val weekday = DateTimeFormatter.ofPattern("EEE", timeFormatter.locale)
-              stringResource(R.string.planning_day_time, end.format(weekday), time)
+            when (it.endDay) {
+              EndDay.TODAY -> time
+              EndDay.THIS_WEEK ->
+                  stringResource(R.string.planning_day_time, end.format(weekday), time)
+              // Kept on one line, like the rest of "until …"
+              EndDay.LATER ->
+                  stringResource(
+                      R.string.planning_day_time,
+                      end.format(date).replace(' ', '\u00A0'),
+                      time,
+                  )
             }
         stringResource(R.string.planning_until, until)
       } ?: detail?.takeIf { it.isNotBlank() }

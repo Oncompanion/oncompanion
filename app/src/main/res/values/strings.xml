@@ -36,7 +36,7 @@
     <string name="planning_happening_now">Happening now</string>
     <string name="planning_until">until\u00A0%1$s</string>
     <string name="planning_status_detail">%1$s · %2$s</string>
-    <!-- The day and time an event over several days ends: "Wed 10:00" -->
+    <!-- The day and time an event over several days ends: "Wed 10:00", or "Nov 25 10:00" a week or more away -->
     <string name="planning_day_time">%1$s\u00A0%2$s</string>
 
     <!-- Placeholder titles, replaced when each screen is implemented -->
