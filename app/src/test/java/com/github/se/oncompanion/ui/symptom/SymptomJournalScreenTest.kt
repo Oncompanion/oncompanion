@@ -761,8 +761,34 @@ class SymptomJournalScreenTest {
   }
 
   @Test
-  fun weekCard_isHiddenWhenNothingWasLoggedThisWeek() {
-    setContent(filled.copy(days = listOf(day(LocalDate.of(2026, 9, 28), fatigue to "14:30"))))
+  fun weekCard_nothingLoggedThisWeek_summarisesLastWeek() {
+    // Monday 5 October, nothing yet: last week ran from Monday 28 September to Sunday 4 October
+    setContent(
+        filled.copy(
+            days =
+                listOf(
+                    day(LocalDate.of(2026, 10, 4), fever to "08:05"),
+                    day(LocalDate.of(2026, 9, 28), fatigue to "14:30"),
+                )
+        )
+    )
+
+    assertTextInside("Last week", C.Tag.symptom_journal_week)
+    assertTextInside("2 entries", C.Tag.symptom_journal_week)
+    composeTestRule
+        .onNode(
+            hasText("This week") and hasAnyAncestor(hasTestTag(C.Tag.symptom_journal_week)),
+            useUnmergedTree = true,
+        )
+        .assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptomJournalWeekDay("2026-09-28"), useUnmergedTree = true)
+        .assert(hasContentDescription("Monday, Severe"))
+  }
+
+  @Test
+  fun weekCard_isHiddenWhenNothingWasLoggedThisWeekOrLastWeek() {
+    setContent(filled.copy(days = listOf(day(LocalDate.of(2026, 9, 27), fatigue to "14:30"))))
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_week).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_list).assertIsDisplayed()

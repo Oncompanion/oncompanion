@@ -143,6 +143,7 @@
     <string name="symptom_added_by">Ajouté par %1$s</string>
     <string name="symptom_detail_symptoms">Symptômes</string>
     <string name="symptom_week_title">Cette semaine</string>
+    <string name="symptom_week_last_title">La semaine dernière</string>
     <plurals name="symptom_week_summary">
         <item quantity="one">%1$d entrée · Symptôme le plus fréquent\u00A0: %2$s</item>
         <item quantity="many">%1$d entrées · Symptôme le plus fréquent\u00A0: %2$s</item>
