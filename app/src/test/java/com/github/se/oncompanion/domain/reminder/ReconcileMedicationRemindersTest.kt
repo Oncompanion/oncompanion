@@ -255,6 +255,40 @@ class ReconcileMedicationRemindersTest {
   }
 
   @Test
+  fun turningOff_cancelsTheReminders_evenWhenTheMedicationsFailToLoad() = runTest {
+    save(medication())
+    stop(watch())
+    assertEquals(3, scheduler.reminders.size)
+
+    preferences.set("patient", NotificationCategory.MEDICATIONS, false)
+    medications.readError = IllegalStateException("fictional failure")
+    watch()
+    assertTrue(scheduler.reminders.isEmpty())
+    assertTrue(plans.read("patient").isEmpty())
+  }
+
+  @Test
+  fun turningOff_cancelsOneAndroidHasntRungYet_butKeepsTheNotificationOfOneThatRang() = runTest {
+    val late = key("rx/med@2030-01-01T18:00")
+    for (rang in listOf(true, false)) {
+      preferences.set("patient", NotificationCategory.MEDICATIONS, true)
+      clock.now = noon
+      save(medication())
+      val job = watch()
+      scheduler.cancelled.clear()
+      // 18:00 is past: Android may still ring it late
+      clock.now = at("2030-01-01T19:00:00Z")
+      if (rang) scheduler.delivered += late
+      preferences.set("patient", NotificationCategory.MEDICATIONS, false)
+      runCurrent()
+      assertEquals("$rang", !rang, late in scheduler.cancelled)
+      assertEquals(2, scheduler.cancelled.count { it != late })
+      assertTrue(plans.read("patient").isEmpty())
+      stop(job)
+    }
+  }
+
+  @Test
   fun theOtherCategories_neverChangeTheMedicationReminders() = runTest {
     save(medication())
     watch()

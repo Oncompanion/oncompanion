@@ -27,9 +27,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
@@ -84,14 +84,18 @@ class ReconcileMedicationReminders(
             if (user == null) flowOf(MedicationReminderSync.IDLE)
             else {
               var repair = repairUndelivered
-              combine(
-                      medications.observeMedications(user.uid),
-                      preferences.observe(user.uid).map { it.medications }.distinctUntilChanged(),
-                  ) { entries, enabled ->
-                    // Off, no reminder is wanted, so the scheduled ones are cancelled
-                    reconcile(user.uid, if (enabled) entries else emptyList(), repair).also {
-                      repair = false
-                    }
+              preferences
+                  .observe(user.uid)
+                  .map { it.medications }
+                  .distinctUntilChanged()
+                  .flatMapLatest { enabled ->
+                    // Off, no reminder is wanted: the scheduled ones are cancelled without waiting
+                    // for the medications, which may load late or fail to load
+                    if (!enabled) flow { emit(cancelAll(user.uid)) }
+                    else
+                        medications.observeMedications(user.uid).map { entries ->
+                          reconcile(user.uid, entries, repair).also { repair = false }
+                        }
                   }
                   .orFailed()
             }
@@ -135,6 +139,20 @@ class ReconcileMedicationReminders(
       if (plan.due > now) scheduler.cancel(key(owner, id))
       saved.remove(id)
     }
+  }
+
+  /**
+   * Cancels every saved reminder, without waiting for the medications; one that already rang keeps
+   * its notification.
+   */
+  private fun cancelAll(owner: String): MedicationReminderSync = SessionAccess.immediate {
+    if (auth.currentUser?.uid != owner) return@immediate MedicationReminderSync.IDLE
+    for (id in plans.read(owner).keys) {
+      // Android can ring late, so one whose time passed may still be waiting
+      if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
+    }
+    plans.write(owner, emptyMap())
+    MedicationReminderSync.SYNCHRONIZED
   }
 
   /**

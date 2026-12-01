@@ -191,19 +191,62 @@ class ReconcileAppointmentRemindersTest {
   }
 
   @Test
-  fun turningOff_keepsTheNotificationOfAReminderThatRang_andTheOtherCategoriesChangeNothing() =
+  fun turningOff_keepsTheNotificationOfAReminderThatRang_andCancelsOneAndroidHasntRungYet() =
       runTest {
-        val f = fixture()
-        // Due half an hour ago, so it rings at once
-        f.appointments.seed("patient", appointment("rang", now.plusSeconds(1800)))
-        watchAt(f, MovingClock(now))
-        f.preferences.set("patient", NotificationCategory.EVENTS, false)
-        f.preferences.set("patient", NotificationCategory.MEDICATIONS, false)
-        runCurrent()
-        assertEquals(1, f.scheduler.scheduled.size)
-        appointmentReminders(f, false)
-        assertTrue(f.scheduler.cancelled.isEmpty())
+        for (rang in listOf(true, false)) {
+          val f = fixture()
+          // Due half an hour ago, so it rings at once
+          f.appointments.seed("patient", appointment("rang", now.plusSeconds(1800)))
+          val job = watchAt(f, MovingClock(now))
+          f.preferences.set("patient", NotificationCategory.EVENTS, false)
+          f.preferences.set("patient", NotificationCategory.MEDICATIONS, false)
+          runCurrent()
+          assertEquals(1, f.scheduler.scheduled.size)
+          if (rang) f.scheduler.delivered += appointmentKey("rang")
+          appointmentReminders(f, false)
+          // Android can ring late: one not rung yet is still waiting, so it is cancelled
+          assertEquals(
+              "$rang",
+              if (rang) emptyList() else listOf(appointmentKey("rang")),
+              f.scheduler.cancelled,
+          )
+          stop(job)
+        }
       }
+
+  @Test
+  fun turningOff_cancelsTheAlarms_evenWhenTheAppointmentsFailToLoad() = runTest {
+    val f = fixture()
+    f.appointments.seed("patient", appointment())
+    stop(watch(f))
+    assertEquals(1, f.scheduler.reminders.size)
+
+    appointmentReminders(f, false)
+    f.appointments.observeError = IllegalStateException("fictional failure")
+    val states = mutableListOf<AppointmentReminderSync>()
+    watch(f, states)
+    assertTrue(f.scheduler.reminders.isEmpty())
+    assertEquals(AppointmentReminderSync.FAILED, states.last())
+  }
+
+  @Test
+  fun aReminderSkippedWhileOff_neverRingsLate_whenReopeningRepairsTheOthers() = runTest {
+    val f = fixture()
+    val time = MovingClock(now)
+    f.appointments.seed("patient", appointment("soon", now.plusSeconds(7200)))
+    watchAt(f, time)
+    appointmentReminders(f, false)
+    time.now = now.plusSeconds(5400)
+    appointmentReminders(f, true)
+    val before = f.scheduler.scheduled.size
+
+    // Reopening checks the reminders Android didn't deliver
+    backgroundScope.launch {
+      f.coordinator(time = time).observe(repairUndelivered = true).collect {}
+    }
+    runCurrent()
+    assertTrue(f.scheduler.scheduled.drop(before).none { it.key == appointmentKey("soon") })
+  }
 
   @Test
   fun aPreferencesReadFailure_cancelsNothing() = runTest {

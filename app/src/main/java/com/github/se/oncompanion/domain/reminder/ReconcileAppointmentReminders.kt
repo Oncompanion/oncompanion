@@ -79,12 +79,19 @@ class ReconcileAppointmentReminders(
             if (profile?.role != Role.PATIENT) flowOf(AppointmentReminderSync.IDLE)
             else {
               var first = repairUndelivered
-              combine(
-                  appointments.observeAppointments(owner),
-                  preferences.observe(owner).map { it.appointments }.distinctUntilChanged(),
-              ) { entries, enabled ->
-                reconcile(owner, entries, enabled, first).also { first = false }
-              }
+              preferences
+                  .observe(owner)
+                  .map { it.appointments }
+                  .distinctUntilChanged()
+                  .flatMapLatest { enabled ->
+                    val updates =
+                        appointments.observeAppointments(owner).map { entries ->
+                          reconcile(owner, entries, enabled, first).also { first = false }
+                        }
+                    // Off doesn't wait for the appointments: one that loads late or fails to load
+                    // must not leave an alarm
+                    if (enabled) updates else updates.onStart { emit(pauseSaved(owner)) }
+                  }
             }
           }
           .failuresAsState()
@@ -113,7 +120,7 @@ class ReconcileAppointmentReminders(
       plans.write(owner, saved)
     }
     if (!enabled) {
-      pause(owner, eligible, saved, now)
+      pause(owner, eligible, saved)
       return@immediate AppointmentReminderSync.SYNCHRONIZED
     }
     val blocked = scheduleEligible(owner, eligible, saved, now, repairUndelivered)
@@ -136,12 +143,10 @@ class ReconcileAppointmentReminders(
     for ((id, candidate) in eligible) {
       val content = text.format(candidate.appointment, zoneId ?: ZoneId.systemDefault())
       val next = planOf(candidate, content)
-      // Its time passed while the reminders were off: marked done without ringing late
-      if (saved[id]?.timing == PAUSED && candidate.due <= now) {
-        saved[id] = next
-        plans.write(owner, saved)
-        continue
-      }
+      // Its time passed while the reminders were off: the paused plan stays, so it never rings
+      // late,
+      // even when a later check repairs the undelivered reminders
+      if (saved[id]?.timing == PAUSED && candidate.due <= now) continue
       if (!needsUpdate(saved[id], next, now, repair, key(owner, id))) continue
       val reminder =
           Reminder(key(owner, id), maxOf(candidate.due, now), content.title, content.text)
@@ -163,23 +168,33 @@ class ReconcileAppointmentReminders(
   }
 
   /**
-   * Cancels the alarms of the [eligible] appointments, and records each one as paused in [saved]:
-   * the paused plan tells, once the reminders are on again, that a time already passed was missed
-   * on purpose. One that already rang keeps its notification.
+   * Cancels the alarms of every appointment in the saved plans, without waiting for the
+   * appointments, and records each one as paused.
+   */
+  private fun pauseSaved(owner: String): AppointmentReminderSync = SessionAccess.immediate {
+    if (auth.currentUser?.uid != owner) return@immediate AppointmentReminderSync.IDLE
+    val saved = plans.read(owner).toMutableMap()
+    for ((id, plan) in saved.toMap()) {
+      if (plan.timing == PAUSED) continue
+      // Android can ring late, so one whose time passed may still be waiting
+      if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
+      saved[id] = plan.copy(timing = PAUSED, content = "")
+    }
+    plans.write(owner, saved)
+    AppointmentReminderSync.SYNCHRONIZED
+  }
+
+  /**
+   * Records each of the [eligible] appointments as paused in [saved], their alarms being already
+   * cancelled by [pauseSaved]: the paused plan tells, once the reminders are on again, that a time
+   * already passed was missed on purpose.
    */
   private fun pause(
       owner: String,
       eligible: Map<String, Candidate>,
       saved: MutableMap<String, AppointmentReminderPlan>,
-      now: Instant,
   ) {
-    for ((id, candidate) in eligible) {
-      val previous = saved[id]
-      if (previous != null && previous.timing != PAUSED && previous.due > now) {
-        scheduler.cancel(key(owner, id))
-      }
-      saved[id] = AppointmentReminderPlan(candidate.due, PAUSED, "")
-    }
+    for ((id, candidate) in eligible) saved[id] = AppointmentReminderPlan(candidate.due, PAUSED, "")
     plans.write(owner, saved)
   }
 
