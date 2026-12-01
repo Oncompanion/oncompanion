@@ -7,12 +7,14 @@ import com.github.se.oncompanion.model.event.*
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
+import com.github.se.oncompanion.utils.assertReturnsWithoutServer
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Source
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,7 +47,7 @@ class EventCacheRestorationFirestoreTest {
           registrations.observeRegisteredEventIds(owner).first { id in it }
           preferences.observe(owner).first { !it.events }
           db.disableNetwork().await()
-          withTimeout(3_000) {
+          assertReturnsWithoutServer("Event recovery cache reads") {
             assertEquals(setOf(id), registrations.getCachedRegisteredEventIds(owner))
             assertEquals(
                 "Fictional cache workshop",
@@ -68,10 +70,12 @@ class EventCacheRestorationFirestoreTest {
             fail("closed session")
           } catch (_: IllegalStateException) {}
           SessionAccess.reopen()
-          try {
-            events.getCachedEvents(setOf("bad/id"))
-            fail("invalid path")
-          } catch (_: IllegalArgumentException) {}
+          for (invalid in listOf("", " ", "bad/id")) {
+            try {
+              events.getCachedEvents(setOf(invalid))
+              fail("invalid event id must be rejected")
+            } catch (_: IllegalArgumentException) {}
+          }
         } finally {
           SessionAccess.reopen()
           db.enableNetwork().await()
@@ -79,4 +83,32 @@ class EventCacheRestorationFirestoreTest {
           FirebaseEmulator.auth.signOut()
         }
       }
+
+  @Test
+  fun cachedDeletionIsOmitted_butAnUnknownEventNeverLooksDeleted() = runBlocking {
+    val db = FirebaseEmulator.firestore
+    EmulatorTestData.createUser("deleted-event-cache")
+    val deletedId = "deleted-event-${UUID.randomUUID()}"
+    val unknownId = "unknown-event-${UUID.randomUUID()}"
+    val events = EventRepositoryFirestore(db)
+    try {
+      // A server-confirmed absence is cached; an ID never read has no such evidence.
+      assertFalse(db.collection("events").document(deletedId).get(Source.SERVER).await().exists())
+      db.disableNetwork().await()
+      assertReturnsWithoutServer("Confirmed event deletion") {
+        assertTrue(events.getCachedEvents(setOf(deletedId)).isEmpty())
+      }
+      assertReturnsWithoutServer("Unknown event cache read") {
+        try {
+          events.getCachedEvents(setOf(unknownId))
+          fail("Unknown cache data must not silently cancel a reminder")
+        } catch (error: FirebaseFirestoreException) {
+          assertEquals(FirebaseFirestoreException.Code.UNAVAILABLE, error.code)
+        }
+      }
+    } finally {
+      db.enableNetwork().await()
+      FirebaseEmulator.auth.signOut()
+    }
+  }
 }

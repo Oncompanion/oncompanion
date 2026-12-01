@@ -75,7 +75,7 @@ class RestoreReminders(
         val ids = registrations.getCachedRegisteredEventIds(owner)
         // No event data or preferences are needed when there are no cached confirmations.
         val entries = events.getCachedEvents(ids)
-        val enabled = if (ids.isEmpty()) true else preferences.getCached(owner).events
+        val enabled = ids.isEmpty() || preferences.getCached(owner).events
         eventReminders.reconcile(owner, entries, enabled, repair = true)
         true
       } catch (error: Exception) {
