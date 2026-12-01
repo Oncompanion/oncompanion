@@ -1,3 +1,4 @@
+<!-- Co-authored-by: ChatGPT <noreply@openai.com> -->
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
 <resources>
     <string name="settings_language">Langue</string>
@@ -922,4 +923,6 @@
     <string name="circle_button">Votre cercle</string>
     <string name="circle_button_new">Votre cercle, du nouveau</string>
     <string name="circle_button_add">Votre cercle, ajouter quelqu’un</string>
+    <!-- Event reminders -->
+    <string name="event_reminder_with_location">%1$s · %2$s</string>
 </resources>

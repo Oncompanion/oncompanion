@@ -11,11 +11,17 @@ import java.time.format.DateTimeParseException
 import org.json.JSONException
 import org.json.JSONObject
 
-/** Local scheduling receipts, fenced with session cleanup; no appointment display content. */
-class AppointmentReminderPlansPreferences(context: Context) : AppointmentReminderPlans {
+/**
+ * Local single-occurrence receipts, fenced with session cleanup; each feature has its own
+ * namespace.
+ */
+class AppointmentReminderPlansPreferences(
+    context: Context,
+    preferencesName: String = "appointment_reminder_plans",
+) : AppointmentReminderPlans {
   private val preferences =
       context.applicationContext.getSharedPreferences(
-          "appointment_reminder_plans",
+          preferencesName,
           Context.MODE_PRIVATE,
       )
 

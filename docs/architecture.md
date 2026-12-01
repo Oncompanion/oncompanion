@@ -826,3 +826,24 @@ interruption cancels its coroutine and never reports successful completion. Sign
 use the existing auth observers; no second sign-in receiver is introduced. This restores alarms
 after reboot, not rolling medication renewal while the app stays unopened beyond its three-day
 window. Force-stopping the app also remains an Android restriction until the user opens it again.
+
+### Event reminder policy (#569, first slice)
+
+`ReconcileEventReminders` supplies the one-hour policy for a complete successful snapshot of
+confirmed events. It is not collected by the app yet: activation and event notification navigation
+follow separately. The start is interpreted in the phone zone, as provided by `EventRepository`;
+the offset is an elapsed hour. An event already started is excluded; a future event inside the
+hour gets one immediate reminder. Stable account/feature/event keys prevent duplicates.
+Title/place changes replace pending content, but do not replay a reminder whose time passed;
+changing the start creates a new timing. Removing a confirmation or event cancels its alarm.
+
+Event receipts reuse the single-occurrence `AppointmentReminderPlan` format and checked preference
+adapter in their own `event_reminder_plans` namespace. Only due times and timing/content hashes
+are retained. `EventReminderPlansProvider` preserves injected stores. A disabled Events category
+keeps pause receipts, and re-enabling skips a reminder whose time passed while disabled. Failed
+source reads must not be represented as empty snapshots. Restoration and sign-out integration
+will add this namespace in the final slice, before the feature is declared complete.
+
+The approved scope follows US-31: confirmation automatically requests a one-hour reminder, subject
+to category and Android access. A future enhancement may offer appointment-style per-event choices
+(including None), without removing the registration. No remote schema or dependency changes.

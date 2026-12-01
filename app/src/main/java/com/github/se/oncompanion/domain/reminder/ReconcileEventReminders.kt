@@ -1,0 +1,127 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
+
+package com.github.se.oncompanion.domain.reminder
+
+import com.github.se.oncompanion.model.auth.AuthRepository
+import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.event.Event
+import com.github.se.oncompanion.model.reminder.*
+import com.github.se.oncompanion.model.session.SessionAccess
+import java.security.MessageDigest
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+
+/** Outcome of reconciling one patient's confirmed events with device reminders. */
+enum class EventReminderSync {
+  IDLE,
+  SYNCHRONIZED,
+  BLOCKED,
+  FAILED,
+}
+
+/**
+ * Schedules one reminder an elapsed hour before each confirmed event. This slice only supplies the
+ * policy: no observations or Android installation start until the activation integration.
+ */
+class ReconcileEventReminders(
+    private val text: EventReminderText,
+    private val auth: AuthRepository = AuthRepositoryProvider.repository,
+    private val scheduler: ReminderScheduler = ReminderSchedulerProvider.scheduler,
+    private val plans: AppointmentReminderPlans = EventReminderPlansProvider.repository,
+    private val clock: Clock = Clock.systemUTC(),
+    private val zone: ZoneId? = null,
+) {
+  /**
+   * Reconciles a complete successful snapshot of confirmed events. Read errors must never call this
+   * with an empty list. A disabled category preserves pause receipts so re-enabling cannot ring
+   * late.
+   */
+  fun reconcile(
+      owner: String,
+      entries: List<Event>,
+      enabled: Boolean,
+      repair: Boolean = false,
+  ): EventReminderSync = SessionAccess.immediate {
+    if (auth.currentUser?.uid != owner) return@immediate EventReminderSync.IDLE
+    val now = clock.instant()
+    val eligible =
+        entries
+            .filter { it.id.isNotBlank() && it.title.isNotBlank() && start(it) > now }
+            .associateBy { it.id }
+    val saved = plans.read(owner).toMutableMap()
+    // Only a successful source read may remove obsolete confirmations or deleted events.
+    for (id in saved.keys.toList() - eligible.keys) {
+      scheduler.cancel(key(owner, id))
+      saved.remove(id)
+      plans.write(owner, saved)
+    }
+    var blocked = false
+    for ((id, event) in eligible) {
+      val next = plan(event)
+      val previous = saved[id]
+      if (!enabled) {
+        // Turning a category off leaves already displayed notifications in place.
+        if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
+        saved[id] = next.copy(timing = "paused:${next.timing}")
+      } else if (previous?.timing == "paused:${next.timing}" && next.due <= now) {
+        saved[id] = next.copy(timing = "skipped:${next.timing}")
+      } else if (previous?.timing == "skipped:${next.timing}") {
+        continue
+      } else if (needsUpdate(previous, next, now, repair, key(owner, id))) {
+        val content = text.format(event)
+        val result =
+            scheduler.schedule(
+                Reminder(key(owner, id), maxOf(next.due, now), content.title, content.text)
+            )
+        if (result == ReminderScheduleResult.SCHEDULED) saved[id] = next
+        else {
+          saved.remove(id)
+          blocked = true
+        }
+      }
+      // Only accepted schedules or explicit pauses suppress subsequent attempts.
+      plans.write(owner, saved)
+    }
+    if (blocked) EventReminderSync.BLOCKED else EventReminderSync.SYNCHRONIZED
+  }
+
+  private fun start(event: Event): Instant =
+      event.startDateTime.atZone(zone ?: ZoneId.systemDefault()).toInstant()
+
+  private fun plan(event: Event): AppointmentReminderPlan {
+    val content = text.format(event)
+    return AppointmentReminderPlan(
+        start(event).minusSeconds(3600),
+        hash(start(event).toString()),
+        hash(content.title + "\u0000" + content.text),
+    )
+  }
+
+  // Once due, title/location edits must not deliver the same immediate reminder again.
+  private fun needsUpdate(
+      previous: AppointmentReminderPlan?,
+      next: AppointmentReminderPlan,
+      now: Instant,
+      repair: Boolean,
+      key: ReminderKey,
+  ): Boolean =
+      previous == null ||
+          previous.timing != next.timing ||
+          (repair && !scheduler.wasDelivered(key)) ||
+          (previous.due > now && previous.content != next.content)
+
+  private fun key(owner: String, id: String) = ReminderKey(owner, FEATURE, id)
+
+  private fun hash(value: String): String =
+      MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)).joinToString(
+          ""
+      ) {
+        "%02x".format(it)
+      }
+
+  companion object {
+    /** Namespace keeps an event distinct from an appointment with the same document ID. */
+    const val FEATURE = "event"
+  }
+}
