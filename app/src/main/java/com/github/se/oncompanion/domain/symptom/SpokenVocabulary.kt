@@ -62,6 +62,10 @@ internal typealias Phrase = List<String>
  *   past 9 am", "quarter to 9 am")
  * @param morning what says a time is before noon
  * @param afternoon what says a time is after noon
+ * @param thisMorning what says, anywhere in what was said, that the times said are before noon ("ce
+ *   matin à 1h")
+ * @param thisAfternoon what says, anywhere in what was said, that the times said are after noon
+ *   ("ce soir à 9h")
  */
 internal class SpokenVocabulary(
     symptoms: Map<SymptomType, List<String>>,
@@ -99,6 +103,8 @@ internal class SpokenVocabulary(
     minutesBeforeHour: Map<String, Int>,
     morning: List<String>,
     afternoon: List<String>,
+    thisMorning: List<String>,
+    thisAfternoon: List<String>,
 ) {
   val symptoms: List<Pair<Phrase, SymptomType>> = symptoms.flatMap { (type, phrases) ->
     phrases.map { spokenWords(it) to type }
@@ -135,6 +141,8 @@ internal class SpokenVocabulary(
   }
   val morning: List<Phrase> = phrases(morning)
   val afternoon: List<Phrase> = phrases(afternoon)
+  val thisMorning: List<Phrase> = phrases(thisMorning)
+  val thisAfternoon: List<Phrase> = phrases(thisAfternoon)
 
   private fun phrases(list: List<String>): List<Phrase> = list.map(::spokenWords)
 
@@ -311,6 +319,8 @@ internal class SpokenVocabulary(
             minutesBeforeHour = mapOf("half past" to 30, "quarter past" to 15, "quarter to" to -15),
             morning = listOf("am", "in the morning"),
             afternoon = listOf("pm", "in the afternoon", "in the evening", "at night"),
+            thisMorning = listOf("this morning"),
+            thisAfternoon = listOf("this afternoon", "this evening", "tonight"),
         )
 
     private val FRENCH =
@@ -465,6 +475,8 @@ internal class SpokenVocabulary(
             minutesBeforeHour = emptyMap(),
             morning = listOf("du matin"),
             afternoon = listOf("de l'après-midi", "du soir"),
+            thisMorning = listOf("ce matin"),
+            thisAfternoon = listOf("cet après-midi", "ce soir"),
         )
   }
 }

@@ -466,6 +466,11 @@ private class SpokenWhen(
   private var timeRange = false
   /** Whether a duration ago was said as one end of a range ("2 or 3 hours ago"). */
   private var durationRange = false
+  /**
+   * The halves of the day said apart from any time ("ce soir"): `true` for the afternoon, `false`
+   * for the morning.
+   */
+  private val halvesSaid = mutableSetOf<Boolean>()
 
   /** The day and time said, each `null` if not said or unclear. */
   fun resolve(): Pair<LocalDate?, LocalTime?> {
@@ -485,11 +490,12 @@ private class SpokenWhen(
     // Either end of a range could be the time: the day is still sure
     if (timeRange) return date to null
     val day = date ?: now.toLocalDate()
-    // Only the hours that have already come on that day are possible
+    // Only the hours in the half of the day said, that have already come on that day, are possible
     val times =
         clockTimes
             .map { minutesOfDay ->
               minutesOfDay
+                  .filter { halvesSaid.isEmpty() || (it >= NOON) in halvesSaid }
                   .map { LocalTime.ofSecondOfDay(it * 60L) }
                   .singleOrNull { !day.atTime(it).atZone(now.zone).isAfter(now) }
             }
@@ -504,6 +510,7 @@ private class SpokenWhen(
           readDurationAgo(i).takeIf { it > 0 }
               ?: readDay(i).takeIf { it > 0 }
               ?: readOtherDay(i).takeIf { it > 0 }
+              ?: readHalfOfDay(i).takeIf { it > 0 }
               ?: readClock(i).takeIf { it > 0 }
               ?: 1
     }
@@ -621,6 +628,15 @@ private class SpokenWhen(
     return length
   }
 
+  /** "ce soir", "this morning": how many words it takes, or 0. */
+  private fun readHalfOfDay(i: Int): Int {
+    val morning = anyAt(words, i, vocabulary.thisMorning)
+    if (morning > 0) halvesSaid += false
+    val afternoon = anyAt(words, i, vocabulary.thisAfternoon)
+    if (afternoon > 0) halvesSaid += true
+    return morning + afternoon
+  }
+
   /** "tomorrow", "lundi": a day that can't be placed. How many words it takes, or 0. */
   private fun readOtherDay(i: Int): Int =
       anyAt(words, i, vocabulary.otherDays).also { if (it > 0) otherDay = true }
@@ -733,5 +749,6 @@ private class SpokenWhen(
 
   private companion object {
     const val MINUTES_PER_DAY = 24 * 60
+    const val NOON = 12 * 60
   }
 }

@@ -96,6 +96,10 @@ class SpokenSymptomParserTest {
             Case("headache at 9 o'clock", listOf(HEADACHE), time = at(9)),
             // Both 9:00 and 21:00 are possible yesterday: not guessed
             Case("yesterday at 9 o'clock", date = yesterday),
+            // "this morning" or "tonight" says which one
+            Case("headache tonight at 9 o'clock", listOf(HEADACHE)),
+            Case("headache this morning at 1 o'clock", listOf(HEADACHE), time = at(1)),
+            Case("headache this afternoon at 1 o'clock", listOf(HEADACHE), time = at(13)),
             // A bare number isn't a time, and a time that hasn't come yet is dropped
             Case("headache at 9", listOf(HEADACHE)),
             Case("headache at 3 pm", listOf(HEADACHE)),
@@ -243,6 +247,10 @@ class SpokenSymptomParserTest {
             Case("nausées lundi à 9h", listOf(NAUSEA)),
             Case("nausées la semaine dernière", listOf(NAUSEA)),
             Case("nausées hier à 9h", listOf(NAUSEA), emptyMap(), yesterday),
+            // "ce soir" or "ce matin" says which 9h: the evening hasn't come yet at 14:00
+            Case("nausées ce soir à 9h", listOf(NAUSEA)),
+            Case("nausées ce matin à 1h", listOf(NAUSEA), time = at(1)),
+            Case("nausées cet après-midi à 1h", listOf(NAUSEA), time = at(13)),
             // A range of times could be either end: not guessed, but the day is still sure
             Case("nausées de 9h à 10h", listOf(NAUSEA)),
             Case("nausées à 9h ou 10h", listOf(NAUSEA)),
