@@ -532,6 +532,20 @@ service cloud.firestore {
         allow delete: if isOwner(patientUid);
       }
 
+      // ---------- Last opened ----------
+      // /users/{uid}/lastOpened/{patientUid}: when the caregiver last had that person's day open,
+      // as the server's time of the newest entry they saw there, so "Whose care?" shows the same
+      // news on every phone (LastOpenedFirestore). Only the caregiver reads and writes theirs. A time
+      // only moves forward, never past the server's own, so a mark can't hide what comes next.
+      match /lastOpened/{patientUid} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+                              && request.resource.data.keys().hasOnly(['at'])
+                              && request.resource.data.at is timestamp
+                              && request.resource.data.at <= request.time
+                              && (resource == null || request.resource.data.at > resource.data.at);
+      }
+
       // ---------- Notifications ----------
       // /users/{uid}/notifications/{kind}_{itemId}: what the user's care circle did for them,
       // e.g. a caregiver added a prescription for them to review. The caregiver's phone creates
