@@ -44,6 +44,7 @@ import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeButton
+import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeTextField
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.common.isCompactHeight
@@ -51,6 +52,7 @@ import com.github.se.oncompanion.ui.symptom.AddSymptomUiState
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
 import com.github.se.oncompanion.ui.symptom.KeepNowCurrent
 import com.github.se.oncompanion.ui.symptom.OtherNameField
+import com.github.se.oncompanion.ui.symptom.PickedSymptoms
 import com.github.se.oncompanion.ui.symptom.SymptomStrengths
 import com.github.se.oncompanion.ui.symptom.WhenPicker
 import com.github.se.oncompanion.ui.symptom.WhenPickers
@@ -71,12 +73,15 @@ private val sheetTiles: List<SymptomType?> = SymptomType.entries
  *
  * @param onSaved called once the entry is saved, to close the sheet
  * @param onClose closes the sheet without saving
+ * @param onSpeak closes the sheet and dictates the entry instead, starting from the symptoms and
+ *   strengths picked in it
  */
 @Composable
 internal fun CheckInSheetHost(
     viewModel: AddSymptomViewModel,
     onSaved: () -> Unit,
     onClose: () -> Unit,
+    onSpeak: (PickedSymptoms) -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val currentOnSaved by rememberUpdatedState(onSaved)
@@ -97,6 +102,7 @@ internal fun CheckInSheetHost(
               onNotesChange = viewModel::onNotesChange,
               onSave = viewModel::save,
               onClose = onClose,
+              onSpeak = { onSpeak(PickedSymptoms(uiState.types, uiState.strengths)) },
           ),
   )
 }
@@ -113,6 +119,7 @@ internal data class CheckInActions(
     val onNotesChange: (String) -> Unit = {},
     val onSave: () -> Unit = {},
     val onClose: () -> Unit = {},
+    val onSpeak: () -> Unit = {},
 )
 
 /**
@@ -144,7 +151,8 @@ internal fun CheckInSheet(uiState: AddSymptomUiState, actions: CheckInActions) {
 
 /**
  * Under the handle: the title and ✕, every symptom, how strong each picked one is, when, a note,
- * then Save. It scrolls, and stays above the keyboard, with a large font or a phone held sideways.
+ * then Speak instead, when the phone can listen, and Save. It scrolls, and stays above the
+ * keyboard, with a large font or a phone held sideways.
  */
 @Composable
 private fun CheckInSheetBody(
@@ -184,6 +192,17 @@ private fun CheckInSheetBody(
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.error,
           modifier = Modifier.testTag(C.Tag.overview_check_in_sheet_error),
+      )
+    }
+    // As in the symptom form, above Save; as wide as the fields, like Save
+    if (uiState.canDictate) {
+      LakeButton(
+          text = stringResource(R.string.symptom_voice_speak_instead),
+          onClick = actions.onSpeak,
+          style = LakeButtonStyle.Tonal,
+          enabled = uiState.save == SavePhase.EDITING,
+          icon = painterResource(R.drawable.ic_mic),
+          modifier = Modifier.fillMaxWidth().testTag(C.Tag.overview_check_in_sheet_speak),
       )
     }
     // As wide as the fields above it, not inset like the form's Save
@@ -278,10 +297,7 @@ private fun WhenRow(
   WhenPickers(picker, { picker = it }, uiState, onDateChange, onTimeChange)
 }
 
-/**
- * "Add a note (optional)". No microphone: speaking a symptom starts from the Overview's "Speak how
- * you feel", not from inside the sheet.
- */
+/** "Add a note (optional)". */
 @Composable
 private fun NoteField(uiState: AddSymptomUiState, onNotesChange: (String) -> Unit) {
   LakeTextField(
