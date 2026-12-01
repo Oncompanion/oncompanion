@@ -285,8 +285,11 @@ fakes. The existing `reminder_permission_history/notifications_requested` key is
 upgrade cannot cause another prompt. The local flag survives sign-out and records an OS request
 only, not an account preference or health data;
 Android notification access itself is device/app-wide. Channel blocking opens that channel's
-settings; exact-alarm access opens Alarms & reminders separately. Notification preference controls
-are not built yet. Layouts reuse Planning, without its unrelated Figma restyle.
+settings; exact-alarm access opens Alarms & reminders separately. The patient's choice of which
+kinds of reminders they want is saved with their account by `NotificationPreferencesRepository`
+(`/users/{uid}/preferences/notifications`, three Booleans, all on while nothing is saved, and a
+malformed field stays on). Each change writes only its own category, merged, so choices made on
+two phones for different categories both survive; its Settings switches and the reminders it stops are not built yet. Layouts reuse Planning, without its unrelated Figma restyle.
 
 Scheduling from appointment saves, the saved reminder choices and notification-tap navigation are
 described under "Appointment reminder integration" and "Appointment reminder controls". Restoring
@@ -627,6 +630,8 @@ See the [Firebase Android lifecycle reference](https://firebase.google.com/docs/
                                       the caregiver's phone, deleted after 7 days (TTL on expiresAt)
 /users/{uid}/notificationsSent/{kind}_{itemId}  empty marker that this notification was sent, kept
                                       after it expires so it is never sent again
+/users/{uid}/preferences/notifications  which kinds of reminders the patient wants (appointments,
+                                      events, medications), all on until changed; owner only
 /invites/{inviteCode}                 pending care-circle members (invitations), deleted when redeemed
 /events/{id}                          Ligue events, read: signed in, write: nobody from the app
 /directory/{contacts|programs}/items/{id}   read: signed in, write: staff
