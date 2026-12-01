@@ -164,6 +164,8 @@ object C {
     const val caregiver_overview_journal = "caregiver_overview_journal"
     const val caregiver_overview_full_journal = "caregiver_overview_full_journal"
     const val caregiver_overview_prescriptions_link = "caregiver_overview_prescriptions_link"
+    const val caregiver_overview_help = "caregiver_overview_help"
+    const val caregiver_help_sheet = "caregiver_help_sheet"
 
     const val bottom_navigation_bar = "bottom_navigation_bar"
     const val bottom_navigation_tab_overview = "bottom_navigation_tab_overview"
@@ -370,6 +372,9 @@ object C {
 
     /** The locked card of a section the patient keeps private, by its [CarePermission] name. */
     fun caregiverOverviewPrivate(section: String) = "caregiver_overview_private_$section"
+
+    /** A row of "Help Alex", by its [HelpAction] name. */
+    fun caregiverHelpAction(action: String) = "caregiver_help_action_$action"
 
     fun symptomJournalItem(symptomId: String) = "symptom_journal_item_$symptomId"
 

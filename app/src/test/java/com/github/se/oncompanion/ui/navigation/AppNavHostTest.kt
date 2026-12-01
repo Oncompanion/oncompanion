@@ -102,6 +102,8 @@ import com.github.se.oncompanion.ui.auth.FakeGoogleCredentialProvider
 import com.github.se.oncompanion.ui.auth.GoogleCredentialProvider
 import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
 import com.github.se.oncompanion.ui.overview.OverviewShortcut
+import com.github.se.oncompanion.ui.overview.caregiver.HelpAction
+import com.github.se.oncompanion.ui.reminder.ReminderTarget
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -182,7 +184,7 @@ class AppNavHostTest {
       credentialProvider: GoogleCredentialProvider = FakeGoogleCredentialProvider(),
       restoration: StateRestorationTester? = null,
       clock: Clock = Clock.systemDefaultZone(),
-      reminder: String? = null,
+      reminder: ReminderTarget? = null,
       onReminderHandled: () -> Boolean = { true },
   ) {
     PlanningRepositoryProvider.repository = planningRepository
@@ -211,7 +213,7 @@ class AppNavHostTest {
             startRoute = startRoute ?: Route.AUTH,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderAppointment = reminder,
+            reminderTarget = reminder,
             onReminderHandled = onReminderHandled,
         )
       }
@@ -228,7 +230,7 @@ class AppNavHostTest {
             navController = navController,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderAppointment = reminder,
+            reminderTarget = reminder,
             onReminderHandled = onReminderHandled,
         )
       } else {
@@ -237,7 +239,7 @@ class AppNavHostTest {
             startRoute = startRoute,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderAppointment = reminder,
+            reminderTarget = reminder,
             onReminderHandled = onReminderHandled,
         )
       }
@@ -252,7 +254,7 @@ class AppNavHostTest {
     setNavHost(
         Route.OVERVIEW,
         authRepository = auth,
-        reminder = "deleted-visit",
+        reminder = ReminderTarget(ReminderTarget.Kind.APPOINTMENT, "deleted-visit"),
         onReminderHandled = {
           if (consumed > 0) false
           else {
@@ -279,11 +281,41 @@ class AppNavHostTest {
   }
 
   @Test
+  fun medicationReminderTap_opensItsPrescription() {
+    var opened = false
+    val auth = FakeAuthRepository { AuthUser("patient") }
+    runBlocking { auth.signInWithGoogle("token") }
+    val day = LocalDate.of(2026, 9, 29)
+    val rx =
+        Prescription(
+            id = "rx",
+            prescribedOn = day,
+            medications = listOf(Medication("med", "rx", "Ondansetron", startDate = day)),
+        )
+    setNavHost(
+        Route.OVERVIEW,
+        authRepository = auth,
+        medicationRepository = FakeMedicationRepository().apply { seed("patient", rx) },
+        reminder = ReminderTarget(ReminderTarget.Kind.PRESCRIPTION, "rx"),
+        // As the ViewModel, the request is consumed once
+        onReminderHandled = { !opened.also { opened = true } },
+    )
+    composeTestRule.onNodeWithTag(C.Tag.prescription_detail_content).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.PRESCRIPTION_DETAIL, navController.currentDestination?.route)
+      assertEquals(
+          "rx",
+          navController.currentBackStackEntry?.arguments?.getString(Screen.PRESCRIPTION_ID),
+      )
+    }
+  }
+
+  @Test
   fun reminderTap_waitsOnSignIn_andDoesNotConsumeWhileBlocked() {
     var consumed = 0
     setNavHost(
         Route.AUTH,
-        reminder = "visit",
+        reminder = ReminderTarget(ReminderTarget.Kind.APPOINTMENT, "visit"),
         onReminderHandled = {
           if (consumed > 0) false
           else {
@@ -760,6 +792,80 @@ class AppNavHostTest {
     composeTestRule
         .onNodeWithTag(C.Tag.caregiver_overview_day_title)
         .assertTextContains(context.getString(R.string.caregiver_overview_day, "Anne"))
+  }
+
+  /** Anne's Overview, for a caregiver she lets add to every section of her day. */
+  private fun showAnneWhoLetsTheCaregiverHelp() {
+    val all = setOf(CarePermission.PLANNING, CarePermission.PRESCRIPTIONS, CarePermission.SYMPTOMS)
+    val (auth, invites, circles) =
+        followingCaregiver("p-anne" to "Anne", shared = all, canAdd = all)
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+    )
+  }
+
+  /** Taps "Help Anne", then its [action]. */
+  private fun helpAnne(action: HelpAction) {
+    waitForTag(C.Tag.caregiver_overview_help)
+    composeTestRule.onNodeWithTag(C.Tag.caregiver_overview_help).performClick()
+    waitForTag(C.Tag.caregiverHelpAction(action.name))
+    composeTestRule.onNodeWithTag(C.Tag.caregiverHelpAction(action.name)).performClick()
+  }
+
+  @Test
+  fun caregiverMode_eachHelpAction_opensItsForm_andBackReturnsToTheOverviewWithoutTheSheet() {
+    showAnneWhoLetsTheCaregiverHelp()
+    val forms =
+        mapOf(
+            HelpAction.LOG_SYMPTOM to C.Tag.symptom_add_screen,
+            HelpAction.ADD_PRESCRIPTION to C.Tag.prescription_scan_screen,
+            HelpAction.ADD_APPOINTMENT to C.Tag.appointment_screen,
+        )
+    for ((action, form) in forms) {
+      helpAnne(action)
+      waitForTag(form)
+
+      // Back on the scan screen first closes its tip: it is left by its close button
+      if (form == C.Tag.prescription_scan_screen) {
+        composeTestRule.onNodeWithTag(C.Tag.prescription_scan_close_button).performClick()
+      } else {
+        Espresso.pressBack()
+      }
+
+      waitForTag(C.Tag.caregiver_overview_help)
+      composeTestRule.onNodeWithTag(C.Tag.caregiver_help_sheet).assertDoesNotExist()
+      composeTestRule
+          .onNodeWithTag(C.Tag.caregiver_overview_day_title)
+          .assertTextContains(context.getString(R.string.caregiver_overview_day, "Anne"))
+    }
+  }
+
+  @Test
+  fun caregiverMode_helpAddsAPrescription_typedIn_andClosingTheFormReturnsToTheOverview() {
+    showAnneWhoLetsTheCaregiverHelp()
+    helpAnne(HelpAction.ADD_PRESCRIPTION)
+    waitForTag(C.Tag.prescription_scan_screen)
+    refuseCamera()
+
+    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_enter_manually_button).performClick()
+
+    // The form for Anne, in place of the scan screen
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_screen).assertIsDisplayed()
+    assertTrue(
+        composeTestRule
+            .onAllNodesWithText("Anne", substring = true)
+            .fetchSemanticsNodes()
+            .isNotEmpty()
+    )
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.PRESCRIPTION_ADD, NavigationActions(navController).currentRoute())
+    }
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_close_button).performClick()
+    waitForTag(C.Tag.caregiver_overview_screen)
+    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
   }
 
   @Test

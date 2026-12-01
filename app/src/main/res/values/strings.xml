@@ -188,6 +188,13 @@
     <!-- The caregiver's read-only medications card (design: M3, "Medications, read-only"): "Medications today · 4" -->
     <string name="caregiver_overview_medications">Medications today</string>
     <string name="caregiver_overview_medications_count">Medications today · %1$d</string>
+    <!-- What the caregiver may add for the patient (design: M3, "Help Alex sheet"): the pill and the sheet's title -->
+    <string name="caregiver_help_title">Help %1$s</string>
+    <string name="caregiver_help_symptom">Log a symptom for %1$s</string>
+    <string name="caregiver_help_prescription">Add a prescription for %1$s</string>
+    <string name="caregiver_help_prescription_hint">Scan it or type it in · %1$s confirms</string>
+    <string name="caregiver_help_appointment">Add an appointment for %1$s</string>
+    <string name="caregiver_help_note">Actions show only if %1$s allows them.</string>
 
     <!-- Symptoms -->
     <string name="symptom_type_fatigue">Fatigue</string>
@@ -910,6 +917,7 @@
 
     <!-- Shared day picker, above the selected day -->
     <string name="day_picker_title">Select date</string>
+    <string name="day_picker_headline">%1$s, %2$s</string>
     <!-- Shared time picker, above the clock -->
     <string name="time_picker_title">Select time</string>
 
