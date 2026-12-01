@@ -8,7 +8,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
-/** What an appointment or event's row says about where it stands now (Figma R3 · Parts). */
+/** What an appointment or event's row says about where it stands now. */
 sealed interface PlanningRowStatus {
   /** On a later day: the row shows its detail only. */
   data object Later : PlanningRowStatus

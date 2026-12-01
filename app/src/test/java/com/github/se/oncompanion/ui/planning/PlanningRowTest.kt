@@ -195,7 +195,7 @@ class PlanningRowTest {
       now = at(time)
       compose.waitForIdle()
       row(physio).assertTextEquals("14:00", "Physiotherapy", expected)
-      // Muted once over, as the R3 rows are
+      // Muted once over
       compose
           .onNodeWithText("Physiotherapy", useUnmergedTree = true)
           .assertTextStyle(
@@ -207,11 +207,10 @@ class PlanningRowTest {
     assertEquals(listOf(physio), opened)
   }
 
-  /** The time is read with the card, as one row: a screen reader says "14:00, Physiotherapy…". */
-  /** An event from yesterday to tomorrow says which day it ends, not just the time. */
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun anEventOverSeveralDays_saysWhichDayItEnds() {
+    // From yesterday to tomorrow: the row says which day it ends, not just the time
     val retreat =
         PlanningItem(
             PlanningSource.Event("retreat"),
@@ -238,10 +237,10 @@ class PlanningRowTest {
     assertEquals(listOf(physio), opened)
   }
 
-  /** A 390 dp phone, where "Happening now · until 15:00" doesn't fit beside the time column. */
   @Test
   @Config(qualifiers = PHONE)
   fun onAPhone_theStateAndItsDetailTakeALineEach_withoutAHangingDot() {
+    // At 390 dp, "Happening now · until 15:00" doesn't fit beside the time column
     now = at("14:20")
     // Decided before drawing: the very first frame already has a line each, never the one line
     // with the "·" left hanging then corrected a frame later

@@ -295,7 +295,7 @@ private fun StatusLine(
     } else {
       StatusText(text, state, style)
     }
-    // The live dot of Happening now (R3: teal, without a halo), centered on the first line
+    // The live dot of Happening now, teal without a halo, centered on the first line
     if (live) {
       val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
       Box(

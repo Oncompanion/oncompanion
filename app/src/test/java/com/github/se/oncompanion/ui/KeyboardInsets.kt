@@ -21,7 +21,7 @@ const val SMALL_LANDSCAPE_PHONE = "w640dp-h360dp-xhdpi"
 /** Robolectric qualifiers of the narrowest phones held upright: long labels have the least room. */
 const val SMALL_PHONE = "w320dp-h640dp-xhdpi"
 
-/** Robolectric qualifiers of a common phone held upright, 390 dp wide (the Figma frames' width). */
+/** Robolectric qualifiers of a common phone held upright, 390 dp wide. */
 const val PHONE = "w390dp-h844dp-xxhdpi"
 
 /**
