@@ -583,7 +583,10 @@ class AppNavHostTest {
         "$it".endsWith(WhoseCareViewModel::class.java.canonicalName!!)
       }
 
-  /** Anne's caregiver, with everything shared, on Anne's day. */
+  /**
+   * Anne's caregiver, with everything shared, on Anne's empty day: nothing planned, no medication
+   * and nothing logged.
+   */
   private fun onAnnesDay(restoration: StateRestorationTester? = null): FakeCareCircleRepository {
     val (auth, invites, circles) =
         followingCaregiver(
@@ -642,47 +645,67 @@ class AppNavHostTest {
     }
   }
 
+  /** One of Anne's pages: the link on her empty day that opens it, and its title, if checked. */
+  private data class AnnesPage(val link: String, val page: String, val title: String?)
+
+  private fun annesPages() =
+      listOf(
+          AnnesPage(
+              C.Tag.overview_nothing_planned,
+              C.Tag.planning_screen,
+              context.getString(R.string.planning_title_for, "Anne"),
+          ),
+          AnnesPage(
+              C.Tag.caregiver_overview_full_journal,
+              C.Tag.symptoms_screen,
+              context.getString(R.string.symptom_journal_title_for, "Anne"),
+          ),
+          // No medication today, so the Prescriptions tile opens them
+          AnnesPage(
+              OverviewShortcut.PRESCRIPTIONS.testTag,
+              C.Tag.prescriptions_screen,
+              null,
+          ),
+      )
+
+  private fun openAnnes(page: AnnesPage) {
+    composeTestRule.onNodeWithTag(page.link).performScrollTo().performClick()
+    waitForTag(page.page)
+  }
+
+  private fun assertBackOnAnnesDay(page: AnnesPage) {
+    waitForTag(C.Tag.caregiver_overview_day_title)
+    composeTestRule.onNodeWithTag(page.page).assertDoesNotExist()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.OVERVIEW, NavigationActions(navController).currentRoute())
+    }
+  }
+
   @Test
-  fun caregiverMode_annesJournalAndPrescriptions_areTitledForHer_underTheOverviewTab() {
+  fun caregiverMode_annesEmptyDay_opensEachPageUnderTheOverviewTab_andTheTabsBringTheDayBack() {
     onAnnesDay()
-    val pages =
-        listOf(
-            Triple(
-                C.Tag.caregiver_overview_full_journal,
-                C.Tag.symptoms_screen,
-                context.getString(R.string.symptom_journal_title_for, "Anne"),
-            ),
-            // No medication today, so the Prescriptions tile opens them
-            Triple(OverviewShortcut.PRESCRIPTIONS.testTag, C.Tag.prescriptions_screen, null),
-        )
-    for ((link, page, title) in pages) {
-      composeTestRule.onNodeWithTag(link).performScrollTo().performClick()
-      waitForTag(page)
-      title?.let { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
+    for (page in annesPages()) {
+      openAnnes(page)
+      page.title?.let { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
       assertCaregiverBarOnOverview()
 
       // The Overview tab brings back Anne's day
       composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).performClick()
-      waitForTag(C.Tag.caregiver_overview_day_title)
-      composeTestRule.onNodeWithTag(page).assertDoesNotExist()
+      assertBackOnAnnesDay(page)
+
+      // From the page, the Events tab opens Events as from the day...
+      openAnnes(page)
+      composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).performClick()
+      waitForTag(C.Tag.events_screen)
+      composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).assertIsSelected()
+      // ...and the Overview tab from Events is Anne's day, not the page left for Events
+      composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).performClick()
+      assertBackOnAnnesDay(page)
     }
-    // From a page, the Events tab opens Events as from the day
-    composeTestRule
-        .onNodeWithTag(C.Tag.caregiver_overview_full_journal)
-        .performScrollTo()
-        .performClick()
-    waitForTag(C.Tag.symptoms_screen)
-    composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).performClick()
-    waitForTag(C.Tag.events_screen)
-    composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).assertIsSelected()
-    // And the Overview tab from Events is Anne's day, not the page left for Events
-    composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).performClick()
-    waitForTag(C.Tag.caregiver_overview_day_title)
-    composeTestRule.onNodeWithTag(C.Tag.symptoms_screen).assertDoesNotExist()
   }
 
   @Test
-  fun caregiverMode_annesPlanning_staysOpenWhenTheActivityIsRecreated() {
+  fun caregiverMode_annesPlanning_staysOpenWhenItsSavedStateIsRestored() {
     val restoration = StateRestorationTester(composeTestRule)
     onAnnesDay(restoration)
     openThePatientsPlanning()
