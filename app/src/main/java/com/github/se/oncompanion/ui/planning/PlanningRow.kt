@@ -57,10 +57,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * One entry of the Planning list (Figma R3 · Parts): its time on the left, then a card with the
- * kind's disc, the title and a line saying where it stands. An appointment or event says "In 2 h",
- * "Happening now · until 15:00" or nothing, and is muted once over; a medication says its recorded
- * frequency.
+ * One entry of the Planning list: its time on the left, then a card with the kind's disc, the title
+ * and a line saying where it stands. An appointment or event says "In 2 h", "Happening now · until
+ * 15:00" or nothing, and is muted once over; a medication says its recorded frequency.
  *
  * At a large font the time goes above the card, as on the Overview, so the title keeps its width.
  * The time is part of the row: a screen reader reads it with the card, and a tap on it opens the
@@ -106,7 +105,7 @@ internal fun PlanningRow(
       @Composable { modifier: Modifier ->
         RowCard(item, status, timeFormatter, zoneId, onClick != null, interaction, modifier)
       }
-  // At a large font the time goes above the card (R4 · 200%), so a long title isn't squeezed
+  // At a large font the time goes above the card, so a long title isn't squeezed
   if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
     Column(rowModifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
       timeLabel(Modifier)
@@ -368,7 +367,7 @@ private fun PlanningRowStatus?.isSoon(): Boolean =
 /** The narrowest column of times (DESIGN.md: at least 52 dp). */
 private val TIME_COLUMN_WIDTH = 52.dp
 
-/** The kind's disc (R3: 36 dp) and its icon. */
+/** The kind's disc and its icon. */
 private val DISC_SIZE = 36.dp
 private val DISC_ICON_SIZE = 18.dp
 
