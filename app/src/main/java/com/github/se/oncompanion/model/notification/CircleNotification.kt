@@ -9,8 +9,8 @@ import java.time.Instant
 /**
  * What someone in the care circle did that a notification tells the user about.
  *
- * @property section the section of the patient's data the item belongs to, for the counts on its
- *   tab
+ * @property section the section of the patient's data the item belongs to, which also names the tab
+ *   it shows under
  */
 enum class NotificationKind(val section: CarePermission) {
   /** A caregiver added a prescription that waits for the patient's review. */
@@ -30,7 +30,7 @@ enum class NotificationKind(val section: CarePermission) {
  * @property actorUid who did it
  * @property actorFirstName their first name when they did it, kept if they later leave the circle
  * @property createdAt when the server received it
- * @property seen whether the user has seen it, for the dot on the sailboat and the tab counts
+ * @property seen whether the user has seen it: the sailboat shows a dot while one is unseen
  */
 data class CircleNotification(
     val kind: NotificationKind,
@@ -66,10 +66,3 @@ data class CircleNotification(
     fun idOf(kind: NotificationKind, itemId: String) = "${kind.name}_$itemId"
   }
 }
-
-/** How many notifications are unseen in each section, for the counts on the tabs. */
-fun List<CircleNotification>.unseenCountBySection(): Map<CarePermission, Int> = filterNot {
-  it.seen
-}
-    .groupingBy { it.section }
-    .eachCount()
