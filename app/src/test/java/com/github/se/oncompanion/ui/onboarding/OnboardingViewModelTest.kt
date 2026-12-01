@@ -90,6 +90,8 @@ class OnboardingViewModelTest {
   @After
   fun tearDown() {
     Dispatchers.resetMain()
+    // A sign-out closes the app's shared session: the tests after this one start with it open
+    SessionAccess.reopen()
   }
 
   private fun viewModel() = OnboardingViewModel(auth, profiles)
@@ -549,7 +551,6 @@ class OnboardingViewModelTest {
         assertTrue(local.offlineChanges)
         assertEquals(SignOutState.IDLE, signOut.state.value)
       }
-      SessionAccess.reopen()
     }
   }
 
@@ -590,6 +591,5 @@ class OnboardingViewModelTest {
     advanceUntilIdle()
     assertEquals(SignOutState.COMPLETE, signOut.state.value)
     assertNull(state(vm).accountSwitch)
-    SessionAccess.reopen()
   }
 }
