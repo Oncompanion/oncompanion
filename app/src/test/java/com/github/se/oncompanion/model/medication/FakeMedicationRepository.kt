@@ -23,9 +23,10 @@ import kotlinx.coroutines.flow.update
  *
  * Follows the contract of [MedicationRepository]:
  * - [addPrescription] requires [Prescription.isValid] (else [IllegalArgumentException]) and stores
- *   the prescription with `createdAt = clock()`, ignoring the given `createdAt`.
- * - [updatePrescription] requires [Prescription.isValid] and replaces everything but `createdAt`.
- *   It does nothing if the prescription doesn't exist.
+ *   the prescription with `createdAt = clock()`, ignoring the given `createdAt` and `answeredAt`.
+ * - [updatePrescription] requires [Prescription.isValid] and replaces everything but `createdAt`
+ *   and `answeredAt`. It does nothing if the prescription doesn't exist.
+ * - [confirmPrescription] does the same, and sets `answeredAt = clock()`; [rejectPrescription] too.
  * - [deletePrescription] removes the prescription and its medications.
  * - [observePrescriptions], [observePrescription], [observeMedications],
  *   [observeRejectedPrescriptions] and [observePrescriptionsWithRejected] emit the current value,
@@ -121,10 +122,18 @@ class FakeMedicationRepository(
       "A new prescription cannot have an editor"
     }
     server.saving(store.value)
-    put(uid, prescription.copy(createdAt = clock()))
+    put(uid, prescription.copy(createdAt = clock(), answeredAt = null))
   }
 
-  override suspend fun updatePrescription(uid: String, prescription: Prescription) {
+  override suspend fun updatePrescription(uid: String, prescription: Prescription) =
+      update(uid, prescription, answered = false)
+
+  override suspend fun confirmPrescription(uid: String, prescription: Prescription) {
+    require(prescription.isConfirmed) { "A confirmation must confirm the prescription" }
+    update(uid, prescription, answered = true)
+  }
+
+  private suspend fun update(uid: String, prescription: Prescription, answered: Boolean) {
     writeError?.let { throw it }
     require(prescription.isValid()) { "Invalid prescription: $prescription" }
     val existing = store.value.kept[uid]?.get(prescription.id) ?: return
@@ -143,6 +152,7 @@ class FakeMedicationRepository(
             createdAt = existing.createdAt,
             addedBy = existing.addedBy,
             addedByName = existing.addedByName,
+            answeredAt = if (answered) clock() else existing.answeredAt,
         ),
     )
   }
@@ -155,7 +165,8 @@ class FakeMedicationRepository(
 
   override suspend fun rejectPrescription(uid: String, prescription: Prescription) {
     writeError?.let { throw it }
-    val moved = prescription.copy(confirmation = PrescriptionConfirmation.REJECTED)
+    val moved =
+        prescription.copy(confirmation = PrescriptionConfirmation.REJECTED, answeredAt = clock())
     require(moved.isValid() && moved.addedBy != null) { "Invalid rejected prescription: $moved" }
     store.update {
       Stored(

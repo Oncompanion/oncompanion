@@ -150,6 +150,7 @@ class ManageMedicationSchedule(
         medicationRepository.observePrescription(uid, prescriptionId).first() ?: return false
     // Only the medications added in the form need an ID, the saved ones keep theirs. The form
     // doesn't hold who added it or whether it is confirmed: they come from the saved one
+    val confirms = editedBy == null && saved.confirmation == PrescriptionConfirmation.PENDING
     val prescription =
         draft
             .toPrescription(prescriptionId, medicationRepository::newId)
@@ -159,12 +160,12 @@ class ManageMedicationSchedule(
                 addedBy = saved.addedBy,
                 addedByName = saved.addedByName,
                 confirmation =
-                    if (editedBy == null && saved.confirmation == PrescriptionConfirmation.PENDING)
-                        PrescriptionConfirmation.CONFIRMED
-                    else saved.confirmation,
+                    if (confirms) PrescriptionConfirmation.CONFIRMED else saved.confirmation,
             )
     require(prescription.isValid()) { "Invalid prescription" }
-    medicationRepository.updatePrescription(uid, prescription)
+    // Only the patient's first save answers it: the caregiver who added it learns when
+    if (confirms) medicationRepository.confirmPrescription(uid, prescription)
+    else medicationRepository.updatePrescription(uid, prescription)
     return true
   }
 

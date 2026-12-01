@@ -61,6 +61,16 @@ interface MedicationRepository {
   suspend fun updatePrescription(uid: String, prescription: Prescription)
 
   /**
+   * Saves [prescription], one a caregiver added that waited for [uid], as [uid] confirmed it: like
+   * [updatePrescription], and records the server's time of the answer as [Prescription.answeredAt],
+   * so the caregiver who added it learns it was accepted.
+   *
+   * @throws IllegalArgumentException if the prescription is not [Prescription.isValid] or not
+   *   confirmed
+   */
+  suspend fun confirmPrescription(uid: String, prescription: Prescription)
+
+  /**
    * Deletes the prescription [id] of [uid] and its medications. Does nothing if it doesn't exist.
    */
   suspend fun deletePrescription(uid: String, id: String)
@@ -68,7 +78,8 @@ interface MedicationRepository {
   /**
    * Rejects [prescription], one a caregiver added that waits for [uid]: in one write, it leaves
    * [uid]'s prescriptions and is kept apart as [PrescriptionConfirmation.REJECTED], where only
-   * [uid] and the caregiver who added it can read it.
+   * [uid] and the caregiver who added it can read it, with the server's time of the answer as
+   * [Prescription.answeredAt].
    */
   suspend fun rejectPrescription(uid: String, prescription: Prescription)
 

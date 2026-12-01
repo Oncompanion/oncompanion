@@ -99,6 +99,10 @@ class CaregiverPrescriptionSecurityRulesTest {
           *extra,
       )
 
+  /** The patient's confirmation: confirmed, at the server's time of the answer. */
+  private fun confirmation(answeredAt: Any? = FieldValue.serverTimestamp()): Map<String, Any?> =
+      mapOf("confirmation" to "CONFIRMED", "answeredAt" to answeredAt).filterValues { it != null }
+
   @Test
   fun caregiverAllowedToAdd_addsOneWaitingForThePatient_signedWithTheirUid(): Unit = runBlocking {
     allowed(prescriptions(aliceUid).document().set(carolsPrescription()))
@@ -180,7 +184,7 @@ class CaregiverPrescriptionSecurityRulesTest {
     // Editing while it waits for her isn't possible: saving confirms it. Rejecting moves it apart
     denied(confirmed.update("prescribedBy", "Dr. Martin"))
     denied(confirmed.update("confirmation", "REJECTED"))
-    allowed(confirmed.update(mapOf("prescribedBy" to "Dr. Martin", "confirmation" to "CONFIRMED")))
+    allowed(confirmed.update(mapOf("prescribedBy" to "Dr. Martin") + confirmation()))
 
     // A confirmed prescription stays confirmed, and who added it never changes
     denied(confirmed.update("confirmation", "PENDING"))
@@ -202,6 +206,47 @@ class CaregiverPrescriptionSecurityRulesTest {
     denied(doc.document().set(prescription("addedBy" to aliceUid, "addedByName" to "Alice")))
   }
 
+  @Test
+  fun theAnswer_isTimedByTheServer_onlyWhenThePatientConfirms_andNeverChanges(): Unit =
+      runBlocking {
+        allowCarolToEdit()
+        // Nobody adds a prescription already answered
+        denied(
+            prescriptions(aliceUid)
+                .document()
+                .set(carolsPrescription("answeredAt" to FieldValue.serverTimestamp()))
+        )
+        val doc = prescriptions(aliceUid).document()
+        allowed(doc.set(carolsPrescription()))
+        // Carol, even allowed to edit, can't answer for alice
+        denied(doc.update(carolsEdit("answeredAt" to FieldValue.serverTimestamp())))
+        EmulatorTestData.signIn("presc-alice")
+        denied(
+            prescriptions(aliceUid)
+                .document()
+                .set(prescription("answeredAt" to FieldValue.serverTimestamp()))
+        )
+
+        // Confirming says when, by the server's clock
+        denied(doc.update(confirmation(answeredAt = null)))
+        denied(doc.update(confirmation(answeredAt = forgedTime)))
+        allowed(doc.update(confirmation()))
+
+        // Once answered, the time stays: later edits keep it, nobody moves or removes it
+        allowed(doc.update("prescribedBy", "Dr. Rossi"))
+        denied(doc.update("answeredAt", FieldValue.serverTimestamp()))
+        denied(doc.update("answeredAt", FieldValue.delete()))
+        EmulatorTestData.signIn("presc-carol")
+        allowed(doc.update(carolsEdit()))
+        denied(doc.update(carolsEdit("answeredAt" to FieldValue.serverTimestamp())))
+        denied(doc.update(carolsEdit("answeredAt" to null)))
+
+        // A prescription confirmed before answers were timed never gets one
+        val legacy = alicesPrescription()
+        EmulatorTestData.signIn("presc-alice")
+        denied(legacy.update("answeredAt", FieldValue.serverTimestamp()))
+      }
+
   // ---- A rejected prescription, kept apart for the caregiver who added it ----
 
   private fun rejected(uid: String): CollectionReference =
@@ -209,9 +254,22 @@ class CaregiverPrescriptionSecurityRulesTest {
           .document(uid)
           .collection(MedicationRepositoryFirestore.REJECTED_PRESCRIPTIONS)
 
-  /** Alice rejects [doc] in one write: it leaves her prescriptions and [data] is kept apart. */
-  private fun reject(doc: DocumentReference, data: Map<String, Any?>) =
-      db.batch().delete(doc).set(rejected(aliceUid).document(doc.id), data).commit()
+  /**
+   * Alice rejects [doc] in one write: it leaves her prescriptions and [data] is kept apart, with
+   * [answeredAt] (left out when `null`).
+   */
+  private fun reject(
+      doc: DocumentReference,
+      data: Map<String, Any?>,
+      answeredAt: Any? = FieldValue.serverTimestamp(),
+  ) =
+      db.batch()
+          .delete(doc)
+          .set(
+              rejected(aliceUid).document(doc.id),
+              data + listOfNotNull(answeredAt?.let { "answeredAt" to it }),
+          )
+          .commit()
 
   /** Carol adds a prescription for alice, who then signs in. */
   private suspend fun carolAddsOne(): DocumentReference {
@@ -226,8 +284,11 @@ class CaregiverPrescriptionSecurityRulesTest {
     val doc = carolAddsOne()
     val asRejected = carolsPrescription("confirmation" to "REJECTED")
 
-    // Kept apart while it stays in her prescriptions, renamed, or still waiting: refused
+    // Kept apart while it stays in her prescriptions, renamed, still waiting, or without the
+    // server's time of the answer: refused
     denied(rejected(aliceUid).document(doc.id).set(asRejected))
+    denied(reject(doc, asRejected, answeredAt = null))
+    denied(reject(doc, asRejected, answeredAt = forgedTime))
     denied(reject(doc, carolsPrescription("confirmation" to "REJECTED", "addedByName" to "Bob")))
     denied(reject(doc, carolsPrescription()))
     allowed(reject(doc, asRejected))
@@ -237,7 +298,7 @@ class CaregiverPrescriptionSecurityRulesTest {
     EmulatorTestData.signIn("presc-carol")
     allowed(confirmed.set(carolsPrescription()))
     EmulatorTestData.signIn("presc-alice")
-    allowed(confirmed.update("confirmation", "CONFIRMED"))
+    allowed(confirmed.update(confirmation()))
     denied(reject(confirmed, asRejected))
   }
 
@@ -321,7 +382,7 @@ class CaregiverPrescriptionSecurityRulesTest {
     val confirmed = prescriptions(aliceUid).document()
     allowed(confirmed.set(carolsPrescription()))
     EmulatorTestData.signIn("presc-alice")
-    allowed(confirmed.update("confirmation", "CONFIRMED"))
+    allowed(confirmed.update(confirmation()))
     EmulatorTestData.signIn("presc-carol")
 
     allowed(pending.update(carolsEdit()))
@@ -460,7 +521,7 @@ class CaregiverPrescriptionSecurityRulesTest {
 
     // Alice confirms carol's and chooses its reminders in the same save; her own has some too
     EmulatorTestData.signIn("presc-alice")
-    allowed(waiting.update(mapOf("confirmation" to "CONFIRMED", "reminders" to nine)))
+    allowed(waiting.update(confirmation() + ("reminders" to nine)))
     val alices = prescriptions(aliceUid).document()
     allowed(alices.set(prescription("reminders" to nine)))
     EmulatorTestData.signIn("presc-carol")
