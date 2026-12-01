@@ -26,7 +26,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.se.oncompanion.R
@@ -169,6 +171,11 @@ class PlanningRowTest {
 
   private fun row(item: PlanningItem) = compose.onNodeWithTag(C.Tag.planningItem(item.key))
 
+  /** Pixels of the screen to dp, and back, for [colorAt]. */
+  private fun toDp(px: Float) = (px / compose.density.density).dp
+
+  private fun Dp.inPx() = value * compose.density.density
+
   /** The kind's icon, in the middle of its disc, so the card can be found inside the row. */
   private fun discIcon() =
       compose
@@ -184,25 +191,60 @@ class PlanningRowTest {
   fun anAppointmentsRow_saysWhereItStands_andMovesOnWithTheClock() {
     // Held sideways, where "state · detail" fits on one line
     render(listOf(physio))
+    // The time, then the state the row shows (none once over) and its detail
     val cases =
         listOf(
-            "12:00" to status(inHours(2), "Cabinet Rive"),
-            "13:35" to status(inMinutes(25), "Cabinet Rive"),
-            "14:20" to status("Happening now", until("15:00")),
-            "15:00" to "Cabinet Rive",
+            Triple("12:00", inHours(2), "Cabinet Rive"),
+            Triple("13:35", inMinutes(25), "Cabinet Rive"),
+            Triple("14:20", "Happening now", until("15:00")),
+            Triple("15:00", null, "Cabinet Rive"),
         )
-    for ((time, expected) in cases) {
+    for ((time, state, detail) in cases) {
       now = at(time)
       compose.waitForIdle()
+      val expected = state?.let { status(it, detail) } ?: detail
       row(physio).assertTextEquals("14:00", "Physiotherapy", expected)
-      // Muted once over
+      val over = state == null
+      // Muted once over: the title and the disc gray; the time teal until then
       compose
           .onNodeWithText("Physiotherapy", useUnmergedTree = true)
           .assertTextStyle(
               typography.cardItem,
-              if (time == "15:00") colors.onSurfaceVariant else colors.onSurface,
+              if (over) colors.onSurfaceVariant else colors.onSurface,
           )
+      compose
+          .onNodeWithText("14:00", useUnmergedTree = true)
+          .assertTextStyle(
+              typography.labelLarge,
+              if (over) colors.onSurfaceVariant else lake.primaryText,
+          )
+      val icon = discIcon()
+      assertSameColor(
+          "$time disc",
+          if (over) colors.surfaceContainerHigh else colors.tertiaryContainer,
+          compose.onRoot().colorAt(toDp(icon.center.x - 13.dp.inPx()), toDp(icon.center.y)),
+      )
+      // Only the state is teal and semibold, wherever it is in the line
+      val line = compose.onNodeWithText(expected, useUnmergedTree = true)
+      val text = line.textLayout().layoutInput.text
+      assertEquals(listOfNotNull(state), text.spanStyles.map { text.substring(it.start, it.end) })
+      for (span in text.spanStyles) {
+        assertSameColor("$time state", lake.primaryText, span.item.color)
+        assertEquals(FontWeight.SemiBold, span.item.fontWeight)
+      }
     }
+    // The live dot of Happening now, before the state on its first line
+    now = at("14:20")
+    compose.waitForIdle()
+    val line =
+        compose.onNodeWithText(status("Happening now", until("15:00")), useUnmergedTree = true)
+    val bounds = line.fetchSemanticsNode().boundsInRoot
+    val firstLine = line.textLayout().let { (it.getLineTop(0) + it.getLineBottom(0)) / 2 }
+    assertSameColor(
+        "live dot",
+        lake.primaryText,
+        compose.onRoot().colorAt(toDp(bounds.left + 4.dp.inPx()), toDp(bounds.top + firstLine)),
+    )
     row(physio).assertHasClickAction().performClick()
     assertEquals(listOf(physio), opened)
   }
