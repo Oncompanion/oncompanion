@@ -33,7 +33,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.model.medication.scan.ScanPhotoStore
-import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.ui.appointment.AppointmentDetailScreen
 import com.github.se.oncompanion.ui.appointment.AppointmentDetailViewModel
@@ -100,6 +99,7 @@ import com.github.se.oncompanion.ui.settings.SettingsViewModel
 import com.github.se.oncompanion.ui.settings.TimeFormatScreen
 import com.github.se.oncompanion.ui.symptom.AddSymptomScreen
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
+import com.github.se.oncompanion.ui.symptom.PickedSymptoms
 import com.github.se.oncompanion.ui.symptom.SymptomDetailScreen
 import com.github.se.oncompanion.ui.symptom.SymptomDetailViewModel
 import com.github.se.oncompanion.ui.symptom.SymptomJournalScreen
@@ -501,7 +501,7 @@ private fun SessionNavHost(
           Screen.SYMPTOM_ADD,
           arguments =
               listOf(
-                  navArgument(Screen.SYMPTOM_TYPE) {
+                  navArgument(Screen.SYMPTOM_PICKED) {
                     type = NavType.StringType
                     nullable = true
                     defaultValue = null
@@ -512,13 +512,10 @@ private fun SessionNavHost(
                   },
               ),
       ) { entry ->
-        // A check-in tile on the Overview opens the form with its symptom picked; an unknown name
-        // opens it empty
-        val picked =
-            entry.arguments?.getString(Screen.SYMPTOM_TYPE)?.let { name ->
-              SymptomType.entries.firstOrNull { it.name == name }
-            }
-        // "Speak how you feel" on the Overview opens it already listening
+        // Speak instead in the Overview's check-in sheet keeps what was picked there; an unknown
+        // symptom is left out
+        val picked = PickedSymptoms.fromArg(entry.arguments?.getString(Screen.SYMPTOM_PICKED))
+        // "Speak how you feel" on the Overview, or Speak instead in its sheet, opens it listening
         val speak = entry.arguments?.getBoolean(Screen.SYMPTOM_SPEAK) == true
         // Saving returns to where the form was opened: the journal, where the new entry is at the
         // top, or the Overview

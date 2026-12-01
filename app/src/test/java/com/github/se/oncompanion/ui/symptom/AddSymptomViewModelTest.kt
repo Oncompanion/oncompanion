@@ -173,7 +173,7 @@ class AddSymptomViewModelTest {
             repository,
             clock,
             speechRecognizer = speech,
-            picked = SymptomType.FEVER,
+            picked = PickedSymptoms(listOf(SymptomType.FEVER)),
             symptomName = ::listedName,
         )
     assertEquals(listOf(SymptomType.FEVER), viewModel.state.types)
@@ -859,12 +859,13 @@ class AddSymptomViewModelTest {
                 clock,
                 symptomId = logged.id,
                 speechRecognizer = speech,
-                picked = SymptomType.PAIN,
+                picked = PickedSymptoms(listOf(SymptomType.PAIN), mapOf(SymptomType.PAIN to 3)),
                 symptomName = ::listedName,
             )
         advanceUntilIdle()
 
         assertEquals(listOf(SymptomType.FATIGUE), viewModel.state.types)
+        assertEquals(logged.strengths, viewModel.state.strengths)
         assertFalse(viewModel.state.hasChanges)
       }
 
@@ -1770,18 +1771,55 @@ class AddSymptomViewModelTest {
 
   // ----- Speaking from the Overview -----
 
-  /** A form opened from the Overview's mic, to speak. */
-  private fun openedToSpeak() =
+  /** A form opened from the Overview's mic to speak, with what was [picked] in its sheet. */
+  private fun openedToSpeak(picked: PickedSymptoms = PickedSymptoms()) =
       AddSymptomViewModel(
           auth,
           repository,
           clock,
           speechRecognizer = speech,
           locale = Locale.ENGLISH,
+          picked = picked,
           symptomName = ::listedName,
           declinedDownloads = declined,
           speakOnOpen = true,
       )
+
+  @Test
+  fun openedToSpeak_fromTheSheet_keepsWhatWasPicked_andTheDraftAddsToIt() =
+      runTest(dispatcher) {
+        // Nausea at 4 and fatigue without a strength in the sheet; a strength for a symptom not
+        // picked, or one that can't be saved, is dropped
+        val viewModel =
+            openedToSpeak(
+                PickedSymptoms(
+                    listOf(SymptomType.NAUSEA, SymptomType.FATIGUE),
+                    mapOf(
+                        SymptomType.NAUSEA to 4,
+                        SymptomType.FATIGUE to 11,
+                        SymptomType.PAIN to 5,
+                    ),
+                )
+            )
+        assertEquals(listOf(SymptomType.NAUSEA, SymptomType.FATIGUE), viewModel.state.types)
+        assertEquals(mapOf(SymptomType.NAUSEA to 4), viewModel.state.strengths)
+        assertEquals(SymptomType.FATIGUE, viewModel.state.strengthOf)
+        assertTrue(viewModel.state.leavesOnClose)
+
+        viewModel.onOpened(hasMicrophone = true)
+        advanceUntilIdle()
+        hear(SpeechEvent.FinalText("I feel sick 7/10 and I have a headache"))
+        viewModel.onDone()
+
+        // The headache is added after them, and the nausea keeps the strength picked in the sheet
+        assertEquals(
+            listOf(SymptomType.NAUSEA, SymptomType.FATIGUE, SymptomType.HEADACHE),
+            viewModel.state.types,
+        )
+        assertEquals(4, viewModel.state.strengths[SymptomType.NAUSEA])
+        assertTrue(viewModel.state.isDrafted)
+        assertTrue(repository.symptoms(uid).isEmpty())
+      }
 
   @Test
   fun openedToSpeak_showsTheVoiceScreenAtOnce_thenListensOnlyOnce() =

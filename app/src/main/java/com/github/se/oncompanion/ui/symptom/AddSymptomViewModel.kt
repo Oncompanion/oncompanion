@@ -215,13 +215,14 @@ data class AddSymptomUiState(
  *   otherwise
  * @param symptomName the name of each symptom of the list, as the form shows it, so "Other" isn't
  *   named after one of them
- * @param picked a symptom already ticked when logging a new one (a check-in tile on the Overview);
- *   the user can still untick it. Ignored when editing
+ * @param picked the symptoms already ticked when logging a new one, with their strengths (what was
+ *   picked in the Overview's check-in sheet before Speak instead); the user can still untick them.
+ *   Ignored when editing
  * @param declinedDownloads the languages the patient said Not now to downloading for offline
  *   dictation, so they aren't offered again in the next forms
- * @param speakOnOpen the form is opened to speak ("Speak how you feel" on the Overview): it shows
- *   the voice screen at once and starts dictating in [onOpened]. Ignored when editing or when the
- *   phone can't listen
+ * @param speakOnOpen the form is opened to speak ("Speak how you feel" on the Overview, or Speak
+ *   instead in its check-in sheet): it shows the voice screen at once and starts dictating in
+ *   [onOpened]. Ignored when editing or when the phone can't listen
  */
 class AddSymptomViewModel(
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
@@ -232,7 +233,7 @@ class AddSymptomViewModel(
     private val profileRepository: UserProfileRepository = UserProfileRepositoryProvider.repository,
     private val speechRecognizer: SpeechRecognizer = SpeechRecognizerProvider.recognizer,
     private val locale: Locale = Locale.getDefault(),
-    picked: SymptomType? = null,
+    picked: PickedSymptoms = PickedSymptoms(),
     private val symptomName: (SymptomType) -> String,
     private val declinedDownloads: DeclinedDownloads = DeclinedDownloadsProvider.declined,
     speakOnOpen: Boolean = false,
@@ -246,12 +247,22 @@ class AddSymptomViewModel(
   /** Opened to speak, and dictating hasn't started yet: [onOpened] starts it. */
   private var speakPending = speakOnOpen && symptomId == null && canDictate
 
+  /** What is ticked when the form opens: [picked] when logging a new symptom, nothing to edit. */
+  private val startPicks = picked.takeIf { symptomId == null } ?: PickedSymptoms()
+
   private val _uiState =
       MutableStateFlow(
           AddSymptomUiState(
               now = LocalDateTime.now(clock),
-              types = listOfNotNull(picked.takeIf { symptomId == null }),
-              strengthOf = picked.takeIf { symptomId == null },
+              types = startPicks.types,
+              // Only the picked symptoms' strengths, within what can be saved
+              strengths =
+                  startPicks.strengths.filter { (type, strength) ->
+                    type in startPicks.types &&
+                        strength in SymptomEntry.MIN_INTENSITY..SymptomEntry.MAX_INTENSITY
+                  },
+              // The slider on the last one picked, as after tapping it
+              strengthOf = startPicks.types.lastOrNull(),
               isEditing = symptomId != null,
               canDictate = canDictate,
               // The voice screen from the start, so the empty form never flashes before it

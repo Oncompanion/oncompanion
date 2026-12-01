@@ -8,6 +8,7 @@ package com.github.se.oncompanion.ui.navigation
 import android.net.Uri
 import androidx.navigation.NavHostController
 import com.github.se.oncompanion.model.symptom.SymptomType
+import com.github.se.oncompanion.ui.symptom.PickedSymptoms
 import java.time.LocalDate
 
 /**
@@ -100,16 +101,23 @@ object Screen {
   /** The [SYMPTOM_DETAIL] screen of the symptom [symptomId]. */
   fun symptomDetail(symptomId: String) = "symptoms_detail/$symptomId"
 
-  const val SYMPTOM_TYPE = "type"
+  const val SYMPTOM_PICKED = "picked"
   const val SYMPTOM_SPEAK = "speak"
-  const val SYMPTOM_ADD = "symptoms_add?type={$SYMPTOM_TYPE}&$SYMPTOM_SPEAK={$SYMPTOM_SPEAK}"
+  const val SYMPTOM_ADD =
+      "symptoms_add?$SYMPTOM_PICKED={$SYMPTOM_PICKED}&$SYMPTOM_SPEAK={$SYMPTOM_SPEAK}"
 
-  /** The [SYMPTOM_ADD] screen, with [type] already picked if given (the Overview's check-in). */
+  /** The [SYMPTOM_ADD] screen, with [type] already picked if given. */
   fun symptomAdd(type: SymptomType? = null) =
-      if (type == null) "symptoms_add" else "symptoms_add?type=${type.name}"
+      if (type == null) "symptoms_add"
+      else "symptoms_add?$SYMPTOM_PICKED=${PickedSymptoms(listOf(type)).toArg()}"
 
-  /** The [SYMPTOM_ADD] screen already listening ("Speak how you feel" on the Overview). */
-  fun symptomSpeak() = "symptoms_add?$SYMPTOM_SPEAK=true"
+  /**
+   * The [SYMPTOM_ADD] screen already listening: "Speak how you feel" on the Overview, or Speak
+   * instead in its check-in sheet with what was [picked] there kept.
+   */
+  fun symptomSpeak(picked: PickedSymptoms = PickedSymptoms()) =
+      if (picked.types.isEmpty()) "symptoms_add?$SYMPTOM_SPEAK=true"
+      else "symptoms_add?$SYMPTOM_PICKED=${picked.toArg()}&$SYMPTOM_SPEAK=true"
 
   const val SYMPTOM_EDIT = "symptoms_edit/{$SYMPTOM_DETAIL_ID}"
 

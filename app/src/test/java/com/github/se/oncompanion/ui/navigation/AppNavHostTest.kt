@@ -2106,7 +2106,7 @@ class AppNavHostTest {
   }
 
   @Test
-  fun symptomAddRoute_picksTheGivenSymptom_andAnUnknownOneOpensItEmpty() {
+  fun symptomAddRoute_picksTheGivenSymptoms_andAnUnknownOneOpensItEmpty() {
     setNavHost(Route.SYMPTOMS, authRepository = signedInPatient())
 
     composeTestRule.runOnIdle { navController.navigate(Screen.symptomAdd(SymptomType.FEVER)) }
@@ -2119,9 +2119,22 @@ class AppNavHostTest {
         .performScrollTo()
         .assertIsNotSelected()
 
+    // Several symptoms, each with its strength if it has one
     composeTestRule.runOnIdle {
       navController.popBackStack()
-      navController.navigate("symptoms_add?type=SNEEZING")
+      navController.navigate("symptoms_add?picked=NAUSEA:4,FATIGUE")
+    }
+    listOf(SymptomType.NAUSEA, SymptomType.FATIGUE).forEach {
+      composeTestRule
+          .onNodeWithTag(C.Tag.symptomAddType(it.name))
+          .performScrollTo()
+          .assertIsSelected()
+    }
+    composeTestRule.onNodeWithText("Nausea · 4/10").assertExists()
+
+    composeTestRule.runOnIdle {
+      navController.popBackStack()
+      navController.navigate("symptoms_add?picked=SNEEZING")
     }
     SymptomType.entries.forEach {
       composeTestRule
@@ -2584,7 +2597,7 @@ class AppNavHostTest {
     assertEquals("prescriptions_add", Screen.PRESCRIPTION_ADD)
     assertEquals("prescriptions_scan", Screen.PRESCRIPTION_SCAN)
     assertEquals("symptoms_add", Screen.symptomAdd())
-    assertEquals("symptoms_add?type=FEVER", Screen.symptomAdd(SymptomType.FEVER))
+    assertEquals("symptoms_add?picked=FEVER", Screen.symptomAdd(SymptomType.FEVER))
     assertEquals("sign_in", Screen.SIGN_IN)
     assertEquals("onboarding_role", Screen.ONBOARDING_ROLE)
     assertEquals("onboarding_information", Screen.ONBOARDING_INFORMATION)
