@@ -38,9 +38,9 @@ import com.github.se.oncompanion.ui.reminder.openReminderSettings
 import com.github.se.oncompanion.ui.reminder.reminderAccess
 
 /**
- * The patient's Notifications settings: one switch per kind of reminder. Turning one on asks
- * Android for the notification permission the first time; once refused, the screen says so and
- * opens Android's settings instead.
+ * The patient's Notifications settings: one switch per kind of reminder (design: M3, "13 · #134 All
+ * enabled"). Turning one on asks Android for the notification permission the first time; once
+ * refused, the screen says so and opens Android's settings instead.
  *
  * @param history optional storage override; otherwise uses the shared device history provider
  */
