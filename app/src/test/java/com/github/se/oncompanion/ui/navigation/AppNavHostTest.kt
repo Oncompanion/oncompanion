@@ -100,6 +100,7 @@ import com.github.se.oncompanion.ui.auth.FakeGoogleCredentialProvider
 import com.github.se.oncompanion.ui.auth.GoogleCredentialProvider
 import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
 import com.github.se.oncompanion.ui.overview.OverviewShortcut
+import com.github.se.oncompanion.ui.reminder.ReminderTarget
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -178,7 +179,7 @@ class AppNavHostTest {
       credentialProvider: GoogleCredentialProvider = FakeGoogleCredentialProvider(),
       restoration: StateRestorationTester? = null,
       clock: Clock = Clock.systemDefaultZone(),
-      reminder: String? = null,
+      reminder: ReminderTarget? = null,
       onReminderHandled: () -> Boolean = { true },
   ) {
     PlanningRepositoryProvider.repository = planningRepository
@@ -205,7 +206,7 @@ class AppNavHostTest {
             startRoute = startRoute ?: Route.AUTH,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderAppointment = reminder,
+            reminderTarget = reminder,
             onReminderHandled = onReminderHandled,
         )
       }
@@ -222,7 +223,7 @@ class AppNavHostTest {
             navController = navController,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderAppointment = reminder,
+            reminderTarget = reminder,
             onReminderHandled = onReminderHandled,
         )
       } else {
@@ -231,7 +232,7 @@ class AppNavHostTest {
             startRoute = startRoute,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderAppointment = reminder,
+            reminderTarget = reminder,
             onReminderHandled = onReminderHandled,
         )
       }
@@ -246,7 +247,7 @@ class AppNavHostTest {
     setNavHost(
         Route.OVERVIEW,
         authRepository = auth,
-        reminder = "deleted-visit",
+        reminder = ReminderTarget(ReminderTarget.Kind.APPOINTMENT, "deleted-visit"),
         onReminderHandled = {
           if (consumed > 0) false
           else {
@@ -273,11 +274,41 @@ class AppNavHostTest {
   }
 
   @Test
+  fun medicationReminderTap_opensItsPrescription() {
+    var opened = false
+    val auth = FakeAuthRepository { AuthUser("patient") }
+    runBlocking { auth.signInWithGoogle("token") }
+    val day = LocalDate.of(2026, 9, 29)
+    val rx =
+        Prescription(
+            id = "rx",
+            prescribedOn = day,
+            medications = listOf(Medication("med", "rx", "Ondansetron", startDate = day)),
+        )
+    setNavHost(
+        Route.OVERVIEW,
+        authRepository = auth,
+        medicationRepository = FakeMedicationRepository().apply { seed("patient", rx) },
+        reminder = ReminderTarget(ReminderTarget.Kind.PRESCRIPTION, "rx"),
+        // As the ViewModel, the request is consumed once
+        onReminderHandled = { !opened.also { opened = true } },
+    )
+    composeTestRule.onNodeWithTag(C.Tag.prescription_detail_content).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.PRESCRIPTION_DETAIL, navController.currentDestination?.route)
+      assertEquals(
+          "rx",
+          navController.currentBackStackEntry?.arguments?.getString(Screen.PRESCRIPTION_ID),
+      )
+    }
+  }
+
+  @Test
   fun reminderTap_waitsOnSignIn_andDoesNotConsumeWhileBlocked() {
     var consumed = 0
     setNavHost(
         Route.AUTH,
-        reminder = "visit",
+        reminder = ReminderTarget(ReminderTarget.Kind.APPOINTMENT, "visit"),
         onReminderHandled = {
           if (consumed > 0) false
           else {

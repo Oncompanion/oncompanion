@@ -94,9 +94,9 @@ class ReconcileMedicationRemindersTest {
     runCurrent()
   }
 
-  private fun TestScope.watch(zone: ZoneId = ZoneOffset.UTC): Job {
+  private fun TestScope.watch(zone: ZoneId = ZoneOffset.UTC, repair: Boolean = false): Job {
     val reconcile = ReconcileMedicationReminders(medications, auth, scheduler, plans, clock, zone)
-    val job = backgroundScope.launch { reconcile.observe().collect { states += it } }
+    val job = backgroundScope.launch { reconcile.observe(repair).collect { states += it } }
     runCurrent()
     return job
   }
@@ -130,7 +130,7 @@ class ReconcileMedicationRemindersTest {
         listOf(at("2030-01-01T18:00:00Z"), at("2030-01-02T09:00:00Z"), at("2030-01-02T18:00:00Z")),
         pending(),
     )
-    val reminder = scheduler.reminders.getValue(key("med@2030-01-01T18:00"))
+    val reminder = scheduler.reminders.getValue(key("rx/med@2030-01-01T18:00"))
     assertEquals("Ondansetron", reminder.title)
     assertEquals("1 tablet · Twice a day", reminder.text)
     assertEquals(MedicationReminderSync.SYNCHRONIZED, states.last())
@@ -193,7 +193,7 @@ class ReconcileMedicationRemindersTest {
     // A moved time cancels the old alarms
     save(medication(times = listOf("09:00", "19:00"), dosage = "2 tablets"))
     assertEquals(
-        listOf(key("med@2030-01-01T18:00"), key("med@2030-01-02T18:00")),
+        listOf(key("rx/med@2030-01-01T18:00"), key("rx/med@2030-01-02T18:00")),
         scheduler.cancelled,
     )
     assertEquals(
@@ -219,9 +219,9 @@ class ReconcileMedicationRemindersTest {
     for (change in cases) {
       save(medication())
       val job = watch()
-      assertEquals(3, scheduler.reminders.keys.count { it.itemId.startsWith("med@") })
+      assertEquals(3, scheduler.reminders.keys.count { it.itemId.startsWith("rx/med@") })
       change()
-      assertEquals(0, scheduler.reminders.keys.count { it.itemId.startsWith("med@") })
+      assertEquals(0, scheduler.reminders.keys.count { it.itemId.startsWith("rx/med@") })
       stop(job)
     }
   }
@@ -234,7 +234,7 @@ class ReconcileMedicationRemindersTest {
     save(medication(times = emptyList()))
     // The one at 18:00 rang: only the two to come are cancelled
     assertEquals(
-        listOf(key("med@2030-01-02T09:00"), key("med@2030-01-02T18:00")),
+        listOf(key("rx/med@2030-01-02T09:00"), key("rx/med@2030-01-02T18:00")),
         scheduler.cancelled,
     )
     assertTrue(plans.read("patient").isEmpty())
@@ -261,6 +261,35 @@ class ReconcileMedicationRemindersTest {
     watch()
     assertEquals(MedicationReminderSync.SYNCHRONIZED, states.last())
     assertEquals(3, scheduler.reminders.size)
+  }
+
+  @Test
+  fun alarmsAndroidRemoved_areScheduledAgain_onlyWhenAskedToRepair() = runTest {
+    save(medication())
+    stop(watch())
+    // Android dropped the alarms (exact alarm access revoked), but the saved list still has them
+    scheduler.reminders.clear()
+    stop(watch())
+    assertTrue(scheduler.reminders.isEmpty())
+    watch(repair = true)
+    assertEquals(3, scheduler.reminders.size)
+    // Only the first snapshot repairs: a later change schedules nothing twice
+    val count = scheduler.scheduled.size
+    save(medication())
+    assertEquals(count, scheduler.scheduled.size)
+  }
+
+  @Test
+  fun repairing_neverCatchesUpATimeThatPassed_butRestoresTheLaterOnes() = runTest {
+    save(medication())
+    stop(watch())
+    // Android dropped the alarms, and 18:00 today passed before the app opened again
+    scheduler.reminders.clear()
+    val count = scheduler.scheduled.size
+    clock.now = at("2030-01-01T19:00:00Z")
+    watch(repair = true)
+    assertEquals(listOf(at("2030-01-02T09:00:00Z"), at("2030-01-02T18:00:00Z")), pending())
+    assertTrue(scheduler.scheduled.drop(count).none { it.at <= clock.now })
   }
 
   @Test

@@ -354,7 +354,7 @@ and scroll after the content in compact windows. Edit mode reuses the form's key
 
 ### Appointment reminder integration
 
-`domain/reminder/ReconcileAppointmentReminders` combines the signed-in patient's profile and appointment snapshots with `ReminderScheduler` and `AppointmentReminderPlans`. `MainActivity` installs the adapters and owns `AppointmentRemindersViewModel`, which collects the coordinator across rotation and refreshes it on resume. Account changes cancel the old observation; each scheduling batch rechecks the current uid inside `SessionAccess.immediate`.
+`domain/reminder/ReconcileAppointmentReminders` combines the signed-in patient's profile and appointment snapshots with `ReminderScheduler` and `AppointmentReminderPlans`. `MainActivity` installs the adapters and owns `RemindersViewModel`, which collects this coordinator and the medication one across rotation and refreshes them on resume. Account changes cancel the old observation; each scheduling batch rechecks the current uid inside `SessionAccess.immediate`.
 
 The saved reminder choice determines the offset: None, 15 minutes, one hour (including legacy defaults), three hours or one day. Offsets are elapsed durations; display text uses the phone's locale and zone. Past appointments get no alarm, and an elapsed reminder time for a future appointment schedules immediately. Caregiver changes arrive through the same patient repository. Notes/attribution changes do not reschedule. Before due time, title/location changes replace content; once due, unchanged timing never triggers another immediate alarm. Appointment-time or reminder-choice changes constitute a new timing. None/deletion cancels only that appointment. Read failures never stand for an empty/deleted list.
 
@@ -680,7 +680,7 @@ Paper lake toolbar and full Figma restyle. It shows recorded fields only, with n
 times or unsaved Notes field. View prescription pushes the existing prescription detail, and Back
 pops to the medication and then the original Planning day and scroll position.
 
-## Medication reminders (not collected yet)
+## Medication reminders
 
 `domain/reminder/ReconcileMedicationReminders` follows the signed-in account's medications
 (`observeMedications`: confirmed prescriptions only, so a caregiver's waits for the patient)
@@ -693,10 +693,18 @@ says the medication's name, dosage and frequency as recorded.
 `MedicationReminderPlans` keeps, per account and on the phone only, each scheduled reminder's time
 and a hash of its text (never the medication's name). After a change, an unchanged reminder isn't
 scheduled again, a removed one is cancelled, and one that already rang keeps its notification.
-Unreadable entries are forgotten: scheduling again replaces the alarm with the same key. Like the
-appointment one, the collector, the tap that opens the prescription and the sign-out cleanup
-come later. Android drops every alarm when the phone restarts, but the plans still list them, so
-they wouldn't be scheduled again: restoring them after a restart is separate work too.
+Unreadable entries are forgotten: scheduling again replaces the alarm with the same key.
+
+`RemindersViewModel` collects it next to the appointment one, each on its own, so a failure of one
+never stops the other. On each resume it collects again with `repairUndelivered`: every reminder
+still to come is scheduled again, as Android removes the app's alarms when it loses the exact alarm
+access and the plans can't tell. A reminder's ID starts with its prescription's
+(`rx/med@2030-01-01T18:00`), so a tap opens that prescription's detail, after the same account
+and patient checks as an appointment reminder (`ReminderTarget`). Known limits: the sign-out
+cleanup comes later, and Android drops every alarm when the phone restarts; the next opening of the
+app schedules them again. As only the next 3 days are scheduled, a patient who doesn't open the
+app for 3 days gets no more medication reminders until they do; renewing them without opening the
+app is follow-up work.
 
 ## Device settings
 
@@ -767,6 +775,8 @@ choice screens. The repository saves each preference under its own key in the ex
 DataStore. Missing or unknown preferences default to Follow device independently. Confirmed
 selections update when the write succeeds. A failed write leaves the last saved choices visible.
 
-The preview uses one fixed example appointment. Follow device uses the phone's date ordering and
-12- or 24-hour setting. Textual month names use the app locale. Applying these preferences to
-Planning, Overview, forms, pickers, and detail screens is separate work.
+The preview uses one fixed example appointment and shares its formatting with the app root.
+`AppAppearanceViewModel` observes the date and time choices alongside appearance.
+`AppAppearanceRoot` supplies the resolved formatter to Compose screens and shared pickers.
+Follow device uses the phone's date order and rereads the system clock mode on resume.
+Textual month names and AM/PM labels use the app locale.
