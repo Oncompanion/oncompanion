@@ -572,6 +572,9 @@ class SymptomJournalScreenTest {
   fun caregiver_seesThePatientsJournal_withoutTheAddButton() {
     setCaregiverContent(filled.copy(canAdd = false))
 
+    composeTestRule.onNodeWithText("Anne's journal").assertIsDisplayed()
+    composeTestRule.onNodeWithText(context.getString(R.string.symptoms_title)).assertDoesNotExist()
+
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_add).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.not_shared).assertDoesNotExist()
   }

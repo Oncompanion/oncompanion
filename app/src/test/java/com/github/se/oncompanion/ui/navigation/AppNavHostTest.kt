@@ -605,6 +605,45 @@ class AppNavHostTest {
   }
 
   @Test
+  fun caregiverMode_annesJournalAndPrescriptions_areTitledForHer_underTheOverviewTab() {
+    onAnnesDay()
+    val pages =
+        listOf(
+            Triple(
+                C.Tag.caregiver_overview_full_journal,
+                C.Tag.symptoms_screen,
+                context.getString(R.string.symptom_journal_title_for, "Anne"),
+            ),
+            // No medication today, so the Prescriptions tile opens them
+            Triple(OverviewShortcut.PRESCRIPTIONS.testTag, C.Tag.prescriptions_screen, null),
+        )
+    for ((link, page, title) in pages) {
+      composeTestRule.onNodeWithTag(link).performScrollTo().performClick()
+      waitForTag(page)
+      title?.let { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
+      assertCaregiverBarOnOverview()
+
+      // The Overview tab brings back Anne's day
+      composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).performClick()
+      waitForTag(C.Tag.caregiver_overview_day_title)
+      composeTestRule.onNodeWithTag(page).assertDoesNotExist()
+    }
+    // From a page, the Events tab opens Events as from the day
+    composeTestRule
+        .onNodeWithTag(C.Tag.caregiver_overview_full_journal)
+        .performScrollTo()
+        .performClick()
+    waitForTag(C.Tag.symptoms_screen)
+    composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).performClick()
+    waitForTag(C.Tag.events_screen)
+    composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).assertIsSelected()
+    // And the Overview tab from Events is Anne's day, not the page left for Events
+    composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).performClick()
+    waitForTag(C.Tag.caregiver_overview_day_title)
+    composeTestRule.onNodeWithTag(C.Tag.symptoms_screen).assertDoesNotExist()
+  }
+
+  @Test
   fun caregiverMode_annesPlanning_staysOpenWhenTheActivityIsRecreated() {
     val restoration = StateRestorationTester(composeTestRule)
     onAnnesDay(restoration)
@@ -1048,9 +1087,9 @@ class AppNavHostTest {
         .performScrollTo()
         .performClick()
     waitForTag(C.Tag.prescriptions_enter_manually_button)
-    // Opened from the Overview, not a tab: a back arrow, and no bottom bar
+    // A page of Anne's day: a back arrow, under the caregiver's Overview tab
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_back_button).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
+    assertCaregiverBarOnOverview()
 
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_enter_manually_button).performClick()
     // The form says whose prescriptions it goes to
