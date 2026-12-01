@@ -1000,6 +1000,11 @@
     <!-- Shown while notifications are not yet allowed; the button asks Android -->
     <string name="notification_settings_offer">Allow notifications to get these reminders.</string>
     <string name="notification_settings_blocked">Notifications are blocked in Android settings, so you won\'t get these reminders.</string>
+    <string name="caregiver_notification_settings_intro">Choose which reminders you get for each person you follow.</string>
+    <string name="caregiver_notification_settings_own">These choices are yours: what each person chooses for themselves never changes them. They go away if someone removes you from their care circle.</string>
+    <string name="caregiver_notification_settings_nobody">You don\'t follow anyone yet, so there are no reminders to choose.</string>
+    <!-- %1$s is the person's first name, %2$s the section they don't share, e.g. "Prescriptions" -->
+    <string name="caregiver_notification_settings_not_shared">%1$s doesn\'t share %2$s with you</string>
 
     <!-- Medication reminders in the prescription form -->
     <string name="medication_reminders_section">Reminders</string>

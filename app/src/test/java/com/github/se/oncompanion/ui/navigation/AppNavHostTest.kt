@@ -78,6 +78,10 @@ import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
 import com.github.se.oncompanion.model.planning.*
+import com.github.se.oncompanion.model.reminder.FakeNotificationPreferencesRepository
+import com.github.se.oncompanion.model.reminder.NotificationCategory
+import com.github.se.oncompanion.model.reminder.NotificationPreferences
+import com.github.se.oncompanion.model.reminder.NotificationPreferencesRepositoryProvider
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.RejectedWritesProvider
 import com.github.se.oncompanion.model.speech.FakeSpeechRecognizer
@@ -149,6 +153,7 @@ class AppNavHostTest {
   private val appSymptomRepository = SymptomRepositoryProvider.repository
   private val appUserProfileRepository = UserProfileRepositoryProvider.repository
   private val appNotificationRepository = NotificationRepositoryProvider.repository
+  private val appNotificationPreferences = NotificationPreferencesRepositoryProvider.repository
 
   @After
   fun restoreProviders() {
@@ -162,6 +167,7 @@ class AppNavHostTest {
     SymptomRepositoryProvider.repository = appSymptomRepository
     UserProfileRepositoryProvider.repository = appUserProfileRepository
     NotificationRepositoryProvider.repository = appNotificationRepository
+    NotificationPreferencesRepositoryProvider.repository = appNotificationPreferences
     SpeechRecognizerProvider.reset()
   }
 
@@ -616,6 +622,39 @@ class AppNavHostTest {
     composeTestRule.onNodeWithTag(C.Tag.overview_screen).assertDoesNotExist()
     composeTestRule.onNodeWithText(removedMessage("Anne")).assertIsDisplayed()
     composeTestRule.runOnIdle { assertNull(navController.previousBackStackEntry) }
+  }
+
+  @Test
+  fun caregiverMode_notificationsSettings_showOneGroupPerFollowedPatient() {
+    val (auth, invites, circles) =
+        followingCaregiver("p-anne" to "Anne", shared = setOf(CarePermission.PLANNING))
+    val preferences = FakeNotificationPreferencesRepository()
+    NotificationPreferencesRepositoryProvider.repository = preferences
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+    )
+    waitForTag(C.Tag.overview_whose_care)
+    composeTestRule.runOnUiThread { navController.navigate(Route.SETTINGS) }
+    waitForTag(C.Tag.settings_notifications)
+    composeTestRule.onNodeWithTag(C.Tag.settings_notifications).performScrollTo().performClick()
+
+    val appointments =
+        C.Tag.notificationSettingsSwitch("p-anne_${NotificationCategory.APPOINTMENTS.name}")
+    waitForTag(appointments)
+    composeTestRule.onNodeWithTag(appointments).performScrollTo().performClick()
+    composeTestRule.runOnIdle {
+      assertEquals(
+          NotificationPreferences(appointments = false),
+          preferences.followed.value["caregiver"]?.get("p-anne"),
+      )
+    }
+    // Anne doesn't share her prescriptions: no switch for the caregiver's own reminders either
+    composeTestRule
+        .onNodeWithTag(C.Tag.notificationSettingsSwitch(NotificationCategory.MEDICATIONS.name))
+        .assertDoesNotExist()
   }
 
   private fun removedMessage(firstName: String) =

@@ -17,7 +17,15 @@ data class NotificationPreferences(
     val appointments: Boolean = true,
     val events: Boolean = true,
     val medications: Boolean = true,
-)
+) {
+  /** Whether the reminders of [category] are on. */
+  fun isOn(category: NotificationCategory): Boolean =
+      when (category) {
+        NotificationCategory.APPOINTMENTS -> appointments
+        NotificationCategory.EVENTS -> events
+        NotificationCategory.MEDICATIONS -> medications
+      }
+}
 
 /**
  * The kinds of reminders the patient turns on or off, one switch each in [NotificationPreferences].

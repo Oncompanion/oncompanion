@@ -298,8 +298,11 @@ nothing. The Events switch has no reminders to stop yet. A caregiver has their o
 document of that joined circle (`observeFollowed`, `setFollowed`): the patient's choices never
 change them, and the patient removing the caregiver deletes them with the document. An update, not
 a set, so a choice made offline after that removal is rejected instead of bringing it back. A patient changes them in Settings →
-Notifications (`NotificationSettingsScreen`), one switch per kind; a caregiver doesn't see that
-row. Turning one on asks Android for the notification permission the first time; once refused,
+Notifications (`NotificationSettingsScreen`), one switch per kind. In caregiver mode the same row
+opens `CaregiverNotificationSettingsScreen`: one group of switches per patient who still has the
+caregiver in their circle (`CaregiverNotificationSettingsViewModel` follows the joined circles and
+each one's `observeMembership`, like "Whose care?"), and a kind whose section the patient doesn't
+share (Planning for appointments, Events, Prescriptions for medications) is disabled and says so. Turning one on asks Android for the notification permission the first time; once refused,
 the screen says notifications are blocked and opens Android's settings. Layouts reuse Planning, without its unrelated Figma restyle.
 
 Scheduling from appointment saves, the saved reminder choices and notification-tap navigation are
