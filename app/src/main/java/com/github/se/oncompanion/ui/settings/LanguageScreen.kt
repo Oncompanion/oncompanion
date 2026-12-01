@@ -2,7 +2,6 @@
 
 package com.github.se.oncompanion.ui.settings
 
-import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
@@ -16,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDateTime
 import java.util.Locale

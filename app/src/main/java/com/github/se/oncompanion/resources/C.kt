@@ -253,6 +253,7 @@ object C {
     const val symptom_edit_loading = "symptom_edit_loading"
     const val symptom_edit_error = "symptom_edit_error"
     const val symptom_edit_retry = "symptom_edit_retry"
+    const val symptom_edit_unavailable = "symptom_edit_unavailable"
     const val symptom_edit_not_found = "symptom_edit_not_found"
     const val symptom_detail_edit = "symptom_detail_edit"
     const val symptom_detail_symptoms = "symptom_detail_symptoms"
@@ -510,6 +511,16 @@ object C {
     /** The "Whose care?" sheet over the caregiver's Overview, and its "Follow someone new" row. */
     const val whose_care_sheet = "whose_care_sheet"
     const val whose_care_follow_new = "whose_care_follow_new"
+
+    /** What [uid] logged last, under their name in the sheet. */
+    fun whoseCareNews(uid: String) = "whose_care_news_$uid"
+
+    /** The dot after [uid]'s name when they logged something the caregiver hasn't seen. */
+    fun whoseCareNewDot(uid: String) = "whose_care_new_dot_$uid"
+
+    // The caregiver header's "Whose care?" button when something is new
+    const val overview_whose_care_dot = "overview_whose_care_dot"
+    const val overview_whose_care_glow = "overview_whose_care_glow"
 
     const val removed_from_circle_snackbar = "removed_from_circle_snackbar"
 

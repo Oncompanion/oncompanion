@@ -3,16 +3,13 @@
 
 package com.github.se.oncompanion.ui.carecircle
 
-import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
-import com.github.se.oncompanion.ui.common.DateTimeFormats
-import com.github.se.oncompanion.model.settings.DateFormatPreference
-import androidx.compose.runtime.CompositionLocalProvider
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -41,9 +38,12 @@ import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.carecircle.Relationship
+import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.Screen
 import java.time.Clock
 import java.time.Duration
@@ -477,13 +477,17 @@ class CareCircleInviteScreenTest {
   fun inviteAndSharedMessageUseTheChosenExpiryDateFormat() {
     val zone = ZoneId.systemDefault()
     val created = LocalDate.of(2026, 10, 16).atTime(12, 0).atZone(zone).toInstant()
-    val formats = DateTimeFormats(
-        Locale.US, "MMM d, y", false, dateChoice = DateFormatPreference.YEAR_MONTH_DAY,
-    )
+    val formats =
+        DateTimeFormats(
+            Locale.US,
+            "MMM d, y",
+            false,
+            dateChoice = DateFormatPreference.YEAR_MONTH_DAY,
+        )
     setScreen(julie.copy(createdAt = created), Clock.fixed(created, zone), formats)
-    composeTestRule.onNodeWithText(
-        string(R.string.care_circle_invite_valid_until, "2026-10-23")
-    ).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(string(R.string.care_circle_invite_valid_until, "2026-10-23"))
+        .assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.care_circle_invite_share_button).performClick()
     composeTestRule.runOnIdle {
       val chooser = checkNotNull(nextStartedActivity())

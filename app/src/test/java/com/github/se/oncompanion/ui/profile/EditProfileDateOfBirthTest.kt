@@ -101,10 +101,11 @@ class EditProfileDateOfBirthTest {
 
   @Test
   fun numericDatePreferencesChangeTheInputOrderAndKeepTheSelectedDay() {
-    val cases = listOf(
-        Triple(DateFormatPreference.YEAR_MONTH_DAY, "19680312", "1968-03-12"),
-        Triple(DateFormatPreference.DAY_MONTH_YEAR, "12031968", "12/03/1968"),
-    )
+    val cases =
+        listOf(
+            Triple(DateFormatPreference.YEAR_MONTH_DAY, "19680312", "1968-03-12"),
+            Triple(DateFormatPreference.DAY_MONTH_YEAR, "12031968", "12/03/1968"),
+        )
     var selected by mutableStateOf<LocalDate?>(null)
     var typed by mutableStateOf<String?>(null)
     var choice by mutableStateOf(cases.first().first)
