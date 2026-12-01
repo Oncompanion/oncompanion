@@ -595,6 +595,22 @@
     <string name="whose_care_news_new">New · %1$s · %2$s</string>
     <!-- The header's "Whose care?" button when someone logged something the caregiver hasn't seen -->
     <string name="overview_switch_patient_new">Choose whose care to follow, something new</string>
+    <!-- Under the people in the sheet: the boats on the caregiver's lake are the other way to switch -->
+    <string name="whose_care_lake_hint">You can also tap a boat on the lake.</string>
+    <!-- The boats on the caregiver's lake: the person shown now, e.g. "Anne, day shown" -->
+    <string name="caregiver_lake_shown">%1$s, day shown</string>
+    <!-- Another person's boat, e.g. "Show Alex's day" -->
+    <string name="caregiver_lake_show_day">Show %1$s\'s day</string>
+    <!-- Under the small far boat, for the people without a boat of their own -->
+    <plurals name="caregiver_lake_more">
+        <item quantity="one">%d more</item>
+        <item quantity="other">%d more</item>
+    </plurals>
+    <!-- What the far boat does, for screen readers -->
+    <plurals name="caregiver_lake_more_people">
+        <item quantity="one">%d more person, choose whose care to follow</item>
+        <item quantity="other">%d more people, choose whose care to follow</item>
+    </plurals>
     <!-- After the patient removed the caregiver from their circle, e.g. "You\'re no longer in Anne\'s care circle." -->
     <string name="removed_from_circle">You\'re no longer in %1$s\'s care circle.</string>
     <string name="removed_from_circle_unnamed">You\'re no longer in this care circle.</string>
