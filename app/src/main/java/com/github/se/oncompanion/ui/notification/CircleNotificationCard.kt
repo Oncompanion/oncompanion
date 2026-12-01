@@ -2,8 +2,11 @@
 
 package com.github.se.oncompanion.ui.notification
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,39 +23,54 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.domain.notification.CircleItem
+import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.common.CHEVRON_SIZE
 import com.github.se.oncompanion.ui.common.CardLink
 import com.github.se.oncompanion.ui.common.LINK_HEIGHT
+import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
 import com.github.se.oncompanion.ui.navigation.route
+import com.github.se.oncompanion.ui.overview.entrySummary
+import com.github.se.oncompanion.ui.overview.toLatestEntry
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.cardDetail
 import com.github.se.oncompanion.ui.theme.cardEyebrow
 import com.github.se.oncompanion.ui.theme.cardTitle
 import com.github.se.oncompanion.ui.theme.full
 import com.github.se.oncompanion.ui.theme.lakeColors
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * One thing a member of the care circle did for the patient, in the "Your circle" sheet (design:
- * M3, "Prescription states"): who and when, the prescription as it is now, and the link to open it.
- * A prescription still waiting for the patient is outlined in dawn, like the app's other "look at
- * this" content (DESIGN.md: check).
+ * One thing a member of the care circle did for the patient, in the "Your circle" sheet: who and
+ * when, the item as it is now, and the way to open it (design: M3, "Overview · Patient · Care
+ * circle · Note and prescription"), (design: M3, "Overview · Patient · Care circle · Prescription
+ * states"), (design: M3, "Overview · Patient · Care circle · Event states"). A prescription still
+ * waiting for the patient is outlined in dawn, like the app's other "look at this" content
+ * (DESIGN.md: check).
  *
- * @param onOpen opens this route, picked when the link is tapped by
- *   [com.github.se.oncompanion.ui.navigation.route]: the review form while the prescription waits,
- *   its page otherwise
+ * @param onOpen opens this route, picked when the card is tapped by
+ *   [com.github.se.oncompanion.ui.navigation.route]: for a prescription, the review form while it
+ *   waits, its page otherwise; the item's page for any other kind
  */
 @Composable
 fun CircleNotificationCard(
@@ -63,7 +81,12 @@ fun CircleNotificationCard(
   val colors = MaterialTheme.colorScheme
   val stone = MaterialTheme.lakeColors.stone
   val notification = card.notification
-  val waiting = card.prescription?.confirmation == PrescriptionConfirmation.PENDING
+  val item = card.item
+  val waiting =
+      (item as? CircleItem.OfPrescription)?.prescription?.confirmation ==
+          PrescriptionConfirmation.PENDING
+  val open = { onOpen(notification.route(item)) }
+  val openTag = C.Tag.circleSheetOpen(notification.id)
   Surface(
       shape = MaterialTheme.shapes.large,
       color = stone.card,
@@ -78,7 +101,11 @@ fun CircleNotificationCard(
           Modifier.size(BADGE).background(stone.badge, MaterialTheme.shapes.full),
           contentAlignment = Alignment.Center,
       ) {
-        Icon(painterResource(R.drawable.ic_pill), contentDescription = null, tint = stone.onBadge)
+        Icon(
+            painterResource(notification.kind.icon),
+            contentDescription = null,
+            tint = stone.onBadge,
+        )
       }
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Row(
@@ -89,7 +116,7 @@ fun CircleNotificationCard(
           Text(
               text =
                   stringResource(
-                      R.string.circle_sheet_added,
+                      notification.kind.who,
                       notification.actorFirstName,
                       card.time.format(TIME),
                   ),
@@ -97,29 +124,150 @@ fun CircleNotificationCard(
               color = colors.onSurfaceVariant,
           )
         }
-        PrescriptionLines(card) { onOpen(notification.route(card.prescription)) }
+        when (item) {
+          null -> Detail(stringResource(notification.kind.gone))
+          // Not on the phone yet (offline): it isn't gone, and its page can still be opened
+          CircleItem.EventPending -> {
+            Detail(stringResource(R.string.circle_sheet_event_pending))
+            CardLink(
+                stringResource(R.string.circle_sheet_see_event),
+                open,
+                Modifier.heightIn(min = LINK_HEIGHT).testTag(openTag),
+            )
+          }
+          is CircleItem.OfPrescription -> PrescriptionLines(item.prescription, open, openTag)
+          is CircleItem.OfSymptom -> SymptomLine(item.entry, open, openTag)
+          is CircleItem.OfAppointment -> {
+            val at = item.appointment.scheduledAt.atZone(ZoneId.systemDefault())
+            ItemLines(
+                title = item.appointment.title,
+                detail =
+                    whenAndWhere(at.toLocalDate(), at.toLocalTime(), item.appointment.location),
+                link = stringResource(R.string.circle_sheet_see_appointment),
+                onOpen = open,
+                openTag = openTag,
+            )
+          }
+          is CircleItem.OfEvent ->
+              ItemLines(
+                  title = item.event.title,
+                  detail =
+                      whenAndWhere(
+                          item.event.startDateTime.toLocalDate(),
+                          item.event.startDateTime.toLocalTime(),
+                          item.event.place,
+                      ),
+                  link = stringResource(R.string.circle_sheet_see_event),
+                  onOpen = open,
+                  openTag = openTag,
+              )
+        }
       }
     }
   }
 }
 
+/** The icon on the card's badge, as each kind's card draws it. */
+private val NotificationKind.icon: Int
+  @DrawableRes
+  get() =
+      when (this) {
+        NotificationKind.PRESCRIPTION_ADDED -> R.drawable.ic_pill
+        NotificationKind.SYMPTOM_LOGGED -> R.drawable.ic_pen
+        NotificationKind.APPOINTMENT_ADDED -> R.drawable.ic_calendar
+        NotificationKind.EVENT_CONFIRMED -> R.drawable.ic_tab_events
+      }
+
+/** Who did it and when: "Marc · 08:05 · added", "Sophie · 07:50 · logged for you"... */
+private val NotificationKind.who: Int
+  @StringRes
+  get() =
+      when (this) {
+        NotificationKind.PRESCRIPTION_ADDED -> R.string.circle_sheet_added
+        NotificationKind.SYMPTOM_LOGGED -> R.string.circle_sheet_logged_for_you
+        NotificationKind.APPOINTMENT_ADDED -> R.string.circle_sheet_added_appointment
+        NotificationKind.EVENT_CONFIRMED -> R.string.circle_sheet_confirmed_for_you
+      }
+
+/** What the card says once its item is gone, as its page would. */
+private val NotificationKind.gone: Int
+  @StringRes
+  get() =
+      when (this) {
+        NotificationKind.PRESCRIPTION_ADDED -> R.string.prescription_detail_not_found_title
+        NotificationKind.SYMPTOM_LOGGED -> R.string.symptom_detail_not_found_title
+        NotificationKind.APPOINTMENT_ADDED -> R.string.circle_sheet_appointment_gone
+        NotificationKind.EVENT_CONFIRMED -> R.string.circle_sheet_event_gone
+      }
+
+/** "Thu 8 Oct · 10:00 · HUG, ground floor": the day, the time, and the place when there is one. */
+@Composable
+private fun whenAndWhere(date: LocalDate, time: LocalTime, place: String?): String =
+    listOfNotNull(
+            rememberAppDateFormatter(DAY).format(date),
+            time.format(TIME),
+            place?.takeIf { it.isNotBlank() },
+        )
+        .joinToString(SEPARATOR)
+
+@Composable
+private fun Detail(text: String) {
+  Text(
+      text = text,
+      style = MaterialTheme.typography.cardDetail,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+  )
+}
+
+/** An appointment or an event: its title, when and where, and the link to its page. */
+@Composable
+private fun ItemLines(
+    title: String,
+    detail: String,
+    link: String,
+    onOpen: () -> Unit,
+    openTag: String,
+) {
+  Text(text = title, style = MaterialTheme.typography.cardTitle)
+  Detail(detail)
+  CardLink(link, onOpen, Modifier.heightIn(min = LINK_HEIGHT).testTag(openTag))
+}
+
 /**
- * The prescription as it is now: its prescriber and state, its medications, and its link while
- * there is something to open. A rejected one keeps its medications but has no link; a gone one says
- * what its page says.
+ * The symptoms logged, as the Overview says them ("Nausea 3/10"), on a row that opens the entry,
+ * with a chevron, as the design draws it.
  */
 @Composable
-private fun PrescriptionLines(card: CircleCard, onOpen: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val prescription = card.prescription
-  if (prescription == null) {
+private fun SymptomLine(entry: SymptomEntry, onOpen: () -> Unit, openTag: String) {
+  Row(
+      Modifier.fillMaxWidth()
+          .heightIn(min = LINK_HEIGHT)
+          .clip(MaterialTheme.shapes.medium)
+          .clickable(role = Role.Button, onClick = onOpen)
+          .testTag(openTag),
+      verticalAlignment = Alignment.CenterVertically,
+  ) {
     Text(
-        text = stringResource(R.string.prescription_detail_not_found_title),
-        style = MaterialTheme.typography.cardDetail,
-        color = colors.onSurfaceVariant,
+        text = entrySummary(entry.toLatestEntry(ZoneId.systemDefault())),
+        style = MaterialTheme.typography.cardTitle,
+        modifier = Modifier.weight(1f),
     )
-    return
+    Icon(
+        painterResource(R.drawable.ic_chevron_right),
+        contentDescription = null,
+        tint = MaterialTheme.lakeColors.primaryText,
+        modifier = Modifier.size(CHEVRON_SIZE),
+    )
   }
+}
+
+/**
+ * The prescription as it is now: its prescriber and state, its medications, and its link while
+ * there is something to open. A rejected one keeps its medications but has no link.
+ */
+@Composable
+private fun PrescriptionLines(prescription: Prescription, onOpen: () -> Unit, openTag: String) {
+  val colors = MaterialTheme.colorScheme
   // The state at the end of the line, or under the name when both don't fit (large fonts)
   FlowRow(
       horizontalArrangement = Arrangement.SpaceBetween,
@@ -165,7 +313,7 @@ private fun PrescriptionLines(card: CircleCard, onOpen: () -> Unit) {
     CardLink(
         stringResource(R.string.circle_sheet_see_prescription),
         onOpen,
-        Modifier.heightIn(min = LINK_HEIGHT).testTag(C.Tag.circleSheetOpen(card.notification.id)),
+        Modifier.heightIn(min = LINK_HEIGHT).testTag(openTag),
     )
   }
 }
@@ -206,6 +354,12 @@ private fun StatusChip(text: String, container: Color, content: Color) {
 
 // The time as the Overview writes it, HH:mm whatever the chosen format
 private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
+
+// The day of an appointment or an event, as the journal writes it ("Thu 8 Oct")
+private const val DAY = "EEE d MMM"
+
+// Between the day, the time and the place
+private const val SEPARATOR = " · "
 
 // The sizes of the card's parts
 private val BADGE = 40.dp

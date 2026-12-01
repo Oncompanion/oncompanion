@@ -25,12 +25,18 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.domain.notification.CircleItem
+import com.github.se.oncompanion.model.appointment.Appointment
+import com.github.se.oncompanion.model.appointment.AppointmentType
+import com.github.se.oncompanion.model.event.Event
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation.PENDING
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.symptom.SymptomEntry
+import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.colorAt
@@ -39,7 +45,9 @@ import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -96,7 +104,11 @@ class CircleNotificationCardTest {
       OncompanionTheme {
         Column(Modifier.verticalScroll(rememberScrollState())) {
           CircleNotificationCard(
-              CircleCard(notification.copy(actorFirstName = by), time, prescription),
+              CircleCard(
+                  notification.copy(actorFirstName = by),
+                  time,
+                  prescription?.let(CircleItem::OfPrescription),
+              ),
               { opened += it },
           )
         }
@@ -105,6 +117,181 @@ class CircleNotificationCardTest {
   }
 
   private val link = C.Tag.circleSheetOpen(notification.id)
+
+  /** Shows the card of [by]'s notification of [kind] about [itemId] at [time], about [item]. */
+  private fun showItem(
+      kind: NotificationKind,
+      itemId: String,
+      item: CircleItem?,
+      time: LocalTime,
+      by: String = "Sophie",
+  ) {
+    compose.setContent {
+      OncompanionTheme {
+        CircleNotificationCard(
+            CircleCard(
+                notification.copy(kind = kind, itemId = itemId, actorFirstName = by),
+                time,
+                item,
+            ),
+            { opened += it },
+        )
+      }
+    }
+  }
+
+  private fun linkOf(kind: NotificationKind, itemId: String) =
+      C.Tag.circleSheetOpen(CircleNotification.idOf(kind, itemId))
+
+  private val october8At10 =
+      LocalDateTime.of(2026, 10, 8, 10, 0).atZone(ZoneId.systemDefault()).toInstant()
+
+  private val yoga =
+      Event(
+          id = "yoga",
+          title = "Gentle yoga for patients",
+          place = "Wellness center",
+          startDateTime = LocalDateTime.of(2026, 10, 10, 10, 0),
+          summary = "Yoga",
+          description = "Gentle yoga",
+      )
+
+  @Test
+  fun aSymptomLoggedForThePatient_saysItsStrength_andTheWholeRowOpensIt() {
+    val nausea =
+        SymptomEntry(
+            id = "sym-1",
+            types = listOf(SymptomType.NAUSEA),
+            occurredAt = Instant.EPOCH,
+            strengths = mapOf(SymptomType.NAUSEA to 3),
+        )
+    showItem(
+        NotificationKind.SYMPTOM_LOGGED,
+        "sym-1",
+        CircleItem.OfSymptom(nausea),
+        LocalTime.of(7, 50),
+    )
+
+    compose.onNodeWithText("Sophie · 07:50 · logged for you").assertIsDisplayed()
+    // As the Overview says it, with a non-breaking space before the strength
+    compose.onNodeWithText("Nausea\u00A03/10").assertIsDisplayed()
+    compose
+        .onNodeWithTag(linkOf(NotificationKind.SYMPTOM_LOGGED, "sym-1"))
+        .assertHeightIsAtLeast(48.dp)
+        .performClick()
+    assertEquals(listOf(Screen.symptomDetail("sym-1")), opened)
+  }
+
+  @Test
+  fun anAppointmentAdded_saysWhenAndWhere_andOpensIt() {
+    val bloodTest =
+        Appointment(
+            id = "appt-1",
+            title = "Blood test",
+            scheduledAt = october8At10,
+            type = AppointmentType.CONSULTATION,
+            location = "HUG, ground floor",
+        )
+    showItem(
+        NotificationKind.APPOINTMENT_ADDED,
+        "appt-1",
+        CircleItem.OfAppointment(bloodTest),
+        LocalTime.of(18, 30),
+    )
+
+    compose.onNodeWithText("Sophie · 18:30 · added").assertIsDisplayed()
+    compose.onNodeWithText("Blood test").assertIsDisplayed()
+    compose.onNodeWithText("Thu 8 Oct · 10:00 · HUG, ground floor").assertIsDisplayed()
+    compose.onNodeWithText(string(R.string.circle_sheet_see_appointment)).assertIsDisplayed()
+    compose
+        .onNodeWithTag(linkOf(NotificationKind.APPOINTMENT_ADDED, "appt-1"))
+        .assertHeightIsAtLeast(48.dp)
+        .performClick()
+    assertEquals(listOf(Screen.appointmentDetail("appt-1")), opened)
+  }
+
+  @Test
+  fun anAppointmentWithoutPlace_saysOnlyWhen() {
+    val bloodTest =
+        Appointment(
+            id = "appt-1",
+            title = "Blood test",
+            scheduledAt = october8At10,
+            type = AppointmentType.CONSULTATION,
+            location = " ",
+        )
+    showItem(
+        NotificationKind.APPOINTMENT_ADDED,
+        "appt-1",
+        CircleItem.OfAppointment(bloodTest),
+        LocalTime.of(18, 30),
+    )
+
+    compose.onNodeWithText("Thu 8 Oct · 10:00").assertIsDisplayed()
+  }
+
+  @Test
+  fun anEventConfirmed_saysWhenAndWhere_andOpensItsPage() {
+    showItem(
+        NotificationKind.EVENT_CONFIRMED,
+        "yoga",
+        CircleItem.OfEvent(yoga),
+        LocalTime.of(9, 40),
+        by = "Marc",
+    )
+
+    compose.onNodeWithText("Marc · 09:40 · confirmed for you").assertIsDisplayed()
+    compose.onNodeWithText("Gentle yoga for patients").assertIsDisplayed()
+    compose.onNodeWithText("Sat 10 Oct · 10:00 · Wellness center").assertIsDisplayed()
+    compose.onNodeWithText(string(R.string.circle_sheet_see_event)).assertIsDisplayed()
+    compose.onNodeWithTag(linkOf(NotificationKind.EVENT_CONFIRMED, "yoga")).performClick()
+    assertEquals(listOf(Screen.eventDetail("yoga")), opened)
+  }
+
+  @Test
+  fun anEventNotOnThePhoneYet_saysItWillShow_andStillOpensItsPage() {
+    showItem(
+        NotificationKind.EVENT_CONFIRMED,
+        "yoga",
+        CircleItem.EventPending,
+        LocalTime.of(9, 40),
+        by = "Marc",
+    )
+
+    compose.onNodeWithText("Marc · 09:40 · confirmed for you").assertIsDisplayed()
+    compose.onNodeWithText(string(R.string.circle_sheet_event_pending)).assertIsDisplayed()
+    // Not "no longer exists": it may well exist
+    compose.onNodeWithText(string(R.string.circle_sheet_event_gone)).assertDoesNotExist()
+    compose.onNodeWithTag(linkOf(NotificationKind.EVENT_CONFIRMED, "yoga")).performClick()
+    assertEquals(listOf(Screen.eventDetail("yoga")), opened)
+  }
+
+  @Test
+  fun eachGoneItem_saysSo_withNothingToOpen() {
+    val cases =
+        mapOf(
+            NotificationKind.SYMPTOM_LOGGED to R.string.symptom_detail_not_found_title,
+            NotificationKind.APPOINTMENT_ADDED to R.string.circle_sheet_appointment_gone,
+            NotificationKind.EVENT_CONFIRMED to R.string.circle_sheet_event_gone,
+        )
+    compose.setContent {
+      OncompanionTheme {
+        Column {
+          for (kind in cases.keys) {
+            CircleNotificationCard(
+                CircleCard(notification.copy(kind = kind, itemId = "x"), LocalTime.NOON, null),
+                { opened += it },
+            )
+          }
+        }
+      }
+    }
+
+    for ((kind, gone) in cases) {
+      compose.onNodeWithText(string(gone)).assertIsDisplayed()
+      compose.onNodeWithTag(linkOf(kind, "x")).assertDoesNotExist()
+    }
+  }
 
   @Test
   fun aWaitingPrescription_saysWhoAndWhen_andOpensItsReview() {
@@ -169,7 +356,7 @@ class CircleNotificationCardTest {
                 CircleCard(
                     notification.copy(itemId = item),
                     LocalTime.NOON,
-                    prescription(confirmation).copy(id = item),
+                    CircleItem.OfPrescription(prescription(confirmation).copy(id = item)),
                 ),
                 {},
             )

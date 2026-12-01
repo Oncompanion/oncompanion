@@ -30,6 +30,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.domain.notification.CircleItem
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
@@ -102,7 +103,7 @@ class CircleSheetScreenTest {
               createdAt = Instant.EPOCH,
           ),
           time,
-          prescription,
+          prescription?.let(CircleItem::OfPrescription),
       )
 
   private fun id(itemId: String) =

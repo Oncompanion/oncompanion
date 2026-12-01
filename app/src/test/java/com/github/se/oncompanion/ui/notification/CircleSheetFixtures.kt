@@ -2,15 +2,19 @@
 
 package com.github.se.oncompanion.ui.notification
 
+import com.github.se.oncompanion.domain.notification.ObserveCircleItems
+import com.github.se.oncompanion.model.appointment.FakeAppointmentRepository
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.event.FakeEventRepository
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.Clock
 import java.time.Instant
@@ -54,7 +58,12 @@ internal fun circleSheetViewModel(
       notifications,
       circle,
       FakeCareCircleInviteRepository(),
-      medications,
+      ObserveCircleItems(
+          medications,
+          FakeSymptomRepository(),
+          FakeAppointmentRepository(),
+          FakeEventRepository(events = emptyList()),
+      ),
       auth,
       clock,
   )
