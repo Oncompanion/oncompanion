@@ -279,7 +279,10 @@ class PrescriptionsViewModel(
     if (patientUid == null) notificationRepository.markSeenWhileShown(unseenOnScreen())
   }
 
-  /** The signed-in patient's unseen notifications about the prescriptions listed. */
+  /**
+   * The signed-in patient's unseen notifications about the prescriptions listed. Only those of the
+   * Prescriptions section: another kind's item could have the same ID as a listed prescription.
+   */
   @OptIn(ExperimentalCoroutinesApi::class)
   private fun unseenOnScreen(): Flow<UnseenOnScreen?> =
       authRepository
@@ -295,7 +298,11 @@ class PrescriptionsViewModel(
                   UnseenOnScreen(
                       uid,
                       notifications
-                          .filter { !it.seen && it.itemId in listed }
+                          .filter {
+                            it.section == CarePermission.PRESCRIPTIONS &&
+                                !it.seen &&
+                                it.itemId in listed
+                          }
                           .map { it.id }
                           .toSet(),
                   )
