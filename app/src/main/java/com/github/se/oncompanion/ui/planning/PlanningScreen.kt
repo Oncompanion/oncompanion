@@ -4,7 +4,6 @@
 
 package com.github.se.oncompanion.ui.planning
 
-import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -40,9 +38,11 @@ import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.formatDateHeading
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
@@ -190,7 +190,6 @@ fun PlanningContent(
         PlanningAgenda(
             state,
             zoneId,
-            locale,
             actions.onRetry,
             actions.onItemClick,
             Modifier.weight(1f),
@@ -234,7 +233,7 @@ private fun PlanningHeader(
     locale: Locale,
     actions: PlanningActions,
 ) {
-  val fullDate = PlanningDates.format(state.selectedDate)
+  val fullDate = displayDateTimeFormats().date(state.selectedDate)
   Column {
     Text(
         stringResource(R.string.planning_title),
@@ -322,6 +321,7 @@ private fun WeekDay(
     modifier: Modifier = Modifier,
 ) {
   val selected = date == selectedDate
+  val formats = displayDateTimeFormats()
   val supported = PlanningDates.isSupported(date)
   val unavailableLabel = stringResource(R.string.planning_date_unavailable)
   val todayText = stringResource(R.string.planning_today)
@@ -347,7 +347,7 @@ private fun WeekDay(
               )
               .semantics(mergeDescendants = true) {
                 contentDescription =
-                    dayDescription(date, today, supported, todayText, unavailableLabel)
+                    dayDescription(date, today, supported, todayText, unavailableLabel, formats)
               },
   ) {
     Column(
@@ -372,9 +372,10 @@ private fun dayDescription(
     supported: Boolean,
     todayText: String,
     unavailableLabel: String,
+    formats: DateTimeFormats,
 ): String {
   if (!supported) return unavailableLabel
-  val formattedDate = PlanningDates.format(date)
+  val formattedDate = formats.date(date)
   return if (date == today) "$formattedDate, $todayText" else formattedDate
 }
 
@@ -382,7 +383,6 @@ private fun dayDescription(
 internal fun PlanningAgenda(
     state: PlanningUiState,
     zoneId: ZoneId,
-    locale: Locale,
     onRetry: () -> Unit,
     onItemClick: ((PlanningItem) -> Unit)?,
     modifier: Modifier = Modifier,
@@ -397,9 +397,7 @@ internal fun PlanningAgenda(
       rememberSaveable(state.selectedDate.toString(), saver = LazyListState.Saver) {
         LazyListState()
       }
-  val timePattern = if (DateFormat.is24HourFormat(LocalContext.current)) "HH:mm" else "h:mm a"
-  val timeFormatter =
-      remember(timePattern, locale) { DateTimeFormatter.ofPattern(timePattern, locale) }
+  val timeFormatter = displayDateTimeFormats().clockFormatter()
   val isToday = state.selectedDate == state.today
   // One column of times for the whole list, as wide as its widest time, so the cards line up
   val timeColumnWidth =

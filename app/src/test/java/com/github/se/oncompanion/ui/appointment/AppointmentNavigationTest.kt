@@ -27,7 +27,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.PlannedDay
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.navigation.*
-import com.github.se.oncompanion.ui.planning.PlanningDates
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -101,7 +101,7 @@ class AppointmentNavigationTest {
     compose.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.appointment_title).performTextInput("Discarded")
     compose.onNodeWithTag(C.Tag.appointment_back).performClick()
-    compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(PlanningDates.format(day))
+    compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(planningDisplayDate(day))
     assertTrue(repository.appointments("uid-patient").isEmpty())
   }
 
@@ -154,7 +154,7 @@ class AppointmentNavigationTest {
     compose.runOnIdle { NavigationActions(nav).navigateTo(Screen.appointmentAdd(savedDay)) }
     fill("Later visit")
     compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().performClick()
-    compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(PlanningDates.format(savedDay))
+    compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(planningDisplayDate(savedDay))
     compose.onNodeWithText("Later visit").assertIsDisplayed()
     compose.runOnIdle {
       assertNull(
@@ -192,7 +192,7 @@ class AppointmentNavigationTest {
     compose.onNodeWithTag(C.Tag.appointment_detail_screen).assertIsDisplayed()
     compose.onNodeWithText("Future visit").assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.appointment_back).performClick()
-    compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(PlanningDates.format(day))
+    compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(planningDisplayDate(day))
     compose.onNodeWithText("Future visit").assertIsDisplayed()
     compose.runOnIdle { assertEquals(Screen.PLANNING, nav.currentDestination?.route) }
   }
@@ -287,7 +287,7 @@ class AppointmentNavigationTest {
     compose.onNodeWithTag(C.Tag.appointment_detail_screen).assertIsDisplayed()
     compose.onNodeWithText("Updated visit").assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.appointment_back).performClick()
-    compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(PlanningDates.format(day))
+    compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(planningDisplayDate(day))
     compose.onNodeWithText("Updated visit").assertIsDisplayed()
     compose.runOnIdle { NavigationActions(nav).navigateToTab(Route.OVERVIEW) }
     compose.onNodeWithTag(C.Tag.overview_next_up).assertTextContains("Updated visit")
@@ -439,7 +439,7 @@ class AppointmentNavigationTest {
     compose.onNodeWithTag(C.Tag.appointment_back).performClick()
     compose
         .onNodeWithTag(C.Tag.planning_heading)
-        .assertTextContains(PlanningDates.format(originalDay))
+        .assertTextContains(planningDisplayDate(originalDay))
     compose.onNodeWithText("Rescheduled visit").assertDoesNotExist()
     compose.runOnIdle {
       assertSame(origin, nav.currentBackStackEntry)
@@ -449,7 +449,7 @@ class AppointmentNavigationTest {
     }
     val direction = if (movedDay > originalDay) C.Tag.planning_next else C.Tag.planning_previous
     repeat(2) { compose.onNodeWithTag(direction).performClick() }
-    compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(PlanningDates.format(movedDay))
+    compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(planningDisplayDate(movedDay))
     compose.onNodeWithText("Rescheduled visit").assertIsDisplayed()
   }
 
@@ -474,7 +474,7 @@ class AppointmentNavigationTest {
     compose.onNodeWithTag(C.Tag.appointment_detail_delete_button).performClick()
     compose.onNodeWithTag(C.Tag.appointment_delete_confirm).performClick()
     compose.onNodeWithTag(C.Tag.planning_screen).assertIsDisplayed()
-    compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(PlanningDates.format(day))
+    compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(planningDisplayDate(day))
     compose.onNodeWithText(appointment.title).assertDoesNotExist()
     compose.runOnIdle { assertEquals(Screen.PLANNING, nav.currentDestination?.route) }
   }
@@ -507,7 +507,7 @@ class AppointmentNavigationTest {
     compose.onNodeWithTag(C.Tag.appointment_detail_delete_button).performClick()
     compose.onNodeWithTag(C.Tag.appointment_delete_confirm).performClick()
     compose.onNodeWithTag(C.Tag.planning_screen).assertIsDisplayed()
-    compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(PlanningDates.format(day))
+    compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(planningDisplayDate(day))
     compose.onNodeWithText(first.title).assertDoesNotExist()
     compose.onNodeWithText(second.title).assertIsDisplayed()
     compose.runOnIdle {
@@ -587,4 +587,7 @@ class AppointmentNavigationTest {
       assertEquals("uid-patient" to "combined-visit", repository.deleteRequests.single())
     }
   }
+
+  private fun planningDisplayDate(date: LocalDate): String =
+      date.format(DateTimeFormatter.ofPattern("MMM d, y", Locale.US))
 }
