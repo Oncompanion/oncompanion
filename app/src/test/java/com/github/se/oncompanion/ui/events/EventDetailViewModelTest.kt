@@ -482,12 +482,13 @@ class EventDetailViewModelTest {
       now: LocalDateTime = beforeYoga,
       registrationRepository: EventRegistrationRepository = registrations,
       profiles: UserProfileRepository = patient.profiles,
+      auth: AuthRepository = patient.auth,
   ) =
       EventDetailViewModel(
           yoga.id,
           FakeEventRepository(listOf(yoga)),
           registrationRepository,
-          patient.auth,
+          auth,
           clockAt(now),
           patientUid = "patient",
           resolveSection = patient.sectionAccess,
@@ -767,6 +768,40 @@ class EventDetailViewModelTest {
     removal.removeRegistration()
     ShadowLooper.idleMainLooper()
     assertNotNull(registrations.registration("patient", "yoga"))
+  }
+
+  /** A registration update already in flight cannot keep removal available after sign-out. */
+  @Test
+  fun caregiverSignOutBlocksRemovalAfterLateRegistrationUpdate() {
+    val events = CarePermission.EVENTS
+    val patient = FollowedPatient(events, canAdd = setOf(events), canEditAndDelete = setOf(events))
+    val auth =
+        object : AuthRepository by patient.auth {
+          private var signedOut = false
+
+          override val currentUser: AuthUser?
+            get() = patient.auth.currentUser.takeUnless { signedOut }
+
+          override fun signOut() {
+            // The synchronous account read changes before the access observer hears about sign-out.
+            signedOut = true
+          }
+        }
+    registrations.confirm("patient", yoga.id)
+    val vm = caregiverViewModel(patient, auth = auth)
+    vm.requestRemoval()
+    assertTrue(vm.uiState.value.isConfirmingRemoval)
+
+    auth.signOut()
+    val updated = EventRegistration("caregiver", "Sam")
+    registrations.confirm("patient", yoga.id, updated)
+    ShadowLooper.idleMainLooper()
+    assertEquals(updated.addedByName, vm.uiState.value.addedByName)
+
+    vm.removeRegistration()
+
+    assertEquals(updated, registrations.registration("patient", yoga.id))
+    assertFalse(vm.uiState.value.isConfirmingRemoval)
   }
 
   /** Regranting add access does not revive a confirmation still waiting for a name. */
