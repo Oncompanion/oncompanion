@@ -20,4 +20,27 @@ interface EventRepository {
 
   /** Returns the event with [id], or `null` if it doesn't exist. */
   suspend fun getEvent(id: String): Event?
+
+  /**
+   * Emits what the phone knows of the event with [id] now and every time it changes. It is only
+   * [EventLookup.Gone] once the server says so: offline, an event never read on this phone is
+   * [EventLookup.NotOnPhone], since it may well exist.
+   */
+  fun observeEvent(id: String): Flow<EventLookup>
+}
+
+/** What the phone knows of one event of the catalogue. */
+sealed interface EventLookup {
+  /**
+   * The event, as it is now.
+   *
+   * @property event the event read
+   */
+  data class Found(val event: Event) : EventLookup
+
+  /** The server says it doesn't exist (or it can't be read). */
+  data object Gone : EventLookup
+
+  /** Not on this phone, and the server not reached yet: offline, it may well exist. */
+  data object NotOnPhone : EventLookup
 }
