@@ -48,6 +48,7 @@ import com.github.se.oncompanion.ui.carecircle.LakeBoats
 import com.github.se.oncompanion.ui.common.BoatTone
 import com.github.se.oncompanion.ui.common.MemberBoat
 import com.github.se.oncompanion.ui.common.animationsEnabled
+import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.full
 import com.github.se.oncompanion.ui.theme.lakeColors
 
@@ -232,7 +233,7 @@ private fun BoatLabel(boat: Sailing, isFront: Boolean, lake: LakeFrame) {
                   else Modifier.semantics { hideFromAccessibility() }
               )
               .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.full)
-              .padding(horizontal = LABEL_PADDING_X, vertical = LABEL_PADDING_Y),
+              .padding(horizontal = Spacing.md, vertical = Spacing.xs),
   )
 }
 
@@ -322,9 +323,6 @@ internal const val SAIL_MILLIS = 700
 private const val LABEL_FADE_MILLIS = 200
 // The Figma's ripples, faint on the water
 private const val RIPPLE_ALPHA = 0.65f
-// The Figma's white labels: 13 sp text in an 11 × 5 dp padding
-private val LABEL_PADDING_X = 11.dp
-private val LABEL_PADDING_Y = 5.dp
 private val MIN_TARGET = 48.dp
 private const val NOTCH_WIDTH = 36f
 private const val NOTCH_HEIGHT = 14f
