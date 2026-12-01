@@ -44,6 +44,9 @@ import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
@@ -691,6 +694,43 @@ class PrescriptionsScreenTest {
       assertEquals(1, backs)
       assertEquals(listOf("nausea"), opened)
     }
+  }
+
+  @Test
+  fun screen_onScreen_marksThePatientsNotificationsAboutItsPrescriptionsSeen() {
+    val repository = FakeMedicationRepository().apply { seed("alice", chemo) }
+    val clock = Clock.fixed(today.atTime(9, 30).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+    val notifications = FakeNotificationRepository { clock.instant() }
+    notifications.deliver(
+        "alice",
+        CircleNotification(
+            kind = NotificationKind.PRESCRIPTION_ADDED,
+            itemId = "chemo",
+            actorUid = "marc",
+            actorFirstName = "Marc",
+            createdAt = clock.instant().minusSeconds(60),
+        ),
+    )
+    val viewModel =
+        PrescriptionsViewModel(
+            signedIn("alice"),
+            repository,
+            clock,
+            notificationRepository = notifications,
+        )
+
+    composeTestRule.setContent {
+      PrescriptionsScreen(
+          viewModel = viewModel,
+          onBack = null,
+          onAdd = {},
+          onScan = {},
+          onOpen = {},
+      )
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("chemo")).assertIsDisplayed()
+    composeTestRule.waitUntil { notifications.notificationsOf("alice").single().seen }
   }
 
   @Test

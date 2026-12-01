@@ -3,7 +3,6 @@
 package com.github.se.oncompanion.ui.carecircle
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,22 +13,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,10 +33,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.common.ActionSheet
+import com.github.se.oncompanion.ui.common.ActionSheetRow
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
-import kotlinx.coroutines.launch
 
 /**
  * What the caregiver's Overview needs to open "Whose care?" over itself.
@@ -75,7 +67,6 @@ class WhoseCareSwitch(
  * @param onSignedOut called when nobody is signed in anymore: the list can't be read until they
  *   sign in again
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WhoseCareSheet(
     viewModel: WhoseCareViewModel,
@@ -88,29 +79,7 @@ fun WhoseCareSheet(
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   // As on the full screen: Retry can't work, so the caregiver goes to sign in
   LaunchedEffect(uiState.isSignedOut) { if (uiState.isSignedOut) onSignedOut() }
-  // Opens whole: half of a phone held sideways shows only the first person
-  val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-  val scope = rememberCoroutineScope()
-  // What to do once the sheet has slid down: a tap there hides it like a swipe, then acts
-  var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
-  // Once only: the sheet's own dismissal and the end of the slide can both end it
-  val finish = {
-    val action = pending ?: onDismiss
-    pending = null
-    action()
-  }
-  val leaveThen: (() -> Unit) -> Unit = { action ->
-    pending = action
-    // Turned mid-slide, the sheet is open again with nothing done
-    scope
-        .launch { sheetState.hide() }
-        .invokeOnCompletion { if (it == null && pending != null) finish() }
-  }
-  ModalBottomSheet(
-      onDismissRequest = finish,
-      sheetState = sheetState,
-      containerColor = MaterialTheme.lakeColors.stone.page,
-  ) {
+  ActionSheet(onDismiss = onDismiss) { leaveThen ->
     WhoseCareSheetContent(
         uiState = uiState,
         currentUid = currentUid,
@@ -231,41 +200,13 @@ private fun PersonRow(patient: FollowedPatient, isCurrent: Boolean, onClick: () 
 /** "+", "Follow someone new" and "Enter the invite code they shared". */
 @Composable
 private fun FollowSomeoneNew(onClick: () -> Unit) {
-  Row(
-      modifier =
-          Modifier.fillMaxWidth()
-              .heightIn(min = ROW_HEIGHT)
-              .clip(MaterialTheme.shapes.large)
-              .clickable(onClick = onClick)
-              .padding(horizontal = Spacing.sm)
-              .testTag(C.Tag.whose_care_follow_new),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-  ) {
-    Box(
-        Modifier.size(MONOGRAM_SIZE)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-      Icon(
-          painterResource(R.drawable.ic_add),
-          contentDescription = null,
-          tint = MaterialTheme.lakeColors.primaryText,
-      )
-    }
-    Column(Modifier.weight(1f).padding(vertical = Spacing.sm)) {
-      Text(
-          stringResource(R.string.whose_care_follow_new),
-          style = MaterialTheme.typography.titleMedium,
-          color = MaterialTheme.lakeColors.primaryText,
-      )
-      Text(
-          stringResource(R.string.whose_care_follow_new_hint),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
-  }
+  ActionSheetRow(
+      icon = R.drawable.ic_add,
+      title = stringResource(R.string.whose_care_follow_new),
+      hint = stringResource(R.string.whose_care_follow_new_hint),
+      onClick = onClick,
+      modifier = Modifier.testTag(C.Tag.whose_care_follow_new),
+  )
 }
 
 // 64 dp rows (design: M3, "Overview · Caregiver · Whose care? · Whose care? sheet")

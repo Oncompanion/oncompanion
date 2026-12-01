@@ -55,12 +55,16 @@ internal fun CaregiverDay(
       Modifier.padding(horizontal = Spacing.lg).padding(top = Spacing.lg, bottom = Spacing.lg),
       verticalArrangement = Arrangement.spacedBy(Spacing.md),
   ) {
-    Text(
-        stringResource(R.string.caregiver_overview_day, patientName),
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.testTag(C.Tag.caregiver_overview_day_title),
-    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(
+          stringResource(R.string.caregiver_overview_day, patientName),
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.weight(1f).testTag(C.Tag.caregiver_overview_day_title),
+      )
+      // Only with something to do, never a pill that opens an empty sheet
+      if (uiState.showsHelp) HelpPill(patientName, actions.onOpenHelp)
+    }
     when {
       uiState.hasError ->
           LakeMessageState(
