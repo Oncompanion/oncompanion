@@ -56,6 +56,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -437,11 +438,37 @@ class M2EndToEndTest {
     ui.open(C.Tag.prescription_detail_back_button, hasTestTag(C.Tag.prescriptions_list))
     ui.open(C.Tag.prescriptionsItem(prescriptionId), hasTestTag(C.Tag.prescription_confirm_notice))
     ui.waitFor(hasText("Dr Updated")).assertIsDisplayed()
-    ui.open(C.Tag.prescription_form_close_button, hasTestTag(C.Tag.prescriptions_list))
+    // The patient accepts the caregiver's prescription: the server records when
+    ui.open(C.Tag.prescription_form_save_button, hasTestTag(C.Tag.prescriptions_list))
+    runBlocking {
+      withTimeout(10_000) { FirebaseEmulator.firestore.waitForPendingWrites().await() }
+      val stored =
+          FirebaseEmulator.firestore
+              .collection("users")
+              .document(patientUid)
+              .collection("prescriptions")
+              .document(prescriptionId)
+              .get(Source.SERVER)
+              .await()
+      assertEquals("CONFIRMED", stored.getString("confirmation"))
+      assertNotNull(stored.getTimestamp("answeredAt"))
+    }
     ui.open(Tab.OVERVIEW.testTag, patientGreeting())
     signOutThroughProfile()
     credentials.select(caregiver)
     ui.open(C.Tag.google_sign_in_button, caregiverTitle())
+    // The caregiver who added it learns it was accepted, in "Whose care?"
+    ui.open(C.Tag.overview_whose_care, hasTestTag(C.Tag.whose_care_sheet))
+    ui.waitFor(
+            hasTestTag(C.Tag.whoseCareNews(patientUid)) and
+                hasText(
+                    compose.activity.getString(R.string.whose_care_news_accepted),
+                    substring = true,
+                ),
+            unmerged = true,
+        )
+        .assertIsDisplayed()
+    ui.open(C.Tag.whoseCarePatient(patientUid), caregiverTitle())
     // The patient takes the confirmed medication today: its card opens the prescriptions
     ui.open(C.Tag.caregiver_overview_prescriptions_link, hasTestTag(C.Tag.prescriptions_list))
     ui.open(C.Tag.prescriptionsItem(prescriptionId), hasTestTag(C.Tag.prescription_detail_content))
