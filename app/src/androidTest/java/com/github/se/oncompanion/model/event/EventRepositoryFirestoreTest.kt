@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -295,6 +296,118 @@ class EventRepositoryFirestoreTest {
             .filter { it in created },
     )
     assertEquals(id("workshop"), withTimeout(10_000) { repository.getEvent(id("workshop")) }?.id)
+  }
+
+  @Test
+  fun observeEvent_emitsTheEvent_thenFollowsItsDeletion(): Unit = runBlocking {
+    addEvent("yoga")
+    val seen = Channel<EventLookup>(Channel.UNLIMITED)
+    val job =
+        launch(Dispatchers.IO) { repository.observeEvent(id("yoga")).collect { seen.send(it) } }
+    try {
+      withTimeout(10_000) {
+        var answer = seen.receive()
+        // Not read on this phone yet: the server's answer follows
+        while (answer == EventLookup.NotOnPhone) answer = seen.receive()
+        assertEquals(id("yoga"), (answer as EventLookup.Found).event.id)
+        EmulatorTestData.deleteRawDocument("$COLLECTION/${id("yoga")}")
+        assertEquals(EventLookup.Gone, seen.receive())
+      }
+    } finally {
+      job.cancel()
+    }
+  }
+
+  @Test
+  fun observeEvent_anEventTheServerDoesntHave_isGone(): Unit = runBlocking {
+    val answer =
+        withTimeout(10_000) {
+          repository.observeEvent(id("none")).first { it != EventLookup.NotOnPhone }
+        }
+
+    assertEquals(EventLookup.Gone, answer)
+  }
+
+  @Test
+  fun observeEvent_offline_aMissingEvent_isGone_onceTheServerConfirmsIt(): Unit = runBlocking {
+    db.disableNetwork().await()
+    val seen = Channel<EventLookup>(Channel.UNLIMITED)
+    val job =
+        launch(Dispatchers.IO) { repository.observeEvent(id("none")).collect { seen.send(it) } }
+    try {
+      assertEquals(EventLookup.NotOnPhone, withTimeout(10_000) { seen.receive() })
+      // Back online, the server confirms it is missing: no document changes, only the metadata
+      db.enableNetwork().await()
+      assertEquals(EventLookup.Gone, withTimeout(10_000) { seen.receive() })
+    } finally {
+      job.cancel()
+      db.enableNetwork().await()
+    }
+  }
+
+  @Test
+  fun observeEvent_anEventAlreadyOnThePhone_isEmittedOnce(): Unit = runBlocking {
+    addEvent("choir")
+    // Read once, so the phone has a copy and the listener answers first from it
+    assertNotNull(withTimeout(10_000) { repository.getEvent(id("choir")) })
+    val seen = Channel<EventLookup>(Channel.UNLIMITED)
+    val job =
+        launch(Dispatchers.IO) { repository.observeEvent(id("choir")).collect { seen.send(it) } }
+    try {
+      val answer = withTimeout(10_000) { seen.receive() }
+      assertEquals(id("choir"), (answer as EventLookup.Found).event.id)
+      // The server confirming the same event changes nothing to say
+      assertEquals(null, withTimeoutOrNull(2_000) { seen.receive() })
+    } finally {
+      job.cancel()
+    }
+  }
+
+  @Test
+  fun observeEvent_aMalformedEvent_isGone(): Unit = runBlocking {
+    addEvent("no-title", title = null)
+
+    val answer =
+        withTimeout(10_000) {
+          repository.observeEvent(id("no-title")).first { it != EventLookup.NotOnPhone }
+        }
+
+    assertEquals(EventLookup.Gone, answer)
+  }
+
+  @Test
+  fun observeEvent_signedOut_fails(): Unit = runBlocking {
+    EmulatorTestData.signOut()
+
+    val error = runCatching {
+      withTimeout(10_000) { repository.observeEvent(id("yoga")).collect {} }
+    }
+        .exceptionOrNull()
+
+    assertEquals(
+        FirebaseFirestoreException.Code.PERMISSION_DENIED,
+        (error as? FirebaseFirestoreException)?.code,
+    )
+  }
+
+  @Test
+  fun observeEvent_offline_neverRead_isNotOnPhone_untilTheConnectionReturns(): Unit = runBlocking {
+    addEvent("concert")
+    db.disableNetwork().await()
+    val seen = Channel<EventLookup>(Channel.UNLIMITED)
+    val job =
+        launch(Dispatchers.IO) { repository.observeEvent(id("concert")).collect { seen.send(it) } }
+    try {
+      // Not on the phone: neither the event nor "it doesn't exist"
+      assertEquals(EventLookup.NotOnPhone, withTimeout(10_000) { seen.receive() })
+      assertEquals(null, withTimeoutOrNull(2_000) { seen.receive() })
+      db.enableNetwork().await()
+      val answer = withTimeout(10_000) { seen.receive() }
+      assertEquals(id("concert"), (answer as EventLookup.Found).event.id)
+    } finally {
+      job.cancel()
+      db.enableNetwork().await()
+    }
   }
 
   @Test

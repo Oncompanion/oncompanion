@@ -11,6 +11,7 @@ import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.event.Event
+import com.github.se.oncompanion.model.event.EventLookup
 import com.github.se.oncompanion.model.event.EventRegistration
 import com.github.se.oncompanion.model.event.EventRegistrationRepository
 import com.github.se.oncompanion.model.event.EventRepository
@@ -27,6 +28,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -100,6 +102,8 @@ class EventDetailViewModelTest {
       release.await()
       return event.takeIf { it.id == id }
     }
+
+    override fun observeEvent(id: String): Flow<EventLookup> = emptyFlow()
   }
 
   /** Fails the first time getEvent is called, then returns [event]. */
@@ -115,6 +119,8 @@ class EventDetailViewModelTest {
       if (calls++ == 0) throw IllegalStateException("no network")
       return event
     }
+
+    override fun observeEvent(id: String): Flow<EventLookup> = emptyFlow()
   }
 
   @Test

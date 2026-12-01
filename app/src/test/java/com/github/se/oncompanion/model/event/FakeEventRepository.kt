@@ -39,6 +39,9 @@ class FakeEventRepository(
 
   override suspend fun getEvent(id: String): Event? = events.find { it.id == id }
 
+  override fun observeEvent(id: String): Flow<EventLookup> =
+      flowOf(events.find { it.id == id }?.let(EventLookup::Found) ?: EventLookup.Gone)
+
   companion object {
     /** A few sample events, in the days following [today]. */
     fun sampleEvents(today: LocalDate): List<Event> {
