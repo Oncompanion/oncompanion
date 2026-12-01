@@ -18,7 +18,7 @@ import com.github.se.oncompanion.model.notification.NotificationKind
  * tap only opens a screen; confirming or rejecting stays the patient's choice in the form.
  *
  * Any other item opens its page, which shows it as it is now, or a message when it can't be found
- * (deleted, or no longer shared), so [prescription] only matters for a prescription.
+ * (deleted), so [prescription] only matters for a prescription.
  */
 fun CircleNotification.route(prescription: Prescription?): String =
     when (kind) {

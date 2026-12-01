@@ -25,9 +25,9 @@ import org.junit.runner.RunWith
 
 /**
  * Tests that firestore.rules let a caregiver notify the patient of a symptom they logged, an
- * appointment they added or an event registration they confirmed for them (US-82), as for a
- * prescription: about their own item, in the collection of the notification's kind, while they may
- * add to its section, once. alice is the patient, carol her caregiver, dave another member.
+ * appointment they added or an event registration they confirmed for them, as for a prescription:
+ * about their own item, in the collection of the notification's kind, while they may add to its
+ * section, once. alice is the patient, carol her caregiver, dave another member.
  */
 @RunWith(AndroidJUnit4::class)
 class CaregiverNotificationKindsSecurityRulesTest {
