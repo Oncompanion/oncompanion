@@ -60,7 +60,9 @@ import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.carecircle.FakeLastOpened
 import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
+import com.github.se.oncompanion.model.carecircle.LastOpenedProvider
 import com.github.se.oncompanion.model.carecircle.Relationship
 import com.github.se.oncompanion.model.event.Event
 import com.github.se.oncompanion.model.event.EventRegistrationRepositoryProvider
@@ -100,6 +102,7 @@ import com.github.se.oncompanion.ui.auth.FakeGoogleCredentialProvider
 import com.github.se.oncompanion.ui.auth.GoogleCredentialProvider
 import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
 import com.github.se.oncompanion.ui.overview.OverviewShortcut
+import com.github.se.oncompanion.ui.overview.caregiver.HelpAction
 import com.github.se.oncompanion.ui.reminder.ReminderTarget
 import java.time.Clock
 import java.time.Duration
@@ -149,6 +152,7 @@ class AppNavHostTest {
   private val appSymptomRepository = SymptomRepositoryProvider.repository
   private val appUserProfileRepository = UserProfileRepositoryProvider.repository
   private val appNotificationRepository = NotificationRepositoryProvider.repository
+  private val appLastOpened = LastOpenedProvider.store
 
   @After
   fun restoreProviders() {
@@ -162,6 +166,7 @@ class AppNavHostTest {
     SymptomRepositoryProvider.repository = appSymptomRepository
     UserProfileRepositoryProvider.repository = appUserProfileRepository
     NotificationRepositoryProvider.repository = appNotificationRepository
+    LastOpenedProvider.store = appLastOpened
     SpeechRecognizerProvider.reset()
   }
 
@@ -196,6 +201,8 @@ class AppNavHostTest {
     SymptomRepositoryProvider.repository = symptomRepository
     // The patient's Overview reads the care circle's notifications for its sailboat
     NotificationRepositoryProvider.repository = notificationRepository
+    // "Whose care?" remembers which days the caregiver opened: each test starts with none
+    LastOpenedProvider.store = FakeLastOpened()
     // MainActivity installs the phone's recognizer, which this test doesn't start
     SpeechRecognizerProvider.recognizer = FakeSpeechRecognizer()
     // Restoring the state needs the app's own NavController, which saves where the user was
@@ -785,6 +792,80 @@ class AppNavHostTest {
     composeTestRule
         .onNodeWithTag(C.Tag.caregiver_overview_day_title)
         .assertTextContains(context.getString(R.string.caregiver_overview_day, "Anne"))
+  }
+
+  /** Anne's Overview, for a caregiver she lets add to every section of her day. */
+  private fun showAnneWhoLetsTheCaregiverHelp() {
+    val all = setOf(CarePermission.PLANNING, CarePermission.PRESCRIPTIONS, CarePermission.SYMPTOMS)
+    val (auth, invites, circles) =
+        followingCaregiver("p-anne" to "Anne", shared = all, canAdd = all)
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+    )
+  }
+
+  /** Taps "Help Anne", then its [action]. */
+  private fun helpAnne(action: HelpAction) {
+    waitForTag(C.Tag.caregiver_overview_help)
+    composeTestRule.onNodeWithTag(C.Tag.caregiver_overview_help).performClick()
+    waitForTag(C.Tag.caregiverHelpAction(action.name))
+    composeTestRule.onNodeWithTag(C.Tag.caregiverHelpAction(action.name)).performClick()
+  }
+
+  @Test
+  fun caregiverMode_eachHelpAction_opensItsForm_andBackReturnsToTheOverviewWithoutTheSheet() {
+    showAnneWhoLetsTheCaregiverHelp()
+    val forms =
+        mapOf(
+            HelpAction.LOG_SYMPTOM to C.Tag.symptom_add_screen,
+            HelpAction.ADD_PRESCRIPTION to C.Tag.prescription_scan_screen,
+            HelpAction.ADD_APPOINTMENT to C.Tag.appointment_screen,
+        )
+    for ((action, form) in forms) {
+      helpAnne(action)
+      waitForTag(form)
+
+      // Back on the scan screen first closes its tip: it is left by its close button
+      if (form == C.Tag.prescription_scan_screen) {
+        composeTestRule.onNodeWithTag(C.Tag.prescription_scan_close_button).performClick()
+      } else {
+        Espresso.pressBack()
+      }
+
+      waitForTag(C.Tag.caregiver_overview_help)
+      composeTestRule.onNodeWithTag(C.Tag.caregiver_help_sheet).assertDoesNotExist()
+      composeTestRule
+          .onNodeWithTag(C.Tag.caregiver_overview_day_title)
+          .assertTextContains(context.getString(R.string.caregiver_overview_day, "Anne"))
+    }
+  }
+
+  @Test
+  fun caregiverMode_helpAddsAPrescription_typedIn_andClosingTheFormReturnsToTheOverview() {
+    showAnneWhoLetsTheCaregiverHelp()
+    helpAnne(HelpAction.ADD_PRESCRIPTION)
+    waitForTag(C.Tag.prescription_scan_screen)
+    refuseCamera()
+
+    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_enter_manually_button).performClick()
+
+    // The form for Anne, in place of the scan screen
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_screen).assertIsDisplayed()
+    assertTrue(
+        composeTestRule
+            .onAllNodesWithText("Anne", substring = true)
+            .fetchSemanticsNodes()
+            .isNotEmpty()
+    )
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.PRESCRIPTION_ADD, NavigationActions(navController).currentRoute())
+    }
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_close_button).performClick()
+    waitForTag(C.Tag.caregiver_overview_screen)
+    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
   }
 
   @Test

@@ -530,6 +530,71 @@ class CaregiverOverviewViewModelTest {
     assertEquals("chemo", vm.uiState.value.nextUp?.id)
   }
 
+  // ----- Help Alex -----
+
+  @Test
+  fun helpActions_areWhatThePatientLetsTheCaregiverAdd_inTheSheetsOrder() {
+    val all = setOf(PLANNING, PRESCRIPTIONS, SYMPTOMS)
+    val cases =
+        listOf(
+            // Shared and addable, given in another order than the sheet's
+            Triple(all, setOf(PLANNING, SYMPTOMS, PRESCRIPTIONS), HelpAction.entries.toList()),
+            Triple(all, setOf(PLANNING), listOf(HelpAction.ADD_APPOINTMENT)),
+            // Shared but not addable: nothing to do
+            Triple(all, emptySet(), emptyList()),
+            // Addable but no longer shared: the rules refuse it too
+            Triple(setOf(SYMPTOMS), setOf(SYMPTOMS, PLANNING), listOf(HelpAction.LOG_SYMPTOM)),
+            // Events have no action of their own
+            Triple(all + CarePermission.EVENTS, setOf(CarePermission.EVENTS), emptyList()),
+        )
+    for ((shared, canAdd, expected) in cases) {
+      val state = viewModel(FollowedPatient(*shared.toTypedArray(), canAdd = canAdd)).uiState.value
+      assertEquals("$shared $canAdd", expected, state.helpActions)
+      assertEquals("$shared $canAdd", expected.isNotEmpty(), state.showsHelp)
+    }
+  }
+
+  @Test
+  fun helpActions_followThePatientsChangesWhileOpen() {
+    val patient = FollowedPatient(PLANNING, SYMPTOMS, canAdd = setOf(PLANNING, SYMPTOMS))
+    val vm = viewModel(patient)
+    assertEquals(
+        listOf(HelpAction.LOG_SYMPTOM, HelpAction.ADD_APPOINTMENT),
+        vm.uiState.value.helpActions,
+    )
+
+    patient.shares(PLANNING, SYMPTOMS, canAdd = setOf(PLANNING))
+    ShadowLooper.idleMainLooper()
+    assertEquals(listOf(HelpAction.ADD_APPOINTMENT), vm.uiState.value.helpActions)
+
+    patient.removesTheCaregiver()
+    ShadowLooper.idleMainLooper()
+    assertTrue(vm.uiState.value.helpActions.isEmpty())
+    assertFalse(vm.uiState.value.showsHelp)
+  }
+
+  @Test
+  fun help_isHidden_whileLoadingOrOnAnError() {
+    // The access already lets the caregiver add, but the planning isn't read yet
+    val loading =
+        viewModel(
+                FollowedPatient(PLANNING, canAdd = setOf(PLANNING)),
+                planningOf = FollowedPatient(PLANNING).apply { isUnconfirmed() },
+            )
+            .uiState
+            .value
+    assertTrue(loading.isLoading)
+    assertEquals(listOf(HelpAction.ADD_APPOINTMENT), loading.helpActions)
+    assertFalse(loading.showsHelp)
+
+    val failing = planning().apply { fail = true }
+    val error =
+        viewModel(FollowedPatient(PLANNING, canAdd = setOf(PLANNING)), failing).uiState.value
+    assertTrue(error.hasError)
+    assertEquals(listOf(HelpAction.ADD_APPOINTMENT), error.helpActions)
+    assertFalse(error.showsHelp)
+  }
+
   // ----- Switching patient -----
 
   @Test
