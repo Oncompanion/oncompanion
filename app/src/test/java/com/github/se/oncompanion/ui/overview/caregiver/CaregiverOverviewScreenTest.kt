@@ -39,6 +39,7 @@ import com.github.se.oncompanion.model.carecircle.CarePermission.SYMPTOMS
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.FakeLastOpened
 import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
+import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.FakeTakenDosesRepository
 import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
@@ -744,6 +745,7 @@ class CaregiverOverviewScreenTest {
         invites,
         patient.circle,
         journals,
+        FakeMedicationRepository(),
         lastOpened,
         Clock.fixed(morningInstant, ZoneOffset.UTC),
         ZoneOffset.UTC,

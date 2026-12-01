@@ -16,6 +16,9 @@ import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
 import com.github.se.oncompanion.model.carecircle.LastOpened
 import com.github.se.oncompanion.model.carecircle.LastOpenedProvider
+import com.github.se.oncompanion.model.medication.MedicationRepository
+import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
+import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomRepositoryProvider
@@ -58,15 +61,42 @@ data class FollowedPatient(
     val joinedAt: Instant? = null,
 )
 
+/** What a followed person did last, as "Whose care?" says it under their name. */
+sealed interface LatestNews {
+  /** Tells it apart from the person's other news, for [WhoseCareUiState.newsKey]. */
+  val id: String
+  /** When it was done, by the server's clock, in the caregiver's time zone. */
+  val at: LocalDateTime
+
+  /** A journal entry they logged that the caregiver didn't write, [LatestEntry.at] when logged. */
+  data class Logged(val entry: LatestEntry) : LatestNews {
+    override val id: String
+      get() = "entry/${entry.entry.id}"
+
+    override val at: LocalDateTime
+      get() = entry.at
+  }
+
+  /** Their answer to a prescription the caregiver added: [accepted] it, or rejected it. */
+  data class Answered(
+      val prescriptionId: String,
+      val accepted: Boolean,
+      override val at: LocalDateTime,
+  ) : LatestNews {
+    override val id: String
+      get() = "answer/$prescriptionId"
+  }
+}
+
 /**
- * What a followed person logged last, as "Whose care?" says it under their name.
+ * What a followed person did last, as "Whose care?" says it under their name.
  *
- * @property latest their newest journal entry that the caregiver didn't write, at the time it was
- *   logged, which is what decides whether it is new
- * @property isNew whether they logged it after the caregiver last had their day open, or, before
- *   they ever had it open, after the caregiver joined their circle
+ * @property latest the newer of their latest journal entry that the caregiver didn't write and
+ *   their latest answer to a prescription the caregiver added
+ * @property isNew whether they did it after the caregiver last had their day open, or, before they
+ *   ever had it open, after the caregiver joined their circle
  */
-data class PatientNews(val latest: LatestEntry, val isNew: Boolean)
+data class PatientNews(val latest: LatestNews, val isNew: Boolean)
 
 /**
  * What "Whose care?" shows.
@@ -80,7 +110,8 @@ data class PatientNews(val latest: LatestEntry, val isNew: Boolean)
  *   empty list only means they follow nobody once it is confirmed: right after joining again, the
  *   device can still remember the removal, a patient who can't be read isn't known either, and an
  *   empty list of circles from the cache may miss one joined on another phone
- * @property news what each person who shares their journal logged last, by uid; nobody else has one
+ * @property news what each person who shares their journal or prescriptions did last, by uid;
+ *   nobody else has one
  * @property today the caregiver's day, for "Yesterday" in the news
  */
 data class WhoseCareUiState(
@@ -100,7 +131,7 @@ data class WhoseCareUiState(
     get() =
         news
             .filterValues { it.isNew }
-            .map { (uid, news) -> "$uid/${news.latest.entry.id}" }
+            .map { (uid, news) -> "$uid/${news.latest.id}" }
             .sorted()
             .joinToString(" ")
             .ifEmpty { null }
@@ -115,10 +146,12 @@ data class WhoseCareUiState(
  * whose care to look at. The sections come from the caregiver's own member document in each
  * patient's circle, which a caregiver can read; a patient who removed them is left out.
  *
- * For each person who shares their journal, it also follows what they logged last, and whether that
- * is new: logged after the caregiver last had their day open ([show]), as [lastOpened] remembers on
- * every phone of theirs, or after they joined the person's circle when they never had it open. Only
- * the server's times are compared, never the phone's clock, which can be behind or ahead.
+ * For each person who shares their journal, it also follows what they logged last, and for each who
+ * shares their prescriptions, when they last accepted or rejected one this caregiver added. The
+ * newer of the two is their news, new when done after the caregiver last had their day open
+ * ([show]), as [lastOpened] remembers on every phone of theirs, or after they joined the person's
+ * circle when they never had it open. Only the server's times are compared, never the phone's
+ * clock, which can be behind or ahead.
  */
 class WhoseCareViewModel(
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
@@ -126,6 +159,8 @@ class WhoseCareViewModel(
         CareCircleInviteRepositoryProvider.repository,
     private val circleRepository: CareCircleRepository = CareCircleRepositoryProvider.repository,
     private val symptomRepository: SymptomRepository = SymptomRepositoryProvider.repository,
+    private val medicationRepository: MedicationRepository =
+        MedicationRepositoryProvider.repository,
     private val lastOpened: LastOpened = LastOpenedProvider.store,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val zoneId: ZoneId = ZoneId.systemDefault(),
@@ -140,7 +175,7 @@ class WhoseCareViewModel(
   /** The person whose day the caregiver has open, if any: what they log is seen at once. */
   private val shown = MutableStateFlow<String?>(null)
 
-  /** When each person's newest entry was logged, by the server's clock. */
+  /** When each person's news was done, by the server's clock. */
   @Volatile private var latestLogged: Map<String, Instant> = emptyMap()
 
   init {
@@ -193,8 +228,8 @@ class WhoseCareViewModel(
   }
 
   /**
-   * The caregiver now has [patientUid]'s day open, or none with `null`: what that person logged
-   * until now is seen. What they log while it stays open is seen as it arrives.
+   * The caregiver now has [patientUid]'s day open, or none with `null`: what that person did until
+   * now is seen. What they do while it stays open is seen as it arrives.
    */
   fun show(patientUid: String?) {
     shown.value = patientUid
@@ -203,19 +238,23 @@ class WhoseCareViewModel(
     lastOpened.markOpened(caregiverUid, patientUid, loggedAt)
   }
 
-  /** Follows what each person who shares their journal logged last, and whether it is new. */
+  /** Follows what each person did last that the caregiver may not have seen, and if it is new. */
   @OptIn(ExperimentalCoroutinesApi::class)
   private suspend fun observeNews(caregiverUid: String) {
     val latest =
         _uiState
-            .map { state -> state.patients.filter { CarePermission.SYMPTOMS in it.sharedSections } }
+            .map { state ->
+              state.patients.filter { it.sharedSections.any(NEWS_SECTIONS::contains) }
+            }
             .distinctUntilChanged()
             .flatMapLatest { sharing ->
               if (sharing.isEmpty()) flowOf(emptyMap())
               else
                   combine(
                       sharing.map { p ->
-                        latestOf(p.uid, caregiverUid).map { p.uid to it?.let { e -> Latest(e, p) } }
+                        latestOf(p, caregiverUid).map {
+                          p.uid to it?.let { item -> Latest(item, p) }
+                        }
                       }
                   ) {
                     it.mapNotNull { (uid, latest) -> latest?.let { uid to latest } }.toMap()
@@ -232,17 +271,14 @@ class WhoseCareViewModel(
               emit(null)
             }
     combine(latest, opened, shown) { news, openedAt, shownUid ->
-          latestLogged = news.mapValues { (_, latest) -> latest.entry.loggedAt }
+          latestLogged = news.mapValues { (_, latest) -> latest.item.at }
           seeNews(caregiverUid, news, openedAt, shownUid)
           news.mapValues { (uid, latest) ->
-            val entry = latest.entry
-            // Before their day was ever open: what they logged since the caregiver joined
+            // Before their day was ever open: what they did since the caregiver joined
             val since = openedAt?.let { it[uid] ?: latest.patient.joinedAt }
             PatientNews(
-                entry
-                    .toLatestEntry(zoneId)
-                    .copy(at = LocalDateTime.ofInstant(entry.loggedAt, zoneId)),
-                isNew = uid != shownUid && since != null && entry.loggedAt.isAfter(since),
+                latest.item.toNews(zoneId),
+                isNew = uid != shownUid && since != null && latest.item.at.isAfter(since),
             )
           }
         }
@@ -265,7 +301,7 @@ class WhoseCareViewModel(
     if (openedAt == null) return
     news.forEach { (uid, latest) ->
       val since = openedAt[uid]
-      val loggedAt = latest.entry.loggedAt
+      val loggedAt = latest.item.at
       val firstHeardOf = since == null && latest.patient.joinedAt == null
       if (firstHeardOf || (uid == shownUid && (since == null || loggedAt.isAfter(since)))) {
         lastOpened.markOpened(caregiverUid, uid, loggedAt)
@@ -273,20 +309,56 @@ class WhoseCareViewModel(
     }
   }
 
-  /** A person's newest entry that the caregiver didn't write, with who they are. */
-  private data class Latest(val entry: SymptomEntry, val patient: FollowedPatient)
+  /** A person's news, with who they are. */
+  private data class Latest(val item: NewsItem, val patient: FollowedPatient)
+
+  /**
+   * The newer of what [patient] logged and answered that [caregiverUid] may not have seen, from the
+   * sections they share, live.
+   */
+  private fun latestOf(patient: FollowedPatient, caregiverUid: String): Flow<NewsItem?> {
+    val shares = patient.sharedSections
+    val logged =
+        if (CarePermission.SYMPTOMS in shares) loggedBy(patient.uid, caregiverUid) else flowOf(null)
+    val answered =
+        if (CarePermission.PRESCRIPTIONS in shares) answeredBy(patient.uid, caregiverUid)
+        else flowOf(null)
+    return combine(logged, answered, ::newer).distinctUntilChanged()
+  }
 
   /** [patientUid]'s newest entry that [caregiverUid] didn't write, live; none if unreadable. */
-  private fun latestOf(patientUid: String, caregiverUid: String): Flow<SymptomEntry?> =
+  private fun loggedBy(patientUid: String, caregiverUid: String): Flow<NewsItem?> =
       symptomRepository
           .observeSymptoms(patientUid)
           .map { entries ->
-            entries.filter { it.addedBy != caregiverUid }.maxByOrNull { it.loggedAt }
+            entries
+                .filter { it.addedBy != caregiverUid }
+                .maxByOrNull { it.loggedAt }
+                ?.let(NewsItem::Entry)
           }
-          .distinctUntilChanged()
           .catch { e ->
             if (e is CancellationException) throw e
             Log.w(TAG, "Couldn't read what $patientUid logged; no news", e)
+            emit(null)
+          }
+
+  /**
+   * [patientUid]'s newest answer to a prescription [caregiverUid] added, accepted or rejected,
+   * live; none if unreadable, or answered before answers were timed.
+   */
+  private fun answeredBy(patientUid: String, caregiverUid: String): Flow<NewsItem?> =
+      combine(
+              medicationRepository.observePrescriptions(patientUid),
+              medicationRepository.observeRejectedPrescriptions(patientUid, caregiverUid),
+          ) { kept, rejected ->
+            (kept + rejected)
+                .filter { it.addedBy == caregiverUid }
+                .mapNotNull(::answerTo)
+                .maxByOrNull { it.at }
+          }
+          .catch { e ->
+            if (e is CancellationException) throw e
+            Log.w(TAG, "Couldn't read the prescriptions of $patientUid; no answer", e)
             emit(null)
           }
 
@@ -335,8 +407,42 @@ class WhoseCareViewModel(
 
   private companion object {
     const val TAG = "WhoseCareViewModel"
+    /** The sections whose news "Whose care?" says. */
+    val NEWS_SECTIONS = setOf(CarePermission.SYMPTOMS, CarePermission.PRESCRIPTIONS)
   }
 }
+
+/** Something a followed person did, at the server's time. */
+private sealed interface NewsItem {
+  val at: Instant
+
+  data class Entry(val entry: SymptomEntry) : NewsItem {
+    override val at: Instant
+      get() = entry.loggedAt
+  }
+
+  data class Answer(val prescriptionId: String, val accepted: Boolean, override val at: Instant) :
+      NewsItem
+}
+
+/** The newer of [logged] and [answered]. */
+private fun newer(logged: NewsItem?, answered: NewsItem?): NewsItem? =
+    listOfNotNull(logged, answered).maxByOrNull { it.at }
+
+/** The patient's answer to [prescription], once the server timed it. */
+private fun answerTo(prescription: Prescription): NewsItem.Answer? =
+    prescription.answeredAt?.let { NewsItem.Answer(prescription.id, !prescription.isRejected, it) }
+
+/** This news as "Whose care?" says it, in [zoneId]. */
+private fun NewsItem.toNews(zoneId: ZoneId): LatestNews =
+    when (this) {
+      is NewsItem.Entry ->
+          LatestNews.Logged(
+              entry.toLatestEntry(zoneId).copy(at = LocalDateTime.ofInstant(entry.loggedAt, zoneId))
+          )
+      is NewsItem.Answer ->
+          LatestNews.Answered(prescriptionId, accepted, LocalDateTime.ofInstant(at, zoneId))
+    }
 
 /** When it was logged: the server's time once it has it, when it was felt until then. */
 private val SymptomEntry.loggedAt: Instant
