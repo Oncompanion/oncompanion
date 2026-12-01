@@ -414,6 +414,45 @@ class ScanViewModelTest {
       }
 
   @Test
+  fun anUnexpectedFailure_stopsReading_andOffersRetakeOrManualEntry() =
+      runTest(dispatcher) {
+        // Not an IOException: nothing between ML Kit and the screen expects it
+        recognizer.error = IllegalStateException("ML Kit stopped")
+        val photo = photoTaken()
+
+        viewModel.usePhoto()
+        advanceUntilIdle()
+
+        assertFalse(state.isReading)
+        assertEquals(NothingRead.NO_TEXT, state.nothingRead)
+        assertNull(state.read)
+        assertEquals(photo.absoluteFile, state.photo?.absoluteFile)
+        viewModel.retake()
+        assertNull(state.nothingRead)
+        assertFalse(photo.exists())
+      }
+
+  @Test
+  fun closedWhileReading_thenAnUnexpectedFailure_leavesNoPhotoAndNoSpinner() =
+      runTest(dispatcher) {
+        val photo = photoTaken()
+        val reading = CompletableDeferred<Unit>()
+        recognizer.reading = reading
+        recognizer.error = IllegalStateException("ML Kit stopped")
+        viewModel.usePhoto()
+        advanceUntilIdle()
+
+        viewModel.onClose()
+        reading.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(state.isReading)
+        assertNull(state.photo)
+        assertNull(state.nothingRead)
+        assertFalse(photo.exists())
+      }
+
+  @Test
   fun retake_afterNothingRead_deletesThePhoto_andShowsTheCameraAgain() =
       runTest(dispatcher) {
         recognizer.result = FakeTextRecognizer.NO_TEXT
