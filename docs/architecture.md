@@ -292,9 +292,13 @@ malformed field stays on). Each change writes only its own category, merged, so 
 two phones for different categories both survive. `ReconcileAppointmentReminders` and
 `ReconcileMedicationReminders` follow it: while a category is off, its scheduled reminders are
 cancelled and none is scheduled, and turning it on again schedules only the times still to come.
-An appointment reminder keeps a paused plan while off, so one whose time passed meanwhile is marked
-done instead of ringing late, also after the app restarts. A failed read of the preferences cancels
-nothing. The Events switch has no reminders to stop yet. A caregiver has their own choices for each patient they follow, saved in the
+Turning a category off cancels the reminders saved on the phone without waiting for the
+appointments or medications, which may load late or fail to load, and also cancels one whose time
+passed that Android hasn't rung yet (it can ring late); one that rang keeps its notification.
+An appointment reminder keeps a paused plan while off, and still after it is on again while its time
+has passed, so it never rings late, also after the app restarts and checks the undelivered
+reminders. A failed read of the preferences cancels
+nothing. The Events switch has no reminders to stop. A caregiver has their own choices for each patient they follow, saved in the
 document of that joined circle (`observeFollowed`, `setFollowed`): the patient's choices never
 change them, and the patient removing the caregiver deletes them with the document. An update, not
 a set, so a choice made offline after that removal is rejected instead of bringing it back. A patient changes them in Settings →

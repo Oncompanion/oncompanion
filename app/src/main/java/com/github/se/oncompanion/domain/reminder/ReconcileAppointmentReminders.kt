@@ -77,12 +77,19 @@ class ReconcileAppointmentReminders(
             if (profile?.role != Role.PATIENT) flowOf(AppointmentReminderSync.IDLE)
             else {
               var first = repairUndelivered
-              combine(
-                  appointments.observeAppointments(owner),
-                  preferences.observe(owner).map { it.appointments }.distinctUntilChanged(),
-              ) { entries, enabled ->
-                reconcile(owner, entries, enabled, first).also { first = false }
-              }
+              preferences
+                  .observe(owner)
+                  .map { it.appointments }
+                  .distinctUntilChanged()
+                  .flatMapLatest { enabled ->
+                    val updates =
+                        appointments.observeAppointments(owner).map { entries ->
+                          reconcile(owner, entries, enabled, first).also { first = false }
+                        }
+                    // Off doesn't wait for the appointments: one that loads late or fails to load
+                    // must not leave an alarm
+                    if (enabled) updates else updates.onStart { emit(pauseSaved(owner)) }
+                  }
             }
           }
           .failuresAsState()
@@ -102,5 +109,11 @@ class ReconcileAppointmentReminders(
   ): AppointmentReminderSync = SessionAccess.immediate {
     if (auth.currentUser?.uid != owner) AppointmentReminderSync.IDLE
     else reconciliation.reconcile(owner, entries, enabled, repairUndelivered, text)
+  }
+
+  // Turning a category off must cancel saved alarms even when appointment data cannot load.
+  private fun pauseSaved(owner: String): AppointmentReminderSync = SessionAccess.immediate {
+    if (auth.currentUser?.uid != owner) AppointmentReminderSync.IDLE
+    else reconciliation.pauseSaved(owner)
   }
 }

@@ -425,4 +425,27 @@ class ReconcileCaregiverAppointmentRemindersTest {
     assertEquals(1, scheduler.reminders.size)
     assertTrue(scheduler.reminders.keys.single().itemId.endsWith("valid"))
   }
+
+  @Test
+  fun turningOffCancelsLateUndeliveredAlarms_butKeepsDeliveredNotifications() = runTest {
+    signIn()
+    follow()
+    appointments.seed(
+        "patient",
+        appointment("delivered", at = now.plusSeconds(60)),
+        appointment("waiting", at = now.plusSeconds(60)),
+    )
+    watch()
+    val delivered = scheduler.reminders.keys.single { it.itemId.endsWith("delivered") }
+    val waiting = scheduler.reminders.keys.single { it.itemId.endsWith("waiting") }
+    scheduler.delivered += delivered
+    preferences.setFollowed("caregiver", "patient", NotificationCategory.APPOINTMENTS, false)
+    runCurrent()
+    assertEquals(listOf(waiting), scheduler.cancelled)
+    assertTrue(delivered in scheduler.delivered)
+    val before = scheduler.scheduled.size
+    preferences.setFollowed("caregiver", "patient", NotificationCategory.APPOINTMENTS, true)
+    runCurrent()
+    assertEquals(before, scheduler.scheduled.size)
+  }
 }

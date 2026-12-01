@@ -33,6 +33,19 @@ internal class AppointmentReminderReconciliation(
     }
   }
 
+  /** Pauses [owner]'s saved alarms without waiting for a fresh appointment snapshot. */
+  fun pauseSaved(owner: String): AppointmentReminderSync = SessionAccess.immediate {
+    val saved = plans.read(owner).toMutableMap()
+    for ((id, plan) in saved.toMap()) {
+      if (plan.timing == PAUSED) continue
+      // Android may ring late; only a consumed delivery is safe to leave displayed.
+      if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
+      saved[id] = plan.copy(timing = PAUSED, content = "")
+    }
+    plans.write(owner, saved)
+    AppointmentReminderSync.SYNCHRONIZED
+  }
+
   /** Replaces only this feature's plans; disabled entries retain missed-reminder suppression. */
   fun reconcile(
       owner: String,
@@ -54,7 +67,7 @@ internal class AppointmentReminderReconciliation(
       plans.write(owner, saved)
     }
     if (!enabled) {
-      pause(owner, eligible, saved, now)
+      pause(owner, eligible, saved)
       return@immediate AppointmentReminderSync.SYNCHRONIZED
     }
     val blocked = scheduleEligible(owner, eligible, saved, now, repairUndelivered, text, disabled)
@@ -78,17 +91,13 @@ internal class AppointmentReminderReconciliation(
     var blocked = false
     for ((id, candidate) in eligible) {
       if (id in disabled) {
-        pause(owner, mapOf(id to candidate), saved, now)
+        pause(owner, mapOf(id to candidate), saved)
         continue
       }
       val content = text.format(candidate.appointment, zoneId ?: ZoneId.systemDefault())
       val next = planOf(candidate, content)
-      // Its time passed while the reminders were off: marked done without ringing late
-      if (saved[id]?.timing == PAUSED && candidate.due <= now) {
-        saved[id] = next
-        plans.write(owner, saved)
-        continue
-      }
+      // Keep the pause marker so a later repair cannot replay a time missed while disabled.
+      if (saved[id]?.timing == PAUSED && candidate.due <= now) continue
       if (!needsUpdate(saved[id], next, now, repair, key(owner, id))) continue
       val reminder =
           Reminder(key(owner, id), maxOf(candidate.due, now), content.title, content.text)
@@ -118,11 +127,12 @@ internal class AppointmentReminderReconciliation(
       owner: String,
       eligible: Map<String, Candidate>,
       saved: MutableMap<String, AppointmentReminderPlan>,
-      now: Instant,
   ) {
     for ((id, candidate) in eligible) {
       val previous = saved[id]
-      if (previous != null && previous.timing != PAUSED && previous.due > now) {
+      if (
+          previous != null && previous.timing != PAUSED && !scheduler.wasDelivered(key(owner, id))
+      ) {
         scheduler.cancel(key(owner, id))
       }
       saved[id] = AppointmentReminderPlan(candidate.due, PAUSED, "")

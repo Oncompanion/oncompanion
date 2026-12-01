@@ -792,7 +792,7 @@ private fun SessionNavHost(
             onAppearance = { navigationActions.navigateTo(Screen.APPEARANCE) },
             onLanguage = { navigationActions.navigateTo(Screen.LANGUAGE) },
             onDateTime = { navigationActions.navigateTo(Screen.DATE_TIME_SETTINGS) },
-            // A caregiver's reminders for the patients they follow are not built yet
+            // Only a patient has reminders of their own to choose
             onNotifications =
                 if (chosenPatient == null) {
                   { navigationActions.navigateTo(Screen.NOTIFICATION_SETTINGS) }
