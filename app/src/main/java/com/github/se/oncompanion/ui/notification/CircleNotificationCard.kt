@@ -204,7 +204,6 @@ private fun StatusChip(text: String, container: Color, content: Color) {
   )
 }
 
-// The time as the Overview writes it, HH:mm whatever the chosen format
 // The sizes of the card's parts
 private val BADGE = 40.dp
 private val INITIAL = 20.sp
