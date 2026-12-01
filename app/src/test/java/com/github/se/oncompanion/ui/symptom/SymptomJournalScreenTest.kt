@@ -761,7 +761,7 @@ class SymptomJournalScreenTest {
   }
 
   @Test
-  fun weekCard_nothingLoggedThisWeek_summarisesLastWeek() {
+  fun weekCard_nothingLoggedThisWeek_summarizesLastWeek() {
     // Monday 5 October, nothing yet: last week ran from Monday 28 September to Sunday 4 October
     setContent(
         filled.copy(

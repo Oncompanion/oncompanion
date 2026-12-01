@@ -21,14 +21,14 @@ data class WeekDay(val date: LocalDate, val intensity: Int?, val hasEntries: Boo
  * A symptom the "This week" card can name: [type], or for "Other" the name the user gave it, so
  * each named "Other" counts as its own symptom.
  *
- * @property otherName the name of an "Other" symptom, as first written this week; `null` otherwise
+ * @property otherName the name of an "Other" symptom, as first written that week; `null` otherwise
  */
 data class WeekSymptom(val type: SymptomType, val otherName: String? = null)
 
 /**
  * The calendar week of the journal's week card (design: M3, "This week" and "Journal · Last week").
  *
- * @property days Monday to Sunday; the days after today are empty
+ * @property days Monday to Sunday; for this week, the days after today are empty
  * @property entryCount how many symptoms were logged that week
  * @property mostOften the symptom logged more often than every other one that week, `null` on a
  *   tie: the card then only gives the count, so it never names a symptom the entries don't single
