@@ -650,7 +650,7 @@ class WhoseCareViewModelTest {
     for ((state, expected) in cases) assertEquals(
         state.toString(),
         expected,
-        state.lakeBoats(anne.uid),
+        state.lakeBoats(anne.uid).withoutLetters(),
     )
 
     // Léa logged something new: she sails behind first
@@ -658,13 +658,38 @@ class WhoseCareViewModelTest {
     val news = mapOf(lea.uid to PatientNews(entry.toLatestEntry(ZoneOffset.UTC), isNew = true))
     assertEquals(
         LakeBoats(back = lea, far = alex, more = 3),
-        with(alex, anne, jean, lea, marc).copy(news = news).lakeBoats(anne.uid),
+        with(alex, anne, jean, lea, marc).copy(news = news).lakeBoats(anne.uid).withoutLetters(),
     )
     // Seen, she's back in her place
     val seen = news.mapValues { it.value.copy(isNew = false) }
     assertEquals(
         LakeBoats(back = alex, far = jean, more = 3),
-        with(alex, anne, jean, lea, marc).copy(news = seen).lakeBoats(anne.uid),
+        with(alex, anne, jean, lea, marc).copy(news = seen).lakeBoats(anne.uid).withoutLetters(),
     )
+  }
+
+  /** Who sails where, leaving out what their sails say. */
+  private fun LakeBoats.withoutLetters() = copy(letters = emptyMap())
+
+  @Test
+  fun lakeSails_sayTwoLettersOnlyWhenInitialsClash() {
+    fun person(name: String) = FollowedPatient("p-$name", name, setOf(CarePermission.PLANNING))
+    // The people followed, and what each sail says (design: M3, "… · Three people")
+    val cases =
+        listOf(
+            listOf("Anne", "Alex", "Paul") to listOf("AN", "AL", "P"),
+            listOf("Anne", "Paul") to listOf("A", "P"),
+            // Only the clashing initials get a second letter, whatever the case or spaces
+            listOf(" anne", "Alex", "Léa", "luc") to listOf("AN", "AL", "LÉ", "LU"),
+        )
+    for ((names, letters) in cases) {
+      val people = names.map(::person)
+      val boats =
+          WhoseCareUiState(patients = people, isLoading = false, isConfirmed = true)
+              .lakeBoats(people.first().uid)
+      assertEquals("$names", letters, people.map { boats.lettersOf(it.uid, it.firstName) })
+    }
+    // Before the list arrives, the person shown has their initial
+    assertEquals("A", LakeBoats().lettersOf("p-anne", "Anne"))
   }
 }

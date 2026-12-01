@@ -19,6 +19,7 @@ import com.github.se.oncompanion.model.carecircle.LastOpenedProvider
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomRepositoryProvider
+import com.github.se.oncompanion.ui.common.boatInitial
 import com.github.se.oncompanion.ui.overview.LatestEntry
 import com.github.se.oncompanion.ui.overview.toLatestEntry
 import java.time.Clock
@@ -124,7 +125,23 @@ data class WhoseCareUiState(
         back = others.getOrNull(0),
         far = others.getOrNull(1),
         more = (others.size - 1).coerceAtLeast(0),
+        letters = sailLetters(),
     )
+  }
+
+  /**
+   * What each person's sail says, by uid: their initial, or the first two letters of their first
+   * name when someone else followed has the same initial (Anne and Alex sail as "AN" and "AL"), so
+   * two boats never look alike.
+   */
+  private fun sailLetters(): Map<String, String> {
+    val initials = patients.associate { it.uid to boatInitial(it.firstName) }
+    val shared = initials.values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+    return patients.associate { patient ->
+      val initial = initials.getValue(patient.uid)
+      patient.uid to
+          if (initial in shared) patient.firstName.trim().take(2).uppercase() else initial
+    }
   }
 }
 
@@ -135,12 +152,17 @@ data class WhoseCareUiState(
  * @property back the next person, on their own boat: tapping it shows their day
  * @property far the one after, on the small far boat that opens "Whose care?", standing for [more]
  *   people: them and everyone without a boat
+ * @property letters what each person's sail says, by uid; one letter for anyone missing
  */
 data class LakeBoats(
     val back: FollowedPatient? = null,
     val far: FollowedPatient? = null,
     val more: Int = 0,
-)
+    val letters: Map<String, String> = emptyMap(),
+) {
+  /** What the sail of [uid], called [firstName], says. */
+  fun lettersOf(uid: String, firstName: String): String = letters[uid] ?: boatInitial(firstName)
+}
 
 /**
  * Lists the patients a caregiver follows, with what each one shares with them, so they can choose

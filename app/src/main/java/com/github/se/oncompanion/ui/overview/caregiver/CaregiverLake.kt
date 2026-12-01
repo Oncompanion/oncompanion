@@ -86,6 +86,7 @@ internal fun CaregiverLake(
         Sailing(
             shown.uid,
             shown.firstName,
+            boats.lettersOf(shown.uid, shown.firstName),
             Slot.FRONT,
             description = stringResource(R.string.caregiver_lake_shown, shown.firstName),
             tag = C.Tag.caregiver_lake_shown,
@@ -96,6 +97,7 @@ internal fun CaregiverLake(
           Sailing(
               back.uid,
               back.firstName,
+              boats.lettersOf(back.uid, back.firstName),
               Slot.BACK,
               description = stringResource(R.string.caregiver_lake_show_day, back.firstName),
               tag = C.Tag.caregiverLakeSwitch(back.uid),
@@ -108,6 +110,7 @@ internal fun CaregiverLake(
           Sailing(
               far.uid,
               far.firstName,
+              boats.lettersOf(far.uid, far.firstName),
               Slot.FAR,
               description =
                   pluralStringResource(
@@ -140,6 +143,7 @@ internal fun CaregiverLake(
 private class Sailing(
     val uid: String,
     val firstName: String,
+    val letters: String,
     val slot: Slot,
     val description: String,
     val tag: String,
@@ -180,6 +184,7 @@ private fun SailingBoat(boat: Sailing, lake: LakeFrame, animate: Boolean) {
   // Decorative: the label or the target says whose boat it is
   MemberBoat(
       name = boat.firstName,
+      letters = boat.letters,
       // As in the Figma: the boat shown now pale, the others in the warm sails
       tone = if (boat.slot == Slot.FRONT) BoatTone.DUSK else BoatTone.DAWN,
       height = lake.size(size),
