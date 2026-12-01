@@ -18,5 +18,6 @@ internal fun canOpenReminder(destination: NavDestination?): Boolean =
 internal fun ReminderTarget.route(): String =
     when (kind) {
       ReminderTarget.Kind.APPOINTMENT -> Screen.appointmentDetail(id)
+      ReminderTarget.Kind.EVENT -> Screen.eventDetail(id)
       ReminderTarget.Kind.PRESCRIPTION -> Screen.prescriptionDetail(id)
     }

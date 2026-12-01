@@ -4,13 +4,17 @@ package com.github.se.oncompanion.domain.reminder
 
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
-import com.github.se.oncompanion.model.event.Event
+import com.github.se.oncompanion.model.event.*
 import com.github.se.oncompanion.model.reminder.*
 import com.github.se.oncompanion.model.session.SessionAccess
+import com.github.se.oncompanion.model.user.*
 import java.security.MessageDigest
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.*
 
 /** Outcome of reconciling one patient's confirmed events with device reminders. */
 enum class EventReminderSync {
@@ -21,8 +25,8 @@ enum class EventReminderSync {
 }
 
 /**
- * Schedules one reminder an elapsed hour before each confirmed event. This slice only supplies the
- * policy: no observations or Android installation start until the activation integration.
+ * Schedules one reminder an elapsed hour before each confirmed event. Live patient observations are
+ * collected once by the Activity-owned reminder model.
  */
 class ReconcileEventReminders(
     private val text: EventReminderText,
@@ -31,7 +35,51 @@ class ReconcileEventReminders(
     private val plans: AppointmentReminderPlans = EventReminderPlansProvider.repository,
     private val clock: Clock = Clock.systemUTC(),
     private val zone: ZoneId? = null,
+    private val events: EventRepository = EventRepositoryProvider.repository,
+    private val registrations: EventRegistrationRepository =
+        EventRegistrationRepositoryProvider.repository,
+    private val preferences: NotificationPreferencesRepository =
+        NotificationPreferencesRepositoryProvider.repository,
+    private val profiles: UserProfileRepository = UserProfileRepositoryProvider.repository,
 ) {
+  /** Follows confirmed events and category preferences; a failed read never means deletion. */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun observe(repairUndelivered: Boolean = false): Flow<EventReminderSync> =
+      auth
+          .observeCurrentUser()
+          .flatMapLatest { user ->
+            if (user == null) flowOf(EventReminderSync.IDLE)
+            else
+                profiles
+                    .observeProfile(user.uid)
+                    .flatMapLatest { profile ->
+                      if (profile?.role != Role.PATIENT) flowOf(EventReminderSync.IDLE)
+                      else {
+                        var repair = repairUndelivered
+                        combine(
+                            events.getUpcomingEvents(),
+                            registrations.observeRegisteredEventIds(user.uid),
+                            preferences.observe(user.uid),
+                        ) { entries, confirmed, settings ->
+                          reconcile(
+                                  user.uid,
+                                  entries.filter { it.id in confirmed },
+                                  settings.events,
+                                  repair,
+                              )
+                              .also { repair = false }
+                        }
+                      }
+                    }
+                    .failuresAsState()
+          }
+          .failuresAsState()
+
+  private fun Flow<EventReminderSync>.failuresAsState(): Flow<EventReminderSync> = catch { error ->
+    if (error is CancellationException) throw error
+    emit(EventReminderSync.FAILED)
+  }
+
   /**
    * Reconciles a complete successful snapshot of confirmed events. Read errors must never call this
    * with an empty list. A disabled category preserves pause receipts so re-enabling cannot ring

@@ -830,8 +830,7 @@ window. Force-stopping the app also remains an Android restriction until the use
 ### Event reminder policy (#569, first slice)
 
 `ReconcileEventReminders` supplies the one-hour policy for a complete successful snapshot of
-confirmed events. It is not collected by the app yet: activation and event notification navigation
-follow separately. The start is interpreted in the phone zone, as provided by `EventRepository`;
+confirmed events. It is collected by the Activity-owned reminder model alongside appointments and medications. The start is interpreted in the phone zone, as provided by `EventRepository`;
 the offset is an elapsed hour. An event already started is excluded; a future event inside the
 hour gets one immediate reminder. Stable account/feature/event keys prevent duplicates.
 Title/place changes replace pending content, but do not replay a reminder whose time passed;
@@ -847,3 +846,19 @@ will add this namespace in the final slice, before the feature is declared compl
 The approved scope follows US-31: confirmation automatically requests a one-hour reminder, subject
 to category and Android access. A future enhancement may offer appointment-style per-event choices
 (including None), without removing the registration. No remote schema or dependency changes.
+
+### Event reminder activation (#569)
+
+The event coordinator combines `EventRepository.getUpcomingEvents`, the current patient's
+`observeRegisteredEventIds` and `NotificationPreferencesRepository.observe`. A patient profile
+is required before any event data is observed. Each source must answer successfully before a
+snapshot may reconcile; a read failure preserves device alarms and reports FAILED until a resume
+or account change retries. Rejected offline confirmations emit their rollback and cancel the alarm.
+`RemindersViewModel` collects all three categories independently and repairs undelivered plans on
+resume. `EventRemindersProvider` installs the formatter and event receipts before that model starts.
+
+A notification's event identity maps to the existing event detail route. The shared saved request
+retains only owner/kind/id through sign-in and rotation, rejects another account or caregiver role,
+and consumes once before navigating. A deleted event uses the existing unavailable detail state.
+The M2 US-31 notification/detail frames are the UI reference; no new app-owned screen is added.
+Reboot recovery and clearing event receipts during sign-out are completed by the next slice.

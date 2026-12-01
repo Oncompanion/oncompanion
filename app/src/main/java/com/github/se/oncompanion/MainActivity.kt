@@ -15,6 +15,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider
+import com.github.se.oncompanion.domain.reminder.EventRemindersProvider
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.hospital.HospitalRepositoryProvider
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsPreferences
@@ -61,6 +62,7 @@ class MainActivity : AppCompatActivity() {
                 .getOrDefault(false)
     ReminderSchedulerProvider.install(applicationContext)
     AppointmentRemindersProvider.install(applicationContext)
+    EventRemindersProvider.install(applicationContext)
     MedicationReminderPlansProvider.install(applicationContext)
     SettingsRepositoryProvider.install(applicationContext)
     super.onCreate(if (restore) savedInstanceState else null)

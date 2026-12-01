@@ -17,6 +17,7 @@ data class ReminderTarget(val kind: Kind, val id: String) {
   enum class Kind {
     APPOINTMENT,
     PRESCRIPTION,
+    EVENT,
   }
 }
 
@@ -36,6 +37,7 @@ internal fun Intent.reminderTarget(): Pair<String, ReminderTarget>? {
   if (parts.size != 3 || parts.any { it.isBlank() }) return null
   val target =
       when (parts[1]) {
+        "event" -> ReminderTarget(ReminderTarget.Kind.EVENT, parts[2])
         "appointment" -> ReminderTarget(ReminderTarget.Kind.APPOINTMENT, parts[2])
         ReconcileMedicationReminders.FEATURE ->
             ReconcileMedicationReminders.prescriptionOf(parts[2])?.let {

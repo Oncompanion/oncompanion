@@ -1465,7 +1465,7 @@
       "x": 20,
       "y": 700,
       "width": 994,
-      "height": 295.0,
+      "height": 320.0,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1485,8 +1485,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nReboot restores cached alarms; sign-out clears alarms and receipts.\nMedication renewal beyond three days still needs an app resume.\nEvent timing policy is ready; live collection, taps and reboot integration follow in #569.",
-      "originalText": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nReboot restores cached alarms; sign-out clears alarms and receipts.\nMedication renewal beyond three days still needs an app resume.\nEvent timing policy is ready; live collection, taps and reboot integration follow in #569.",
+      "text": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nReboot restores cached alarms; sign-out clears alarms and receipts.\nMedication renewal beyond three days still needs an app resume.\nEvents: confirmed registrations schedule one hour before; taps open the event detail.\nEvent reboot recovery and sign-out receipts follow in the final #569 slice.",
+      "originalText": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nReboot restores cached alarms; sign-out clears alarms and receipts.\nMedication renewal beyond three days still needs an app resume.\nEvents: confirmed registrations schedule one hour before; taps open the event detail.\nEvent reboot recovery and sign-out receipts follow in the final #569 slice.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -2061,6 +2061,10 @@
         {
           "id": "event_schedule_t",
           "type": "text"
+        },
+        {
+          "id": "event_plans_arrow",
+          "type": "arrow"
         }
       ],
       "updated": 1794000000000,
@@ -2093,8 +2097,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "ReconcileEventReminders\nConfirmed events \u00b7 1 hour\nPolicy only \u00b7 not collected",
-      "originalText": "ReconcileEventReminders\nConfirmed events \u00b7 1 hour\nPolicy only \u00b7 not collected",
+      "text": "ReconcileEventReminders\nConfirmed events + preferences\nCollected by RemindersViewModel",
+      "originalText": "ReconcileEventReminders\nConfirmed events + preferences\nCollected by RemindersViewModel",
       "fontSize": 14,
       "fontFamily": 2,
       "textAlign": "center",
@@ -2102,6 +2106,132 @@
       "containerId": "event_schedule",
       "lineHeight": 1.25,
       "autoResize": true
+    },
+    {
+      "id": "event_plans",
+      "type": "rectangle",
+      "x": 1570,
+      "y": 380,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "#d3f9d8",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 2083486417,
+      "version": 1,
+      "versionNonce": 1005808149,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "event_plans_t",
+          "type": "text"
+        },
+        {
+          "id": "event_plans_arrow",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "event_plans_t",
+      "type": "text",
+      "x": 1580,
+      "y": 392.5,
+      "width": 220,
+      "height": 75,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 85862001,
+      "version": 2,
+      "versionNonce": 939636682,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "EventReminderPlansProvider\nSeparate preference namespace\nShared receipt adapter",
+      "originalText": "EventReminderPlansProvider\nSeparate preference namespace\nShared receipt adapter",
+      "fontSize": 15,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "event_plans",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "event_plans_arrow",
+      "type": "arrow",
+      "x": 1690,
+      "y": 300,
+      "width": 0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1006822760,
+      "version": 1,
+      "versionNonce": 369603013,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "event_schedule",
+        "focus": 0,
+        "gap": 0
+      },
+      "endBinding": {
+        "elementId": "event_plans",
+        "focus": 0,
+        "gap": 0
+      }
     }
   ],
   "appState": {
