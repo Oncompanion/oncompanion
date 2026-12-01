@@ -3,6 +3,10 @@
 
 package com.github.se.oncompanion.ui.carecircle
 
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
+import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.model.settings.DateFormatPreference
+import androidx.compose.runtime.CompositionLocalProvider
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipDescription
@@ -119,9 +123,9 @@ class CareCircleInviteScreenTest {
 
   private fun string(id: Int, vararg args: Any) = context.getString(id, *args)
 
-  /** "19 Oct 2026" in the phone's time zone, like the screen. */
+  /** "Oct 19, 2026" in the phone's time zone, like the screen. */
   private fun day(instant: Instant) =
-      DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+      DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
           .format(instant.atZone(ZoneId.systemDefault()))
 
   // ---- simple states ----
@@ -372,6 +376,7 @@ class CareCircleInviteScreenTest {
       // The ViewModel uses the real clock: created now, so the invite code still works
       invite: CareCircleInvite = julie.copy(createdAt = Instant.now()),
       clock: Clock = Clock.systemDefaultZone(),
+      formats: DateTimeFormats? = null,
   ): Pair<MutableList<Unit>, MutableList<String>> {
     circle = FakeCareCircleRepository()
     invites = FakeCareCircleInviteRepository(circle).apply { setInvites(listOf(invite)) }
@@ -388,11 +393,13 @@ class CareCircleInviteScreenTest {
     val backs = mutableListOf<Unit>()
     val renewed = mutableListOf<String>()
     composeTestRule.setContent {
-      CareCircleInviteScreen(
-          onBack = { backs += Unit },
-          onRenewed = { renewed += it },
-          viewModel = viewModel,
-      )
+      CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+        CareCircleInviteScreen(
+            onBack = { backs += Unit },
+            onRenewed = { renewed += it },
+            viewModel = viewModel,
+        )
+      }
     }
     return backs to renewed
   }
@@ -463,6 +470,26 @@ class CareCircleInviteScreenTest {
       assertEquals(Intent.ACTION_SEND, shared.action)
       assertEquals("text/plain", shared.type)
       assert("K7M2P-Q9XRT" in shared.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
+    }
+  }
+
+  @Test
+  fun inviteAndSharedMessageUseTheChosenExpiryDateFormat() {
+    val zone = ZoneId.systemDefault()
+    val created = LocalDate.of(2026, 10, 16).atTime(12, 0).atZone(zone).toInstant()
+    val formats = DateTimeFormats(
+        Locale.US, "MMM d, y", false, dateChoice = DateFormatPreference.YEAR_MONTH_DAY,
+    )
+    setScreen(julie.copy(createdAt = created), Clock.fixed(created, zone), formats)
+    composeTestRule.onNodeWithText(
+        string(R.string.care_circle_invite_valid_until, "2026-10-23")
+    ).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.care_circle_invite_share_button).performClick()
+    composeTestRule.runOnIdle {
+      val chooser = checkNotNull(nextStartedActivity())
+      @Suppress("DEPRECATION")
+      val shared = checkNotNull(chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
+      assertTrue(shared.getStringExtra(Intent.EXTRA_TEXT).orEmpty().contains("2026-10-23"))
     }
   }
 

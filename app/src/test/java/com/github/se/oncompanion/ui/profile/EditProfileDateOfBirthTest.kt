@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.profile
@@ -5,6 +6,7 @@ package com.github.se.oncompanion.ui.profile
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -27,6 +29,7 @@ import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
+import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
@@ -37,6 +40,8 @@ import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.auth.FakeGoogleCredentialProvider
+import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.showKeyboard
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
@@ -44,6 +49,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -92,6 +98,46 @@ class EditProfileDateOfBirthTest {
   }
 
   private fun node(tag: String) = compose.onNodeWithTag(tag)
+
+  @Test
+  fun numericDatePreferencesChangeTheInputOrderAndKeepTheSelectedDay() {
+    val cases = listOf(
+        Triple(DateFormatPreference.YEAR_MONTH_DAY, "19680312", "1968-03-12"),
+        Triple(DateFormatPreference.DAY_MONTH_YEAR, "12031968", "12/03/1968"),
+    )
+    var selected by mutableStateOf<LocalDate?>(null)
+    var typed by mutableStateOf<String?>(null)
+    var choice by mutableStateOf(cases.first().first)
+    compose.setContent {
+      OncompanionTheme {
+        val formats = DateTimeFormats(Locale.UK, "d MMM y", true, dateChoice = choice)
+        CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+          DateOfBirthField(
+              date = selected,
+              typed = typed,
+              enabled = true,
+              today = today,
+              onDateChange = { selected = it },
+              onTyped = { digits, date ->
+                typed = digits
+                selected = date
+              },
+          )
+        }
+      }
+    }
+
+    for ((dateChoice, digits, display) in cases) {
+      compose.runOnIdle {
+        selected = null
+        typed = null
+        choice = dateChoice
+      }
+      node(C.Tag.edit_profile_date_of_birth).performTextInput(digits)
+      node(C.Tag.edit_profile_date_of_birth).assertTextContains(display)
+      assertEquals(born, selected)
+    }
+  }
 
   private fun field() = node(C.Tag.edit_profile_date_of_birth).performScrollTo()
 

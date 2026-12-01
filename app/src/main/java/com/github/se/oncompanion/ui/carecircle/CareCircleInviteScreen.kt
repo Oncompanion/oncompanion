@@ -61,6 +61,7 @@ import com.github.se.oncompanion.model.carecircle.CareCircleMemberDetails
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.Relationship
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.DialogTags
 import com.github.se.oncompanion.ui.common.LakeBanner
 import com.github.se.oncompanion.ui.common.LakeBannerTone
@@ -68,12 +69,11 @@ import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeDialog
 import com.github.se.oncompanion.ui.common.LakeSnackbarHost
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 /**
@@ -97,6 +97,7 @@ fun CareCircleInviteScreen(
   val context = LocalContext.current
   // Strings are read from it, so they follow a change of language or configuration
   val resources = LocalResources.current
+  val formats = displayDateTimeFormats()
   val clipboard = LocalClipboard.current
   val scope = rememberCoroutineScope()
   val snackbarHostState = remember { SnackbarHostState() }
@@ -124,8 +125,8 @@ fun CareCircleInviteScreen(
   CareCircleInviteContent(
       uiState = uiState,
       onBack = onBack,
-      onSendEmail = { invite -> start(emailIntent(resources, invite)) },
-      onShare = { invite -> start(shareIntent(resources, invite)) },
+      onSendEmail = { invite -> start(emailIntent(resources, invite, formats)) },
+      onShare = { invite -> start(shareIntent(resources, invite, formats)) },
       onCopy = { invite ->
         scope.launch {
           clipboard.setClipEntry(ClipEntry(inviteCodeClip(resources, invite)))
@@ -148,7 +149,10 @@ fun CareCircleInviteScreen(
  * The invite code for the clipboard, labeled "Invite code". The code gives access to the patient's
  * care, so the clip is marked sensitive: Android 13+ then hides it in the clipboard preview.
  */
-private fun inviteCodeClip(resources: Resources, invite: CareCircleInvite): ClipData =
+private fun inviteCodeClip(
+    resources: Resources,
+    invite: CareCircleInvite,
+): ClipData =
     ClipData.newPlainText(
             resources.getString(R.string.care_circle_invite_code_label),
             invite.displayInviteCode,
@@ -171,17 +175,25 @@ private fun inviteCodeClip(resources: Resources, invite: CareCircleInvite): Clip
 private const val IS_SENSITIVE_KEY = "android.content.extra.IS_SENSITIVE"
 
 /** Opens the patient's email app with the invitation to [invite]'s email, ready to send. */
-private fun emailIntent(resources: Resources, invite: CareCircleInvite): Intent =
+private fun emailIntent(
+    resources: Resources,
+    invite: CareCircleInvite,
+    formats: DateTimeFormats,
+): Intent =
     Intent(Intent.ACTION_SENDTO, "mailto:".toUri())
         .putExtra(Intent.EXTRA_EMAIL, listOfNotNull(invite.email).toTypedArray())
         .putExtra(
             Intent.EXTRA_SUBJECT,
             resources.getString(R.string.care_circle_invite_email_subject),
         )
-        .putExtra(Intent.EXTRA_TEXT, invitationMessage(resources, invite))
+        .putExtra(Intent.EXTRA_TEXT, invitationMessage(resources, invite, formats))
 
 /** Opens the share sheet (messages, WhatsApp...) with the invitation. */
-private fun shareIntent(resources: Resources, invite: CareCircleInvite): Intent =
+private fun shareIntent(
+    resources: Resources,
+    invite: CareCircleInvite,
+    formats: DateTimeFormats,
+): Intent =
     Intent.createChooser(
         Intent(Intent.ACTION_SEND)
             .setType("text/plain")
@@ -189,7 +201,7 @@ private fun shareIntent(resources: Resources, invite: CareCircleInvite): Intent 
                 Intent.EXTRA_SUBJECT,
                 resources.getString(R.string.care_circle_invite_email_subject),
             )
-            .putExtra(Intent.EXTRA_TEXT, invitationMessage(resources, invite)),
+            .putExtra(Intent.EXTRA_TEXT, invitationMessage(resources, invite, formats)),
         null,
     )
 
@@ -199,7 +211,11 @@ private fun shareIntent(resources: Resources, invite: CareCircleInvite): Intent 
  * comes from [CareCircleInvite.expiresAt]; until the server has the invite, its 7 days haven't
  * started.
  */
-private fun invitationMessage(resources: Resources, invite: CareCircleInvite): String =
+private fun invitationMessage(
+    resources: Resources,
+    invite: CareCircleInvite,
+    formats: DateTimeFormats,
+): String =
     resources.getString(
         R.string.care_circle_invite_message,
         invite.details.firstName,
@@ -208,7 +224,7 @@ private fun invitationMessage(resources: Resources, invite: CareCircleInvite): S
         invite.expiresAt?.let {
           resources.getString(
               R.string.care_circle_invite_message_valid_until,
-              formatDay(it, resources.configuration.locales[0]),
+              formatDay(it, formats),
           )
         } ?: resources.getString(R.string.care_circle_invite_message_valid_once_sent),
     )
@@ -459,8 +475,8 @@ private fun InviteCodeCard(invite: CareCircleInvite, expired: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-      val locale = LocalResources.current.configuration.locales[0]
-      val expiresAt = invite.expiresAt?.let { formatDay(it, locale) }
+      val formats = displayDateTimeFormats()
+      val expiresAt = invite.expiresAt?.let { formatDay(it, formats) }
       if (expired) {
         Text(
             text = stringResource(R.string.care_circle_invite_expired),
@@ -498,8 +514,8 @@ private fun InviteCodeCard(invite: CareCircleInvite, expired: Boolean) {
 }
 
 /** The day [instant] falls on in the phone's time zone, e.g. "19 Oct 2026". */
-private fun formatDay(instant: Instant, locale: Locale): String =
-    DateTimeFormatter.ofPattern("d MMM yyyy", locale).format(instant.atZone(ZoneId.systemDefault()))
+private fun formatDay(instant: Instant, formats: DateTimeFormats): String =
+    formats.date(instant.atZone(ZoneId.systemDefault()).toLocalDate())
 
 /**
  * The invite code only works on another phone once the server has it (architecture.md). Waiting for

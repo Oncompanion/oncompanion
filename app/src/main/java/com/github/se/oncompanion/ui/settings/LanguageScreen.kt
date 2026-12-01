@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.ui.settings
 
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
@@ -17,7 +18,6 @@ import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Routes the selected option to Android's app locale storage. */
@@ -80,14 +80,14 @@ internal fun LanguageContent(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     val locale = LocalConfiguration.current.locales[0]
-    if (locale?.language == Locale.FRENCH.language) FrenchLanguagePreview(locale)
+    if (locale?.language == Locale.FRENCH.language) FrenchLanguagePreview()
   }
 }
 
 @Composable
-private fun FrenchLanguagePreview(locale: Locale) {
+private fun FrenchLanguagePreview() {
   val sampleDate = LocalDateTime.of(2026, 11, 18, 14, 30)
-  val dateLabel = sampleDate.format(DateTimeFormatter.ofPattern("EEEE d MMMM, HH:mm", locale))
+  val dateLabel = displayDateTimeFormats().dateTime(sampleDate)
 
   Text(stringResource(R.string.language_preview), style = MaterialTheme.typography.titleMedium)
   Surface(

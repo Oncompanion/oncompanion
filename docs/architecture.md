@@ -788,3 +788,9 @@ Textual month names and AM/PM labels use the app locale.
 
 Planning and Overview format full dates and clock labels while keeping period labels at their
 calendar precision.
+
+Ligue event ranges include the end date when they cross days.
+Profile uses the selected date format for the saved birth date. The edit field uses the selected
+numeric order or the phone's numeric order for a text format. Care Circle uses the date format
+for invite expiry and the shared message, and both preferences for in-app activity. The
+language preview uses the same preferences when demonstrating French calendar text.

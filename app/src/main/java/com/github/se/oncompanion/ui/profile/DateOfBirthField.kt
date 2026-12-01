@@ -1,7 +1,9 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.profile
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -15,35 +17,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.DayPickerDialog
 import com.github.se.oncompanion.ui.common.LakeTextField
 import com.github.se.oncompanion.ui.common.PickerTestTags
 import com.github.se.oncompanion.ui.common.TypedDayFormat
-import com.github.se.oncompanion.ui.common.rememberDayFormatter
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import java.time.LocalDate
 
-/**
- * [date] as the Profile and Edit profile screens show it: a calendar day in the phone's language
- * with a short month, e.g. "12 Mar 1968" on a British phone. A calendar day has no time zone, so it
- * is never converted.
- */
+/** Shows the saved calendar day in the app’s date format. */
 @Composable
-internal fun dateOfBirthText(date: LocalDate): String =
-    date.format(rememberDayFormatter("dMMMyyyy"))
+internal fun dateOfBirthText(date: LocalDate): String = displayDateTimeFormats().date(date)
 
 /**
- * The optional date of birth of Edit profile. It is typed in the phone's format (e.g. DD/MM/YYYY,
- * the separators appear on their own), or picked with the calendar button, which opens the day
- * picker on the date or on [today]. Days after [today] can't be picked; typed, they show an error,
- * as does what can't be read as a day, which shows the format to use.
+ * The optional date of birth of Edit profile. It is typed in a numeric date format (e.g.
+ * DD/MM/YYYY, the separators appear on their own), or picked with the calendar button, which opens
+ * the day picker on the date or on [today]. Days after [today] can't be picked; typed, they show an
+ * error, as does what can't be read as a day, which shows the format to use.
  *
  * @param date the date of birth, `null` when not set, or while what is typed can't be read
  * @param typed the digits the user typed, or `null` to show [date]
@@ -60,8 +57,16 @@ internal fun DateOfBirthField(
     onDateChange: (LocalDate?) -> Unit,
     onTyped: (String, LocalDate?) -> Unit,
 ) {
-  val locale = LocalConfiguration.current.locales[0]
-  val format = remember(locale) { TypedDayFormat.of(locale) }
+  val locale = Resources.getSystem().configuration.locales[0]
+  val choice = displayDateTimeFormats().dateChoice
+  val format =
+      remember(locale, choice) {
+        when (choice) {
+          DateFormatPreference.DAY_MONTH_YEAR -> TypedDayFormat("dd/MM/yyyy")
+          DateFormatPreference.YEAR_MONTH_DAY -> TypedDayFormat("yyyy-MM-dd")
+          else -> TypedDayFormat.of(locale)
+        }
+      }
   // What the user typed, else the date (as saved or picked)
   val digits = typed ?: date?.let(format::digits).orEmpty()
   val unreadable = digits.isNotEmpty() && date == null
