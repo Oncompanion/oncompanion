@@ -212,6 +212,17 @@ class SpokenSymptomParserTest {
             Case("nausées à 9h et demie", listOf(NAUSEA), time = at(9, 30)),
             Case("nausées à 13 heures et quart", listOf(NAUSEA), time = at(13, 15)),
             Case("nausées à 10h moins le quart", listOf(NAUSEA), time = at(9, 45)),
+            Case(
+                "nausées à 8h et demie du soir hier",
+                listOf(NAUSEA),
+                emptyMap(),
+                yesterday,
+                at(20, 30),
+            ),
+            // Only after "h" or "heures": "7 et demie" alone is no time
+            Case("mal à la tête à 7 et demie", listOf(HEADACHE)),
+            // 23:45 today hasn't come yet
+            Case("nausées à 0h moins le quart", listOf(NAUSEA)),
             Case("nausées à 8 heures du soir hier", listOf(NAUSEA), emptyMap(), yesterday, at(20)),
             Case("nausées à 15h", listOf(NAUSEA)),
             // A day that can't be placed: no time on today either
