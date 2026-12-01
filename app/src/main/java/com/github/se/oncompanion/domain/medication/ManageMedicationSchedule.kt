@@ -3,16 +3,13 @@
 
 package com.github.se.oncompanion.domain.medication
 
-import android.util.Log
+import com.github.se.oncompanion.domain.notification.NotifyThePatient
 import com.github.se.oncompanion.model.medication.MedicationRepository
 import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
-import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
-import java.time.Instant
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
 
 /**
@@ -29,9 +26,9 @@ import kotlinx.coroutines.flow.first
 class ManageMedicationSchedule(
     private val medicationRepository: MedicationRepository =
         MedicationRepositoryProvider.repository,
-    private val notificationRepository: NotificationRepository =
-        NotificationRepositoryProvider.repository,
+    notificationRepository: NotificationRepository = NotificationRepositoryProvider.repository,
 ) {
+  private val notifyThePatient = NotifyThePatient(notificationRepository)
 
   /**
    * Saves [draft] as a new prescription of [uid]. Returns once it is saved on the device, also
@@ -78,42 +75,13 @@ class ManageMedicationSchedule(
               )
         }
     medicationRepository.addPrescription(uid, prescription)
-    if (signature != null) notifyThePatient(uid, prescription.id, signature)
-  }
-
-  /**
-   * Tells patient [uid] that the caregiver who signed [signature] added prescription
-   * [prescriptionId] for them to review. Sent after the prescription: the server applies the two
-   * writes in that order, and its rules only accept a notification about a prescription it already
-   * has.
-   *
-   * The prescription is saved whatever happens here: a notification that can't be written is only
-   * logged, as the repository does when the server refuses one.
-   */
-  private suspend fun notifyThePatient(
-      uid: String,
-      prescriptionId: String,
-      signature: Signature,
-  ) {
-    try {
-      notificationRepository.notify(
+    if (signature != null) {
+      notifyThePatient(
           uid,
-          CircleNotification(
-              kind = NotificationKind.PRESCRIPTION_ADDED,
-              itemId = prescriptionId,
-              actorUid = signature.uid,
-              actorFirstName = signature.firstName,
-              // Ignored: the server sets it
-              createdAt = Instant.now(),
-          ),
-      )
-    } catch (e: CancellationException) {
-      throw e
-    } catch (e: Exception) {
-      // Not the message: it can hold the document path
-      Log.w(
-          TAG,
-          "Couldn't notify the patient of prescription $prescriptionId: ${e.javaClass.simpleName}",
+          NotificationKind.PRESCRIPTION_ADDED,
+          prescription.id,
+          signature.uid,
+          signature.firstName,
       )
     }
   }
@@ -199,10 +167,6 @@ class ManageMedicationSchedule(
    */
   suspend fun delete(uid: String, prescriptionId: String) {
     medicationRepository.deletePrescription(uid, prescriptionId)
-  }
-
-  private companion object {
-    const val TAG = "ManageMedicationSchedule"
   }
 }
 
