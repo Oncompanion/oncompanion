@@ -353,16 +353,11 @@ fun AppointmentFormContent(
           ),
       )
   if (timeOpen) {
-    val picker =
-        rememberTimePickerState(
-            state.time?.hour ?: 12,
-            state.time?.minute ?: 0,
-            is24Hour = formats.is24Hour,
-        )
+    val picker = rememberDisplayTimePickerState(state.time ?: LocalTime.NOON, formats.is24Hour)
     AlertDialog(
         onDismissRequest = { timeOpen = false },
         title = { Text(stringResource(R.string.appointment_pick_time)) },
-        text = { TimeInput(picker) },
+        text = { key(formats.is24Hour) { TimeInput(picker) } },
         confirmButton = {
           LakeButton(
               text = stringResource(R.string.appointment_confirm),

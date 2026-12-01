@@ -216,6 +216,7 @@ class AppointmentFormScreenTest {
       }
     }
     var formIndex by mutableIntStateOf(0)
+    var clockMode by mutableIntStateOf(0)
     compose.setContent {
       val formats =
           DateTimeFormats(
@@ -223,7 +224,7 @@ class AppointmentFormScreenTest {
               "MMM d, y",
               true,
               DateFormatPreference.YEAR_MONTH_DAY,
-              cases[formIndex].first,
+              cases[clockMode].first,
           )
       key(formIndex) {
         CompositionLocalProvider(LocalDateTimeFormats provides formats) {
@@ -233,13 +234,25 @@ class AppointmentFormScreenTest {
     }
 
     for ((index, entry) in cases.withIndex()) {
-      compose.runOnIdle { formIndex = index }
+      compose.runOnIdle {
+        formIndex = index
+        clockMode = index
+      }
       compose.onNodeWithTag(C.Tag.appointment_date).assertTextContains("2026-10-15")
       compose.onNodeWithTag(C.Tag.appointment_time).assertTextContains(entry.second).performClick()
       val period = compose.onNodeWithContentDescription("Select AM or PM", useUnmergedTree = true)
       if (entry.first == TimeFormatPreference.TWELVE_HOUR) period.assertExists()
       else period.assertDoesNotExist()
+      // The phone can change its clock mode while the app is in the background.
+      compose.runOnIdle { clockMode = 1 - index }
+      if (entry.first == TimeFormatPreference.TWELVE_HOUR) period.assertDoesNotExist()
+      else period.assertExists()
+      val displayedHour = if (index == 0) "14" else "02"
+      compose
+          .onNode(hasSetTextAction() and hasText(displayedHour), useUnmergedTree = true)
+          .assertExists()
       compose.onNodeWithTag(C.Tag.appointment_confirm).performClick()
+      compose.onNodeWithTag(C.Tag.appointment_time).assertTextContains(cases[1 - index].second)
       compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().performClick()
       compose.waitForIdle()
     }
