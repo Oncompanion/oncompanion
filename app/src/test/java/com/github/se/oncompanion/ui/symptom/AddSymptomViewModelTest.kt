@@ -1,4 +1,4 @@
-// Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.symptom
@@ -2230,6 +2230,7 @@ class AddSymptomViewModelTest {
               canEditAndDelete = setOf(SYMPTOMS),
           ),
       writes: SymptomRepository = symptoms,
+      profiles: UserProfileRepository = patient.profiles,
   ): AddSymptomViewModel {
     symptoms.seed("patient", entry)
     return AddSymptomViewModel(
@@ -2238,12 +2239,48 @@ class AddSymptomViewModelTest {
         clock,
         symptomId = entry.id,
         patientUid = "patient",
-        profileRepository = patient.profiles,
+        profileRepository = profiles,
         speechRecognizer = speech,
         symptomName = ::listedName,
         resolveSection = patient.sectionAccess,
     )
   }
+
+  /** Losing edit access during attribution prevents the symptom update. */
+  @Test
+  fun caregiverEditRevokedWhileReadingNameWritesNothing() =
+      runTest(dispatcher) {
+        val patient =
+            FollowedPatient(
+                SYMPTOMS,
+                canAdd = setOf(SYMPTOMS),
+                canEditAndDelete = setOf(SYMPTOMS),
+            )
+        val nameRequested = CompletableDeferred<Unit>()
+        val releaseName = CompletableDeferred<Unit>()
+        val profiles =
+            object : UserProfileRepository by patient.profiles {
+              override fun observeProfile(uid: String): Flow<UserProfile?> = flow {
+                nameRequested.complete(Unit)
+                releaseName.await()
+                emit(UserProfile(uid, Role.CAREGIVER, firstName = "Sam"))
+              }
+            }
+        val vm = caregiverEditing(patient = patient, profiles = profiles)
+        advanceUntilIdle()
+        vm.onNotesChange("Unsaved notes")
+        vm.save()
+        advanceUntilIdle()
+        assertTrue(nameRequested.isCompleted)
+
+        patient.shares(SYMPTOMS, canAdd = setOf(SYMPTOMS))
+        advanceUntilIdle()
+        assertTrue(vm.state.isEditUnavailable)
+        releaseName.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf(logged), repository.symptoms("patient"))
+      }
 
   /** A suspended save cannot restore its success or error after membership is removed. */
   @Test
