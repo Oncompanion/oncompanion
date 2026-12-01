@@ -50,7 +50,8 @@ done
 # until the package manager answers, at most 2 min
 wait_for_package_manager() {
   for _ in $(seq 60); do
-    [[ "$(adb shell pm path android 2>/dev/null)" == package:* ]] && return 0
+    # A device still settling can leave adb hanging: each call has its own limit, so the 2 min hold
+    [[ "$(timeout 10 adb shell pm path android 2>/dev/null)" == package:* ]] && return 0
     sleep 2
   done
   echo "Android's package manager didn't answer within 2 min"
