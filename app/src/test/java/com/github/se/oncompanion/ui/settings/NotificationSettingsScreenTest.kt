@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.reminder.FakeNotificationPreferencesRepository
@@ -184,6 +185,34 @@ class NotificationSettingsScreenTest {
     // Refused once, turning another one on doesn't ask again
     switch(NotificationCategory.APPOINTMENTS).performClick()
     assertEquals(request, shadowOf(compose.activity).lastRequestedPermission)
+  }
+
+  @Test
+  @Config(sdk = [33])
+  fun turningOneOff_neverAsksForThePermission() {
+    ShadowAlarmManager.setCanScheduleExactAlarms(true)
+    shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    show(model())
+    // Every kind is on and Android could still be asked
+    switch(NotificationCategory.EVENTS).performClick().assertIsOff()
+    assertNull(shadowOf(compose.activity).lastRequestedPermission)
+  }
+
+  @Test
+  @Config(sdk = [33])
+  fun comingBackFromAndroidsSettings_showsWhatTheyAllowNow() {
+    ShadowAlarmManager.setCanScheduleExactAlarms(true)
+    shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    history.markRequested()
+    show(model())
+    compose.onNodeWithText("blocked", substring = true).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.notification_settings_access_action).performClick()
+
+    // Allowed in Android's settings, then back to the app
+    shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+    compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+    compose.onNodeWithTag(C.Tag.notification_settings_access).assertDoesNotExist()
   }
 
   @Test
