@@ -180,8 +180,11 @@ class ReconcileAppointmentRemindersTest {
         appointment("later"),
     )
     appointmentReminders(f, false)
+    // Opened twice while off: the paused plans stay paused
+    stop(watchAt(f, time))
     stop(watchAt(f, time))
     assertTrue(f.scheduler.scheduled.isEmpty())
+    assertTrue(f.scheduler.cancelled.isEmpty())
 
     // Turned on again on another phone while the app was closed
     time.now = now.plusSeconds(5400)
@@ -404,15 +407,24 @@ class ReconcileAppointmentRemindersTest {
   fun staleAccountSnapshotOrClosedSessionCannotSchedule() = runTest {
     val f = fixture()
     f.appointments.seed("patient", appointment())
-    for (current in listOf(AuthUser("someone-else"), null)) {
-      val staleAuth =
-          object : AuthRepository by f.auth {
-            override val currentUser = current
-          }
-      val stale = watch(f, account = staleAuth)
-      assertTrue(f.scheduler.scheduled.isEmpty())
-      stop(stale)
+    stop(watch(f))
+    val alarms = f.scheduler.reminders.toMap()
+    // On or off, a late answer for another account changes nothing
+    for (enabled in listOf(true, false)) {
+      appointmentReminders(f, enabled)
+      for (current in listOf(AuthUser("someone-else"), null)) {
+        val staleAuth =
+            object : AuthRepository by f.auth {
+              override val currentUser = current
+            }
+        val stale = watch(f, account = staleAuth)
+        assertEquals(1, f.scheduler.scheduled.size)
+        assertTrue(f.scheduler.cancelled.isEmpty())
+        stop(stale)
+      }
     }
+    assertEquals(alarms, f.scheduler.reminders)
+    f.scheduler.scheduled.clear()
     SessionAccess.block()
     val states = mutableListOf<AppointmentReminderSync>()
     watch(f, states)

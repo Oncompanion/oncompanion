@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.domain.reminder
 
+import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
@@ -24,6 +25,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -265,6 +267,38 @@ class ReconcileMedicationRemindersTest {
     watch()
     assertTrue(scheduler.reminders.isEmpty())
     assertTrue(plans.read("patient").isEmpty())
+  }
+
+  @Test
+  fun turningOff_forAnotherAccountThanTheSignedInOne_cancelsNothing() = runTest {
+    save(medication())
+    stop(watch())
+    preferences.set("patient", NotificationCategory.MEDICATIONS, false)
+    for (current in listOf(AuthUser("someone-else"), null)) {
+      // The account changed after the preferences were read
+      val stale =
+          object : AuthRepository by auth {
+            override val currentUser = current
+
+            override fun observeCurrentUser() = flowOf(AuthUser("patient"))
+          }
+      val reconcile =
+          ReconcileMedicationReminders(
+              medications,
+              stale,
+              scheduler,
+              plans,
+              clock,
+              null,
+              preferences,
+          )
+      val job = backgroundScope.launch { reconcile.observe().collect { states += it } }
+      runCurrent()
+      assertEquals(MedicationReminderSync.IDLE, states.last())
+      stop(job)
+    }
+    assertTrue(scheduler.cancelled.isEmpty())
+    assertEquals(3, plans.read("patient").size)
   }
 
   @Test
