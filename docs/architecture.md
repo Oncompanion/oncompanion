@@ -292,8 +292,12 @@ malformed field stays on). Each change writes only its own category, merged, so 
 two phones for different categories both survive. `ReconcileAppointmentReminders` and
 `ReconcileMedicationReminders` follow it: while a category is off, its scheduled reminders are
 cancelled and none is scheduled, and turning it on again schedules only the times still to come.
-An appointment reminder keeps a paused plan while off, so one whose time passed meanwhile is marked
-done instead of ringing late, also after the app restarts. A failed read of the preferences cancels
+Turning a category off cancels the reminders saved on the phone without waiting for the
+appointments or medications, which may load late or fail to load, and also cancels one whose time
+passed that Android hasn't rung yet (it can ring late); one that rang keeps its notification.
+An appointment reminder keeps a paused plan while off, and still after it is on again while its time
+has passed, so it never rings late, also after the app restarts and checks the undelivered
+reminders. A failed read of the preferences cancels
 nothing. The Events switch has no reminders to stop yet. A patient changes them in Settings →
 Notifications (`NotificationSettingsScreen`), one switch per kind; a caregiver doesn't see that
 row. Turning one on asks Android for the notification permission the first time; once refused,
