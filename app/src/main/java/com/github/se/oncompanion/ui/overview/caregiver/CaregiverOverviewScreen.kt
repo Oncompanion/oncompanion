@@ -78,6 +78,7 @@ fun CaregiverOverviewScreen(
   val whoseCareState by whoseCare.viewModel.uiState.collectAsStateWithLifecycle()
   // Kept open across a rotation, as the patient's sheets
   var isWhoseCareOpen by rememberSaveable { mutableStateOf(false) }
+  var isHelpOpen by rememberSaveable { mutableStateOf(false) }
   // Keeps the date, the greeting and Next up current while the Overview is shown
   LifecycleResumeEffect(viewModel) {
     val following = viewModel.followToday()
@@ -106,6 +107,7 @@ fun CaregiverOverviewScreen(
               onChoosePatient = whoseCare.onChoose,
               onOpenProfile = { navigationActions.navigateTo(OverviewShortcut.PROFILE.route) },
               onOpenShortcut = { navigationActions.navigateTo(it.route) },
+              onOpenHelp = { isHelpOpen = true },
           ),
       modifier = modifier,
       bottomBar = {
@@ -133,6 +135,18 @@ fun CaregiverOverviewScreen(
         onSignedOut = whoseCare.onSignedOut,
     )
   }
+  if (isHelpOpen) {
+    HelpSheet(
+        actions = uiState.helpActions,
+        patientName = patient.firstName,
+        onDismiss = { isHelpOpen = false },
+        // Closed first, so Back from the form comes back to the Overview without it
+        onHelp = { action ->
+          isHelpOpen = false
+          navigationActions.navigateTo(action.route(uiState.now.toLocalDate()))
+        },
+    )
+  }
 }
 
 /**
@@ -146,6 +160,7 @@ fun CaregiverOverviewScreen(
  * @property onSwitchPatient opens "Whose care?" to follow another patient
  * @property onOpenProfile opens the caregiver's profile
  * @property onOpenShortcut opens the section of a shortcut tile
+ * @property onOpenHelp opens "Help Alex", what the caregiver may add for the patient
  */
 data class CaregiverOverviewActions(
     val onOpenPlanning: () -> Unit = {},
@@ -157,6 +172,7 @@ data class CaregiverOverviewActions(
     val onChoosePatient: (FollowedPatient) -> Unit = {},
     val onOpenProfile: () -> Unit = {},
     val onOpenShortcut: (OverviewShortcut) -> Unit = {},
+    val onOpenHelp: () -> Unit = {},
 )
 
 /**

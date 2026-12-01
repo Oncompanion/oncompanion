@@ -9,9 +9,9 @@ import com.github.se.oncompanion.model.carecircle.CareCircleRepository
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.carecircle.FakeLastOpened
 import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
 import com.github.se.oncompanion.model.carecircle.LastOpened
-import com.github.se.oncompanion.model.carecircle.LastOpenedInMemory
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomRepository
@@ -57,7 +57,7 @@ class WhoseCareViewModelTest {
   private lateinit var invites: FakeCareCircleInviteRepository
   private lateinit var circles: FakeCareCircleRepository
   private val journals = FakeSymptomRepository()
-  private val lastOpened = LastOpenedInMemory()
+  private val lastOpened = FakeLastOpened()
   private val clock = TestClock(at(9, 0))
 
   /** The phone's clock, which a test moves on. */
