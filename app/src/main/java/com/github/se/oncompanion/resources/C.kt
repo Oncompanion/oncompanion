@@ -164,6 +164,8 @@ object C {
     const val caregiver_overview_journal = "caregiver_overview_journal"
     const val caregiver_overview_full_journal = "caregiver_overview_full_journal"
     const val caregiver_overview_prescriptions_link = "caregiver_overview_prescriptions_link"
+    const val caregiver_overview_help = "caregiver_overview_help"
+    const val caregiver_help_sheet = "caregiver_help_sheet"
 
     const val bottom_navigation_bar = "bottom_navigation_bar"
     const val bottom_navigation_tab_overview = "bottom_navigation_tab_overview"
@@ -372,6 +374,9 @@ object C {
     /** The locked card of a section the patient keeps private, by its [CarePermission] name. */
     fun caregiverOverviewPrivate(section: String) = "caregiver_overview_private_$section"
 
+    /** A row of "Help Alex", by its [HelpAction] name. */
+    fun caregiverHelpAction(action: String) = "caregiver_help_action_$action"
+
     fun symptomJournalItem(symptomId: String) = "symptom_journal_item_$symptomId"
 
     /** The header of a day of the journal; [date] is ISO, e.g. `2026-10-05`. */
@@ -502,6 +507,10 @@ object C {
 
     /** The row of the followed patient [uid] in "Whose care?". */
     fun whoseCarePatient(uid: String) = "whose_care_patient_$uid"
+
+    /** The "Whose care?" sheet over the caregiver's Overview, and its "Follow someone new" row. */
+    const val whose_care_sheet = "whose_care_sheet"
+    const val whose_care_follow_new = "whose_care_follow_new"
 
     const val removed_from_circle_snackbar = "removed_from_circle_snackbar"
 

@@ -10,11 +10,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,10 +29,13 @@ import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.domain.carecircle.ObserveCareSection
 import com.github.se.oncompanion.domain.medication.DoseCount
 import com.github.se.oncompanion.domain.planning.ObserveCarePlanning
+import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.CarePermission.PLANNING
 import com.github.se.oncompanion.model.carecircle.CarePermission.PRESCRIPTIONS
 import com.github.se.oncompanion.model.carecircle.CarePermission.SYMPTOMS
+import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
+import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
 import com.github.se.oncompanion.model.medication.FakeTakenDosesRepository
 import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
@@ -44,8 +49,12 @@ import com.github.se.oncompanion.model.symptom.SymptomType.NAUSEA
 import com.github.se.oncompanion.model.symptom.SymptomType.OTHER
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertSameColor
+import com.github.se.oncompanion.ui.carecircle.ChosenPatient
+import com.github.se.oncompanion.ui.carecircle.WhoseCareSwitch
+import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
 import com.github.se.oncompanion.ui.colorAt
 import com.github.se.oncompanion.ui.common.TodayMedication
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -193,6 +202,30 @@ class CaregiverOverviewScreenTest {
       }
       // Everything is shared: no banner, no locked card
       compose.onNodeWithTag(C.Tag.caregiver_overview_shared_only).assertDoesNotExist()
+    }
+  }
+
+  @Test
+  fun helpPill_showsOnlyWithSomethingToDo_onceTheDayIsLoaded() {
+    val canHelp = shared.copy(helpActions = listOf(HelpAction.LOG_SYMPTOM))
+    var state by mutableStateOf(canHelp)
+    var opened = 0
+    compose.setContent {
+      CaregiverOverviewContent(state, "Alex", CaregiverOverviewActions(onOpenHelp = { opened++ }))
+    }
+    compose.onNodeWithTag(C.Tag.caregiver_overview_help).assertTextEquals("Help Alex")
+    compose.onNodeWithTag(C.Tag.caregiver_overview_help).performClick()
+    assertEquals(1, opened)
+
+    for (hidden in
+        listOf(
+            canHelp.copy(helpActions = emptyList()),
+            canHelp.copy(isLoading = true),
+            canHelp.copy(hasError = true),
+        )) {
+      state = hidden
+      compose.waitForIdle()
+      compose.onNodeWithTag(C.Tag.caregiver_overview_help).assertDoesNotExist()
     }
   }
 
@@ -536,6 +569,16 @@ class CaregiverOverviewScreenTest {
   }
 
   @Test
+  @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
+  fun largestFont_helpAlexFitsBesideAlexsDay() {
+    setContent(shared.copy(helpActions = HelpAction.entries))
+
+    listOf(C.Tag.caregiver_overview_day_title, C.Tag.caregiver_overview_help).forEach {
+      compose.onNodeWithTag(it).performScrollTo().assertIsFullyVisible()
+    }
+  }
+
+  @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun lockedCard_isAStoneCard_inBothThemes() {
     var dark by mutableStateOf(false)
@@ -620,11 +663,11 @@ class CaregiverOverviewScreenTest {
       compose.activity.setContent {
         CaregiverOverviewScreen(
             viewModel = viewModel,
-            patientName = "Alex",
+            patient = ChosenPatient("patient", "Alex"),
             navigationActions = NavigationActions(TestNavHostController(LocalContext.current)),
             onOpenAppointment = {},
             onOpenEvent = {},
-            onSwitchPatient = {},
+            whoseCare = WhoseCareSwitch(whoseCareOf(patient), {}, {}, {}),
         )
       }
     }
@@ -661,4 +704,339 @@ class CaregiverOverviewScreenTest {
         .assertIsDisplayed()
     compose.onNodeWithText("Nausea\u00A07/10").assertDoesNotExist()
   }
+
+  // ----- "Whose care?" over the Overview -----
+
+  /** "Whose care?" for "caregiver", who follows [patient] ("patient", Alex) and Anne. */
+  private fun whoseCareOf(patient: FollowedPatient): WhoseCareViewModel {
+    patient.circle.setMembers(
+        "p-anne",
+        listOf(
+            CareCircleMember(uid = "caregiver", firstName = "Sam", permissions = setOf(PLANNING))
+        ),
+    )
+    val invites =
+        FakeCareCircleInviteRepository().apply {
+          setJoinedCircles(
+              "caregiver",
+              listOf(JoinedCareCircle("patient", "Alex"), JoinedCareCircle("p-anne", "Anne")),
+          )
+        }
+    return WhoseCareViewModel(patient.auth, invites, patient.circle)
+  }
+
+  /** The routes the Overview opened, in order. */
+  private val navigated = mutableListOf<String>()
+
+  /** Records each route in [navigated] instead of opening it. */
+  private fun recordingNavigation(navController: TestNavHostController) =
+      object : NavigationActions(navController) {
+        override fun navigateTo(screen: String) {
+          navigated += screen
+        }
+      }
+
+  /** What the header's "Whose care?" was asked to do, in order. */
+  private val whoseCareCalls = mutableListOf<String>()
+
+  /** Alex's Overview with its ViewModels, as the app shows it; returns how to show it again. */
+  private fun showAlexsOverview(patient: FollowedPatient = FollowedPatient(PLANNING)): () -> Unit {
+    val viewModel =
+        CaregiverOverviewViewModel(
+            patientUid = "patient",
+            authRepository = patient.auth,
+            profileRepository = patient.profiles,
+            observePlanning =
+                ObserveCarePlanning(
+                    patient.sectionAccess,
+                    FakePlanningRepository(),
+                    patient.circle,
+                ),
+            symptomRepository = FakeSymptomRepository(),
+            observeSection = ObserveCareSection(patient.sectionAccess),
+            medications = FakePlanningRepository(),
+            takenDoses = FakeTakenDosesRepository(),
+            resolveAccess = patient.careAccess,
+            clock = Clock.fixed(morning.toInstant(ZoneOffset.UTC), ZoneOffset.UTC),
+            zoneId = ZoneOffset.UTC,
+        )
+    val whoseCare =
+        WhoseCareSwitch(
+            viewModel = whoseCareOf(patient),
+            onChoose = { whoseCareCalls += "choose ${it.firstName}" },
+            onFollowSomeoneNew = { whoseCareCalls += "follow" },
+            onSignedOut = { whoseCareCalls += "signed out" },
+        )
+    val show = {
+      compose.activity.setContent {
+        CaregiverOverviewScreen(
+            viewModel = viewModel,
+            patient = ChosenPatient("patient", "Alex"),
+            navigationActions = recordingNavigation(TestNavHostController(LocalContext.current)),
+            onOpenAppointment = {},
+            onOpenEvent = {},
+            whoseCare = whoseCare,
+        )
+      }
+    }
+    compose.runOnUiThread(show)
+    return show
+  }
+
+  private fun openWhoseCare() {
+    compose.onNodeWithTag(C.Tag.overview_whose_care).performClick()
+    compose.waitUntil(5_000) {
+      compose.onAllNodesWithTag(C.Tag.whoseCarePatient("p-anne")).fetchSemanticsNodes().isNotEmpty()
+    }
+  }
+
+  @Test
+  fun whoseCare_opensOverTheOverview_andChoosingAnne_closesItOnAnne() {
+    showAlexsOverview()
+    compose.onNodeWithTag(C.Tag.whose_care_sheet).assertDoesNotExist()
+
+    openWhoseCare()
+    // Over the Overview, not instead of it
+    compose.onNodeWithTag(C.Tag.whose_care_sheet).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.caregiver_overview_screen).assertExists()
+    compose.onNodeWithTag(C.Tag.whoseCarePatient("p-anne")).performClick()
+
+    compose.onNodeWithTag(C.Tag.whose_care_sheet).assertDoesNotExist()
+    assertEquals(listOf("choose Anne"), whoseCareCalls)
+  }
+
+  @Test
+  fun whoseCare_slidesDownBeforeShowingAnne() {
+    showAlexsOverview()
+    openWhoseCare()
+    compose.mainClock.autoAdvance = false
+
+    compose.onNodeWithTag(C.Tag.whoseCarePatient("p-anne")).performClick()
+    compose.mainClock.advanceTimeBy(SLIDING_MILLIS)
+    // Still sliding: nothing chosen yet
+    compose.onNodeWithTag(C.Tag.whose_care_sheet).assertExists()
+    assertEquals(emptyList<String>(), whoseCareCalls)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+
+    compose.onNodeWithTag(C.Tag.whose_care_sheet).assertDoesNotExist()
+    assertEquals(listOf("choose Anne"), whoseCareCalls)
+  }
+
+  @Test
+  fun whoseCare_phoneTurnedWhileItSlidesDown_staysOpen_withNothingChosen() {
+    val show = showAlexsOverview()
+    openWhoseCare()
+    compose.mainClock.autoAdvance = false
+    compose.onNodeWithTag(C.Tag.whoseCarePatient("p-anne")).performClick()
+    compose.mainClock.advanceTimeBy(SLIDING_MILLIS)
+
+    compose.activityRule.scenario.recreate()
+    compose.runOnUiThread(show)
+    compose.mainClock.autoAdvance = true
+
+    compose.waitUntil(5_000) {
+      compose.onAllNodesWithTag(C.Tag.whose_care_sheet).fetchSemanticsNodes().isNotEmpty()
+    }
+    assertEquals(emptyList<String>(), whoseCareCalls)
+  }
+
+  @Test
+  fun whoseCare_alexShownNow_orFollowSomeoneNew_closeIt() {
+    showAlexsOverview()
+
+    openWhoseCare()
+    compose.onNodeWithTag(C.Tag.whoseCarePatient("patient")).performClick()
+    compose.onNodeWithTag(C.Tag.whose_care_sheet).assertDoesNotExist()
+    openWhoseCare()
+    compose.onNodeWithTag(C.Tag.whose_care_follow_new).performClick()
+
+    compose.onNodeWithTag(C.Tag.whose_care_sheet).assertDoesNotExist()
+    // Alex was shown already: nothing to choose
+    assertEquals(listOf("follow"), whoseCareCalls)
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun whoseCare_phoneHeldSideways_opensWhole_notJustTheFirstPerson() {
+    assertWhoseCareOpensWhole()
+  }
+
+  @Test
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun whoseCare_smallPhoneHeldSideways_opensWhole_notJustTheFirstPerson() {
+    assertWhoseCareOpensWhole()
+  }
+
+  /** Every row of the sheet can be scrolled to and is shown whole on the screen. */
+  private fun assertWhoseCareOpensWhole() {
+    showAlexsOverview()
+
+    openWhoseCare()
+    compose.waitForIdle()
+
+    // Measured in the window: half open, the sheet's own root still holds Anne's row whole while
+    // the screen cuts it
+    listOf(C.Tag.whoseCarePatient("p-anne"), C.Tag.whose_care_follow_new).forEach {
+      val row = compose.onNodeWithTag(it).performScrollTo().fetchSemanticsNode()
+      assertEquals(it, row.size.height.toFloat(), row.boundsInWindow.height)
+    }
+  }
+
+  @Test
+  fun whoseCare_staysOpen_whenThePhoneIsRotated() {
+    val show = showAlexsOverview()
+    openWhoseCare()
+
+    compose.activityRule.scenario.recreate()
+    compose.runOnUiThread(show)
+
+    compose.waitUntil(5_000) {
+      compose.onAllNodesWithTag(C.Tag.whose_care_sheet).fetchSemanticsNodes().isNotEmpty()
+    }
+    compose.onNodeWithTag(C.Tag.whoseCarePatient("p-anne")).assertExists()
+  }
+
+  @Test
+  fun whoseCare_nobodySignedIn_sendsToSignIn_onceOpened() {
+    val signedOut = FollowedPatient(PLANNING).apply { auth.signOut() }
+    showAlexsOverview(signedOut)
+    compose.waitForIdle()
+    // Nothing happens while the sheet is closed: the Overview says it can't load on its own
+    assertEquals(emptyList<String>(), whoseCareCalls)
+
+    compose.onNodeWithTag(C.Tag.overview_whose_care).performClick()
+    compose.waitForIdle()
+
+    assertEquals(listOf("signed out"), whoseCareCalls)
+  }
+
+  // ----- Help Alex -----
+
+  /** Alex, who shares everything and lets the caregiver add to [canAdd]. */
+  private fun alexWhoLets(vararg canAdd: CarePermission) =
+      FollowedPatient(PLANNING, PRESCRIPTIONS, SYMPTOMS, canAdd = canAdd.toSet())
+
+  private fun openHelp() {
+    compose.onNodeWithTag(C.Tag.caregiver_overview_help).performScrollTo().performClick()
+    compose.waitUntil(5_000) {
+      compose.onAllNodesWithTag(C.Tag.caregiver_help_sheet).fetchSemanticsNodes().isNotEmpty()
+    }
+  }
+
+  private fun helpRow(action: HelpAction) =
+      compose.onNodeWithTag(C.Tag.caregiverHelpAction(action.name))
+
+  @Test
+  fun help_listsOnlyWhatAlexAllows_withTheNote() {
+    showAlexsOverview(alexWhoLets(PRESCRIPTIONS, PLANNING))
+    openHelp()
+
+    // Over the Overview, not instead of it
+    compose.onNodeWithTag(C.Tag.caregiver_overview_screen).assertExists()
+    helpRow(HelpAction.LOG_SYMPTOM).assertDoesNotExist()
+    helpRow(HelpAction.ADD_PRESCRIPTION).assertIsDisplayed()
+    assertTextInside("Scan it or type it in · Alex confirms", C.Tag.caregiver_help_sheet)
+    helpRow(HelpAction.ADD_APPOINTMENT).assertIsDisplayed()
+    assertTextInside("Actions show only if Alex allows them.", C.Tag.caregiver_help_sheet)
+  }
+
+  @Test
+  fun eachHelpAction_slidesTheSheetDown_thenOpensItsForm() {
+    val routes =
+        mapOf(
+            HelpAction.LOG_SYMPTOM to "symptoms_add",
+            HelpAction.ADD_PRESCRIPTION to "prescriptions_scan",
+            // Today, at the Overview's time
+            HelpAction.ADD_APPOINTMENT to "appointment_add?date=2026-10-03",
+        )
+    showAlexsOverview(alexWhoLets(PLANNING, PRESCRIPTIONS, SYMPTOMS))
+    for ((action, route) in routes) {
+      navigated.clear()
+      openHelp()
+      compose.mainClock.autoAdvance = false
+
+      helpRow(action).performClick()
+      compose.mainClock.advanceTimeBy(SLIDING_MILLIS)
+      // Still sliding: nothing opened yet, and a second tap doesn't open it twice
+      assertEquals(action.name, emptyList<String>(), navigated)
+      helpRow(action).performClick()
+      compose.mainClock.autoAdvance = true
+      compose.waitForIdle()
+
+      // Closed, so Back from the form shows the Overview without it
+      compose.onNodeWithTag(C.Tag.caregiver_help_sheet).assertDoesNotExist()
+      assertEquals(action.name, listOf(route), navigated)
+    }
+  }
+
+  @Test
+  fun help_alexTakesARowBackWhileOpen_itGoes_andTheLastOneClosesTheSheet() {
+    val alex = alexWhoLets(PLANNING, SYMPTOMS)
+    showAlexsOverview(alex)
+    openHelp()
+
+    alex.shares(PLANNING, PRESCRIPTIONS, SYMPTOMS, canAdd = setOf(SYMPTOMS))
+    compose.waitForIdle()
+    helpRow(HelpAction.ADD_APPOINTMENT).assertDoesNotExist()
+    helpRow(HelpAction.LOG_SYMPTOM).assertIsDisplayed()
+
+    alex.shares(PLANNING, PRESCRIPTIONS, SYMPTOMS)
+    compose.waitForIdle()
+    compose.onNodeWithTag(C.Tag.caregiver_help_sheet).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.caregiver_overview_help).assertDoesNotExist()
+    assertEquals(emptyList<String>(), navigated)
+  }
+
+  @Test
+  fun help_staysOpen_whenThePhoneIsRotated_evenWhileItSlidesDown() {
+    val show = showAlexsOverview(alexWhoLets(SYMPTOMS))
+    openHelp()
+    compose.mainClock.autoAdvance = false
+    helpRow(HelpAction.LOG_SYMPTOM).performClick()
+    compose.mainClock.advanceTimeBy(SLIDING_MILLIS)
+
+    compose.activityRule.scenario.recreate()
+    compose.runOnUiThread(show)
+    compose.mainClock.autoAdvance = true
+
+    compose.waitUntil(5_000) {
+      compose.onAllNodesWithTag(C.Tag.caregiver_help_sheet).fetchSemanticsNodes().isNotEmpty()
+    }
+    helpRow(HelpAction.LOG_SYMPTOM).assertExists()
+    assertEquals(emptyList<String>(), navigated)
+  }
+
+  @Test
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun help_smallPhoneHeldSideways_everyRowAndTheNoteCanBeReached() {
+    assertHelpOpensWhole()
+  }
+
+  @Test
+  @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
+  fun help_largestFont_everyRowAndTheNoteCanBeReached() {
+    assertHelpOpensWhole()
+  }
+
+  /** Every row of "Help Alex", and the note under them, can be scrolled to and shows whole. */
+  private fun assertHelpOpensWhole() {
+    showAlexsOverview(alexWhoLets(PLANNING, PRESCRIPTIONS, SYMPTOMS))
+    openHelp()
+    compose.waitForIdle()
+
+    HelpAction.entries.forEach {
+      val row = helpRow(it).performScrollTo().fetchSemanticsNode()
+      assertEquals(it.name, row.size.height.toFloat(), row.boundsInWindow.height)
+    }
+    val note =
+        compose
+            .onNode(hasText("Actions show only if Alex allows them."), useUnmergedTree = true)
+            .performScrollTo()
+            .fetchSemanticsNode()
+    assertEquals(note.size.height.toFloat(), note.boundsInWindow.height)
+  }
 }
+
+/** Part of the sheet's slide down: long enough to start it, too short to end it. */
+private const val SLIDING_MILLIS = 50L

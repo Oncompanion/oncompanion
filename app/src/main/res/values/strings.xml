@@ -188,6 +188,13 @@
     <!-- The caregiver's read-only medications card (design: M3, "Medications, read-only"): "Medications today · 4" -->
     <string name="caregiver_overview_medications">Medications today</string>
     <string name="caregiver_overview_medications_count">Medications today · %1$d</string>
+    <!-- What the caregiver may add for the patient (design: M3, "Help Alex sheet"): the pill and the sheet's title -->
+    <string name="caregiver_help_title">Help %1$s</string>
+    <string name="caregiver_help_symptom">Log a symptom for %1$s</string>
+    <string name="caregiver_help_prescription">Add a prescription for %1$s</string>
+    <string name="caregiver_help_prescription_hint">Scan it or type it in · %1$s confirms</string>
+    <string name="caregiver_help_appointment">Add an appointment for %1$s</string>
+    <string name="caregiver_help_note">Actions show only if %1$s allows them.</string>
 
     <!-- Symptoms -->
     <string name="symptom_type_fatigue">Fatigue</string>
@@ -579,6 +586,9 @@
     <string name="whose_care_empty_join">Join a care circle</string>
     <!-- Not "offline": the server may just not have answered yet -->
     <string name="whose_care_unconfirmed_title">Your care circles will appear once this phone has synced.</string>
+    <!-- The "Whose care?" sheet over the caregiver's Overview -->
+    <string name="whose_care_follow_new">Follow someone new</string>
+    <string name="whose_care_follow_new_hint">Enter the invite code they shared</string>
     <!-- After the patient removed the caregiver from their circle, e.g. "You\'re no longer in Anne\'s care circle." -->
     <string name="removed_from_circle">You\'re no longer in %1$s\'s care circle.</string>
     <string name="removed_from_circle_unnamed">You\'re no longer in this care circle.</string>
@@ -905,6 +915,7 @@
 
     <!-- Shared day picker, above the selected day -->
     <string name="day_picker_title">Select date</string>
+    <string name="day_picker_headline">%1$s, %2$s</string>
     <!-- Shared time picker, above the clock -->
     <string name="time_picker_title">Select time</string>
 

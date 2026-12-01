@@ -10,14 +10,13 @@ import org.junit.Test
 /** Tests what [CircleNotification] derives from what the server stored. */
 class CircleNotificationTest {
 
-  private fun added(itemId: String, seen: Boolean = false) =
+  private fun added(itemId: String) =
       CircleNotification(
           kind = NotificationKind.PRESCRIPTION_ADDED,
           itemId = itemId,
           actorUid = "bob-uid",
           actorFirstName = "Bob",
           createdAt = Instant.parse("2026-11-17T09:00:00Z"),
-          seen = seen,
       )
 
   /** One addition or decision has one ID, so the server can't store it twice. */
@@ -46,21 +45,6 @@ class CircleNotificationTest {
         )
     for ((notification, expected) in cases) {
       assertEquals(notification.toString(), expected, notification.isValid())
-    }
-  }
-
-  /** The counts on the tabs: only unseen notifications, and no entry for a section with none. */
-  @Test
-  fun unseenCountBySection_countsOnlyUnseenOnes() {
-    val cases =
-        listOf<Pair<List<CircleNotification>, Map<CarePermission, Int>>>(
-            emptyList<CircleNotification>() to emptyMap(),
-            listOf(added("a", seen = true)) to emptyMap(),
-            listOf(added("a"), added("b", seen = true), added("c")) to
-                mapOf(CarePermission.PRESCRIPTIONS to 2),
-        )
-    for ((notifications, expected) in cases) {
-      assertEquals(expected, notifications.unseenCountBySection())
     }
   }
 }

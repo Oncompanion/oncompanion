@@ -59,6 +59,7 @@ import com.github.se.oncompanion.ui.carecircle.ChosenPatient
 import com.github.se.oncompanion.ui.carecircle.JoinCareCircleScreen
 import com.github.se.oncompanion.ui.carecircle.JoinCareCircleViewModel
 import com.github.se.oncompanion.ui.carecircle.WhoseCareScreen
+import com.github.se.oncompanion.ui.carecircle.WhoseCareSwitch
 import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
 import com.github.se.oncompanion.ui.common.RejectedWriteSnackbar
 import com.github.se.oncompanion.ui.events.EventDetailScreen
@@ -89,6 +90,7 @@ import com.github.se.oncompanion.ui.profile.EditProfileViewModel
 import com.github.se.oncompanion.ui.profile.ProfileScreen
 import com.github.se.oncompanion.ui.profile.ProfileViewModel
 import com.github.se.oncompanion.ui.reminder.ReminderPermissionViewModel
+import com.github.se.oncompanion.ui.reminder.ReminderTarget
 import com.github.se.oncompanion.ui.settings.AppearanceScreen
 import com.github.se.oncompanion.ui.settings.DateFormatScreen
 import com.github.se.oncompanion.ui.settings.DateTimeSettingsScreen
@@ -125,7 +127,7 @@ fun AppNavHost(
     startRoute: String = Route.AUTH,
     credentialProvider: GoogleCredentialProvider = rememberGoogleCredentialProvider(),
     clock: Clock = Clock.systemDefaultZone(),
-    reminderAppointment: String? = null,
+    reminderTarget: ReminderTarget? = null,
     onReminderHandled: () -> Boolean = { true },
     onReminderAccessChanged: () -> Unit = {},
 ) {
@@ -146,7 +148,7 @@ fun AppNavHost(
             credentialProvider,
             savedState,
             clock,
-            reminderAppointment,
+            reminderTarget,
             onReminderHandled,
             onReminderAccessChanged,
         )
@@ -163,7 +165,7 @@ private fun SessionNavHost(
     credentialProvider: GoogleCredentialProvider,
     savedState: androidx.lifecycle.SavedStateHandle,
     clock: Clock,
-    reminderAppointment: String?,
+    reminderTarget: ReminderTarget?,
     onReminderHandled: () -> Boolean,
     onReminderAccessChanged: () -> Unit,
 ) {
@@ -193,14 +195,12 @@ private fun SessionNavHost(
   }
 
   val currentEntry by navController.currentBackStackEntryAsState()
-  LaunchedEffect(reminderAppointment, currentEntry) {
+  LaunchedEffect(reminderTarget, currentEntry) {
     // Wait until sign-in/onboarding/account resolution has installed the patient's graph.
     if (
-        canOpenAppointmentReminder(currentEntry?.destination) &&
-            reminderAppointment != null &&
-            onReminderHandled()
+        canOpenReminder(currentEntry?.destination) && reminderTarget != null && onReminderHandled()
     ) {
-      navigationActions.navigateTo(Screen.appointmentDetail(reminderAppointment))
+      navigationActions.navigateTo(reminderTarget.route())
     }
   }
 
@@ -312,7 +312,18 @@ private fun SessionNavHost(
 
     navigation(startDestination = Screen.OVERVIEW, route = Route.OVERVIEW) {
       composable(Screen.OVERVIEW) {
-        OverviewRoute(navigationActions, chosenPatient, clock, bottomBar)
+        // Only in caregiver mode: a patient never opens "Whose care?", so it never listens
+        val whoseCare: @Composable () -> WhoseCareSwitch = {
+          WhoseCareSwitch(
+              viewModel = viewModel { WhoseCareViewModel() },
+              // The Overview's ViewModel is keyed by the patient: their day replaces this one
+              onChoose = caregiverMode::choose,
+              // Back from the invite code returns to the Overview
+              onFollowSomeoneNew = { navigationActions.navigateTo(Screen.JOIN_CIRCLE) },
+              onSignedOut = signOut,
+          )
+        }
+        OverviewRoute(navigationActions, chosenPatient, clock, bottomBar, whoseCare)
       }
     }
 
@@ -864,6 +875,7 @@ private fun OverviewRoute(
     patient: ChosenPatient?,
     clock: Clock,
     bottomBar: BottomBarUiState,
+    whoseCare: @Composable () -> WhoseCareSwitch,
 ) {
   val onOpenAppointment = appointmentOpener(navigationActions)
   val onOpenEvent = eventOpener(navigationActions)
@@ -882,11 +894,11 @@ private fun OverviewRoute(
           viewModel(key = patient.uid) {
             CaregiverOverviewViewModel(patientUid = patient.uid, clock = clock)
           },
-      patientName = patient.firstName,
+      patient = patient,
       navigationActions = navigationActions,
       onOpenAppointment = onOpenAppointment,
       onOpenEvent = onOpenEvent,
-      onSwitchPatient = { navigationActions.navigateTo(Screen.WHOSE_CARE_SWITCH) },
+      whoseCare = whoseCare(),
       bottomBar = bottomBar,
   )
 }

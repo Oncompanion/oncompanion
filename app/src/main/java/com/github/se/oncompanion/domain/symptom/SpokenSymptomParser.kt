@@ -148,6 +148,8 @@ private enum class GroupState {
   AFTER_SYMPTOM,
   /** After a symptom and a word joining another one to it ("the nausea and"). */
   AFTER_JOIN,
+  /** After a verb that makes the next symptom a state ("I'm", "je me sens"). */
+  AFTER_STATE_VERB,
 }
 
 /**
@@ -177,6 +179,11 @@ private class SpokenSymptoms(
   /** The symptoms said together last ("the nausea and pain"), which "are gone" says are over. */
   private var group = mutableListOf<SymptomType>()
   private var groupState = GroupState.NONE
+  /**
+   * The symptoms of [group] named rather than said as a state ("I'm tired"): those "are gone" says
+   * are over.
+   */
+  private var groupNamed = mutableListOf<SymptomType>()
   /** Every group of symptoms said together, with the word it starts at. */
   private val groups = mutableListOf<Pair<Int, List<SymptomType>>>()
   /** Where the last symptom said ends, or -1: a number alone can only follow a symptom. */
@@ -225,7 +232,8 @@ private class SpokenSymptoms(
 
   /** A word joining a symptom to the ones before it keeps them together. */
   private fun joined(state: GroupState) =
-      if (state == GroupState.NONE) GroupState.NONE else GroupState.AFTER_JOIN
+      if (state == GroupState.AFTER_SYMPTOM || state == GroupState.AFTER_JOIN) GroupState.AFTER_JOIN
+      else GroupState.NONE
 
   /** "," or "but": ends the clause, unless a negated list goes on ("no fever, nausea or pain"). */
   private fun readBreak(i: Int, state: GroupState): Int {
@@ -270,9 +278,10 @@ private class SpokenSymptoms(
 
   /**
    * "it's gone" says the symptoms of its clause are over, or else those of the clause before ("I
-   * had a headache but it's gone"). Right after symptoms, "are gone" says all those said together
-   * are over, and "is gone" only the last one: "le médecin est passé" says nothing of a pain said
-   * earlier, and "I'm tired and the nausea is gone" nothing of the fatigue.
+   * had a headache but it's gone"). Right after symptoms, "are gone" says those named together are
+   * over, but not one said as a state ("I'm tired"), and "is gone" only the last one: "le médecin
+   * est passé" says nothing of a pain said earlier, and "I'm tired and the nausea is gone" nothing
+   * of the fatigue.
    */
   private fun readEnding(i: Int, state: GroupState): Int {
     val pronounEnding = anyAt(words, i, vocabulary.pronounEndings, vocabulary.fillers)
@@ -283,7 +292,7 @@ private class SpokenSymptoms(
     val after = state == GroupState.AFTER_SYMPTOM
     val pluralEnding = anyAt(words, i, vocabulary.pluralEndings, vocabulary.fillers)
     if (pluralEnding > 0) {
-      if (after) negated += group
+      if (after) negated += groupNamed
       return pluralEnding
     }
     return anyAt(words, i, vocabulary.endings, vocabulary.fillers).also {
@@ -303,6 +312,13 @@ private class SpokenSymptoms(
     } else {
       group = mutableListOf(type)
       groups += i to group
+      groupNamed = mutableListOf()
+    }
+    // A state ("I'm tired", "feel sick") is said together with the symptoms after it, but "are
+    // gone" is about those named only: "I'm tired and the nausea and pain are gone". The same
+    // symptom named after it is over, so it is left out ("I feel sick and the nausea... are gone")
+    if (state != GroupState.AFTER_STATE_VERB && words[i] !in vocabulary.stateVerbs) {
+      groupNamed += type
     }
     groupState = GroupState.AFTER_SYMPTOM
     symptomEnd = i + length
@@ -377,11 +393,13 @@ private class SpokenSymptoms(
       anyAt(words, i, vocabulary.fillers).also { if (it > 0) groupState = state }
 
   /**
-   * A negation, "or" in a negated list, "the" between symptoms said together, or any other word.
+   * A negation, "or" in a negated list, "the" between symptoms said together, a verb before a state
+   * ("I'm"), or any other word.
    */
   private fun readWord(i: Int, state: GroupState): Int {
     val word = words[i]
     if (word in vocabulary.determiners) groupState = joined(state)
+    if (word in vocabulary.stateVerbs) groupState = GroupState.AFTER_STATE_VERB
     val negates =
         isNegation(word, vocabulary) &&
             (word !in vocabulary.negationsAfterNe ||
