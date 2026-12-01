@@ -894,7 +894,14 @@ class CaregiverOverviewScreenTest {
 
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun lake_phoneHeldSideways_hasNoBoats_theButtonStillSwitches() {
+  fun lake_phoneHeldSideways_hasNoBoats_theButtonStillSwitches() = assertBandWithoutBoats()
+
+  @Test
+  @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
+  fun lake_atLargeFont_hasNoBoats_theButtonStillSwitches() = assertBandWithoutBoats()
+
+  /** The header is the thin band: no boats, and the "Whose care?" button whole, to switch. */
+  private fun assertBandWithoutBoats() {
     showAlexsOverview()
     compose.waitUntil(5_000) { !whoseCareViewModel.uiState.value.isLoading }
     compose.waitForIdle()
@@ -903,6 +910,7 @@ class CaregiverOverviewScreenTest {
         .onNodeWithTag(C.Tag.caregiverLakeBoat("patient"), useUnmergedTree = true)
         .assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.caregiverLakeSwitch("p-anne")).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.overview_whose_care).assertIsFullyVisible()
     openWhoseCare()
     // Nor does the sheet speak of boats
     compose.onNodeWithTag(C.Tag.whose_care_lake_hint).assertDoesNotExist()
