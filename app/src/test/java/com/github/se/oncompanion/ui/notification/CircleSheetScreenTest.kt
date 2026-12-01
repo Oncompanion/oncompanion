@@ -408,6 +408,21 @@ class CircleSheetScreenTest {
   }
 
   @Test
+  fun theSheetOnScreen_marksWhatItShowsSeen_soTheSailboatLosesItsDot() {
+    val vm = seededViewModel()
+    compose.waitForIdle()
+    // Read with the sheet closed: Marc's prescription is new
+    assertEquals(SailboatBadge.NEW, vm.uiState.value.sailboatBadge)
+
+    compose.setContent {
+      OncompanionTheme { CircleSheetScreen(vm, onManage = {}, onAddSomeone = {}, onOpen = {}) }
+    }
+
+    compose.onNodeWithText(string(R.string.circle_sheet_to_confirm)).assertIsDisplayed()
+    compose.waitUntil { vm.uiState.value.sailboatBadge == SailboatBadge.NONE }
+  }
+
+  @Test
   fun screen_readsTheViewModelAgain_afterRotation() {
     val vm = seededViewModel()
     val content = {
