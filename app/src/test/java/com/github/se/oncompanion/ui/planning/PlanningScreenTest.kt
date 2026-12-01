@@ -294,7 +294,8 @@ class PlanningScreenTest {
     compose.onNodeWithTag(C.Tag.planning_scheduled).assertIsDisplayed()
     val medRow = compose.onNodeWithTag(C.Tag.planningItem(med.key))
     medRow.assertIsDisplayed()
-    medRow.assertTextEquals("Medication med", "Frequency: Twice a day")
+    // The row is read with its time: "Today" for a medication on today
+    medRow.assertTextEquals("Today", "Medication med", "Frequency: Twice a day")
     compose.onNodeWithContentDescription("Medication", useUnmergedTree = true).assertExists()
     compose.onNodeWithContentDescription("Appointment", useUnmergedTree = true).assertExists()
     compose.onNodeWithContentDescription("Support event", useUnmergedTree = true).assertExists()

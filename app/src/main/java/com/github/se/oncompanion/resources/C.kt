@@ -164,6 +164,8 @@ object C {
     const val caregiver_overview_journal = "caregiver_overview_journal"
     const val caregiver_overview_full_journal = "caregiver_overview_full_journal"
     const val caregiver_overview_prescriptions_link = "caregiver_overview_prescriptions_link"
+    const val caregiver_overview_help = "caregiver_overview_help"
+    const val caregiver_help_sheet = "caregiver_help_sheet"
 
     const val bottom_navigation_bar = "bottom_navigation_bar"
     const val bottom_navigation_tab_overview = "bottom_navigation_tab_overview"
@@ -252,6 +254,7 @@ object C {
     const val symptom_edit_loading = "symptom_edit_loading"
     const val symptom_edit_error = "symptom_edit_error"
     const val symptom_edit_retry = "symptom_edit_retry"
+    const val symptom_edit_unavailable = "symptom_edit_unavailable"
     const val symptom_edit_not_found = "symptom_edit_not_found"
     const val symptom_detail_edit = "symptom_detail_edit"
     const val symptom_detail_symptoms = "symptom_detail_symptoms"
@@ -371,6 +374,9 @@ object C {
 
     /** The locked card of a section the patient keeps private, by its [CarePermission] name. */
     fun caregiverOverviewPrivate(section: String) = "caregiver_overview_private_$section"
+
+    /** A row of "Help Alex", by its [HelpAction] name. */
+    fun caregiverHelpAction(action: String) = "caregiver_help_action_$action"
 
     fun symptomJournalItem(symptomId: String) = "symptom_journal_item_$symptomId"
 
@@ -506,6 +512,31 @@ object C {
     /** The "Whose care?" sheet over the caregiver's Overview, and its "Follow someone new" row. */
     const val whose_care_sheet = "whose_care_sheet"
     const val whose_care_follow_new = "whose_care_follow_new"
+
+    /** What [uid] logged last, under their name in the sheet. */
+    fun whoseCareNews(uid: String) = "whose_care_news_$uid"
+
+    /** The dot after [uid]'s name when they logged something the caregiver hasn't seen. */
+    fun whoseCareNewDot(uid: String) = "whose_care_new_dot_$uid"
+
+    // The caregiver header's "Whose care?" button when something is new
+    const val overview_whose_care_dot = "overview_whose_care_dot"
+    const val overview_whose_care_glow = "overview_whose_care_glow"
+
+    /** The sheet's "You can also tap a boat on the lake." */
+    const val whose_care_lake_hint = "whose_care_lake_hint"
+
+    /** [uid]'s boat on the caregiver's lake, wherever it sails. */
+    fun caregiverLakeBoat(uid: String) = "caregiver_lake_boat_$uid"
+
+    /** The label of the person shown now, under the notch's boat. */
+    const val caregiver_lake_shown = "caregiver_lake_shown"
+
+    /** What tapping [uid]'s boat behind does: show their day. */
+    fun caregiverLakeSwitch(uid: String) = "caregiver_lake_switch_$uid"
+
+    /** The small far boat that opens "Whose care?", for the people without a boat. */
+    const val caregiver_lake_more = "caregiver_lake_more"
 
     const val removed_from_circle_snackbar = "removed_from_circle_snackbar"
 

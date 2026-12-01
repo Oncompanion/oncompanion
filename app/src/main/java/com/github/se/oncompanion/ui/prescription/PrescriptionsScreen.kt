@@ -89,11 +89,15 @@ fun PrescriptionsScreen(
     bottomBar: @Composable () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-  // Keeps "This month" right while the list is on screen: refreshes when it comes back, then at
-  // each midnight
+  // While the list is on screen: keeps "This month" right (refreshed when it comes back, then at
+  // each midnight), and marks the patient's notifications about what it lists seen
   LifecycleResumeEffect(viewModel) {
     val following = viewModel.followToday()
-    onPauseOrDispose { following.cancel() }
+    val marking = viewModel.markSeenWhileShown()
+    onPauseOrDispose {
+      following.cancel()
+      marking.cancel()
+    }
   }
   PrescriptionsContent(
       uiState = uiState,

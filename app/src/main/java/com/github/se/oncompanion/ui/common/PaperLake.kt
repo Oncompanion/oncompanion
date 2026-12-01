@@ -58,11 +58,14 @@ fun timeOfDayAt(time: LocalTime): TimeOfDay =
  * The illustration is decorative: TalkBack only reads [content].
  *
  * @param time the time whose light the sky shows, e.g. `remember { LocalTime.now() }` on a screen
+ * @param lifted the 315 dp header with more water, for boats to sail on (design: M3, "Paper lake
+ *   header (lifted)"); the band stays the same
  */
 @Composable
 fun PaperLakeHeader(
     time: LocalTime,
     modifier: Modifier = Modifier,
+    lifted: Boolean = false,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
   if (isPaperLakeHeaderBand()) {
@@ -70,12 +73,13 @@ fun PaperLakeHeader(
     return
   }
   val horizon = MaterialTheme.lakeColors.horizonAt(time)
-  Box(modifier.fillMaxWidth().heightIn(min = HEADER_HEIGHT).background(horizon.top)) {
+  val height = if (lifted) LIFTED_HEADER_HEIGHT else HEADER_HEIGHT
+  Box(modifier.fillMaxWidth().heightIn(min = height).background(horizon.top)) {
     // Scaled to cover the width, and kept on the bottom edge so the water always meets the content
     LakeLayers(
-        R.drawable.paper_lake_header,
-        R.drawable.paper_lake_header_water,
-        R.drawable.paper_lake_header_front,
+        if (lifted) R.drawable.paper_lake_lifted else R.drawable.paper_lake_header,
+        if (lifted) R.drawable.paper_lake_lifted_water else R.drawable.paper_lake_header_water,
+        if (lifted) R.drawable.paper_lake_lifted_front else R.drawable.paper_lake_header_front,
         horizon.bottom,
         ContentScale.Crop,
         Alignment.BottomCenter,
@@ -221,6 +225,7 @@ private val DUSK_START = LocalTime.of(18, 0)
 
 // The heights of the header and the band, and of the band's waterline
 private val HEADER_HEIGHT = 210.dp
+private val LIFTED_HEADER_HEIGHT = 315.dp
 private val BAND_HEIGHT = 100.dp
 private val WATERLINE_HEIGHT = 4.dp
 
