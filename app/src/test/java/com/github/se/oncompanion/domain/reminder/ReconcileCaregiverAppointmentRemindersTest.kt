@@ -5,6 +5,7 @@ package com.github.se.oncompanion.domain.reminder
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.*
 import com.github.se.oncompanion.model.reminder.*
@@ -12,7 +13,11 @@ import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.user.*
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.*
 import org.junit.After
@@ -44,16 +49,20 @@ class ReconcileCaregiverAppointmentRemindersTest {
 
   @After fun tearDown() = SessionAccess.reopen()
 
-  private fun coordinator() =
+  private fun coordinator(
+      account: AuthRepository = auth,
+      settings: NotificationPreferencesRepository = preferences,
+      source: AppointmentRepository = appointments,
+  ) =
       ReconcileCaregiverAppointmentReminders(
           AndroidCaregiverAppointmentReminderText(context),
           scheduler,
           plans,
-          auth,
+          account,
           profiles,
           circles,
-          appointments,
-          preferences,
+          source,
+          settings,
           members,
           Clock.fixed(now, ZoneOffset.UTC),
           ZoneOffset.UTC,
@@ -331,5 +340,89 @@ class ReconcileCaregiverAppointmentRemindersTest {
     watch()
     assertEquals(AppointmentReminderSync.FAILED, states.last())
     assertTrue(scheduler.scheduled.isEmpty())
+  }
+
+  @Test
+  fun authAndProfileObservationFailuresReportFailureWithoutScheduling() = runTest {
+    signIn()
+    follow()
+    appointments.seed("patient", appointment())
+    for (source in listOf("auth", "profile")) {
+      auth.observeError = if (source == "auth") IllegalStateException() else null
+      profiles.getProfileError = if (source == "profile") IllegalStateException() else null
+      assertEquals(source, AppointmentReminderSync.FAILED, coordinator().observe().first())
+      assertTrue(scheduler.scheduled.isEmpty())
+      assertTrue(plans.read("caregiver").isEmpty())
+    }
+  }
+
+  @Test
+  fun cancellationIsNeverReportedAsAReadFailure() = runTest {
+    signIn()
+    follow()
+    for (source in listOf("auth", "preferences")) {
+      auth.observeError = if (source == "auth") CancellationException() else null
+      preferences.readFailure = if (source == "preferences") CancellationException() else null
+      val observed = mutableListOf<AppointmentReminderSync>()
+      val job = backgroundScope.launch { coordinator().observe().collect { observed += it } }
+      runCurrent()
+      assertFalse(observed.contains(AppointmentReminderSync.FAILED))
+      assertTrue(scheduler.scheduled.isEmpty())
+      job.cancel()
+      runCurrent()
+    }
+  }
+
+  @Test
+  fun lateSnapshotsAfterAccountChangesCannotScheduleOrCancelAnotherSession() = runTest {
+    signIn()
+    follow()
+    appointments.seed("patient", appointment())
+    // Auth's immediate value can change before its callback reaches the running observation.
+    var current: AuthUser? = auth.currentUser
+    val account =
+        object : AuthRepository by auth {
+          override val currentUser: AuthUser?
+            get() = current
+        }
+    val job = backgroundScope.launch { coordinator(account).observe().collect { states += it } }
+    runCurrent()
+    val accepted = scheduler.scheduled.toList()
+    val receipts = plans.read("caregiver")
+    for (nextAccount in listOf(null, AuthUser("another"))) {
+      current = nextAccount
+      appointments.seed("patient", appointment("late-${nextAccount?.uid}"))
+      runCurrent()
+      assertEquals(AppointmentReminderSync.IDLE, states.last())
+      assertEquals(accepted, scheduler.scheduled)
+      assertEquals(receipts, plans.read("caregiver"))
+      val failingSettings =
+          object : NotificationPreferencesRepository by preferences {
+            override fun observeFollowed(caregiverUid: String) =
+                flow<Map<String, NotificationPreferences>> { throw IllegalStateException() }
+          }
+      assertEquals(
+          AppointmentReminderSync.FAILED,
+          coordinator(account, failingSettings).observe().first(),
+      )
+      assertTrue(scheduler.cancelled.isEmpty())
+      assertEquals(receipts, plans.read("caregiver"))
+    }
+    job.cancel()
+  }
+
+  @Test
+  fun malformedBlankIdsCannotBecomeValidByAddingThePatientPrefix() = runTest {
+    signIn()
+    follow()
+    val source =
+        object : AppointmentRepository by appointments {
+          override fun observeAppointments(uid: String) =
+              flowOf(listOf(appointment(""), appointment(" "), appointment("valid")))
+        }
+    backgroundScope.launch { coordinator(source = source).observe().collect {} }
+    runCurrent()
+    assertEquals(1, scheduler.reminders.size)
+    assertTrue(scheduler.reminders.keys.single().itemId.endsWith("valid"))
   }
 }
