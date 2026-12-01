@@ -41,6 +41,7 @@ import com.github.se.oncompanion.ui.common.ActionSheet
 import com.github.se.oncompanion.ui.common.ActionSheetRow
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
+import com.github.se.oncompanion.ui.common.isPaperLakeHeaderBand
 import com.github.se.oncompanion.ui.overview.entrySummary
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
@@ -95,6 +96,8 @@ fun WhoseCareSheet(
         onDismiss = { leaveThen(onDismiss) },
         onFollowSomeoneNew = { leaveThen(onFollowSomeoneNew) },
         onRetry = viewModel::load,
+        // The lake's boats are only on the tall header
+        showsLakeHint = !isPaperLakeHeaderBand(),
     )
   }
 }
@@ -103,6 +106,8 @@ fun WhoseCareSheet(
  * What the sheet shows in [uiState], without a ViewModel, so tests can check every state. The
  * person shown now only closes the sheet. "Follow someone new" stays under every state, so a list
  * that can't load never stops the caregiver from joining another circle.
+ *
+ * @param showsLakeHint whether the Overview's lake has boats, so the sheet can say they switch too
  */
 @Composable
 internal fun WhoseCareSheetContent(
@@ -113,6 +118,7 @@ internal fun WhoseCareSheetContent(
     onFollowSomeoneNew: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    showsLakeHint: Boolean = false,
 ) {
   // Scrolls whole, so four people at a large font, or a phone held sideways, reach every row
   Column(
@@ -171,6 +177,15 @@ internal fun WhoseCareSheetContent(
           }
     }
     FollowSomeoneNew(onFollowSomeoneNew)
+    // Only where the lake has another boat to tap
+    if (showsLakeHint && uiState.patients.size > 1 && !uiState.isLoading && !uiState.hasError) {
+      Text(
+          stringResource(R.string.whose_care_lake_hint),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(top = Spacing.xs).testTag(C.Tag.whose_care_lake_hint),
+      )
+    }
   }
 }
 
