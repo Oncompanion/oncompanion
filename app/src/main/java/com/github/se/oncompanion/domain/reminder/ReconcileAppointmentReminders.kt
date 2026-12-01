@@ -116,24 +116,36 @@ class ReconcileAppointmentReminders(
       pause(owner, eligible, saved, now)
       return@immediate AppointmentReminderSync.SYNCHRONIZED
     }
+    val blocked = scheduleEligible(owner, eligible, saved, now, repairUndelivered)
+    if (blocked) AppointmentReminderSync.BLOCKED else AppointmentReminderSync.SYNCHRONIZED
+  }
+
+  /**
+   * Schedules the [eligible] appointments whose plan in [saved] changed, recording the accepted
+   * ones; whether Android blocked any of them. With [repair], the undelivered ones are scheduled
+   * again.
+   */
+  private fun scheduleEligible(
+      owner: String,
+      eligible: Map<String, Candidate>,
+      saved: MutableMap<String, AppointmentReminderPlan>,
+      now: Instant,
+      repair: Boolean,
+  ): Boolean {
     var blocked = false
     for ((id, candidate) in eligible) {
-      val appointment = candidate.appointment
-      val due = candidate.due
-      val timing = hash(listOf(appointment.scheduledAt.toString(), appointment.reminder.name))
-      val content = text.format(appointment, zoneId ?: ZoneId.systemDefault())
-      val revision = hash(listOf(content.title, content.text))
-      val next = AppointmentReminderPlan(due, timing, revision)
+      val content = text.format(candidate.appointment, zoneId ?: ZoneId.systemDefault())
+      val next = planOf(candidate, content)
       // Its time passed while the reminders were off: marked done without ringing late
-      if (saved[id]?.timing == PAUSED && due <= now) {
+      if (saved[id]?.timing == PAUSED && candidate.due <= now) {
         saved[id] = next
         plans.write(owner, saved)
         continue
       }
-      if (!needsUpdate(saved[id], next, now, repairUndelivered, key(owner, id))) continue
-      val result =
-          scheduler.schedule(Reminder(key(owner, id), maxOf(due, now), content.title, content.text))
-      if (result == ReminderScheduleResult.SCHEDULED) saved[id] = next
+      if (!needsUpdate(saved[id], next, now, repair, key(owner, id))) continue
+      val reminder =
+          Reminder(key(owner, id), maxOf(candidate.due, now), content.title, content.text)
+      if (scheduler.schedule(reminder) == ReminderScheduleResult.SCHEDULED) saved[id] = next
       else {
         saved.remove(id)
         blocked = true
@@ -141,7 +153,13 @@ class ReconcileAppointmentReminders(
       // Only an accepted plan suppresses a retry; blocked permissions never count as delivery.
       plans.write(owner, saved)
     }
-    if (blocked) AppointmentReminderSync.BLOCKED else AppointmentReminderSync.SYNCHRONIZED
+    return blocked
+  }
+
+  private fun planOf(candidate: Candidate, content: ReminderText): AppointmentReminderPlan {
+    val appointment = candidate.appointment
+    val timing = hash(listOf(appointment.scheduledAt.toString(), appointment.reminder.name))
+    return AppointmentReminderPlan(candidate.due, timing, hash(listOf(content.title, content.text)))
   }
 
   /**
