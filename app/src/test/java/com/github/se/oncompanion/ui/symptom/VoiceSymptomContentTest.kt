@@ -261,6 +261,13 @@ class VoiceSymptomContentTest {
   }
 
   @Test
+  fun aDictatedDayWithoutATimeShowsOnlyTheDate() {
+    show(VoiceUiState.Listening("October 3", SymptomDraft(date = today.minusDays(2))))
+
+    compose.onNodeWithText("Oct 3, 2026").assertIsDisplayed()
+  }
+
+  @Test
   fun afterDone_itSaysTheFormIsBeingFilled_andDoneWaits() {
     show(VoiceUiState.Listening(said, draft, isFinishing = true))
 
