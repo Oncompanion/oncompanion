@@ -515,8 +515,8 @@ private fun AgendaHeading(@StringRes label: Int, tag: String) {
 }
 
 /**
- * The space around a row of the agenda (R3: 16 dp at the sides, 8 dp between rows). A row is at
- * most 512 dp wide (R4: a readable line held sideways), so the Add button sits beside it.
+ * The space around a row of the agenda: 16 dp at the sides, 8 dp between rows. Rows stop at
+ * [ROW_MAX_WIDTH], so held sideways a line stays easy to read and the Add button sits beside them.
  */
 @Composable
 private fun RowSpacing(content: @Composable () -> Unit) {
@@ -527,5 +527,5 @@ private fun RowSpacing(content: @Composable () -> Unit) {
   }
 }
 
-/** R4: rows stop at 512 dp, on the left, in a wide window. */
+/** Rows stop at 512 dp, on the left, in a wide window. */
 private val ROW_MAX_WIDTH = 512.dp

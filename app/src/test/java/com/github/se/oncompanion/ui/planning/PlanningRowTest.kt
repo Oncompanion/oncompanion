@@ -58,7 +58,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The rows of the Planning list (Figma R3 · Parts and R4): content, layout, colors. */
+/** Tests of [PlanningRow]: its content, layout and colors. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PlanningRowTest {
@@ -101,7 +101,7 @@ class PlanningRowTest {
   private lateinit var lake: LakeColors
   private val opened = mutableListOf<PlanningItem>()
 
-  /** The phone shows 24-hour times, as in the Figma; put back what it was after the test. */
+  /** The phone shows 24-hour times, so rows read "14:00"; put back what it was after the test. */
   private val resolver = context.contentResolver
   private val clock12or24 = Settings.System.getString(resolver, Settings.System.TIME_12_24)
 
@@ -162,10 +162,10 @@ class PlanningRowTest {
           .fetchSemanticsNode()
           .boundsInRoot
 
-  /** The time is read with the card, as one row: a screen reader says "14:00, Physiotherapy…". */
   @Test
   fun anAppointmentShowsItsPlace_aMedicationItsFrequency_andTheRowOpens() {
     render(listOf(ondansetron, physio))
+    // The time is read with the card, as one row: a screen reader says "14:00, Physiotherapy…"
     row(physio).assertTextEquals("14:00", "Physiotherapy", "Cabinet Rive")
     row(ondansetron).assertTextEquals("Today", "Ondansetron", "Frequency: 3 times a day")
     compose
@@ -207,12 +207,9 @@ class PlanningRowTest {
     }
   }
 
-  /**
-   * On a 12-hour clock "12:30 PM" is wider than "9:00 AM": the column of times takes the widest, so
-   * both cards start at the same place.
-   */
   @Test
   fun onA12HourClock_theCardsStillLineUp() {
+    // "12:30 PM" is wider than "9:00 AM": both cards start after the widest
     Settings.System.putString(resolver, Settings.System.TIME_12_24, "12")
     val morning =
         physio.copy(
