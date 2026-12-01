@@ -503,6 +503,26 @@ class OnboardingViewModelTest {
   }
 
   @Test
+  fun aFailedSignOut_keepsWaiting_andFinishesOnceRetried() = runTest {
+    val local = FakeLocalSessionRepository().apply { clearError = IllegalStateException("disk") }
+    val (vm, signOut) = switching(local)
+    advanceUntilIdle()
+
+    vm.useAnotherAccount {}
+    advanceUntilIdle()
+    // The session boundary shows the failure and its Retry over this screen, which waits
+    assertEquals(SignOutState.FAILED, signOut.state.value)
+    assertEquals(AccountSwitch.SIGNING_OUT, state(vm).accountSwitch)
+    assertFalse(state(vm).canSwitchAccount)
+
+    local.clearError = null
+    signOut.retry {}
+    advanceUntilIdle()
+    assertEquals(AccountSwitch.DONE, state(vm).accountSwitch)
+    assertTrue(profiles.created.isEmpty())
+  }
+
+  @Test
   fun changesThatMayNotBeSaved_askFirst_thenStayOrDiscard() = runTest {
     for (discard in listOf(false, true)) {
       val local = FakeLocalSessionRepository().apply { synchronizeAction = { error("offline") } }
