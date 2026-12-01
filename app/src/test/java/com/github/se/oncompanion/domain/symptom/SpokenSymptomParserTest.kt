@@ -129,6 +129,15 @@ class SpokenSymptomParserTest {
             Case("nausea 2 to 3 hours ago", listOf(NAUSEA)),
             Case("nausea 2 hours or 3 hours ago", listOf(NAUSEA)),
             Case("nausea 2-3 hours ago", listOf(NAUSEA)),
+            Case("nausea 2, or 3 hours ago", listOf(NAUSEA)),
+            // Only a number can be the other end of a range
+            Case(
+                "headache 2 hours ago and nausea",
+                listOf(HEADACHE, NAUSEA),
+                date = today,
+                time = at(12),
+            ),
+            Case("headache at 9 am and nausea", listOf(HEADACHE, NAUSEA), time = at(9)),
             // A comma isn't a join: the 8 is the duration, the 7 the strength
             Case(
                 "headache 7 out of 10, 8 hours ago",
@@ -293,6 +302,15 @@ class SpokenSymptomParserTest {
             Case("nausées il y a 2 ou 3 heures", listOf(NAUSEA)),
             Case("nausées il y a 2 à 3 heures", listOf(NAUSEA)),
             Case("nausées il y a 2 heures ou 3", listOf(NAUSEA)),
+            Case("nausées il y a 2 heures ou 3, mal à la tête", listOf(NAUSEA, HEADACHE)),
+            // Days ago aren't read, so neither are ranges of them
+            Case("nausées il y a 3 jours", listOf(NAUSEA)),
+            Case("nausées il y a 2 ou 3 jours", listOf(NAUSEA)),
+            // A count after the join isn't the other end of a range
+            Case("vomi il y a 2h et 3 fois", listOf(NAUSEA), emptyMap(), today, at(12)),
+            Case("vomi à 9h et 3 fois", listOf(NAUSEA), time = at(9)),
+            // Two times: not guessed
+            Case("nausées à 8h, mal à la tête à 10h", listOf(NAUSEA, HEADACHE)),
             Case("nausées il y a 1h75", listOf(NAUSEA)),
             Case("4h de sommeil, je suis épuisée", listOf(FATIGUE)),
             // A transcript cut off before the duration
@@ -369,6 +387,7 @@ class SpokenSymptomParserTest {
             // The 3 is a count, not the other end of a range
             Case("nausea 7 out of 10 and 3 times", listOf(NAUSEA), mapOf(NAUSEA to 7)),
             Case("headache 7 or 8 out of 20", listOf(HEADACHE)),
+            Case("headache 7 out of 20 or 8", listOf(HEADACHE)),
             Case("headache 7 or 8 on my scale", listOf(HEADACHE)),
             // A temperature with a decimal doesn't take the next symptom's strength
             Case("fever 38.5, headache 6", listOf(FEVER, HEADACHE), mapOf(HEADACHE to 6)),
@@ -418,6 +437,8 @@ class SpokenSymptomParserTest {
             Case("mal à la tête à 6 heures", listOf(HEADACHE), time = at(6)),
             Case("j'ai vomi 3 fois", listOf(NAUSEA)),
             Case("fièvre à 38", listOf(FEVER)),
+            // 39 is a temperature, not the first end of a range of times
+            Case("fièvre à 39 à 10h", listOf(FEVER), time = at(10)),
             Case("un peu nauséeuse", listOf(NAUSEA)),
             Case("douleur 7,5 sur 10", listOf(PAIN)),
             Case("douleur 7,5", listOf(PAIN)),
