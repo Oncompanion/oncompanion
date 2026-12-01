@@ -6,8 +6,11 @@ import com.github.se.oncompanion.model.appointment.AppointmentRepository
 import com.github.se.oncompanion.model.appointment.AppointmentRepositoryProvider
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.event.*
 import com.github.se.oncompanion.model.medication.MedicationRepository
 import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
+import com.github.se.oncompanion.model.reminder.NotificationPreferencesRepository
+import com.github.se.oncompanion.model.reminder.NotificationPreferencesRepositoryProvider
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
@@ -17,7 +20,9 @@ import kotlinx.coroutines.CancellationException
 enum class ReminderRestoration {
   /** Nothing can be restored without a signed-in patient and cached profile. */
   IDLE,
-  /** Both kinds have been rebuilt; disabled Android permissions remain a retryable outcome. */
+  /**
+   * All reminder kinds have been rebuilt; disabled Android permissions remain a retryable outcome.
+   */
   COMPLETE,
   /** A read or scheduling operation failed; the other kind was still attempted. */
   RETRY,
@@ -29,7 +34,9 @@ fun interface ReminderRestorer {
   suspend fun restore(): ReminderRestoration
 }
 
-/** Rebuilds cached appointment and medication alarms after Android discards them on reboot. */
+/**
+ * Rebuilds cached appointment, medication and event alarms after Android discards them on reboot.
+ */
 class RestoreReminders(
     private val appointments: AppointmentRepository = AppointmentRepositoryProvider.repository,
     private val medications: MedicationRepository = MedicationRepositoryProvider.repository,
@@ -38,6 +45,12 @@ class RestoreReminders(
     private val appointmentReminders: ReconcileAppointmentReminders =
         AppointmentRemindersProvider.coordinator,
     private val medicationReminders: ReconcileMedicationReminders = ReconcileMedicationReminders(),
+    private val events: EventRepository = EventRepositoryProvider.repository,
+    private val registrations: EventRegistrationRepository =
+        EventRegistrationRepositoryProvider.repository,
+    private val preferences: NotificationPreferencesRepository =
+        NotificationPreferencesRepositoryProvider.repository,
+    private val eventReminders: ReconcileEventReminders = EventRemindersProvider.coordinator,
 ) : ReminderRestorer {
   override suspend fun restore(): ReminderRestoration = invoke()
 
@@ -48,13 +61,27 @@ class RestoreReminders(
       if (profiles.getCachedProfile(owner)?.role != Role.PATIENT) return ReminderRestoration.IDLE
       val appointmentsOk = restoreAppointments(owner)
       val medicationsOk = restoreMedications(owner)
-      if (appointmentsOk && medicationsOk) ReminderRestoration.COMPLETE
+      val eventsOk = restoreEvents(owner)
+      if (appointmentsOk && medicationsOk && eventsOk) ReminderRestoration.COMPLETE
       else ReminderRestoration.RETRY
     } catch (error: Exception) {
       if (error is CancellationException) throw error
       ReminderRestoration.RETRY
     }
   }
+
+  private suspend fun restoreEvents(owner: String): Boolean =
+      try {
+        val ids = registrations.getCachedRegisteredEventIds(owner)
+        // No event data or preferences are needed when there are no cached confirmations.
+        val entries = events.getCachedEvents(ids)
+        val enabled = if (ids.isEmpty()) true else preferences.getCached(owner).events
+        eventReminders.reconcile(owner, entries, enabled, repair = true)
+        true
+      } catch (error: Exception) {
+        if (error is CancellationException) throw error
+        false
+      }
 
   private suspend fun restoreAppointments(owner: String): Boolean =
       try {

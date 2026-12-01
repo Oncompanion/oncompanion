@@ -39,7 +39,12 @@ class ReminderCleanupPreferences(
         check(key.ownerUid == ownerUid) { "Cleanup owner mismatch" }
         scheduler.cancel(key)
       }
-      for (name in listOf("appointment_reminder_plans", "medication_reminder_plans")) {
+      for (name in
+          listOf(
+              "appointment_reminder_plans",
+              "medication_reminder_plans",
+              EventReminderPlansProvider.PREFERENCES_NAME,
+          )) {
         context.getSharedPreferences(name, Context.MODE_PRIVATE).edit {
           remove(ownerUid)
           check(commit()) { "Could not clear reminder receipts" }

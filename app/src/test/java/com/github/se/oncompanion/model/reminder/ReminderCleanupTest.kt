@@ -22,6 +22,7 @@ class ReminderCleanupTest {
   private val scheduler = FakeReminderScheduler()
   private val one = ReminderKey("one", "appointment", "visit/one")
   private val tablet = ReminderKey("one", "medication", "pill@18:00")
+  private val event = ReminderKey("one", "event", "yoga")
   private val other = ReminderKey("two", "appointment", "visit")
 
   private fun prefs(name: String) = context.getSharedPreferences(name, Context.MODE_PRIVATE)
@@ -34,13 +35,19 @@ class ReminderCleanupTest {
             "reminder_deliveries",
             "appointment_reminder_plans",
             "medication_reminder_plans",
+            EventReminderPlansProvider.PREFERENCES_NAME,
             "cleanup-test",
         )) prefs(name).edit().clear().commit()
-    for (key in listOf(one, tablet, other)) prefs("reminder_deliveries")
+    for (key in listOf(one, tablet, event, other)) prefs("reminder_deliveries")
         .edit()
         .putString(key.uri().toString(), "version")
         .commit()
-    for (name in listOf("appointment_reminder_plans", "medication_reminder_plans")) prefs(name)
+    for (name in
+        listOf(
+            "appointment_reminder_plans",
+            "medication_reminder_plans",
+            EventReminderPlansProvider.PREFERENCES_NAME,
+        )) prefs(name)
         .edit()
         .putString("one", "receipts")
         .putString("two", "other receipts")
@@ -60,8 +67,13 @@ class ReminderCleanupTest {
     SessionAccess.block()
     val cleanup = ReminderCleanupPreferences(context, scheduler)
     cleanup.clear("one")
-    assertEquals(setOf(one, tablet), scheduler.cancelled.toSet())
-    for (name in listOf("appointment_reminder_plans", "medication_reminder_plans")) {
+    assertEquals(setOf(one, tablet, event), scheduler.cancelled.toSet())
+    for (name in
+        listOf(
+            "appointment_reminder_plans",
+            "medication_reminder_plans",
+            EventReminderPlansProvider.PREFERENCES_NAME,
+        )) {
       assertFalse(prefs(name).contains("one"))
       assertEquals("other receipts", prefs(name).getString("two", null))
     }
@@ -86,10 +98,10 @@ class ReminderCleanupTest {
       ReminderCleanupPreferences(context, faulty).clear("one")
     }
     assertTrue(prefs("appointment_reminder_plans").contains("one"))
-    assertEquals(2, prefs("reminder_cleanup").getStringSet("one", emptySet())!!.size)
+    assertEquals(3, prefs("reminder_cleanup").getStringSet("one", emptySet())!!.size)
     fail = false
     ReminderCleanupPreferences(context, faulty).clear("one")
-    assertEquals(setOf(one, tablet), scheduler.cancelled.toSet())
+    assertEquals(setOf(one, tablet, event), scheduler.cancelled.toSet())
     assertFalse(prefs("medication_reminder_plans").contains("one"))
     assertTrue(prefs("reminder_deliveries").contains(other.uri().toString()))
   }
@@ -135,7 +147,7 @@ class ReminderCleanupTest {
         )
     for (tag in invalid) prefs("reminder_deliveries").edit().putString(tag, "version").commit()
     ReminderCleanupPreferences(context, scheduler).clear("one")
-    assertEquals(setOf(one, tablet), scheduler.cancelled.toSet())
+    assertEquals(setOf(one, tablet, event), scheduler.cancelled.toSet())
     prefs("reminder_cleanup").edit().putStringSet("one", setOf(invalid.first())).commit()
     assertThrows(IllegalStateException::class.java) {
       ReminderCleanupPreferences(context, scheduler).clear("one")

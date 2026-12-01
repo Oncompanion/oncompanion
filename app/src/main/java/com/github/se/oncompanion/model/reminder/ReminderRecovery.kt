@@ -13,6 +13,7 @@ import android.content.Intent
 import androidx.annotation.VisibleForTesting
 import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider
+import com.github.se.oncompanion.domain.reminder.EventRemindersProvider
 import com.github.se.oncompanion.domain.reminder.ReminderRestoration
 import com.github.se.oncompanion.domain.reminder.ReminderRestorer
 import com.github.se.oncompanion.domain.reminder.RestoreReminders
@@ -114,6 +115,7 @@ object ReminderRecoveryProvider {
     )
     ReminderSchedulerProvider.install(context)
     AppointmentRemindersProvider.install(context)
+    EventRemindersProvider.install(context)
     MedicationReminderPlansProvider.install(context)
     current = RestoreReminders()
   }

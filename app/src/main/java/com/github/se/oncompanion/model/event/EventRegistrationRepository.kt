@@ -1,8 +1,10 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.event
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /**
  * The patient's confirmations that they registered for an event with its organizer. Oncompanion
@@ -14,6 +16,9 @@ import kotlinx.coroutines.flow.Flow
  * [com.github.se.oncompanion.model.session.RejectedWrites], which tells the user.
  */
 interface EventRegistrationRepository {
+  /** Reads cached confirmations without waiting for a server or starting a listener. */
+  suspend fun getCachedRegisteredEventIds(uid: String): Set<String> =
+      observeRegisteredEventIds(uid).first()
 
   /**
    * Emits [uid]'s confirmation for [eventId], or null when there is none, now and on every change.

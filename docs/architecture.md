@@ -861,4 +861,20 @@ A notification's event identity maps to the existing event detail route. The sha
 retains only owner/kind/id through sign-in and rotation, rejects another account or caregiver role,
 and consumes once before navigating. A deleted event uses the existing unavailable detail state.
 The M2 US-31 notification/detail frames are the UI reference; no new app-owned screen is added.
-Reboot recovery and clearing event receipts during sign-out are completed by the next slice.
+Reboot recovery and clearing event receipts during sign-out use the same shared recovery flow.
+
+### Cached event recovery (#569)
+
+`RestoreReminders` now attempts all three reminder kinds independently. Event registrations use
+`getCachedRegisteredEventIds`; the corresponding event documents and category preferences are
+read with `Source.CACHE`, through `SessionAccess.operation`. No background recovery request waits
+for a server, starts a listener, or invents missing event content. An unavailable event/preference
+cache returns RETRY and preserves existing event alarms; other categories still recover. With no
+cached confirmations, preferences need not be read. The Android recovery provider installs the
+event adapters before the finite pass. Sign-in/resume use the same live patient observations.
+
+Sign-out's durable cancellation queue already covers every feature identity; it now clears the
+separate event receipt namespace only after all cancellations succeed. A failed commit remains
+retryable, including after Auth has been cleared, while other accounts remain untouched.
+The boot fixture covers appointments, medications and events together; no additional receiver,
+job, database collection, dependency or permission is introduced.

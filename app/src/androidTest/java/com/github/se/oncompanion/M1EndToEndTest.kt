@@ -369,6 +369,7 @@ class M1EndToEndTest {
     }
     ReminderSchedulerProvider.install(context)
     MedicationReminderPlansProvider.install(context)
+    com.github.se.oncompanion.domain.reminder.EventRemindersProvider.install(context)
     val owner = checkNotNull(FirebaseEmulator.auth.currentUser).uid
     // The reminder is set a minute ago, for a clock two minutes behind: it's still to come for the
     // app, so it's scheduled, and Android rings it at once instead of in a minute
@@ -465,6 +466,7 @@ class M1EndToEndTest {
     ReminderSchedulerProvider.install(context)
     com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider.install(context)
     MedicationReminderPlansProvider.install(context)
+    com.github.se.oncompanion.domain.reminder.EventRemindersProvider.install(context)
     ReminderCleanupProvider.install(context)
     val owner = checkNotNull(FirebaseEmulator.auth.currentUser).uid
     val id = runBlocking {

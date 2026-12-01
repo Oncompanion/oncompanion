@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.event
@@ -7,6 +8,8 @@ import kotlinx.coroutines.flow.Flow
 
 /** Reads the Ligue's support events. Events are the same for every user and read-only. */
 interface EventRepository {
+  /** Reads only previously cached event details for a finite background recovery pass. */
+  suspend fun getCachedEvents(ids: Set<String>): List<Event> = ids.mapNotNull { getEvent(it) }
 
   /** Emits the upcoming events (starting from now), soonest first, and again when they change. */
   fun getUpcomingEvents(): Flow<List<Event>>

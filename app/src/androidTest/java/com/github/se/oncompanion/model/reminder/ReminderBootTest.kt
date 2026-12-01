@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.se.oncompanion.domain.reminder.*
 import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.event.*
 import com.github.se.oncompanion.model.medication.*
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
@@ -60,14 +61,14 @@ class ReminderBootTest {
       try {
         if (restored()) complete.countDown()
         assertTrue(
-            "Both cached reminder kinds were rebuilt by the Android job",
+            "All cached reminder kinds were rebuilt by the Android job",
             complete.await(20, java.util.concurrent.TimeUnit.SECONDS),
         )
       } finally {
         versions.unregisterOnSharedPreferenceChangeListener(listener)
       }
       assertEquals(fixture.getString("owner", null), FirebaseEmulator.auth.currentUser?.uid)
-      assertEquals(2, keys().size)
+      assertEquals(3, keys().size)
     } finally {
       ReminderRecovery.foreground(context)
       keys().forEach { AlarmReminderScheduler(context).cancel(it) }
@@ -92,6 +93,7 @@ class ReminderBootTest {
     manager.deleteNotificationChannel(REMINDER_CHANNEL_ID)
     ReminderSchedulerProvider.install(context)
     AppointmentRemindersProvider.install(context)
+    EventRemindersProvider.install(context)
     MedicationReminderPlansProvider.install(context)
     val id =
         AppointmentRepositoryProvider.repository.addAppointment(
@@ -124,11 +126,28 @@ class ReminderBootTest {
                 ),
         ),
     )
+    val eventId = "boot-event-$owner"
+    val starts = Instant.now().plusSeconds(10800)
+    EmulatorTestData.createRawDocument(
+        "events",
+        eventId,
+        """{"title":{"stringValue":"Fictional reboot workshop"},"place":{"stringValue":"Community room"},
+        "summary":{"stringValue":"Summary"},"description":{"stringValue":"Description"},
+        "startAt":{"timestampValue":"$starts"}}""",
+    )
+    EventRepositoryProvider.repository.getEvent(eventId)
+    EventRegistrationRepositoryProvider.repository.confirm(owner, eventId)
+    NotificationPreferencesRepositoryProvider.repository.set(
+        owner,
+        NotificationCategory.EVENTS,
+        true,
+    )
     FirebaseEmulator.firestore.waitForPendingWrites().await()
     assertEquals(ReminderRestoration.COMPLETE, RestoreReminders()())
     val tags =
         setOf(
             ReminderKey(owner, "appointment", id).uri().toString(),
+            ReminderKey(owner, "event", eventId).uri().toString(),
             ReminderKey(owner, "medication", "boot-rx/boot-med@${medicationDay}T$time")
                 .uri()
                 .toString(),
