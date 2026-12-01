@@ -583,6 +583,10 @@
         {
           "type": "text",
           "id": "sources_t"
+        },
+        {
+          "id": "caregiver_schedule_sources",
+          "type": "arrow"
         }
       ],
       "updated": 1794000000000,
@@ -1469,7 +1473,7 @@
       "x": 20,
       "y": 700,
       "width": 994,
-      "height": 275,
+      "height": 325,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1489,8 +1493,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nBoot recovery and full sign-out cancellation remain #454.",
-      "originalText": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nBoot recovery and full sign-out cancellation remain #454.",
+      "text": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nBoot recovery and full sign-out cancellation remain #454.\nCaregiver appointment policy is prepared but not collected: activation, delivery access checks,\ntap navigation and recovery remain planned. Patient and caregiver share timing/receipt rules.",
+      "originalText": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nBoot recovery and full sign-out cancellation remain #454.\nCaregiver appointment policy is prepared but not collected: activation, delivery access checks,\ntap navigation and recovery remain planned. Patient and caregiver share timing/receipt rules.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -1719,6 +1723,10 @@
         {
           "id": "schedule_appointment_plans",
           "type": "arrow"
+        },
+        {
+          "id": "caregiver_schedule_appointment_plans",
+          "type": "arrow"
         }
       ],
       "updated": 1794000000000,
@@ -1945,6 +1953,188 @@
         "elementId": "medication_plans",
         "focus": 0,
         "gap": 0
+      }
+    },
+    {
+      "id": "caregiver_schedule",
+      "type": "rectangle",
+      "x": 1020,
+      "y": 200,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#e67700",
+      "backgroundColor": "#fff3bf",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 1062750933,
+      "version": 1,
+      "versionNonce": 899355977,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "caregiver_schedule_t",
+          "type": "text"
+        },
+        {
+          "id": "caregiver_schedule_sources",
+          "type": "arrow"
+        },
+        {
+          "id": "caregiver_schedule_appointment_plans",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "caregiver_schedule_t",
+      "type": "text",
+      "x": 1030,
+      "y": 212.5,
+      "width": 220,
+      "height": 75,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1721037354,
+      "version": 1,
+      "versionNonce": 130110578,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "Caregiver appointment reminders\nAccess + per-patient preferences\nShared appointment policy",
+      "originalText": "Caregiver appointment reminders\nAccess + per-patient preferences\nShared appointment policy",
+      "fontSize": 14,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "caregiver_schedule",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "caregiver_schedule_sources",
+      "type": "arrow",
+      "x": 1140,
+      "y": 300,
+      "width": 270,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#e67700",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1006822760,
+      "version": 1,
+      "versionNonce": 369603013,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          -270,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "caregiver_schedule",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "sources",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "caregiver_schedule_appointment_plans",
+      "type": "arrow",
+      "x": 1140,
+      "y": 300,
+      "width": 0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#e67700",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1006822760,
+      "version": 1,
+      "versionNonce": 369603013,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "caregiver_schedule",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "appointment_plans",
+        "focus": 0,
+        "gap": 4
       }
     }
   ],

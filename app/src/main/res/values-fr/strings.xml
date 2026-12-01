@@ -924,4 +924,6 @@
     <string name="circle_button">Votre cercle</string>
     <string name="circle_button_new">Votre cercle, du nouveau</string>
     <string name="circle_button_add">Votre cercle, ajouter quelqu’un</string>
+    <!-- Caregiver appointment reminders -->
+    <string name="caregiver_appointment_reminder_title">%1$s · %2$s</string>
 </resources>

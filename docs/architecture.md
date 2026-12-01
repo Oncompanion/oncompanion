@@ -799,3 +799,27 @@ The preview uses one fixed example appointment and shares its formatting with th
 `AppAppearanceRoot` supplies the resolved formatter to Compose screens and shared pickers.
 Follow device uses the phone's date order and rereads the system clock mode on resume.
 Textual month names and AM/PM labels use the app locale.
+
+
+## Caregiver appointment reminder preparation
+
+`ReconcileCaregiverAppointmentReminders` is deliberately not collected by the app yet. Its
+caller must supply a caregiver-only `AppointmentReminderPlans` store and the shared device
+scheduler. It observes joined circles, checks each patient's Planning through `ObserveCareSection`,
+and reads the caregiver's per-patient choices from `NotificationPreferencesRepository` (#784).
+No patient profile is read: the display name comes from the joined-circle link.
+
+Both appointment coordinators delegate timing, accepted-plan hashes, duplicate suppression and
+paused-reminder behavior to `AppointmentReminderReconciliation`. Caregiver keys use the caregiver
+uid, feature `caregiver-appointment`, and a length-prefixed patient uid followed by the appointment
+id. This prevents collisions between patients, accounts and patient-owned reminders. Display text
+reuses the patient's localized time/location formatter, prefixing the patient's first name.
+Unknown access or failed appointment reads cancel that patient's alarms while retaining paused
+receipts; other patients keep updating. A preference observation failure suspends all caregiver
+appointment delivery until observation is restarted. Missed times during suspension do not replay.
+
+Activation must install isolated receipts and include them in sign-out cleanup, recheck access at
+notification delivery, add authenticated caregiver navigation, and integrate recovery (#454).
+Existing receivers do not accept this new feature key yet. This preparatory slice does not finish
+#747 or the complete cross-feature live revocation work in #750. The caregiver settings UI (#791)
+is a companion to the preference repository, not a compile dependency of this domain policy.
