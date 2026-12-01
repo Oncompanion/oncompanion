@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.reminder.FakeNotificationPreferencesRepository
@@ -119,11 +120,14 @@ class NotificationSettingsScreenTest {
     val on = NotificationPreferences()
     val cases =
         listOf(
-            NotificationSettingsUiState(on, access = ReminderAccess.OFFER) to "Enable",
+            NotificationSettingsUiState(on, access = ReminderAccess.OFFER) to
+                ("Allow notifications" to "Enable"),
             NotificationSettingsUiState(on, access = ReminderAccess.APP_BLOCKED) to
-                "Open Android settings",
+                ("Notifications are blocked" to "Open Android settings"),
+            NotificationSettingsUiState(on, access = ReminderAccess.CHANNEL_BLOCKED) to
+                ("Care reminders are blocked" to "Open Android settings"),
             NotificationSettingsUiState(on, access = ReminderAccess.EXACT_BLOCKED) to
-                "Open Android settings",
+                ("Allow alarms and reminders" to "Open Android settings"),
             NotificationSettingsUiState(on, access = ReminderAccess.READY) to null,
             NotificationSettingsUiState(on) to null,
             NotificationSettingsUiState(
@@ -131,13 +135,17 @@ class NotificationSettingsScreenTest {
                 access = ReminderAccess.APP_BLOCKED,
             ) to null,
         )
-    for ((state, action) in cases) {
+    for ((state, banner) in cases) {
       showContent(state)
-      val banner = compose.onNodeWithTag(C.Tag.notification_settings_access_action)
-      if (action == null) banner.assertDoesNotExist()
-      else banner.performScrollTo().assertTextContains(action).performClick()
+      val action = compose.onNodeWithTag(C.Tag.notification_settings_access_action)
+      if (banner == null) action.assertDoesNotExist()
+      else {
+        val (message, label) = banner
+        compose.onNodeWithText(message, substring = true).performScrollTo().assertIsDisplayed()
+        action.performScrollTo().assertTextContains(label).performClick()
+      }
     }
-    assertEquals(3, allows)
+    assertEquals(4, allows)
   }
 
   @Test
@@ -177,6 +185,34 @@ class NotificationSettingsScreenTest {
     // Refused once, turning another one on doesn't ask again
     switch(NotificationCategory.APPOINTMENTS).performClick()
     assertEquals(request, shadowOf(compose.activity).lastRequestedPermission)
+  }
+
+  @Test
+  @Config(sdk = [33])
+  fun turningOneOff_neverAsksForThePermission() {
+    ShadowAlarmManager.setCanScheduleExactAlarms(true)
+    shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    show(model())
+    // Every kind is on and Android could still be asked
+    switch(NotificationCategory.EVENTS).performClick().assertIsOff()
+    assertNull(shadowOf(compose.activity).lastRequestedPermission)
+  }
+
+  @Test
+  @Config(sdk = [33])
+  fun comingBackFromAndroidsSettings_showsWhatTheyAllowNow() {
+    ShadowAlarmManager.setCanScheduleExactAlarms(true)
+    shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    history.markRequested()
+    show(model())
+    compose.onNodeWithText("blocked", substring = true).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.notification_settings_access_action).performClick()
+
+    // Allowed in Android's settings, then back to the app
+    shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+    compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+    compose.onNodeWithTag(C.Tag.notification_settings_access).assertDoesNotExist()
   }
 
   @Test

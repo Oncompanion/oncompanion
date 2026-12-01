@@ -39,9 +39,9 @@ import com.github.se.oncompanion.ui.reminder.openReminderSettings
 import com.github.se.oncompanion.ui.reminder.reminderAccess
 
 /**
- * The patient's Notifications settings: one switch per kind of reminder. Turning one on asks
- * Android for the notification permission the first time; once refused, the screen says so and
- * opens Android's settings instead.
+ * The patient's Notifications settings: one switch per kind of reminder (design: M3, "13 · #134 All
+ * enabled"). Turning one on asks Android for the notification permission the first time; once
+ * refused, the screen says so and opens Android's settings instead.
  *
  * @param history optional storage override; otherwise uses the shared device history provider
  */
@@ -119,8 +119,13 @@ internal fun AndroidAccessBanner(anyOn: Boolean, access: ReminderAccess?, onAllo
   Column(Modifier.testTag(C.Tag.notification_settings_access)) {
     LakeBanner(
         stringResource(
-            if (offer) R.string.notification_settings_offer
-            else R.string.notification_settings_blocked
+            // Each case names the switch to turn on in Android's settings
+            when (access) {
+              ReminderAccess.OFFER -> R.string.notification_settings_offer
+              ReminderAccess.CHANNEL_BLOCKED -> R.string.notification_settings_channel
+              ReminderAccess.EXACT_BLOCKED -> R.string.notification_settings_exact
+              else -> R.string.notification_settings_blocked
+            }
         ),
         actionLabel =
             stringResource(

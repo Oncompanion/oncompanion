@@ -1005,6 +1005,10 @@
     <string name="caregiver_notification_settings_nobody">You don\'t follow anyone yet, so there are no reminders to choose.</string>
     <!-- %1$s is the person's first name, %2$s the section they don't share, e.g. "Prescriptions" -->
     <string name="caregiver_notification_settings_not_shared">%1$s doesn\'t share %2$s with you</string>
+    <!-- Only the "Care reminders" notification category is blocked in Android settings -->
+    <string name="notification_settings_channel">Care reminders are blocked in Android settings, so you won\'t get these reminders.</string>
+    <!-- Only Android's "Alarms & reminders" access is off -->
+    <string name="notification_settings_exact">Allow alarms and reminders in Android settings so these reminders arrive on time.</string>
 
     <!-- Medication reminders in the prescription form -->
     <string name="medication_reminders_section">Reminders</string>
