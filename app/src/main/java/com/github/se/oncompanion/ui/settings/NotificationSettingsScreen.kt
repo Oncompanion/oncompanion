@@ -136,8 +136,13 @@ private fun AndroidAccessBanner(state: NotificationSettingsUiState, onAllow: () 
   Column(Modifier.testTag(C.Tag.notification_settings_access)) {
     LakeBanner(
         stringResource(
-            if (offer) R.string.notification_settings_offer
-            else R.string.notification_settings_blocked
+            // Each case names the switch to turn on in Android's settings
+            when (access) {
+              ReminderAccess.OFFER -> R.string.notification_settings_offer
+              ReminderAccess.CHANNEL_BLOCKED -> R.string.notification_settings_channel
+              ReminderAccess.EXACT_BLOCKED -> R.string.notification_settings_exact
+              else -> R.string.notification_settings_blocked
+            }
         ),
         actionLabel =
             stringResource(

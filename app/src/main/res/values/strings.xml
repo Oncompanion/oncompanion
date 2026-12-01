@@ -1000,6 +1000,10 @@
     <!-- Shown while notifications are not yet allowed; the button asks Android -->
     <string name="notification_settings_offer">Allow notifications to get these reminders.</string>
     <string name="notification_settings_blocked">Notifications are blocked in Android settings, so you won\'t get these reminders.</string>
+    <!-- Only the "Care reminders" notification category is blocked in Android settings -->
+    <string name="notification_settings_channel">Care reminders are blocked in Android settings, so you won\'t get these reminders.</string>
+    <!-- Only Android's "Alarms & reminders" access is off -->
+    <string name="notification_settings_exact">Allow alarms and reminders in Android settings so these reminders arrive on time.</string>
 
     <!-- Medication reminders in the prescription form -->
     <string name="medication_reminders_section">Reminders</string>

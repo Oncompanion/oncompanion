@@ -119,11 +119,14 @@ class NotificationSettingsScreenTest {
     val on = NotificationPreferences()
     val cases =
         listOf(
-            NotificationSettingsUiState(on, access = ReminderAccess.OFFER) to "Enable",
+            NotificationSettingsUiState(on, access = ReminderAccess.OFFER) to
+                ("Allow notifications" to "Enable"),
             NotificationSettingsUiState(on, access = ReminderAccess.APP_BLOCKED) to
-                "Open Android settings",
+                ("Notifications are blocked" to "Open Android settings"),
+            NotificationSettingsUiState(on, access = ReminderAccess.CHANNEL_BLOCKED) to
+                ("Care reminders are blocked" to "Open Android settings"),
             NotificationSettingsUiState(on, access = ReminderAccess.EXACT_BLOCKED) to
-                "Open Android settings",
+                ("Allow alarms and reminders" to "Open Android settings"),
             NotificationSettingsUiState(on, access = ReminderAccess.READY) to null,
             NotificationSettingsUiState(on) to null,
             NotificationSettingsUiState(
@@ -131,13 +134,17 @@ class NotificationSettingsScreenTest {
                 access = ReminderAccess.APP_BLOCKED,
             ) to null,
         )
-    for ((state, action) in cases) {
+    for ((state, banner) in cases) {
       showContent(state)
-      val banner = compose.onNodeWithTag(C.Tag.notification_settings_access_action)
-      if (action == null) banner.assertDoesNotExist()
-      else banner.performScrollTo().assertTextContains(action).performClick()
+      val action = compose.onNodeWithTag(C.Tag.notification_settings_access_action)
+      if (banner == null) action.assertDoesNotExist()
+      else {
+        val (message, label) = banner
+        compose.onNodeWithText(message, substring = true).performScrollTo().assertIsDisplayed()
+        action.performScrollTo().assertTextContains(label).performClick()
+      }
     }
-    assertEquals(3, allows)
+    assertEquals(4, allows)
   }
 
   @Test
