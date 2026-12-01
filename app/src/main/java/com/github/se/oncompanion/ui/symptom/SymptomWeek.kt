@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.ui.symptom
 
 import com.github.se.oncompanion.model.symptom.SymptomType
+import com.github.se.oncompanion.model.symptom.sameName
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -80,9 +81,3 @@ fun weekSummaryOf(days: List<JournalDay>, today: LocalDate): WeekSummary? {
           }
   return WeekSummary(weekDays, entries.size, mostOften)
 }
-
-/** [name] without case or extra spaces, to compare two names of a symptom. */
-internal fun sameName(name: String): String =
-    name.trim().lowercase().split(SPACES).joinToString(" ")
-
-private val SPACES = Regex("""\s+""")
