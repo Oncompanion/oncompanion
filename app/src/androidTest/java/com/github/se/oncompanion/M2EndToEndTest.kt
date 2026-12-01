@@ -34,6 +34,7 @@ import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.MedicationRepositoryFirestore
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.auth.GoogleCredentialProvider
 import com.github.se.oncompanion.ui.navigation.Route
@@ -175,6 +176,7 @@ class M2EndToEndTest {
     signOutThroughProfile()
 
     signIn(patient, patientGreeting())
+    assertTheCaregiversSymptomIsNews()
     openSymptoms(asPatient = true)
     assertSymptom("FATIGUE", patientNotes)
     val addedBy = compose.activity.getString(R.string.symptom_added_by, circleName)
@@ -537,6 +539,29 @@ class M2EndToEndTest {
           if (asPatient) C.Tag.overview_journal_link else C.Tag.caregiver_overview_full_journal,
           hasTestTag(C.Tag.symptom_journal_add),
       )
+
+  /**
+   * The patient's "Your circle" sheet shows the caregiver's entry as news ("… logged for you",
+   * "Nausea"), and its row opens that entry.
+   */
+  private fun assertTheCaregiversSymptomIsNews() {
+    val loggedForYou = hasText("logged for you", substring = true)
+    ui.open(C.Tag.circle_button, loggedForYou)
+    // The notification's ID holds the entry's, which the test doesn't know: match the kind
+    val opensTheEntry =
+        SemanticsMatcher("opens a logged symptom") {
+          it.config
+              .getOrNull(SemanticsProperties.TestTag)
+              ?.startsWith(C.Tag.circleSheetOpen("${NotificationKind.SYMPTOM_LOGGED}_")) == true
+        }
+    ui.waitFor(
+        opensTheEntry and
+            hasText(compose.activity.getString(R.string.symptom_type_nausea), substring = true)
+    )
+    ui.open(opensTheEntry, hasTestTag(C.Tag.symptom_detail_content))
+    ui.waitFor(hasText(caregiverNotes)).reveal().assertIsDisplayed()
+    ui.open(C.Tag.symptom_back_button, patientGreeting())
+  }
 
   private fun logSymptom(type: String, notes: String) {
     ui.open(C.Tag.symptom_journal_add, hasTestTag(C.Tag.symptomAddType(type))).performClick()

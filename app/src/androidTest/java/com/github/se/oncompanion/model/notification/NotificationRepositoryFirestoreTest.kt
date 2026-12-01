@@ -6,8 +6,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.medication.ManageMedicationSchedule
 import com.github.se.oncompanion.domain.medication.MedicationDraft
 import com.github.se.oncompanion.domain.medication.PrescriptionDraft
+import com.github.se.oncompanion.domain.notification.NotifyThePatient
 import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryFirestore
 import com.github.se.oncompanion.model.medication.MedicationRepositoryFirestore
+import com.github.se.oncompanion.model.symptom.SymptomEntry
+import com.github.se.oncompanion.model.symptom.SymptomRepositoryFirestore
+import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.google.firebase.Timestamp
@@ -248,15 +252,18 @@ class NotificationRepositoryFirestoreTest {
   // ---- notify: the caregiver's phone tells the patient, right after saving the prescription ----
 
   /** carol joins alice's circle, allowed to add prescriptions, and stays signed in. */
-  private suspend fun carolMayAddAlicesPrescriptions(): String {
+  private suspend fun carolMayAddAlicesPrescriptions(): String = carolMayAddTo("PRESCRIPTIONS")
+
+  /** carol joins alice's circle, allowed to see and add to [section], and stays signed in. */
+  private suspend fun carolMayAddTo(section: String): String {
     val carolUid = EmulatorTestData.createUser("carol")
     EmulatorTestData.replaceRawDocument(
         "users/$aliceUid/${CareCircleRepositoryFirestore.COLLECTION}",
         carolUid,
         """{"firstName": {"stringValue": "Carol"},
             "relationship": {"stringValue": "SISTER"},
-            "permissions": {"arrayValue": {"values": [{"stringValue": "PRESCRIPTIONS"}]}},
-            "canAdd": {"arrayValue": {"values": [{"stringValue": "PRESCRIPTIONS"}]}},
+            "permissions": {"arrayValue": {"values": [{"stringValue": "$section"}]}},
+            "canAdd": {"arrayValue": {"values": [{"stringValue": "$section"}]}},
             "inviteCode": {"stringValue": "ABCDEFGHJK"}}""",
     )
     return carolUid
@@ -358,6 +365,45 @@ class NotificationRepositoryFirestoreTest {
         assertEquals(carolUid to "Carol", received.actorUid to received.actorFirstName)
         assertFalse(received.seen)
       }
+
+  @Test
+  fun caregiversSymptomSavedOffline_reachesThePatient_withItsNotification(): Unit = runBlocking {
+    val carolUid = carolMayAddTo("SYMPTOMS")
+    val symptoms = SymptomRepositoryFirestore(dbProvider = { db })
+    val entry =
+        SymptomEntry(
+            types = listOf(SymptomType.NAUSEA),
+            strengths = mapOf(SymptomType.NAUSEA to 3),
+            occurredAt = Instant.now().minusSeconds(60),
+            addedBy = carolUid,
+            addedByName = "Carol",
+        )
+    db.disableNetwork().await()
+
+    // What carol's symptom form does when she saves
+    val entryId =
+        withTimeout(2.seconds) {
+          symptoms.addSymptom(aliceUid, entry).also {
+            NotifyThePatient(repository)(
+                aliceUid,
+                NotificationKind.SYMPTOM_LOGGED,
+                it,
+                carolUid,
+                "Carol",
+            )
+          }
+        }
+
+    // Back online, the server applies the entry, then accepts its notification
+    db.enableNetwork().await()
+    awaitServerAck()
+    EmulatorTestData.signIn("alice")
+    val received = repository.observeRecent(aliceUid).awaitFirst { it.isNotEmpty() }.single()
+    assertEquals(NotificationKind.SYMPTOM_LOGGED, received.kind)
+    assertEquals(entryId, received.itemId)
+    assertEquals(carolUid to "Carol", received.actorUid to received.actorFirstName)
+    assertFalse(received.seen)
+  }
 
   @Test
   fun notify_again_isRefusedQuietly_andCantMakeItUnseen(): Unit = runBlocking {
