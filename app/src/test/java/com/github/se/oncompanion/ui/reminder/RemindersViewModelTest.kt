@@ -1,0 +1,437 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
+
+package com.github.se.oncompanion.ui.reminder
+
+import android.content.Intent
+import androidx.core.net.toUri
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
+import com.github.se.oncompanion.domain.auth.SignOut
+import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
+import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
+import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
+import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.auth.AuthRepository
+import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.medication.FakeMedicationRepository
+import com.github.se.oncompanion.model.medication.Medication
+import com.github.se.oncompanion.model.medication.Prescription
+import com.github.se.oncompanion.model.reminder.*
+import com.github.se.oncompanion.model.session.*
+import com.github.se.oncompanion.model.user.*
+import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import java.time.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.test.*
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Integration policy: cached appointments, settings retry and account-bound one-shot taps. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class RemindersViewModelTest {
+  private val dispatcher = StandardTestDispatcher()
+  private val auth = FakeAuthRepository { AuthUser(it) }
+  private val profiles = FakeUserProfileRepository()
+  private val appointments = FakeAppointmentRepository()
+  private val alarms = FakeReminderScheduler()
+  private val receipts = FakeAppointmentReminderPlans()
+  private val medications = FakeMedicationRepository()
+  private val medicationPlans = FakeMedicationReminderPlans()
+  private val store = ViewModelStore()
+  private val now = Instant.parse("2030-01-01T12:00:00Z")
+  private val key = ReminderKey("patient", "appointment", "visit")
+  private var tick = now
+  private val clock =
+      object : Clock() {
+        override fun getZone() = ZoneOffset.UTC
+
+        override fun withZone(zone: ZoneId) = this
+
+        override fun instant() = tick
+      }
+  private val signOutScope = CoroutineScope(SupervisorJob() + dispatcher)
+  private val local = FakeLocalSessionRepository()
+  private lateinit var signOut: SignOut
+
+  @Before
+  fun before() =
+      runTest(dispatcher) {
+        Dispatchers.setMain(dispatcher)
+        SessionAccess.reopen()
+        profiles.seed(UserProfile("patient", Role.PATIENT, "Alex"))
+        auth.signInWithGoogle("patient")
+        signOut = SignOut(auth, local, signOutScope)
+        signOut.initialize(FakeCleanupJournal())
+      }
+
+  @After
+  fun after() {
+    store.clear()
+    signOutScope.cancel()
+    Dispatchers.resetMain()
+    SessionAccess.reopen()
+  }
+
+  private fun model(
+      saved: SavedStateHandle = SavedStateHandle(),
+      account: AuthRepository = auth,
+  ): RemindersViewModel {
+    val text = AppointmentReminderText { appointment, _ ->
+      ReminderText(appointment.title, "Fictional date")
+    }
+    val coordinator =
+        ReconcileAppointmentReminders(
+            text,
+            appointments,
+            account,
+            profiles,
+            alarms,
+            receipts,
+            clock,
+        )
+    val medicationReminders =
+        ReconcileMedicationReminders(
+            medications,
+            account,
+            alarms,
+            medicationPlans,
+            clock,
+            ZoneOffset.UTC,
+        )
+    return RemindersViewModel(saved, coordinator, account, profiles, signOut, medicationReminders)
+        .also { store.put("reminders", it) }
+  }
+
+  private fun appointment(id: String) = ReminderTarget(ReminderTarget.Kind.APPOINTMENT, id)
+
+  private fun prescription(id: String) = ReminderTarget(ReminderTarget.Kind.PRESCRIPTION, id)
+
+  private suspend fun seed() {
+    appointments.seed(
+        "patient",
+        Appointment("visit", "Fictional visit", now.plusSeconds(7200), AppointmentType.OTHER),
+    )
+  }
+
+  @Test
+  fun settingsRetry_restoresLostAlarm_butNeverReplaysAConsumedImmediateReminder() =
+      runTest(dispatcher) {
+        seed()
+        alarms.result = ReminderScheduleResult.EXACT_ALARMS_BLOCKED
+        val vm = model()
+        runCurrent()
+        assertTrue(receipts.read("patient").isEmpty())
+        alarms.result = ReminderScheduleResult.SCHEDULED
+        vm.refresh()
+        runCurrent()
+        assertEquals(1, alarms.reminders.size)
+        // Android removed an accepted exact alarm while access was off; its due time passes.
+        alarms.reminders.clear()
+        tick = now.plusSeconds(4000)
+        vm.refresh()
+        runCurrent()
+        assertEquals(tick, alarms.reminders[key]?.at)
+        alarms.delivered += key
+        val count = alarms.scheduled.size
+        repeat(3) {
+          vm.refresh()
+          runCurrent()
+        }
+        assertEquals(count, alarms.scheduled.size)
+      }
+
+  /** A fictional medication taken at 18:00 today, the only reminder still to come. */
+  private fun seedMedication() {
+    val today = LocalDate.of(2030, 1, 1)
+    medications.seed(
+        "patient",
+        Prescription(
+            "rx",
+            prescribedOn = today,
+            medications =
+                listOf(
+                    Medication(
+                        "med",
+                        "rx",
+                        "Fictional tablet",
+                        startDate = today,
+                        durationDays = 1,
+                        reminderTimes = listOf(LocalTime.of(18, 0)),
+                    )
+                ),
+        ),
+    )
+  }
+
+  private val medicationKey = ReminderKey("patient", "medication", "rx/med@2030-01-01T18:00")
+
+  @Test
+  fun medicationReminders_ring_andResumeRestoresTheAlarmsAndroidRemoved() =
+      runTest(dispatcher) {
+        seedMedication()
+        val vm = model()
+        runCurrent()
+        assertEquals(MedicationReminderSync.SYNCHRONIZED, vm.uiState.value.medicationSync)
+        assertEquals("Fictional tablet", alarms.reminders[medicationKey]?.title)
+        // Android removed the alarm while the exact alarm access was off
+        alarms.reminders.clear()
+        vm.refresh()
+        runCurrent()
+        assertEquals(now.plusSeconds(6 * 3600), alarms.reminders[medicationKey]?.at)
+      }
+
+  @Test
+  fun aMedicationChangeDuringSignOut_schedulesNothing() =
+      runTest(dispatcher) {
+        seedMedication()
+        model()
+        runCurrent()
+        assertNotNull(alarms.reminders[medicationKey])
+        // Sign-out waits for the server, still signed in: only the ViewModel can stop scheduling
+        local.synchronizeAction = { awaitCancellation() }
+        signOut.begin {}
+        runCurrent()
+        val count = alarms.scheduled.size
+        medications.seed(
+            "patient",
+            Prescription(
+                "rx",
+                prescribedOn = LocalDate.of(2030, 1, 1),
+                medications =
+                    listOf(
+                        Medication(
+                            "med",
+                            "rx",
+                            "Fictional tablet",
+                            startDate = LocalDate.of(2030, 1, 1),
+                            durationDays = 1,
+                            reminderTimes = listOf(LocalTime.of(18, 0), LocalTime.of(20, 0)),
+                        )
+                    ),
+            ),
+        )
+        runCurrent()
+        assertEquals(count, alarms.scheduled.size)
+      }
+
+  @Test
+  fun aMedicationReadFailure_neverStopsTheAppointmentReminders_andResumeRetriesIt() =
+      runTest(dispatcher) {
+        seed()
+        seedMedication()
+        val vm = model()
+        runCurrent()
+        medications.failRunningReads(IllegalStateException("fictional failure"))
+        runCurrent()
+        assertEquals(MedicationReminderSync.FAILED, vm.uiState.value.medicationSync)
+        // The appointments are still followed: a new one is scheduled
+        appointments.seed(
+            "patient",
+            Appointment(
+                "later",
+                "Fictional check-up",
+                now.plusSeconds(9000),
+                AppointmentType.OTHER,
+            ),
+        )
+        runCurrent()
+        assertNotNull(alarms.reminders[ReminderKey("patient", "appointment", "later")])
+        vm.refresh()
+        runCurrent()
+        assertEquals(MedicationReminderSync.SYNCHRONIZED, vm.uiState.value.medicationSync)
+      }
+
+  @Test
+  fun tap_waitsForSignInAndProfile_thenConsumesOnce_andRejectsOtherAccountsAndCaregivers() =
+      runTest(dispatcher) {
+        auth.signOut()
+        val vm = model()
+        vm.open("patient", appointment("visit"))
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        auth.signInWithGoogle("patient")
+        runCurrent()
+        assertEquals(appointment("visit"), vm.uiState.value.target)
+        assertTrue(vm.consume())
+        assertFalse(vm.consume())
+        for (uid in listOf("other", "caregiver")) {
+          profiles.seed(UserProfile(uid, Role.CAREGIVER, "Sam"))
+          auth.signInWithGoogle(uid)
+          vm.open("patient", appointment("visit"))
+          runCurrent()
+          assertNull(vm.uiState.value.target)
+          assertFalse(vm.consume())
+        }
+        vm.open("caregiver", appointment("visit"))
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+      }
+
+  @Test
+  fun staleTap_isRejectedAtConsumption_andCleanupClearsSavedNavigation() =
+      runTest(dispatcher) {
+        val saved = SavedStateHandle()
+        val vm = model(saved)
+        vm.open("patient", appointment("visit"))
+        runCurrent()
+        auth.signInWithGoogle("other") // Don't dispatch the observation yet.
+        assertFalse(vm.consume())
+        auth.signInWithGoogle("patient")
+        vm.open("patient", appointment("visit"))
+        runCurrent()
+        SessionAccess.block()
+        assertFalse(vm.consume())
+        SessionAccess.reopen()
+        vm.open("patient", appointment("visit"))
+        runCurrent()
+        signOut.begin {}
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        assertNull(saved.get<List<String>>("reminder_request"))
+      }
+
+  @Test
+  fun accountLostBeforeItsCallback_cannotResolveOrConsumeTheOldTap() =
+      runTest(dispatcher) {
+        var current: AuthUser? = AuthUser("patient")
+        val account =
+            object : AuthRepository by auth {
+              override val currentUser
+                get() = current
+            }
+        val vm = model(account = account)
+        for (next in listOf(null, AuthUser("other"))) {
+          current = next
+          vm.open("patient", appointment("visit"))
+          vm.refresh()
+          runCurrent()
+          assertNull(vm.uiState.value.target)
+          assertFalse(vm.consume())
+          runCurrent()
+        }
+        current = AuthUser("patient")
+        vm.open("patient", appointment("visit"))
+        runCurrent()
+        assertEquals(appointment("visit"), vm.uiState.value.target)
+        current = null // No observable callback before navigation consumes the request.
+        assertFalse(vm.consume())
+      }
+
+  @Test
+  fun savedRequest_survivesRecreation_butHandledRequestDoesNot() =
+      runTest(dispatcher) {
+        val saved = SavedStateHandle()
+        model(saved).open("patient", appointment("visit"))
+        runCurrent()
+        val restored =
+            SavedStateHandle(
+                mapOf("reminder_request" to saved.get<List<String>>("reminder_request"))
+            )
+        store.clear()
+        val vm = model(restored)
+        runCurrent()
+        assertEquals(appointment("visit"), vm.uiState.value.target)
+        assertTrue(vm.consume())
+        vm.refresh()
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        vm.open("", appointment("visit"))
+        vm.open("patient", appointment(""))
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+      }
+
+  @Test
+  fun resume_retriesFailedReads_withoutInventingADeletionOrNavigationTarget() =
+      runTest(dispatcher) {
+        profiles.getProfileError = java.io.IOException()
+        val vm = model()
+        vm.open("patient", appointment("visit"))
+        runCurrent()
+        assertEquals(
+            com.github.se.oncompanion.domain.reminder.AppointmentReminderSync.FAILED,
+            vm.uiState.value.appointmentSync,
+        )
+        assertNull(vm.uiState.value.target)
+        profiles.getProfileError = null
+        vm.refresh()
+        runCurrent()
+        assertEquals(appointment("visit"), vm.uiState.value.target)
+        assertTrue(vm.consume())
+        assertEquals(
+            com.github.se.oncompanion.domain.reminder.AppointmentReminderSync.SYNCHRONIZED,
+            vm.uiState.value.appointmentSync,
+        )
+      }
+
+  @Test
+  fun tap_waitsForAnUnknownProfile_toBecomeAPatient() =
+      runTest(dispatcher) {
+        auth.signInWithGoogle("new-patient")
+        val vm = model()
+        vm.open("new-patient", appointment("visit"))
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        assertFalse(vm.consume())
+        vm.open("new-patient", appointment("visit"))
+        runCurrent()
+        profiles.seed(UserProfile("new-patient", Role.PATIENT, "Alex"))
+        runCurrent()
+        assertEquals(appointment("visit"), vm.uiState.value.target)
+        assertTrue(vm.consume())
+      }
+
+  @Test
+  fun intent_acceptsOnlyReminderKeys_andPreservesEncodedIdentifiers() {
+    val cases =
+        listOf(
+            "oncompanion-reminder://local/patient/appointment/visit%2Fone" to
+                ("patient" to appointment("visit/one")),
+            // A medication reminder opens the prescription its ID starts with
+            "oncompanion-reminder://local/patient/medication/rx%2Fmed%402030-01-01T18%3A00" to
+                ("patient" to prescription("rx")),
+            "oncompanion-reminder://local/patient/medication/med%402030-01-01T18%3A00" to null,
+            "oncompanion-reminder://local/patient/medication/%2Fmed" to null,
+            "oncompanion-reminder://local/patient/event/visit" to null,
+            "https://local/patient/appointment/visit" to null,
+            "oncompanion-reminder://other/patient/appointment/visit" to null,
+            "oncompanion-reminder://local/patient/appointment" to null,
+            "oncompanion-reminder://local/%20/appointment/visit" to null,
+        )
+    for ((uri, expected) in cases) assertEquals(
+        uri,
+        expected,
+        Intent(Intent.ACTION_VIEW, uri.toUri()).reminderTarget(),
+    )
+    assertNull(Intent().reminderTarget())
+    assertNull(Intent(Intent.ACTION_MAIN, cases.first().first.toUri()).reminderTarget())
+  }
+
+  @Test
+  fun aPrescriptionTap_isCheckedLikeAnAppointmentOne_thenConsumedOnce() =
+      runTest(dispatcher) {
+        val vm = model()
+        vm.open("patient", prescription("rx"))
+        runCurrent()
+        assertEquals(prescription("rx"), vm.uiState.value.target)
+        assertTrue(vm.consume())
+        assertNull(vm.uiState.value.target)
+        assertFalse(vm.consume())
+      }
+
+  @Test
+  fun aSavedRequestFromAnOlderVersion_isDropped() =
+      runTest(dispatcher) {
+        val saved = SavedStateHandle(mapOf("reminder_request" to listOf("patient", "visit")))
+        val vm = model(saved)
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        assertNull(saved.get<List<String>>("reminder_request"))
+      }
+}

@@ -4,9 +4,6 @@ package com.github.se.oncompanion.model.carecircle
 
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 
 /**
  * When a caregiver last had each person's day open, as the server's time of the newest entry they
@@ -35,24 +32,11 @@ interface LastOpened {
   }
 }
 
-/** [LastOpened] in memory, until MainActivity installs Firestore's. Tests use it as it is. */
-class LastOpenedInMemory : LastOpened {
-  private val opened = MutableStateFlow<Map<String, Map<String, Instant>>>(emptyMap())
-
-  override fun observe(caregiverUid: String): Flow<Map<String, Instant>> = opened.map {
-    it[caregiverUid].orEmpty()
-  }
-
-  override fun markOpened(caregiverUid: String, patientUid: String, at: Instant) {
-    opened.update {
-      val theirs = it[caregiverUid].orEmpty()
-      val latest = theirs[patientUid]?.let { before -> maxOf(before, at) } ?: at
-      it + (caregiverUid to theirs + (patientUid to latest))
-    }
-  }
-}
-
-/** Holds the app's [LastOpened]; MainActivity installs Firestore's. */
+/**
+ * Holds the [LastOpened] the app uses, so ViewModels name the interface and never the Firestore
+ * implementation. Tests replace [store] with a fake.
+ */
 object LastOpenedProvider {
-  @Volatile var store: LastOpened = LastOpenedInMemory()
+  /** Firestore by default; Firebase is only reached when the store is first used. */
+  @Volatile var store: LastOpened = LastOpenedFirestore()
 }
