@@ -63,6 +63,20 @@ enum class SectionVisibility {
 }
 
 /**
+ * What a caregiver may add for the patient from "Help Alex", in the sheet's order.
+ *
+ * @property section the section the patient must let the caregiver add to
+ */
+enum class HelpAction(val section: CarePermission) {
+  /** Log a symptom in the patient's journal. */
+  LOG_SYMPTOM(CarePermission.SYMPTOMS),
+  /** Add a prescription, scanned or typed in, which the patient confirms. */
+  ADD_PRESCRIPTION(CarePermission.PRESCRIPTIONS),
+  /** Add an appointment to the patient's planning, today. */
+  ADD_APPOINTMENT(CarePermission.PLANNING),
+}
+
+/**
  * What the caregiver's own Overview shows: their greeting, then the day of the patient they follow.
  *
  * @property now the current time, for the greeting, today's date and Next up
@@ -75,6 +89,7 @@ enum class SectionVisibility {
  *   `null` too when their journal is empty
  * @property todayMedications the medications the patient takes today, with the doses they ticked,
  *   only while they share their prescriptions; without doses to show if those can't be read
+ * @property helpActions what the patient lets the caregiver add for them, in [HelpAction] order
  * @property isLoading true until the access and the planning are known
  * @property hasError true if the patient's day couldn't be loaded
  */
@@ -86,6 +101,7 @@ data class CaregiverOverviewUiState(
     val sections: Map<CarePermission, SectionVisibility> = emptyMap(),
     val latestEntry: LatestEntry? = null,
     val todayMedications: List<TodayMedication> = emptyList(),
+    val helpActions: List<HelpAction> = emptyList(),
     val isLoading: Boolean = true,
     val hasError: Boolean = false,
 ) {
@@ -103,6 +119,13 @@ data class CaregiverOverviewUiState(
             !hasError &&
             todayMedications.isNotEmpty() &&
             sections[CarePermission.PRESCRIPTIONS] == SectionVisibility.SHOWN
+
+  /**
+   * Whether "Help Alex" shows: once the day is loaded without an error, and only if the patient
+   * lets the caregiver add something, so it never opens on nothing to do.
+   */
+  val showsHelp: Boolean
+    get() = !isLoading && !hasError && helpActions.isNotEmpty()
 }
 
 /**
@@ -243,6 +266,11 @@ class CaregiverOverviewViewModel(
     items.value =
         if (readsPlanning) (planning as? CarePlanning.Shown)?.items.orEmpty() else emptyList()
     val shown = { section: CarePermission -> sections[section] == SectionVisibility.SHOWN }
+    // The same test as the rules' canAddTo: shared, and listed in what the member may add
+    val helpActions =
+        (access as? CareAccess.Granted)
+            ?.let { granted -> HelpAction.entries.filter { it.section in granted.addable } }
+            .orEmpty()
     _uiState.update {
       it.copy(
               sections = sections,
@@ -250,6 +278,7 @@ class CaregiverOverviewViewModel(
               latestEntry = journal.dataIf(shown(CarePermission.SYMPTOMS))?.toLatestEntry(zoneId),
               todayMedications =
                   todayMedications.dataIf(shown(CarePermission.PRESCRIPTIONS)).orEmpty(),
+              helpActions = helpActions,
               isLoading = day.isLoading(shown),
               hasError = day.hasError(shown),
           )
