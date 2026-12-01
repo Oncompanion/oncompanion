@@ -577,7 +577,7 @@ private class SpokenWhen(
    * may come before it, or 0.
    */
   private fun rangeJoinEndingAt(i: Int): Int {
-    val join = vocabulary.rangeJoins.maxOfOrNull { lengthEndingAt(i, it) } ?: 0
+    val join = vocabulary.rangeJoins.maxOf { lengthEndingAt(i, it) }
     return if (join > 0 && words.getOrNull(i - join - 1) == ",") join + 1 else join
   }
 
