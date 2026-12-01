@@ -329,6 +329,7 @@ class M1EndToEndTest {
       device.executeShellCommand("screencap -p /sdcard/Download/oncompanion-event-reminder.png")
       notification.click()
       opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
+      compose.waitForIdle()
       val detailShown =
           device.wait(
               Until.hasObject(By.text(context.getString(R.string.event_detail_title))),
