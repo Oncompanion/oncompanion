@@ -902,6 +902,8 @@
     <string name="notification_settings_medications_hint">Aux heures choisies pour vos médicaments</string>
     <string name="notification_settings_offer">Autorisez les notifications pour recevoir ces rappels.</string>
     <string name="notification_settings_blocked">Les notifications sont bloquées dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
+    <string name="notification_settings_channel">Les rappels de soins sont bloqués dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
+    <string name="notification_settings_exact">Autorisez les alarmes et rappels dans les paramètres Android pour recevoir ces rappels à l’heure.</string>
 
     <!-- Circle notifications -->
     <string name="circle_sheet_added">%1$s · %2$s · ajoutée</string>

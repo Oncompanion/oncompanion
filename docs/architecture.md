@@ -298,7 +298,7 @@ passed that Android hasn't rung yet (it can ring late); one that rang keeps its 
 An appointment reminder keeps a paused plan while off, and still after it is on again while its time
 has passed, so it never rings late, also after the app restarts and checks the undelivered
 reminders. A failed read of the preferences cancels
-nothing. The Events switch has no reminders to stop yet. A caregiver has their own choices for each patient they follow, saved in the
+nothing. The Events switch has no reminders to stop. A caregiver has their own choices for each patient they follow, saved in the
 document of that joined circle (`observeFollowed`, `setFollowed`): the patient's choices never
 change them, and the patient removing the caregiver deletes them with the document. An update, not
 a set, so a choice made offline after that removal is rejected instead of bringing it back. A patient changes them in Settings →
