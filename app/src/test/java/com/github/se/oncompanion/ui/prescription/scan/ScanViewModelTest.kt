@@ -470,7 +470,7 @@ class ScanViewModelTest {
       }
 
   @Test
-  fun closedWhileReading_deletesThePhoto_andHandsNothingOver() =
+  fun closedWhileReading_keepsThePhotoUntilReadingEnds_thenDeletesIt_andHandsNothingOver() =
       runTest(dispatcher) {
         val photo = photoTaken()
         recognizer.reading = CompletableDeferred()
@@ -478,9 +478,13 @@ class ScanViewModelTest {
         advanceUntilIdle()
 
         viewModel.onClose()
+        advanceUntilIdle()
+        // Still being read: nothing reads a deleted photo
+        assertTrue(photo.exists())
         recognizer.reading!!.complete(Unit)
         advanceUntilIdle()
 
+        assertEquals(listOf(true), recognizer.photoThereWhenDone)
         assertFalse(photo.exists())
         assertNull(state.read)
         assertFalse(state.isReading)
@@ -671,6 +675,37 @@ class ScanViewModelTest {
         advanceUntilIdle()
 
         assertTrue(photosOnDisk.isEmpty())
+      }
+
+  @Test
+  fun screenGoneWhileThePhotoIsStillDecoded_keepsItUntilDecoded_thenDeletesIt() =
+      runTest(dispatcher) {
+        // Closed first or not, the screen is destroyed while the photo is decoded, which can't stop
+        for (closedFirst in listOf(false, true)) {
+          val store = ViewModelStore()
+          val scoped =
+              scopedTo(store).apply {
+                onPermissionGranted()
+                onCameraReady()
+              }
+          scoped.capture(writePhoto)
+          advanceUntilIdle()
+          recognizer.reading = CompletableDeferred()
+          recognizer.finishesWhenCancelled = true
+          scoped.usePhoto()
+          advanceUntilIdle()
+
+          if (closedFirst) scoped.onClose()
+          store.clear()
+          advanceUntilIdle()
+          assertEquals("closed first: $closedFirst", 1, photosOnDisk.size)
+
+          recognizer.reading!!.complete(Unit)
+          advanceUntilIdle()
+          assertEquals("closed first: $closedFirst", true, recognizer.photoThereWhenDone.last())
+          assertTrue("closed first: $closedFirst", photosOnDisk.isEmpty())
+          assertNull(scoped.uiState.value.read)
+        }
       }
 
   @Test

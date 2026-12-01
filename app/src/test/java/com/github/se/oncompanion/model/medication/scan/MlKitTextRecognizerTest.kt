@@ -3,14 +3,17 @@
 package com.github.se.oncompanion.model.medication.scan
 
 import androidx.exifinterface.media.ExifInterface
+import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.TaskCompletionSource
+import com.google.android.gms.tasks.Tasks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
  * The pure parts of [MlKitTextRecognizer]: how much a photo is scaled down, how it is turned
- * upright, and how a line read by ML Kit becomes a [RecognizedLine]. Reading real photos is tested
- * on a device (androidTest).
+ * upright, how a line read by ML Kit becomes a [RecognizedLine], and when what ML Kit reads is
+ * freed. Reading real photos is tested on a device (androidTest).
  */
 class MlKitTextRecognizerTest {
 
@@ -114,5 +117,31 @@ class MlKitTextRecognizerTest {
     assertEquals(0f, recognizedLine("Rx", null, -0.2f)!!.confidence)
     assertEquals(0f, recognizedLine("Rx", null, 0f)!!.confidence)
     assertEquals(1f, recognizedLine("Rx", null, 1f)!!.confidence)
+  }
+
+  @Test
+  fun whatMlKitReads_isFreedOnce_andOnlyWhenItIsDone() {
+    // Never started, or already done: freed at once
+    var released = 0
+    releaseWhenDone(null) { released++ }
+    releaseWhenDone(TaskCompletionSource<String>().apply { setResult("text") }.task) { released++ }
+    assertEquals(2, released)
+
+    // Still reading (the reading was cancelled): freed once ML Kit is done, whether it read the
+    // text, failed or was cancelled
+    val endings =
+        listOf<(Task<String>) -> Task<String>>(
+            { it },
+            { it.continueWithTask(Runnable::run) { Tasks.forException(IllegalStateException()) } },
+            { it.continueWithTask(Runnable::run) { Tasks.forCanceled() } },
+        )
+    for (end in endings) {
+      val mlKit = TaskCompletionSource<String>()
+      var freed = 0
+      releaseWhenDone(end(mlKit.task)) { freed++ }
+      assertEquals(0, freed)
+      mlKit.setResult("text")
+      assertEquals(1, freed)
+    }
   }
 }
