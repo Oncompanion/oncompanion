@@ -32,8 +32,8 @@ internal typealias Phrase = List<String>
  *   sick", "pas très faim") without changing what it says
  * @property numbers numbers said as words; digits are always understood
  * @param outOf what joins an intensity and its scale ("7 out of 10")
- * @param rangeJoins what joins the two ends of a range of intensities ("7 or 8"); two numbers in a
- *   row ("7-8") are one too
+ * @param rangeJoins what joins the two ends of a range of intensities, times or durations ("7 or
+ *   maybe 8", "de 9h jusqu'à 10h"), after a comma or not; two numbers in a row ("7-8") are one too
  * @param strengthLinks what may come between a symptom and a strength said as a number alone
  *   ("nausea is about 6"); never "at", which says a time ("headache at 6")
  * @param strengthFor what says a strength is for the symptom said after it ("7 out of 10 for the
@@ -266,7 +266,7 @@ internal class SpokenVocabulary(
                 ),
             outOf = listOf("out of", "on", "over", "/"),
             // "and" for "between 7 and 8"
-            rangeJoins = listOf("or", "to", "and"),
+            rangeJoins = listOf("or", "to", "and", "till", "until", "or maybe", "maybe"),
             strengthLinks =
                 phraseList(
                     """
@@ -403,7 +403,17 @@ internal class SpokenVocabulary(
                 ),
             outOf = listOf("sur", "/"),
             // "et" for "entre 7 et 8"
-            rangeJoins = listOf("ou", "à", "et"),
+            rangeJoins =
+                listOf(
+                    "ou",
+                    "à",
+                    "et",
+                    "jusqu'à",
+                    "ou peut-être",
+                    "peut-être",
+                    "voire",
+                    "ou plutôt",
+                ),
             // "à 6" says a strength, but "à 6 heures" a time: a strength ends what is said of it
             strengthLinks =
                 phraseList(
