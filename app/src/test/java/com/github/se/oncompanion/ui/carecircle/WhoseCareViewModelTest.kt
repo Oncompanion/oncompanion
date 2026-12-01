@@ -84,7 +84,13 @@ class WhoseCareViewModelTest {
   }
 
   /** [patientUid]'s circle with the caregiver in it, sharing [sections]. */
-  private fun follow(patientUid: String, firstName: String, vararg sections: CarePermission) {
+  /** The caregiver follows [patientUid]; [joinedAt] is `null` until the server has the join. */
+  private fun follow(
+      patientUid: String,
+      firstName: String,
+      vararg sections: CarePermission,
+      joinedAt: Instant? = null,
+  ) {
     circles.setMembers(
         patientUid,
         listOf(
@@ -93,7 +99,7 @@ class WhoseCareViewModelTest {
     )
     invites.setJoinedCircles(
         caregiver,
-        invites.joinedCircles(caregiver) + JoinedCareCircle(patientUid, firstName),
+        invites.joinedCircles(caregiver) + JoinedCareCircle(patientUid, firstName, joinedAt),
     )
   }
 
@@ -353,8 +359,8 @@ class WhoseCareViewModelTest {
 
         assertEquals(setOf("p-anne"), vm.state.news.keys)
         assertEquals("backdated", vm.state.news.getValue("p-anne").latest.entry.id)
-        // Said at the time it was felt, in the caregiver's zone
-        assertEquals(LocalTime.of(6, 0), vm.state.news.getValue("p-anne").latest.at.toLocalTime())
+        // Said at the time it was logged, which made it the newest, in the caregiver's zone
+        assertEquals(LocalTime.of(8, 40), vm.state.news.getValue("p-anne").latest.at.toLocalTime())
         assertEquals(LocalDate.of(2026, 11, 28), vm.state.today)
       }
 
@@ -370,13 +376,15 @@ class WhoseCareViewModelTest {
 
   @Test
   fun someoneFollowedForTheFirstTime_startsWithoutADot_butWhatTheyLogNextIsNew() = runTest {
+    // The server doesn't have the join yet: what they logged until now is seen
     follow("p-anne", "Anne", CarePermission.SYMPTOMS)
     logs("p-anne", "before", loggedAt = at(8, 0))
     val vm = viewModel()
     advanceUntilIdle()
 
     assertEquals(emptySet<String>(), vm.newIds)
-    assertEquals(at(9, 0), opened("p-anne"))
+    // At the entry's time on the server, not the phone's 9:00
+    assertEquals(at(8, 0), opened("p-anne"))
     assertNull(vm.state.newsKey)
 
     logs("p-anne", "after", loggedAt = at(9, 10))
@@ -416,12 +424,13 @@ class WhoseCareViewModelTest {
     assertEquals(setOf("p-paul"), vm.newIds)
     assertEquals(at(9, 5), opened("p-anne"))
 
-    // Paul's day instead, then none: Anne's was open until 9:20
+    // Paul's day instead, then none: Anne's newest entry seen stays the mark, not the phone's 9:20
     clock.now = at(9, 20)
     vm.show("p-paul")
     vm.show(null)
     advanceUntilIdle()
-    assertEquals(at(9, 20), opened("p-anne"))
+    assertEquals(at(9, 5), opened("p-anne"))
+    assertEquals(at(8, 0), opened("p-paul"))
     assertNull(vm.state.newsKey)
 
     logs("p-anne", "a3", loggedAt = at(9, 25))
@@ -433,7 +442,7 @@ class WhoseCareViewModelTest {
   fun theDayShownNow_isNeverNew_evenBeforeTheStoreHasCaughtUp() = runTest {
     follow("p-anne", "Anne", CarePermission.SYMPTOMS)
     lastOpened.markOpened(caregiver, "p-anne", at(7, 0))
-    // Remembers nothing more: as if writing to the phone were slow
+    // Remembers nothing more: as if the write were slow
     val slow =
         object : LastOpened by lastOpened {
           override fun markOpened(caregiverUid: String, patientUid: String, at: Instant) = Unit
@@ -458,6 +467,72 @@ class WhoseCareViewModelTest {
     advanceUntilIdle()
 
     assertFalse(vm.state.isSignedOut)
+  }
+
+  @Test
+  fun someoneWhoHadLoggedNothing_theirFirstEntryIsNew() = runTest {
+    follow("p-anne", "Anne", CarePermission.SYMPTOMS, joinedAt = at(7, 0))
+    follow("p-paul", "Paul", CarePermission.SYMPTOMS, joinedAt = at(7, 0))
+    logs("p-anne", "a1", loggedAt = at(8, 0))
+    // Only Anne's day was opened, after her entry
+    lastOpened.markOpened(caregiver, "p-anne", at(8, 0))
+    val vm = viewModel()
+    advanceUntilIdle()
+    // Paul's day was never opened, and he had logged nothing
+    logs("p-paul", "p1", loggedAt = at(9, 10))
+    advanceUntilIdle()
+    assertEquals(setOf("p-paul"), vm.newIds)
+  }
+
+  @Test
+  fun neverOpened_onlyWhatWasLoggedSinceJoiningIsNew_evenAfterAnEmptyAnswer() = runTest {
+    follow("p-anne", "Anne", CarePermission.SYMPTOMS, joinedAt = at(8, 30))
+    val vm = viewModel()
+    // First an empty journal, as the phone's cache can answer before the server
+    advanceUntilIdle()
+    assertEquals(emptyMap<String, PatientNews>(), vm.state.news)
+
+    // Then the server's answer: logged before the caregiver joined, so not new
+    logs("p-anne", "before-joining", loggedAt = at(8, 0))
+    advanceUntilIdle()
+    assertEquals(emptySet<String>(), vm.newIds)
+    assertNull(opened("p-anne"))
+
+    logs("p-anne", "since-joining", loggedAt = at(9, 10))
+    advanceUntilIdle()
+    assertEquals(setOf("p-anne"), vm.newIds)
+  }
+
+  @Test
+  fun neverOpened_whatTheyLogWhileTheirDayIsShown_isSeen() = runTest {
+    follow("p-anne", "Anne", CarePermission.SYMPTOMS, joinedAt = at(7, 0))
+    val vm = viewModel()
+    advanceUntilIdle()
+    vm.show("p-anne")
+    advanceUntilIdle()
+    logs("p-anne", "a1", loggedAt = at(9, 10))
+    advanceUntilIdle()
+    vm.show(null)
+    advanceUntilIdle()
+    assertEquals(emptySet<String>(), vm.newIds)
+  }
+
+  @Test
+  fun aPhoneClockAheadOfTheServers_stillShowsWhatIsLoggedAfterTheDayCloses() = runTest {
+    follow("p-anne", "Anne", CarePermission.SYMPTOMS)
+    logs("p-anne", "a1", loggedAt = at(8, 0))
+    val vm = viewModel()
+    advanceUntilIdle()
+    vm.show("p-anne")
+    advanceUntilIdle()
+    // The phone says 9:00 when the caregiver leaves Anne's day; the server says 8:55
+    clock.now = at(9, 0)
+    vm.show(null)
+    advanceUntilIdle()
+    // Anne logs three minutes later, at 8:58 on the server
+    logs("p-anne", "a2", loggedAt = at(8, 58))
+    advanceUntilIdle()
+    assertEquals(setOf("p-anne"), vm.newIds)
   }
 
   @Test
