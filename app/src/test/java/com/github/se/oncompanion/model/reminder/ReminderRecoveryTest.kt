@@ -2,17 +2,37 @@
 
 package com.github.se.oncompanion.model.reminder
 
+import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
-import com.github.se.oncompanion.domain.reminder.*
+import com.github.se.oncompanion.domain.auth.SignOut
+import com.github.se.oncompanion.domain.auth.SignOutProvider
+import com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider
+import com.github.se.oncompanion.domain.reminder.ReminderRecoveryProvider
+import com.github.se.oncompanion.domain.reminder.ReminderRestoration
+import com.github.se.oncompanion.domain.reminder.ReminderRestorer
+import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.session.SessionAccess
-import kotlinx.coroutines.*
-import kotlinx.coroutines.test.*
+import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.After
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,9 +77,15 @@ class ReminderRecoveryTest {
     repeat(2) { receiver.onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED)) }
     val job = jobs.allPendingJobs.single()
     assertEquals(ReminderRecoveryJob::class.java.name, job.service.className)
-    assertEquals(android.app.job.JobInfo.NETWORK_TYPE_NONE, job.networkType)
+    assertEquals(JobInfo.NETWORK_TYPE_NONE, job.networkType)
     ReminderRecovery.foreground(context)
     assertTrue(jobs.allPendingJobs.isEmpty())
+  }
+
+  @Test
+  fun refusedJobRequestReturnsFalse() {
+    assertTrue(ReminderRecovery.request(context))
+    val job = jobs.allPendingJobs.single()
     shadowOf(jobs).failOnJob(job.id)
     assertFalse(ReminderRecovery.request(context))
   }
@@ -148,15 +174,15 @@ class ReminderRecoveryTest {
   @Test
   fun realInstallationBuildsAdaptersWithoutFirebaseReads_andKeepsTheInstalledBoundary() =
       runTest(dispatcher) {
-        val oldAuth = com.github.se.oncompanion.model.auth.AuthRepositoryProvider.repository
-        val oldSignOut = com.github.se.oncompanion.domain.auth.SignOutProvider.signOut
-        val auth = com.github.se.oncompanion.ui.auth.FakeAuthRepository()
+        val oldAuth = AuthRepositoryProvider.repository
+        val oldSignOut = SignOutProvider.signOut
+        val auth = FakeAuthRepository()
         try {
-          com.github.se.oncompanion.model.auth.AuthRepositoryProvider.repository = auth
-          com.github.se.oncompanion.domain.auth.SignOutProvider.signOut =
-              com.github.se.oncompanion.domain.auth.SignOut(
+          AuthRepositoryProvider.repository = auth
+          SignOutProvider.signOut =
+              SignOut(
                   auth,
-                  com.github.se.oncompanion.model.session.FakeLocalSessionRepository(),
+                  FakeLocalSessionRepository(),
                   backgroundScope,
               )
           ReminderRecoveryProvider.reset()
@@ -166,8 +192,8 @@ class ReminderRecoveryTest {
           ReminderRecoveryProvider.install(context)
           assertSame(installed, ReminderRecoveryProvider.restorer)
         } finally {
-          com.github.se.oncompanion.model.auth.AuthRepositoryProvider.repository = oldAuth
-          com.github.se.oncompanion.domain.auth.SignOutProvider.signOut = oldSignOut
+          AuthRepositoryProvider.repository = oldAuth
+          SignOutProvider.signOut = oldSignOut
           AppointmentRemindersProvider.reset()
           AppointmentReminderPlansProvider.reset()
           MedicationReminderPlansProvider.reset()
