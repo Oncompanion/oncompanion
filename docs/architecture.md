@@ -296,7 +296,16 @@ settings; exact-alarm access opens Alarms & reminders separately. The patient's 
 kinds of reminders they want is saved with their account by `NotificationPreferencesRepository`
 (`/users/{uid}/preferences/notifications`, three Booleans, all on while nothing is saved, and a
 malformed field stays on). Each change writes only its own category, merged, so choices made on
-two phones for different categories both survive; its Settings switches and the reminders it stops are not built yet. Layouts reuse Planning, without its unrelated Figma restyle.
+two phones for different categories both survive. `ReconcileAppointmentReminders` and
+`ReconcileMedicationReminders` follow it: while a category is off, its scheduled reminders are
+cancelled and none is scheduled, and turning it on again schedules only the times still to come.
+Turning a category off cancels the reminders saved on the phone without waiting for the
+appointments or medications, which may load late or fail to load, and also cancels one whose time
+passed that Android hasn't rung yet (it can ring late); one that rang keeps its notification.
+An appointment reminder keeps a paused plan while off, and still after it is on again while its time
+has passed, so it never rings late, also after the app restarts and checks the undelivered
+reminders. A failed read of the preferences cancels
+nothing. The Events switch has no reminders to stop yet, and the Settings switches are not built yet. Layouts reuse Planning, without its unrelated Figma restyle.
 
 Scheduling from appointment saves, the saved reminder choices and notification-tap navigation are
 described under "Appointment reminder integration" and "Appointment reminder controls". Restoring
@@ -703,7 +712,9 @@ and schedules one reminder per reminder time with the `ReminderScheduler`, every
 date to the end of the duration. Each alarm rings once, so only the next 3 days are scheduled:
 collecting `observe()` again, when the app opens, adds the following days. A time already passed is
 never caught up, and a time rings where the patient is (the phone's time zone). The notification
-says the medication's name, dosage and frequency as recorded.
+says the medication's name, dosage and frequency as recorded. While the patient turns medication
+reminders off in their notification preferences, no reminder is wanted, so the scheduled ones are
+cancelled.
 
 `MedicationReminderPlans` keeps, per account and on the phone only, each scheduled reminder's time
 and a hash of its text (never the medication's name). After a change, an unchanged reminder isn't
