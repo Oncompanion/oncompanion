@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.formatDateHeading
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.full
@@ -98,6 +99,7 @@ fun PlanningViewSwitcher(
  * @param onSelectView called with the view the user taps in the switcher
  * @param switcherInBar whether the switcher goes in the bar, on a short window
  * @param onAdd adds an appointment from the bar, `null` to keep the Add button floating
+ * @param onBack goes back when Planning opens as a page of the patient's day, `null` on the tab
  */
 @Composable
 internal fun PlanningTopBar(
@@ -106,12 +108,22 @@ internal fun PlanningTopBar(
     onSelectView: (PlanningView) -> Unit,
     switcherInBar: Boolean,
     onAdd: (() -> Unit)?,
+    onBack: (() -> Unit)? = null,
 ) {
   LakeTopAppBar(
       title =
           caregiverOf?.let { stringResource(R.string.planning_title_for, it) }
               ?: stringResource(R.string.planning_title),
-      navigationIcon = {},
+      navigationIcon = {
+        if (onBack != null) {
+          IconButton(onBack, Modifier.testTag(C.Tag.planning_back)) {
+            Icon(
+                painterResource(R.drawable.ic_arrow_back),
+                contentDescription = stringResource(R.string.planning_back),
+            )
+          }
+        }
+      },
       actions = {
         if (switcherInBar) PlanningViewSwitcher(view, onSelectView)
         if (onAdd != null) {
@@ -147,7 +159,7 @@ internal fun PlanningHeader(
     onSelectView: (PlanningView) -> Unit,
     withCalendar: Boolean = true,
 ) {
-  val fullDate = PlanningDates.format(state.selectedDate)
+  val fullDate = displayDateTimeFormats().date(state.selectedDate)
   Column {
     if (showSwitcher) {
       PlanningViewSwitcher(

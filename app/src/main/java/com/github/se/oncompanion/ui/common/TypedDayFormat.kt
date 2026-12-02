@@ -118,13 +118,16 @@ class TypedDayFormat(pattern: String) {
      * Gregorian calendar (a Thai or Persian phone would otherwise give its own calendar's years). A
      * pattern without a day, a month and a year falls back to "dd/MM/yyyy".
      */
-    fun of(locale: Locale): TypedDayFormat {
+    fun of(locale: Locale): TypedDayFormat = TypedDayFormat(devicePattern(locale))
+
+    /** Returns the input pattern so an unfinished draft can restore its original date order. */
+    internal fun devicePattern(locale: Locale): String {
       val gregorian =
           Locale.Builder().setLocale(locale).setUnicodeLocaleKeyword("ca", "gregory").build()
       return runCatching {
-        TypedDayFormat(DateFormat.getBestDateTimePattern(gregorian, "ddMMyyyy"))
-      }
-          .getOrElse { TypedDayFormat("dd/MM/yyyy") }
+            DateFormat.getBestDateTimePattern(gregorian, "ddMMyyyy").also { TypedDayFormat(it) }
+          }
+          .getOrDefault("dd/MM/yyyy")
     }
   }
 }

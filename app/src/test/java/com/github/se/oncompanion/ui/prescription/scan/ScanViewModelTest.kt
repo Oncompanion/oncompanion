@@ -17,6 +17,7 @@ import java.io.IOException
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -411,6 +412,60 @@ class ScanViewModelTest {
 
         assertEquals(NothingRead.NO_TEXT, state.nothingRead)
         assertNull(state.read)
+      }
+
+  @Test
+  fun anUnexpectedFailure_stopsReading_andOffersRetakeOrManualEntry() =
+      runTest(dispatcher) {
+        // Not an IOException: nothing between ML Kit and the screen expects it
+        recognizer.error = IllegalStateException("ML Kit stopped")
+        val photo = photoTaken()
+
+        viewModel.usePhoto()
+        advanceUntilIdle()
+
+        assertFalse(state.isReading)
+        assertEquals(NothingRead.NO_TEXT, state.nothingRead)
+        assertNull(state.read)
+        assertEquals(photo.absoluteFile, state.photo?.absoluteFile)
+        viewModel.retake()
+        assertNull(state.nothingRead)
+        assertFalse(photo.exists())
+      }
+
+  @Test
+  fun theScannerCancellingItsReading_stopsReading_andOffersRetakeOrManualEntry() =
+      runTest(dispatcher) {
+        // The scanner's own task was cancelled while the screen is still open
+        recognizer.error = CancellationException("The scanner cancelled its task")
+        val photo = photoTaken()
+
+        viewModel.usePhoto()
+        advanceUntilIdle()
+
+        assertFalse(state.isReading)
+        assertEquals(NothingRead.NO_TEXT, state.nothingRead)
+        assertEquals(photo.absoluteFile, state.photo?.absoluteFile)
+      }
+
+  @Test
+  fun closedWhileReading_thenAnUnexpectedFailure_leavesNoPhotoAndNoSpinner() =
+      runTest(dispatcher) {
+        val photo = photoTaken()
+        val reading = CompletableDeferred<Unit>()
+        recognizer.reading = reading
+        recognizer.error = IllegalStateException("ML Kit stopped")
+        viewModel.usePhoto()
+        advanceUntilIdle()
+
+        viewModel.onClose()
+        reading.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(state.isReading)
+        assertNull(state.photo)
+        assertNull(state.nothingRead)
+        assertFalse(photo.exists())
       }
 
   @Test

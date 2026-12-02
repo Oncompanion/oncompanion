@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.overview.caregiver
@@ -16,13 +17,13 @@ import androidx.compose.ui.res.stringResource
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.CardLink
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.overview.CardBadge
 import com.github.se.oncompanion.ui.overview.DayCard
 import com.github.se.oncompanion.ui.overview.Eyebrow
 import com.github.se.oncompanion.ui.overview.LatestEntry
 import com.github.se.oncompanion.ui.overview.entrySummary
 import com.github.se.oncompanion.ui.symptom.dayLabel
-import com.github.se.oncompanion.ui.symptom.symptomTimeFormatter
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.cardDetail
 import com.github.se.oncompanion.ui.theme.cardTitle
@@ -83,5 +84,5 @@ private fun loggedAt(latest: LatestEntry, today: LocalDate): String =
     stringResource(
         R.string.caregiver_overview_journal_at,
         dayLabel(latest.at.toLocalDate(), today),
-        latest.at.format(symptomTimeFormatter),
+        displayDateTimeFormats().time(latest.at.toLocalTime()),
     )

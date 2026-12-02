@@ -112,7 +112,7 @@ class SymptomLabelsTest {
   }
 
   @Test
-  fun dayLabel_isTodayYesterday_orTheDay_withTheYearOnlyForAnotherYear() {
+  fun recentDaysUseRelativeLabelsAndOlderDaysShowTheirDate() {
     val today = LocalDate.of(2026, 10, 5)
     val labels = mutableListOf<String>()
     composeTestRule.setContent {
@@ -122,16 +122,16 @@ class SymptomLabelsTest {
     }
 
     composeTestRule.runOnIdle {
-      assertEquals(listOf("Today", "Yesterday", "Sat 3 Oct", "Sat 4 Oct 2025"), labels.take(4))
+      assertEquals(listOf("Today", "Yesterday", "Oct 3, 2026", "Oct 4, 2025"), labels.take(4))
     }
   }
 
   @Test
   @Config(qualifiers = "fr-rCH")
-  fun dateLabelUsesFrenchWeekdayAndMonthNames() {
+  fun dateLabelUsesFrenchMonthNames() {
     val saturday = LocalDate.of(2026, 10, 3)
     val today = saturday.plusDays(4)
     composeTestRule.setContent { Text(dayLabel(saturday, today)) }
-    composeTestRule.onNodeWithText("Sam. 3 oct.").assertExists()
+    composeTestRule.onNodeWithText("3 oct. 2026").assertExists()
   }
 }

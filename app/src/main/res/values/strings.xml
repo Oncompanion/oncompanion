@@ -23,6 +23,14 @@
     <string name="planning_type_event">Support event</string>
     <string name="planning_type_medication">Medication</string>
     <string name="planning_date_unavailable">Date outside supported range</string>
+    <!-- A caregiver's page of the patient's planning (design: M3, "← Alex's planning") -->
+    <string name="planning_title_for">%1$s\'s planning</string>
+    <string name="planning_back">Back</string>
+    <string name="planning_today_chip">Today · %1$s</string>
+    <plurals name="planning_day_doses">
+        <item quantity="one">%d dose</item>
+        <item quantity="other">%d doses</item>
+    </plurals>
     <!-- Where an entry stands, on its row: "In 25 min · Cabinet Rive", "Happening now · until 15:00".
          No-break spaces keep "In 25 min" and "until 15:00" together; a row that can't fit both shows them on two lines, without the "·" -->
     <plurals name="planning_in_minutes">
@@ -39,7 +47,6 @@
     <!-- The day and time an event over several days ends: "Wed 10:00", or "Nov 25 10:00" a week or more away -->
     <string name="planning_day_time">%1$s\u00A0%2$s</string>
     <!-- The Planning band, view switcher and error state -->
-    <string name="planning_title_for">%1$s\'s planning</string>
     <string name="planning_view_list">List</string>
     <string name="planning_view_three_days">3 days</string>
     <string name="planning_view_week">Week</string>
@@ -100,6 +107,7 @@
     <string name="overview_greeting_afternoon_name">Good afternoon, %1$s</string>
     <string name="overview_greeting_evening">Good evening</string>
     <string name="overview_greeting_evening_name">Good evening, %1$s</string>
+    <string name="overview_date_heading">%1$s, %2$s</string>
     <string name="overview_next_appointment">NEXT APPOINTMENT</string>
     <string name="overview_today_at">Today, %1$s</string>
     <string name="overview_tomorrow_at">Tomorrow, %1$s</string>
@@ -291,6 +299,8 @@
     <string name="symptom_edit_unavailable_hint">You don\'t have permission to edit this entry.</string>
     <!-- Caregiver mode: the journal of the patient they follow, e.g. "Couldn\'t load Anne\'s symptoms" -->
     <string name="symptom_journal_error_title_for">Couldn\'t load %1$s\'s symptoms</string>
+    <!-- Alex's journal -->
+    <string name="symptom_journal_title_for">%1$s\'s journal</string>
     <string name="symptom_journal_empty_hint_for">The symptoms logged for %1$s will appear here, newest first.</string>
     <!-- A caregiver logs a symptom for the patient, e.g. "Log symptoms for Anne" -->
     <string name="symptom_add_title_for">Log symptoms for %1$s</string>
@@ -379,6 +389,37 @@
     <string name="symptom_add_strength_question_plural">How strong are your %1$s? (optional)</string>
     <!-- The same line once a strength is set: saving drops the single intensity -->
     <string name="symptom_add_overall_replaced">Overall: %1$d/10 (from before) · replaced by the strengths</string>
+    <!-- The symptoms summary the patient shows their doctor (design: M3, "Symptoms · Summary · Filled") -->
+    <string name="symptom_summary_title">Symptoms summary</string>
+    <string name="symptom_summary_error_title">Couldn\'t load your symptoms summary</string>
+    <!-- The appointment the summary is for: its day, time and place, e.g. "Today · 09:30 · HUG, Oncology day unit" -->
+    <string name="symptom_summary_appointment_place">%1$s · %2$s · %3$s</string>
+    <!-- Over the days of the period, e.g. "Period · since your last appointment" -->
+    <string name="symptom_summary_period_label">Period · %1$s</string>
+    <string name="symptom_summary_period_since_last">since your last appointment</string>
+    <string name="symptom_summary_period_last_7">last 7 days</string>
+    <string name="symptom_summary_period_last_30">last 30 days</string>
+    <string name="symptom_summary_period_dates">your dates</string>
+    <!-- Under the days of the period when the period was cut to its last 90 days -->
+    <string name="symptom_summary_period_limited">Only the last 90 days are shown</string>
+    <!-- A range of days, e.g. "12 Oct – 7 Nov" or "29 – 30 Oct" -->
+    <string name="symptom_summary_days">%1$s – %2$s</string>
+    <!-- The headline, e.g. "14 entries · 4 symptoms" -->
+    <string name="symptom_summary_headline">%1$s · %2$s</string>
+    <plurals name="symptom_summary_entries">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="symptom_summary_symptoms">
+        <item quantity="one">%1$d symptom</item>
+        <item quantity="other">%1$d symptoms</item>
+    </plurals>
+    <string name="symptom_summary_entries_title">Entries</string>
+    <!-- No symptom in the period (design: M3, "Symptoms · Summary · Nothing in this period"), e.g. "You didn't log anything from 29 to 30 Oct." -->
+    <string name="symptom_summary_empty_title">No symptoms logged in this period</string>
+    <string name="symptom_summary_empty_message">You didn\'t log anything %1$s.</string>
+    <string name="symptom_summary_empty_from">from %1$s to %2$s</string>
+    <string name="symptom_summary_empty_on">on %1$s</string>
 
     <!-- Sign-in -->
     <string name="sign_in_welcome">Welcome to oncompanion</string>
@@ -1044,6 +1085,23 @@
     <string name="settings_text_size">Text size</string>
     <string name="settings_text_size_percent">%1$d%% · Phone setting</string>
     <string name="settings_text_size_unavailable">Couldn\'t open your phone\'s text size settings.</string>
+    <!-- The Notifications settings: one switch per kind of reminder the patient gets -->
+    <string name="notification_settings_title">Notifications</string>
+    <string name="notification_settings_summary">Choose which reminders you get</string>
+    <string name="notification_settings_intro">Choose which reminders oncompanion sends you. Your choices are saved with your account.</string>
+    <string name="notification_settings_appointments">Appointments</string>
+    <string name="notification_settings_appointments_hint">Before the appointments you set a reminder for</string>
+    <string name="notification_settings_events">Events</string>
+    <string name="notification_settings_events_hint">Before the events you registered for</string>
+    <string name="notification_settings_medications">Medications</string>
+    <string name="notification_settings_medications_hint">At the times you chose for your medications</string>
+    <!-- Shown while notifications are not yet allowed; the button asks Android -->
+    <string name="notification_settings_offer">Allow notifications to get these reminders.</string>
+    <string name="notification_settings_blocked">Notifications are blocked in Android settings, so you won\'t get these reminders.</string>
+    <!-- Only the "Care reminders" notification category is blocked in Android settings -->
+    <string name="notification_settings_channel">Care reminders are blocked in Android settings, so you won\'t get these reminders.</string>
+    <!-- Only Android's "Alarms & reminders" access is off -->
+    <string name="notification_settings_exact">Allow alarms and reminders in Android settings so these reminders arrive on time.</string>
 
     <!-- Medication reminders in the prescription form -->
     <string name="medication_reminders_section">Reminders</string>

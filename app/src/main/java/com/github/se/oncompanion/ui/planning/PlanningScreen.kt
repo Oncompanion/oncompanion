@@ -4,7 +4,6 @@
 
 package com.github.se.oncompanion.ui.planning
 
-import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -27,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -42,12 +40,14 @@ import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.NotSharedMessage
 import com.github.se.oncompanion.ui.common.StoneCard
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
@@ -59,7 +59,6 @@ import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -88,10 +87,13 @@ data class PlanningActions(
 )
 
 /**
- * The Planning tab, collecting calendar state and reusing the app's bottom navigation.
+ * The Planning tab, collecting calendar state and reusing the app's bottom navigation. A caregiver
+ * opens it as a page of the patient's day instead (design: M3, "← Alex's planning"): with [onBack],
+ * it has a back arrow and its bar shows Overview selected.
  *
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
  * @param bottomBar what the bottom bar shows on every tab: its tabs and the Prescriptions badge
+ * @param onBack returns to the screen below; `null` on the patient's tab, which has no back
  */
 @Composable
 fun PlanningScreen(
@@ -106,6 +108,7 @@ fun PlanningScreen(
     reminderPermissions: ReminderPermissionViewModel? = null,
     onReminderAccessChanged: () -> Unit = {},
     bottomBar: BottomBarUiState = BottomBarUiState(),
+    onBack: (() -> Unit)? = null,
 ) {
   val reminderNotice = reminderPermissions?.let {
     rememberReminderPermissionNotice(it, onAccessChanged = onReminderAccessChanged)
@@ -140,13 +143,18 @@ fun PlanningScreen(
       modifier = modifier,
       bottomBar = {
         BottomNavigationBar(
-            Tab.PLANNING,
-            { navigationActions.navigateToTab(it.route) },
+            // A page of the patient's day belongs to the Overview
+            if (onBack == null) Tab.PLANNING else Tab.OVERVIEW,
+            {
+              if (onBack == null) navigationActions.navigateToTab(it.route)
+              else navigationActions.navigateToTabFromPage(it.route)
+            },
             state = bottomBar,
         )
       },
       caregiverOf = caregiverOf,
       reminderNotice = reminderNotice,
+      onBack = onBack,
   )
 }
 
@@ -170,6 +178,7 @@ internal fun openPlanningItem(
  * @param now the time the rows' status is worked out at: [PlanningViewModel.now], a fixed time in
  *   tests
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
+ * @param onBack shows "← Alex's planning" in place of the "Planning" heading; `null` on the tab
  */
 @Composable
 fun PlanningContent(
@@ -182,6 +191,7 @@ fun PlanningContent(
     bottomBar: @Composable () -> Unit = {},
     caregiverOf: String? = null,
     reminderNotice: (@Composable () -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
 ) {
   val locale = LocalConfiguration.current.locales[0]
   val compact = isCompactHeight()
@@ -229,6 +239,7 @@ fun PlanningContent(
             state.view,
             onSelectView,
             switcherInBar = compact,
+            onBack = onBack,
             onAdd =
                 actions.onAddAppointment?.takeIf { addInBar }?.let { { it(state.selectedDate) } },
         )
@@ -249,7 +260,6 @@ fun PlanningContent(
         PlanningAgenda(
             state,
             zoneId,
-            locale,
             actions.onRetry,
             actions.onItemClick,
             now,
@@ -315,6 +325,7 @@ private fun WeekDay(
     modifier: Modifier = Modifier,
 ) {
   val selected = date == selectedDate
+  val formats = displayDateTimeFormats()
   val supported = PlanningDates.isSupported(date)
   val unavailableLabel = stringResource(R.string.planning_date_unavailable)
   val todayText = stringResource(R.string.planning_today)
@@ -340,7 +351,7 @@ private fun WeekDay(
               )
               .semantics(mergeDescendants = true) {
                 contentDescription =
-                    dayDescription(date, today, supported, todayText, unavailableLabel)
+                    dayDescription(date, today, supported, todayText, unavailableLabel, formats)
               },
   ) {
     Column(
@@ -365,9 +376,10 @@ private fun dayDescription(
     supported: Boolean,
     todayText: String,
     unavailableLabel: String,
+    formats: DateTimeFormats,
 ): String {
   if (!supported) return unavailableLabel
-  val formattedDate = PlanningDates.format(date)
+  val formattedDate = formats.date(date)
   return if (date == today) "$formattedDate, $todayText" else formattedDate
 }
 
@@ -375,7 +387,6 @@ private fun dayDescription(
 internal fun PlanningAgenda(
     state: PlanningUiState,
     zoneId: ZoneId,
-    locale: Locale,
     onRetry: () -> Unit,
     onItemClick: ((PlanningItem) -> Unit)?,
     now: Instant,
@@ -391,9 +402,7 @@ internal fun PlanningAgenda(
       rememberSaveable(state.selectedDate.toString(), saver = LazyListState.Saver) {
         LazyListState()
       }
-  val timePattern = if (DateFormat.is24HourFormat(LocalContext.current)) "HH:mm" else "h:mm a"
-  val timeFormatter =
-      remember(timePattern, locale) { DateTimeFormatter.ofPattern(timePattern, locale) }
+  val timeFormatter = displayDateTimeFormats().clockFormatter()
   val isToday = state.selectedDate == state.today
   // One column of times for the whole list, as wide as its widest time, so the cards line up
   val timeColumnWidth =

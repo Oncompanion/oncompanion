@@ -5,6 +5,8 @@ package com.github.se.oncompanion.ui.planning
 
 import android.content.Context
 import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -19,16 +21,24 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
+import com.github.se.oncompanion.model.settings.DateFormatPreference
+import com.github.se.oncompanion.model.settings.DeviceSettings
+import com.github.se.oncompanion.model.settings.FakeSettingsRepository
+import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.theme.AppAppearanceRoot
+import com.github.se.oncompanion.ui.theme.AppAppearanceViewModel
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -106,16 +116,59 @@ class PlanningScreenTest {
   fun emptyStateAndDates() {
     render(state())
     compose.onNodeWithText("Planning").assertIsDisplayed()
-    compose.onNodeWithTag(C.Tag.planning_heading).assertTextEquals("Today — 02/10/2026")
+    compose.onNodeWithTag(C.Tag.planning_heading).assertTextEquals("Today — Oct 2, 2026")
     compose.onNodeWithTag(C.Tag.planning_empty).assertIsDisplayed()
     compose
         .onNodeWithTag(C.Tag.planningDay(date.toString()))
         .assertIsSelected()
-        .assertContentDescriptionEquals("02/10/2026, Today")
+        .assertContentDescriptionEquals("Oct 2, 2026, Today")
     compose
         .onNodeWithTag(C.Tag.planningDay(date.minusDays(1).toString()))
-        .assertContentDescriptionEquals("01/10/2026")
+        .assertContentDescriptionEquals("Oct 1, 2026")
     compose.onNodeWithText("02", useUnmergedTree = true).assertExists()
+  }
+
+  @Test
+  @Config(qualifiers = "en-rUS")
+  fun savedFormatsUpdatePlanningWithoutChangingTheSelectedDay() {
+    val settings =
+        FakeSettingsRepository(
+            DeviceSettings(
+                dateFormat = DateFormatPreference.DAY_MONTH_YEAR,
+                timeFormat = TimeFormatPreference.TWELVE_HOUR,
+            ),
+        )
+    val root = AppAppearanceViewModel(settings)
+    try {
+      compose.setContent {
+        AppAppearanceRoot(LocalActivity.current as ComponentActivity, root) {
+          PlanningContent(
+              state(items = listOf(item)),
+              date,
+              zone,
+              PlanningActions({}, {}, {}, {}, {}),
+              now = date.atTime(12, 0).atZone(zone).toInstant(),
+          )
+        }
+      }
+
+      val heading = compose.onNodeWithTag(C.Tag.planning_heading)
+      val selected = compose.onNodeWithTag(C.Tag.planningDay(date.toString()))
+      heading.assertTextEquals("Today — 02/10/2026")
+      compose.onNodeWithText("9:00 AM", useUnmergedTree = true).assertIsDisplayed()
+      compose.runOnIdle {
+        settings.settings.value =
+            DeviceSettings(
+                dateFormat = DateFormatPreference.YEAR_MONTH_DAY,
+                timeFormat = TimeFormatPreference.TWENTY_FOUR_HOUR,
+            )
+      }
+      heading.assertTextEquals("Today — 2026-10-02")
+      selected.assertIsSelected().assertContentDescriptionEquals("2026-10-02, Today")
+      compose.onNodeWithText("09:00", useUnmergedTree = true).assertIsDisplayed()
+    } finally {
+      root.viewModelScope.cancel()
+    }
   }
 
   @Test
@@ -245,7 +298,7 @@ class PlanningScreenTest {
         .onNodeWithTag(C.Tag.planningDay("+10000-01-01"))
         .assertIsNotEnabled()
         .assertContentDescriptionEquals("Date outside supported range")
-    compose.onNodeWithTag(C.Tag.planning_heading).assertTextEquals("31/12/9999")
+    compose.onNodeWithTag(C.Tag.planning_heading).assertTextEquals("Dec 31, 9999")
   }
 
   @Test
@@ -454,6 +507,7 @@ class PlanningScreenTest {
       state: PlanningUiState,
       fontScale: Float = 1f,
       bottomBar: @Composable () -> Unit = {},
+      onBack: (() -> Unit)? = null,
   ) {
     compose.setContent {
       CompositionLocalProvider(
@@ -467,6 +521,7 @@ class PlanningScreenTest {
               PlanningActions({}, {}, {}, {}, {}),
               bottomBar = bottomBar,
               caregiverOf = "Anne",
+              onBack = onBack,
               now = date.atTime(12, 0).atZone(zone).toInstant(),
           )
         }
@@ -493,6 +548,35 @@ class PlanningScreenTest {
 
     compose.onNodeWithText("Couldn't load Anne's planning.").assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_retry).assertIsDisplayed()
+  }
+
+  @Test
+  fun caregiver_planningPage_isTitledForThePatient_andItsArrowGoesBack() {
+    var backs = 0
+    renderCaregiver(state(), onBack = { backs++ })
+
+    compose.onNodeWithText("Anne's planning").assertIsDisplayed()
+    // The top bar says whose planning it is, so the day's "Planning" headline is left out
+    compose.onNodeWithText("Planning").assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.planning_back).performClick()
+    compose.runOnIdle { assertEquals(1, backs) }
+  }
+
+  @Test
+  fun planningTab_hasItsHeadline_andNoBackArrow() {
+    render(state())
+
+    compose.onNodeWithText("Planning").assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_back).assertDoesNotExist()
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun caregiver_planningPage_titleAndArrowFitInLandscape_atDoubleFontSize() {
+    renderCaregiver(state(), fontScale = 2f, onBack = {})
+
+    compose.onNodeWithText("Anne's planning").assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_back).assertIsFullyVisible()
   }
 
   @Test

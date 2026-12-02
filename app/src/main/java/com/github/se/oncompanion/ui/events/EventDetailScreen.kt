@@ -56,18 +56,8 @@ import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeDialog
 import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.NotSharedMessage
-import com.github.se.oncompanion.ui.common.formatDateHeading
-import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import kotlinx.coroutines.launch
-
-/** "Sat 3 Oct · 10:00". Day and month names follow the app language. */
-private val startFormatter
-  @Composable get() = rememberAppDateFormatter("EEE d MMM · HH:mm")
-
-/** "11:30", for an event that ends on the day it starts. */
-private val endTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
 /**
  * The detail of one of the Ligue's events (design: M2, "Event detail"), opened from the Events list
@@ -508,10 +498,11 @@ private fun DetailMessage(
 /** "Sat 3 Oct · 10:00 – 11:30", or the start alone when the end isn't known. */
 @Composable
 private fun Event.dateAndTime(): String {
-  val start = startFormatter.formatDateHeading(startDateTime)
+  val formats = displayDateTimeFormats()
+  val start = formats.dateTime(startDateTime)
   val end = endDateTime ?: return start
   val endText =
-      if (end.toLocalDate() == startDateTime.toLocalDate()) end.format(endTimeFormatter)
-      else end.format(startFormatter)
+      if (end.toLocalDate() == startDateTime.toLocalDate()) formats.time(end.toLocalTime())
+      else formats.dateTime(end)
   return "$start – $endText"
 }
