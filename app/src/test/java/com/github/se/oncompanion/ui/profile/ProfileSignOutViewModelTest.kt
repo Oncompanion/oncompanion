@@ -6,6 +6,7 @@ package com.github.se.oncompanion.ui.profile
 import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.domain.auth.SignOutState
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
@@ -40,7 +41,10 @@ class ProfileSignOutViewModelTest {
     Dispatchers.setMain(dispatcher)
     auth = FakeAuthRepository()
     profiles = FakeUserProfileRepository()
-    signOut = SignOut(auth, local).apply { initialize(FakeCleanupJournal()) }
+    signOut =
+        SignOut(auth, local, reminders = FakeReminderCleanup()).apply {
+          initialize(FakeCleanupJournal())
+        }
   }
 
   @After

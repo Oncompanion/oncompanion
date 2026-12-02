@@ -46,6 +46,7 @@ class OncompanionTestRunner : AndroidJUnitRunner() {
         }
     val preferences = app.getSharedPreferences("session_cleanup", Context.MODE_PRIVATE)
     preferences.edit().clear().commit()
+    com.github.se.oncompanion.model.reminder.ReminderCleanupProvider.install(app)
     SignOutProvider.signOut =
         SignOut(local = local).apply { initialize(PreferencesCleanupJournal(preferences)) }
   }

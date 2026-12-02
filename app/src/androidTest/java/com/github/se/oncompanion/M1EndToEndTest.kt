@@ -335,17 +335,16 @@ class M1EndToEndTest {
       opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
       assertTrue("Notification tap opens MainActivity", opened != null)
       compose.waitForIdle()
-      val shown =
-          device.wait(
-              Until.hasObject(By.text(context.getString(R.string.prescription_detail_title))),
-              10_000,
-          ) && device.wait(Until.hasObject(By.textContains("Fictional tablet")), 10_000)
+      // Advance Compose while the asynchronously loaded prescription becomes visible.
+      ui.waitFor(
+              hasTestTag(C.Tag.prescription_detail_content) and
+                  hasAnyDescendant(hasText("Fictional tablet")),
+              failure = "The notification must open the matching prescription.",
+          )
+          .assertIsDisplayed()
       device.executeShellCommand(
           "screencap -p /sdcard/Download/oncompanion-medication-reminder-prescription.png"
       )
-      val hierarchy = java.io.ByteArrayOutputStream()
-      if (!shown) device.dumpWindowHierarchy(hierarchy)
-      assertTrue("The prescription is shown: $hierarchy", shown)
     } finally {
       ReminderSchedulerProvider.scheduler.cancel(key)
       opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }

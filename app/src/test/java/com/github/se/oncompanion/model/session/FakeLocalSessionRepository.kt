@@ -61,6 +61,14 @@ class FakeLocalSessionRepository : LocalSessionRepository {
 
 /** In-memory journal fake, including durable-write failure injection. */
 class FakeCleanupJournal(pending: Boolean = false) : CleanupJournal {
+  override var ownerUid: String? = null
+    private set
+
+  override fun markPending(ownerUid: String?) {
+    setPending(true)
+    this.ownerUid = ownerUid
+  }
+
   private var flag = pending
   override val pending: Boolean
     get() = flag
@@ -71,5 +79,6 @@ class FakeCleanupJournal(pending: Boolean = false) : CleanupJournal {
   override fun setPending(pending: Boolean) {
     failure?.let { throw it }
     flag = pending
+    if (!pending) ownerUid = null
   }
 }
