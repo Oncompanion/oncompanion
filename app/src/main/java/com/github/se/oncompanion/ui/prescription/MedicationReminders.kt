@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.prescription
@@ -40,12 +41,9 @@ import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.PickerTestTags
 import com.github.se.oncompanion.ui.common.TimePickerDialog
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-
-/** Reminder times as the form and the summary show them: "09:00". */
-internal val reminderTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
  * What the patient does with a medication's reminders in the prescription form.
@@ -86,6 +84,7 @@ internal fun MedicationReminders(
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    val formats = displayDateTimeFormats()
     val times = medication.reminderTimes
     // A caregiver sees the patient's reminders, if any, but never changes them
     if (caregiverOf != null) {
@@ -95,7 +94,7 @@ internal fun MedicationReminders(
               stringResource(
                   R.string.medication_reminders_of_patient,
                   caregiverOf,
-                  times.joinToString(" · ") { it.format(reminderTimeFormatter) },
+                  times.joinToString(" · ") { formats.time(it) },
               )
       )
       return@Column
@@ -182,11 +181,12 @@ private fun ReminderTimeField(
     canRemove: Boolean,
     actions: ReminderActions,
 ) {
+  val formats = displayDateTimeFormats()
   var pickerOpen by rememberSaveable { mutableStateOf(false) }
   val label = stringResource(R.string.medication_reminders_time, index + 1)
   Row(verticalAlignment = Alignment.CenterVertically) {
     ClickableReadOnlyField(
-        value = time.format(reminderTimeFormatter),
+        value = formats.time(time),
         label = label,
         onClick = { pickerOpen = true },
         onClickLabel = stringResource(R.string.medication_reminders_change_time),
@@ -197,7 +197,7 @@ private fun ReminderTimeField(
                 Text(
                     stringResource(
                         R.string.medication_reminders_repeated,
-                        time.format(reminderTimeFormatter),
+                        formats.time(time),
                     )
                 )
               }
@@ -242,8 +242,6 @@ private fun ReminderTimePicker(
       onDismiss = onDismiss,
       confirmLabel = stringResource(R.string.medication_reminders_picker_confirm),
       cancelLabel = stringResource(R.string.medication_reminders_picker_cancel),
-      // As the form shows times (HH:mm), whatever the phone's setting
-      is24Hour = true,
       testTags =
           PickerTestTags(
               picker = C.Tag.medication_reminders_picker,

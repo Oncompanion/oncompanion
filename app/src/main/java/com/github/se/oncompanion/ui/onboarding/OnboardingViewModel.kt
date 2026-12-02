@@ -103,7 +103,11 @@ class OnboardingViewModel(
               SignOutState.COMPLETE -> AccountSwitch.DONE
               // Stayed signed in
               SignOutState.IDLE -> null
-              else -> AccountSwitch.SIGNING_OUT
+              // A failed sign-out is shown over every screen by the session boundary, with
+              // Retry: this screen waits, as signing out goes on from there
+              SignOutState.SYNCHRONIZING,
+              SignOutState.CLEANING,
+              SignOutState.FAILED -> AccountSwitch.SIGNING_OUT
             }
         _uiState.update { it.copy(accountSwitch = switch) }
       }
