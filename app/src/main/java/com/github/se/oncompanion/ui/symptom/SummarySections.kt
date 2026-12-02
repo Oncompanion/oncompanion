@@ -30,6 +30,7 @@ import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.severity
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.AddedBy
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDate
 
@@ -171,7 +172,7 @@ internal fun SummaryEntryRow(journalEntry: JournalEntry, isFirst: Boolean, isLas
           horizontalArrangement = Arrangement.spacedBy(Spacing.md),
       ) {
         Text(
-            text = journalEntry.time.format(symptomTimeFormatter),
+            text = displayDateTimeFormats().time(journalEntry.time),
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.widthIn(min = TIME_WIDTH),
         )

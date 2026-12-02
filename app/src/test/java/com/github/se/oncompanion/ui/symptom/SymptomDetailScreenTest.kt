@@ -203,7 +203,7 @@ class SymptomDetailScreenTest {
     setContent(loaded.copy(entry = fatigue))
 
     assertTextInside("Fatigue", C.Tag.symptom_detail_screen)
-    assertTextInside("Monday 5 October 2026, 14:30", C.Tag.symptom_detail_when)
+    assertTextInside("Oct 5, 2026 · 2:30 PM", C.Tag.symptom_detail_when)
     assertTextInside("7/10", C.Tag.symptom_detail_intensity)
     composeTestRule
         .onNode(
@@ -219,9 +219,9 @@ class SymptomDetailScreenTest {
 
   @Test
   @Config(qualifiers = "fr-rCH")
-  fun detailDateStartsWithACapitalInFrench() {
+  fun detailDateUsesTheFrenchMonthName() {
     setContent(loaded.copy(entry = fatigue))
-    assertTextInside("Lundi 5 octobre 2026, 14:30", C.Tag.symptom_detail_when)
+    assertTextInside("5 oct. 2026 · 14:30", C.Tag.symptom_detail_when)
   }
 
   @Test
