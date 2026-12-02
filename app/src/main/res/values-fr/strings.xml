@@ -30,6 +30,20 @@
     <string name="planning_type_event">Événement de soutien</string>
     <string name="planning_type_medication">Médicament</string>
     <string name="planning_date_unavailable">Date hors de la plage prise en charge</string>
+    <plurals name="planning_in_minutes">
+        <item quantity="one">Dans %1$d\u00A0min</item>
+        <item quantity="many">Dans %1$d\u00A0min</item>
+        <item quantity="other">Dans %1$d\u00A0min</item>
+    </plurals>
+    <plurals name="planning_in_hours">
+        <item quantity="one">Dans %1$d\u00A0h</item>
+        <item quantity="many">Dans %1$d\u00A0h</item>
+        <item quantity="other">Dans %1$d\u00A0h</item>
+    </plurals>
+    <string name="planning_happening_now">En cours</string>
+    <string name="planning_until">jusqu’à\u00A0%1$s</string>
+    <string name="planning_status_detail">%1$s · %2$s</string>
+    <string name="planning_day_time">%1$s\u00A0%2$s</string>
     <string name="planning_title">Planning</string>
     <string name="day_picker_title">Choisir une date</string>
     <string name="day_picker_headline">%1$s %2$s</string>
@@ -137,12 +151,15 @@
     <string name="symptom_edit_error_title">Impossible de charger cette entrée</string>
     <string name="symptom_detail_edit">Modifier l’entrée</string>
     <string name="symptom_edit_error_hint">Veuillez réessayer.</string>
+    <string name="symptom_edit_unavailable_title">Modification indisponible</string>
+    <string name="symptom_edit_unavailable_hint">Vous n\'avez pas l\'autorisation de modifier cette entrée.</string>
     <string name="symptom_journal_error_title_for">Impossible de charger les symptômes de %1$s</string>
     <string name="symptom_journal_empty_hint_for">Les symptômes notés pour %1$s apparaîtront ici, du plus récent au plus ancien.</string>
     <string name="symptom_add_title_for">Noter des symptômes pour %1$s</string>
     <string name="symptom_added_by">Ajouté par %1$s</string>
     <string name="symptom_detail_symptoms">Symptômes</string>
     <string name="symptom_week_title">Cette semaine</string>
+    <string name="symptom_week_last_title">La semaine dernière</string>
     <plurals name="symptom_week_summary">
         <item quantity="one">%1$d entrée · Symptôme le plus fréquent\u00A0: %2$s</item>
         <item quantity="many">%1$d entrées · Symptôme le plus fréquent\u00A0: %2$s</item>
@@ -815,6 +832,22 @@
     <string name="whose_care_unconfirmed_title">Vos cercles de soins apparaîtront après la synchronisation de ce téléphone.</string>
     <string name="whose_care_follow_new">Suivre une autre personne</string>
     <string name="whose_care_follow_new_hint">Saisissez le code d’invitation qu’elle vous a transmis</string>
+    <string name="whose_care_news">%1$s · %2$s</string>
+    <string name="whose_care_news_new">Nouveau · %1$s · %2$s</string>
+    <string name="overview_switch_patient_new">Choisir la personne à suivre, il y a du nouveau</string>
+    <string name="whose_care_lake_hint">Vous pouvez aussi toucher un bateau sur le lac.</string>
+    <string name="caregiver_lake_shown">%1$s, journée affichée</string>
+    <string name="caregiver_lake_show_day">Afficher la journée de %1$s</string>
+    <plurals name="caregiver_lake_more">
+        <item quantity="one">%d de plus</item>
+        <item quantity="many">%d de plus</item>
+        <item quantity="other">%d de plus</item>
+    </plurals>
+    <plurals name="caregiver_lake_more_people">
+        <item quantity="one">%d autre personne, choisir la personne à suivre</item>
+        <item quantity="many">%d autres personnes, choisir la personne à suivre</item>
+        <item quantity="other">%d autres personnes, choisir la personne à suivre</item>
+    </plurals>
     <string name="removed_from_circle">Vous ne faites plus partie du cercle de soins de %1$s.</string>
     <string name="removed_from_circle_unnamed">Vous ne faites plus partie de ce cercle de soins.</string>
     <string name="not_shared_title">%1$s ne partage pas cette rubrique avec vous\u00A0: %2$s</string>

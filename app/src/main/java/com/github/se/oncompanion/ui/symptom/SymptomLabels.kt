@@ -59,7 +59,9 @@ val Severity.label: Int
         Severity.SEVERE -> R.string.symptom_severity_severe
       }
 
-/** The heading of a day in the journal, showing Today, Yesterday, or the date in the chosen format. */
+/**
+ * The heading of a day in the journal, showing Today, Yesterday, or the date in the chosen format.
+ */
 @Composable
 fun dayLabel(date: LocalDate, today: LocalDate): String =
     when (date) {

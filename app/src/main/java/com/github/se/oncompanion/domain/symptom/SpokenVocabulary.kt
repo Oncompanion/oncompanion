@@ -34,6 +34,8 @@ internal typealias Phrase = List<String>
  *   sick", "pas très faim") without changing what it says
  * @property numbers numbers said as words; digits are always understood
  * @param outOf what joins an intensity and its scale ("7 out of 10")
+ * @param rangeJoins what joins the two ends of a range of intensities, times or durations ("7 or
+ *   maybe 8", "de 9h jusqu'à 10h"), after a comma or not; two numbers in a row ("7-8") are one too
  * @param strengthLinks what may come between a symptom and a strength said as a number alone
  *   ("nausea is about 6"); never "at", which says a time ("headache at 6")
  * @param strengthFor what says a strength is for the symptom said after it ("7 out of 10 for the
@@ -44,14 +46,28 @@ internal typealias Phrase = List<String>
  * @param agoBefore what comes before a duration in the past ("il y a 2 heures")
  * @param agoAfter what comes after a duration in the past ("2 hours ago")
  * @param halfHour half an hour, as one phrase
+ * @param andAHalf what adds half an hour to a number of hours ("an hour and a half")
  * @property minuteUnits the words for minutes in a duration
  * @property hourUnits the words for hours in a duration
  * @param daysAgo days said by name, with how many days ago they are
  * @param otherDays days the parser can't place ("tomorrow", "lundi"): when one is said, the day and
  *   time stay empty rather than default to today
  * @param clockWords what makes a number a time of day ("9 o'clock", "9 heures")
+ * @param clockBefore what must come before a time of day said without "am" or "pm" ("à 9h"), where
+ *   it could also be a duration ("j'ai dormi 4h"); empty where it never could
+ * @param timeRangeStarts what comes before the first end of a range of times joined by a word of
+ *   [clockBefore] ("de 9 à 10h"), which tells it apart from a strength followed by a time ("mal à
+ *   la tête 7 à 10h")
+ * @param minutesAfterHour what adds minutes to, or takes them from, the hour said before it ("9h et
+ *   demie", "9h moins le quart")
+ * @param minutesBeforeHour what adds minutes to, or takes them from, the hour said after it ("half
+ *   past 9 am", "quarter to 9 am")
  * @param morning what says a time is before noon
  * @param afternoon what says a time is after noon
+ * @param thisMorning what says, anywhere in what was said, that the times said are before noon ("ce
+ *   matin à 1h")
+ * @param thisAfternoon what says, anywhere in what was said, that the times said are after noon
+ *   ("ce soir à 9h")
  */
 internal class SpokenVocabulary(
     symptoms: Map<SymptomType, List<String>>,
@@ -70,6 +86,7 @@ internal class SpokenVocabulary(
     fillers: List<String>,
     val numbers: Map<String, Int>,
     outOf: List<String>,
+    rangeJoins: List<String>,
     strengthLinks: List<String>,
     strengthFor: List<String>,
     strengthEnds: List<String>,
@@ -77,13 +94,20 @@ internal class SpokenVocabulary(
     agoBefore: List<String>,
     agoAfter: List<String>,
     halfHour: List<String>,
+    andAHalf: List<String>,
     val minuteUnits: Set<String>,
     val hourUnits: Set<String>,
     daysAgo: Map<String, Long>,
     otherDays: List<String>,
     clockWords: List<String>,
+    clockBefore: List<String>,
+    timeRangeStarts: List<String>,
+    minutesAfterHour: Map<String, Int>,
+    minutesBeforeHour: Map<String, Int>,
     morning: List<String>,
     afternoon: List<String>,
+    thisMorning: List<String>,
+    thisAfternoon: List<String>,
 ) {
   val symptoms: List<Pair<Phrase, SymptomType>> = symptoms.flatMap { (type, phrases) ->
     phrases.map { spokenWords(it) to type }
@@ -95,12 +119,14 @@ internal class SpokenVocabulary(
   val pronounEndings: List<Phrase> = phrases(pronounEndings)
   val fillers: List<Phrase> = phrases(fillers)
   val outOf: List<Phrase> = phrases(outOf)
+  val rangeJoins: List<Phrase> = phrases(rangeJoins)
   val strengthLinks: List<Phrase> = phrases(strengthLinks)
   val strengthFor: List<Phrase> = phrases(strengthFor)
   val strengthEnds: List<Phrase> = phrases(strengthEnds)
   val agoBefore: List<Phrase> = phrases(agoBefore)
   val agoAfter: List<Phrase> = phrases(agoAfter)
   val halfHour: List<Phrase> = phrases(halfHour)
+  val andAHalf: List<Phrase> = phrases(andAHalf)
   /** Longest first, so "avant-hier" isn't read as "hier". */
   val daysAgo: List<Pair<Phrase, Long>> =
       daysAgo
@@ -108,8 +134,18 @@ internal class SpokenVocabulary(
           .sortedByDescending { it.first.size }
   val otherDays: List<Phrase> = phrases(otherDays)
   val clockWords: List<Phrase> = phrases(clockWords)
+  val clockBefore: List<Phrase> = phrases(clockBefore)
+  val timeRangeStarts: List<Phrase> = phrases(timeRangeStarts)
+  val minutesAfterHour: List<Pair<Phrase, Int>> = minutesAfterHour.map { (phrase, minutes) ->
+    spokenWords(phrase) to minutes
+  }
+  val minutesBeforeHour: List<Pair<Phrase, Int>> = minutesBeforeHour.map { (phrase, minutes) ->
+    spokenWords(phrase) to minutes
+  }
   val morning: List<Phrase> = phrases(morning)
   val afternoon: List<Phrase> = phrases(afternoon)
+  val thisMorning: List<Phrase> = phrases(thisMorning)
+  val thisAfternoon: List<Phrase> = phrases(thisAfternoon)
 
   private fun phrases(list: List<String>): List<Phrase> = list.map(::spokenWords)
 
@@ -242,6 +278,8 @@ internal class SpokenVocabulary(
                     "ten" to 10,
                 ),
             outOf = listOf("out of", "on", "over", "/"),
+            // "and" for "between 7 and 8"
+            rangeJoins = listOf("or", "to", "and", "till", "until", "or maybe", "maybe"),
             strengthLinks =
                 phraseList(
                     """
@@ -266,6 +304,7 @@ internal class SpokenVocabulary(
             agoBefore = emptyList(),
             agoAfter = listOf("ago"),
             halfHour = listOf("half an hour"),
+            andAHalf = listOf("and a half"),
             minuteUnits = setOf("minute", "minutes", "min", "mins"),
             hourUnits = setOf("hour", "hours", "hr", "hrs"),
             daysAgo = mapOf("yesterday" to 1, "day before yesterday" to 2),
@@ -277,8 +316,16 @@ internal class SpokenVocabulary(
                 """
                 ),
             clockWords = listOf("o'clock"),
+            // "o'clock", "am" and "pm" never say a duration
+            clockBefore = emptyList(),
+            // No word must come before a time, so a number before "to" is always a range
+            timeRangeStarts = emptyList(),
+            minutesAfterHour = emptyMap(),
+            minutesBeforeHour = mapOf("half past" to 30, "quarter past" to 15, "quarter to" to -15),
             morning = listOf("am", "in the morning"),
             afternoon = listOf("pm", "in the afternoon", "in the evening", "at night"),
+            thisMorning = listOf("this morning"),
+            thisAfternoon = listOf("this afternoon", "this evening", "tonight"),
         )
 
     private val FRENCH =
@@ -371,6 +418,18 @@ internal class SpokenVocabulary(
                     "dix" to 10,
                 ),
             outOf = listOf("sur", "/"),
+            // "et" for "entre 7 et 8"
+            rangeJoins =
+                listOf(
+                    "ou",
+                    "à",
+                    "et",
+                    "jusqu'à",
+                    "ou peut-être",
+                    "peut-être",
+                    "voire",
+                    "ou plutôt",
+                ),
             // "à 6" says a strength, but "à 6 heures" a time: a strength ends what is said of it
             strengthLinks =
                 phraseList(
@@ -396,6 +455,7 @@ internal class SpokenVocabulary(
             agoBefore = listOf("il y a"),
             agoAfter = emptyList(),
             halfHour = listOf("une demi-heure", "une demie heure"),
+            andAHalf = listOf("et demie", "et demi"),
             minuteUnits = setOf("minute", "minutes", "min"),
             hourUnits = setOf("heure", "heures", "h"),
             daysAgo = mapOf("hier" to 1, "avant-hier" to 2),
@@ -407,8 +467,22 @@ internal class SpokenVocabulary(
                 """
                 ),
             clockWords = listOf("h", "heure", "heures"),
+            clockBefore = listOf("à", "vers"),
+            // "entre 9 et 10h" needs none: "et" never says the time
+            timeRangeStarts = listOf("de"),
+            minutesAfterHour =
+                mapOf(
+                    "et demie" to 30,
+                    "et demi" to 30,
+                    "et quart" to 15,
+                    "moins le quart" to -15,
+                    "moins quart" to -15,
+                ),
+            minutesBeforeHour = emptyMap(),
             morning = listOf("du matin"),
             afternoon = listOf("de l'après-midi", "du soir"),
+            thisMorning = listOf("ce matin"),
+            thisAfternoon = listOf("cet après-midi", "ce soir"),
         )
   }
 }
