@@ -23,6 +23,9 @@
     <string name="planning_type_event">Support event</string>
     <string name="planning_type_medication">Medication</string>
     <string name="planning_date_unavailable">Date outside supported range</string>
+    <!-- A caregiver's page of the patient's planning (design: M3, "← Alex's planning") -->
+    <string name="planning_title_for">%1$s\'s planning</string>
+    <string name="planning_back">Back</string>
     <string name="planning_today_chip">Today · %1$s</string>
     <plurals name="planning_day_doses">
         <item quantity="one">%d dose</item>
@@ -287,6 +290,8 @@
     <string name="symptom_edit_unavailable_hint">You don\'t have permission to edit this entry.</string>
     <!-- Caregiver mode: the journal of the patient they follow, e.g. "Couldn\'t load Anne\'s symptoms" -->
     <string name="symptom_journal_error_title_for">Couldn\'t load %1$s\'s symptoms</string>
+    <!-- Alex's journal -->
+    <string name="symptom_journal_title_for">%1$s\'s journal</string>
     <string name="symptom_journal_empty_hint_for">The symptoms logged for %1$s will appear here, newest first.</string>
     <!-- A caregiver logs a symptom for the patient, e.g. "Log symptoms for Anne" -->
     <string name="symptom_add_title_for">Log symptoms for %1$s</string>
