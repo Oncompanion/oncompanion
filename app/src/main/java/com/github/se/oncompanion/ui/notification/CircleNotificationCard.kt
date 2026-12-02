@@ -44,7 +44,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.CHEVRON_SIZE
 import com.github.se.oncompanion.ui.common.CardLink
 import com.github.se.oncompanion.ui.common.LINK_HEIGHT
-import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.route
 import com.github.se.oncompanion.ui.overview.entrySummary
 import com.github.se.oncompanion.ui.overview.toLatestEntry
@@ -57,8 +57,6 @@ import com.github.se.oncompanion.ui.theme.lakeColors
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * One thing a member of the care circle did for the patient, in the "Your circle" sheet: who and
@@ -118,7 +116,7 @@ fun CircleNotificationCard(
                   stringResource(
                       notification.kind.who,
                       notification.actorFirstName,
-                      card.time.format(TIME),
+                      displayDateTimeFormats().time(card.time),
                   ),
               style = MaterialTheme.typography.cardEyebrow,
               color = colors.onSurfaceVariant,
@@ -200,15 +198,16 @@ private val NotificationKind.gone: Int
         NotificationKind.EVENT_CONFIRMED -> R.string.circle_sheet_event_gone
       }
 
-/** "Thu 8 Oct · 10:00 · HUG, ground floor": the day, the time, and the place when there is one. */
+/**
+ * "8 Oct 2026 · 10:00 · HUG, ground floor": the day and the time in the formats chosen in Settings,
+ * and the place when there is one.
+ */
 @Composable
-private fun whenAndWhere(date: LocalDate, time: LocalTime, place: String?): String =
-    listOfNotNull(
-            rememberAppDateFormatter(DAY).format(date),
-            time.format(TIME),
-            place?.takeIf { it.isNotBlank() },
-        )
-        .joinToString(SEPARATOR)
+private fun whenAndWhere(date: LocalDate, time: LocalTime, place: String?): String {
+  val formats = displayDateTimeFormats()
+  return listOfNotNull(formats.date(date), formats.time(time), place?.takeIf { it.isNotBlank() })
+      .joinToString(SEPARATOR)
+}
 
 @Composable
 private fun Detail(text: String) {
@@ -351,12 +350,6 @@ private fun StatusChip(text: String, container: Color, content: Color) {
               .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
   )
 }
-
-// The time as the Overview writes it, HH:mm whatever the chosen format
-private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
-
-// The day of an appointment or an event, as the journal writes it ("Thu 8 Oct")
-private const val DAY = "EEE d MMM"
 
 // Between the day, the time and the place
 private const val SEPARATOR = " · "
