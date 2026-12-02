@@ -30,6 +30,7 @@ class RestoreRemindersTest {
   private val appointments = FakeAppointmentRepository()
   private val medications = FakeMedicationRepository()
   private val scheduler = FakeReminderScheduler()
+  private val preferences = FakeNotificationPreferencesRepository()
   private val visits = FakeAppointmentReminderPlans()
   private val tablets = FakeMedicationReminderPlans()
   private val noon = Instant.parse("2030-01-01T12:00:00Z")
@@ -45,6 +46,7 @@ class RestoreRemindersTest {
           scheduler,
           visits,
           clock,
+          preferences = preferences,
       )
   private val medicationCoordinator =
       ReconcileMedicationReminders(
@@ -54,6 +56,7 @@ class RestoreRemindersTest {
           tablets,
           clock,
           ZoneOffset.UTC,
+          preferences,
       )
 
   private fun restore(
