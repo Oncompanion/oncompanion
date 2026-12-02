@@ -271,6 +271,8 @@ class PlanningScreenTest {
         .performScrollToNode(hasTestTag(C.Tag.planningItem(entries.last().key)))
     restoration.emulateSavedInstanceStateRestore()
     compose.onNodeWithTag(C.Tag.planningItem(entries.last().key)).assertIsDisplayed()
+    // The switcher (fixed in portrait) still shows List, the only view there is yet
+    compose.onNodeWithTag(C.Tag.planning_view_list).assertIsSelected()
     compose.runOnIdle { current = current.copy(selectedDate = date.plusDays(1)) }
     compose.onNodeWithTag(C.Tag.planningItem(entries.first().key)).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planningItem(entries.last().key)).assertDoesNotExist()
@@ -373,6 +375,10 @@ class PlanningScreenTest {
         .onNodeWithTag(C.Tag.planning_list)
         .performScrollToNode(hasTestTag(C.Tag.planningItem(event.key)))
     compose.onNodeWithTag(C.Tag.planningItem(event.key)).assertIsDisplayed()
+    // At a large font the day's heading scrolls with the rows
+    compose
+        .onNodeWithTag(C.Tag.planning_list)
+        .performScrollToNode(hasTestTag(C.Tag.planning_heading))
     compose.onNodeWithTag(C.Tag.planning_heading).assertIsDisplayed()
     compose
         .onNodeWithTag(C.Tag.planning_list)
@@ -467,6 +473,9 @@ class PlanningScreenTest {
   fun caregiver_planningNotShared_saysSo_insteadOfAnEmptyDay() {
     renderCaregiver(state().copy(isNotShared = true))
 
+    // Under the patient's title, without the note about what is shared
+    compose.onNodeWithText("Anne's planning").assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_shared_only).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.not_shared).assertIsDisplayed()
     compose.onNodeWithText("Anne doesn't share Planning with you").assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_empty).assertDoesNotExist()

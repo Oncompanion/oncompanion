@@ -198,7 +198,7 @@
       "type": "rectangle",
       "x": 1020,
       "y": 20,
-      "width": 1050,
+      "width": 820,
       "height": 100,
       "angle": 0,
       "strokeColor": "#7048e8",
@@ -221,6 +221,10 @@
         {
           "type": "text",
           "id": "planning_t"
+        },
+        {
+          "type": "arrow",
+          "id": "planning_to_header"
         }
       ],
       "updated": 1794000000000,
@@ -232,7 +236,7 @@
       "type": "text",
       "x": 1030,
       "y": 32.5,
-      "width": 1030,
+      "width": 800,
       "height": 75,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -262,6 +266,132 @@
       "containerId": "planning",
       "lineHeight": 1.25,
       "autoResize": true
+    },
+    {
+      "id": "planning_header",
+      "type": "rectangle",
+      "x": 1880,
+      "y": 20,
+      "width": 200,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#7048e8",
+      "backgroundColor": "#e5dbff",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 771201,
+      "version": 1,
+      "versionNonce": 771202,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "planning_header_t"
+        },
+        {
+          "type": "arrow",
+          "id": "planning_to_header"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "planning_header_t",
+      "type": "text",
+      "x": 1890,
+      "y": 32.5,
+      "width": 180,
+      "height": 75,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 771203,
+      "version": 3,
+      "versionNonce": 771204,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "PlanningHeader\nview switcher, calendar,\nthe day's heading",
+      "originalText": "PlanningHeader\nview switcher, calendar,\nthe day's heading",
+      "fontSize": 18,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "planning_header",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "planning_to_header",
+      "type": "arrow",
+      "x": 1844,
+      "y": 70,
+      "width": 32,
+      "height": 0,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 771205,
+      "version": 1,
+      "versionNonce": 771206,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          32,
+          0
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "planning",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "planning_header",
+        "focus": 0,
+        "gap": 4
+      }
     },
     {
       "id": "access",

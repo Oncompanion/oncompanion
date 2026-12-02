@@ -38,6 +38,13 @@
     <string name="planning_status_detail">%1$s · %2$s</string>
     <!-- The day and time an event over several days ends: "Wed 10:00", or "Nov 25 10:00" a week or more away -->
     <string name="planning_day_time">%1$s\u00A0%2$s</string>
+    <!-- The Planning band and view switcher -->
+    <string name="planning_title_for">%1$s\'s planning</string>
+    <string name="planning_view_list">List</string>
+    <string name="planning_view_three_days">3 days</string>
+    <string name="planning_view_week">Week</string>
+    <string name="planning_view_month">Month</string>
+    <string name="planning_view_coming_soon">This view is coming soon.</string>
 
     <!-- Placeholder titles, replaced when each screen is implemented -->
     <string name="onboarding_role_title">Who are you?</string>

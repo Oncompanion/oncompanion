@@ -76,6 +76,12 @@ object C {
     const val planning_error = "planning_error"
     const val planning_retry = "planning_retry"
     const val planning_add = "planning_add"
+    const val planning_view_switcher = "planning_view_switcher"
+    const val planning_view_list = "planning_view_list"
+    const val planning_view_three_days = "planning_view_three_days"
+    const val planning_view_week = "planning_view_week"
+    const val planning_view_month = "planning_view_month"
+    const val planning_shared_only = "planning_shared_only"
 
     fun planningDay(date: String) = "planning_day_$date"
 

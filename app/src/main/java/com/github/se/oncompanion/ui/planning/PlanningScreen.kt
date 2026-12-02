@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,10 +41,11 @@ import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
+import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.NotSharedMessage
-import com.github.se.oncompanion.ui.common.formatDateHeading
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
@@ -58,6 +60,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /**
  * Calendar and agenda events supplied by the screen or preview.
@@ -181,19 +184,66 @@ fun PlanningContent(
   val locale = LocalConfiguration.current.locales[0]
   val compact = isCompactHeight()
   val showAdd = state.canAdd && actions.onAddAppointment != null
+  val density = LocalDensity.current
+  val largeFont = !compact && density.fontScale >= LARGE_FONT_SCALE
+  // At a large font the Add button joins the bar, so it never floats over the rows
+  val addInBar = showAdd && largeFont
+  val floatingAdd = showAdd && !addInBar
   // The Add button grows with the font: the list ends that far below it, so its last row can scroll
   // clear of the button (a floating action never covers another one)
-  val density = LocalDensity.current
   var addHeight by remember { mutableStateOf(0.dp) }
-  val listEnd = if (showAdd) addHeight + Spacing.lg * 2 else Spacing.lg
+  val listEnd = if (floatingAdd) addHeight + Spacing.lg * 2 else Spacing.lg
+  // Only List is built: the other views say they're coming and the list stays
+  val snackbar = remember { SnackbarHostState() }
+  val scope = rememberCoroutineScope()
+  val comingSoon = stringResource(R.string.planning_view_coming_soon)
+  val onSelectView: (PlanningView) -> Unit = { view ->
+    if (view != PlanningView.LIST) {
+      scope.launch {
+        snackbar.currentSnackbarData?.dismiss()
+        snackbar.showSnackbar(comingSoon)
+      }
+    }
+  }
+  // At a large font only the calendar stays put: the rest scrolls with the rows, so they keep room
+  val header =
+      @Composable {
+        PlanningHeader(
+            state,
+            today,
+            locale,
+            actions,
+            caregiverOf,
+            showSwitcher = !compact,
+            onSelectView = onSelectView,
+            withCalendar = !largeFont,
+        )
+      }
   Scaffold(
       modifier = modifier.fillMaxSize().testTag(C.Tag.planning_screen),
+      topBar = {
+        PlanningTopBar(
+            caregiverOf,
+            state.view,
+            onSelectView,
+            switcherInBar = compact,
+            onAdd =
+                actions.onAddAppointment?.takeIf { addInBar }?.let { { it(state.selectedDate) } },
+        )
+      },
       bottomBar = bottomBar,
+      // Above the floating Add button, never over it
+      snackbarHost = {
+        LakeSnackbarHost(
+            snackbar,
+            Modifier.padding(bottom = if (floatingAdd) addHeight + Spacing.lg * 2 else 0.dp),
+        )
+      },
   ) { innerPadding ->
     Box(Modifier.fillMaxSize().padding(innerPadding)) {
       // On short screens, keep the floating action clear of the scrolling calendar and agenda.
-      Column(Modifier.padding(end = if (compact && showAdd) 88.dp else 0.dp)) {
-        if (!compact) PlanningHeader(state, today, locale, actions)
+      Column(Modifier.padding(end = if (compact && floatingAdd) FLOATING_ADD_ROOM else 0.dp)) {
+        if (largeFont) PlanningCalendar(state, today, locale, actions) else if (!compact) header()
         PlanningAgenda(
             state,
             zoneId,
@@ -205,9 +255,9 @@ fun PlanningContent(
             listEnd = listEnd,
             canOpenItem = actions.canOpenItem,
             header =
-                if (compact || reminderNotice != null) {
+                if (compact || largeFont || reminderNotice != null) {
                   {
-                    if (compact) PlanningHeader(state, today, locale, actions)
+                    if (compact || largeFont) header()
                     reminderNotice?.invoke()
                   }
                 } else null,
@@ -216,13 +266,13 @@ fun PlanningContent(
       }
       actions.onAddAppointment?.let { onAdd ->
         // A caregiver only gets "+" when the patient lets them add appointments
-        if (!showAdd) return@let
+        if (!floatingAdd) return@let
         val addLabel = stringResource(R.string.planning_add)
         FloatingActionButton(
             onClick = { onAdd(state.selectedDate) },
             modifier =
                 Modifier.align(Alignment.BottomEnd)
-                    .padding(16.dp)
+                    .padding(Spacing.lg)
                     .onSizeChanged { addHeight = with(density) { it.height.toDp() } }
                     .testTag(C.Tag.planning_add)
                     .semantics { contentDescription = addLabel },
@@ -231,73 +281,6 @@ fun PlanningContent(
         }
       }
     }
-  }
-}
-
-/** Shared calendar controls stay fixed in portrait and join the agenda on short windows. */
-@Composable
-private fun PlanningHeader(
-    state: PlanningUiState,
-    today: LocalDate,
-    locale: Locale,
-    actions: PlanningActions,
-) {
-  val fullDate = PlanningDates.format(state.selectedDate)
-  Column {
-    Text(
-        stringResource(R.string.planning_title),
-        Modifier.padding(start = 16.dp, top = 24.dp, bottom = 12.dp),
-        style = MaterialTheme.typography.headlineMedium,
-    )
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Text(
-          DateTimeFormatter.ofPattern("MMMM yyyy", locale).formatDateHeading(state.selectedDate),
-          Modifier.weight(1f),
-          style = MaterialTheme.typography.titleMedium,
-      )
-      val previousLabel = stringResource(R.string.planning_previous_week)
-      TextButton(
-          actions.onPreviousPeriod,
-          Modifier.testTag(C.Tag.planning_previous).semantics {
-            contentDescription = previousLabel
-          },
-          enabled = state.canGoToPreviousPeriod,
-      ) {
-        Text("‹")
-      }
-      val todayLabel = stringResource(R.string.planning_go_today)
-      TextButton(
-          actions.onToday,
-          Modifier.testTag(C.Tag.planning_today).semantics { contentDescription = todayLabel },
-      ) {
-        Text(stringResource(R.string.planning_today))
-      }
-      val nextLabel = stringResource(R.string.planning_next_week)
-      TextButton(
-          actions.onNextPeriod,
-          Modifier.testTag(C.Tag.planning_next).semantics { contentDescription = nextLabel },
-          enabled = state.canGoToNextPeriod,
-      ) {
-        Text("›")
-      }
-    }
-    WeekStrip(
-        state.weekStart,
-        state.selectedDate,
-        today,
-        locale,
-        actions.onDateSelected,
-    )
-    Text(
-        if (state.selectedDate == today) stringResource(R.string.planning_today_date, fullDate)
-        else fullDate,
-        Modifier.padding(16.dp).testTag(C.Tag.planning_heading),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
   }
 }
 
@@ -539,3 +522,6 @@ private fun RowSpacing(content: @Composable () -> Unit) {
 
 /** Rows stop at 512 dp, on the left, in a wide window. */
 private val ROW_MAX_WIDTH = 512.dp
+
+/** Room kept at the end of a compact row for the floating Add button beside it. */
+private val FLOATING_ADD_ROOM = 88.dp
