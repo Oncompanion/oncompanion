@@ -57,8 +57,7 @@ import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.NotSharedMessage
-import com.github.se.oncompanion.ui.common.formatDateHeading
-import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.theme.Spacing
@@ -75,10 +74,6 @@ private val deleteDialogTags =
         cancel = C.Tag.symptom_delete_cancel,
         error = C.Tag.symptom_delete_error,
     )
-
-/** "Monday 5 October 2026, 14:30". Day and month names follow the app language. */
-private val detailDateFormatter
-  @Composable get() = rememberAppDateFormatter("EEEE d MMMM yyyy, HH:mm")
 
 /**
  * The detail of one symptom of the journal, from which the user can edit or delete it. Goes back to
@@ -336,6 +331,8 @@ private fun StrengthBar(type: SymptomType, strength: Int) {
 /** If given, how strong it felt, then when: rows of one white card, split by a divider. */
 @Composable
 private fun InfoCard(entry: SymptomEntry, zone: ZoneId) {
+  val dateTime = entry.occurredAt.atZone(zone)
+  val formats = displayDateTimeFormats()
   Surface(
       modifier = Modifier.fillMaxWidth(),
       shape = MaterialTheme.shapes.large,
@@ -359,7 +356,8 @@ private fun InfoCard(entry: SymptomEntry, zone: ZoneId) {
         )
       }
       InfoRow(
-          value = detailDateFormatter.formatDateHeading(entry.occurredAt.atZone(zone)),
+          value =
+              "${formats.date(dateTime.toLocalDate())} · ${formats.time(dateTime.toLocalTime())}",
           label = stringResource(R.string.symptom_detail_when),
           testTag = C.Tag.symptom_detail_when,
       ) {

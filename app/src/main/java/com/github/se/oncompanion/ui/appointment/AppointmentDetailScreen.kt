@@ -4,7 +4,6 @@
 
 package com.github.se.oncompanion.ui.appointment
 
-import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -13,7 +12,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -39,8 +37,7 @@ import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.NotSharedMessage
-import com.github.se.oncompanion.ui.common.formatDateHeading
-import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import java.time.ZoneId
 
 /** Connects appointment observation and confirmed deletion to the detail content. */
@@ -216,12 +213,9 @@ private fun AppointmentFields(
     // And who last edited it, if a caregiver did
     editedByName?.let { EditedBy(it) }
   }
-  // Appointments display the start instant in the app language and phone clock format.
-  val pattern =
-      if (DateFormat.is24HourFormat(LocalContext.current)) "EEE d MMM yyyy · HH:mm"
-      else "EEE d MMM yyyy · h:mm a"
-  val dateTime =
-      rememberAppDateFormatter(pattern).formatDateHeading(appointment.scheduledAt.atZone(zoneId))
+  val start = appointment.scheduledAt.atZone(zoneId)
+  val formats = displayDateTimeFormats()
+  val dateTime = "${formats.date(start.toLocalDate())} · ${formats.time(start.toLocalTime())}"
   ListItem(
       headlineContent = { Text(dateTime) },
       supportingContent = { Text(stringResource(R.string.appointment_date_time)) },

@@ -50,6 +50,16 @@ class ReconcileAppointmentRemindersTest {
     val profiles = FakeUserProfileRepository()
     val scheduler = FakeReminderScheduler()
     val plans = FakeAppointmentReminderPlans()
+    val preferences = FakeNotificationPreferencesRepository()
+  }
+
+  /** A clock the test moves forward. */
+  private class MovingClock(var now: Instant) : Clock() {
+    override fun instant() = now
+
+    override fun getZone(): ZoneId = ZoneOffset.UTC
+
+    override fun withZone(zone: ZoneId) = this
   }
 
   private suspend fun fixture() =
@@ -62,6 +72,7 @@ class ReconcileAppointmentRemindersTest {
       receipts: AppointmentReminderPlans = plans,
       account: AuthRepository = auth,
       source: AppointmentRepository = appointments,
+      time: Clock = clock,
   ) =
       ReconcileAppointmentReminders(
           text,
@@ -70,8 +81,9 @@ class ReconcileAppointmentRemindersTest {
           profiles,
           scheduler,
           receipts,
-          clock,
+          time,
           ZoneOffset.UTC,
+          preferences,
       )
 
   private fun appointment(
@@ -117,6 +129,173 @@ class ReconcileAppointmentRemindersTest {
   @Before fun setUp() = SessionAccess.reopen()
 
   @After fun tearDown() = SessionAccess.reopen()
+
+  private fun TestScope.watchAt(f: Fixture, time: MovingClock): kotlinx.coroutines.Job {
+    val job = backgroundScope.launch { f.coordinator(time = time).observe().collect {} }
+    runCurrent()
+    return job
+  }
+
+  private suspend fun TestScope.appointmentReminders(f: Fixture, enabled: Boolean) {
+    f.preferences.set("patient", NotificationCategory.APPOINTMENTS, enabled)
+    runCurrent()
+  }
+
+  @Test
+  fun turningAppointmentRemindersOff_cancelsThem_andOnAgain_neverRingsOneThatPassed() = runTest {
+    val f = fixture()
+    val time = MovingClock(now)
+    // Due in one hour, and in two days
+    f.appointments.seed(
+        "patient",
+        appointment("soon", now.plusSeconds(7200)),
+        appointment("later"),
+    )
+    watchAt(f, time)
+    assertEquals(setOf(appointmentKey("soon"), appointmentKey("later")), f.scheduler.reminders.keys)
+
+    appointmentReminders(f, false)
+    assertTrue(f.scheduler.reminders.isEmpty())
+    // Off, a new appointment schedules nothing either
+    change(f, appointment("new"))
+    assertTrue(f.scheduler.reminders.isEmpty())
+
+    time.now = now.plusSeconds(5400)
+    val before = f.scheduler.scheduled.size
+    appointmentReminders(f, true)
+    assertEquals(setOf(appointmentKey("later"), appointmentKey("new")), f.scheduler.reminders.keys)
+    assertTrue(f.scheduler.scheduled.drop(before).none { it.key == appointmentKey("soon") })
+    // An edit after that still doesn't make it ring late
+    change(f, appointment("soon", now.plusSeconds(7200)).copy(location = "Room 2"))
+    assertTrue(f.scheduler.scheduled.drop(before).none { it.key == appointmentKey("soon") })
+  }
+
+  @Test
+  fun remindersOffWhenTheAppCloses_stayOff_andOnAgainLater_neverRingOneThatPassed() = runTest {
+    val f = fixture()
+    val time = MovingClock(now)
+    f.appointments.seed(
+        "patient",
+        appointment("soon", now.plusSeconds(7200)),
+        appointment("later"),
+    )
+    appointmentReminders(f, false)
+    // Opened twice while off: the paused plans stay paused
+    stop(watchAt(f, time))
+    stop(watchAt(f, time))
+    assertTrue(f.scheduler.scheduled.isEmpty())
+    assertTrue(f.scheduler.cancelled.isEmpty())
+
+    // Turned on again on another phone while the app was closed
+    time.now = now.plusSeconds(5400)
+    appointmentReminders(f, true)
+    watchAt(f, time)
+    assertEquals(listOf(appointmentKey("later")), f.scheduler.scheduled.map { it.key })
+  }
+
+  @Test
+  fun turningOff_keepsTheNotificationOfAReminderThatRang_andCancelsOneAndroidHasntRungYet() =
+      runTest {
+        for (rang in listOf(true, false)) {
+          val f = fixture()
+          // Due half an hour ago, so it rings at once
+          f.appointments.seed("patient", appointment("rang", now.plusSeconds(1800)))
+          val job = watchAt(f, MovingClock(now))
+          f.preferences.set("patient", NotificationCategory.EVENTS, false)
+          f.preferences.set("patient", NotificationCategory.MEDICATIONS, false)
+          runCurrent()
+          assertEquals(1, f.scheduler.scheduled.size)
+          if (rang) f.scheduler.delivered += appointmentKey("rang")
+          appointmentReminders(f, false)
+          // Android can ring late: one not rung yet is still waiting, so it is cancelled
+          assertEquals(
+              "$rang",
+              if (rang) emptyList() else listOf(appointmentKey("rang")),
+              f.scheduler.cancelled,
+          )
+          stop(job)
+        }
+      }
+
+  @Test
+  fun turningOff_cancelsTheAlarms_evenWhenTheAppointmentsFailToLoad() = runTest {
+    val f = fixture()
+    f.appointments.seed("patient", appointment())
+    stop(watch(f))
+    assertEquals(1, f.scheduler.reminders.size)
+
+    appointmentReminders(f, false)
+    f.appointments.observeError = IllegalStateException("fictional failure")
+    val states = mutableListOf<AppointmentReminderSync>()
+    watch(f, states)
+    assertTrue(f.scheduler.reminders.isEmpty())
+    assertEquals(AppointmentReminderSync.FAILED, states.last())
+  }
+
+  @Test
+  fun turningOff_afterTheAppointmentEnded_keepsTheNotificationItShowed() = runTest {
+    for (rang in listOf(true, false)) {
+      val f = fixture()
+      val time = MovingClock(now)
+      // Due half an hour ago, so it rings at once
+      f.appointments.seed("patient", appointment(at = now.plusSeconds(1800)))
+      val job = watchAt(f, time)
+      if (rang) f.scheduler.delivered += appointmentKey()
+      // The appointment is over
+      time.now = now.plusSeconds(3600)
+      appointmentReminders(f, false)
+      assertEquals("$rang", !rang, appointmentKey() in f.scheduler.cancelled)
+      stop(job)
+    }
+  }
+
+  @Test
+  fun turningOff_afterTheAppointmentsFailedToLoad_stillCancelsTheAlarms() = runTest {
+    val f = fixture()
+    f.appointments.seed("patient", appointment())
+    val states = mutableListOf<AppointmentReminderSync>()
+    watch(f, states)
+    f.appointments.failActiveObservations(IllegalStateException("fictional failure"))
+    runCurrent()
+    assertEquals(AppointmentReminderSync.FAILED, states.last())
+    assertEquals(1, f.scheduler.reminders.size)
+
+    // Without opening the app again
+    appointmentReminders(f, false)
+    assertTrue(f.scheduler.reminders.isEmpty())
+  }
+
+  @Test
+  fun aReminderSkippedWhileOff_neverRingsLate_whenReopeningRepairsTheOthers() = runTest {
+    val f = fixture()
+    val time = MovingClock(now)
+    f.appointments.seed("patient", appointment("soon", now.plusSeconds(7200)))
+    watchAt(f, time)
+    appointmentReminders(f, false)
+    time.now = now.plusSeconds(5400)
+    appointmentReminders(f, true)
+    val before = f.scheduler.scheduled.size
+
+    // Reopening checks the reminders Android didn't deliver
+    backgroundScope.launch {
+      f.coordinator(time = time).observe(repairUndelivered = true).collect {}
+    }
+    runCurrent()
+    assertTrue(f.scheduler.scheduled.drop(before).none { it.key == appointmentKey("soon") })
+  }
+
+  @Test
+  fun aPreferencesReadFailure_cancelsNothing() = runTest {
+    val f = fixture()
+    f.appointments.seed("patient", appointment())
+    watch(f)
+    val states = mutableListOf<AppointmentReminderSync>()
+    f.preferences.readFailure = IllegalStateException("fictional failure")
+    watch(f, states)
+    assertEquals(AppointmentReminderSync.FAILED, states.last())
+    assertTrue(f.scheduler.cancelled.isEmpty())
+    assertEquals(1, f.scheduler.reminders.size)
+  }
 
   @Test
   fun savedChoicesAndTimeBoundariesDetermineAlarms() = runTest {
@@ -261,15 +440,24 @@ class ReconcileAppointmentRemindersTest {
   fun staleAccountSnapshotOrClosedSessionCannotSchedule() = runTest {
     val f = fixture()
     f.appointments.seed("patient", appointment())
-    for (current in listOf(AuthUser("someone-else"), null)) {
-      val staleAuth =
-          object : AuthRepository by f.auth {
-            override val currentUser = current
-          }
-      val stale = watch(f, account = staleAuth)
-      assertTrue(f.scheduler.scheduled.isEmpty())
-      stop(stale)
+    stop(watch(f))
+    val alarms = f.scheduler.reminders.toMap()
+    // On or off, a late answer for another account changes nothing
+    for (enabled in listOf(true, false)) {
+      appointmentReminders(f, enabled)
+      for (current in listOf(AuthUser("someone-else"), null)) {
+        val staleAuth =
+            object : AuthRepository by f.auth {
+              override val currentUser = current
+            }
+        val stale = watch(f, account = staleAuth)
+        assertEquals(1, f.scheduler.scheduled.size)
+        assertTrue(f.scheduler.cancelled.isEmpty())
+        stop(stale)
+      }
     }
+    assertEquals(alarms, f.scheduler.reminders)
+    f.scheduler.scheduled.clear()
     SessionAccess.block()
     val states = mutableListOf<AppointmentReminderSync>()
     watch(f, states)
@@ -348,6 +536,7 @@ class ReconcileAppointmentRemindersTest {
                 f.plans,
                 clock,
                 override,
+                f.preferences,
             )
         backgroundScope.launch { coordinator.observe().collect {} }
         runCurrent()

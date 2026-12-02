@@ -2,13 +2,18 @@
 
 package com.github.se.oncompanion.model.medication.scan
 
+import com.github.se.oncompanion.domain.medication.scan.DraftPrescriptionFromScan
+import kotlinx.coroutines.test.runTest
 import org.junit.After
-import org.junit.Assert.assertSame
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
-/** Checks what [TextRecognizerProvider] exposes by default and that it can be replaced. */
+/** Checks what [TextRecognizerProvider] exposes by default and that the scan reads through it. */
 class TextRecognizerProviderTest {
+  @get:Rule val folder = TemporaryFolder()
   private val original = TextRecognizerProvider.recognizer
 
   @After
@@ -16,17 +21,19 @@ class TextRecognizerProviderTest {
     TextRecognizerProvider.recognizer = original
   }
 
-  /** The app reads prescriptions with ML Kit unless told otherwise; building it loads nothing. */
   @Test
   fun exposesMlKitByDefault() {
     assertTrue(original is MlKitTextRecognizer)
   }
 
-  /** The recognizer given to the provider is the one it hands out afterwards. */
   @Test
-  fun exposesTheRecognizerItWasGiven() {
+  fun theScanReadsWithTheProvidersRecognizer() = runTest {
     val fake = FakeTextRecognizer()
     TextRecognizerProvider.recognizer = fake
-    assertSame(fake, TextRecognizerProvider.recognizer)
+    val photo = folder.newFile("scan.jpg")
+
+    DraftPrescriptionFromScan()(photo)
+
+    assertEquals(listOf(photo), fake.photos)
   }
 }

@@ -30,6 +30,7 @@ class RestoreRemindersTest {
   private val appointments = FakeAppointmentRepository()
   private val medications = FakeMedicationRepository()
   private val scheduler = FakeReminderScheduler()
+  private val preferences = FakeNotificationPreferencesRepository()
   private val visits = FakeAppointmentReminderPlans()
   private val tablets = FakeMedicationReminderPlans()
   private val noon = Instant.parse("2030-01-01T12:00:00Z")
@@ -45,6 +46,7 @@ class RestoreRemindersTest {
           scheduler,
           visits,
           clock,
+          preferences = preferences,
       )
   private val medicationCoordinator =
       ReconcileMedicationReminders(
@@ -54,11 +56,13 @@ class RestoreRemindersTest {
           tablets,
           clock,
           ZoneOffset.UTC,
+          preferences,
       )
 
   private fun restore(
       repo: AppointmentRepository = appointments,
       meds: MedicationRepository = medications,
+      settings: NotificationPreferencesRepository = preferences,
   ) =
       RestoreReminders(
           repo,
@@ -69,6 +73,7 @@ class RestoreRemindersTest {
           auth,
           appointmentCoordinator,
           medicationCoordinator,
+          settings,
       )
 
   @Before
@@ -277,6 +282,60 @@ class RestoreRemindersTest {
     assertEquals(ReminderRestoration.RETRY, restore(meds = brokenMeds)())
     assertTrue(scheduler.scheduled.any { it.key.feature == "appointment" })
   }
+
+  @Test
+  fun disabledCachedCategoriesCancelWithoutReadingTheirData_andCanBeEnabledAgain() = runTest {
+    val unreadableAppointments =
+        object : AppointmentRepository by appointments {
+          override suspend fun getCachedAppointments(uid: String): List<Appointment> =
+              error("Disabled data must not be read")
+        }
+    val unreadableMedications =
+        object : MedicationRepository by medications {
+          override suspend fun getCachedMedications(uid: String): List<Medication> =
+              error("Disabled data must not be read")
+        }
+    for ((category, feature) in
+        listOf(
+            NotificationCategory.APPOINTMENTS to "appointment",
+            NotificationCategory.MEDICATIONS to "medication",
+        )) {
+      assertEquals(ReminderRestoration.COMPLETE, restore()())
+      preferences.set("patient", category, false)
+      val result =
+          if (feature == "appointment") restore(repo = unreadableAppointments)()
+          else restore(meds = unreadableMedications)()
+      assertEquals(ReminderRestoration.COMPLETE, result)
+      assertFalse(scheduler.reminders.keys.any { it.feature == feature })
+      assertTrue(scheduler.reminders.keys.any { it.feature != feature })
+      preferences.set("patient", category, true)
+      assertEquals(ReminderRestoration.COMPLETE, restore()())
+      assertEquals(2, scheduler.reminders.size)
+    }
+  }
+
+  @Test
+  fun unavailableCachedPreferencesDoNotEnableReminders_andPausedAppointmentNeverCatchesUp() =
+      runTest {
+        val unavailable =
+            object : NotificationPreferencesRepository by preferences {
+              override suspend fun getCached(uid: String): NotificationPreferences =
+                  error("Cache unavailable")
+            }
+        assertEquals(ReminderRestoration.RETRY, restore(settings = unavailable)())
+        assertTrue(scheduler.scheduled.isEmpty())
+        appointments.seed(
+            "patient",
+            Appointment("visit", "Fictional visit", noon.plusSeconds(120), AppointmentType.OTHER),
+        )
+        restore()()
+        val count = scheduler.scheduled.count { it.key.feature == "appointment" }
+        preferences.set("patient", NotificationCategory.APPOINTMENTS, false)
+        restore()()
+        preferences.set("patient", NotificationCategory.APPOINTMENTS, true)
+        assertEquals(ReminderRestoration.COMPLETE, restore()())
+        assertEquals(count, scheduler.scheduled.count { it.key.feature == "appointment" })
+      }
 
   @Test
   fun cancellationAlwaysPropagates_andAlreadyDeliveredAppointmentIsNotReplayed() = runTest {

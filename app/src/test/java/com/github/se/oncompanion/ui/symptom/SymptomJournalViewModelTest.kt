@@ -99,6 +99,7 @@ class SymptomJournalViewModelTest {
     assertEquals(LocalDate.of(2026, 10, 5), state.today)
     assertFalse(state.isLoading)
     assertFalse(state.hasError)
+    assertTrue(state.canOpenSummary)
   }
 
   @Test
@@ -303,6 +304,8 @@ class SymptomJournalViewModelTest {
     assertEquals(listOf("p1"), state.days.flatMap { day -> day.entries.map { it.entry.id } })
     assertFalse(state.canAdd)
     assertFalse(state.isNotShared)
+    // The summary is the patient's, to show their doctor
+    assertFalse(state.canOpenSummary)
   }
 
   @Test
