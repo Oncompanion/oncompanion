@@ -787,7 +787,8 @@ Follow device uses the phone's date order and rereads the system clock mode on r
 Textual month names and AM/PM labels use the app locale.
 
 Symptom dates and times, including the Overview check-in, use the shared formatter. The journal
-keeps Today and Yesterday as relative headings.
+keeps Today and Yesterday as relative headings. Other day headings use the selected date format,
+omit the weekday and always include the year.
 
 Prescription dates and medication reminder labels use the same preferences. The form keeps the
 selected dates and times when saving.

@@ -92,7 +92,6 @@ import com.github.se.oncompanion.ui.theme.lakeColors
 import java.time.LocalDate
 import java.time.LocalTime
 
-// The start date in a medication's row, short like the rest of the row: "29 Sep"
 /**
  * The prescription form: the user types a prescription and its medications, then saves it. Given a
  * view model that corrects a saved prescription, it shows that prescription once read, or why it
