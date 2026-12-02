@@ -78,21 +78,26 @@ class ScanHandoffViewModelTest {
   }
 
   @Test
-  fun finishingTwiceIsHarmless() {
+  fun finishing_deletesOnlyTheScansPhoto_andTheNextFormStartsEmpty_evenTwiceOrWithoutAScan() {
     val handoff = ScanHandoffViewModel(store)
     val other = photo()
-    handoff.hand(ReadScan(prescription, photo()))
+    // Without a scan: nothing to delete, and no other photo touched
     handoff.finish()
-    handoff.finish()
-    // Only the scan's own photo was deleted
     assertTrue(other.exists())
-  }
 
-  @Test
-  fun finishingWithoutAScanDoesNothing() {
-    val handoff = ScanHandoffViewModel(store)
+    val scanned = photo()
+    handoff.hand(ReadScan(prescription, scanned))
     handoff.finish()
+    handoff.finish()
+    assertFalse(scanned.exists())
+    assertTrue(other.exists())
     assertNull(handoff.scanned)
+
+    // A scan handed after that is kept until it is finished in turn
+    val next = photo()
+    handoff.hand(ReadScan(prescription, next))
+    assertEquals(prescription, handoff.scanned)
+    assertTrue(next.exists())
   }
 
   @Test
