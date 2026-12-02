@@ -19,6 +19,7 @@ import com.github.se.oncompanion.model.carecircle.LastOpenedProvider
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomRepositoryProvider
+import com.github.se.oncompanion.ui.common.boatInitial
 import com.github.se.oncompanion.ui.overview.LatestEntry
 import com.github.se.oncompanion.ui.overview.toLatestEntry
 import java.time.Clock
@@ -108,6 +109,59 @@ data class WhoseCareUiState(
   /** Whether someone logged something since the caregiver last had their day open. */
   val hasNew: Boolean
     get() = newsKey != null
+
+  /**
+   * Who sails behind [shownUid] on the caregiver's lake: the one with something new first, then by
+   * first name, so the boat behind is the one most worth a tap. Nobody while the list is loading or
+   * can't be read: only the person shown sails then.
+   */
+  fun lakeBoats(shownUid: String): LakeBoats {
+    if (isLoading || hasError) return LakeBoats()
+    val others =
+        patients
+            .filter { it.uid != shownUid }
+            .sortedByDescending { news[it.uid]?.isNew == true } // stable: by name otherwise
+    return LakeBoats(
+        back = others.getOrNull(0),
+        far = others.getOrNull(1),
+        more = (others.size - 1).coerceAtLeast(0),
+        letters = sailLetters(),
+    )
+  }
+
+  /**
+   * What each person's sail says, by uid: their initial, or the first two letters of their first
+   * name when someone else followed has the same initial (Anne and Alex sail as "AN" and "AL"), so
+   * two boats never look alike.
+   */
+  private fun sailLetters(): Map<String, String> {
+    val initials = patients.associate { it.uid to boatInitial(it.firstName) }
+    val shared = initials.values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+    return patients.associate { patient ->
+      val initial = initials.getValue(patient.uid)
+      patient.uid to
+          if (initial in shared) patient.firstName.trim().take(2).uppercase() else initial
+    }
+  }
+}
+
+/**
+ * Who sails behind the person shown on the caregiver's lake (design: M3, "Overview · Caregiver ·
+ * Whose care? · Anne's day · Three people").
+ *
+ * @property back the next person, on their own boat: tapping it shows their day
+ * @property far the one after, on the small far boat that opens "Whose care?", standing for [more]
+ *   people: them and everyone without a boat
+ * @property letters what each person's sail says, by uid; one letter for anyone missing
+ */
+data class LakeBoats(
+    val back: FollowedPatient? = null,
+    val far: FollowedPatient? = null,
+    val more: Int = 0,
+    val letters: Map<String, String> = emptyMap(),
+) {
+  /** What the sail of [uid], called [firstName], says. */
+  fun lettersOf(uid: String, firstName: String): String = letters[uid] ?: boatInitial(firstName)
 }
 
 /**

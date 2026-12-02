@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.profile
@@ -25,6 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
@@ -343,7 +345,9 @@ class EditProfileDateOfBirthTest {
         FakeUserProfileRepository().apply { seed(UserProfile("uid-1", Role.PATIENT, "Alex")) }
     val clock = Clock.fixed(Instant.parse("2026-11-01T10:00:00Z"), ZoneId.of("Europe/Zurich"))
     val signOut =
-        SignOut(auth, FakeLocalSessionRepository()).apply { initialize(FakeCleanupJournal()) }
+        SignOut(auth, FakeLocalSessionRepository(), reminders = FakeReminderCleanup()).apply {
+          initialize(FakeCleanupJournal())
+        }
     // Edit profile, then Profile, then Edit profile again, each with its own ViewModel (built
     // outside the composition, as the screens' own viewModel { } factory would)
     val firstEdit = EditProfileViewModel(auth, profiles, clock)
