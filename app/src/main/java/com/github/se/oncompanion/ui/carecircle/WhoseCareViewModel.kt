@@ -14,6 +14,19 @@ import com.github.se.oncompanion.model.carecircle.CareCircleRepository
 import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
+import com.github.se.oncompanion.model.carecircle.LastOpened
+import com.github.se.oncompanion.model.carecircle.LastOpenedProvider
+import com.github.se.oncompanion.model.symptom.SymptomEntry
+import com.github.se.oncompanion.model.symptom.SymptomRepository
+import com.github.se.oncompanion.model.symptom.SymptomRepositoryProvider
+import com.github.se.oncompanion.ui.common.boatInitial
+import com.github.se.oncompanion.ui.overview.LatestEntry
+import com.github.se.oncompanion.ui.overview.toLatestEntry
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -36,12 +49,25 @@ import kotlinx.coroutines.launch
  * @property uid the patient's uid
  * @property firstName the patient's first name, as copied when the caregiver joined
  * @property sharedSections what the patient lets this caregiver see
+ * @property joinedAt when the caregiver joined their circle, by the server's clock; `null` until
+ *   the server has the join
  */
 data class FollowedPatient(
     val uid: String,
     val firstName: String,
     val sharedSections: Set<CarePermission>,
+    val joinedAt: Instant? = null,
 )
+
+/**
+ * What a followed person logged last, as "Whose care?" says it under their name.
+ *
+ * @property latest their newest journal entry that the caregiver didn't write, at the time it was
+ *   logged, which is what decides whether it is new
+ * @property isNew whether they logged it after the caregiver last had their day open, or, before
+ *   they ever had it open, after the caregiver joined their circle
+ */
+data class PatientNews(val latest: LatestEntry, val isNew: Boolean)
 
 /**
  * What "Whose care?" shows.
@@ -55,6 +81,8 @@ data class FollowedPatient(
  *   empty list only means they follow nobody once it is confirmed: right after joining again, the
  *   device can still remember the removal, a patient who can't be read isn't known either, and an
  *   empty list of circles from the cache may miss one joined on another phone
+ * @property news what each person who shares their journal logged last, by uid; nobody else has one
+ * @property today the caregiver's day, for "Yesterday" in the news
  */
 data class WhoseCareUiState(
     val patients: List<FollowedPatient> = emptyList(),
@@ -62,24 +90,112 @@ data class WhoseCareUiState(
     val hasError: Boolean = false,
     val isSignedOut: Boolean = false,
     val isConfirmed: Boolean = false,
-)
+    val news: Map<String, PatientNews> = emptyMap(),
+    val today: LocalDate? = null,
+) {
+  /**
+   * Which entries are new, as one key that changes when another one arrives, so the header's button
+   * glows once for each; `null` when nothing is.
+   */
+  val newsKey: String?
+    get() =
+        news
+            .filterValues { it.isNew }
+            .map { (uid, news) -> "$uid/${news.latest.entry.id}" }
+            .sorted()
+            .joinToString(" ")
+            .ifEmpty { null }
+
+  /** Whether someone logged something since the caregiver last had their day open. */
+  val hasNew: Boolean
+    get() = newsKey != null
+
+  /**
+   * Who sails behind [shownUid] on the caregiver's lake: the one with something new first, then by
+   * first name, so the boat behind is the one most worth a tap. Nobody while the list is loading or
+   * can't be read: only the person shown sails then.
+   */
+  fun lakeBoats(shownUid: String): LakeBoats {
+    if (isLoading || hasError) return LakeBoats()
+    val others =
+        patients
+            .filter { it.uid != shownUid }
+            .sortedByDescending { news[it.uid]?.isNew == true } // stable: by name otherwise
+    return LakeBoats(
+        back = others.getOrNull(0),
+        far = others.getOrNull(1),
+        more = (others.size - 1).coerceAtLeast(0),
+        letters = sailLetters(),
+    )
+  }
+
+  /**
+   * What each person's sail says, by uid: their initial, or the first two letters of their first
+   * name when someone else followed has the same initial (Anne and Alex sail as "AN" and "AL"), so
+   * two boats never look alike.
+   */
+  private fun sailLetters(): Map<String, String> {
+    val initials = patients.associate { it.uid to boatInitial(it.firstName) }
+    val shared = initials.values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+    return patients.associate { patient ->
+      val initial = initials.getValue(patient.uid)
+      patient.uid to
+          if (initial in shared) patient.firstName.trim().take(2).uppercase() else initial
+    }
+  }
+}
+
+/**
+ * Who sails behind the person shown on the caregiver's lake (design: M3, "Overview · Caregiver ·
+ * Whose care? · Anne's day · Three people").
+ *
+ * @property back the next person, on their own boat: tapping it shows their day
+ * @property far the one after, on the small far boat that opens "Whose care?", standing for [more]
+ *   people: them and everyone without a boat
+ * @property letters what each person's sail says, by uid; one letter for anyone missing
+ */
+data class LakeBoats(
+    val back: FollowedPatient? = null,
+    val far: FollowedPatient? = null,
+    val more: Int = 0,
+    val letters: Map<String, String> = emptyMap(),
+) {
+  /** What the sail of [uid], called [firstName], says. */
+  fun lettersOf(uid: String, firstName: String): String = letters[uid] ?: boatInitial(firstName)
+}
 
 /**
  * Lists the patients a caregiver follows, with what each one shares with them, so they can choose
  * whose care to look at. The sections come from the caregiver's own member document in each
  * patient's circle, which a caregiver can read; a patient who removed them is left out.
+ *
+ * For each person who shares their journal, it also follows what they logged last, and whether that
+ * is new: logged after the caregiver last had their day open ([show]), as [lastOpened] remembers on
+ * every phone of theirs, or after they joined the person's circle when they never had it open. Only
+ * the server's times are compared, never the phone's clock, which can be behind or ahead.
  */
 class WhoseCareViewModel(
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
     private val inviteRepository: CareCircleInviteRepository =
         CareCircleInviteRepositoryProvider.repository,
     private val circleRepository: CareCircleRepository = CareCircleRepositoryProvider.repository,
+    private val symptomRepository: SymptomRepository = SymptomRepositoryProvider.repository,
+    private val lastOpened: LastOpened = LastOpenedProvider.store,
+    private val clock: Clock = Clock.systemDefaultZone(),
+    private val zoneId: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(WhoseCareUiState())
   val uiState: StateFlow<WhoseCareUiState> = _uiState.asStateFlow()
 
   private var observation: Job? = null
+  private var newsObservation: Job? = null
+
+  /** The person whose day the caregiver has open, if any: what they log is seen at once. */
+  private val shown = MutableStateFlow<String?>(null)
+
+  /** When each person's newest entry was logged, by the server's clock. */
+  @Volatile private var latestLogged: Map<String, Instant> = emptyMap()
 
   init {
     load()
@@ -89,7 +205,8 @@ class WhoseCareViewModel(
   @OptIn(ExperimentalCoroutinesApi::class)
   fun load() {
     observation?.cancel()
-    _uiState.update { it.copy(isLoading = true, hasError = false) }
+    newsObservation?.cancel()
+    _uiState.update { it.copy(isLoading = true, hasError = false, isSignedOut = false) }
     val uid = authRepository.currentUser?.uid
     if (uid == null) {
       // Still loading on screen until the caregiver is sent to sign in
@@ -113,19 +230,119 @@ class WhoseCareViewModel(
           }
           .collect { (answers, emptyFromCache) ->
             _uiState.update {
-              WhoseCareUiState(
+              it.copy(
                   patients =
                       answers
                           .filterIsInstance<Answer.Followed>()
-                          .map { it.patient }
-                          .sortedBy { it.firstName.lowercase() },
+                          .map { answer -> answer.patient }
+                          .sortedBy { patient -> patient.firstName.lowercase() },
                   isLoading = false,
-                  isConfirmed = !emptyFromCache && answers.none { it == Answer.Unknown },
+                  isConfirmed =
+                      !emptyFromCache && answers.none { answer -> answer == Answer.Unknown },
               )
             }
           }
     }
+    newsObservation = viewModelScope.launch { observeNews(uid) }
   }
+
+  /**
+   * The caregiver now has [patientUid]'s day open, or none with `null`: what that person logged
+   * until now is seen. What they log while it stays open is seen as it arrives.
+   */
+  fun show(patientUid: String?) {
+    shown.value = patientUid
+    val caregiverUid = authRepository.currentUser?.uid ?: return
+    val loggedAt = patientUid?.let { latestLogged[it] } ?: return
+    lastOpened.markOpened(caregiverUid, patientUid, loggedAt)
+  }
+
+  /** Follows what each person who shares their journal logged last, and whether it is new. */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private suspend fun observeNews(caregiverUid: String) {
+    val latest =
+        _uiState
+            .map { state -> state.patients.filter { CarePermission.SYMPTOMS in it.sharedSections } }
+            .distinctUntilChanged()
+            .flatMapLatest { sharing ->
+              if (sharing.isEmpty()) flowOf(emptyMap())
+              else
+                  combine(
+                      sharing.map { p ->
+                        latestOf(p.uid, caregiverUid).map { p.uid to it?.let { e -> Latest(e, p) } }
+                      }
+                  ) {
+                    it.mapNotNull { (uid, latest) -> latest?.let { uid to latest } }.toMap()
+                  }
+            }
+    val opened: Flow<Map<String, Instant>?> =
+        lastOpened
+            .observe(caregiverUid)
+            .map<Map<String, Instant>, Map<String, Instant>?> { it }
+            .catch { e ->
+              if (e is CancellationException) throw e
+              // Unknown: nothing shows as new rather than everything
+              Log.w(TAG, "Couldn't read when the days were last opened", e)
+              emit(null)
+            }
+    combine(latest, opened, shown) { news, openedAt, shownUid ->
+          latestLogged = news.mapValues { (_, latest) -> latest.entry.loggedAt }
+          seeNews(caregiverUid, news, openedAt, shownUid)
+          news.mapValues { (uid, latest) ->
+            val entry = latest.entry
+            // Before their day was ever open: what they logged since the caregiver joined
+            val since = openedAt?.let { it[uid] ?: latest.patient.joinedAt }
+            PatientNews(
+                entry
+                    .toLatestEntry(zoneId)
+                    .copy(at = LocalDateTime.ofInstant(entry.loggedAt, zoneId)),
+                isNew = uid != shownUid && since != null && entry.loggedAt.isAfter(since),
+            )
+          }
+        }
+        .collect { news ->
+          _uiState.update { it.copy(news = news, today = LocalDate.now(clock.withZone(zoneId))) }
+        }
+  }
+
+  /**
+   * Remembers as seen, at the server's time of the entry, what the caregiver didn't miss: what the
+   * person whose day is open logs, and, while the server doesn't have the join yet, what someone
+   * logged before the phone first heard of them, so following someone doesn't start with a dot.
+   */
+  private fun seeNews(
+      caregiverUid: String,
+      news: Map<String, Latest>,
+      openedAt: Map<String, Instant>?,
+      shownUid: String?,
+  ) {
+    if (openedAt == null) return
+    news.forEach { (uid, latest) ->
+      val since = openedAt[uid]
+      val loggedAt = latest.entry.loggedAt
+      val firstHeardOf = since == null && latest.patient.joinedAt == null
+      if (firstHeardOf || (uid == shownUid && (since == null || loggedAt.isAfter(since)))) {
+        lastOpened.markOpened(caregiverUid, uid, loggedAt)
+      }
+    }
+  }
+
+  /** A person's newest entry that the caregiver didn't write, with who they are. */
+  private data class Latest(val entry: SymptomEntry, val patient: FollowedPatient)
+
+  /** [patientUid]'s newest entry that [caregiverUid] didn't write, live; none if unreadable. */
+  private fun latestOf(patientUid: String, caregiverUid: String): Flow<SymptomEntry?> =
+      symptomRepository
+          .observeSymptoms(patientUid)
+          .map { entries ->
+            entries.filter { it.addedBy != caregiverUid }.maxByOrNull { it.loggedAt }
+          }
+          .distinctUntilChanged()
+          .catch { e ->
+            if (e is CancellationException) throw e
+            Log.w(TAG, "Couldn't read what $patientUid logged; no news", e)
+            emit(null)
+          }
 
   /** What each circle's patient answers about [caregiverUid], live. */
   private fun followed(circles: List<JoinedCareCircle>, caregiverUid: String): Flow<List<Answer>> =
@@ -148,6 +365,7 @@ class WhoseCareViewModel(
                           circle.patientUid,
                           circle.patientFirstName,
                           membership.member.permissions,
+                          circle.joinedAt,
                       )
                   )
               CareCircleMembership.NotMember -> Answer.Removed
@@ -173,3 +391,7 @@ class WhoseCareViewModel(
     const val TAG = "WhoseCareViewModel"
   }
 }
+
+/** When it was logged: the server's time once it has it, when it was felt until then. */
+private val SymptomEntry.loggedAt: Instant
+  get() = createdAt ?: occurredAt

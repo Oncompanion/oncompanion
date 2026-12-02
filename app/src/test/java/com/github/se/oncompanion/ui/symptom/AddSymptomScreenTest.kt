@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.symptom
@@ -696,6 +697,35 @@ class AddSymptomScreenTest {
         .assertIsDisplayed()
     node(C.Tag.symptom_edit_retry).assertDoesNotExist()
     node(C.Tag.symptom_add_save).assertDoesNotExist()
+  }
+
+  @Test
+  fun losingEditAccessWithKeyboardOpen_showsPermissionMessageInPortrait() {
+    assertEditAccessFeedbackAfterTyping()
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun losingEditAccessWithKeyboardOpen_showsPermissionMessageInLandscape() {
+    assertEditAccessFeedbackAfterTyping()
+  }
+
+  private fun assertEditAccessFeedbackAfterTyping() {
+    setContent(editingForm)
+    typeNotesWithKeyboard(300)
+    scrolledTo(C.Tag.symptom_add_notes).performTextInput("Unsaved notes")
+
+    composeTestRule.runOnIdle { uiState = empty.copy(isEditing = true, isEditUnavailable = true) }
+
+    node(C.Tag.symptom_edit_unavailable).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText(string(R.string.symptom_edit_unavailable_hint))
+        .assertIsDisplayed()
+    node(C.Tag.symptom_edit_not_found).assertDoesNotExist()
+    node(C.Tag.symptom_add_notes).assertDoesNotExist()
+    node(C.Tag.symptom_add_save).assertDoesNotExist()
+    node(C.Tag.symptom_add_close).performClick()
+    assertEquals("close", events.last())
   }
 
   @Test

@@ -84,7 +84,13 @@ data class CircleBoat(val name: String, val tone: BoatTone)
  * next to it.
  */
 @Composable
-fun MemberBoat(name: String, tone: BoatTone, modifier: Modifier = Modifier, height: Dp = 48.dp) {
+fun MemberBoat(
+    name: String,
+    tone: BoatTone,
+    modifier: Modifier = Modifier,
+    height: Dp = 48.dp,
+    letters: String = boatInitial(name),
+) {
   val colors = boatColors(tone)
   val measurer = rememberTextMeasurer()
   Canvas(modifier.size(width = height * BOAT_WIDTH / BOAT_HEIGHT, height = height)) {
@@ -92,7 +98,7 @@ fun MemberBoat(name: String, tone: BoatTone, modifier: Modifier = Modifier, heig
     drawBoat(colors, scale)
     val text =
         measurer.measure(
-            boatInitial(name),
+            letters,
             TextStyle(
                 color = colors.initial,
                 fontSize = (INITIAL_SIZE * scale / density / fontScale).sp,
