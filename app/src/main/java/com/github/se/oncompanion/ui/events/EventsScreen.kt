@@ -46,18 +46,13 @@ import com.github.se.oncompanion.model.event.Event
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeBanner
 import com.github.se.oncompanion.ui.common.LakeMessageState
-import com.github.se.oncompanion.ui.common.formatDateHeading
-import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.theme.Spacing
-
-/** "Sat 3 Oct · 10:00". Day and month names follow the app language. */
-private val eventDateFormatter
-  @Composable get() = rememberAppDateFormatter("EEE d MMM · HH:mm")
 
 /**
  * The Events tab (design: M2, "Events"): the Ligue's upcoming events.
@@ -175,7 +170,7 @@ private fun EventCard(event: Event, onClick: () -> Unit) {
       )
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            text = eventDateFormatter.formatDateHeading(event.startDateTime),
+            text = displayDateTimeFormats().dateTime(event.startDateTime),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary,
         )
