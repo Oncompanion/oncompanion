@@ -37,22 +37,12 @@ import com.github.se.oncompanion.ui.common.EmptyLake
 import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
-import com.github.se.oncompanion.ui.common.formatDateHeading
-import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.buttonLabel
 import com.github.se.oncompanion.ui.theme.full
 import com.github.se.oncompanion.ui.theme.lakeColors
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-/** "Sun 4 Oct · 09:30". Day and month names follow the app language. */
-private val appointmentFormatter
-  @Composable get() = rememberAppDateFormatter("EEE d MMM · HH:mm")
-
-/** "08:00" */
-private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
 /**
  * The next appointment (design: Brand & Theme, "Appointment card"), or "No upcoming appointment": a
@@ -161,11 +151,11 @@ private val WHEN_ICON_SIZE = 18.dp
 @Composable
 private fun appointmentWhen(appointment: NextAppointment, today: LocalDate): String {
   val start = appointment.dateTime
-  val formatter = appointmentFormatter
+  val label = displayDateTimeFormats().dateTime(start)
   return when (start.toLocalDate()) {
-    today -> stringResource(R.string.overview_today_at, start.format(formatter))
-    today.plusDays(1) -> stringResource(R.string.overview_tomorrow_at, start.format(formatter))
-    else -> formatter.formatDateHeading(start)
+    today -> stringResource(R.string.overview_today_at, label)
+    today.plusDays(1) -> stringResource(R.string.overview_tomorrow_at, label)
+    else -> label
   }
 }
 
@@ -272,7 +262,7 @@ private fun TodayRow(entry: TodayEntry) {
         @Composable { modifier: Modifier ->
           Text(
               text =
-                  entry.time?.format(timeFormatter)
+                  entry.time?.let { displayDateTimeFormats().time(it) }
                       ?: stringResource(R.string.overview_no_set_time),
               style = MaterialTheme.typography.titleMedium,
               color = if (done) colors.onSurfaceVariant else colors.onSurface,

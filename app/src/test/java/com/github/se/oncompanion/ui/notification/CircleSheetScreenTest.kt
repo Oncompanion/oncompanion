@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.notification
@@ -303,7 +304,7 @@ class CircleSheetScreenTest {
   fun anOlderDay_isNamedByItsDate() {
     val older = today.minusDays(3)
     show(circle.copy(days = listOf(CircleDay(older, circle.days[0].cards))))
-    val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM")
+    val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "yMMMd")
     compose
         .onNodeWithText(older.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault())))
         .assertIsDisplayed()
@@ -405,6 +406,21 @@ class CircleSheetScreenTest {
     Espresso.pressBack()
     compose.waitForIdle()
     assertEquals(1, dismissed)
+  }
+
+  @Test
+  fun theSheetOnScreen_marksWhatItShowsSeen_soTheSailboatLosesItsDot() {
+    val vm = seededViewModel()
+    compose.waitForIdle()
+    // Read with the sheet closed: Marc's prescription is new
+    assertEquals(SailboatBadge.NEW, vm.uiState.value.sailboatBadge)
+
+    compose.setContent {
+      OncompanionTheme { CircleSheetScreen(vm, onManage = {}, onAddSomeone = {}, onOpen = {}) }
+    }
+
+    compose.onNodeWithText(string(R.string.circle_sheet_to_confirm)).assertIsDisplayed()
+    compose.waitUntil { vm.uiState.value.sailboatBadge == SailboatBadge.NONE }
   }
 
   @Test

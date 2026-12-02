@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
+<!-- The lifted Paper lake header: what is in front of the far water (the nearer water, the
+     light on it, a ripple, a boat's trail and two fish), drawn over the tinted far water
+     (PaperLake.kt). The boats and their own ripples are drawn in Compose (CaregiverLake.kt). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="195dp"
+    android:height="157.5dp"
+    android:viewportWidth="390"
+    android:viewportHeight="315">
+    <!-- Water, middle -->
+    <path
+        android:fillColor="#0E3F49"
+        android:pathData="M390,257H0V315H390V257Z" />
+    <!-- Water, near -->
+    <path
+        android:fillColor="#082C33"
+        android:pathData="M390,285H0V315H390V285Z" />
+    <!-- Reflection -->
+    <path
+        android:fillColor="#BCC6CB"
+        android:fillAlpha="0.55"
+        android:pathData="M25,212H93A1,1 0 0,1 93,214H25A1,1 0 0,1 25,212Z" />
+    <!-- Reflection -->
+    <path
+        android:fillColor="#BCC6CB"
+        android:fillAlpha="0.55"
+        android:pathData="M119,217H163A1,1 0 0,1 163,219H119A1,1 0 0,1 119,217Z" />
+    <!-- Reflection -->
+    <path
+        android:fillColor="#BCC6CB"
+        android:fillAlpha="0.55"
+        android:pathData="M237,213H323A1,1 0 0,1 323,215H237A1,1 0 0,1 237,213Z" />
+    <!-- Reflection -->
+    <path
+        android:fillColor="#BCC6CB"
+        android:fillAlpha="0.55"
+        android:pathData="M301,222H351A1,1 0 0,1 351,224H301A1,1 0 0,1 301,222Z" />
+    <!-- Reflection -->
+    <path
+        android:fillColor="#BCC6CB"
+        android:fillAlpha="0.55"
+        android:pathData="M61,228H99A1,1 0 0,1 99,230H61A1,1 0 0,1 61,228Z" />
+    <!-- Reflection -->
+    <path
+        android:fillColor="#BCC6CB"
+        android:fillAlpha="0.55"
+        android:pathData="M173,232H205A1,1 0 0,1 205,234H173A1,1 0 0,1 173,232Z" />
+    <!-- Reflection -->
+    <path
+        android:fillColor="#BCC6CB"
+        android:fillAlpha="0.55"
+        android:pathData="M257,236H315A1,1 0 0,1 315,238H257A1,1 0 0,1 257,236Z" />
+    <!-- Reflection -->
+    <path
+        android:fillColor="#BCC6CB"
+        android:fillAlpha="0.55"
+        android:pathData="M21,246H49A1,1 0 0,1 49,248H21A1,1 0 0,1 21,246Z" />
+    <!-- Reflection -->
+    <path
+        android:fillColor="#BCC6CB"
+        android:fillAlpha="0.55"
+        android:pathData="M331,250H369A1,1 0 0,1 369,252H331A1,1 0 0,1 331,250Z" />
+    <!-- The Jet d'Eau's reflection -->
+    <path
+        android:fillColor="#BCC6CB"
+        android:fillAlpha="0.4"
+        android:pathData="M202,210A2,2 0 0,1 206,210V228A2,2 0 0,1 202,228V210Z" />
+    <group android:translateY="47">
+        <!-- Light on the water -->
+        <path
+            android:fillColor="#BCC6CB"
+            android:pathData="M278.5,160H245.5C244.672,160 244,160.672 244,161.5C244,162.328 244.672,163 245.5,163H278.5C279.328,163 280,162.328 280,161.5C280,160.672 279.328,160 278.5,160Z" />
+    </group>
+    <!-- A ripple on the open water -->
+    <path
+        android:strokeColor="#BCC6CB"
+        android:strokeWidth="1.5"
+        android:strokeAlpha="0.6"
+        android:pathData="M216,239.39a32,4 0 1,0 64,0a32,4 0 1,0 -64,0Z" />
+    <!-- The trail of a boat that sailed to the front -->
+    <path
+        android:strokeColor="#BCC6CB"
+        android:strokeWidth="1.5"
+        android:strokeAlpha="0.45"
+        android:pathData="M310.4,253.34a6,1.5 0 1,0 12,0a6,1.5 0 1,0 -12,0Z" />
+    <!-- The trail of a boat that sailed to the front -->
+    <path
+        android:strokeColor="#BCC6CB"
+        android:strokeWidth="1.5"
+        android:strokeAlpha="0.45"
+        android:pathData="M283.92,261.83a7.6,1.65 0 1,0 15.2,0a7.6,1.65 0 1,0 -15.2,0Z" />
+    <!-- The trail of a boat that sailed to the front -->
+    <path
+        android:strokeColor="#BCC6CB"
+        android:strokeWidth="1.5"
+        android:strokeAlpha="0.45"
+        android:pathData="M257.44,270.33a9.2,1.8 0 1,0 18.4,0a9.2,1.8 0 1,0 -18.4,0Z" />
+    <!-- The trail of a boat that sailed to the front -->
+    <path
+        android:strokeColor="#BCC6CB"
+        android:strokeWidth="1.5"
+        android:strokeAlpha="0.45"
+        android:pathData="M230.96,278.83a10.8,1.95 0 1,0 21.6,0a10.8,1.95 0 1,0 -21.6,0Z" />
+    <!-- The trail of a boat that sailed to the front -->
+    <path
+        android:strokeColor="#BCC6CB"
+        android:strokeWidth="1.5"
+        android:strokeAlpha="0.45"
+        android:pathData="M204.48,287.32a12.4,2.1 0 1,0 24.8,0a12.4,2.1 0 1,0 -24.8,0Z" />
+    <!-- The trail of a boat that sailed to the front -->
+    <path
+        android:strokeColor="#BCC6CB"
+        android:strokeWidth="1.5"
+        android:strokeAlpha="0.45"
+        android:pathData="M178,289.82a14,2.25 0 1,0 28,0a14,2.25 0 1,0 -28,0Z" />
+    <group android:translateX="300" android:translateY="269">
+        <!-- A fish, swimming right -->
+        <path
+            android:fillColor="#BCC6CB"
+            android:fillAlpha="0.35"
+            android:pathData="M1,6L6,2.5V9.5L1,6ZM5,6C8,1.5 15,1.5 19,6C15,10.5 8,10.5 5,6Z" />
+    </group>
+    <group android:translateX="352" android:translateY="277">
+        <!-- A fish, swimming left -->
+        <path
+            android:fillColor="#BCC6CB"
+            android:fillAlpha="0.35"
+            android:pathData="M19,6L14,2.5V9.5L19,6ZM15,6C12,1.5 5,1.5 1,6C5,10.5 12,10.5 15,6Z" />
+    </group>
+</vector>

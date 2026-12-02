@@ -917,6 +917,10 @@
         {
           "type": "text",
           "id": "firestore_t"
+        },
+        {
+          "type": "arrow",
+          "id": "last_opened_fs"
         }
       ],
       "updated": 1794000000000,
@@ -927,9 +931,9 @@
       "id": "firestore_t",
       "type": "text",
       "x": 587.8499999999999,
-      "y": 587.5,
+      "y": 576.25,
       "width": 564.3000000000001,
-      "height": 45.0,
+      "height": 67.5,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -949,8 +953,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "Cloud Firestore\n/users/{uid} · /users/{uid}/circle · /patients · /invites",
-      "originalText": "Cloud Firestore\n/users/{uid} · /users/{uid}/circle · /patients · /invites",
+      "text": "Cloud Firestore\n/users/{uid} · /users/{uid}/circle · /patients · /invites\n/users/{uid}/lastOpened",
+      "originalText": "Cloud Firestore\n/users/{uid} · /users/{uid}/circle · /patients · /invites\n/users/{uid}/lastOpened",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "center",
@@ -1636,6 +1640,138 @@
       }
     },
     {
+      "id": "last_opened",
+      "type": "rectangle",
+      "x": 1290,
+      "y": 380,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "#d3f9d8",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 1519503601,
+      "version": 1,
+      "versionNonce": 1554290201,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "last_opened_t"
+        },
+        {
+          "type": "arrow",
+          "id": "last_opened_fs"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "last_opened_t",
+      "type": "text",
+      "x": 1307.0,
+      "y": 396,
+      "width": 206,
+      "height": 67.5,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1914563201,
+      "version": 1,
+      "versionNonce": 692282901,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "LastOpened (Firestore)\nwhen each day was\nlast opened",
+      "originalText": "LastOpened (Firestore)\nwhen each day was\nlast opened",
+      "fontSize": 18,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "last_opened",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "screens_last_opened",
+      "type": "arrow",
+      "x": 1230,
+      "y": 120,
+      "width": 180,
+      "height": 260,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 713263901,
+      "version": 1,
+      "versionNonce": 1151641901,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          220
+        ],
+        [
+          180,
+          220
+        ],
+        [
+          180,
+          260
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "screens",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "last_opened",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
       "id": "band_ui_t",
       "type": "text",
       "x": 36,
@@ -1965,7 +2101,7 @@
       "x": 20,
       "y": 700,
       "width": 2074,
-      "height": 90.0,
+      "height": 135.0,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1978,15 +2114,15 @@
       "frameId": null,
       "roundness": null,
       "seed": 185375071,
-      "version": 1,
+      "version": 2,
       "versionNonce": 1064408871,
       "isDeleted": false,
       "boundElements": [],
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.",
-      "originalText": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.",
+      "text": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.",
+      "originalText": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -1994,6 +2130,60 @@
       "containerId": null,
       "lineHeight": 1.25,
       "autoResize": true
+    },
+    {
+      "id": "last_opened_fs",
+      "type": "arrow",
+      "x": 1410.0,
+      "y": 480,
+      "width": 150,
+      "height": 130,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 973310584,
+      "version": 1,
+      "versionNonce": 456408922,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          130
+        ],
+        [
+          -150,
+          130
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "last_opened",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "firestore",
+        "focus": 0,
+        "gap": 4
+      }
     }
   ],
   "appState": {
