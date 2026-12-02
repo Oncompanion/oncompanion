@@ -1,0 +1,370 @@
+// Co-authored-by: Claude Code <noreply@anthropic.com>
+
+package com.github.se.oncompanion.ui.symptom
+
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.domain.symptom.SummaryPeriod
+import com.github.se.oncompanion.domain.symptom.summaryOf
+import com.github.se.oncompanion.model.appointment.Appointment
+import com.github.se.oncompanion.model.appointment.AppointmentType
+import com.github.se.oncompanion.model.appointment.FakeAppointmentRepository
+import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
+import com.github.se.oncompanion.model.symptom.SymptomEntry
+import com.github.se.oncompanion.model.symptom.SymptomType
+import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** Tests of [SymptomSummaryScreen] and its content. */
+@RunWith(AndroidJUnit4::class)
+class SymptomSummaryScreenTest {
+
+  // An activity, so the rotation test can recreate it
+  @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+
+  private val zurich = ZoneId.of("Europe/Zurich")
+
+  /** Saturday 7 November 2026, 09:00 in Zurich. */
+  private val now = Instant.parse("2026-11-07T08:00:00Z")
+  private val today = LocalDate.of(2026, 11, 7)
+
+  private val blood =
+      Appointment(
+          id = "blood",
+          title = "Blood test",
+          scheduledAt = Instant.parse("2026-10-12T08:00:00Z"),
+          type = AppointmentType.OTHER,
+      )
+  private val checkUp =
+      Appointment(
+          id = "check-up",
+          title = "Oncology check-up",
+          scheduledAt = Instant.parse("2026-11-07T08:30:00Z"),
+          type = AppointmentType.CONSULTATION,
+          location = "HUG",
+      )
+
+  private val tired =
+      SymptomEntry(
+          id = "tired",
+          types = listOf(SymptomType.FATIGUE),
+          strengths = mapOf(SymptomType.FATIGUE to 8),
+          notes = "Tired after the infusion",
+          occurredAt = Instant.parse("2026-11-03T08:00:00Z"),
+      )
+  private val nausea =
+      SymptomEntry(
+          id = "nausea",
+          types = listOf(SymptomType.NAUSEA),
+          strengths = mapOf(SymptomType.NAUSEA to 2),
+          occurredAt = Instant.parse("2026-11-05T08:00:00Z"),
+          addedBy = "sam",
+          addedByName = "Sam",
+      )
+  private val evening =
+      SymptomEntry(
+          id = "evening",
+          types = listOf(SymptomType.FATIGUE),
+          occurredAt = Instant.parse("2026-11-05T18:00:00Z"),
+      )
+
+  /** What the ViewModel shows for [symptoms] over [period], seen on Saturday 7 November. */
+  private fun shown(
+      symptoms: List<SymptomEntry> = listOf(tired, nausea, evening),
+      appointments: List<Appointment> = listOf(blood, checkUp),
+      appointmentId: String? = "check-up",
+      period: SummaryPeriod = SummaryPeriod.SinceLastAppointment,
+  ): SymptomSummaryUiState.Shown {
+    val summary = summaryOf(symptoms, appointments, appointmentId, period, now, zurich)
+    return SymptomSummaryUiState.Shown(
+        summary = summary,
+        days =
+            summary.entries
+                .groupBy { it.occurredAt.atZone(zurich).toLocalDate() }
+                .map { (date, entries) ->
+                  JournalDay(
+                      date,
+                      entries.map { JournalEntry(it, it.occurredAt.atZone(zurich).toLocalTime()) },
+                  )
+                },
+        today = today,
+        appointment =
+            summary.appointment?.let {
+              SummaryAppointment(
+                  it.title,
+                  LocalDateTime.ofInstant(it.scheduledAt, zurich),
+                  it.location,
+              )
+            },
+    )
+  }
+
+  private fun setContent(
+      state: SymptomSummaryUiState,
+      onBack: () -> Unit = {},
+      onRetry: () -> Unit = {},
+  ) {
+    composeTestRule.setContent {
+      SymptomSummaryContent(
+          uiState = state,
+          onBack = onBack,
+          onRetry = onRetry,
+      )
+    }
+  }
+
+  /** Scrolls the summary to the node tagged [tag], then returns it. */
+  private fun scrollTo(tag: String) =
+      composeTestRule
+          .onNodeWithTag(C.Tag.symptom_summary_list)
+          .performScrollToNode(hasTestTag(tag))
+          .let { composeTestRule.onNodeWithTag(tag) }
+
+  /** Checks that this node, or one inside it, shows [text]. */
+  private fun SemanticsNodeInteraction.assertContains(text: String) =
+      assert(hasText(text) or hasAnyDescendant(hasText(text)))
+
+  // ----- States -----
+
+  @Test
+  fun loading_showsOnlyTheProgress() {
+    setContent(SymptomSummaryUiState.Loading)
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_loading).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_list).assertDoesNotExist()
+  }
+
+  @Test
+  fun error_offersARetry_whichCallsBack() {
+    var retries = 0
+    setContent(SymptomSummaryUiState.Error, onRetry = { retries++ })
+
+    composeTestRule.onNodeWithText("Couldn't load your symptoms summary").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_retry).performClick()
+
+    assertEquals(1, retries)
+  }
+
+  @Test
+  fun emptyPeriod_namesItsDays() {
+    val cases =
+        listOf(
+            SummaryPeriod.Dates(LocalDate.of(2026, 10, 29), LocalDate.of(2026, 10, 30)) to
+                "from 29 to 30 Oct",
+            SummaryPeriod.Dates(LocalDate.of(2026, 10, 29), LocalDate.of(2026, 10, 29)) to
+                "on 29 Oct",
+            // Across New Year, each day says its year
+            SummaryPeriod.Dates(LocalDate.of(2025, 12, 20), LocalDate.of(2026, 1, 5)) to
+                "from 20 Dec 2025 to 5 Jan 2026",
+        )
+    var state by mutableStateOf(shown(period = cases.first().first))
+    composeTestRule.setContent { SymptomSummaryContent(uiState = state, onBack = {}, onRetry = {}) }
+
+    for ((period, days) in cases) {
+      composeTestRule.runOnIdle { state = shown(period = period) }
+
+      composeTestRule.onNodeWithText("No symptoms logged in this period").assertIsDisplayed()
+      composeTestRule.onNodeWithText("You didn't log anything $days.").assertIsDisplayed()
+      composeTestRule.onNodeWithTag(C.Tag.symptom_summary_headline).assertDoesNotExist()
+    }
+  }
+
+  @Test
+  fun filled_showsTheAppointmentThePeriodAndTheHeadline() {
+    setContent(shown())
+
+    composeTestRule.onNodeWithText("Oncology check-up").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Today · 09:30 · HUG").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Period · since your last appointment").assertIsDisplayed()
+    composeTestRule.onNodeWithText("12 Oct – 7 Nov").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptom_summary_headline)
+        .assertContains("3 entries · 2 symptoms")
+  }
+
+  @Test
+  fun fromTheJournal_noAppointmentIsShown() {
+    setContent(shown(appointmentId = null))
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_appointment).assertDoesNotExist()
+  }
+
+  @Test
+  fun anAppointmentWithoutAPlace_showsItsDayAndTime() {
+    setContent(shown(appointments = listOf(blood, checkUp.copy(location = null))))
+
+    composeTestRule.onNodeWithText("Today · 09:30").assertIsDisplayed()
+  }
+
+  @Test
+  fun entries_showTheirTimeStrengthNotesAndWhoAddedThem_andOpenNothing() {
+    setContent(shown())
+
+    scrollTo(C.Tag.symptomSummaryEntry("tired"))
+        .assertContains("09:00")
+        .assertContains("Severe fatigue · Tired after the infusion")
+        .assertHasNoClickAction()
+    scrollTo(C.Tag.symptomSummaryEntry("nausea"))
+        .assertContains("Mild nausea")
+        .assertContains("Added by Sam")
+    scrollTo(C.Tag.symptomSummaryEntry("evening")).assertContains("19:00")
+    scrollTo(C.Tag.symptomSummaryDay("2026-11-03")).assertIsDisplayed()
+  }
+
+  @Test
+  fun theEntriesOfADay_touch_toFormOneCard() {
+    setContent(shown())
+
+    val first = scrollTo(C.Tag.symptomSummaryEntry("nausea")).fetchSemanticsNode().boundsInRoot
+    val second = scrollTo(C.Tag.symptomSummaryEntry("evening")).fetchSemanticsNode().boundsInRoot
+
+    assertEquals(first.bottom, second.top, 0.5f)
+  }
+
+  @Test
+  fun anOlderEntry_showsItsSingleSeverity() {
+    setContent(shown(symptoms = listOf(evening.copy(intensity = 5, notes = "  "))))
+
+    scrollTo(C.Tag.symptomSummaryEntry("evening")).assertContains("Moderate")
+  }
+
+  // ----- The chart -----
+
+  @Test
+  fun aPeriodCutTo90Days_saysSo() {
+    val longAgo = tired.copy(id = "long ago", occurredAt = Instant.parse("2026-08-20T08:00:00Z"))
+    setContent(
+        shown(
+            symptoms = listOf(longAgo, tired),
+            period = SummaryPeriod.Dates(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 11, 6)),
+        )
+    )
+
+    composeTestRule.onNodeWithText("Only the last 90 days are shown").assertIsDisplayed()
+    composeTestRule.onNodeWithText("9 Aug – 6 Nov").assertIsDisplayed()
+  }
+
+  @Test
+  fun thePeriodLine_namesEachPeriod() {
+    val cases =
+        listOf(
+            shown(period = SummaryPeriod.LastSevenDays) to "Period · last 7 days",
+            shown(period = SummaryPeriod.LastThirtyDays) to "Period · last 30 days",
+            shown(period = SummaryPeriod.Dates(LocalDate.of(2026, 11, 1), today)) to
+                "Period · your dates",
+            // Without a previous appointment, the last 30 days
+            shown(appointments = listOf(checkUp)) to "Period · last 30 days",
+        )
+    var state by mutableStateOf(cases.first().first)
+    composeTestRule.setContent { SymptomSummaryContent(uiState = state, onBack = {}, onRetry = {}) }
+
+    for ((shown, label) in cases) {
+      composeTestRule.runOnIdle { state = shown }
+
+      composeTestRule.onNodeWithText(label).assertIsDisplayed()
+    }
+  }
+
+  @Test
+  fun backButton_callsBack() {
+    var backs = 0
+    setContent(shown(), onBack = { backs++ })
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_back_button).performClick()
+
+    assertEquals(1, backs)
+  }
+
+  // ----- Landscape -----
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscape_thePeriodAndEveryEntryCanBeReached() {
+    setContent(shown())
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_period).assertIsFullyVisible()
+    scrollTo(C.Tag.symptomSummaryEntry("evening")).assertIsFullyVisible()
+  }
+
+  // ----- With its ViewModel -----
+
+  private fun viewModel(): SymptomSummaryViewModel {
+    val symptoms = FakeSymptomRepository(clock = { now }).apply { seed("alice", tired, nausea) }
+    val appointments = FakeAppointmentRepository().apply { seed("alice", blood, checkUp) }
+    val auth =
+        FakeAuthRepository(onSignIn = { AuthUser(uid = "alice") }).also {
+          runBlocking { it.signInWithGoogle("token") }
+        }
+    return SymptomSummaryViewModel(
+        appointmentId = "check-up",
+        authRepository = auth,
+        symptomRepository = symptoms,
+        appointmentRepository = appointments,
+        clock = Clock.fixed(now, zurich),
+        careCircleRepository = FakeCareCircleRepository(),
+    )
+  }
+
+  @Test
+  fun screen_showsTheSummarySinceTheLastAppointment() {
+    val viewModel = viewModel()
+    composeTestRule.setContent { SymptomSummaryScreen(onBack = {}, viewModel = viewModel) }
+
+    composeTestRule.onNodeWithText("Oncology check-up").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Period · since your last appointment").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptom_summary_headline)
+        .assertContains("2 entries · 2 symptoms")
+  }
+
+  @Test
+  fun screen_keepsTheSummary_acrossARotation() {
+    val viewModel = viewModel()
+    val showScreen = {
+      composeTestRule.activity.setContent {
+        SymptomSummaryScreen(onBack = {}, viewModel = viewModel)
+      }
+    }
+    composeTestRule.runOnUiThread(showScreen)
+    composeTestRule.onNodeWithText("12 Oct – 7 Nov").assertIsDisplayed()
+
+    // Rotating recreates the activity, but the screen's ViewModel survives it
+    composeTestRule.activityRule.scenario.recreate()
+    composeTestRule.runOnUiThread(showScreen)
+
+    composeTestRule.onNodeWithText("12 Oct – 7 Nov").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptom_summary_headline)
+        .assertContains("2 entries · 2 symptoms")
+  }
+}

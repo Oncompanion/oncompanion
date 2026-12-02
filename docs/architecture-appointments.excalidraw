@@ -195,7 +195,7 @@
       "x": 480,
       "y": 20,
       "width": 1050,
-      "height": 100,
+      "height": 120,
       "angle": 0,
       "strokeColor": "#7048e8",
       "backgroundColor": "#e5dbff",
@@ -227,9 +227,9 @@
       "id": "screens_t",
       "type": "text",
       "x": 643.65,
-      "y": 36.25,
+      "y": 30.0,
       "width": 722.7,
-      "height": 67.5,
+      "height": 100,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -249,8 +249,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "AppointmentFormScreen (add/edit) · AppointmentDetailScreen (+ ViewModels) · reminder choices\nconfirmed deletion · sign-out → sign-in · retry load failures\na caregiver adds, edits, deletes when allowed (US-41, US-46) · \"Added by\", \"Edited by\"",
-      "originalText": "AppointmentFormScreen (add/edit) · AppointmentDetailScreen (+ ViewModels) · reminder choices\nconfirmed deletion · sign-out → sign-in · retry load failures\na caregiver adds, edits, deletes when allowed (US-41, US-46) · \"Added by\", \"Edited by\"",
+      "text": "AppointmentFormScreen (add/edit) · AppointmentDetailScreen (+ ViewModels) · reminder choices\nconfirmed deletion · sign-out → sign-in · retry load failures\na caregiver adds, edits, deletes when allowed (US-41, US-46) · \"Added by\", \"Edited by\"\nSymptomSummaryScreen (+ ViewModel): since the last appointment, entries by day",
+      "originalText": "AppointmentFormScreen (add/edit) · AppointmentDetailScreen (+ ViewModels) · reminder choices\nconfirmed deletion · sign-out → sign-in · retry load failures\na caregiver adds, edits, deletes when allowed (US-41, US-46) · \"Added by\", \"Edited by\"\nSymptomSummaryScreen (+ ViewModel): since the last appointment, entries by day",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "center",
@@ -997,9 +997,9 @@
       "id": "screens_auth",
       "type": "arrow",
       "x": 600.0,
-      "y": 120,
+      "y": 140,
       "width": 0.0,
-      "height": 260,
+      "height": 240,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -1028,7 +1028,7 @@
         ],
         [
           0.0,
-          260
+          240
         ]
       ],
       "lastCommittedPoint": null,
@@ -1049,9 +1049,9 @@
       "id": "screens_appointments",
       "type": "arrow",
       "x": 870.0,
-      "y": 120,
+      "y": 140,
       "width": 0.0,
-      "height": 260,
+      "height": 240,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -1080,7 +1080,7 @@
         ],
         [
           0.0,
-          260
+          240
         ]
       ],
       "lastCommittedPoint": null,
@@ -1101,15 +1101,15 @@
       "id": "screens_summary",
       "type": "arrow",
       "x": 1140.0,
-      "y": 120,
+      "y": 140,
       "width": 0.0,
-      "height": 80,
+      "height": 60,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 2,
-      "strokeStyle": "dotted",
+      "strokeStyle": "solid",
       "roughness": 0,
       "opacity": 100,
       "groupIds": [],
@@ -1132,7 +1132,7 @@
         ],
         [
           0.0,
-          80
+          60
         ]
       ],
       "lastCommittedPoint": null,
@@ -1153,9 +1153,9 @@
       "id": "screens_access",
       "type": "arrow",
       "x": 1410,
-      "y": 120,
+      "y": 140,
       "width": 0,
-      "height": 80,
+      "height": 60,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -1184,7 +1184,7 @@
         ],
         [
           0,
-          80
+          60
         ]
       ],
       "lastCommittedPoint": null,
@@ -1863,8 +1863,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "The form doesn't use HospitalField yet: searching a hospital there is planned. A caregiver sees the patient's appointment read-only\nwhen the patient shares Planning (ObserveCareSection), and adds, edits or deletes one for them when allowed, signed with CaregiverName (US-41, US-46).\nThe summary only counts and lists the symptoms the patient logged, shown on screen; no sharing or PDF export.\nSince the last appointment by default, or one the patient picks (the last 7 or 30 days, or two days; 90 days at most). Opening it from the appointment detail or the journal is planned.\nUS-48 also opens it from an Overview card, from 1 hour before to 2 hours after the appointment starts (see Planning and Overview),\nand from the \"Open symptoms summary\" action of the appointment reminder (see Reminders).\nThe unshared appointment message uses MessageArea below the toolbar.\nCaregiverEditSession clears the appointment draft on access changes; a renewed grant loads the saved appointment.",
-      "originalText": "The form doesn't use HospitalField yet: searching a hospital there is planned. A caregiver sees the patient's appointment read-only\nwhen the patient shares Planning (ObserveCareSection), and adds, edits or deletes one for them when allowed, signed with CaregiverName (US-41, US-46).\nThe summary only counts and lists the symptoms the patient logged, shown on screen; no sharing or PDF export.\nSince the last appointment by default, or one the patient picks (the last 7 or 30 days, or two days; 90 days at most). Opening it from the appointment detail or the journal is planned.\nUS-48 also opens it from an Overview card, from 1 hour before to 2 hours after the appointment starts (see Planning and Overview),\nand from the \"Open symptoms summary\" action of the appointment reminder (see Reminders).\nThe unshared appointment message uses MessageArea below the toolbar.\nCaregiverEditSession clears the appointment draft on access changes; a renewed grant loads the saved appointment.",
+      "text": "The form doesn't use HospitalField yet: searching a hospital there is planned. A caregiver sees the patient's appointment read-only\nwhen the patient shares Planning (ObserveCareSection), and adds, edits or deletes one for them when allowed, signed with CaregiverName (US-41, US-46).\nThe summary only counts and lists the symptoms the patient logged, shown on screen; no sharing or PDF export.\nIt opens from the symptom journal, since the last appointment (90 days at most). Picking another period (the last 7 or 30 days, or two days), its chart and opening it from the appointment detail are planned.\nUS-48 also opens it from an Overview card, from 1 hour before to 2 hours after the appointment starts (see Planning and Overview),\nand from the \"Open symptoms summary\" action of the appointment reminder (see Reminders).\nThe unshared appointment message uses MessageArea below the toolbar.\nCaregiverEditSession clears the appointment draft on access changes; a renewed grant loads the saved appointment.",
+      "originalText": "The form doesn't use HospitalField yet: searching a hospital there is planned. A caregiver sees the patient's appointment read-only\nwhen the patient shares Planning (ObserveCareSection), and adds, edits or deletes one for them when allowed, signed with CaregiverName (US-41, US-46).\nThe summary only counts and lists the symptoms the patient logged, shown on screen; no sharing or PDF export.\nIt opens from the symptom journal, since the last appointment (90 days at most). Picking another period (the last 7 or 30 days, or two days), its chart and opening it from the appointment detail are planned.\nUS-48 also opens it from an Overview card, from 1 hour before to 2 hours after the appointment starts (see Planning and Overview),\nand from the \"Open symptoms summary\" action of the appointment reminder (see Reminders).\nThe unshared appointment message uses MessageArea below the toolbar.\nCaregiverEditSession clears the appointment draft on access changes; a renewed grant loads the saved appointment.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",

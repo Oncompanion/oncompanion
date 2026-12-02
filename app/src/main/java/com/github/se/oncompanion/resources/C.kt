@@ -276,6 +276,16 @@ object C {
     const val symptom_voice_not_now = "symptom_voice_not_now"
     const val symptom_voice_downloading = "symptom_voice_downloading"
     const val symptom_voice_online_only = "symptom_voice_online_only"
+    // Symptoms summary
+    const val symptom_summary_screen = "symptom_summary_screen"
+    const val symptom_summary_loading = "symptom_summary_loading"
+    const val symptom_summary_error = "symptom_summary_error"
+    const val symptom_summary_retry = "symptom_summary_retry"
+    const val symptom_summary_list = "symptom_summary_list"
+    const val symptom_summary_appointment = "symptom_summary_appointment"
+    const val symptom_summary_period = "symptom_summary_period"
+    const val symptom_summary_headline = "symptom_summary_headline"
+    const val symptom_summary_empty = "symptom_summary_empty"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"
     // Settings
@@ -399,6 +409,12 @@ object C {
      * [com.github.se.oncompanion.model.symptom.SymptomType] name.
      */
     fun symptomDetailStrengthBar(type: String) = "symptom_detail_strength_bar_$type"
+
+    /** The header of a day of the summary's entries; [date] is ISO. */
+    fun symptomSummaryDay(date: String) = "symptom_summary_day_$date"
+
+    /** An entry of the summary, by its ID. */
+    fun symptomSummaryEntry(symptomId: String) = "symptom_summary_entry_$symptomId"
 
     // Care circle
     const val care_circle_back_button = "care_circle_back_button"
