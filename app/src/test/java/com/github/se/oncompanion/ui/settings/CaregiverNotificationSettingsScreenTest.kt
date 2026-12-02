@@ -142,6 +142,14 @@ class CaregiverNotificationSettingsScreenTest {
   }
 
   @Test
+  fun aLongList_scrollsToTheLastPatient_andItsSwitchChangesOnlyThatPatient() {
+    val five = (1..5).map { anne.copy(patientUid = "p-$it", firstName = "Person $it") }
+    showContent(CaregiverNotificationSettingsUiState(five, access = ReminderAccess.READY))
+    switch("p-5", NotificationCategory.MEDICATIONS).performClick()
+    assertEquals(listOf(Triple("p-5", NotificationCategory.MEDICATIONS, false)), switches)
+  }
+
+  @Test
   fun androidsAccess_isShownOnlyWhileAReminderReachesTheCaregiver() {
     val offOrUnshared =
         marc.copy(preferences = NotificationPreferences(appointments = false, events = false))

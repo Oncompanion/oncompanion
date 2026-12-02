@@ -244,6 +244,27 @@ class CaregiverNotificationSettingsViewModelTest {
   }
 
   @Test
+  fun aSectionNoLongerShared_isOff_andSharedAgain_comesBackAsChosen() = runTest {
+    follows("p-anne" to "Anne", shared = everything)
+    preferences.setFollowed("carol", "p-anne", NotificationCategory.MEDICATIONS, false)
+    val vm = model()
+    runCurrent()
+    val kinds = listOf(NotificationCategory.EVENTS, NotificationCategory.MEDICATIONS)
+    fun anne() = patients(vm).single()
+    assertEquals(listOf(true, false), kinds.map(anne()::isOn))
+
+    follows("p-anne" to "Anne", shared = setOf(CarePermission.PLANNING))
+    runCurrent()
+    assertEquals(listOf(false, false), kinds.map(anne()::isOn))
+    assertEquals(listOf(false, false), kinds.map(anne()::isShared))
+
+    // The saved choices come back, the one turned off included
+    follows("p-anne" to "Anne", shared = everything)
+    runCurrent()
+    assertEquals(listOf(true, false), kinds.map(anne()::isOn))
+  }
+
+  @Test
   fun aRefusedSave_keepsTheSavedChoice_andAndroidsAccessIsWhatTheScreenChecked() = runTest {
     follows("p-anne" to "Anne", shared = everything)
     val refusing =

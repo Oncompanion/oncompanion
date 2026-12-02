@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -652,6 +653,12 @@ class AppNavHostTest {
           preferences.followed.value["caregiver"]?.get("p-anne"),
       )
     }
+    // Back, then opened again: the choice is read back, not kept by the screen
+    composeTestRule.runOnUiThread { navController.popBackStack() }
+    waitForTag(C.Tag.settings_notifications)
+    composeTestRule.onNodeWithTag(C.Tag.settings_notifications).performScrollTo().performClick()
+    waitForTag(appointments)
+    composeTestRule.onNodeWithTag(appointments).performScrollTo().assertIsOff()
     // Anne doesn't share her prescriptions: no switch for the caregiver's own reminders either
     composeTestRule
         .onNodeWithTag(C.Tag.notificationSettingsSwitch(NotificationCategory.MEDICATIONS.name))
