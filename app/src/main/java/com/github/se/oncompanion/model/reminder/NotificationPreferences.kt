@@ -1,8 +1,10 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.reminder
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /**
  * Which kinds of reminders the patient wants, saved with their account so they follow them to
@@ -30,6 +32,8 @@ enum class NotificationCategory {
 
 /** Saves the signed-in patient's [NotificationPreferences], on the device first. */
 interface NotificationPreferencesRepository {
+  /** Reads cached category choices for background restoration, without contacting a server. */
+  suspend fun getCached(uid: String): NotificationPreferences = observe(uid).first()
 
   /**
    * [uid]'s preferences now and every time they change, from the device's cache when offline; the

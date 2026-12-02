@@ -853,3 +853,24 @@ invalidated its delivery record. A cleanup service that was not installed throws
 succeeding; MainActivity installs it before initializing sign-out recovery.
 The existing signed-in observers rebuild eligible reminders from saved choices after data is read
 again; Firestore cache deletion still means sign-in needs data to synchronize first.
+
+### Cached reminder restoration
+
+`RestoreReminders` reads the signed-in patient's profile and data exclusively from the device cache.
+Appointment and medication repositories expose bounded cached reads using `Source.CACHE`, sharing
+their existing decoders and confirmed-prescription filtering. No network response or live listener
+is required. The use case invokes the same reconciliation rules with repair enabled, preserves
+consumed appointment deliveries, skips elapsed medication times and rechecks the live account
+before scheduling. A read failure never stands for deletion and does not prevent restoration of
+the other reminder kind. Missing profiles, caregivers and signed-out sessions schedule nothing.
+
+Cache-only passes preserve scheduling and delivery records for entries missing from the cache: absence
+is not proof of deletion. Entries actually read still apply explicit reminder changes, while live
+reconciliation removes records for deleted entries. Restoration distinguishes completed work, Android
+permission blocks, unavailable sessions and retryable failures. Permission blocks wait for the user to
+restore access and return to the app; transient failures request a background retry.
+
+Cached restoration reads the account's notification-category choices before scheduling either kind.
+A disabled category cancels or pauses its saved alarms without requiring the appointments or
+medications to be readable. Missing preference data fails safely; it never means enabling reminders.
+Re-enabling appointments preserves pause receipts so missed times are not replayed.
