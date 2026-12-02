@@ -178,6 +178,38 @@ class EditProfileDateOfBirthTest {
     compose.runOnIdle { assertEquals(LocalDate.of(1968, 5, 4), vm.uiState.value.dateOfBirth) }
   }
 
+  @Test
+  fun formatChange_clearingAnInvalidDraftUsesTheNewOrder() {
+    val (vm, _) = model()
+    val screen = @Composable { EditProfileScreen(onBack = {}, onSaved = {}, viewModel = vm) }
+    compose.setContent(screen)
+    compose.waitUntil(5000) { vm.uiState.value.status == EditProfileStatus.READY }
+    field().performTextInput("31021968")
+    compose.runOnIdle { RuntimeEnvironment.setQualifiers("en-rUS") }
+    compose.activityRule.scenario.recreate()
+    compose.activity.setContent(content = screen)
+    field().assertTextContains("31/02/1968")
+    field().performTextClearance()
+    field().assertTextContains("MM/DD/YYYY")
+    field().performTextInput("05041968")
+    compose.runOnIdle { assertEquals(LocalDate.of(1968, 5, 4), vm.uiState.value.dateOfBirth) }
+  }
+
+  @Test
+  fun formatChange_aPickedDateReplacesAnUnfinishedDraft() {
+    val (vm, _) = model()
+    val screen = @Composable { EditProfileScreen(onBack = {}, onSaved = {}, viewModel = vm) }
+    compose.setContent(screen)
+    compose.waitUntil(5000) { vm.uiState.value.status == EditProfileStatus.READY }
+    field().performTextInput("0405")
+    node(C.Tag.edit_profile_date_of_birth_pick).performScrollTo().performClick()
+    node(C.Tag.edit_profile_date_of_birth_confirm).performClick()
+    compose.runOnIdle { assertEquals(vm.uiState.value.today, vm.uiState.value.dateOfBirth) }
+    field().performTextClearance()
+    field().performTextInput("12031968")
+    compose.runOnIdle { assertEquals(born, vm.uiState.value.dateOfBirth) }
+  }
+
   private fun field() = node(C.Tag.edit_profile_date_of_birth).performScrollTo()
 
   @Test
