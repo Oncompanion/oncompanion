@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -54,11 +55,13 @@ import com.github.se.oncompanion.model.speech.SpeechRecognizer
 import com.github.se.oncompanion.model.speech.SpeechRecognizerProvider
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.reminder.RemindersViewModel
 import com.github.se.oncompanion.utils.EmulatorGoogleSignIn
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.EndToEndTestDriver
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.ScriptedSpeechRecognizer
+import com.github.se.oncompanion.utils.hasRegisteredAlarm
 import java.io.File
 import java.time.Clock
 import java.time.Duration
@@ -448,8 +451,6 @@ class M1EndToEndTest {
 
   @Test
   fun appointmentReminders_restoreOffline_andReturnAfterSignOutAndSignIn() {
-    ui.startApp(signIn)
-    signInAndOnboard(firstName = "Sam")
     val context = compose.activity.applicationContext
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     if (Build.VERSION.SDK_INT >= 33)
@@ -465,6 +466,10 @@ class M1EndToEndTest {
     com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider.install(context)
     MedicationReminderPlansProvider.install(context)
     ReminderCleanupProvider.install(context)
+    // AppHostActivity hosts navigation only; start the same observer MainActivity owns.
+    compose.runOnUiThread { ViewModelProvider(compose.activity)[RemindersViewModel::class.java] }
+    ui.startApp(signIn)
+    signInAndOnboard(firstName = "Sam")
     val owner = checkNotNull(FirebaseEmulator.auth.currentUser).uid
     val id = runBlocking {
       AppointmentRepositoryProvider.repository.addAppointment(
@@ -489,13 +494,15 @@ class M1EndToEndTest {
               restore(),
           )
           assertTrue(AppointmentReminderPlansProvider.repository.read(owner).containsKey(id))
+          assertTrue(hasRegisteredAlarm(key))
           ReminderSchedulerProvider.scheduler.cancel(key)
+          org.junit.Assert.assertFalse(hasRegisteredAlarm(key))
           // Scheduling receipts survive Android losing alarms, as on reboot.
           org.junit.Assert.assertEquals(
               com.github.se.oncompanion.domain.reminder.ReminderRestoration.COMPLETE,
               restore(),
           )
-          assertTrue(AppointmentReminderPlansProvider.repository.read(owner).containsKey(id))
+          assertTrue("Offline recovery must register the Android alarm", hasRegisteredAlarm(key))
         } finally {
           FirebaseEmulator.firestore.enableNetwork().await()
         }
@@ -504,12 +511,7 @@ class M1EndToEndTest {
       signOut()
       assertTrue(AppointmentReminderPlansProvider.repository.read(owner).isEmpty())
       signInAgain(firstName = "Sam", nextAppointment = "Fictional recovery visit")
-      runBlocking {
-        org.junit.Assert.assertEquals(
-            com.github.se.oncompanion.domain.reminder.ReminderRestoration.COMPLETE,
-            restore(),
-        )
-      }
+      compose.waitUntil(15_000) { hasRegisteredAlarm(key) }
       assertTrue(AppointmentReminderPlansProvider.repository.read(owner).containsKey(id))
     } finally {
       ReminderSchedulerProvider.scheduler.cancel(key)

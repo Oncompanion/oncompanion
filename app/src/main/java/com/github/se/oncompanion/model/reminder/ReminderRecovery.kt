@@ -65,7 +65,15 @@ class ReminderRecoveryJob : JobService() {
           } catch (_: Exception) {
             ReminderRestoration.RETRY
           }
-      jobFinished(params, result == ReminderRestoration.RETRY)
+      // A permission block needs user action, not repeated background attempts.
+      val retry =
+          when (result) {
+            ReminderRestoration.RETRY -> true
+            ReminderRestoration.BLOCKED,
+            ReminderRestoration.IDLE,
+            ReminderRestoration.COMPLETE -> false
+          }
+      jobFinished(params, retry)
     }
     return true
   }

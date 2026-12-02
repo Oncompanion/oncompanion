@@ -825,6 +825,12 @@ consumed appointment deliveries, skips elapsed medication times and rechecks the
 before scheduling. A read failure never stands for deletion and does not prevent restoration of
 the other reminder kind. Missing profiles, caregivers and signed-out sessions schedule nothing.
 
+Cache-only passes preserve scheduling and delivery records for entries missing from the cache: absence
+is not proof of deletion. Entries actually read still apply explicit reminder changes, while live
+reconciliation removes records for deleted entries. Restoration distinguishes completed work, Android
+permission blocks, unavailable sessions and retryable failures. Permission blocks wait for the user to
+restore access and return to the app; transient failures request a background retry.
+
 ### Android reboot integration
 
 `ReminderBootReceiver` handles `BOOT_COMPLETED` after the device is unlocked and queues one
@@ -833,7 +839,9 @@ requests permissions or waits for Firestore. The finite job installs the same de
 Activity startup and calls `RestoreReminders` with a 20-second bound and Android-managed retry for
 failures. No network constraint is required: repository reads use only `Source.CACHE`. Signed-out
 accounts, unknown cached profiles and incomplete sign-out journals schedule nothing. Android
-notification and exact-alarm access are still checked by the scheduler.
+notification and exact-alarm access are still checked by the scheduler. A blocked result does not
+request repeated background attempts: restoring permission and resuming the app retries through
+the live observers.
 
 Foreground startup and resume cancel pending recovery work before the live observers take over,
 so a delayed cached pass does not compete with current screen-driven observations. Android job
