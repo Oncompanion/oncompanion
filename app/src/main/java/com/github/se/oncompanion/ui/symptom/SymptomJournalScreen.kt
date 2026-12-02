@@ -98,7 +98,7 @@ fun SymptomJournalScreen(
  * @param onEntryClick opens the entry with the given ID
  * @param onAddClick opens the add symptom screen
  * @param onRetry reloads the journal after an error
- * @param onSummaryClick opens the symptoms summary, offered to the patient only
+ * @param onSummaryClick opens the symptoms summary, when [SymptomJournalUiState.canOpenSummary]
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
  */
 @Composable
@@ -170,8 +170,7 @@ fun SymptomJournalContent(
                 today = uiState.today,
                 hasAddButton = uiState.canAdd,
                 onEntryClick = onEntryClick,
-                // The summary is the patient's, to show their doctor: a caregiver isn't offered it
-                onSummaryClick = onSummaryClick.takeIf { caregiverOf == null },
+                onSummaryClick = onSummaryClick.takeIf { uiState.canOpenSummary },
             )
       }
     }

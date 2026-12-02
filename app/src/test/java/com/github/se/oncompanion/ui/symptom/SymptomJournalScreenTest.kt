@@ -85,7 +85,8 @@ class SymptomJournalScreenTest {
   /** Monday 5 October 2026. */
   private val today = LocalDate.of(2026, 10, 5)
 
-  private val loaded = SymptomJournalUiState(today = today, isLoading = false, canAdd = true)
+  private val loaded =
+      SymptomJournalUiState(today = today, isLoading = false, canAdd = true, canOpenSummary = true)
 
   private fun day(date: LocalDate, vararg entries: Pair<SymptomEntry, String>) =
       JournalDay(date, entries.map { (entry, time) -> JournalEntry(entry, LocalTime.parse(time)) })
@@ -597,7 +598,7 @@ class SymptomJournalScreenTest {
 
   @Test
   fun caregiver_seesThePatientsJournal_withoutTheAddOrSummaryButtons() {
-    setCaregiverContent(filled.copy(canAdd = false))
+    setCaregiverContent(filled.copy(canAdd = false, canOpenSummary = false))
 
     composeTestRule.onNodeWithTag(C.Tag.symptomJournalItem("fatigue")).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_add).assertDoesNotExist()
