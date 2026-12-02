@@ -42,6 +42,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+/** Tests of [CircleSheetViewModel]. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CircleSheetViewModelTest {
 
@@ -463,6 +464,113 @@ class CircleSheetViewModelTest {
     // Yesterday's card is no longer under "Today"
     assertEquals(today, vm.circleState.days.single().date)
     following.cancel()
+  }
+
+  // ----- Seen -----
+
+  /** Whether each of [uid]'s notifications is seen, by item. */
+  private fun seenOf(uid: String = this.uid) =
+      notifications.notificationsOf(uid).associate { it.itemId to it.seen }
+
+  @Test
+  fun justReadingTheCircle_marksNothingSeen() = runViewModelTest {
+    // The Overview reads the circle for the sailboat, with the sheet closed
+    notifications.deliver(uid, added("p1", at(today, 8, 5)))
+    val vm = viewModel()
+    runCurrent()
+
+    assertEquals(mapOf("p1" to false), seenOf())
+    assertEquals(SailboatBadge.NEW, vm.uiState.value.sailboatBadge)
+  }
+
+  @Test
+  fun theOpenSheet_marksEverythingInItSeen_soTheDotGoes() = runViewModelTest {
+    notifications.deliver(uid, added("p1", at(today, 8, 5)))
+    notifications.deliver(uid, added("p2", at(today.minusDays(1), 18, 30), by = "Sophie"))
+    val vm = viewModel()
+    runCurrent()
+
+    val open = vm.markSeenWhileShown()
+    runCurrent()
+
+    assertEquals(mapOf("p1" to true, "p2" to true), seenOf())
+    assertFalse(vm.uiState.value.hasUnseen)
+    assertEquals(SailboatBadge.NONE, vm.uiState.value.sailboatBadge)
+    open.cancel()
+  }
+
+  @Test
+  fun oneArrivingWhileTheSheetIsOpen_isSeen_butNotOnceItIsClosed() = runViewModelTest {
+    notifications.deliver(uid, added("p1", at(today, 8, 5)))
+    val vm = viewModel()
+    runCurrent()
+    val open = vm.markSeenWhileShown()
+    runCurrent()
+
+    // Its card appears in the open sheet
+    notifications.deliver(uid, added("p2", at(today, 9, 0)))
+    runCurrent()
+    assertEquals(true, seenOf()["p2"])
+
+    // Closed: the next one brings the dot back
+    open.cancel()
+    notifications.deliver(uid, added("p3", at(today, 9, 10)))
+    runCurrent()
+    assertEquals(false, seenOf()["p3"])
+    assertEquals(SailboatBadge.NEW, vm.uiState.value.sailboatBadge)
+  }
+
+  @Test
+  fun aCircleThatCantBeRead_marksNothingSeen() = runViewModelTest {
+    notifications.deliver(uid, added("p1", at(today, 8, 5)))
+    circle.observeError = IOException("refused")
+    val vm = viewModel()
+    runCurrent()
+    assertEquals(CircleSheetUiState.Error, vm.uiState.value)
+
+    val open = vm.markSeenWhileShown()
+    runCurrent()
+
+    // The sheet shows an error, not the card
+    assertEquals(false, seenOf()["p1"])
+    open.cancel()
+  }
+
+  @Test
+  fun signedOut_theSheetMarksNothingSeen_notEvenWhatItShowedBefore() = runViewModelTest {
+    notifications.deliver(uid, added("p1", at(today, 8, 5)))
+    val vm = viewModel()
+    runCurrent()
+
+    auth.signOut()
+    runCurrent()
+    val open = vm.markSeenWhileShown()
+    runCurrent()
+
+    // The sheet says nobody is signed in: Alex's card isn't on it anymore
+    assertEquals(CircleSheetUiState.Error, vm.uiState.value)
+    assertEquals(false, seenOf()["p1"])
+    open.cancel()
+  }
+
+  @Test
+  fun afterAnAccountSwitch_onlyTheNewAccountsAreSeen() = runViewModelTest {
+    notifications.deliver(uid, added("p1", at(today, 8, 5)))
+    notifications.deliver("sam", added("p9", at(today, 8, 0)))
+    val vm = viewModel()
+    runCurrent()
+
+    auth.signOut()
+    runCurrent()
+    auth.signInWithGoogle("sam")
+    runCurrent()
+    val open = vm.markSeenWhileShown()
+    runCurrent()
+
+    assertEquals(true, seenOf("sam")["p9"])
+    // Alex's was never on Sam's screen
+    assertEquals(false, seenOf()["p1"])
+    open.cancel()
   }
 
   @Test

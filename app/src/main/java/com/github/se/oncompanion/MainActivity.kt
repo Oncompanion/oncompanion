@@ -19,14 +19,15 @@ import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.hospital.HospitalRepositoryProvider
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsPreferences
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsProvider
+import com.github.se.oncompanion.model.reminder.MedicationReminderPlansProvider
 import com.github.se.oncompanion.model.reminder.ReminderSchedulerProvider
 import com.github.se.oncompanion.model.session.PreferencesCleanupJournal
 import com.github.se.oncompanion.model.settings.SettingsRepositoryProvider
 import com.github.se.oncompanion.model.speech.SpeechRecognizerProvider
 import com.github.se.oncompanion.ui.navigation.AppNavHost
 import com.github.se.oncompanion.ui.navigation.StartViewModel
-import com.github.se.oncompanion.ui.reminder.AppointmentRemindersViewModel
-import com.github.se.oncompanion.ui.reminder.appointmentReminder
+import com.github.se.oncompanion.ui.reminder.RemindersViewModel
+import com.github.se.oncompanion.ui.reminder.reminderTarget
 import com.github.se.oncompanion.ui.theme.AppAppearanceRoot
 import com.github.se.oncompanion.ui.theme.AppAppearanceViewModel
 
@@ -36,7 +37,7 @@ class MainActivity : AppCompatActivity() {
   private val startViewModel: StartViewModel by viewModels()
   private val appearanceViewModel: AppAppearanceViewModel by viewModels()
 
-  private val reminders: AppointmentRemindersViewModel by viewModels()
+  private val reminders: RemindersViewModel by viewModels()
 
   override fun onCreate(savedInstanceState: Bundle?) {
     // Android's splash screen stays until we know where to start (sign-in, onboarding or Overview)
@@ -46,7 +47,7 @@ class MainActivity : AppCompatActivity() {
     SignOutProvider.signOut.initialize(journal)
     // The phone's speech recognizer keeps the app's context, so ViewModels never handle one
     SpeechRecognizerProvider.install(applicationContext)
-    // Which accepted prescriptions a caregiver closed is kept on the phone (US-43)
+    // Which accepted prescriptions a caregiver closed is kept on the phone
     SeenPrescriptionsProvider.store =
         SeenPrescriptionsPreferences(getSharedPreferences("seen_prescriptions", MODE_PRIVATE))
     // Never restore an authenticated navigation stack after interrupted or completed sign-out.
@@ -56,6 +57,7 @@ class MainActivity : AppCompatActivity() {
                 .getOrDefault(false)
     ReminderSchedulerProvider.install(applicationContext)
     AppointmentRemindersProvider.install(applicationContext)
+    MedicationReminderPlansProvider.install(applicationContext)
     SettingsRepositoryProvider.install(applicationContext)
     super.onCreate(if (restore) savedInstanceState else null)
     if (savedInstanceState == null) acceptReminder(intent)
@@ -75,7 +77,7 @@ class MainActivity : AppCompatActivity() {
         startRoute?.let {
           AppNavHost(
               startRoute = it,
-              reminderAppointment = reminderState.appointmentId,
+              reminderTarget = reminderState.target,
               onReminderHandled = reminders::consume,
               onReminderAccessChanged = reminders::refresh,
           )
@@ -98,6 +100,6 @@ class MainActivity : AppCompatActivity() {
   private fun acceptReminder(intent: Intent) {
     // Recents may reuse the original notification intent after Back finished the root Activity.
     if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-    intent.appointmentReminder()?.let { (owner, item) -> reminders.open(owner, item) }
+    intent.reminderTarget()?.let { (owner, target) -> reminders.open(owner, target) }
   }
 }

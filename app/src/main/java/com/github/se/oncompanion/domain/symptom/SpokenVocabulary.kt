@@ -11,44 +11,63 @@ internal typealias Phrase = List<String>
  * The words [parseSpokenSymptom] understands in one language. Phrases are written as spoken and
  * compared after [spokenWords], so accents, case and apostrophes don't matter.
  *
- * @property symptoms phrases for each symptom; [SymptomType.OTHER] is never drafted
+ * @param symptoms phrases for each symptom; [SymptomType.OTHER] is never drafted
  * @property negations words that negate the symptom said soon after them, in the same clause
  * @property negationsAfterNe words that only negate after "ne" ("je n'ai plus de fièvre"), as
  *   "plus" alone also means "more"
- * @property clauseNegations phrases that negate every symptom up to the end of their clause ("I
- *   don't think I have a fever")
+ * @param clauseNegations phrases that negate every symptom up to the end of their clause ("I don't
+ *   think I have a fever")
  * @property listJoins words that join the last item of a list ("no fever, nausea or pain"): a
  *   negation goes on through the list
  * @property determiners small words a list of symptoms may have before each one ("the", "de")
  * @property clauseBreaks words that end what a negation applies to ("but", "mais")
  * @property groupJoins words that join symptoms said together ("the nausea and pain")
- * @property endings phrases that say the symptom said just before them is over ("the nausea is
- *   gone")
- * @property pluralEndings phrases that say the symptoms said together just before them are over
- *   ("the nausea and pain are gone")
- * @property pronounEndings phrases that say the symptoms said before them are over, even in the
- *   clause before ("I had a headache but it's gone")
- * @property ignored phrases that look like a negation or a symptom but are neither
- * @property fillers words that may come between the words of a symptom or ignored phrase ("feel a
- *   bit sick", "pas très faim") without changing what it says
+ * @property stateVerbs verbs that say the symptom after them is a state ("I'm tired"), which a
+ *   plural ending ("are gone") doesn't say is over
+ * @param endings phrases that say the symptom said just before them is over ("the nausea is gone")
+ * @param pluralEndings phrases that say the symptoms said together just before them are over ("the
+ *   nausea and pain are gone")
+ * @param pronounEndings phrases that say the symptoms said before them are over, even in the clause
+ *   before ("I had a headache but it's gone")
+ * @param ignored phrases that look like a negation or a symptom but are neither
+ * @param fillers words that may come between the words of a symptom or ignored phrase ("feel a bit
+ *   sick", "pas très faim") without changing what it says
  * @property numbers numbers said as words; digits are always understood
- * @property outOf what joins an intensity and its scale ("7 out of 10")
- * @property strengthLinks what may come between a symptom and a strength said as a number alone
+ * @param outOf what joins an intensity and its scale ("7 out of 10")
+ * @param rangeJoins what joins the two ends of a range of intensities, times or durations ("7 or
+ *   maybe 8", "de 9h jusqu'à 10h"), after a comma or not; two numbers in a row ("7-8") are one too
+ * @param strengthLinks what may come between a symptom and a strength said as a number alone
  *   ("nausea is about 6"); never "at", which says a time ("headache at 6")
- * @property strengthFor what says a strength is for the symptom said after it ("7 out of 10 for the
+ * @param strengthFor what says a strength is for the symptom said after it ("7 out of 10 for the
  *   nausea")
- * @property strengthEnds what may follow a strength said as a number alone ("nausée à 6, voilà"),
+ * @param strengthEnds what may follow a strength said as a number alone ("nausée à 6, voilà"),
  *   besides the end, a clause break or another symptom; never a unit ("à 6 heures", "3 fois")
  * @property articles words that mean "one" before a duration ("an hour ago")
- * @property agoBefore what comes before a duration in the past ("il y a 2 heures")
- * @property agoAfter what comes after a duration in the past ("2 hours ago")
- * @property halfHour half an hour, as one phrase
- * @property minuteUnits, hourUnits the units of a duration
- * @property daysAgo days said by name, with how many days ago they are
- * @property otherDays days the parser can't place ("tomorrow", "lundi"): when one is said, the day
- *   and time stay empty rather than default to today
- * @property clockWords what makes a number a time of day ("9 o'clock", "9 heures")
- * @property morning, afternoon what says whether a time is before or after noon
+ * @param agoBefore what comes before a duration in the past ("il y a 2 heures")
+ * @param agoAfter what comes after a duration in the past ("2 hours ago")
+ * @param halfHour half an hour, as one phrase
+ * @param andAHalf what adds half an hour to a number of hours ("an hour and a half")
+ * @property minuteUnits the words for minutes in a duration
+ * @property hourUnits the words for hours in a duration
+ * @param daysAgo days said by name, with how many days ago they are
+ * @param otherDays days the parser can't place ("tomorrow", "lundi"): when one is said, the day and
+ *   time stay empty rather than default to today
+ * @param clockWords what makes a number a time of day ("9 o'clock", "9 heures")
+ * @param clockBefore what must come before a time of day said without "am" or "pm" ("à 9h"), where
+ *   it could also be a duration ("j'ai dormi 4h"); empty where it never could
+ * @param timeRangeStarts what comes before the first end of a range of times joined by a word of
+ *   [clockBefore] ("de 9 à 10h"), which tells it apart from a strength followed by a time ("mal à
+ *   la tête 7 à 10h")
+ * @param minutesAfterHour what adds minutes to, or takes them from, the hour said before it ("9h et
+ *   demie", "9h moins le quart")
+ * @param minutesBeforeHour what adds minutes to, or takes them from, the hour said after it ("half
+ *   past 9 am", "quarter to 9 am")
+ * @param morning what says a time is before noon
+ * @param afternoon what says a time is after noon
+ * @param thisMorning what says, anywhere in what was said, that the times said are before noon ("ce
+ *   matin à 1h")
+ * @param thisAfternoon what says, anywhere in what was said, that the times said are after noon
+ *   ("ce soir à 9h")
  */
 internal class SpokenVocabulary(
     symptoms: Map<SymptomType, List<String>>,
@@ -59,6 +78,7 @@ internal class SpokenVocabulary(
     val determiners: Set<String>,
     val clauseBreaks: Set<String>,
     val groupJoins: Set<String>,
+    val stateVerbs: Set<String>,
     endings: List<String>,
     pluralEndings: List<String>,
     pronounEndings: List<String>,
@@ -66,6 +86,7 @@ internal class SpokenVocabulary(
     fillers: List<String>,
     val numbers: Map<String, Int>,
     outOf: List<String>,
+    rangeJoins: List<String>,
     strengthLinks: List<String>,
     strengthFor: List<String>,
     strengthEnds: List<String>,
@@ -73,13 +94,20 @@ internal class SpokenVocabulary(
     agoBefore: List<String>,
     agoAfter: List<String>,
     halfHour: List<String>,
+    andAHalf: List<String>,
     val minuteUnits: Set<String>,
     val hourUnits: Set<String>,
     daysAgo: Map<String, Long>,
     otherDays: List<String>,
     clockWords: List<String>,
+    clockBefore: List<String>,
+    timeRangeStarts: List<String>,
+    minutesAfterHour: Map<String, Int>,
+    minutesBeforeHour: Map<String, Int>,
     morning: List<String>,
     afternoon: List<String>,
+    thisMorning: List<String>,
+    thisAfternoon: List<String>,
 ) {
   val symptoms: List<Pair<Phrase, SymptomType>> = symptoms.flatMap { (type, phrases) ->
     phrases.map { spokenWords(it) to type }
@@ -91,12 +119,14 @@ internal class SpokenVocabulary(
   val pronounEndings: List<Phrase> = phrases(pronounEndings)
   val fillers: List<Phrase> = phrases(fillers)
   val outOf: List<Phrase> = phrases(outOf)
+  val rangeJoins: List<Phrase> = phrases(rangeJoins)
   val strengthLinks: List<Phrase> = phrases(strengthLinks)
   val strengthFor: List<Phrase> = phrases(strengthFor)
   val strengthEnds: List<Phrase> = phrases(strengthEnds)
   val agoBefore: List<Phrase> = phrases(agoBefore)
   val agoAfter: List<Phrase> = phrases(agoAfter)
   val halfHour: List<Phrase> = phrases(halfHour)
+  val andAHalf: List<Phrase> = phrases(andAHalf)
   /** Longest first, so "avant-hier" isn't read as "hier". */
   val daysAgo: List<Pair<Phrase, Long>> =
       daysAgo
@@ -104,8 +134,18 @@ internal class SpokenVocabulary(
           .sortedByDescending { it.first.size }
   val otherDays: List<Phrase> = phrases(otherDays)
   val clockWords: List<Phrase> = phrases(clockWords)
+  val clockBefore: List<Phrase> = phrases(clockBefore)
+  val timeRangeStarts: List<Phrase> = phrases(timeRangeStarts)
+  val minutesAfterHour: List<Pair<Phrase, Int>> = minutesAfterHour.map { (phrase, minutes) ->
+    spokenWords(phrase) to minutes
+  }
+  val minutesBeforeHour: List<Pair<Phrase, Int>> = minutesBeforeHour.map { (phrase, minutes) ->
+    spokenWords(phrase) to minutes
+  }
   val morning: List<Phrase> = phrases(morning)
   val afternoon: List<Phrase> = phrases(afternoon)
+  val thisMorning: List<Phrase> = phrases(thisMorning)
+  val thisAfternoon: List<Phrase> = phrases(thisAfternoon)
 
   private fun phrases(list: List<String>): List<Phrase> = list.map(::spokenWords)
 
@@ -181,6 +221,8 @@ internal class SpokenVocabulary(
                 phraseList("but, and, though, although, however, except, then, otherwise, just")
                     .toSet() + ",",
             groupJoins = setOf(",", "and"),
+            // "m" is what is left of "I'm"
+            stateVerbs = setOf("m", "am", "was", "been", "feel", "feeling", "felt"),
             // "went away" and "disappeared" could be either: only the last symptom is over
             endings =
                 phraseList(
@@ -236,6 +278,8 @@ internal class SpokenVocabulary(
                     "ten" to 10,
                 ),
             outOf = listOf("out of", "on", "over", "/"),
+            // "and" for "between 7 and 8"
+            rangeJoins = listOf("or", "to", "and", "till", "until", "or maybe", "maybe"),
             strengthLinks =
                 phraseList(
                     """
@@ -260,6 +304,7 @@ internal class SpokenVocabulary(
             agoBefore = emptyList(),
             agoAfter = listOf("ago"),
             halfHour = listOf("half an hour"),
+            andAHalf = listOf("and a half"),
             minuteUnits = setOf("minute", "minutes", "min", "mins"),
             hourUnits = setOf("hour", "hours", "hr", "hrs"),
             daysAgo = mapOf("yesterday" to 1, "day before yesterday" to 2),
@@ -271,8 +316,16 @@ internal class SpokenVocabulary(
                 """
                 ),
             clockWords = listOf("o'clock"),
+            // "o'clock", "am" and "pm" never say a duration
+            clockBefore = emptyList(),
+            // No word must come before a time, so a number before "to" is always a range
+            timeRangeStarts = emptyList(),
+            minutesAfterHour = emptyMap(),
+            minutesBeforeHour = mapOf("half past" to 30, "quarter past" to 15, "quarter to" to -15),
             morning = listOf("am", "in the morning"),
             afternoon = listOf("pm", "in the afternoon", "in the evening", "at night"),
+            thisMorning = listOf("this morning"),
+            thisAfternoon = listOf("this afternoon", "this evening", "tonight"),
         )
 
     private val FRENCH =
@@ -320,6 +373,7 @@ internal class SpokenVocabulary(
             clauseBreaks =
                 phraseList("mais, et, cependant, pourtant, sauf, puis, sinon, juste").toSet() + ",",
             groupJoins = setOf(",", "et"),
+            stateVerbs = setOf("suis", "sens", "sentais", "etais", "ete"),
             endings =
                 phraseList(
                     "est passé*, est parti*, a disparu, est tombé*, s'est arrêté*, est fini*"
@@ -364,6 +418,18 @@ internal class SpokenVocabulary(
                     "dix" to 10,
                 ),
             outOf = listOf("sur", "/"),
+            // "et" for "entre 7 et 8"
+            rangeJoins =
+                listOf(
+                    "ou",
+                    "à",
+                    "et",
+                    "jusqu'à",
+                    "ou peut-être",
+                    "peut-être",
+                    "voire",
+                    "ou plutôt",
+                ),
             // "à 6" says a strength, but "à 6 heures" a time: a strength ends what is said of it
             strengthLinks =
                 phraseList(
@@ -389,6 +455,7 @@ internal class SpokenVocabulary(
             agoBefore = listOf("il y a"),
             agoAfter = emptyList(),
             halfHour = listOf("une demi-heure", "une demie heure"),
+            andAHalf = listOf("et demie", "et demi"),
             minuteUnits = setOf("minute", "minutes", "min"),
             hourUnits = setOf("heure", "heures", "h"),
             daysAgo = mapOf("hier" to 1, "avant-hier" to 2),
@@ -400,8 +467,22 @@ internal class SpokenVocabulary(
                 """
                 ),
             clockWords = listOf("h", "heure", "heures"),
+            clockBefore = listOf("à", "vers"),
+            // "entre 9 et 10h" needs none: "et" never says the time
+            timeRangeStarts = listOf("de"),
+            minutesAfterHour =
+                mapOf(
+                    "et demie" to 30,
+                    "et demi" to 30,
+                    "et quart" to 15,
+                    "moins le quart" to -15,
+                    "moins quart" to -15,
+                ),
+            minutesBeforeHour = emptyMap(),
             morning = listOf("du matin"),
             afternoon = listOf("de l'après-midi", "du soir"),
+            thisMorning = listOf("ce matin"),
+            thisAfternoon = listOf("cet après-midi", "ce soir"),
         )
   }
 }

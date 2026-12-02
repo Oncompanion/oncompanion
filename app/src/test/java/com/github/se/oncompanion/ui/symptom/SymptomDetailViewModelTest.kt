@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.symptom
@@ -31,6 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 
 // Robolectric provides the main dispatcher used by viewModelScope
+/** Tests of [SymptomDetailViewModel]. */
 @RunWith(AndroidJUnit4::class)
 class SymptomDetailViewModelTest {
 
@@ -385,7 +387,7 @@ class SymptomDetailViewModelTest {
     assertEquals(DeletePhase.IDLE, vm.uiState.value.delete)
   }
 
-  // ----- Caregiver mode (US-20) -----
+  // ----- Caregiver mode -----
 
   private fun caregiverViewModel(vararg shared: CarePermission) =
       SymptomDetailViewModel(
@@ -420,11 +422,14 @@ class SymptomDetailViewModelTest {
   }
 
   /** A caregiver's view of "patient"'s symptom, while [patient] changes the access. */
-  private fun followedViewModel(patient: FollowedPatient) =
+  private fun followedViewModel(
+      patient: FollowedPatient,
+      symptoms: SymptomRepository = repository,
+  ) =
       SymptomDetailViewModel(
           "s1",
           patient.auth,
-          repository,
+          symptoms,
           patientUid = "patient",
           resolveSection = patient.sectionAccess,
           careCircleRepository = patient.circle,
@@ -463,7 +468,7 @@ class SymptomDetailViewModelTest {
     assertFalse(vm.uiState.value.isNotShared)
   }
 
-  // ----- Who added the symptom (US-22) -----
+  // ----- Who added the symptom -----
 
   /** Added by "bob", whose own profile says "Bob". */
   private val addedByBob = fatigue.copy(addedBy = "bob", addedByName = "Bob")
@@ -513,7 +518,7 @@ class SymptomDetailViewModelTest {
     assertEquals("Bob", vm.uiState.value.addedByName)
   }
 
-  // ----- A caregiver the patient lets edit and delete (US-46) -----
+  // ----- A caregiver the patient lets edit and delete -----
 
   /** "caregiver" follows "patient", who lets them add to, edit and delete in Symptoms. */
   private fun allowedCaregiver() =
@@ -538,6 +543,34 @@ class SymptomDetailViewModelTest {
 
     assertEquals(DeletePhase.DELETED, vm.uiState.value.delete)
     assertTrue(repository.symptoms("patient").isEmpty())
+  }
+
+  /** A delete result from lost access cannot reopen a dialog or navigate away. */
+  @Test
+  fun caregiverDeleteResultAfterRevocationIsIgnored() {
+    for (fail in listOf(false, true)) {
+      repository.seed("patient", fatigue)
+      val patient = allowedCaregiver()
+      val release = CompletableDeferred<Unit>()
+      val slow =
+          object : SymptomRepository by repository {
+            override suspend fun deleteSymptom(uid: String, id: String) {
+              release.await()
+              if (fail) error("Write failed")
+            }
+          }
+      val vm = followedViewModel(patient, slow)
+      vm.requestDelete()
+      vm.confirmDelete()
+      assertEquals(DeletePhase.DELETING, vm.uiState.value.delete)
+
+      patient.removesTheCaregiver()
+      idle()
+      release.complete(Unit)
+      idle()
+      assertEquals(DeletePhase.IDLE, vm.uiState.value.delete)
+      assertNull(vm.uiState.value.entry)
+    }
   }
 
   @Test

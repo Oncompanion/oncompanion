@@ -30,7 +30,8 @@ import com.github.se.oncompanion.model.speech.SpeechRecognizerProvider
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
-import com.github.se.oncompanion.ui.reminder.AppointmentRemindersViewModel
+import com.github.se.oncompanion.ui.reminder.ReminderTarget
+import com.github.se.oncompanion.ui.reminder.RemindersViewModel
 import com.github.se.oncompanion.ui.theme.AppAppearanceViewModel
 import com.github.se.oncompanion.ui.theme.SurfaceDark
 import com.github.se.oncompanion.ui.theme.SurfaceLight
@@ -48,6 +49,7 @@ import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+/** Tests of [MainActivity]. */
 @RunWith(AndroidJUnit4::class)
 class MainActivityTest {
 
@@ -80,17 +82,18 @@ class MainActivityTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun reminderRequest_keepsItsActivityOwnerAcrossRotation_withoutBypassingSignIn() {
-    val model =
-        ViewModelProvider(composeTestRule.activity)[AppointmentRemindersViewModel::class.java]
-    composeTestRule.runOnIdle { model.open("patient", "visit") }
+    val model = ViewModelProvider(composeTestRule.activity)[RemindersViewModel::class.java]
+    composeTestRule.runOnIdle {
+      model.open("patient", ReminderTarget(ReminderTarget.Kind.APPOINTMENT, "visit"))
+    }
     composeTestRule.activityRule.scenario.recreate()
     composeTestRule.waitForIdle()
     composeTestRule.runOnIdle {
       assertSame(
           model,
-          ViewModelProvider(composeTestRule.activity)[AppointmentRemindersViewModel::class.java],
+          ViewModelProvider(composeTestRule.activity)[RemindersViewModel::class.java],
       )
-      assertEquals(null, model.uiState.value.appointmentId)
+      assertEquals(null, model.uiState.value.target)
     }
     composeTestRule.onNodeWithTag(C.Tag.sign_in_screen).assertIsDisplayed()
   }
@@ -99,7 +102,7 @@ class MainActivityTest {
   fun warmReminderIntent_reusesTheActivityModel_andCannotBypassSignIn() {
     val activity = composeTestRule.activity
     val originalIntent = activity.intent
-    val model = ViewModelProvider(activity)[AppointmentRemindersViewModel::class.java]
+    val model = ViewModelProvider(activity)[RemindersViewModel::class.java]
     val incoming =
         android.content.Intent(
             android.content.Intent.ACTION_VIEW,
@@ -119,8 +122,8 @@ class MainActivityTest {
       }
       composeTestRule.waitForIdle()
       composeTestRule.runOnIdle {
-        assertSame(model, ViewModelProvider(activity)[AppointmentRemindersViewModel::class.java])
-        assertEquals(null, model.uiState.value.appointmentId)
+        assertSame(model, ViewModelProvider(activity)[RemindersViewModel::class.java])
+        assertEquals(null, model.uiState.value.target)
       }
       composeTestRule.onNodeWithTag(C.Tag.sign_in_screen).assertIsDisplayed()
     } finally {
@@ -150,14 +153,14 @@ class MainActivityTest {
           object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                AppointmentRemindersViewModel(saved) as T
+                RemindersViewModel(saved) as T
           },
-      )[AppointmentRemindersViewModel::class.java]
+      )[RemindersViewModel::class.java]
       try {
         controller.create().start().resume()
         assertEquals(
-            if (fromHistory) null else listOf("patient", "visit"),
-            saved.get<List<String>>("appointment_reminder_request"),
+            if (fromHistory) null else listOf("patient", "APPOINTMENT", "visit"),
+            saved.get<List<String>>("reminder_request"),
         )
       } finally {
         controller.pause().stop().destroy()

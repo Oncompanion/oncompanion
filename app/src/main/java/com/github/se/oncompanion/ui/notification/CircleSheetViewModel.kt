@@ -5,6 +5,8 @@ package com.github.se.oncompanion.ui.notification
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.se.oncompanion.domain.notification.UnseenOnScreen
+import com.github.se.oncompanion.domain.notification.markSeenWhileShown
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.CareCircleInvite
@@ -38,11 +40,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 /**
  * One notification of the "Your circle" sheet, with what it is about as it is now.
  *
+ * @property notification the notification itself
  * @property time when it arrived, in the phone's time zone
  * @property prescription the prescription it is about, read live: its [Prescription.confirmation]
  *   says whether it waits for the patient, was confirmed or was rejected (a rejected one is read
@@ -58,7 +62,7 @@ data class CircleCard(
 /** The notifications that arrived on [date], newest first. */
 data class CircleDay(val date: LocalDate, val cards: List<CircleCard>)
 
-/** What the "Your circle" sheet shows (Figma M3: "Overview · Patient · Care circle"). */
+/** What the "Your circle" sheet shows (design: M3, "Overview · Patient · Care circle"). */
 sealed interface CircleSheetUiState {
   /** Waiting for the first result, from the local cache or the server. */
   data object Loading : CircleSheetUiState
@@ -88,16 +92,24 @@ sealed interface CircleSheetUiState {
     /** Nothing arrived [today]: the sheet says "Nothing new from your circle today". */
     val nothingToday: Boolean
       get() = days.none { it.date == today }
+
+    /** The IDs of the notifications in the sheet that are still unseen. */
+    val unseenIds: Set<String>
+      get() =
+          days
+              .flatMap { it.cards }
+              .map { it.notification }
+              .filterNot { it.seen }
+              .map { it.id }
+              .toSet()
   }
 }
 
 /** Whether something in the sheet is unseen: the sailboat then shows its dot. */
 val CircleSheetUiState.hasUnseen: Boolean
-  get() =
-      this is CircleSheetUiState.Circle &&
-          days.any { day -> day.cards.any { !it.notification.seen } }
+  get() = this is CircleSheetUiState.Circle && unseenIds.isNotEmpty()
 
-/** What the sailboat in the Overview header points out (Figma: "Header care circle button"). */
+/** What the sailboat in the Overview header points out (design: M3, "Boat button"). */
 enum class SailboatBadge {
   /** Nothing: the sailboat in its ring. */
   NONE,
@@ -117,9 +129,12 @@ val CircleSheetUiState.sailboatBadge: SailboatBadge
       }
 
 /**
- * Tells the patient what their care circle did for them (US-50, #457): the "Your circle" sheet and
- * the dot on the sailboat button that opens it. It follows the signed-in account, so another
- * account never sees the previous one's circle.
+ * Tells the patient what their care circle did for them: the "Your circle" sheet and the dot on the
+ * sailboat button that opens it. It follows the signed-in account, so another account never sees
+ * the previous one's circle.
+ *
+ * Reading the circle marks nothing seen: the Overview reads it for the sailboat while the sheet is
+ * closed. The open sheet marks what it shows seen with [markSeenWhileShown].
  *
  * @param clock the time zone the days and times are shown in, and the day the sheet calls "Today"
  */
@@ -146,6 +161,9 @@ class CircleSheetViewModel(
 
   private var observeJob: Job? = null
 
+  /** What the sheet shows that is still unseen, and whose it is; `null` when it shows none. */
+  private val unseenOnScreen = MutableStateFlow<UnseenOnScreen?>(null)
+
   /** The day the sheet calls "Today", kept right by [followToday]. */
   private val today = MutableStateFlow(LocalDate.now(clock))
 
@@ -159,6 +177,16 @@ class CircleSheetViewModel(
    * so a phone that slept past midnight (where a waiting timer stops) is right at once.
    */
   fun followToday(): Job = viewModelScope.launch { currentDay(clock).collect { today.value = it } }
+
+  /**
+   * Marks as seen everything the sheet shows, then each notification that arrives while it is open,
+   * until the returned job is cancelled: the dot then goes. The sheet runs it while it is on
+   * screen, so a notification that arrives once it is closed brings the dot back. Nothing is marked
+   * while it loads or shows an error, and only the signed-in account's notifications are.
+   */
+  fun markSeenWhileShown(): Job = viewModelScope.launch {
+    notificationRepository.markSeenWhileShown(unseenOnScreen)
+  }
 
   /** Reads everything again after an [CircleSheetUiState.Error]. */
   fun retry() {
@@ -176,10 +204,15 @@ class CircleSheetViewModel(
             .observeCurrentUser()
             .map { it?.uid }
             .distinctUntilChanged()
+            // Until the new account's circle is read, nothing on screen is theirs
+            .onEach { unseenOnScreen.value = null }
             .flatMapLatest { uid ->
               if (uid == null) flowOf(CircleSheetUiState.Error)
               // Caught for this account only: the next one signed in still reads its own circle
-              else circleOf(uid).catch { emit(failed("Couldn't read the circle", it)) }
+              else
+                  circleOf(uid)
+                      .catch { emit(failed("Couldn't read the circle", it)) }
+                      .onEach { unseenOnScreen.value = it.unseenOf(uid) }
             }
             .collect { _uiState.value = it }
       } catch (e: CancellationException) {
@@ -189,6 +222,10 @@ class CircleSheetViewModel(
       }
     }
   }
+
+  /** What of [uid]'s circle the sheet shows unseen in this state: nothing unless it shows it. */
+  private fun CircleSheetUiState.unseenOf(uid: String): UnseenOnScreen? =
+      (this as? CircleSheetUiState.Circle)?.let { UnseenOnScreen(uid, it.unseenIds) }
 
   /** A refused read: showing part of the circle would hide what failed. */
   private fun failed(message: String, e: Throwable): CircleSheetUiState {

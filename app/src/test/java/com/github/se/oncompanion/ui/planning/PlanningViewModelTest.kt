@@ -31,6 +31,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -487,6 +488,38 @@ class PlanningViewModelTest {
       }
 
   @Test
+  fun nowMovesOnAtEachNewMinuteWhileWatched() =
+      runTest(dispatcher) {
+        // 12:00:30 in Zurich: the first tick is now, the next at 12:01:00, not a minute later
+        val start = Instant.parse("2026-10-02T10:00:30Z")
+        val clock = VirtualClock(testScheduler, start, zone)
+        val vm =
+            PlanningViewModel(
+                ownPlanning(FakePlanningRepository()),
+                clock,
+                zone,
+                SavedStateHandle(),
+            )
+        val seen = mutableListOf<Instant>()
+        val watching = backgroundScope.launch { vm.now.collect { seen += it } }
+        runCurrent()
+        advanceTimeBy(30.seconds)
+        runCurrent()
+        advanceTimeBy(1.minutes)
+        runCurrent()
+
+        assertEquals(
+            listOf(
+                start,
+                Instant.parse("2026-10-02T10:01:00Z"),
+                Instant.parse("2026-10-02T10:02:00Z"),
+            ),
+            seen,
+        )
+        watching.cancel()
+      }
+
+  @Test
   fun followTodayMovesTheTodayMarkerAtMidnightAndKeepsTheSelection() =
       runTest(dispatcher) {
         // 23:59 in Zurich on Friday 2 October 2026
@@ -667,7 +700,7 @@ class PlanningViewModelTest {
         }
       }
 
-  // ----- Caregiver mode (US-20) -----
+  // ----- Caregiver mode -----
 
   @Test
   fun caregiver_planningShared_showsThePatientsEntries() =
@@ -716,7 +749,7 @@ class PlanningViewModelTest {
         assertTrue(repository.owners.isEmpty())
       }
 
-  // ----- A caregiver adding appointments (US-41) -----
+  // ----- A caregiver adding appointments -----
 
   @Test
   fun addIsOffered_inTheUsersOwnPlanning_andToACaregiverOnlyWhenThePatientLetsThem() =
@@ -752,7 +785,7 @@ class PlanningViewModelTest {
         }
       }
 
-  // ----- Loading the period of each view (#575) -----
+  // ----- Loading the period of each view -----
 
   /** Each view loads its own days, once: List its window, the grids their period. */
   @Test
@@ -1031,7 +1064,7 @@ class PlanningViewModelTest {
         )
       }
 
-  // ----- The List's window (#660) -----
+  // ----- The List's window -----
 
   /**
    * The List opens 4 weeks before the day and 8 after, grows by 4 weeks either way with one read
@@ -1095,7 +1128,7 @@ class PlanningViewModelTest {
 
   /**
    * While other days load, the entries of the days that stay loaded are shown, as loading more:
-   * when the List grows, and when the view changes over days the List already has (S1 of #660).
+   * when the List grows, and when the view changes over days the List already has.
    */
   @Test
   fun entriesOfDaysStillLoadedStayWhileTheOthersLoad() =

@@ -6,19 +6,30 @@ import com.github.se.oncompanion.model.carecircle.CarePermission
 import java.time.Duration
 import java.time.Instant
 
-/** What someone in the care circle did that a notification tells the user about (US-50). */
-enum class NotificationKind(
-    /** The section of the patient's data the item belongs to, for the counts on its tab. */
-    val section: CarePermission
-) {
-  /** A caregiver added a prescription that waits for the patient's review (US-43). */
+/**
+ * What someone in the care circle did that a notification tells the user about.
+ *
+ * @property section the section of the patient's data the item belongs to, which also names the tab
+ *   it shows under
+ */
+enum class NotificationKind(val section: CarePermission) {
+  /** A caregiver added a prescription that waits for the patient's review. */
   PRESCRIPTION_ADDED(CarePermission.PRESCRIPTIONS),
+
+  /** A caregiver logged a symptom in the patient's journal for them. */
+  SYMPTOM_LOGGED(CarePermission.SYMPTOMS),
+
+  /** A caregiver added an appointment to the patient's planning for them. */
+  APPOINTMENT_ADDED(CarePermission.PLANNING),
+
+  /** A caregiver confirmed the patient's registration to an event for them. */
+  EVENT_CONFIRMED(CarePermission.EVENTS),
 }
 
 /**
- * Something a member of the user's care circle did for them, shown in the "Your circle" sheet
- * (US-50). The caregiver's phone creates it right after saving the item; the recipient reads it and
- * marks it [seen].
+ * Something a member of the user's care circle did for them, shown in the "Your circle" sheet. The
+ * caregiver's phone creates it right after saving the item; the recipient reads it and marks it
+ * [seen].
  *
  * It never holds the item's content (no medication names): the screen reads the item [itemId] live,
  * so it always shows its current state and no health detail is copied.
@@ -28,7 +39,7 @@ enum class NotificationKind(
  * @property actorUid who did it
  * @property actorFirstName their first name when they did it, kept if they later leave the circle
  * @property createdAt when the server received it
- * @property seen whether the user has seen it, for the dot on the sailboat and the tab counts
+ * @property seen whether the user has seen it: the sailboat shows a dot while one is unseen
  */
 data class CircleNotification(
     val kind: NotificationKind,
@@ -64,10 +75,3 @@ data class CircleNotification(
     fun idOf(kind: NotificationKind, itemId: String) = "${kind.name}_$itemId"
   }
 }
-
-/** How many notifications are unseen in each section, for the counts on the tabs. */
-fun List<CircleNotification>.unseenCountBySection(): Map<CarePermission, Int> = filterNot {
-  it.seen
-}
-    .groupingBy { it.section }
-    .eachCount()

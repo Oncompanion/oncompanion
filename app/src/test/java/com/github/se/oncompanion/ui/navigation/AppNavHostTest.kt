@@ -60,7 +60,9 @@ import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.carecircle.FakeLastOpened
 import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
+import com.github.se.oncompanion.model.carecircle.LastOpenedProvider
 import com.github.se.oncompanion.model.carecircle.Relationship
 import com.github.se.oncompanion.model.event.Event
 import com.github.se.oncompanion.model.event.EventRegistrationRepositoryProvider
@@ -98,7 +100,10 @@ import com.github.se.oncompanion.ui.PlannedDay
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.auth.FakeGoogleCredentialProvider
 import com.github.se.oncompanion.ui.auth.GoogleCredentialProvider
+import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
 import com.github.se.oncompanion.ui.overview.OverviewShortcut
+import com.github.se.oncompanion.ui.overview.caregiver.HelpAction
+import com.github.se.oncompanion.ui.reminder.ReminderTarget
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -113,6 +118,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -122,6 +128,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 
+/** Tests of [AppNavHost]. */
 @RunWith(AndroidJUnit4::class)
 class AppNavHostTest {
 
@@ -145,6 +152,7 @@ class AppNavHostTest {
   private val appSymptomRepository = SymptomRepositoryProvider.repository
   private val appUserProfileRepository = UserProfileRepositoryProvider.repository
   private val appNotificationRepository = NotificationRepositoryProvider.repository
+  private val appLastOpened = LastOpenedProvider.store
 
   @After
   fun restoreProviders() {
@@ -158,6 +166,7 @@ class AppNavHostTest {
     SymptomRepositoryProvider.repository = appSymptomRepository
     UserProfileRepositoryProvider.repository = appUserProfileRepository
     NotificationRepositoryProvider.repository = appNotificationRepository
+    LastOpenedProvider.store = appLastOpened
     SpeechRecognizerProvider.reset()
   }
 
@@ -175,7 +184,7 @@ class AppNavHostTest {
       credentialProvider: GoogleCredentialProvider = FakeGoogleCredentialProvider(),
       restoration: StateRestorationTester? = null,
       clock: Clock = Clock.systemDefaultZone(),
-      reminder: String? = null,
+      reminder: ReminderTarget? = null,
       onReminderHandled: () -> Boolean = { true },
   ) {
     PlanningRepositoryProvider.repository = planningRepository
@@ -192,6 +201,8 @@ class AppNavHostTest {
     SymptomRepositoryProvider.repository = symptomRepository
     // The patient's Overview reads the care circle's notifications for its sailboat
     NotificationRepositoryProvider.repository = notificationRepository
+    // "Whose care?" remembers which days the caregiver opened: each test starts with none
+    LastOpenedProvider.store = FakeLastOpened()
     // MainActivity installs the phone's recognizer, which this test doesn't start
     SpeechRecognizerProvider.recognizer = FakeSpeechRecognizer()
     // Restoring the state needs the app's own NavController, which saves where the user was
@@ -202,7 +213,7 @@ class AppNavHostTest {
             startRoute = startRoute ?: Route.AUTH,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderAppointment = reminder,
+            reminderTarget = reminder,
             onReminderHandled = onReminderHandled,
         )
       }
@@ -219,7 +230,7 @@ class AppNavHostTest {
             navController = navController,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderAppointment = reminder,
+            reminderTarget = reminder,
             onReminderHandled = onReminderHandled,
         )
       } else {
@@ -228,7 +239,7 @@ class AppNavHostTest {
             startRoute = startRoute,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderAppointment = reminder,
+            reminderTarget = reminder,
             onReminderHandled = onReminderHandled,
         )
       }
@@ -243,7 +254,7 @@ class AppNavHostTest {
     setNavHost(
         Route.OVERVIEW,
         authRepository = auth,
-        reminder = "deleted-visit",
+        reminder = ReminderTarget(ReminderTarget.Kind.APPOINTMENT, "deleted-visit"),
         onReminderHandled = {
           if (consumed > 0) false
           else {
@@ -270,11 +281,41 @@ class AppNavHostTest {
   }
 
   @Test
+  fun medicationReminderTap_opensItsPrescription() {
+    var opened = false
+    val auth = FakeAuthRepository { AuthUser("patient") }
+    runBlocking { auth.signInWithGoogle("token") }
+    val day = LocalDate.of(2026, 9, 29)
+    val rx =
+        Prescription(
+            id = "rx",
+            prescribedOn = day,
+            medications = listOf(Medication("med", "rx", "Ondansetron", startDate = day)),
+        )
+    setNavHost(
+        Route.OVERVIEW,
+        authRepository = auth,
+        medicationRepository = FakeMedicationRepository().apply { seed("patient", rx) },
+        reminder = ReminderTarget(ReminderTarget.Kind.PRESCRIPTION, "rx"),
+        // As the ViewModel, the request is consumed once
+        onReminderHandled = { !opened.also { opened = true } },
+    )
+    composeTestRule.onNodeWithTag(C.Tag.prescription_detail_content).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.PRESCRIPTION_DETAIL, navController.currentDestination?.route)
+      assertEquals(
+          "rx",
+          navController.currentBackStackEntry?.arguments?.getString(Screen.PRESCRIPTION_ID),
+      )
+    }
+  }
+
+  @Test
   fun reminderTap_waitsOnSignIn_andDoesNotConsumeWhileBlocked() {
     var consumed = 0
     setNavHost(
         Route.AUTH,
-        reminder = "visit",
+        reminder = ReminderTarget(ReminderTarget.Kind.APPOINTMENT, "visit"),
         onReminderHandled = {
           if (consumed > 0) false
           else {
@@ -524,7 +565,23 @@ class AppNavHostTest {
     composeTestRule
         .onNodeWithTag(C.Tag.caregiver_overview_day_title)
         .assertTextContains(context.getString(R.string.caregiver_overview_day, "Paul"))
+    // Ready on the Overview before its sheet opens, so the list is confirmed by then
+    composeTestRule.runOnIdle { assertTrue(overviewHasWhoseCare()) }
   }
+
+  @Test
+  fun patientsOverview_neverListensForWhoseCare() {
+    setNavHost(Route.OVERVIEW)
+    composeTestRule.onNodeWithTag(C.Tag.overview_screen).assertIsDisplayed()
+
+    composeTestRule.runOnIdle { assertFalse(overviewHasWhoseCare()) }
+  }
+
+  /** Whether the Overview's entry holds a [WhoseCareViewModel]. */
+  private fun overviewHasWhoseCare(): Boolean =
+      navController.getBackStackEntry(Screen.OVERVIEW).viewModelStore.keys().any {
+        "$it".endsWith(WhoseCareViewModel::class.java.canonicalName!!)
+      }
 
   /** Waits until a node with [tag] is on screen. */
   private fun waitForTag(tag: String) =
@@ -709,6 +766,106 @@ class AppNavHostTest {
     composeTestRule.onNodeWithTag(Tab.PLANNING.testTag).performClick()
     composeTestRule.onNodeWithTag(C.Tag.planning_screen).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.planning_add).assertDoesNotExist()
+  }
+
+  @Test
+  fun caregiverMode_whoseCare_followSomeoneNew_opensJoin_andBackReturnsToTheOverview() {
+    val (auth, invites, circles) = followingCaregiver("p-anne" to "Anne")
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+    )
+    waitForTag(C.Tag.overview_whose_care)
+
+    composeTestRule.onNodeWithTag(C.Tag.overview_whose_care).performClick()
+    waitForTag(C.Tag.whose_care_follow_new)
+    composeTestRule.onNodeWithTag(C.Tag.whose_care_follow_new).performScrollTo().performClick()
+    waitForTag(C.Tag.join_circle_screen)
+
+    Espresso.pressBack()
+
+    // Back on Anne's day, the sheet closed rather than opened again over it
+    waitForTag(C.Tag.overview_whose_care)
+    composeTestRule.onNodeWithTag(C.Tag.whose_care_sheet).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(C.Tag.caregiver_overview_day_title)
+        .assertTextContains(context.getString(R.string.caregiver_overview_day, "Anne"))
+  }
+
+  /** Anne's Overview, for a caregiver she lets add to every section of her day. */
+  private fun showAnneWhoLetsTheCaregiverHelp() {
+    val all = setOf(CarePermission.PLANNING, CarePermission.PRESCRIPTIONS, CarePermission.SYMPTOMS)
+    val (auth, invites, circles) =
+        followingCaregiver("p-anne" to "Anne", shared = all, canAdd = all)
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+    )
+  }
+
+  /** Taps "Help Anne", then its [action]. */
+  private fun helpAnne(action: HelpAction) {
+    waitForTag(C.Tag.caregiver_overview_help)
+    composeTestRule.onNodeWithTag(C.Tag.caregiver_overview_help).performClick()
+    waitForTag(C.Tag.caregiverHelpAction(action.name))
+    composeTestRule.onNodeWithTag(C.Tag.caregiverHelpAction(action.name)).performClick()
+  }
+
+  @Test
+  fun caregiverMode_eachHelpAction_opensItsForm_andBackReturnsToTheOverviewWithoutTheSheet() {
+    showAnneWhoLetsTheCaregiverHelp()
+    val forms =
+        mapOf(
+            HelpAction.LOG_SYMPTOM to C.Tag.symptom_add_screen,
+            HelpAction.ADD_PRESCRIPTION to C.Tag.prescription_scan_screen,
+            HelpAction.ADD_APPOINTMENT to C.Tag.appointment_screen,
+        )
+    for ((action, form) in forms) {
+      helpAnne(action)
+      waitForTag(form)
+
+      // Back on the scan screen first closes its tip: it is left by its close button
+      if (form == C.Tag.prescription_scan_screen) {
+        composeTestRule.onNodeWithTag(C.Tag.prescription_scan_close_button).performClick()
+      } else {
+        Espresso.pressBack()
+      }
+
+      waitForTag(C.Tag.caregiver_overview_help)
+      composeTestRule.onNodeWithTag(C.Tag.caregiver_help_sheet).assertDoesNotExist()
+      composeTestRule
+          .onNodeWithTag(C.Tag.caregiver_overview_day_title)
+          .assertTextContains(context.getString(R.string.caregiver_overview_day, "Anne"))
+    }
+  }
+
+  @Test
+  fun caregiverMode_helpAddsAPrescription_typedIn_andClosingTheFormReturnsToTheOverview() {
+    showAnneWhoLetsTheCaregiverHelp()
+    helpAnne(HelpAction.ADD_PRESCRIPTION)
+    waitForTag(C.Tag.prescription_scan_screen)
+    refuseCamera()
+
+    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_enter_manually_button).performClick()
+
+    // The form for Anne, in place of the scan screen
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_screen).assertIsDisplayed()
+    assertTrue(
+        composeTestRule
+            .onAllNodesWithText("Anne", substring = true)
+            .fetchSemanticsNodes()
+            .isNotEmpty()
+    )
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.PRESCRIPTION_ADD, NavigationActions(navController).currentRoute())
+    }
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_close_button).performClick()
+    waitForTag(C.Tag.caregiver_overview_screen)
+    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
   }
 
   @Test
@@ -1384,7 +1541,7 @@ class AppNavHostTest {
         }
     setNavHost(Route.OVERVIEW, careCircleInviteRepository = invites, authRepository = auth)
 
-    // Two taps from Overview (#74): the sailboat, then "Add someone you trust" in the empty circle
+    // Two taps from Overview: the sailboat, then "Add someone you trust" in the empty circle
     composeTestRule.onNodeWithTag(C.Tag.circle_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.circle_sheet_nobody_yet).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.circle_sheet_add_someone).performScrollTo().performClick()
@@ -1462,7 +1619,7 @@ class AppNavHostTest {
       )
     }
 
-    // Julie uses the invite code on her phone: the screen says she joined (#150)
+    // Julie uses the invite code on her phone: the screen says she joined
     runBlocking { invites.redeem("jjjjj-23456", "julie-uid", "julie@example.com") }
     composeTestRule.onNodeWithText("Julie has joined your circle").assertIsDisplayed()
 
@@ -1611,7 +1768,7 @@ class AppNavHostTest {
         .assertTextEquals("Son · Updated just now")
     composeTestRule.onNodeWithTag(C.Tag.care_circle_form_screen).assertDoesNotExist()
 
-    // The list shows his new access (#75)
+    // The list shows his new access
     composeTestRule.onNodeWithTag(C.Tag.care_circle_member_back_button).performClick()
     composeTestRule
         .onNodeWithTag(C.Tag.careCircleMember("marc"))
@@ -1640,7 +1797,7 @@ class AppNavHostTest {
     composeTestRule.onNodeWithTag(C.Tag.care_circle_member_name).assertTextEquals("Marc")
     composeTestRule.runOnIdle { assertTrue(careCircle.removed.isEmpty()) }
 
-    // Confirming removes Marc and returns to the list, without him (#75)
+    // Confirming removes Marc and returns to the list, without him
     composeTestRule.onNodeWithTag(C.Tag.care_circle_member_remove_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.care_circle_member_remove_confirm).performClick()
     composeTestRule.onNodeWithTag(C.Tag.care_circle_screen).assertIsDisplayed()
@@ -1873,7 +2030,7 @@ class AppNavHostTest {
     }
   }
 
-  /** Taps "Speak how you feel" (US-73) with the microphone allowed; returns the recognizer. */
+  /** Taps "Speak how you feel" with the microphone allowed; returns the recognizer. */
   private fun speakFromTheOverview(symptoms: SymptomRepository = FakeSymptomRepository()) = run {
     shadowOf(context as Application).grantPermissions(Manifest.permission.RECORD_AUDIO)
     setNavHost(Route.OVERVIEW, authRepository = signedInPatient(), symptomRepository = symptoms)
@@ -2761,7 +2918,7 @@ class AppNavHostTest {
 
   /**
    * Verifies the default Planning source reads the appointment, auth, event and registration
-   * providers: it shows the appointments and only the events the patient confirmed (US-30).
+   * providers: it shows the appointments and only the events the patient confirmed.
    */
   @Test
   fun defaultPlanningSourceShowsAppointmentsAndConfirmedEvents() {

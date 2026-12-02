@@ -41,8 +41,8 @@ enum class MedicationReminderSync {
 }
 
 /**
- * Keeps the phone's alarms in step with the signed-in patient's medication reminders (US-32): one
- * per reminder time, every day from the start date to the end of the duration. Only the next
+ * Keeps the phone's alarms in step with the signed-in patient's medication reminders: one per
+ * reminder time, every day from the start date to the end of the duration. Only the next
  * [WINDOW_DAYS] days are scheduled, as each alarm rings once: collecting [observe] again, when the
  * app opens, schedules the following days. A time already passed is never caught up.
  *
@@ -61,16 +61,26 @@ class ReconcileMedicationReminders(
   /**
    * Follows the signed-in account's medications and schedules or cancels their reminders after each
    * change. Only confirmed prescriptions count: one a caregiver added reminds of nothing until the
-   * patient confirms it (US-43). After [MedicationReminderSync.FAILED] the observation ends, and
-   * the caller collects again.
+   * patient confirms it. After [MedicationReminderSync.FAILED] the observation ends, and the caller
+   * collects again.
+   *
+   * @param repairUndelivered schedule again, on the first snapshot, every reminder still to come:
+   *   Android removes the app's alarms when it loses the exact alarm access, and the saved list
+   *   can't tell. One that already rang is in the past, so it never rings again.
    */
   @OptIn(ExperimentalCoroutinesApi::class)
-  fun observe(): Flow<MedicationReminderSync> =
+  fun observe(repairUndelivered: Boolean = false): Flow<MedicationReminderSync> =
       auth
           .observeCurrentUser()
           .flatMapLatest { user ->
             if (user == null) flowOf(MedicationReminderSync.IDLE)
-            else medications.observeMedications(user.uid).map { reconcile(user.uid, it) }.orFailed()
+            else {
+              var repair = repairUndelivered
+              medications
+                  .observeMedications(user.uid)
+                  .map { reconcile(user.uid, it, repair).also { repair = false } }
+                  .orFailed()
+            }
           }
           .orFailed()
 
@@ -80,20 +90,22 @@ class ReconcileMedicationReminders(
     emit(MedicationReminderSync.FAILED)
   }
 
-  private fun reconcile(owner: String, entries: List<Medication>): MedicationReminderSync =
-      SessionAccess.immediate {
-        // A late snapshot can't schedule for an account that signed out in the meantime
-        if (auth.currentUser?.uid != owner) return@immediate MedicationReminderSync.IDLE
-        val now = clock.instant()
-        val zone = zoneId ?: ZoneId.systemDefault()
-        val wanted =
-            entries.flatMap { upcoming(owner, it, now, zone) }.associateBy { it.key.itemId }
-        val saved = plans.read(owner).toMutableMap()
-        cancelRemoved(owner, wanted.keys, saved, now)
-        val blocked = scheduleWanted(wanted, saved)
-        plans.write(owner, saved)
-        if (blocked) MedicationReminderSync.BLOCKED else MedicationReminderSync.SYNCHRONIZED
-      }
+  private fun reconcile(
+      owner: String,
+      entries: List<Medication>,
+      repair: Boolean,
+  ): MedicationReminderSync = SessionAccess.immediate {
+    // A late snapshot can't schedule for an account that signed out in the meantime
+    if (auth.currentUser?.uid != owner) return@immediate MedicationReminderSync.IDLE
+    val now = clock.instant()
+    val zone = zoneId ?: ZoneId.systemDefault()
+    val wanted = entries.flatMap { upcoming(owner, it, now, zone) }.associateBy { it.key.itemId }
+    val saved = plans.read(owner).toMutableMap()
+    cancelRemoved(owner, wanted.keys, saved, now)
+    val blocked = scheduleWanted(wanted, saved, repair)
+    plans.write(owner, saved)
+    if (blocked) MedicationReminderSync.BLOCKED else MedicationReminderSync.SYNCHRONIZED
+  }
 
   /**
    * Cancels the [saved] reminders no longer [wanted]; one that already rang keeps its notification.
@@ -113,16 +125,17 @@ class ReconcileMedicationReminders(
 
   /**
    * Schedules the [wanted] reminders not already in [saved], recording the accepted ones; whether
-   * Android blocked any of them.
+   * Android blocked any of them. With [repair], the saved ones are scheduled again too.
    */
   private fun scheduleWanted(
       wanted: Map<String, Reminder>,
       saved: MutableMap<String, MedicationReminderPlan>,
+      repair: Boolean,
   ): Boolean {
     var blocked = false
     for ((id, reminder) in wanted) {
       val plan = MedicationReminderPlan(reminder.at, hash(reminder.title, reminder.text))
-      if (saved[id] == plan) continue
+      if (saved[id] == plan && !repair) continue
       if (scheduler.schedule(reminder) == ReminderScheduleResult.SCHEDULED) saved[id] = plan
       else {
         // Not recorded, so the next collection tries it again
@@ -153,7 +166,8 @@ class ReconcileMedicationReminders(
           medication.reminderTimes.mapNotNull { time ->
             // The patient chose the time on this phone, so it rings at that time where they are
             val at = day.atTime(time).atZone(zone).toInstant()
-            val id = "${medication.id}@${day}T$time"
+            // The prescription leads, so a tapped reminder knows which one to open
+            val id = "${medication.prescriptionId}/${medication.id}@${day}T$time"
             if (at > now) Reminder(key(owner, id), at, medication.name, text) else null
           }
         }
@@ -172,5 +186,9 @@ class ReconcileMedicationReminders(
 
     /** The [ReminderKey.feature] of medication reminders. */
     const val FEATURE = "medication"
+
+    /** The prescription a medication reminder's [ReminderKey.itemId] is about, if it says one. */
+    fun prescriptionOf(itemId: String): String? =
+        itemId.substringBefore('/', "").takeIf { it.isNotBlank() }
   }
 }

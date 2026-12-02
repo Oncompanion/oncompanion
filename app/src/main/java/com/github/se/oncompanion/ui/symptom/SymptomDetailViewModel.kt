@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.symptom
@@ -5,6 +6,7 @@ package com.github.se.oncompanion.ui.symptom
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.oncompanion.domain.carecircle.CareSection
+import com.github.se.oncompanion.domain.carecircle.CaregiverEditSession
 import com.github.se.oncompanion.domain.carecircle.ObserveCareSection
 import com.github.se.oncompanion.domain.carecircle.ResolveCareCircleAccess
 import com.github.se.oncompanion.domain.carecircle.ResolveSectionAccess
@@ -40,11 +42,11 @@ import kotlinx.coroutines.launch
  * @property hasError true if it couldn't be loaded (or nobody is signed in)
  * @property delete where the deletion of the symptom is at
  * @property canEdit whether the symptom can be edited or deleted: in the user's own journal, or in
- *   the patient's when they let the caregiver edit and delete symptoms (US-46)
+ *   the patient's when they let the caregiver edit and delete symptoms
  * @property isNotShared in caregiver mode, the patient doesn't share their symptoms: no symptom
  * @property addedByName who added the symptom, if a caregiver did: for the patient, the name they
  *   gave that member in their circle
- * @property editedByName who last edited it, if a caregiver did (US-46), named like [addedByName]
+ * @property editedByName who last edited it, if a caregiver did, named like [addedByName]
  */
 data class SymptomDetailUiState(
     val entry: SymptomEntry? = null,
@@ -66,10 +68,9 @@ data class SymptomDetailUiState(
 }
 
 /**
- * Loads one symptom of the signed-in user's journal (US-8), keeps it up to date, and deletes it
- * once the user confirms (US-9). In caregiver mode (US-20), the symptom is the followed patient's,
- * when they share their symptoms: read-only, unless they let the caregiver edit and delete them
- * (US-46).
+ * Loads one symptom of the signed-in user's journal, keeps it up to date, and deletes it once the
+ * user confirms. In caregiver mode, the symptom is the followed patient's, when they share their
+ * symptoms: read-only, unless they let the caregiver edit and delete them.
  *
  * @param patientUid in caregiver mode, the patient whose symptom is shown; null for the user's own
  */
@@ -89,6 +90,7 @@ class SymptomDetailViewModel(
   private val _uiState = MutableStateFlow(SymptomDetailUiState())
   val uiState: StateFlow<SymptomDetailUiState> = _uiState.asStateFlow()
 
+  private val editAccess = CaregiverEditSession()
   private var observation: Job? = null
 
   private val deletion =
@@ -113,6 +115,7 @@ class SymptomDetailViewModel(
   /** Observes the symptom in place of the current observation, keeping what is shown. */
   private fun observe() {
     observation?.cancel()
+    editAccess.invalidate()
     observation = viewModelScope.launch {
       observeSection(CarePermission.SYMPTOMS, patientUid) { ownerUid ->
             combine(
@@ -121,7 +124,17 @@ class SymptomDetailViewModel(
                 ::Pair,
             )
           }
-          .collect { section -> _uiState.update { it.showing(section) } }
+          .collect { section ->
+            val actor = if (patientUid == null) null else authRepository.signedInUid(TAG)
+            val allowed = section is CareSection.Shown && section.canEditEntries
+            if (actor != null && allowed) editAccess.grant(actor) else editAccess.invalidate()
+            _uiState.update { state ->
+              val shown = state.showing(section)
+              if (patientUid != null && !allowed)
+                  shown.copy(canEdit = false, delete = DeletePhase.IDLE)
+              else shown
+            }
+          }
     }
   }
 
@@ -201,17 +214,23 @@ class SymptomDetailViewModel(
 
   /**
    * Deletes the symptom: the user's own, or in caregiver mode the patient's, which the rules only
-   * accept while the patient lets them edit and delete symptoms (US-46). Like logging one, this
-   * returns once it is deleted on the device, also offline: the journal no longer shows it and the
-   * server deletes it when there is a connection.
+   * accept while the patient lets them edit and delete symptoms. Like logging one, this returns
+   * once it is deleted on the device, also offline: the journal no longer shows it and the server
+   * deletes it when there is a connection.
    */
-  fun confirmDelete() =
-      deletion.confirm(
-          signedInUid = { authRepository.signedInUid(TAG) },
-          stopObserving = { observation?.cancel() },
-          delete = { uid -> symptomRepository.deleteSymptom(patientUid ?: uid, symptomId) },
-          onFailure = { observe() },
-      )
+  fun confirmDelete() {
+    val attempt = editAccess.generation
+    deletion.confirm(
+        signedInUid = { authRepository.signedInUid(TAG) },
+        stopObserving = { if (patientUid == null) observation?.cancel() },
+        delete = { uid -> symptomRepository.deleteSymptom(patientUid ?: uid, symptomId) },
+        onFailure = { if (patientUid == null) observe() },
+        isCurrent = { uid ->
+          patientUid == null ||
+              editAccess.permitsCurrent(authRepository.signedInUid(TAG), uid, attempt)
+        },
+    )
+  }
 
   private companion object {
     const val TAG = "SymptomDetailViewModel"

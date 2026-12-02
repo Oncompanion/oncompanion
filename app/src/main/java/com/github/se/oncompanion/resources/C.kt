@@ -1,13 +1,15 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
-
-// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.resources
 
-// Like R, but C
+/** The app's own constants, as `R` holds its resources. */
 object C {
+  /**
+   * The test tag of every element a test needs to find, named `<feature>_<element>` and grouped in
+   * one commented section per feature. A new tag goes at the end of its feature's section.
+   */
   object Tag {
     // Appointment detail
     const val appointment_detail_screen = "appointment_detail_screen"
@@ -134,7 +136,7 @@ object C {
     const val overview_medications = "overview_medications"
     const val overview_planning_link = "overview_planning_link"
     const val overview_more_medications = "overview_more_medications"
-    // The sheet to correct a medication's doses (#546)
+    // The sheet to correct a medication's doses
     const val overview_doses_sheet = "overview_doses_sheet"
     const val overview_doses_count = "overview_doses_count"
     const val overview_doses_less = "overview_doses_less"
@@ -170,6 +172,8 @@ object C {
     const val caregiver_overview_journal = "caregiver_overview_journal"
     const val caregiver_overview_full_journal = "caregiver_overview_full_journal"
     const val caregiver_overview_prescriptions_link = "caregiver_overview_prescriptions_link"
+    const val caregiver_overview_help = "caregiver_overview_help"
+    const val caregiver_help_sheet = "caregiver_help_sheet"
 
     const val bottom_navigation_bar = "bottom_navigation_bar"
     const val bottom_navigation_tab_overview = "bottom_navigation_tab_overview"
@@ -257,6 +261,7 @@ object C {
     const val symptom_edit_loading = "symptom_edit_loading"
     const val symptom_edit_error = "symptom_edit_error"
     const val symptom_edit_retry = "symptom_edit_retry"
+    const val symptom_edit_unavailable = "symptom_edit_unavailable"
     const val symptom_edit_not_found = "symptom_edit_not_found"
     const val symptom_detail_edit = "symptom_detail_edit"
     const val symptom_detail_symptoms = "symptom_detail_symptoms"
@@ -377,6 +382,9 @@ object C {
     /** The locked card of a section the patient keeps private, by its [CarePermission] name. */
     fun caregiverOverviewPrivate(section: String) = "caregiver_overview_private_$section"
 
+    /** A row of "Help Alex", by its [HelpAction] name. */
+    fun caregiverHelpAction(action: String) = "caregiver_help_action_$action"
+
     fun symptomJournalItem(symptomId: String) = "symptom_journal_item_$symptomId"
 
     /** The header of a day of the journal; [date] is ISO, e.g. `2026-10-05`. */
@@ -446,7 +454,7 @@ object C {
     fun careCircleMemberCanAdd(permissionName: String) =
         "care_circle_member_can_add_$permissionName"
 
-    /** Whether the member can edit and delete in [permissionName], read-only (US-46). */
+    /** Whether the member can edit and delete in [permissionName], read-only. */
     fun careCircleMemberCanEditAndDelete(permissionName: String) =
         "care_circle_member_can_edit_and_delete_$permissionName"
 
@@ -477,11 +485,11 @@ object C {
     /** The switch letting the member add to [permissionName], e.g. "SYMPTOMS". */
     fun careCircleFormCanAdd(permissionName: String) = "care_circle_form_can_add_$permissionName"
 
-    /** The switch letting the member edit and delete in [permissionName] (US-46). */
+    /** The switch letting the member edit and delete in [permissionName]. */
     fun careCircleFormCanEditAndDelete(permissionName: String) =
         "care_circle_form_can_edit_and_delete_$permissionName"
 
-    /** Under the email warning: opens the invitation that already has this email (#257). */
+    /** Under the email warning: opens the invitation that already has this email. */
     const val care_circle_form_open_invite = "care_circle_form_open_invite"
 
     // Join a care circle
@@ -508,13 +516,42 @@ object C {
     /** The row of the followed patient [uid] in "Whose care?". */
     fun whoseCarePatient(uid: String) = "whose_care_patient_$uid"
 
+    /** The "Whose care?" sheet over the caregiver's Overview, and its "Follow someone new" row. */
+    const val whose_care_sheet = "whose_care_sheet"
+    const val whose_care_follow_new = "whose_care_follow_new"
+
+    /** What [uid] logged last, under their name in the sheet. */
+    fun whoseCareNews(uid: String) = "whose_care_news_$uid"
+
+    /** The dot after [uid]'s name when they logged something the caregiver hasn't seen. */
+    fun whoseCareNewDot(uid: String) = "whose_care_new_dot_$uid"
+
+    // The caregiver header's "Whose care?" button when something is new
+    const val overview_whose_care_dot = "overview_whose_care_dot"
+    const val overview_whose_care_glow = "overview_whose_care_glow"
+
+    /** The sheet's "You can also tap a boat on the lake." */
+    const val whose_care_lake_hint = "whose_care_lake_hint"
+
+    /** [uid]'s boat on the caregiver's lake, wherever it sails. */
+    fun caregiverLakeBoat(uid: String) = "caregiver_lake_boat_$uid"
+
+    /** The label of the person shown now, under the notch's boat. */
+    const val caregiver_lake_shown = "caregiver_lake_shown"
+
+    /** What tapping [uid]'s boat behind does: show their day. */
+    fun caregiverLakeSwitch(uid: String) = "caregiver_lake_switch_$uid"
+
+    /** The small far boat that opens "Whose care?", for the people without a boat. */
+    const val caregiver_lake_more = "caregiver_lake_more"
+
     const val removed_from_circle_snackbar = "removed_from_circle_snackbar"
 
     // Caregiver mode: a section the patient doesn't share
     const val not_shared = "not_shared"
     // Caregiver mode: who added an entry for the patient
     const val added_by = "added_by"
-    // Who last edited an entry for the patient (US-46)
+    // Who last edited an entry for the patient
     const val edited_by = "edited_by"
 
     // Care circle invite code
@@ -584,7 +621,7 @@ object C {
     /** One prescription of the list. */
     fun prescriptionsItem(prescriptionId: String) = "prescriptions_item_$prescriptionId"
 
-    /** The close button of a prescription the caregiver added, once decided (US-43). */
+    /** The close button of a prescription the caregiver added, once decided. */
     fun prescriptionsDismiss(prescriptionId: String) = "prescriptions_dismiss_$prescriptionId"
 
     const val prescription_detail_screen = "prescription_detail_screen"
@@ -626,7 +663,7 @@ object C {
     const val prescription_form_medication_card = "prescription_form_medication_card"
     const val prescription_form_save_bar = "prescription_form_save_bar"
 
-    // Medication detail (US-35)
+    // Medication detail
     const val medication_detail_screen = "medication_detail_screen"
     const val medication_detail_back = "medication_detail_back"
     const val medication_detail_content = "medication_detail_content"
@@ -684,7 +721,7 @@ object C {
     // Shared message state: its round info tile
     const val message_state_icon = "message_state_icon"
 
-    // The "Your circle" sheet and the sailboat that opens it (US-50, #457)
+    // The "Your circle" sheet and the sailboat that opens it
     const val circle_button = "circle_button"
     const val circle_button_dot = "circle_button_dot"
     const val circle_button_add = "circle_button_add"
@@ -699,13 +736,13 @@ object C {
     const val circle_sheet_add_someone = "circle_sheet_add_someone"
     const val circle_sheet_nothing_today = "circle_sheet_nothing_today"
 
-    /** The card of the "Your circle" notification with this ID (US-50, #457). */
+    /** The card of the "Your circle" notification with this ID. */
     fun circleSheetCard(notificationId: String) = "circle_sheet_card_$notificationId"
 
     /** The "See prescription" link of the notification with this ID. */
     fun circleSheetOpen(notificationId: String) = "circle_sheet_open_$notificationId"
 
-    // Medication reminders in the prescription form (US-32)
+    // Medication reminders in the prescription form
     const val medication_reminders = "medication_reminders"
     const val medication_reminders_switch = "medication_reminders_switch"
     const val medication_reminders_add_time = "medication_reminders_add_time"

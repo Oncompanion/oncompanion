@@ -55,12 +55,16 @@ internal fun CaregiverDay(
       Modifier.padding(horizontal = Spacing.lg).padding(top = Spacing.lg, bottom = Spacing.lg),
       verticalArrangement = Arrangement.spacedBy(Spacing.md),
   ) {
-    Text(
-        stringResource(R.string.caregiver_overview_day, patientName),
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.testTag(C.Tag.caregiver_overview_day_title),
-    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(
+          stringResource(R.string.caregiver_overview_day, patientName),
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.weight(1f).testTag(C.Tag.caregiver_overview_day_title),
+      )
+      // Only with something to do, never a pill that opens an empty sheet
+      if (uiState.showsHelp) HelpPill(patientName, actions.onOpenHelp)
+    }
     when {
       uiState.hasError ->
           LakeMessageState(
@@ -185,5 +189,5 @@ private fun PrivateCard(section: CarePermission, patientName: String) {
   }
 }
 
-/** The Figma's lock, 20 dp. */
+/** The lock, 20 dp. */
 private val LOCK_SIZE = 20.dp

@@ -35,8 +35,9 @@ fun parseSpokenSymptom(transcript: String, locale: Locale, now: ZonedDateTime): 
 
 /**
  * [text] as words to compare with a [SpokenVocabulary]: lowercase, without accents or apostrophes,
- * with "3:30" as "3h30", "p.m." as "pm", and punctuation that ends a clause kept as ",". The
- * recognizer adds punctuation on some phones and not on others, so it is never required.
+ * with "3:30" as "3h30", "p.m." as "pm", a decimal ("7.5", "7,5") as "7d5", which is no number, and
+ * punctuation that ends a clause kept as ",". The recognizer adds punctuation on some phones and
+ * not on others, so it is never required.
  */
 internal fun spokenWords(text: String): List<String> {
   val marked =
@@ -46,6 +47,7 @@ internal fun spokenWords(text: String): List<String> {
           .replace(Regex("\\b([ap])\\.\\s?m\\b\\.?"), "$1m")
           .replace(Regex("(\\d)(am|pm)\\b"), "$1 $2")
           .replace(Regex("(\\d{1,2})[:.](\\d{2})"), "$1h$2")
+          .replace(Regex("(\\d)[.,](\\d)"), "$1d$2")
   return Normalizer.normalize(marked, Normalizer.Form.NFD)
       .replace(Regex("\\p{Mn}+"), "")
       .replace(Regex("[.,;:!?]+"), " , ")
@@ -148,6 +150,8 @@ private enum class GroupState {
   AFTER_SYMPTOM,
   /** After a symptom and a word joining another one to it ("the nausea and"). */
   AFTER_JOIN,
+  /** After a verb that makes the next symptom a state ("I'm", "je me sens"). */
+  AFTER_STATE_VERB,
 }
 
 /**
@@ -177,6 +181,11 @@ private class SpokenSymptoms(
   /** The symptoms said together last ("the nausea and pain"), which "are gone" says are over. */
   private var group = mutableListOf<SymptomType>()
   private var groupState = GroupState.NONE
+  /**
+   * The symptoms of [group] named rather than said as a state ("I'm tired"): those "are gone" says
+   * are over.
+   */
+  private var groupNamed = mutableListOf<SymptomType>()
   /** Every group of symptoms said together, with the word it starts at. */
   private val groups = mutableListOf<Pair<Int, List<SymptomType>>>()
   /** Where the last symptom said ends, or -1: a number alone can only follow a symptom. */
@@ -225,7 +234,8 @@ private class SpokenSymptoms(
 
   /** A word joining a symptom to the ones before it keeps them together. */
   private fun joined(state: GroupState) =
-      if (state == GroupState.NONE) GroupState.NONE else GroupState.AFTER_JOIN
+      if (state == GroupState.AFTER_SYMPTOM || state == GroupState.AFTER_JOIN) GroupState.AFTER_JOIN
+      else GroupState.NONE
 
   /** "," or "but": ends the clause, unless a negated list goes on ("no fever, nausea or pain"). */
   private fun readBreak(i: Int, state: GroupState): Int {
@@ -270,9 +280,10 @@ private class SpokenSymptoms(
 
   /**
    * "it's gone" says the symptoms of its clause are over, or else those of the clause before ("I
-   * had a headache but it's gone"). Right after symptoms, "are gone" says all those said together
-   * are over, and "is gone" only the last one: "le médecin est passé" says nothing of a pain said
-   * earlier, and "I'm tired and the nausea is gone" nothing of the fatigue.
+   * had a headache but it's gone"). Right after symptoms, "are gone" says those named together are
+   * over, but not one said as a state ("I'm tired"), and "is gone" only the last one: "le médecin
+   * est passé" says nothing of a pain said earlier, and "I'm tired and the nausea is gone" nothing
+   * of the fatigue.
    */
   private fun readEnding(i: Int, state: GroupState): Int {
     val pronounEnding = anyAt(words, i, vocabulary.pronounEndings, vocabulary.fillers)
@@ -283,7 +294,7 @@ private class SpokenSymptoms(
     val after = state == GroupState.AFTER_SYMPTOM
     val pluralEnding = anyAt(words, i, vocabulary.pluralEndings, vocabulary.fillers)
     if (pluralEnding > 0) {
-      if (after) negated += group
+      if (after) negated += groupNamed
       return pluralEnding
     }
     return anyAt(words, i, vocabulary.endings, vocabulary.fillers).also {
@@ -303,6 +314,13 @@ private class SpokenSymptoms(
     } else {
       group = mutableListOf(type)
       groups += i to group
+      groupNamed = mutableListOf()
+    }
+    // A state ("I'm tired", "feel sick") is said together with the symptoms after it, but "are
+    // gone" is about those named only: "I'm tired and the nausea and pain are gone". The same
+    // symptom named after it is over, so it is left out ("I feel sick and the nausea... are gone")
+    if (state != GroupState.AFTER_STATE_VERB && words[i] !in vocabulary.stateVerbs) {
+      groupNamed += type
     }
     groupState = GroupState.AFTER_SYMPTOM
     symptomEnd = i + length
@@ -317,11 +335,17 @@ private class SpokenSymptoms(
    * ("nausea is about 6", "nausée à 6"). Elsewhere a number alone could be a time, a temperature or
    * a count ("headache at 6", "threw up 3 times"), so it is never a strength. "N out of 10" is for
    * the symptoms said shortly before it (see [STRENGTH_REACH]), or for those said after it when it
-   * comes before any symptom or before "for" ("7 out of 10 for the nausea"). Returns how many words
-   * it takes, or 0.
+   * comes before any symptom or before "for" ("7 out of 10 for the nausea"). A range or a half ("7
+   * or 8", "7 and a half") isn't one strength, so none is drafted. Returns how many words it takes,
+   * or 0.
    */
   private fun readStrength(i: Int): Int {
     val value = numberAt(words, i, vocabulary) ?: return 0
+    val notOne = notOneStrengthAt(i)
+    if (notOne > 0) {
+      reach = maxOf(0, reach - notOne)
+      return notOne
+    }
     val outOf = anyAt(words, i + 1, vocabulary.outOf)
     val sinceSymptom = wordsSinceSymptom(i)
     val length =
@@ -342,6 +366,29 @@ private class SpokenSymptoms(
           strengths += SaidStrength(value, group.toList())
     }
     return length
+  }
+
+  /**
+   * How many words a strength that isn't one number takes from the number at [i], or 0: a range ("7
+   * or 8", "7-8", "7 out of 10 or maybe 8", "like a 7 or an 8") or a half ("7 and a half"). The
+   * "out of 10" that may follow is too far from the symptom to be read as a strength.
+   */
+  private fun notOneStrengthAt(i: Int): Int {
+    val half = anyAt(words, i + 1, vocabulary.andAHalf)
+    if (half > 0) return 1 + half
+    val outOf = anyAt(words, i + 1, vocabulary.outOf)
+    val scale = if (outOf > 0 && numberAt(words, i + 1 + outOf, vocabulary) == 10) 1 + outOf else 0
+    val join = rangeJoinAt(words, i + 1 + scale, vocabulary)
+    // After its scale, a strength needs a join to have another end ("7 out of 10, 8 hours ago")
+    if (scale > 0 && join == 0) return 0
+    val article =
+        if (join > 0 && words.getOrNull(i + 1 + scale + join) in vocabulary.articles) 1 else 0
+    val other = i + 1 + scale + join + article
+    numberAt(words, other, vocabulary) ?: return 0
+    // "7 out of 10 and 3 times": the other number must end what is said, or have its own scale
+    val endsOther = endsStrength(other + 1) || anyAt(words, other + 1, vocabulary.outOf) > 0
+    if (scale > 0 && !endsOther) return 0
+    return other + 1 - i
   }
 
   /**
@@ -377,11 +424,13 @@ private class SpokenSymptoms(
       anyAt(words, i, vocabulary.fillers).also { if (it > 0) groupState = state }
 
   /**
-   * A negation, "or" in a negated list, "the" between symptoms said together, or any other word.
+   * A negation, "or" in a negated list, "the" between symptoms said together, a verb before a state
+   * ("I'm"), or any other word.
    */
   private fun readWord(i: Int, state: GroupState): Int {
     val word = words[i]
     if (word in vocabulary.determiners) groupState = joined(state)
+    if (word in vocabulary.stateVerbs) groupState = GroupState.AFTER_STATE_VERB
     val negates =
         isNegation(word, vocabulary) &&
             (word !in vocabulary.negationsAfterNe ||
@@ -400,6 +449,16 @@ private class SpokenSymptoms(
 private fun isNegation(word: String, vocabulary: SpokenVocabulary) =
     word in vocabulary.negations || word in vocabulary.negationsAfterNe
 
+/**
+ * How many words of a [SpokenVocabulary.rangeJoins] start at [i], with the comma that may come
+ * before it ("9h, ou peut-être 10h"), or 0.
+ */
+private fun rangeJoinAt(words: List<String>, i: Int, vocabulary: SpokenVocabulary): Int {
+  val comma = if (words.getOrNull(i) == ",") 1 else 0
+  val join = anyAt(words, i + comma, vocabulary.rangeJoins)
+  return if (join > 0) comma + join else 0
+}
+
 /** A number said in digits or in words, or `null`. */
 private fun numberAt(words: List<String>, i: Int, vocabulary: SpokenVocabulary): Int? =
     words.getOrNull(i)?.let { it.toIntOrNull() ?: vocabulary.numbers[it] }
@@ -417,10 +476,19 @@ private class SpokenWhen(
 ) {
   private val durationsAgo = mutableListOf<Long>()
   private val daysAgo = mutableListOf<Long>()
-  /** The hours each time of day said could be, and its minutes. */
-  private val clockTimes = mutableListOf<Pair<List<Int>, Int>>()
+  /** The minutes of the day each time of day said could be. */
+  private val clockTimes = mutableListOf<List<Int>>()
   /** Whether a day other than today or [SpokenVocabulary.daysAgo] was said. */
   private var otherDay = false
+  /** Whether a time of day was said as one end of a range ("de 9h à 10h", "at 9 or 10 am"). */
+  private var timeRange = false
+  /** Whether a duration ago was said as one end of a range ("2 or 3 hours ago"). */
+  private var durationRange = false
+  /**
+   * The halves of the day said apart from any time ("ce soir"): `true` for the afternoon, `false`
+   * for the morning.
+   */
+  private val halvesSaid = mutableSetOf<Boolean>()
 
   /** The day and time said, each `null` if not said or unclear. */
   fun resolve(): Pair<LocalDate?, LocalTime?> {
@@ -429,19 +497,24 @@ private class SpokenWhen(
     val days = daysAgo.distinct()
     // A duration ago already says the day and time: anything else said contradicts it
     val contradicts = minutesAgo.isNotEmpty() && (days.isNotEmpty() || clockTimes.isNotEmpty())
-    if (otherDay || minutesAgo.size > 1 || days.size > 1 || contradicts) return null to null
+    // Either end of a range of durations could be the time, and the day around midnight
+    val unclear = otherDay || durationRange || minutesAgo.size > 1 || days.size > 1
+    if (unclear || contradicts) return null to null
     minutesAgo.singleOrNull()?.let {
       val at = now.minusMinutes(it).truncatedTo(ChronoUnit.MINUTES)
       return at.toLocalDate() to at.toLocalTime()
     }
     val date = days.singleOrNull()?.let { now.toLocalDate().minusDays(it) }
+    // Either end of a range could be the time: the day is still sure
+    if (timeRange) return date to null
     val day = date ?: now.toLocalDate()
-    // Only the hours that have already come on that day are possible
+    // Only the hours in the half of the day said, that have already come on that day, are possible
     val times =
         clockTimes
-            .map { (hours, minutes) ->
-              hours
-                  .map { LocalTime.of(it, minutes) }
+            .map { minutesOfDay ->
+              minutesOfDay
+                  .filter { halvesSaid.isEmpty() || (it >= NOON) in halvesSaid }
+                  .map { LocalTime.ofSecondOfDay(it * 60L) }
                   .singleOrNull { !day.atTime(it).atZone(now.zone).isAfter(now) }
             }
             .distinct()
@@ -455,6 +528,7 @@ private class SpokenWhen(
           readDurationAgo(i).takeIf { it > 0 }
               ?: readDay(i).takeIf { it > 0 }
               ?: readOtherDay(i).takeIf { it > 0 }
+              ?: readHalfOfDay(i).takeIf { it > 0 }
               ?: readClock(i).takeIf { it > 0 }
               ?: 1
     }
@@ -464,34 +538,105 @@ private class SpokenWhen(
   private fun readDurationAgo(i: Int): Int {
     val before = anyAt(words, i, vocabulary.agoBefore)
     if (before > 0) {
-      val (minutes, length) = durationAt(i + before) ?: return 0
+      val (minutes, length) =
+          durationAt(i + before)
+              ?: return bareRangeAt(i + before).let { if (it > 0) before + it else 0 }
+      if (inDurationRange(i + before, length)) durationRange = true
       durationsAgo += minutes
       return before + length
     }
     val (minutes, length) = durationAt(i) ?: return 0
     val after = anyAt(words, i + length, vocabulary.agoAfter)
     if (after == 0) return 0
+    if (inDurationRange(i, length)) durationRange = true
     durationsAgo += minutes
     return length + after
   }
 
-  /** A duration in minutes at [i] ("2 hours", "an hour", "3h", "half an hour"), and its length. */
+  /**
+   * Whether the duration said in the [length] words from [i] is one end of a range: another
+   * duration, or a number, joined to it by [SpokenVocabulary.rangeJoins] or said right next to it.
+   */
+  private fun inDurationRange(i: Int, length: Int): Boolean {
+    // "il y a 2h ou 3h", and "il y a 2 heures ou 3", where the other end leaves out its unit
+    val after = i + length
+    val join = rangeJoinAt(words, after, vocabulary)
+    if (durationAt(after + join) != null || join > 0 && endsAsBareNumber(after + join, 59)) {
+      return true
+    }
+    // "2 hours or 3 hours ago", "2 or 3 hours ago", "2-3 hours ago"
+    val end = i - rangeJoinEndingAt(i)
+    if ((0 until end).any { k -> durationAt(k)?.let { k + it.second == end } == true }) return true
+    // The 10 of "7 out of 10, 2 hours ago" is a scale, not the other end
+    val scale = vocabulary.outOf.any { lengthEndingAt(end - 1, it) > 0 }
+    return numberAt(words, end - 1, vocabulary) != null && !scale
+  }
+
+  /**
+   * "il y a 2 à 3 heures": a range of durations ago where only the second end says its unit. It
+   * isn't read as a duration, and skipping it keeps "à 3 heures" from being read as a time. Returns
+   * how many words it takes from [i], or 0.
+   */
+  private fun bareRangeAt(i: Int): Int {
+    numberAt(words, i, vocabulary) ?: return 0
+    val join = rangeJoinAt(words, i + 1, vocabulary)
+    if (join == 0) return 0
+    val (_, length) = durationAt(i + 1 + join) ?: return 0
+    return 1 + join + length
+  }
+
+  /** Whether a number up to [max] is said at [i] and nothing but a clause break follows it. */
+  private fun endsAsBareNumber(i: Int, max: Int): Boolean =
+      numberAt(words, i, vocabulary)?.let { it <= max } == true &&
+          (i + 1 == words.size || words[i + 1] in vocabulary.clauseBreaks)
+
+  /**
+   * How many words of a [SpokenVocabulary.rangeJoins] end just before word [i], with the comma that
+   * may come before it, or 0.
+   */
+  private fun rangeJoinEndingAt(i: Int): Int {
+    val join = vocabulary.rangeJoins.maxOf { lengthEndingAt(i, it) }
+    return if (join > 0 && words.getOrNull(i - join - 1) == ",") join + 1 else join
+  }
+
+  /**
+   * A duration in minutes at [i] ("2 hours", "an hour and a half", "3h", "1h30", "half an hour"),
+   * and its length.
+   */
   private fun durationAt(i: Int): Pair<Long, Int>? {
     val half = anyAt(words, i, vocabulary.halfHour)
     if (half > 0) return 30L to half
-    Regex("(\\d+)h").matchEntire(words.getOrNull(i) ?: return null)?.let {
-      return it.groupValues[1].toLong() * 60 to 1
-    }
-    val count =
-        numberAt(words, i, vocabulary) ?: (if (words[i] in vocabulary.articles) 1 else return null)
-    val unit = words.getOrNull(i + 1)
-    val minutes =
-        when (unit) {
-          in vocabulary.minuteUnits -> count.toLong()
-          in vocabulary.hourUnits -> count * 60L
-          else -> return null
+    val word = words.getOrNull(i) ?: return null
+    val clock = Regex("(\\d+)h(\\d{2})?").matchEntire(word)
+    val (minutes, length) =
+        if (clock != null) {
+          val hours = clock.groupValues[1].toLong()
+          val extra = clock.groupValues[2]
+          when {
+            extra.isEmpty() -> hoursAt(i, hours, 1)
+            extra.toLong() > 59 -> return null
+            else -> hours * 60 + extra.toLong() to 1
+          }
+        } else {
+          val count =
+              numberAt(words, i, vocabulary)
+                  ?: (if (word in vocabulary.articles) 1 else return null)
+          when (words.getOrNull(i + 1)) {
+            in vocabulary.minuteUnits -> count.toLong() to 2
+            in vocabulary.hourUnits -> hoursAt(i, count.toLong(), 2)
+            else -> return null
+          }
         }
-    return minutes.takeIf { it > 0 }?.let { it to 2 }
+    return minutes.takeIf { it > 0 }?.let { it to length }
+  }
+
+  /**
+   * [hours] said in the [length] words from [i], in minutes, with the half hour that may follow
+   * ("2h et demie", "an hour and a half"), and how many words they all take.
+   */
+  private fun hoursAt(i: Int, hours: Long, length: Int): Pair<Long, Int> {
+    val andAHalf = anyAt(words, i + length, vocabulary.andAHalf)
+    return hours * 60 + (if (andAHalf > 0) 30 else 0) to length + andAHalf
   }
 
   /** "yesterday", "avant-hier": how many words it takes, or 0. */
@@ -501,35 +646,66 @@ private class SpokenWhen(
     return length
   }
 
+  /** "ce soir", "this morning": how many words it takes, or 0. */
+  private fun readHalfOfDay(i: Int): Int {
+    val morning = anyAt(words, i, vocabulary.thisMorning)
+    if (morning > 0) halvesSaid += false
+    val afternoon = anyAt(words, i, vocabulary.thisAfternoon)
+    if (afternoon > 0) halvesSaid += true
+    return morning + afternoon
+  }
+
   /** "tomorrow", "lundi": a day that can't be placed. How many words it takes, or 0. */
   private fun readOtherDay(i: Int): Int =
       anyAt(words, i, vocabulary.otherDays).also { if (it > 0) otherDay = true }
 
   /**
-   * A time of day: "15h30", "3:30 pm", "9 o'clock", "8 heures du soir". A number alone isn't one.
-   * Without "am" or "pm", an hour up to 12 could be morning or evening. Returns how many words it
-   * takes, or 0.
+   * A time of day: "15h30", "3:30 pm", "9 o'clock", "à 8 heures du soir". A number alone isn't one,
+   * and neither is one said without [SpokenVocabulary.clockBefore] or "am" or "pm", which could be
+   * a duration ("j'ai dormi 4 heures"). Returns how many words it takes, or 0.
    */
   private fun readClock(i: Int): Int {
-    val word = words[i]
+    val clock = clockAt(i) ?: return 0
+    if (!clock.saysHalfOfDay && !saysClock(i)) return 0
+    if (inTimeRange(i - clock.wordsBefore, clock.wordsBefore + clock.length)) timeRange = true
+    clockTimes += clock.minutesOfDay
+    return clock.length
+  }
+
+  /**
+   * A time of day said at word [i], whatever comes before it, or `null`. Without "am" or "pm", an
+   * hour up to 12 could be morning or evening.
+   */
+  private fun clockAt(i: Int): Clock? {
+    val word = words.getOrNull(i) ?: return null
     val clock = Regex("(\\d{1,2})h(\\d{2})?").matchEntire(word)
     var length: Int
     val hour: Int
-    val minutes: Int
+    var minutes: Int
     if (clock != null) {
       hour = clock.groupValues[1].toInt()
       minutes = clock.groupValues[2].ifEmpty { "0" }.toInt()
       length = 1
     } else {
-      hour = numberAt(words, i, vocabulary) ?: return 0
+      hour = numberAt(words, i, vocabulary) ?: return null
       minutes = 0
       length = 1 + anyAt(words, i + 1, vocabulary.clockWords)
     }
+    // "9h et demie", "9 heures moins le quart": only after an hour said as one
+    if (clock?.groupValues?.get(2).isNullOrEmpty() && (clock != null || length > 1)) {
+      longestAt(words, i + length, vocabulary.minutesAfterHour)?.let { (said, more) ->
+        minutes += more
+        length += said
+      }
+    }
+    // "half past 9 am", "quarter to 9 am"
+    val before = vocabulary.minutesBeforeHour.firstOrNull { lengthEndingAt(i, it.first) > 0 }
+    minutes += before?.second ?: 0
     val morning = anyAt(words, i + length, vocabulary.morning)
     val afternoon = anyAt(words, i + length, vocabulary.afternoon)
     // A number needs "o'clock", "heures", "am" or "pm" to be a time
-    if (length == 1 && clock == null && morning + afternoon == 0) return 0
-    if (hour > 23 || minutes > 59) return 0
+    if (length == 1 && clock == null && morning + afternoon == 0) return null
+    if (hour > 23 || minutes > 59) return null
     length += morning + afternoon
     val hours =
         when {
@@ -538,7 +714,59 @@ private class SpokenWhen(
           afternoon > 0 -> listOf(hour % 12 + 12)
           else -> listOf(hour % 12, hour % 12 + 12)
         }
-    clockTimes += hours to minutes
-    return length
+    // "moins le quart" takes the time back into the hour before
+    val minutesOfDay = hours.map { Math.floorMod(it * 60 + minutes, MINUTES_PER_DAY) }
+    return Clock(minutesOfDay, before?.first?.size ?: 0, length, morning + afternoon > 0)
+  }
+
+  /**
+   * Whether the time of day said in the [length] words from [i] is one end of a range: another
+   * time, or a number, joined to it by [SpokenVocabulary.rangeJoins] or said right next to it.
+   */
+  private fun inTimeRange(i: Int, length: Int): Boolean {
+    // "à 9h, ou peut-être 10h", and "at 9 am or 10", where the other end leaves out its "am"
+    val after = i + length
+    val join = rangeJoinAt(words, after, vocabulary)
+    if (clockAt(after + join) != null || join > 0 && endsAsBareNumber(after + join, 23)) {
+      return true
+    }
+    // "de 9h jusqu'à 10h": the first end needs no "à" to be a time
+    val end = i - rangeJoinEndingAt(i)
+    if ((0 until end).any { k -> clockAt(k)?.let { k + it.length == end } == true }) return true
+    // "at 9 or 10 am", "de 9 à 10h", but not "mal à la tête 7 à 10h", where "à" says the time and
+    // 7 the strength
+    val before = numberAt(words, end - 1, vocabulary) ?: return false
+    val startsRange = vocabulary.timeRangeStarts.any { lengthEndingAt(end - 1, it) > 0 }
+    return before <= 23 && (startsRange || words.subList(end, i) !in vocabulary.clockBefore)
+  }
+
+  /** Whether [SpokenVocabulary.clockBefore] is said just before word [i], or isn't needed. */
+  private fun saysClock(i: Int): Boolean =
+      vocabulary.clockBefore.isEmpty() || vocabulary.clockBefore.any { lengthEndingAt(i, it) > 0 }
+
+  /** How many words [phrase] takes if it ends just before word [i], or 0. */
+  private fun lengthEndingAt(i: Int, phrase: Phrase): Int =
+      if (i >= phrase.size && matchAt(words, i - phrase.size, phrase) == phrase.size) phrase.size
+      else 0
+
+  /**
+   * A time of day read at a word.
+   *
+   * @property minutesOfDay the minutes of the day it could be: one, or one in the morning and one
+   *   in the evening
+   * @property wordsBefore how many words said before it give its minutes ("half past")
+   * @property length how many words it takes from its hour on
+   * @property saysHalfOfDay whether "am", "pm", "du matin" or "du soir" was said with it
+   */
+  private class Clock(
+      val minutesOfDay: List<Int>,
+      val wordsBefore: Int,
+      val length: Int,
+      val saysHalfOfDay: Boolean,
+  )
+
+  private companion object {
+    const val MINUTES_PER_DAY = 24 * 60
+    const val NOON = 12 * 60
   }
 }

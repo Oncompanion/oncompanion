@@ -12,27 +12,32 @@ import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningRange
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.ui.common.currentDay
+import com.github.se.oncompanion.ui.common.currentTime
 import java.text.Collator
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
  * Selected calendar day, the days loaded around it, and the agenda currently available.
  *
+ * @property selectedDate the day the user picked
  * @property period the days of the chosen view around [selectedDate]; the grids load its range
  * @property listWindow the days the List loads around [selectedDate]: kept while it holds the day,
  *   else rebuilt around it; it only grows ([PlanningViewModel.showEarlier],
  *   [PlanningViewModel.showLater]) and isn't saved, so a restored day gets a new one
  * @property itemsByDay every loaded entry under the day it starts in the display zone, in agenda
  *   order; only days with entries are keys. An entry that goes past midnight is listed on its start
- *   day only: showing it on each day it covers is up to the view that needs it (#555)
+ *   day only: showing it on each day it covers is up to the view that needs it
  * @property untimedItems the selected day's medications, by name
  * @property scheduledItems the selected day's timed entries, by time
  * @property isLoading a read is pending. With [isLoadingMore], the entries of the days that stay
@@ -41,11 +46,13 @@ import kotlinx.coroutines.launch
  * @property readDays the days whose entries [itemsByDay] holds from an answer: a day outside them
  *   isn't read yet, so the List can't say it has nothing planned. Null before any answer, after a
  *   change of account or access, or when a read keeps none of them; a failed read keeps them
+ * @property hasError the last read failed
  * @property pendingJump the List's jump asked by [PlanningViewModel.openInList], until the List
  *   plays it ([PlanningViewModel.jumpShown]); null when there is none or the view left the List
+ * @property today the phone's today, in [PlanningViewModel.zoneId]
  * @property isNotShared in caregiver mode, the patient doesn't share their planning: no entries
  * @property canAdd whether adding an appointment is offered: always in the user's own planning, and
- *   in caregiver mode once the patient's planning shows and they let the caregiver add (US-41)
+ *   in caregiver mode once the patient's planning shows and they let the caregiver add
  */
 data class PlanningUiState(
     val selectedDate: LocalDate,
@@ -116,7 +123,9 @@ data class PlanningListJump(val date: LocalDate, val keys: Set<String>)
  * of days; it loads the window in List and the period in the grids. Presentation and date labels
  * belong to the view.
  *
+ * @property zoneId the time zone the days are shown in
  * @param patientUid in caregiver mode, the patient whose planning is shown; null for the user's own
+ * @param clock the current time, which the rows' status follows ([now])
  */
 class PlanningViewModel(
     private val observePlanning: ObserveCarePlanning = ObserveCarePlanning(),
@@ -137,6 +146,14 @@ class PlanningViewModel(
           )
       )
   val uiState: StateFlow<PlanningUiState> = mutableState.asStateFlow()
+
+  /**
+   * The time the rows' status is worked out at: now, then again at each new minute while the screen
+   * watches it, so "In 25 min" becomes "Happening now" without reopening Planning.
+   */
+  val now: StateFlow<Instant> =
+      currentTime(clock)
+          .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), clock.instant())
   private var observation: Job? = null
 
   init {
@@ -175,7 +192,7 @@ class PlanningViewModel(
   fun showLater() = growListWindow(PlanningListWindow::later)
 
   /**
-   * Shows [date] in the List, from a grid (#555, #556), and asks the List, through
+   * Shows [date] in the List, from a grid, and asks the List, through
    * [PlanningUiState.pendingJump], to scroll to it and flash the entries with [keys]. A newer jump
    * replaces one not played yet.
    */
@@ -410,3 +427,6 @@ internal fun List<PlanningItem>.groupedByDay(zoneId: ZoneId): Map<LocalDate, Lis
       .toSortedMap()
       .mapValues { (_, items) -> items.sortedWith(agendaOrder) }
 }
+
+/** Keeps the minute ticking through a rotation instead of starting it again. */
+private const val STOP_TIMEOUT_MS = 5_000L

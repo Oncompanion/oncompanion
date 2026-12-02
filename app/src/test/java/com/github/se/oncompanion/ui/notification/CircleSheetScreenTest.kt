@@ -59,6 +59,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+/** Tests of [CircleSheetScreen]. */
 @RunWith(AndroidJUnit4::class)
 class CircleSheetScreenTest {
 
@@ -309,7 +310,7 @@ class CircleSheetScreenTest {
   }
 
   @Test
-  // Real text widths: the default graphics mode measures text as almost 0 wide (#678)
+  // Real text widths: the default graphics mode measures text as almost 0 wide
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_everyActionCanBeReachedWhole() {
@@ -404,6 +405,21 @@ class CircleSheetScreenTest {
     Espresso.pressBack()
     compose.waitForIdle()
     assertEquals(1, dismissed)
+  }
+
+  @Test
+  fun theSheetOnScreen_marksWhatItShowsSeen_soTheSailboatLosesItsDot() {
+    val vm = seededViewModel()
+    compose.waitForIdle()
+    // Read with the sheet closed: Marc's prescription is new
+    assertEquals(SailboatBadge.NEW, vm.uiState.value.sailboatBadge)
+
+    compose.setContent {
+      OncompanionTheme { CircleSheetScreen(vm, onManage = {}, onAddSomeone = {}, onOpen = {}) }
+    }
+
+    compose.onNodeWithText(string(R.string.circle_sheet_to_confirm)).assertIsDisplayed()
+    compose.waitUntil { vm.uiState.value.sailboatBadge == SailboatBadge.NONE }
   }
 
   @Test

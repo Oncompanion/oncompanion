@@ -21,22 +21,40 @@ import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.carecircle.FakeLastOpened
 import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
+import com.github.se.oncompanion.model.carecircle.LastOpenedProvider
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
+/** Tests of [WhoseCareScreen]. */
 @RunWith(AndroidJUnit4::class)
 class WhoseCareScreenTest {
 
   @get:Rule val composeTestRule = createComposeRule()
+
+  // The screen's ViewModels read when each day was last open from the app's store, Firestore's
+  private val appLastOpened = LastOpenedProvider.store
+
+  @Before
+  fun useAFakeLastOpened() {
+    LastOpenedProvider.store = FakeLastOpened()
+  }
+
+  @After
+  fun restoreLastOpened() {
+    LastOpenedProvider.store = appLastOpened
+  }
 
   private val context: Context = ApplicationProvider.getApplicationContext()
 

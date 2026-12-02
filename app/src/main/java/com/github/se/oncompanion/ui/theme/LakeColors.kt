@@ -16,8 +16,8 @@ import androidx.compose.ui.graphics.Color
 @Immutable data class Horizon(val top: Color, val bottom: Color)
 
 /**
- * The stone palette of the patient's Overview (Figma M3, Home · Dawn and Dusk): a warm grey page
- * under the day's cards.
+ * The stone palette of the patient's Overview (design: M3, "Home · Dawn" and "Home · Dusk"): a warm
+ * gray page under the day's cards.
  *
  * @property page the page behind the cards
  * @property card the Next up and medications cards
@@ -55,6 +55,7 @@ data class StoneColors(
  * @property dusk the illustrations from 18:00 to 05:00
  * @property onHorizon text drawn on an illustration, at any time of day
  * @property hull the hull of the boats on the lake (members' boats, the illustrations)
+ * @property ripple the light on the water around a boat, as in the lake drawables
  * @property stone the patient's Overview
  */
 @Immutable
@@ -65,6 +66,7 @@ data class LakeColors(
     val dusk: Horizon,
     val onHorizon: Color,
     val hull: Color,
+    val ripple: Color,
     val stone: StoneColors,
 )
 
@@ -76,6 +78,7 @@ internal val LightLakeColors =
         dusk = Horizon(HorizonDuskTopLight, HorizonDuskBottomLight),
         onHorizon = OnHorizonLight,
         hull = LakeHullLight,
+        ripple = SurfaceLight,
         stone =
             StoneColors(
                 page = StonePageLight,
@@ -99,6 +102,7 @@ internal val DarkLakeColors =
         dusk = Horizon(HorizonDuskTopDark, HorizonDuskBottomDark),
         onHorizon = OnHorizonDark,
         hull = LakeHullDark,
+        ripple = OnSurfaceVariantDark,
         stone =
             StoneColors(
                 page = StonePageDark,

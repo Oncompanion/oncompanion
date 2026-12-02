@@ -11,6 +11,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
+/**
+ * Tests of the journal's week summary: which week it sums up, its days, each day's highest
+ * intensity and the symptom logged most often.
+ */
 class SymptomWeekTest {
 
   /** Wednesday 7 October 2026: its week runs from Monday 5 to Sunday 11 October. */
@@ -36,15 +40,37 @@ class SymptomWeekTest {
       JournalDay(LocalDate.parse(date), entries.toList())
 
   @Test
-  fun nothingLoggedThisWeek_hasNoSummary() {
+  fun theSummary_isOfThisWeek_elseLastWeek_elseNone() {
+    val pain = entry(SymptomType.PAIN)
+    // (days, today) to the Monday of the week summed up and whether it is last week; null for none
     val cases =
         listOf(
-            emptyList(),
-            // Sunday before and Monday after the week
-            listOf(day("2026-10-04", entry(SymptomType.PAIN))),
-            listOf(day("2026-10-12", entry(SymptomType.PAIN))),
+            (emptyList<JournalDay>() to today) to null,
+            // Logged this week: last week's entries don't count
+            (listOf(day("2026-10-05", pain), day("2026-10-04", pain, pain)) to today) to
+                Triple("2026-10-05", false, 1),
+            // Nothing this week: last week, from its Monday to its Sunday
+            (listOf(day("2026-10-04", pain), day("2026-09-28", pain)) to today) to
+                Triple("2026-09-28", true, 2),
+            // On a Monday, yesterday was last week
+            (listOf(day("2026-10-04", pain)) to LocalDate.of(2026, 10, 5)) to
+                Triple("2026-09-28", true, 1),
+            // Two weeks ago, or next week, is never shown
+            (listOf(day("2026-09-27", pain)) to today) to null,
+            (listOf(day("2026-10-12", pain)) to today) to null,
         )
-    for (days in cases) assertNull("$days", weekSummaryOf(days, today))
+    for ((input, expected) in cases) {
+      val (days, now) = input
+      val summary = weekSummaryOf(days, now)
+      if (expected == null) {
+        assertNull("$input", summary)
+      } else {
+        val (monday, isLastWeek, count) = expected
+        assertEquals("$input", LocalDate.parse(monday), summary!!.days.first().date)
+        assertEquals("$input", isLastWeek, summary.isLastWeek)
+        assertEquals("$input", count, summary.entryCount)
+      }
+    }
   }
 
   @Test
