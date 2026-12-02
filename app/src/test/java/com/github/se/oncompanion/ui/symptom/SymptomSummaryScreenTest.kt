@@ -11,6 +11,8 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.symptom.SummaryPeriod
@@ -32,6 +35,7 @@ import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.Clock
@@ -41,6 +45,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -130,6 +135,9 @@ class SymptomSummaryScreenTest {
     )
   }
 
+  private val chosen = mutableListOf<SummaryPeriod>()
+  private val chosenDates = mutableListOf<Pair<LocalDate, LocalDate>>()
+
   private fun setContent(
       state: SymptomSummaryUiState,
       onBack: () -> Unit = {},
@@ -140,6 +148,8 @@ class SymptomSummaryScreenTest {
           uiState = state,
           onBack = onBack,
           onRetry = onRetry,
+          onChoose = { chosen += it },
+          onChooseDates = { start, end -> chosenDates += start to end },
       )
     }
   }
@@ -154,6 +164,11 @@ class SymptomSummaryScreenTest {
   /** Checks that this node, or one inside it, shows [text]. */
   private fun SemanticsNodeInteraction.assertContains(text: String) =
       assert(hasText(text) or hasAnyDescendant(hasText(text)))
+
+  private fun openSheet() {
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_period).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_sheet).assertIsDisplayed()
+  }
 
   // ----- States -----
 
@@ -177,7 +192,7 @@ class SymptomSummaryScreenTest {
   }
 
   @Test
-  fun emptyPeriod_namesItsDays() {
+  fun emptyPeriod_namesItsDays_andOffersToChangeThePeriod() {
     val cases =
         listOf(
             SummaryPeriod.Dates(LocalDate.of(2026, 10, 29), LocalDate.of(2026, 10, 30)) to
@@ -189,15 +204,29 @@ class SymptomSummaryScreenTest {
                 "from 20 Dec 2025 to 5 Jan 2026",
         )
     var state by mutableStateOf(shown(period = cases.first().first))
-    composeTestRule.setContent { SymptomSummaryContent(uiState = state, onBack = {}, onRetry = {}) }
+    composeTestRule.setContent {
+      SymptomSummaryContent(
+          uiState = state,
+          onBack = {},
+          onRetry = {},
+          onChoose = {},
+          onChooseDates = { _, _ -> },
+      )
+    }
 
     for ((period, days) in cases) {
       composeTestRule.runOnIdle { state = shown(period = period) }
 
       composeTestRule.onNodeWithText("No symptoms logged in this period").assertIsDisplayed()
-      composeTestRule.onNodeWithText("You didn't log anything $days.").assertIsDisplayed()
+      composeTestRule
+          .onNodeWithText(
+              "You didn't log anything $days. Choose another period to see your symptoms."
+          )
+          .assertIsDisplayed()
       composeTestRule.onNodeWithTag(C.Tag.symptom_summary_headline).assertDoesNotExist()
     }
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_change_period).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_sheet).assertIsDisplayed()
   }
 
   @Test
@@ -275,7 +304,7 @@ class SymptomSummaryScreenTest {
   }
 
   @Test
-  fun thePeriodLine_namesEachPeriod() {
+  fun thePeriodField_namesEachPeriod() {
     val cases =
         listOf(
             shown(period = SummaryPeriod.LastSevenDays) to "Period · last 7 days",
@@ -286,13 +315,109 @@ class SymptomSummaryScreenTest {
             shown(appointments = listOf(checkUp)) to "Period · last 30 days",
         )
     var state by mutableStateOf(cases.first().first)
-    composeTestRule.setContent { SymptomSummaryContent(uiState = state, onBack = {}, onRetry = {}) }
+    composeTestRule.setContent {
+      SymptomSummaryContent(
+          uiState = state,
+          onBack = {},
+          onRetry = {},
+          onChoose = {},
+          onChooseDates = { _, _ -> },
+      )
+    }
 
     for ((shown, label) in cases) {
       composeTestRule.runOnIdle { state = shown }
 
       composeTestRule.onNodeWithText(label).assertIsDisplayed()
     }
+  }
+
+  // ----- The period sheet -----
+
+  @Test
+  fun periodSheet_offersEachPeriodWithItsDays_andMarksTheCurrentOne() {
+    setContent(shown())
+    openSheet()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptomSummaryChoice("SinceLastAppointment"))
+        .assertContains("12 Oct – 7 Nov · Blood test")
+        .assertIsSelected()
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptomSummaryChoice("LastSevenDays"))
+        .assertContains("1 – 7 Nov")
+        .assertIsNotSelected()
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptomSummaryChoice("LastThirtyDays"))
+        .assertContains("9 Oct – 7 Nov")
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptomSummaryChoice("Dates"))
+        .assertContains("Pick a start day and an end day")
+        .assertIsNotSelected()
+  }
+
+  @Test
+  fun choosingAPeriod_closesTheSheet_andCallsBack() {
+    setContent(shown())
+    openSheet()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptomSummaryChoice("LastSevenDays")).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_sheet).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals(listOf(SummaryPeriod.LastSevenDays), chosen) }
+  }
+
+  @Test
+  fun withoutAPreviousAppointment_theSheetHidesSinceLastAppointment_andMarksLast30Days() {
+    setContent(shown(appointments = listOf(checkUp)))
+    openSheet()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptomSummaryChoice("SinceLastAppointment"))
+        .assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.symptomSummaryChoice("LastThirtyDays")).assertIsSelected()
+  }
+
+  @Test
+  fun chosenDates_areMarked_withTheirDays() {
+    setContent(
+        shown(period = SummaryPeriod.Dates(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 3)))
+    )
+    openSheet()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptomSummaryChoice("Dates"))
+        .assertContains("1 – 3 Nov")
+        .assertIsSelected()
+  }
+
+  @Test
+  fun chooseDates_picksTheStartDayThenTheEndDay() {
+    setContent(shown())
+    openSheet()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptomSummaryChoice("Dates")).performClick()
+    composeTestRule.onNodeWithText("Start day").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker_confirm).performClick()
+    composeTestRule.onNodeWithText("End day").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker_confirm).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker).assertDoesNotExist()
+    composeTestRule.runOnIdle {
+      assertEquals(listOf(LocalDate.of(2026, 10, 12) to today), chosenDates)
+    }
+  }
+
+  @Test
+  fun cancellingThePicker_choosesNothing() {
+    setContent(shown())
+    openSheet()
+    composeTestRule.onNodeWithTag(C.Tag.symptomSummaryChoice("Dates")).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker_cancel).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertTrue(chosenDates.isEmpty()) }
   }
 
   @Test
@@ -316,6 +441,30 @@ class SymptomSummaryScreenTest {
     scrollTo(C.Tag.symptomSummaryEntry("evening")).assertIsFullyVisible()
   }
 
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscape_theSheetsLastChoiceCanBeReached() {
+    setContent(shown())
+    openSheet()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptomSummaryChoice("Dates"))
+        .performScrollTo()
+        .assertIsFullyVisible()
+  }
+
+  @Test
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun smallLandscape_theSheetsLastChoiceCanBeReached() {
+    setContent(shown())
+    openSheet()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptomSummaryChoice("Dates"))
+        .performScrollTo()
+        .assertIsFullyVisible()
+  }
+
   // ----- With its ViewModel -----
 
   private fun viewModel(): SymptomSummaryViewModel {
@@ -336,19 +485,22 @@ class SymptomSummaryScreenTest {
   }
 
   @Test
-  fun screen_showsTheSummarySinceTheLastAppointment() {
+  fun screen_showsTheSummary_andChoosingAPeriodUpdatesIt() {
     val viewModel = viewModel()
     composeTestRule.setContent { SymptomSummaryScreen(onBack = {}, viewModel = viewModel) }
 
-    composeTestRule.onNodeWithText("Oncology check-up").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Period · since your last appointment").assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(C.Tag.symptom_summary_headline)
         .assertContains("2 entries · 2 symptoms")
+    openSheet()
+    composeTestRule.onNodeWithTag(C.Tag.symptomSummaryChoice("LastSevenDays")).performClick()
+
+    composeTestRule.onNodeWithText("Period · last 7 days").assertIsDisplayed()
+    composeTestRule.onNodeWithText("1 – 7 Nov").assertIsDisplayed()
   }
 
   @Test
-  fun screen_keepsTheSummary_acrossARotation() {
+  fun screen_keepsTheChosenPeriod_acrossARotation() {
     val viewModel = viewModel()
     val showScreen = {
       composeTestRule.activity.setContent {
@@ -356,15 +508,15 @@ class SymptomSummaryScreenTest {
       }
     }
     composeTestRule.runOnUiThread(showScreen)
-    composeTestRule.onNodeWithText("12 Oct – 7 Nov").assertIsDisplayed()
+    openSheet()
+    composeTestRule.onNodeWithTag(C.Tag.symptomSummaryChoice("LastThirtyDays")).performClick()
+    composeTestRule.onNodeWithText("Period · last 30 days").assertIsDisplayed()
 
     // Rotating recreates the activity, but the screen's ViewModel survives it
     composeTestRule.activityRule.scenario.recreate()
     composeTestRule.runOnUiThread(showScreen)
 
-    composeTestRule.onNodeWithText("12 Oct – 7 Nov").assertIsDisplayed()
-    composeTestRule
-        .onNodeWithTag(C.Tag.symptom_summary_headline)
-        .assertContains("2 entries · 2 symptoms")
+    composeTestRule.onNodeWithText("Period · last 30 days").assertIsDisplayed()
+    composeTestRule.onNodeWithText("9 Oct – 7 Nov").assertIsDisplayed()
   }
 }

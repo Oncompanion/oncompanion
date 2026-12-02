@@ -35,6 +35,8 @@ data class PickerTestTags(val picker: String, val confirm: String, val cancel: S
  *
  * @param latestDate the last day that can be picked (e.g. today, for something that already
  *   happened), or `null` for no limit
+ * @param title what the day is for, over the selected day, when "Select date" isn't enough (e.g.
+ *   "Start day" then "End day" when picking two)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,6 +48,7 @@ fun DayPickerDialog(
     cancelLabel: String,
     testTags: PickerTestTags,
     latestDate: LocalDate? = null,
+    title: String = stringResource(R.string.day_picker_title),
 ) {
   val pickerState =
       rememberDatePickerState(
@@ -85,7 +88,7 @@ fun DayPickerDialog(
         showModeToggle = false,
         title = {
           Text(
-              stringResource(R.string.day_picker_title),
+              title,
               style = MaterialTheme.typography.labelMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.padding(start = Spacing.xl, end = Spacing.md, top = Spacing.lg),
