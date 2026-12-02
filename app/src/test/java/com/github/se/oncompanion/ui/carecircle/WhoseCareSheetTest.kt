@@ -189,6 +189,14 @@ class WhoseCareSheetTest {
   }
 
   @Test
+  fun newsUsesTheSelectedTwelveHourClock() {
+    show(formats = DateTimeFormats(Locale.US, "MMM d, y", false))
+    compose
+        .onNodeWithTag(C.Tag.whoseCareNews(anne.uid), useUnmergedTree = true)
+        .assertTextEquals("New · Nausea\u00A03/10 · 9:15 AM")
+  }
+
+  @Test
   fun eachLine_saysWhatThePersonLoggedLast_andWhen_newInBoldWithADot() {
     val cases =
         listOf(

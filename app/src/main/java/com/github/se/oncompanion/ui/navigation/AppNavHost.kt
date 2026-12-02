@@ -33,7 +33,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.model.medication.scan.ScanPhotoStore
-import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.ui.appointment.AppointmentDetailScreen
 import com.github.se.oncompanion.ui.appointment.AppointmentDetailViewModel
@@ -100,6 +99,7 @@ import com.github.se.oncompanion.ui.settings.SettingsViewModel
 import com.github.se.oncompanion.ui.settings.TimeFormatScreen
 import com.github.se.oncompanion.ui.symptom.AddSymptomScreen
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
+import com.github.se.oncompanion.ui.symptom.PickedSymptoms
 import com.github.se.oncompanion.ui.symptom.SymptomDetailScreen
 import com.github.se.oncompanion.ui.symptom.SymptomDetailViewModel
 import com.github.se.oncompanion.ui.symptom.SymptomJournalScreen
@@ -362,6 +362,10 @@ private fun SessionNavHost(
                 else null,
             bottomBar = bottomBar,
             onReminderAccessChanged = onReminderAccessChanged,
+            // A caregiver's bar has no Planning tab: the patient's planning is a page of their day.
+            // A second tap while it is leaving is dropped, so Back happens once
+            onBack =
+                dropUnlessResumed { navigationActions.goBack() }.takeIf { chosenPatient != null },
         )
       }
       composable(
@@ -482,6 +486,16 @@ private fun SessionNavHost(
             navigationActions,
             viewModel = viewModel { SymptomJournalViewModel(patientUid = chosenPatient?.uid) },
             caregiverOf = chosenPatient?.firstName,
+            // A caregiver's journal is a page of the patient's day, under their Overview tab
+            bottomBar = {
+              if (chosenPatient != null) {
+                BottomNavigationBar(
+                    Tab.OVERVIEW,
+                    { navigationActions.navigateToTabFromPage(it.route) },
+                    state = bottomBar,
+                )
+              }
+            },
         )
       }
       composable(
@@ -501,24 +515,36 @@ private fun SessionNavHost(
           Screen.SYMPTOM_ADD,
           arguments =
               listOf(
-                  navArgument(Screen.SYMPTOM_TYPE) {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                  },
+                      Screen.SYMPTOM_PICKED,
+                      Screen.SYMPTOM_DAY,
+                      Screen.SYMPTOM_TIME,
+                      Screen.SYMPTOM_NOTE,
+                      Screen.SYMPTOM_OTHER,
+                  )
+                  .map {
+                    navArgument(it) {
+                      type = NavType.StringType
+                      nullable = true
+                      defaultValue = null
+                    }
+                  } +
                   navArgument(Screen.SYMPTOM_SPEAK) {
                     type = NavType.BoolType
                     defaultValue = false
                   },
-              ),
       ) { entry ->
-        // A check-in tile on the Overview opens the form with its symptom picked; an unknown name
-        // opens it empty
+        // Speak instead in the Overview's check-in sheet keeps what was filled in there; what can't
+        // be read is left out
+        val args = entry.arguments
         val picked =
-            entry.arguments?.getString(Screen.SYMPTOM_TYPE)?.let { name ->
-              SymptomType.entries.firstOrNull { it.name == name }
-            }
-        // "Speak how you feel" on the Overview opens it already listening
+            PickedSymptoms.fromArgs(
+                picked = args?.getString(Screen.SYMPTOM_PICKED),
+                date = args?.getString(Screen.SYMPTOM_DAY),
+                time = args?.getString(Screen.SYMPTOM_TIME),
+                notes = args?.getString(Screen.SYMPTOM_NOTE),
+                otherName = args?.getString(Screen.SYMPTOM_OTHER),
+            )
+        // "Speak how you feel" on the Overview, or Speak instead in its sheet, opens it listening
         val speak = entry.arguments?.getBoolean(Screen.SYMPTOM_SPEAK) == true
         // Saving returns to where the form was opened: the journal, where the new entry is at the
         // top, or the Overview
@@ -579,14 +605,16 @@ private fun SessionNavHost(
             caregiverOf = chosenPatient?.firstName,
             // The patient reviews a prescription a caregiver added in the form
             onReview = { id -> navigationActions.navigateTo(Screen.prescriptionEdit(id)) },
+            // The patient's tab, or a page of the patient's day under the caregiver's Overview tab
             bottomBar = {
-              if (chosenPatient == null) {
-                BottomNavigationBar(
-                    Tab.PRESCRIPTIONS,
-                    { navigationActions.navigateToTab(it.route) },
-                    state = bottomBar,
-                )
-              }
+              BottomNavigationBar(
+                  if (chosenPatient == null) Tab.PRESCRIPTIONS else Tab.OVERVIEW,
+                  {
+                    if (chosenPatient == null) navigationActions.navigateToTab(it.route)
+                    else navigationActions.navigateToTabFromPage(it.route)
+                  },
+                  state = bottomBar,
+              )
             },
         )
       }
