@@ -243,6 +243,11 @@ fun OverviewScreen(
         checkIn(),
         onSaved = { isCheckInOpen = false },
         onClose = { isCheckInOpen = false },
+        // Closed first, so closing the voice view comes back to the Overview, not to the sheet
+        onSpeak = { picked ->
+          isCheckInOpen = false
+          navigationActions.navigateTo(Screen.symptomSpeak(picked))
+        },
     )
   }
   if (isCircleOpen) {

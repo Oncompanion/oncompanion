@@ -25,7 +25,7 @@ To edit a diagram, open its `.excalidraw` file on [excalidraw.com](https://excal
 
 **Domain layer** (`domain/<feature>/`, optional). One class per use case, usually with a single `operator fun invoke(...)`. Only add one when the logic combines several repositories or device services, or is worth unit-testing on its own. Plain reads and writes (directory, events, appointments list) go straight from the ViewModel to the repository.
 
-- Logging a symptom has no use case: the add symptom form, and the Overview's check-in sheet with the same ViewModel, save through `SymptomRepository` directly. For a caregiver logging for the patient, it also reads `AuthRepository` and `UserProfileRepository` to sign the entry with their uid and first name. A symptom can also be dictated in the same form: its ViewModel listens with `SpeechRecognizer`, and the pure function `parseSpokenSymptom` (`domain/symptom`, no repository) turns the transcript into a `SymptomDraft`. The draft only fills the fields still empty, and the patient checks it before saving. The rule for when a symptom was felt (`occurredAt`) stays in `AddSymptomViewModel.kt`, since every symptom, dictated or typed, is saved by the form.
+- Logging a symptom has no use case: the add symptom form, and the Overview's check-in sheet with the same ViewModel, save through `SymptomRepository` directly. For a caregiver logging for the patient, it also reads `AuthRepository` and `UserProfileRepository` to sign the entry with their uid and first name. A symptom can also be dictated in the same form, opened listening from the Overview ("Speak how you feel", or the check-in sheet's Speak instead, which passes what was picked there as `PickedSymptoms`): its ViewModel listens with `SpeechRecognizer`, and the pure function `parseSpokenSymptom` (`domain/symptom`, no repository) turns the transcript into a `SymptomDraft`. The draft only fills the fields still empty, and the patient checks it before saving. The rule for when a symptom was felt (`occurredAt`) stays in `AddSymptomViewModel.kt`, since every symptom, dictated or typed, is saved by the form.
 - `similarPrescription` compares a new prescription with the saved ones, by name and dosage of its medications (ignoring case, accents, spaces and order): the same date and prescriber make it the **same** prescription, and the prescription form asks before saving it again; another date makes it a likely **renewal**, said above the form without blocking. It is a plain function, not a use case: the form already reads the saved prescriptions (`observePrescriptions`, from the cache when offline), and only compares a new prescription, never a correction.
 - `DoseCount` (`domain/medication`) reads how many doses a day a medication's frequency says, in English, French and German: the Swiss scheme (`1-0-1`), a number of times (`3x/jour`), words (`twice a day`), every few hours, or the times of day it names. It answers no count rather than guess: for a medication taken only if needed, up to a maximum or as a range, less often than daily, when two wordings disagree, when the time is a meal, or for anything it doesn't understand. It is a plain object with no repository. The Overview builds the bar of doses to tick from it, so the patient can't tick more doses than it counts, and a medication without a count has no bar. The ticks go through `DoseTicks` (`ui/common`): the counts of the day, unknown until read so nothing is ticked from a wrong 0, a tick shown at once, then saved, and the sheet correcting them, saved only on Done and closed on a new day. The dose row (`MedicationDoses`) and its sheet (`MedicationDosesSheet`) are there too, so every screen where the patient ticks doses follows the same rules.
 - `ReminderTimes` (`domain/medication`) suggests a medication's reminder times in the prescription form from `DoseCount`: one per dose (09:00, then 18:00, then 13:00; 08:00, 12:00, 16:00 and 20:00 for four), or one a day when the frequency says no count, in which case the patient adds or removes times, up to 4. A frequency changed later keeps the patient's times up to the new count. Like `DoseCount`, it is a plain object; the times only help to remember and never change the prescription. Only the patient chooses them: a caregiver's form says the patient will, after checking it.
@@ -296,7 +296,16 @@ settings; exact-alarm access opens Alarms & reminders separately. The patient's 
 kinds of reminders they want is saved with their account by `NotificationPreferencesRepository`
 (`/users/{uid}/preferences/notifications`, three Booleans, all on while nothing is saved, and a
 malformed field stays on). Each change writes only its own category, merged, so choices made on
-two phones for different categories both survive; its Settings switches and the reminders it stops are not built yet. Layouts reuse Planning, without its unrelated Figma restyle.
+two phones for different categories both survive. `ReconcileAppointmentReminders` and
+`ReconcileMedicationReminders` follow it: while a category is off, its scheduled reminders are
+cancelled and none is scheduled, and turning it on again schedules only the times still to come.
+Turning a category off cancels the reminders saved on the phone without waiting for the
+appointments or medications, which may load late or fail to load, and also cancels one whose time
+passed that Android hasn't rung yet (it can ring late); one that rang keeps its notification.
+An appointment reminder keeps a paused plan while off, and still after it is on again while its time
+has passed, so it never rings late, also after the app restarts and checks the undelivered
+reminders. A failed read of the preferences cancels
+nothing. The Events switch has no reminders to stop yet, and the Settings switches are not built yet. Layouts reuse Planning, without its unrelated Figma restyle.
 
 Scheduling from appointment saves, the saved reminder choices and notification-tap navigation are
 described under "Appointment reminder integration" and "Appointment reminder controls". Restoring
@@ -703,7 +712,9 @@ and schedules one reminder per reminder time with the `ReminderScheduler`, every
 date to the end of the duration. Each alarm rings once, so only the next 3 days are scheduled:
 collecting `observe()` again, when the app opens, adds the following days. A time already passed is
 never caught up, and a time rings where the patient is (the phone's time zone). The notification
-says the medication's name, dosage and frequency as recorded.
+says the medication's name, dosage and frequency as recorded. While the patient turns medication
+reminders off in their notification preferences, no reminder is wanted, so the scheduled ones are
+cancelled.
 
 `MedicationReminderPlans` keeps, per account and on the phone only, each scheduled reminder's time
 and a hash of its text (never the medication's name). After a change, an unchanged reminder isn't
