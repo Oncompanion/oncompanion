@@ -305,7 +305,10 @@ passed that Android hasn't rung yet (it can ring late); one that rang keeps its 
 An appointment reminder keeps a paused plan while off, and still after it is on again while its time
 has passed, so it never rings late, also after the app restarts and checks the undelivered
 reminders. A failed read of the preferences cancels
-nothing. The Events switch has no reminders to stop yet, and the Settings switches are not built yet. Layouts reuse Planning, without its unrelated Figma restyle.
+nothing. The Events switch has no reminders to stop. A patient changes them in Settings →
+Notifications (`NotificationSettingsScreen`), one switch per kind; a caregiver doesn't see that
+row. Turning one on asks Android for the notification permission the first time; once refused,
+the screen says notifications are blocked and opens Android's settings. Layouts reuse Planning, without its unrelated Figma restyle.
 
 Scheduling from appointment saves, the saved reminder choices and notification-tap navigation are
 described under "Appointment reminder integration" and "Appointment reminder controls". Restoring
@@ -748,8 +751,8 @@ The Activity installs the application context before any settings consumer is cr
 The provider creates its store lazily and can be replaced with the shared fake in tests.
 Settings are independent of Firebase and uid: sign-out and account changes do not clear them,
 and local reads/writes work offline. This store contains no patient/session data and intentionally
-does not join SessionAccess cleanup. Notification settings will be account-specific work, separate
-from this device store.
+does not join SessionAccess cleanup. The Notifications settings are saved with the account instead,
+by `NotificationPreferencesRepository` (see the reminders section).
 
 ### Text size
 

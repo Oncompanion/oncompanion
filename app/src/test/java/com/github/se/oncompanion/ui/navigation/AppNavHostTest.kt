@@ -786,6 +786,21 @@ class AppNavHostTest {
     composeTestRule.runOnIdle { assertNull(navController.previousBackStackEntry) }
   }
 
+  @Test
+  fun caregiverMode_settings_haveNoNotificationsRow() {
+    val (auth, invites, circles) = followingCaregiver("p-anne" to "Anne")
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+    )
+    waitForTag(C.Tag.overview_whose_care)
+    composeTestRule.runOnUiThread { navController.navigate(Route.SETTINGS) }
+    waitForTag(C.Tag.settings_screen)
+    composeTestRule.onNodeWithTag(C.Tag.settings_notifications).assertDoesNotExist()
+  }
+
   private fun removedMessage(firstName: String) =
       ApplicationProvider.getApplicationContext<Context>()
           .getString(R.string.removed_from_circle, firstName)
