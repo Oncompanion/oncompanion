@@ -796,6 +796,14 @@ Textual month names and AM/PM labels use the app locale.
 queue, cancels pending alarms and displayed notifications, then removes appointment and medication
 receipts. It bypasses the already closed session gate only for cleanup. The queue survives partial
 cancellation and is removed last; retry after process death uses the journal’s owner even when Auth
-is empty. Other accounts’ alarms and receipts are untouched. Staying signed in never invokes cleanup.
+is empty. With a known owner, other accounts’ alarms and receipts are untouched. Staying signed in
+never invokes cleanup.
+
+A pending cleanup record without an owner recovers only while authentication is empty: it gathers
+owner IDs from delivery records, cancellation queues and appointment/medication receipts, then runs
+the durable cancellation for each. It rechecks authentication before each account, and leaves the
+recovery flag pending on failure. A queue still identifies an alarm if a failed cancellation already
+invalidated its delivery record. A cleanup service that was not installed throws rather than silently
+succeeding; MainActivity installs it before initializing sign-out recovery.
 The existing signed-in observers rebuild eligible reminders from saved choices after data is read
 again; Firestore cache deletion still means sign-in needs data to synchronize first.

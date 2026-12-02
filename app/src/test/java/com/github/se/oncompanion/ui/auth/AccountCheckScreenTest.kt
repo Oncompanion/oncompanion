@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.auth
@@ -17,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.session.SessionAccess
@@ -119,7 +121,10 @@ class AccountCheckScreenTest {
             profileTimeoutMillis = 60_000,
             decided = Route.ACCOUNT_CHECK,
         )
-    val signOut = SignOut(auth, local).apply { initialize(FakeCleanupJournal()) }
+    val signOut =
+        SignOut(auth, local, reminders = FakeReminderCleanup()).apply {
+          initialize(FakeCleanupJournal())
+        }
     val switchViewModel = AccountSwitchViewModel(signOut)
     composeTestRule.setContent {
       // Reached only when the screen lets Back through
