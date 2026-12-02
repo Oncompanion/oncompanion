@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.model.reminder
 
 import android.util.Log
+import com.github.se.oncompanion.model.carecircle.CareCircleInviteRepositoryFirestore
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.RejectedWritesProvider
 import com.github.se.oncompanion.model.session.SessionAccess
@@ -110,7 +111,9 @@ class NotificationPreferencesRepositoryFirestore(
   // The circles the caregiver joined: their choices live in each one's document, so they go when
   // the patient removes the caregiver
   private fun followed(caregiverUid: String) =
-      db.collection(USERS_COLLECTION).document(caregiverUid).collection(FOLLOWED_COLLECTION)
+      db.collection(USERS_COLLECTION)
+          .document(caregiverUid)
+          .collection(CareCircleInviteRepositoryFirestore.PATIENTS_COLLECTION)
 
   private fun document(uid: String) =
       db.collection(USERS_COLLECTION).document(uid).collection(COLLECTION).document(DOCUMENT)
@@ -155,8 +158,6 @@ class NotificationPreferencesRepositoryFirestore(
     const val FIELD_EVENTS = "events"
     const val FIELD_MEDICATIONS = "medications"
     const val FIELD_UPDATED_AT = "updatedAt"
-    /** The circles a caregiver joined, one document per patient (`/users/{uid}/patients`). */
-    const val FOLLOWED_COLLECTION = "patients"
     // A caregiver's choices for one patient, in the document of the circle they joined
     const val FIELD_FOLLOWED_APPOINTMENTS = "remindAppointments"
     const val FIELD_FOLLOWED_EVENTS = "remindEvents"

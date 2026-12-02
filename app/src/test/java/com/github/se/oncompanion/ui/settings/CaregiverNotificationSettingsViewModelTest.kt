@@ -62,6 +62,7 @@ class CaregiverNotificationSettingsViewModelTest {
   private fun follows(vararg patients: Pair<String, String>, shared: Set<CarePermission>) {
     for ((uid, _) in patients) {
       circles.setMembers(uid, listOf(CareCircleMember("carol", "Carol", permissions = shared)))
+      preferences.join("carol", uid)
     }
     invites.setJoinedCircles("carol", patients.map { (uid, name) -> JoinedCareCircle(uid, name) })
   }

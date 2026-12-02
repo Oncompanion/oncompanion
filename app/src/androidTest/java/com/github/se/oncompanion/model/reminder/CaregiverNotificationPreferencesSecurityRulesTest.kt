@@ -68,6 +68,7 @@ class CaregiverNotificationPreferencesSecurityRulesTest {
     val cases =
         listOf<Map<String, Any?>>(
             mapOf("remindEvents" to "no"),
+            mapOf("remindAppointments" to 1),
             mapOf("remindMedications" to null),
             mapOf("remindSymptoms" to false),
             mapOf("patientFirstName" to "Mallory"),

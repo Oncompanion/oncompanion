@@ -181,6 +181,7 @@ class CaregiverNotificationSettingsScreenTest {
   fun turningOneOn_savesItForThatPatient_andAsksForThePermission_andSurvivesRotation() {
     ShadowAlarmManager.setCanScheduleExactAlarms(true)
     shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    preferences.join("carol", "p-anne")
     runBlocking {
       preferences.setFollowed("carol", "p-anne", NotificationCategory.MEDICATIONS, false)
     }

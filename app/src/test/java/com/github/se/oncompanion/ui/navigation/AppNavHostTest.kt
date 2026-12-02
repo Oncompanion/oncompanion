@@ -629,6 +629,7 @@ class AppNavHostTest {
     val (auth, invites, circles) =
         followingCaregiver("p-anne" to "Anne", shared = setOf(CarePermission.PLANNING))
     val preferences = FakeNotificationPreferencesRepository()
+    preferences.join("caregiver", "p-anne")
     NotificationPreferencesRepositoryProvider.repository = preferences
     setNavHost(
         Route.WHOSE_CARE,
