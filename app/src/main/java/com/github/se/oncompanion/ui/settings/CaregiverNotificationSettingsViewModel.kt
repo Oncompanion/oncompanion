@@ -131,7 +131,7 @@ class CaregiverNotificationSettingsViewModel(
   }
 
   /** Turns the reminders of [category] for [patientUid] on or off, as [enabled] says. */
-  fun set(patientUid: String, category: NotificationCategory, enabled: Boolean) {
+  fun setEnabled(patientUid: String, category: NotificationCategory, enabled: Boolean) {
     val uid = auth.currentUser?.uid ?: return
     viewModelScope.launch {
       // Only a session closing for sign-out refuses the write; the switch shows the saved choice

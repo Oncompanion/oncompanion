@@ -123,7 +123,7 @@ class CaregiverNotificationSettingsViewModelTest {
         )
     for ((change, expected) in cases) {
       val (patient, category, enabled) = change
-      vm.set(patient, category, enabled)
+      vm.setEnabled(patient, category, enabled)
       runCurrent()
       assertEquals("$change", expected, patients(vm).map { it.preferences })
     }
@@ -155,7 +155,7 @@ class CaregiverNotificationSettingsViewModelTest {
     auth.signOut()
     runCurrent()
     assertNull(vm.uiState.value.patients)
-    vm.set("p-anne", NotificationCategory.EVENTS, false)
+    vm.setEnabled("p-anne", NotificationCategory.EVENTS, false)
     runCurrent()
     assertTrue(preferences.followed.value.isEmpty())
   }
@@ -278,7 +278,7 @@ class CaregiverNotificationSettingsViewModelTest {
         }
     val vm = model(refusing)
     runCurrent()
-    vm.set("p-anne", NotificationCategory.EVENTS, false)
+    vm.setEnabled("p-anne", NotificationCategory.EVENTS, false)
     runCurrent()
     assertEquals(NotificationPreferences(), patients(vm).single().preferences)
     assertNull(vm.uiState.value.access)

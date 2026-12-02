@@ -41,7 +41,7 @@ fun CaregiverNotificationSettingsScreen(
       state,
       onBack,
       onSwitch = { patientUid, category, enabled ->
-        viewModel.set(patientUid, category, enabled)
+        viewModel.setEnabled(patientUid, category, enabled)
         if (enabled) android.offerIfNeeded()
       },
       onRetry = viewModel::retry,

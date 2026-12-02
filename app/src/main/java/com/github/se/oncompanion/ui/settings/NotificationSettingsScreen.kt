@@ -57,7 +57,7 @@ fun NotificationSettingsScreen(
       state,
       onBack,
       onSwitch = { category, enabled ->
-        viewModel.set(category, enabled)
+        viewModel.setEnabled(category, enabled)
         if (enabled) android.offerIfNeeded()
       },
       onRetry = viewModel::retry,
