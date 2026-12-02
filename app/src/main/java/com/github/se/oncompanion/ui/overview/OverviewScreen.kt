@@ -72,7 +72,7 @@ import com.github.se.oncompanion.ui.common.MedicationDosesSheet
 import com.github.se.oncompanion.ui.common.NotSharedMessage
 import com.github.se.oncompanion.ui.common.PaperLakeHeader
 import com.github.se.oncompanion.ui.common.PaperLakeStatusBar
-import com.github.se.oncompanion.ui.common.formatDateHeading
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isPaperLakeHeaderBand
 import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
@@ -140,10 +140,6 @@ enum class OverviewShortcut(
  * check-in opens the symptoms, Prescriptions is a tab, and the sailboat opens the care circle.
  */
 private val tileShortcuts = listOf(OverviewShortcut.SYMPTOMS, OverviewShortcut.PRESCRIPTIONS)
-
-/** "Saturday 3 October". Day and month names follow the app language. */
-private val todayFormatter
-  @Composable get() = rememberAppDateFormatter("EEEE d MMMM")
 
 /**
  * The home screen after signing in (design: M3, "Overview · Patient · Home"): a greeting, the next
@@ -549,11 +545,17 @@ internal fun Greeting(firstName: String?, now: LocalDateTime, titleStyle: TextSt
   }
 }
 
-/** "Saturday 3 October", under the title. */
+/** The current calendar date under the title. */
 @Composable
 private fun TodayDate(now: LocalDateTime) {
+  val day = now.toLocalDate()
   Text(
-      text = todayFormatter.formatDateHeading(now),
+      text =
+          stringResource(
+              R.string.overview_date_heading,
+              rememberAppDateFormatter("EEEE").format(day),
+              displayDateTimeFormats().date(day),
+          ),
       style = MaterialTheme.typography.bodyLarge,
       modifier = Modifier.testTag(C.Tag.overview_date),
   )

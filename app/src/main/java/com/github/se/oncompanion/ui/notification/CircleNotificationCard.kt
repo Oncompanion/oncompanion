@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.notification
@@ -34,6 +35,7 @@ import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.CardLink
 import com.github.se.oncompanion.ui.common.LINK_HEIGHT
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.route
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.cardDetail
@@ -41,8 +43,6 @@ import com.github.se.oncompanion.ui.theme.cardEyebrow
 import com.github.se.oncompanion.ui.theme.cardTitle
 import com.github.se.oncompanion.ui.theme.full
 import com.github.se.oncompanion.ui.theme.lakeColors
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * One thing a member of the care circle did for the patient, in the "Your circle" sheet (design:
@@ -91,7 +91,7 @@ fun CircleNotificationCard(
                   stringResource(
                       R.string.circle_sheet_added,
                       notification.actorFirstName,
-                      card.time.format(TIME),
+                      displayDateTimeFormats().time(card.time),
                   ),
               style = MaterialTheme.typography.cardEyebrow,
               color = colors.onSurfaceVariant,
@@ -203,9 +203,6 @@ private fun StatusChip(text: String, container: Color, content: Color) {
               .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
   )
 }
-
-// The time as the Overview writes it, HH:mm whatever the chosen format
-private val TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
 // The sizes of the card's parts
 private val BADGE = 40.dp
