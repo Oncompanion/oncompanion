@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.notification
@@ -303,7 +304,7 @@ class CircleSheetScreenTest {
   fun anOlderDay_isNamedByItsDate() {
     val older = today.minusDays(3)
     show(circle.copy(days = listOf(CircleDay(older, circle.days[0].cards))))
-    val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM")
+    val pattern = DateFormat.getBestDateTimePattern(Locale.getDefault(), "yMMMd")
     compose
         .onNodeWithText(older.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault())))
         .assertIsDisplayed()
