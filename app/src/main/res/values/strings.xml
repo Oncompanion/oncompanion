@@ -23,6 +23,26 @@
     <string name="planning_type_event">Support event</string>
     <string name="planning_type_medication">Medication</string>
     <string name="planning_date_unavailable">Date outside supported range</string>
+    <string name="planning_today_chip">Today · %1$s</string>
+    <plurals name="planning_day_doses">
+        <item quantity="one">%d dose</item>
+        <item quantity="other">%d doses</item>
+    </plurals>
+    <!-- Where an entry stands, on its row: "In 25 min · Cabinet Rive", "Happening now · until 15:00".
+         No-break spaces keep "In 25 min" and "until 15:00" together; a row that can't fit both shows them on two lines, without the "·" -->
+    <plurals name="planning_in_minutes">
+        <item quantity="one">In %1$d\u00A0min</item>
+        <item quantity="other">In %1$d\u00A0min</item>
+    </plurals>
+    <plurals name="planning_in_hours">
+        <item quantity="one">In %1$d\u00A0h</item>
+        <item quantity="other">In %1$d\u00A0h</item>
+    </plurals>
+    <string name="planning_happening_now">Happening now</string>
+    <string name="planning_until">until\u00A0%1$s</string>
+    <string name="planning_status_detail">%1$s · %2$s</string>
+    <!-- The day and time an event over several days ends: "Wed 10:00", or "Nov 25 10:00" a week or more away -->
+    <string name="planning_day_time">%1$s\u00A0%2$s</string>
 
     <!-- Placeholder titles, replaced when each screen is implemented -->
     <string name="onboarding_role_title">Who are you?</string>
