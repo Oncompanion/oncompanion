@@ -5,6 +5,7 @@
 package com.github.se.oncompanion.ui.appointment
 
 import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.model.user.Role
@@ -62,6 +63,7 @@ class AppointmentEditViewModelTest {
   private val dispatcher = StandardTestDispatcher()
   private val repository = FakeAppointmentRepository()
   private val auth = FakeAuthRepository()
+  private val notifications = FakeNotificationRepository()
   private val zone = ZoneId.of("Europe/Zurich")
   private val appointment =
       Appointment(
@@ -360,7 +362,23 @@ class AppointmentEditViewModelTest {
               FakeUserProfileRepository().apply {
                 seed(UserProfile("uid-patient", Role.CAREGIVER, firstName = "Sam"))
               },
+          notificationRepository = notifications,
       )
+
+  @Test
+  fun caregiver_editingThePatientsAppointment_notifiesNobody() =
+      runTest(dispatcher) {
+        repository.seed("anne", appointment)
+        val vm = caregiverForm()
+        advanceUntilIdle()
+
+        vm.onNotesChange("Fasting")
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(SavePhase.SAVED, vm.uiState.value.save)
+        assertEquals(0, notifications.notifyCalls)
+      }
 
   @Test
   fun caregiver_editsThePatientsAppointment_signedAsEditor_keepingWhoAddedIt() =

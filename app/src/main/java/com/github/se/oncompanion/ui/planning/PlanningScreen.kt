@@ -108,11 +108,15 @@ fun PlanningScreen(
   val openItem: (PlanningItem) -> Unit = {
     openPlanningItem(it, onOpenAppointment, onOpenEvent, onOpenMedication)
   }
-  // Keeps the today marker right while Planning is on screen: refreshes when it comes back, then
-  // at each midnight
+  // While Planning is on screen: keeps the today marker right (refreshed when it comes back, then
+  // at each midnight), and marks the patient's news about the appointments it lists seen
   LifecycleResumeEffect(viewModel) {
     val following = viewModel.followToday()
-    onPauseOrDispose { following.cancel() }
+    val marking = viewModel.markSeenWhileShown()
+    onPauseOrDispose {
+      following.cancel()
+      marking.cancel()
+    }
   }
   PlanningContent(
       state = state,

@@ -6,10 +6,18 @@ package com.github.se.oncompanion.ui.planning
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.se.oncompanion.domain.notification.markSeenWhileShown
+import com.github.se.oncompanion.domain.notification.unseenListedIn
 import com.github.se.oncompanion.domain.planning.CarePlanning
 import com.github.se.oncompanion.domain.planning.ObserveCarePlanning
+import com.github.se.oncompanion.model.auth.AuthRepository
+import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.carecircle.CarePermission
+import com.github.se.oncompanion.model.notification.NotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningRange
+import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.ui.common.currentDay
 import java.text.Collator
@@ -21,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -121,6 +130,9 @@ data class PlanningListJump(val date: LocalDate, val keys: Set<String>)
  *
  * @property zoneId the time zone the days are shown in
  * @param patientUid in caregiver mode, the patient whose planning is shown; null for the user's own
+ * @property authRepository the signed-in patient, whose news about the appointments listed is
+ *   marked seen ([markSeenWhileShown])
+ * @property notificationRepository the patient's news from their circle
  */
 class PlanningViewModel(
     private val observePlanning: ObserveCarePlanning = ObserveCarePlanning(),
@@ -128,6 +140,9 @@ class PlanningViewModel(
     val zoneId: ZoneId = ZoneId.systemDefault(),
     private val savedStateHandle: SavedStateHandle,
     private val patientUid: String? = null,
+    private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
+    private val notificationRepository: NotificationRepository =
+        NotificationRepositoryProvider.repository,
 ) : ViewModel() {
   private val today = LocalDate.now(clock.withZone(zoneId))
   private val initialSelection = restoreSelection()
@@ -216,6 +231,30 @@ class PlanningViewModel(
   fun followToday(): Job = viewModelScope.launch {
     currentDay(clock.withZone(zoneId)).collect { today ->
       mutableState.value = mutableState.value.copy(today = today)
+    }
+  }
+
+  /**
+   * While the patient's Planning is on screen, marks as seen their news about the appointments it
+   * lists (a caregiver added them), until the returned job is cancelled: those listed now, then
+   * each one listed later. One not listed yet (not on the phone yet) stays unseen. The screen runs
+   * it while it is shown. Does nothing for a caregiver, whose news is never about the patient's
+   * planning.
+   */
+  fun markSeenWhileShown(): Job = viewModelScope.launch {
+    if (patientUid == null) {
+      notificationRepository.markSeenWhileShown(
+          notificationRepository.unseenListedIn(
+              CarePermission.PLANNING,
+              authRepository,
+              mutableState.map { state ->
+                state.itemsByDay.values
+                    .flatten()
+                    .mapNotNull { (it.source as? PlanningSource.Appointment)?.appointmentId }
+                    .toSet()
+              },
+          )
+      )
     }
   }
 
