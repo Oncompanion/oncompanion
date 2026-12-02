@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** Where the camera permission stands on the scan screen. */
@@ -198,8 +199,9 @@ class ScanViewModel(
 
   /**
    * The user wants to use the photo: the prescription on it is read. Once read, [ScanUiState.read]
-   * holds it with the photo; if nothing could be read, [ScanUiState.nothingRead]. Does nothing
-   * without a photo, while reading, or once nothing was read on it.
+   * holds it with the photo; if nothing could be read, or reading failed in any way,
+   * [ScanUiState.nothingRead]. Does nothing without a photo, while reading, or once nothing was
+   * read on it.
    */
   fun usePhoto() {
     val state = _uiState.value
@@ -207,7 +209,21 @@ class ScanViewModel(
     if (state.isReading || state.nothingRead != null) return
     _uiState.update { it.copy(isReading = true) }
     viewModelScope.launch {
-      val outcome = draftFromScan(photo)
+      val outcome =
+          try {
+            draftFromScan(photo)
+          } catch (e: CancellationException) {
+            // Only the screen's own cancellation stops here: the scanner cancelling its task is a
+            // failure like any other, or the spinner would never stop
+            if (!isActive) throw e
+            Log.w(TAG, "The scanner cancelled its reading", e)
+            ScanOutcome.NoText
+          } catch (e: Exception) {
+            // Whatever failed, the patient retakes it or enters it manually, rather than
+            // waiting for a reading that will never finish
+            Log.w(TAG, "Couldn't read the prescription", e)
+            ScanOutcome.NoText
+          }
       when {
         closed -> {
           // Closed while reading: the photo isn't needed any more

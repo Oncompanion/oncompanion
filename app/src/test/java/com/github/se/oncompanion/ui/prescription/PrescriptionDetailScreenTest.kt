@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 
@@ -368,7 +369,7 @@ class PrescriptionDetailScreenTest {
         context.getString(R.string.prescription_detail_prescribed_by),
         C.Tag.prescription_detail_prescribed_by,
     )
-    assertTextInside("29 Sep 2026", C.Tag.prescription_detail_date)
+    assertTextInside("Sep 29, 2026", C.Tag.prescription_detail_date)
     assertTextInside(
         context.getString(R.string.prescription_detail_date),
         C.Tag.prescription_detail_date,
@@ -413,7 +414,7 @@ class PrescriptionDetailScreenTest {
     val tag = C.Tag.prescriptionDetailMedication("m1")
     assertTextInside("Ondansetron 8 mg", tag)
     assertTextInside("1 tablet · Twice a day · 5 days", tag)
-    assertTextInside("Starts 29 Sep 2026", tag)
+    assertTextInside("Starts Sep 29, 2026", tag)
   }
 
   @Test
@@ -422,7 +423,7 @@ class PrescriptionDetailScreenTest {
 
     val tag = C.Tag.prescriptionDetailMedication("m2")
     assertTextInside("Dexamethasone 4 mg", tag)
-    assertTextInside("Starts 1 Oct 2026", tag)
+    assertTextInside("Starts Oct 1, 2026", tag)
     composeTestRule
         .onNode(hasText("·", substring = true) and hasAnyAncestor(hasTestTag(tag)))
         .assertDoesNotExist()

@@ -15,6 +15,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +30,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Dp
@@ -42,6 +45,7 @@ import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
+import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.NotSharedMessage
 import com.github.se.oncompanion.ui.common.formatDateHeading
 import com.github.se.oncompanion.ui.common.isCompactHeight
@@ -52,6 +56,7 @@ import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.reminder.ReminderPermissionViewModel
 import com.github.se.oncompanion.ui.reminder.rememberReminderPermissionNotice
 import com.github.se.oncompanion.ui.theme.Spacing
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -82,10 +87,13 @@ data class PlanningActions(
 )
 
 /**
- * The Planning tab, collecting calendar state and reusing the app's bottom navigation.
+ * The Planning tab, collecting calendar state and reusing the app's bottom navigation. A caregiver
+ * opens it as a page of the patient's day instead (design: M3, "← Alex's planning"): with [onBack],
+ * it has a back arrow and its bar shows Overview selected.
  *
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
  * @param bottomBar what the bottom bar shows on every tab: its tabs and the Prescriptions badge
+ * @param onBack returns to the screen below; `null` on the patient's tab, which has no back
  */
 @Composable
 fun PlanningScreen(
@@ -100,11 +108,14 @@ fun PlanningScreen(
     reminderPermissions: ReminderPermissionViewModel? = null,
     onReminderAccessChanged: () -> Unit = {},
     bottomBar: BottomBarUiState = BottomBarUiState(),
+    onBack: (() -> Unit)? = null,
 ) {
   val reminderNotice = reminderPermissions?.let {
     rememberReminderPermissionNotice(it, onAccessChanged = onReminderAccessChanged)
   }
   val state by viewModel.uiState.collectAsStateWithLifecycle()
+  // One clock for every row: their status moves on at each new minute while Planning is shown
+  val now by viewModel.now.collectAsStateWithLifecycle()
   val openItem: (PlanningItem) -> Unit = {
     openPlanningItem(it, onOpenAppointment, onOpenEvent, onOpenMedication)
   }
@@ -118,6 +129,7 @@ fun PlanningScreen(
       state = state,
       today = state.today,
       zoneId = viewModel.zoneId,
+      now = now,
       actions =
           PlanningActions(
               viewModel::selectDate,
@@ -131,13 +143,18 @@ fun PlanningScreen(
       modifier = modifier,
       bottomBar = {
         BottomNavigationBar(
-            Tab.PLANNING,
-            { navigationActions.navigateToTab(it.route) },
+            // A page of the patient's day belongs to the Overview
+            if (onBack == null) Tab.PLANNING else Tab.OVERVIEW,
+            {
+              if (onBack == null) navigationActions.navigateToTab(it.route)
+              else navigationActions.navigateToTabFromPage(it.route)
+            },
             state = bottomBar,
         )
       },
       caregiverOf = caregiverOf,
       reminderNotice = reminderNotice,
+      onBack = onBack,
   )
 }
 
@@ -158,7 +175,10 @@ internal fun openPlanningItem(
 /**
  * Stateless calendar and agenda; unavailable appointment actions are omitted.
  *
+ * @param now the time the rows' status is worked out at: [PlanningViewModel.now], a fixed time in
+ *   tests
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
+ * @param onBack shows "← Alex's planning" in place of the "Planning" heading; `null` on the tab
  */
 @Composable
 fun PlanningContent(
@@ -166,10 +186,12 @@ fun PlanningContent(
     today: LocalDate,
     zoneId: ZoneId,
     actions: PlanningActions,
+    now: Instant,
     modifier: Modifier = Modifier,
     bottomBar: @Composable () -> Unit = {},
     caregiverOf: String? = null,
     reminderNotice: (@Composable () -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
 ) {
   val locale = LocalConfiguration.current.locales[0]
   val compact = isCompactHeight()
@@ -181,25 +203,29 @@ fun PlanningContent(
   val listEnd = if (showAdd) addHeight + Spacing.lg * 2 else Spacing.lg
   Scaffold(
       modifier = modifier.fillMaxSize().testTag(C.Tag.planning_screen),
+      topBar = { if (onBack != null) PlanningPageTopBar(caregiverOf, onBack) },
       bottomBar = bottomBar,
   ) { innerPadding ->
     Box(Modifier.fillMaxSize().padding(innerPadding)) {
       // On short screens, keep the floating action clear of the scrolling calendar and agenda.
       Column(Modifier.padding(end = if (compact && showAdd) 88.dp else 0.dp)) {
-        if (!compact) PlanningHeader(state, today, locale, actions)
+        if (!compact) PlanningHeader(state, today, locale, actions, withTitle = onBack == null)
         PlanningAgenda(
             state,
             zoneId,
             locale,
             actions.onRetry,
             actions.onItemClick,
+            now,
             Modifier.weight(1f),
             listEnd = listEnd,
             canOpenItem = actions.canOpenItem,
             header =
                 if (compact || reminderNotice != null) {
                   {
-                    if (compact) PlanningHeader(state, today, locale, actions)
+                    if (compact) {
+                      PlanningHeader(state, today, locale, actions, withTitle = onBack == null)
+                    }
                     reminderNotice?.invoke()
                   }
                 } else null,
@@ -226,21 +252,47 @@ fun PlanningContent(
   }
 }
 
-/** Shared calendar controls stay fixed in portrait and join the agenda on short windows. */
+/**
+ * "← Alex's planning" on the paper lake band, when Planning opens as a page of the patient's day.
+ */
+@Composable
+private fun PlanningPageTopBar(caregiverOf: String?, onBack: () -> Unit) {
+  LakeTopAppBar(
+      title =
+          caregiverOf?.let { stringResource(R.string.planning_title_for, it) }
+              ?: stringResource(R.string.planning_title),
+      navigationIcon = {
+        IconButton(onClick = onBack, modifier = Modifier.testTag(C.Tag.planning_back)) {
+          Icon(
+              painterResource(R.drawable.ic_arrow_back),
+              contentDescription = stringResource(R.string.planning_back),
+          )
+        }
+      },
+  )
+}
+
+/**
+ * Shared calendar controls stay fixed in portrait and join the agenda on short windows. Without
+ * [withTitle], the page's top bar already says whose planning it is.
+ */
 @Composable
 private fun PlanningHeader(
     state: PlanningUiState,
     today: LocalDate,
     locale: Locale,
     actions: PlanningActions,
+    withTitle: Boolean = true,
 ) {
   val fullDate = PlanningDates.format(state.selectedDate)
   Column {
-    Text(
-        stringResource(R.string.planning_title),
-        Modifier.padding(start = 16.dp, top = 24.dp, bottom = 12.dp),
-        style = MaterialTheme.typography.headlineMedium,
-    )
+    if (withTitle) {
+      Text(
+          stringResource(R.string.planning_title),
+          Modifier.padding(start = 16.dp, top = 24.dp, bottom = 12.dp),
+          style = MaterialTheme.typography.headlineMedium,
+      )
+    }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -385,6 +437,7 @@ internal fun PlanningAgenda(
     locale: Locale,
     onRetry: () -> Unit,
     onItemClick: ((PlanningItem) -> Unit)?,
+    now: Instant,
     modifier: Modifier = Modifier,
     listEnd: Dp = 96.dp,
     canAdd: Boolean = false,
@@ -417,6 +470,7 @@ internal fun PlanningAgenda(
       @Composable { item: PlanningItem ->
         PlanningRow(
             item,
+            now,
             zoneId,
             timeFormatter,
             isToday,
