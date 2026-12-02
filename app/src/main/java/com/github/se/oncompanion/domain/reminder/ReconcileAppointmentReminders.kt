@@ -114,8 +114,10 @@ class ReconcileAppointmentReminders(
     val now = clock.instant()
     val saved = plans.read(owner).toMutableMap()
     val eligible = eligibleAppointments(entries, now)
+    val ended = entries.filter { it.scheduledAt <= now }.map { it.id }.toSet()
     for (id in saved.keys.toList() - eligible.keys) {
-      scheduler.cancel(key(owner, id))
+      // An appointment that ended keeps the notification it already showed
+      if (id !in ended || !scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
       saved.remove(id)
       plans.write(owner, saved)
     }
