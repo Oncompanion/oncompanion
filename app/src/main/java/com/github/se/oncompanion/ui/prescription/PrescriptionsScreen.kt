@@ -58,6 +58,7 @@ import com.github.se.oncompanion.ui.common.AddedBy
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 
 /**
@@ -351,7 +352,7 @@ private fun PrescriptionItem(
     state: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-  val date = prescription.prescribedOn.format(prescriptionDateFormatter)
+  val date = displayDateTimeFormats().date(prescription.prescribedOn)
   val prescribedBy = prescription.prescribedBy?.trim().orEmpty()
   ListItem(
       headlineContent = {

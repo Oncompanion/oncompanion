@@ -92,6 +92,8 @@ class OnboardingViewModelTest {
   @After
   fun tearDown() {
     Dispatchers.resetMain()
+    // A sign-out closes the app's shared session: the tests after this one start with it open
+    SessionAccess.reopen()
   }
 
   private fun viewModel() = OnboardingViewModel(auth, profiles)
@@ -508,6 +510,26 @@ class OnboardingViewModelTest {
   }
 
   @Test
+  fun aFailedSignOut_keepsWaiting_andFinishesOnceRetried() = runTest {
+    val local = FakeLocalSessionRepository().apply { clearError = IllegalStateException("disk") }
+    val (vm, signOut) = switching(local)
+    advanceUntilIdle()
+
+    vm.useAnotherAccount {}
+    advanceUntilIdle()
+    // The session boundary shows the failure and its Retry over this screen, which waits
+    assertEquals(SignOutState.FAILED, signOut.state.value)
+    assertEquals(AccountSwitch.SIGNING_OUT, state(vm).accountSwitch)
+    assertFalse(state(vm).canSwitchAccount)
+
+    local.clearError = null
+    signOut.retry {}
+    advanceUntilIdle()
+    assertEquals(AccountSwitch.DONE, state(vm).accountSwitch)
+    assertTrue(profiles.created.isEmpty())
+  }
+
+  @Test
   fun changesThatMayNotBeSaved_askFirst_thenStayOrDiscard() = runTest {
     for (discard in listOf(false, true)) {
       val local = FakeLocalSessionRepository().apply { synchronizeAction = { error("offline") } }
@@ -534,7 +556,6 @@ class OnboardingViewModelTest {
         assertTrue(local.offlineChanges)
         assertEquals(SignOutState.IDLE, signOut.state.value)
       }
-      SessionAccess.reopen()
     }
   }
 
@@ -575,6 +596,5 @@ class OnboardingViewModelTest {
     advanceUntilIdle()
     assertEquals(SignOutState.COMPLETE, signOut.state.value)
     assertNull(state(vm).accountSwitch)
-    SessionAccess.reopen()
   }
 }
