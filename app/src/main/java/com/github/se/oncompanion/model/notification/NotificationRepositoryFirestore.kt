@@ -62,7 +62,8 @@ class NotificationRepositoryFirestore(
   override suspend fun notify(recipientUid: String, notification: CircleNotification): Unit =
       SessionAccess.operation {
         require(notification.isValid()) { "Invalid notification" }
-        // With its marker, in one write: the rules accept a notification only once, ever
+        // With its marker, in one write: the rules accept a notification only once, ever, or for a
+        // kind that can be sent again, when its item is newer than the marker's time of sending
         db.batch()
             .set(
                 notifications(recipientUid).document(notification.id),
@@ -77,7 +78,12 @@ class NotificationRepositoryFirestore(
                     FIELD_SEEN to false,
                 ),
             )
-            .set(sent(recipientUid).document(notification.id), emptyMap<String, Any>())
+            .set(
+                sent(recipientUid).document(notification.id),
+                if (notification.kind.canBeSentAgain) {
+                  mapOf(FIELD_SENT_AT to FieldValue.serverTimestamp())
+                } else emptyMap(),
+            )
             .commit()
             .addOnFailureListener { e ->
               // Expected when it was already sent. Not the message: it holds the document path
@@ -136,6 +142,7 @@ class NotificationRepositoryFirestore(
     const val FIELD_ACTOR_FIRST_NAME = "actorFirstName"
     const val FIELD_CREATED_AT = "createdAt"
     const val FIELD_EXPIRES_AT = "expiresAt"
+    const val FIELD_SENT_AT = "sentAt"
     const val FIELD_SEEN = "seen"
   }
 }
