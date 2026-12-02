@@ -11,6 +11,7 @@ import com.github.se.oncompanion.model.user.*
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.*
@@ -184,15 +185,96 @@ class RestoreRemindersTest {
             return entries
           }
         }
-    restore(changing)()
+    assertEquals(ReminderRestoration.IDLE, restore(changing)())
     assertTrue(scheduler.scheduled.isEmpty())
     auth.signInWithGoogle("patient")
-    scheduler.result = ReminderScheduleResult.EXACT_ALARMS_BLOCKED
-    restore()()
-    assertTrue(scheduler.reminders.isEmpty())
+    for (result in
+        listOf(
+            ReminderScheduleResult.EXACT_ALARMS_BLOCKED,
+            ReminderScheduleResult.NOTIFICATIONS_BLOCKED,
+        )) {
+      scheduler.result = result
+      assertEquals(ReminderRestoration.BLOCKED, restore()())
+      assertTrue(scheduler.reminders.isEmpty())
+    }
     scheduler.result = ReminderScheduleResult.SCHEDULED
-    restore()()
+    assertEquals(ReminderRestoration.COMPLETE, restore()())
     assertEquals(2, scheduler.reminders.size)
+  }
+
+  @Test
+  fun incompleteCachePreservesBothKinds_andDeliveredAppointmentDoesNotReplay() = runTest {
+    appointments.seed(
+        "patient",
+        Appointment("visit", "Fictional visit", noon.plusSeconds(120), AppointmentType.OTHER),
+    )
+    assertEquals(ReminderRestoration.COMPLETE, restore()())
+    val key = ReminderKey("patient", "appointment", "visit")
+    scheduler.delivered += key
+    scheduler.reminders.remove(key)
+    val previousVisits = visits.read("patient")
+    val previousTablets = tablets.read("patient")
+    val count = scheduler.scheduled.count { it.key == key }
+    val emptyAppointments =
+        object : AppointmentRepository by appointments {
+          override suspend fun getCachedAppointments(uid: String) = emptyList<Appointment>()
+        }
+    val emptyMedications =
+        object : MedicationRepository by medications {
+          override suspend fun getCachedMedications(uid: String) = emptyList<Medication>()
+        }
+    assertEquals(ReminderRestoration.COMPLETE, restore(emptyAppointments, emptyMedications)())
+    assertEquals(previousVisits, visits.read("patient"))
+    assertEquals(previousTablets, tablets.read("patient"))
+    assertTrue(scheduler.cancelled.isEmpty())
+    assertTrue(scheduler.wasDelivered(key))
+    assertEquals(ReminderRestoration.COMPLETE, restore()())
+    assertEquals(count, scheduler.scheduled.count { it.key == key })
+  }
+
+  @Test
+  fun cachedExplicitlyDisabledChoicesStillCancel_andLiveRemovalStillCleansMissingEntries() =
+      runTest {
+        restore()()
+        val appointment = appointments.appointments("patient").single()
+        val medication = medications.getCachedMedications("patient").single()
+        appointmentCoordinator.restore(
+            "patient",
+            listOf(appointment.copy(reminder = AppointmentReminder.NONE)),
+        )
+        medicationCoordinator.restore(
+            "patient",
+            listOf(medication.copy(reminderTimes = emptyList())),
+        )
+        assertTrue(scheduler.reminders.isEmpty())
+        assertTrue(visits.read("patient").isEmpty())
+        assertTrue(tablets.read("patient").isEmpty())
+        restore()()
+        appointments.deleteAppointment("patient", "visit")
+        medications.deletePrescription("patient", "rx")
+        assertEquals(AppointmentReminderSync.SYNCHRONIZED, appointmentCoordinator.observe().first())
+        assertEquals(MedicationReminderSync.SYNCHRONIZED, medicationCoordinator.observe().first())
+        assertTrue(scheduler.reminders.isEmpty())
+      }
+
+  @Test
+  fun transientFailureTakesPriorityOverBlocked_andNeitherKindPreventsTheOtherAttempt() = runTest {
+    scheduler.result = ReminderScheduleResult.EXACT_ALARMS_BLOCKED
+    val broken =
+        object : AppointmentRepository by appointments {
+          override suspend fun getCachedAppointments(uid: String): List<Appointment> =
+              error("Cache unavailable")
+        }
+    assertEquals(ReminderRestoration.RETRY, restore(broken)())
+    assertTrue(scheduler.scheduled.any { it.key.feature == "medication" })
+    scheduler.scheduled.clear()
+    val brokenMeds =
+        object : MedicationRepository by medications {
+          override suspend fun getCachedMedications(uid: String): List<Medication> =
+              error("Cache unavailable")
+        }
+    assertEquals(ReminderRestoration.RETRY, restore(meds = brokenMeds)())
+    assertTrue(scheduler.scheduled.any { it.key.feature == "appointment" })
   }
 
   @Test
