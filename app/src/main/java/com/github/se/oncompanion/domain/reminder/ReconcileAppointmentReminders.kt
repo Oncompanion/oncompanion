@@ -36,6 +36,8 @@ enum class AppointmentReminderSync {
  * [observe] is collected by the Activity-owned integration. Receipts suppress repeated immediate
  * scheduling across normal process recreation, not a device reboot or an atomic transaction between
  * preferences and AlarmManager. Reboot recovery invokes the same repair rules from cached data.
+ * While appointment reminders are disabled in [NotificationPreferences], none is scheduled;
+ * re-enabling them never rings a reminder whose time passed while disabled.
  */
 class ReconcileAppointmentReminders(
     private val text: AppointmentReminderText,
@@ -46,6 +48,8 @@ class ReconcileAppointmentReminders(
     private val plans: AppointmentReminderPlans = AppointmentReminderPlansProvider.repository,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val zoneId: ZoneId? = null,
+    private val preferences: NotificationPreferencesRepository =
+        NotificationPreferencesRepositoryProvider.repository,
 ) {
   /**
    * Follows this patient's cached appointments, including caregiver edits; failures are not
@@ -75,9 +79,22 @@ class ReconcileAppointmentReminders(
             if (profile?.role != Role.PATIENT) flowOf(AppointmentReminderSync.IDLE)
             else {
               var first = repairUndelivered
-              appointments.observeAppointments(owner).map {
-                reconcile(owner, it, first).also { first = false }
-              }
+              preferences
+                  .observe(owner)
+                  .map { it.appointments }
+                  .distinctUntilChanged()
+                  .flatMapLatest { enabled ->
+                    val updates =
+                        appointments.observeAppointments(owner).map { entries ->
+                          reconcile(owner, entries, enabled, first).also { first = false }
+                        }
+                    // Off doesn't wait for the appointments: one that loads late or fails to load
+                    // must not leave an alarm
+                    (if (enabled) updates else updates.onStart { emit(pauseSaved(owner)) })
+                        // A failed read stops only these updates: turning reminders off is still
+                        // followed
+                        .failuresAsState()
+                  }
             }
           }
           .failuresAsState()
@@ -93,12 +110,19 @@ class ReconcileAppointmentReminders(
    * Rebuilds [owner]'s cached reminders using the same timing and deduplication rules as live
    * updates.
    */
-  internal fun restore(owner: String, entries: List<Appointment>): AppointmentReminderSync =
-      reconcile(owner, entries, true, removeMissing = false)
+  internal fun restore(
+      owner: String,
+      entries: List<Appointment>,
+      enabled: Boolean = true,
+  ): AppointmentReminderSync {
+    if (!enabled) pauseSaved(owner)
+    return reconcile(owner, entries, enabled, true, removeMissing = false)
+  }
 
   private fun reconcile(
       owner: String,
       entries: List<Appointment>,
+      enabled: Boolean,
       repairUndelivered: Boolean,
       removeMissing: Boolean = true,
   ): AppointmentReminderSync = SessionAccess.immediate {
@@ -107,26 +131,48 @@ class ReconcileAppointmentReminders(
     val now = clock.instant()
     val saved = plans.read(owner).toMutableMap()
     val eligible = eligibleAppointments(entries, now)
-    // A cache miss is not proof of deletion; explicit cached changes still cancel old alarms.
+    // A cache miss is not proof of deletion; explicit cached changes still apply.
     val known = entries.map { it.id }.toSet()
+    val ended = entries.filter { it.scheduledAt <= now }.map { it.id }.toSet()
     for (id in saved.keys.toList() - eligible.keys) {
       if (!removeMissing && id !in known) continue
-      scheduler.cancel(key(owner, id))
+      // An appointment that ended keeps the notification it already showed.
+      if (id !in ended || !scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
       saved.remove(id)
       plans.write(owner, saved)
     }
+    if (!enabled) {
+      pause(owner, eligible, saved)
+      return@immediate AppointmentReminderSync.SYNCHRONIZED
+    }
+    val blocked = scheduleEligible(owner, eligible, saved, now, repairUndelivered)
+    if (blocked) AppointmentReminderSync.BLOCKED else AppointmentReminderSync.SYNCHRONIZED
+  }
+
+  /**
+   * Schedules the [eligible] appointments whose plan in [saved] changed, recording the accepted
+   * ones; whether Android blocked any of them. With [repair], the undelivered ones are scheduled
+   * again.
+   */
+  private fun scheduleEligible(
+      owner: String,
+      eligible: Map<String, Candidate>,
+      saved: MutableMap<String, AppointmentReminderPlan>,
+      now: Instant,
+      repair: Boolean,
+  ): Boolean {
     var blocked = false
     for ((id, candidate) in eligible) {
-      val appointment = candidate.appointment
-      val due = candidate.due
-      val timing = hash(listOf(appointment.scheduledAt.toString(), appointment.reminder.name))
-      val content = text.format(appointment, zoneId ?: ZoneId.systemDefault())
-      val revision = hash(listOf(content.title, content.text))
-      val next = AppointmentReminderPlan(due, timing, revision)
-      if (!needsUpdate(saved[id], next, now, repairUndelivered, key(owner, id))) continue
-      val result =
-          scheduler.schedule(Reminder(key(owner, id), maxOf(due, now), content.title, content.text))
-      if (result == ReminderScheduleResult.SCHEDULED) saved[id] = next
+      val content = text.format(candidate.appointment, zoneId ?: ZoneId.systemDefault())
+      val next = planOf(candidate, content)
+      // Its time passed while the reminders were off: the paused plan stays, so it never rings
+      // late,
+      // even when a later check repairs the undelivered reminders
+      if (saved[id]?.timing == PAUSED && candidate.due <= now) continue
+      if (!needsUpdate(saved[id], next, now, repair, key(owner, id))) continue
+      val reminder =
+          Reminder(key(owner, id), maxOf(candidate.due, now), content.title, content.text)
+      if (scheduler.schedule(reminder) == ReminderScheduleResult.SCHEDULED) saved[id] = next
       else {
         saved.remove(id)
         blocked = true
@@ -134,7 +180,44 @@ class ReconcileAppointmentReminders(
       // Only an accepted plan suppresses a retry; blocked permissions never count as delivery.
       plans.write(owner, saved)
     }
-    if (blocked) AppointmentReminderSync.BLOCKED else AppointmentReminderSync.SYNCHRONIZED
+    return blocked
+  }
+
+  private fun planOf(candidate: Candidate, content: ReminderText): AppointmentReminderPlan {
+    val appointment = candidate.appointment
+    val timing = hash(listOf(appointment.scheduledAt.toString(), appointment.reminder.name))
+    return AppointmentReminderPlan(candidate.due, timing, hash(listOf(content.title, content.text)))
+  }
+
+  /**
+   * Cancels the alarms of every appointment in the saved plans, without waiting for the
+   * appointments, and records each one as paused.
+   */
+  private fun pauseSaved(owner: String): AppointmentReminderSync = SessionAccess.immediate {
+    if (auth.currentUser?.uid != owner) return@immediate AppointmentReminderSync.IDLE
+    val saved = plans.read(owner).toMutableMap()
+    for ((id, plan) in saved.toMap()) {
+      if (plan.timing == PAUSED) continue
+      // Android can ring late, so one whose time passed may still be waiting
+      if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
+      saved[id] = plan.copy(timing = PAUSED, content = "")
+    }
+    plans.write(owner, saved)
+    AppointmentReminderSync.SYNCHRONIZED
+  }
+
+  /**
+   * Records each of the [eligible] appointments as paused in [saved], their alarms being already
+   * cancelled by [pauseSaved]: the paused plan tells, once the reminders are on again, that a time
+   * already passed was missed on purpose.
+   */
+  private fun pause(
+      owner: String,
+      eligible: Map<String, Candidate>,
+      saved: MutableMap<String, AppointmentReminderPlan>,
+  ) {
+    for ((id, candidate) in eligible) saved[id] = AppointmentReminderPlan(candidate.due, PAUSED, "")
+    plans.write(owner, saved)
   }
 
   private data class Candidate(val appointment: Appointment, val due: Instant)
@@ -183,4 +266,9 @@ class ReconcileAppointmentReminders(
         AppointmentReminder.THREE_HOURS -> Duration.ofHours(3)
         AppointmentReminder.ONE_DAY -> Duration.ofDays(1)
       }
+
+  private companion object {
+    // A plan's timing while appointment reminders are off; a real timing is a SHA-256 in hex
+    const val PAUSED = "paused"
+  }
 }

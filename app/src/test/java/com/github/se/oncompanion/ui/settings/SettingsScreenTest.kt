@@ -55,6 +55,29 @@ class SettingsScreenTest {
   }
 
   @Test
+  fun notificationsRow_showsForAPatient_andOpensTheNotificationsSettings() {
+    var opened = 0
+    compose.setContent {
+      OncompanionTheme {
+        SettingsContent(
+            SettingsUiState(DeviceSettings()),
+            {},
+            {},
+            {},
+            {},
+            onNotifications = { opened++ },
+        )
+      }
+    }
+    compose
+        .onNodeWithTag(C.Tag.settings_notifications)
+        .performScrollTo()
+        .assertTextContains("Choose which reminders you get")
+        .performClick()
+    assertEquals(1, opened)
+  }
+
+  @Test
   fun appearanceScopeIsDirectlyBelowAppearance() {
     compose.setContent {
       OncompanionTheme { SettingsContent(SettingsUiState(DeviceSettings()), {}, {}, {}, {}) }

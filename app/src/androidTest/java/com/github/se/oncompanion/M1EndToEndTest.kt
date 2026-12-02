@@ -237,13 +237,19 @@ class M1EndToEndTest {
       opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
       assertTrue("Notification tap opens MainActivity", opened != null)
       compose.waitForIdle()
-      // The toolbar can render before the repository answers; wait for the matching loaded content.
-      ui.waitFor(
-              hasTestTag(C.Tag.appointment_detail_content) and
-                  hasAnyDescendant(hasText("Fictional reminder visit")),
-              failure = "The notification must open the matching appointment.",
-          )
-          .assertIsDisplayed()
+      // The toolbar appears while details are loading, so wait for the appointment too.
+      val shown =
+          device.wait(
+              Until.hasObject(By.text(context.getString(R.string.appointment_detail))),
+              10_000,
+          ) &&
+              device.wait(
+                  Until.hasObject(By.textContains("Fictional reminder visit")),
+                  10_000,
+              )
+      val hierarchy = java.io.ByteArrayOutputStream()
+      if (!shown) device.dumpWindowHierarchy(hierarchy)
+      assertTrue("Appointment details are shown: $hierarchy", shown)
       device.executeShellCommand("screencap -p /sdcard/Download/oncompanion-reminder-detail.png")
     } finally {
       scheduler.cancel(key)
@@ -387,6 +393,17 @@ class M1EndToEndTest {
     val restore = com.github.se.oncompanion.domain.reminder.RestoreReminders()
     try {
       runBlocking {
+        // Model category choices already cached by a previous foreground session.
+        NotificationPreferencesRepositoryProvider.repository.set(
+            owner,
+            NotificationCategory.APPOINTMENTS,
+            true,
+        )
+        NotificationPreferencesRepositoryProvider.repository.set(
+            owner,
+            NotificationCategory.MEDICATIONS,
+            true,
+        )
         FirebaseEmulator.firestore.waitForPendingWrites().await()
         FirebaseEmulator.firestore.disableNetwork().await()
         try {

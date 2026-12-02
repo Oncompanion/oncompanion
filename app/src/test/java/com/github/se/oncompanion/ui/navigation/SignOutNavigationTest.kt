@@ -194,6 +194,27 @@ class SignOutNavigationTest {
   }
 
   @Test
+  fun aSignOutFailingDuringOnboarding_offersRetry_thenSignIn_neverLeavesTheUserStuck() {
+    auth.onSignIn = { AuthUser(uid = "uid-$it", email = "first@example.com") }
+    content(start = Route.ONBOARDING, onboarded = false)
+    compose.runOnIdle { auth.signOutError = IllegalStateException("Immediate failure") }
+
+    compose.onNodeWithTag(C.Tag.onboarding_use_another_account).performScrollTo().performClick()
+
+    // Told it failed, with a way to try again, and the old account's onboarding is gone
+    compose.onNodeWithTag(C.Tag.auth_cleanup_retry).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.onboarding_use_another_account).assertDoesNotExist()
+    compose.onNodeWithText("first@example.com", substring = true).assertDoesNotExist()
+    compose.runOnIdle { auth.signOutError = null }
+    compose.onNodeWithTag(C.Tag.auth_cleanup_retry).performClick()
+    compose.onNodeWithTag(C.Tag.sign_in_screen).assertIsDisplayed()
+    compose.runOnIdle {
+      assertNull(auth.currentUser)
+      assertTrue(profiles.profiles.isEmpty())
+    }
+  }
+
+  @Test
   fun firebaseSignOutFailureBlocksAllPersonalScreensUntilCleanupRetry() {
     content()
     compose.onNodeWithTag(C.Tag.overview_shortcut_profile).performClick()

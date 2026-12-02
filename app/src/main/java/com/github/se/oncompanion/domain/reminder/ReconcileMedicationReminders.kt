@@ -11,6 +11,9 @@ import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
 import com.github.se.oncompanion.model.reminder.MedicationReminderPlan
 import com.github.se.oncompanion.model.reminder.MedicationReminderPlans
 import com.github.se.oncompanion.model.reminder.MedicationReminderPlansProvider
+import com.github.se.oncompanion.model.reminder.NotificationPreferences
+import com.github.se.oncompanion.model.reminder.NotificationPreferencesRepository
+import com.github.se.oncompanion.model.reminder.NotificationPreferencesRepositoryProvider
 import com.github.se.oncompanion.model.reminder.Reminder
 import com.github.se.oncompanion.model.reminder.ReminderKey
 import com.github.se.oncompanion.model.reminder.ReminderScheduleResult
@@ -25,7 +28,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
@@ -37,7 +42,10 @@ enum class MedicationReminderSync {
   SYNCHRONIZED,
   /** Android blocks notifications or exact alarms: the blocked ones are tried again next time. */
   BLOCKED,
-  /** The medications couldn't be read: nothing was cancelled, the caller collects again. */
+  /**
+   * The medications couldn't be read: nothing was cancelled, and turning medication reminders off
+   * still cancels them. The caller collects again to read the medications.
+   */
   FAILED,
 }
 
@@ -45,7 +53,8 @@ enum class MedicationReminderSync {
  * Keeps the phone's alarms in step with the signed-in patient's medication reminders: one per
  * reminder time, every day from the start date to the end of the duration. Only the next
  * [WINDOW_DAYS] days are scheduled, as each alarm rings once: collecting [observe] again, when the
- * app opens, schedules the following days. A time already passed is never caught up.
+ * app opens, schedules the following days. A time already passed is never caught up. While the
+ * patient turns medication reminders off in their [NotificationPreferences], none is scheduled.
  *
  * The reminder says the medication's name, dosage and frequency as recorded: it only helps the
  * patient remember, never says whether to take it. Live observation and finite cached restoration
@@ -58,13 +67,15 @@ class ReconcileMedicationReminders(
     private val plans: MedicationReminderPlans = MedicationReminderPlansProvider.repository,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val zoneId: ZoneId? = null,
+    private val preferences: NotificationPreferencesRepository =
+        NotificationPreferencesRepositoryProvider.repository,
 ) {
 
   /**
    * Follows the signed-in account's medications and schedules or cancels their reminders after each
    * change. Only confirmed prescriptions count: one a caregiver added reminds of nothing until the
-   * patient confirms it. After [MedicationReminderSync.FAILED] the observation ends, and the caller
-   * collects again.
+   * patient confirms it. After [MedicationReminderSync.FAILED] the medications are no longer
+   * followed, only the choice to turn their reminders off, and the caller collects again.
    *
    * @param repairUndelivered schedule again, on the first snapshot, every reminder still to come:
    *   Android removes the app's alarms when it loses the exact alarm access, and the saved list
@@ -78,9 +89,24 @@ class ReconcileMedicationReminders(
             if (user == null) flowOf(MedicationReminderSync.IDLE)
             else {
               var repair = repairUndelivered
-              medications
-                  .observeMedications(user.uid)
-                  .map { reconcile(user.uid, it, repair).also { repair = false } }
+              preferences
+                  .observe(user.uid)
+                  .map { it.medications }
+                  .distinctUntilChanged()
+                  .flatMapLatest { enabled ->
+                    // Off, no reminder is wanted: the scheduled ones are cancelled without waiting
+                    // for the medications, which may load late or fail to load
+                    if (!enabled) flow { emit(cancelAll(user.uid)) }
+                    else
+                        medications
+                            .observeMedications(user.uid)
+                            .map { entries ->
+                              reconcile(user.uid, entries, repair).also { repair = false }
+                            }
+                            // A failed read stops only these updates: turning reminders off is
+                            // still followed
+                            .orFailed()
+                  }
                   .orFailed()
             }
           }
@@ -96,8 +122,12 @@ class ReconcileMedicationReminders(
    * Rebuilds [owner]'s cached reminders using the same timing and deduplication rules as live
    * updates.
    */
-  internal fun restore(owner: String, entries: List<Medication>): MedicationReminderSync =
-      reconcile(owner, entries, true, removeMissing = false)
+  internal fun restore(
+      owner: String,
+      entries: List<Medication>,
+      enabled: Boolean = true,
+  ): MedicationReminderSync =
+      if (enabled) reconcile(owner, entries, true, removeMissing = false) else cancelAll(owner)
 
   private fun reconcile(
       owner: String,
@@ -134,6 +164,20 @@ class ReconcileMedicationReminders(
       if (plan.due > now) scheduler.cancel(key(owner, id))
       saved.remove(id)
     }
+  }
+
+  /**
+   * Cancels every saved reminder, without waiting for the medications; one that already rang keeps
+   * its notification.
+   */
+  private fun cancelAll(owner: String): MedicationReminderSync = SessionAccess.immediate {
+    if (auth.currentUser?.uid != owner) return@immediate MedicationReminderSync.IDLE
+    for (id in plans.read(owner).keys) {
+      // Android can ring late, so one whose time passed may still be waiting
+      if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
+    }
+    plans.write(owner, emptyMap())
+    MedicationReminderSync.SYNCHRONIZED
   }
 
   /**

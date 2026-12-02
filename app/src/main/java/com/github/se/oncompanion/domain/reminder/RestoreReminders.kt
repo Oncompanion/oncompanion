@@ -8,6 +8,8 @@ import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.medication.MedicationRepository
 import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
+import com.github.se.oncompanion.model.reminder.NotificationPreferencesRepository
+import com.github.se.oncompanion.model.reminder.NotificationPreferencesRepositoryProvider
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
@@ -40,6 +42,8 @@ class RestoreReminders(
     private val appointmentReminders: ReconcileAppointmentReminders =
         AppointmentRemindersProvider.coordinator,
     private val medicationReminders: ReconcileMedicationReminders = ReconcileMedicationReminders(),
+    private val preferences: NotificationPreferencesRepository =
+        NotificationPreferencesRepositoryProvider.repository,
 ) : ReminderRestorer {
   override suspend fun restore(): ReminderRestoration = invoke()
 
@@ -62,7 +66,9 @@ class RestoreReminders(
 
   private suspend fun restoreAppointments(owner: String): ReminderRestoration =
       try {
-        when (appointmentReminders.restore(owner, appointments.getCachedAppointments(owner))) {
+        val enabled = preferences.getCached(owner).appointments
+        val entries = if (enabled) appointments.getCachedAppointments(owner) else emptyList()
+        when (appointmentReminders.restore(owner, entries, enabled)) {
           AppointmentReminderSync.SYNCHRONIZED -> ReminderRestoration.COMPLETE
           AppointmentReminderSync.BLOCKED -> ReminderRestoration.BLOCKED
           AppointmentReminderSync.IDLE -> ReminderRestoration.IDLE
@@ -75,7 +81,9 @@ class RestoreReminders(
 
   private suspend fun restoreMedications(owner: String): ReminderRestoration =
       try {
-        when (medicationReminders.restore(owner, medications.getCachedMedications(owner))) {
+        val enabled = preferences.getCached(owner).medications
+        val entries = if (enabled) medications.getCachedMedications(owner) else emptyList()
+        when (medicationReminders.restore(owner, entries, enabled)) {
           MedicationReminderSync.SYNCHRONIZED -> ReminderRestoration.COMPLETE
           MedicationReminderSync.BLOCKED -> ReminderRestoration.BLOCKED
           MedicationReminderSync.IDLE -> ReminderRestoration.IDLE
