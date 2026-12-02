@@ -160,6 +160,31 @@ class GenerateAppointmentSummaryTest {
   }
 
   @Test
+  fun forAPastFirstAppointment_theSummaryCoversThe30DaysUpToThatAppointment() {
+    val firstOne = appointment("first", "2026-11-02T09:30")
+    val symptoms =
+        listOf(
+            entry("too old", "2026-10-03T23:59"),
+            entry("first day", "2026-10-04T00:00"),
+            entry("before", "2026-11-02T09:29"),
+            entry("during", "2026-11-02T09:30"),
+            entry("after", "2026-11-05T08:00"),
+        )
+
+    val summary = summary(symptoms, listOf(firstOne), "first")
+
+    assertEquals(SummaryPeriod.LastThirtyDays, summary.range.period)
+    assertNull(summary.range.previousAppointment)
+    assertEquals(LocalDate.of(2026, 10, 4), summary.range.firstDay)
+    assertEquals(LocalDate.of(2026, 11, 2), summary.range.lastDay)
+    assertEquals(at("2026-11-02T09:30"), summary.range.until)
+    assertEquals(listOf("first day", "before"), summary.ids())
+    assertEquals(30, summary.days.size)
+    // The choices the sheet offers stay the last days up to today
+    assertEquals(listOf(today, today), summary.choices.map { it.lastDay })
+  }
+
+  @Test
   fun aDeletedAppointment_givesTheSummarySinceTheLastAppointmentBeforeNow() {
     val blood = appointment("blood", "2026-10-12T10:00")
 

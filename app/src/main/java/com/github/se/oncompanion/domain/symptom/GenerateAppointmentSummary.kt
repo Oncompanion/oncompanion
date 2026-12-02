@@ -100,10 +100,13 @@ private fun rangeOf(
 ): SummaryRange {
   val today = now.atZone(zone).toLocalDate()
   return when (period) {
-    // Without a previous appointment, the last 30 days
+    // Without a previous appointment, the 30 days up to now, or up to the appointment if past
     SummaryPeriod.SinceLastAppointment ->
         sinceLastAppointment(appointments, appointment, now, zone)
-            ?: lastDays(SummaryPeriod.LastThirtyDays, THIRTY_DAYS, today, zone)
+            ?: pastStart(appointment, now).let { until ->
+              val lastDay = until?.atZone(zone)?.toLocalDate() ?: today
+              lastDays(SummaryPeriod.LastThirtyDays, THIRTY_DAYS, lastDay, zone, until)
+            }
     SummaryPeriod.LastSevenDays -> lastDays(period, SEVEN_DAYS, today, zone)
     SummaryPeriod.LastThirtyDays -> lastDays(period, THIRTY_DAYS, today, zone)
     is SummaryPeriod.Dates -> datesOf(period, today, zone)
@@ -121,7 +124,7 @@ private fun sinceLastAppointment(
     now: Instant,
     zone: ZoneId,
 ): SummaryRange? {
-  val until = appointment?.scheduledAt?.takeIf { it.isBefore(now) }
+  val until = pastStart(appointment, now)
   val end = until ?: now
   val previous =
       appointments
@@ -142,15 +145,28 @@ private fun sinceLastAppointment(
   )
 }
 
-/** [today] and the [count] − 1 days before it, from midnight, as [period]. */
-private fun lastDays(period: SummaryPeriod, count: Long, today: LocalDate, zone: ZoneId) =
-    today.minusDays(count - 1).let { firstDay ->
+/** When [appointment] started, if it has by [now]: a summary for it ends there. */
+private fun pastStart(appointment: Appointment?, now: Instant): Instant? =
+    appointment?.scheduledAt?.takeIf { it.isBefore(now) }
+
+/**
+ * [lastDay] and the [count] − 1 days before it, from midnight, as [period]: up to [until] if given,
+ * or up to now.
+ */
+private fun lastDays(
+    period: SummaryPeriod,
+    count: Long,
+    lastDay: LocalDate,
+    zone: ZoneId,
+    until: Instant? = null,
+) =
+    lastDay.minusDays(count - 1).let { firstDay ->
       SummaryRange(
           period = period,
           firstDay = firstDay,
-          lastDay = today,
+          lastDay = lastDay,
           from = firstDay.atStartOfDay(zone).toInstant(),
-          until = null,
+          until = until,
       )
     }
 
