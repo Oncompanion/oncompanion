@@ -233,11 +233,15 @@ class M1EndToEndTest {
       opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
       assertTrue("Notification tap opens MainActivity", opened != null)
       compose.waitForIdle()
-      val shown =
-          device.wait(
-              Until.hasObject(By.text(context.getString(R.string.appointment_detail))),
-              10_000,
-          ) && device.hasObject(By.textContains("Fictional reminder visit"))
+      // The Compose rule runs the app's coroutines on a test dispatcher: only its own waits let
+      // the appointment finish loading, UiAutomator's would watch the spinner until they time out
+      val shown = runCatching {
+        compose.waitUntil(timeoutMillis = 15_000) {
+          device.hasObject(By.text(context.getString(R.string.appointment_detail))) &&
+              device.hasObject(By.textContains("Fictional reminder visit"))
+        }
+      }
+          .isSuccess
       val hierarchy = java.io.ByteArrayOutputStream()
       if (!shown) device.dumpWindowHierarchy(hierarchy)
       assertTrue("Appointment details are shown: $hierarchy", shown)
