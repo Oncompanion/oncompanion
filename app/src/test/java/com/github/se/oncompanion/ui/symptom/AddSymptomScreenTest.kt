@@ -4,9 +4,12 @@
 package com.github.se.oncompanion.ui.symptom
 
 import android.content.Context
+import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -37,10 +40,15 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.settings.DateFormatPreference
+import com.github.se.oncompanion.model.settings.DeviceSettings
+import com.github.se.oncompanion.model.settings.FakeSettingsRepository
+import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.model.speech.FakeSpeechRecognizer
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomEntry
@@ -52,12 +60,18 @@ import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.showKeyboard
+import com.github.se.oncompanion.ui.theme.AppAppearanceRoot
+import com.github.se.oncompanion.ui.theme.AppAppearanceViewModel
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Locale
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -174,7 +188,7 @@ class AddSymptomScreenTest {
     }
     // How strong a symptom is can only be said once one is picked
     node(C.Tag.symptom_add_strengths).assertDoesNotExist()
-    assertWhen("${string(R.string.symptom_journal_today)} · 14:00")
+    assertWhen("${string(R.string.symptom_journal_today)} · 2:00 PM")
     composeTestRule.onNodeWithText(string(R.string.symptom_add_date_time_hint)).assertExists()
     composeTestRule.onNodeWithText(string(R.string.symptom_add_in_future)).assertDoesNotExist()
     node(C.Tag.symptom_add_other_name).assertDoesNotExist()
@@ -341,7 +355,7 @@ class AddSymptomScreenTest {
   fun chosenDayAndTime_areShown_withoutTheNowHint() {
     setContent(filled.copy(date = LocalDate.of(2026, 10, 3), time = LocalTime.of(8, 5)))
 
-    assertWhen("Sat 3 Oct · 08:05")
+    assertWhen("Oct 3, 2026 · 8:05 AM")
     composeTestRule.onNodeWithText(string(R.string.symptom_add_date_time_hint)).assertDoesNotExist()
   }
 
@@ -349,21 +363,21 @@ class AddSymptomScreenTest {
   fun yesterday_isCalledYesterday() {
     setContent(filled.copy(date = today.minusDays(1)))
 
-    assertWhen("${string(R.string.symptom_journal_yesterday)} · 14:00")
+    assertWhen("${string(R.string.symptom_journal_yesterday)} · 2:00 PM")
   }
 
   @Test
   fun aDayOfAnotherYear_showsTheYear() {
     setContent(filled.copy(date = LocalDate.of(2025, 10, 4)))
 
-    assertWhen("Sat 4 Oct 2025 · 14:00")
+    assertWhen("Oct 4, 2025 · 2:00 PM")
   }
 
   @Test
   fun theTimeShown_followsTheStatesNow() {
     setContent(empty.copy(now = today.atTime(9, 41)))
 
-    assertWhen("${string(R.string.symptom_journal_today)} · 09:41")
+    assertWhen("${string(R.string.symptom_journal_today)} · 9:41 AM")
   }
 
   @Test
@@ -552,6 +566,35 @@ class AddSymptomScreenTest {
   }
 
   @Test
+  fun savedFormatsChangeTheWhenLabelAndKeepPickerValues() {
+    val date = LocalDate.of(2026, 10, 3)
+    val time = LocalTime.of(14, 30)
+    var clock by mutableStateOf(TimeFormatPreference.TWELVE_HOUR)
+    composeTestRule.setContent {
+      val formats =
+          DateTimeFormats(Locale.US, "MMM d, y", true, DateFormatPreference.YEAR_MONTH_DAY, clock)
+      CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+        WhenField(
+            filled.copy(date = date, time = time),
+            onDateChange = { events += "date=$it" },
+            onTimeChange = { events += "time=$it" },
+        )
+      }
+    }
+
+    node(C.Tag.symptom_add_when).assert(hasText("2026-10-03 · 2:30 PM"))
+    for (choice in
+        TimeFormatPreference.entries.filter { it != TimeFormatPreference.FOLLOW_DEVICE }) {
+      composeTestRule.runOnIdle { clock = choice }
+      node(C.Tag.symptom_add_when).performClick()
+      node(C.Tag.symptom_add_picker_confirm).performClick()
+      node(C.Tag.symptom_add_picker_confirm).performClick()
+    }
+    node(C.Tag.symptom_add_when).assert(hasText("2026-10-03 · 14:30"))
+    assertEquals(listOf("date=2026-10-03", "time=14:30", "date=2026-10-03", "time=14:30"), events)
+  }
+
+  @Test
   fun thePickers_startOnTheChosenDayAndTime() {
     setContent(filled.copy(date = LocalDate.of(2026, 10, 3), time = LocalTime.of(8, 5)))
 
@@ -595,7 +638,7 @@ class AddSymptomScreenTest {
   }
 
   /** A number of the clock, which Material only labels for screen readers. */
-  private fun clockNumber() = composeTestRule.onNodeWithContentDescription("23 hours")
+  private fun clockNumber() = composeTestRule.onNodeWithContentDescription("1 o'clock")
 
   @Test
   fun portrait_timePicker_showsTheClock() {
@@ -739,7 +782,7 @@ class AddSymptomScreenTest {
         .assertTextEquals(string(R.string.symptom_add_overall_from_before, 4))
     node(C.Tag.symptom_add_intensity_value)
         .assertTextEquals(string(R.string.symptom_add_intensity_not_set))
-    assertWhen("${string(R.string.symptom_journal_yesterday)} · 09:12")
+    assertWhen("${string(R.string.symptom_journal_yesterday)} · 9:12 AM")
     composeTestRule.onNodeWithText(string(R.string.symptom_add_date_time_hint)).assertDoesNotExist()
     scrolledTo(C.Tag.symptom_add_notes).assert(hasText("After lunch"))
     node(C.Tag.symptom_add_save)
@@ -946,7 +989,7 @@ class AddSymptomScreenTest {
       AddSymptomScreen(viewModel = viewModel, onBack = {}, onSaved = { savedCount++ })
     }
 
-    assertWhen("${string(R.string.symptom_journal_today)} · 14:00")
+    assertWhen("${string(R.string.symptom_journal_today)} · 2:00 PM")
     scrolledTo(C.Tag.symptomAddType(SymptomType.FATIGUE.name)).performClick()
     scrolledTo(C.Tag.symptom_add_intensity).performSemanticsAction(SemanticsActions.SetProgress) {
       it(7f)
@@ -979,22 +1022,37 @@ class AddSymptomScreenTest {
             speechRecognizer = FakeSpeechRecognizer(),
             symptomName = { context.getString(it.label) },
         )
+    val settings =
+        FakeSettingsRepository(
+            DeviceSettings(timeFormat = TimeFormatPreference.TWELVE_HOUR),
+        )
+    val app = AppAppearanceViewModel(settings)
     var savedCount = 0
-    composeTestRule.setContent {
-      AddSymptomScreen(viewModel = viewModel, onBack = {}, onSaved = { savedCount++ })
+    try {
+      composeTestRule.setContent {
+        AppAppearanceRoot(LocalActivity.current as ComponentActivity, app) {
+          AddSymptomScreen(viewModel = viewModel, onBack = {}, onSaved = { savedCount++ })
+        }
+      }
+
+      assertWhen("${string(R.string.symptom_journal_yesterday)} · 9:12 AM")
+      node(C.Tag.symptom_add_save).assertIsNotEnabled()
+      runBlocking { settings.setTimeFormat(TimeFormatPreference.TWENTY_FOUR_HOUR) }
+      assertWhen("${string(R.string.symptom_journal_yesterday)} · 09:12")
+      node(C.Tag.symptom_add_save).assertIsNotEnabled()
+
+      scrolledTo(C.Tag.symptomAddType(SymptomType.PAIN.name)).performClick()
+      node(C.Tag.symptom_add_save).performClick()
+      composeTestRule.waitForIdle()
+
+      assertEquals(1, savedCount)
+      assertEquals(
+          logged.copy(types = listOf(SymptomType.FATIGUE, SymptomType.PAIN)),
+          repository.symptoms("alice").single(),
+      )
+    } finally {
+      app.viewModelScope.cancel()
     }
-
-    assertWhen("${string(R.string.symptom_journal_yesterday)} · 09:12")
-    node(C.Tag.symptom_add_save).assertIsNotEnabled()
-    scrolledTo(C.Tag.symptomAddType(SymptomType.PAIN.name)).performClick()
-    node(C.Tag.symptom_add_save).performClick()
-    composeTestRule.waitForIdle()
-
-    assertEquals(1, savedCount)
-    assertEquals(
-        logged.copy(types = listOf(SymptomType.FATIGUE, SymptomType.PAIN)),
-        repository.symptoms("alice").single(),
-    )
   }
 
   @Test
