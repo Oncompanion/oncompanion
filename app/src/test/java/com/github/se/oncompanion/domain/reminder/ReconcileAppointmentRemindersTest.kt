@@ -250,6 +250,22 @@ class ReconcileAppointmentRemindersTest {
   }
 
   @Test
+  fun turningOff_afterTheAppointmentsFailedToLoad_stillCancelsTheAlarms() = runTest {
+    val f = fixture()
+    f.appointments.seed("patient", appointment())
+    val states = mutableListOf<AppointmentReminderSync>()
+    watch(f, states)
+    f.appointments.failActiveObservations(IllegalStateException("fictional failure"))
+    runCurrent()
+    assertEquals(AppointmentReminderSync.FAILED, states.last())
+    assertEquals(1, f.scheduler.reminders.size)
+
+    // Without opening the app again
+    appointmentReminders(f, false)
+    assertTrue(f.scheduler.reminders.isEmpty())
+  }
+
+  @Test
   fun aReminderSkippedWhileOff_neverRingsLate_whenReopeningRepairsTheOthers() = runTest {
     val f = fixture()
     val time = MovingClock(now)

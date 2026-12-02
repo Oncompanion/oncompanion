@@ -90,7 +90,10 @@ class ReconcileAppointmentReminders(
                         }
                     // Off doesn't wait for the appointments: one that loads late or fails to load
                     // must not leave an alarm
-                    if (enabled) updates else updates.onStart { emit(pauseSaved(owner)) }
+                    (if (enabled) updates else updates.onStart { emit(pauseSaved(owner)) })
+                        // A failed read stops only these updates: turning reminders off is still
+                        // followed
+                        .failuresAsState()
                   }
             }
           }
