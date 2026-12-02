@@ -501,20 +501,35 @@ private fun SessionNavHost(
           Screen.SYMPTOM_ADD,
           arguments =
               listOf(
-                  navArgument(Screen.SYMPTOM_PICKED) {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                  },
+                      Screen.SYMPTOM_PICKED,
+                      Screen.SYMPTOM_DAY,
+                      Screen.SYMPTOM_TIME,
+                      Screen.SYMPTOM_NOTE,
+                      Screen.SYMPTOM_OTHER,
+                  )
+                  .map {
+                    navArgument(it) {
+                      type = NavType.StringType
+                      nullable = true
+                      defaultValue = null
+                    }
+                  } +
                   navArgument(Screen.SYMPTOM_SPEAK) {
                     type = NavType.BoolType
                     defaultValue = false
                   },
-              ),
       ) { entry ->
-        // Speak instead in the Overview's check-in sheet keeps what was picked there; an unknown
-        // symptom is left out
-        val picked = PickedSymptoms.fromArg(entry.arguments?.getString(Screen.SYMPTOM_PICKED))
+        // Speak instead in the Overview's check-in sheet keeps what was filled in there; what can't
+        // be read is left out
+        val args = entry.arguments
+        val picked =
+            PickedSymptoms.fromArgs(
+                picked = args?.getString(Screen.SYMPTOM_PICKED),
+                date = args?.getString(Screen.SYMPTOM_DAY),
+                time = args?.getString(Screen.SYMPTOM_TIME),
+                notes = args?.getString(Screen.SYMPTOM_NOTE),
+                otherName = args?.getString(Screen.SYMPTOM_OTHER),
+            )
         // "Speak how you feel" on the Overview, or Speak instead in its sheet, opens it listening
         val speak = entry.arguments?.getBoolean(Screen.SYMPTOM_SPEAK) == true
         // Saving returns to where the form was opened: the journal, where the new entry is at the

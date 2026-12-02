@@ -223,9 +223,9 @@ data class AddSymptomUiState(
  *   otherwise
  * @param symptomName the name of each symptom of the list, as the form shows it, so "Other" isn't
  *   named after one of them
- * @param picked the symptoms already ticked when logging a new one, with their strengths (what was
- *   picked in the Overview's check-in sheet before Speak instead); the user can still untick them.
- *   Ignored when editing
+ * @param picked what is already filled in when logging a new one: what was chosen in the Overview's
+ *   check-in sheet before Speak instead (the symptoms and their strengths, when, the note and the
+ *   name of "Other"); the user can still change it. Ignored when editing
  * @param declinedDownloads the languages the patient said Not now to downloading for offline
  *   dictation, so they aren't offered again in the next forms
  * @param speakOnOpen the form is opened to speak ("Speak how you feel" on the Overview, or Speak
@@ -268,22 +268,29 @@ class AddSymptomViewModel(
   private val _uiState =
       MutableStateFlow(
           AddSymptomUiState(
-              now = LocalDateTime.now(clock),
-              types = startPicks.types,
-              // Only the picked symptoms' strengths, within what can be saved
-              strengths =
-                  startPicks.strengths.filter { (type, strength) ->
-                    type in startPicks.types &&
-                        strength in SymptomEntry.MIN_INTENSITY..SymptomEntry.MAX_INTENSITY
-                  },
-              // The slider on the last one picked, as after tapping it
-              strengthOf = startPicks.types.lastOrNull(),
-              isEditing = symptomId != null,
-              canDictate = canDictate,
-              // The voice screen from the start, so the empty form never flashes before it
-              voice = VoiceUiState.Preparing.takeIf { speakPending },
-              leavesOnClose = speakPending,
-          )
+                  now = LocalDateTime.now(clock),
+                  types = startPicks.types,
+                  // Only the picked symptoms' strengths, within what can be saved
+                  strengths =
+                      startPicks.strengths.filter { (type, strength) ->
+                        type in startPicks.types &&
+                            strength in SymptomEntry.MIN_INTENSITY..SymptomEntry.MAX_INTENSITY
+                      },
+                  // The slider on the last one picked, as after tapping it
+                  strengthOf = startPicks.types.lastOrNull(),
+                  date = startPicks.date,
+                  time = startPicks.time,
+                  otherName = startPicks.otherName,
+                  otherNameListedAs = listedAs(startPicks.otherName),
+                  notes = startPicks.notes,
+                  isEditing = symptomId != null,
+                  canDictate = canDictate,
+                  // The voice screen from the start, so the empty form never flashes before it
+                  voice = VoiceUiState.Preparing.takeIf { speakPending },
+                  leavesOnClose = speakPending,
+              )
+              // A time chosen in the sheet that is later than now is flagged here too
+              .withFutureCheck()
       )
   val uiState: StateFlow<AddSymptomUiState> = _uiState.asStateFlow()
 

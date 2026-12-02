@@ -102,9 +102,15 @@ object Screen {
   fun symptomDetail(symptomId: String) = "symptoms_detail/$symptomId"
 
   const val SYMPTOM_PICKED = "picked"
+  const val SYMPTOM_DAY = "day"
+  const val SYMPTOM_TIME = "time"
+  const val SYMPTOM_NOTE = "note"
+  const val SYMPTOM_OTHER = "other"
   const val SYMPTOM_SPEAK = "speak"
   const val SYMPTOM_ADD =
-      "symptoms_add?$SYMPTOM_PICKED={$SYMPTOM_PICKED}&$SYMPTOM_SPEAK={$SYMPTOM_SPEAK}"
+      "symptoms_add?$SYMPTOM_PICKED={$SYMPTOM_PICKED}&$SYMPTOM_DAY={$SYMPTOM_DAY}" +
+          "&$SYMPTOM_TIME={$SYMPTOM_TIME}&$SYMPTOM_NOTE={$SYMPTOM_NOTE}" +
+          "&$SYMPTOM_OTHER={$SYMPTOM_OTHER}&$SYMPTOM_SPEAK={$SYMPTOM_SPEAK}"
 
   /** The [SYMPTOM_ADD] screen, with [type] already picked if given. */
   fun symptomAdd(type: SymptomType? = null) =
@@ -113,11 +119,22 @@ object Screen {
 
   /**
    * The [SYMPTOM_ADD] screen already listening: "Speak how you feel" on the Overview, or Speak
-   * instead in its check-in sheet with what was [picked] there kept.
+   * instead in its check-in sheet with what was [picked] there kept: the symptoms and their
+   * strengths, when, the note and the name of "Other".
    */
-  fun symptomSpeak(picked: PickedSymptoms = PickedSymptoms()) =
-      if (picked.types.isEmpty()) "symptoms_add?$SYMPTOM_SPEAK=true"
-      else "symptoms_add?$SYMPTOM_PICKED=${picked.toArg()}&$SYMPTOM_SPEAK=true"
+  fun symptomSpeak(picked: PickedSymptoms = PickedSymptoms()): String {
+    // Only what was filled in; the texts are encoded, since they can hold any character
+    val args =
+        listOfNotNull(
+            picked.toArg().ifEmpty { null }?.let { "$SYMPTOM_PICKED=$it" },
+            picked.date?.let { "$SYMPTOM_DAY=$it" },
+            picked.time?.let { "$SYMPTOM_TIME=$it" },
+            picked.notes.ifEmpty { null }?.let { "$SYMPTOM_NOTE=${Uri.encode(it)}" },
+            picked.otherName.ifEmpty { null }?.let { "$SYMPTOM_OTHER=${Uri.encode(it)}" },
+            "$SYMPTOM_SPEAK=true",
+        )
+    return "symptoms_add?" + args.joinToString("&")
+  }
 
   const val SYMPTOM_EDIT = "symptoms_edit/{$SYMPTOM_DETAIL_ID}"
 

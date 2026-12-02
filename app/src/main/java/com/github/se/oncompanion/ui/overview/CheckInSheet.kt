@@ -73,8 +73,8 @@ private val sheetTiles: List<SymptomType?> = SymptomType.entries
  *
  * @param onSaved called once the entry is saved, to close the sheet
  * @param onClose closes the sheet without saving
- * @param onSpeak closes the sheet and dictates the entry instead, starting from the symptoms and
- *   strengths picked in it
+ * @param onSpeak closes the sheet and dictates the entry instead, starting from everything filled
+ *   in it
  */
 @Composable
 internal fun CheckInSheetHost(
@@ -102,7 +102,18 @@ internal fun CheckInSheetHost(
               onNotesChange = viewModel::onNotesChange,
               onSave = viewModel::save,
               onClose = onClose,
-              onSpeak = { onSpeak(PickedSymptoms(uiState.types, uiState.strengths)) },
+              onSpeak = {
+                onSpeak(
+                    PickedSymptoms(
+                        types = uiState.types,
+                        strengths = uiState.strengths,
+                        date = uiState.date,
+                        time = uiState.time,
+                        notes = uiState.notes,
+                        otherName = uiState.otherName,
+                    )
+                )
+              },
           ),
   )
 }

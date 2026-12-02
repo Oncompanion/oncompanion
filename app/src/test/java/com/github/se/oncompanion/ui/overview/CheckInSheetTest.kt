@@ -408,6 +408,38 @@ class CheckInSheetTest {
   }
 
   @Test
+  fun speakInstead_keepsTheTimeTheNoteAndTheNameOfOther() {
+    val overview = overview()
+    val yesterday = morning.toLocalDate().minusDays(1)
+    tapCheckInTile(SymptomType.NAUSEA)
+    tile(SymptomType.OTHER).performScrollTo().performClick()
+    node(C.Tag.symptom_add_other_name).performScrollTo().performTextInput("Hiccups")
+    composeTestRule.runOnIdle {
+      overview.checkIn.onDateChange(yesterday)
+      overview.checkIn.onTimeChange(LocalTime.of(21, 0))
+    }
+    node(C.Tag.overview_check_in_sheet_note).performScrollTo().performTextInput("After lunch")
+
+    node(C.Tag.overview_check_in_sheet_speak).performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(
+        listOf(
+            Screen.symptomSpeak(
+                PickedSymptoms(
+                    listOf(SymptomType.NAUSEA, SymptomType.OTHER),
+                    date = yesterday,
+                    time = LocalTime.of(21, 0),
+                    notes = "After lunch",
+                    otherName = "Hiccups",
+                )
+            )
+        ),
+        overview.navigationActions.openedRoutes,
+    )
+  }
+
+  @Test
   fun aFailedSave_keepsTheSheetOpenWithWhatWasPicked_andNothingLeftSaving() {
     val overview = overview()
     overview.symptoms.writeError = IOException("disk full")

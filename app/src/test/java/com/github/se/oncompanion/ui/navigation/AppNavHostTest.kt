@@ -104,10 +104,12 @@ import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
 import com.github.se.oncompanion.ui.overview.OverviewShortcut
 import com.github.se.oncompanion.ui.overview.caregiver.HelpAction
 import com.github.se.oncompanion.ui.reminder.ReminderTarget
+import com.github.se.oncompanion.ui.symptom.PickedSymptoms
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CompletableDeferred
@@ -2184,6 +2186,35 @@ class AppNavHostTest {
     Espresso.pressBack()
 
     assertTheDeletedSymptomStaysGone()
+  }
+
+  @Test
+  fun symptomSpeakRoute_carriesWhatTheSheetHeld_whateverCharactersItsTextsHave() {
+    setNavHost(Route.SYMPTOMS, authRepository = signedInPatient())
+    val picked =
+        PickedSymptoms(
+            listOf(SymptomType.OTHER, SymptomType.NAUSEA),
+            mapOf(SymptomType.NAUSEA to 4),
+            date = LocalDate.of(2026, 12, 1),
+            time = LocalTime.of(21, 0),
+            notes = "Après 2 doses: 3/4 & ça va?\n100% + #fatigue, {ok}",
+            otherName = "Hiccups, =1",
+        )
+
+    composeTestRule.runOnIdle { navController.navigate(Screen.symptomSpeak(picked)) }
+
+    composeTestRule.runOnIdle {
+      val args = navController.currentBackStackEntry?.arguments
+      val read =
+          PickedSymptoms.fromArgs(
+              args?.getString(Screen.SYMPTOM_PICKED),
+              args?.getString(Screen.SYMPTOM_DAY),
+              args?.getString(Screen.SYMPTOM_TIME),
+              args?.getString(Screen.SYMPTOM_NOTE),
+              args?.getString(Screen.SYMPTOM_OTHER),
+          )
+      assertEquals(picked, read)
+    }
   }
 
   @Test

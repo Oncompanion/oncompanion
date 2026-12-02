@@ -1826,6 +1826,59 @@ class AddSymptomViewModelTest {
       }
 
   @Test
+  fun openedToSpeak_fromTheSheet_keepsItsTimeAndNote_andTheDraftDoesntReplaceThem() =
+      runTest(dispatcher) {
+        val yesterday = today.minusDays(1)
+        val viewModel =
+            openedToSpeak(
+                PickedSymptoms(
+                    listOf(SymptomType.OTHER),
+                    date = yesterday,
+                    time = LocalTime.of(21, 0),
+                    notes = "After lunch",
+                    otherName = "Hiccups",
+                )
+            )
+        assertEquals(yesterday, viewModel.state.date)
+        assertEquals(LocalTime.of(21, 0), viewModel.state.time)
+        assertEquals("After lunch", viewModel.state.notes)
+        assertEquals("Hiccups", viewModel.state.savedOtherName)
+        assertFalse(viewModel.state.isInFuture)
+
+        viewModel.onOpened(hasMicrophone = true)
+        advanceUntilIdle()
+        hear(SpeechEvent.FinalText("headache at 9 am"))
+        viewModel.onDone()
+
+        // The time chosen in the sheet stays; what was said follows the note
+        assertEquals(yesterday, viewModel.state.date)
+        assertEquals(LocalTime.of(21, 0), viewModel.state.time)
+        assertEquals("After lunch\nheadache at 9 am", viewModel.state.notes)
+        assertEquals(listOf(SymptomType.OTHER, SymptomType.HEADACHE), viewModel.state.types)
+      }
+
+  @Test
+  fun openedToSpeak_fromTheSheet_checksItsTimeAndOtherName_asTheFormDoes() =
+      runTest(dispatcher) {
+        // 15:00 today is still to come at 14:00
+        val later =
+            openedToSpeak(
+                PickedSymptoms(listOf(SymptomType.NAUSEA), date = today, time = LocalTime.of(15, 0))
+            )
+        assertTrue(later.state.isInFuture)
+        assertFalse(later.state.canSave)
+
+        val named =
+            openedToSpeak(
+                PickedSymptoms(
+                    listOf(SymptomType.OTHER),
+                    otherName = listedName(SymptomType.NAUSEA),
+                )
+            )
+        assertEquals(SymptomType.NAUSEA, named.state.otherNameListedAs)
+      }
+
+  @Test
   fun openedToSpeak_showsTheVoiceScreenAtOnce_thenListensOnlyOnce() =
       runTest(dispatcher) {
         val viewModel = openedToSpeak()

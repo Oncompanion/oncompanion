@@ -4,17 +4,29 @@ package com.github.se.oncompanion.ui.symptom
 
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeParseException
 
 /**
- * The symptoms already picked when the symptom form opens, and how strong each one was, so what the
- * patient chose in the Overview's check-in sheet is kept when they switch to speaking.
+ * What is already filled in when the symptom form opens, so what the patient chose in the
+ * Overview's check-in sheet is kept when they switch to speaking: the symptoms and how strong each
+ * one was, when, and a note.
  *
  * @property types the symptoms picked, in the order they were picked
  * @property strengths how strong each picked symptom was, for those that have a strength
+ * @property date the day chosen, or `null` for today
+ * @property time the time chosen, or `null` for now
+ * @property notes the note typed, or empty
+ * @property otherName the name typed for "Other", or empty
  */
 data class PickedSymptoms(
     val types: List<SymptomType> = emptyList(),
     val strengths: Map<SymptomType, Int> = emptyMap(),
+    val date: LocalDate? = null,
+    val time: LocalTime? = null,
+    val notes: String = "",
+    val otherName: String = "",
 ) {
 
   /**
@@ -54,5 +66,33 @@ data class PickedSymptoms(
       }
       return PickedSymptoms(types, strengths)
     }
+
+    /**
+     * What is filled in from the route's arguments: the symptoms in [picked], made by [toArg], the
+     * day in [date] and the time in [time] (ISO, e.g. `2026-12-01` and `21:00`), the note in
+     * [notes] and the name of "Other" in [otherName]. As with [fromArg], what can't be read is left
+     * out, and a text longer than an entry can store is cut.
+     */
+    fun fromArgs(
+        picked: String?,
+        date: String?,
+        time: String?,
+        notes: String?,
+        otherName: String?,
+    ): PickedSymptoms =
+        fromArg(picked)
+            .copy(
+                date = date?.let { parsedOrNull { LocalDate.parse(it) } },
+                time = time?.let { parsedOrNull { LocalTime.parse(it) } },
+                notes = notes.orEmpty().take(SymptomEntry.MAX_NOTES_LENGTH),
+                otherName = otherName.orEmpty().take(SymptomEntry.MAX_OTHER_NAME_LENGTH),
+            )
+
+    private fun <T> parsedOrNull(parse: () -> T): T? =
+        try {
+          parse()
+        } catch (_: DateTimeParseException) {
+          null
+        }
   }
 }
