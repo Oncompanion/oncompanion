@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.common
@@ -19,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.auth.SignOut
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.session.RejectedWrites
@@ -101,9 +103,12 @@ class RejectedWriteSnackbarTest {
   fun aReportedRejectionIsShownOnceThroughTheViewModel() {
     val rejectedWrites = RejectedWrites()
     val signOut =
-        SignOut(FakeAuthRepository(), FakeLocalSessionRepository()).apply {
-          initialize(FakeCleanupJournal())
-        }
+        SignOut(
+                FakeAuthRepository(),
+                FakeLocalSessionRepository(),
+                reminders = FakeReminderCleanup(),
+            )
+            .apply { initialize(FakeCleanupJournal()) }
     val viewModel = RejectedWriteViewModel(rejectedWrites, signOut)
     compose.setContent { RejectedWriteSnackbar(viewModel = viewModel) }
     compose.onNodeWithText(message).assertDoesNotExist()

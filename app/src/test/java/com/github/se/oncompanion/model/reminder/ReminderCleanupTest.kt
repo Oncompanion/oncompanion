@@ -4,8 +4,11 @@ package com.github.se.oncompanion.model.reminder
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.github.se.oncompanion.model.auth.AuthRepository
+import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.session.PreferencesCleanupJournal
 import com.github.se.oncompanion.model.session.SessionAccess
+import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -67,7 +70,6 @@ class ReminderCleanupTest {
     }
     assertFalse(prefs("reminder_cleanup").contains("one"))
     assertFalse(scheduler.cancelled.contains(other))
-    cleanup.clear(null)
   }
 
   @Test
@@ -182,5 +184,78 @@ class ReminderCleanupTest {
       assertFalse(prefs("reminder_cleanup").contains("one"))
       assertFalse(prefs("medication_reminder_plans").contains("one"))
     }
+  }
+
+  @Test
+  fun ownerlessRecoveryFindsDeliveryQueueAndReceiptOnlyOwners_andRetriesAfterInvalidation() {
+    val queued = ReminderKey("three", "appointment", "queued")
+    prefs("reminder_cleanup").edit().putStringSet("three", setOf(queued.uri().toString())).commit()
+    prefs("appointment_reminder_plans").edit().putString("four", "receipt only").commit()
+    var fail = true
+    val device =
+        object : ReminderScheduler by scheduler {
+          override fun cancel(key: ReminderKey) {
+            prefs("reminder_deliveries").edit().remove(key.uri().toString()).commit()
+            if (key == one && fail) error("Interrupted cancellation")
+            scheduler.cancel(key)
+          }
+        }
+    val account = FakeAuthRepository()
+    assertThrows(IllegalStateException::class.java) {
+      ReminderCleanupPreferences(context, device, account).clear(null)
+    }
+    assertTrue(prefs("reminder_cleanup").contains("one"))
+    assertTrue(prefs("appointment_reminder_plans").contains("one"))
+    fail = false
+    ReminderCleanupPreferences(context, device, account).clear(null)
+    assertEquals(setOf(one, tablet, other, queued), scheduler.cancelled.toSet())
+    for (name in
+        listOf(
+            "reminder_cleanup",
+            "reminder_deliveries",
+            "appointment_reminder_plans",
+            "medication_reminder_plans",
+        )) {
+      assertTrue(name, prefs(name).all.isEmpty())
+    }
+  }
+
+  @Test
+  fun ownerlessRecoveryRefusesActiveAuthenticationAndInvalidOwners() {
+    val active =
+        object : AuthRepository by FakeAuthRepository() {
+          override val currentUser = AuthUser("active")
+        }
+    assertThrows(IllegalStateException::class.java) {
+      ReminderCleanupPreferences(context, scheduler, active).clear(null)
+    }
+    assertTrue(scheduler.cancelled.isEmpty())
+    prefs("appointment_reminder_plans").edit().putString(" ", "invalid owner").commit()
+    assertThrows(IllegalStateException::class.java) {
+      ReminderCleanupPreferences(context, scheduler, FakeAuthRepository()).clear(null)
+    }
+    assertTrue(scheduler.cancelled.isEmpty())
+  }
+
+  @Test
+  fun authenticationAppearingDuringOwnerlessRecoveryBlocksCancellation() {
+    var reads = 0
+    val account =
+        object : AuthRepository by FakeAuthRepository() {
+          override val currentUser: AuthUser?
+            get() = if (++reads == 1) null else AuthUser("active")
+        }
+    assertThrows(IllegalStateException::class.java) {
+      ReminderCleanupPreferences(context, scheduler, account).clear(null)
+    }
+    assertTrue(scheduler.cancelled.isEmpty())
+    assertTrue(prefs("appointment_reminder_plans").contains("one"))
+  }
+
+  @Test
+  fun anUninstalledProviderThrowsInsteadOfPretendingToClean() {
+    ReminderCleanupProvider.reset()
+    assertThrows(IllegalStateException::class.java) { ReminderCleanupProvider.cleanup.clear("one") }
+    assertTrue(prefs("appointment_reminder_plans").contains("one"))
   }
 }

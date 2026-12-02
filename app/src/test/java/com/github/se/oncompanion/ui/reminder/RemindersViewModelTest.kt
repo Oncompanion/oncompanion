@@ -21,6 +21,7 @@ import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.reminder.*
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.*
 import com.github.se.oncompanion.model.user.*
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
@@ -72,7 +73,7 @@ class RemindersViewModelTest {
         SessionAccess.reopen()
         profiles.seed(UserProfile("patient", Role.PATIENT, "Alex"))
         auth.signInWithGoogle("patient")
-        signOut = SignOut(auth, local, signOutScope)
+        signOut = SignOut(auth, local, signOutScope, reminders = FakeReminderCleanup())
         signOut.initialize(FakeCleanupJournal())
       }
 

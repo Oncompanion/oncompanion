@@ -41,10 +41,11 @@ import com.github.se.oncompanion.ui.theme.full
 import java.time.format.TextStyle
 
 /**
- * The "This week" card at the top of the journal (design: M3, "This week"): how many symptoms were
- * logged this calendar week and, unless several tie, which one most often, then a bar per day whose
- * height is the highest intensity the user entered that day. Nothing is judged: the bars share one
- * color and the app draws no conclusion from them.
+ * The week card at the top of the journal (design: M3, "This week"): how many symptoms were logged
+ * in the calendar week and, unless several tie, which one most often, then a bar per day whose
+ * height is the highest intensity the user entered that day. Titled "Last week" when it sums up the
+ * week before (design: M3, "Journal · Last week"). Nothing is judged: the bars share one color and
+ * the app draws no conclusion from them.
  */
 @Composable
 fun WeekCard(summary: WeekSummary, modifier: Modifier = Modifier) {
@@ -56,7 +57,11 @@ fun WeekCard(summary: WeekSummary, modifier: Modifier = Modifier) {
   ) {
     Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
       Text(
-          text = stringResource(R.string.symptom_week_title),
+          text =
+              stringResource(
+                  if (summary.isLastWeek) R.string.symptom_week_last_title
+                  else R.string.symptom_week_title
+              ),
           style = MaterialTheme.typography.titleMedium,
           modifier = Modifier.semantics { heading() },
       )
@@ -170,7 +175,7 @@ private fun barHeight(intensity: Int): Dp =
             ((intensity - SymptomEntry.MIN_INTENSITY).toFloat() /
                 (SymptomEntry.MAX_INTENSITY - SymptomEntry.MIN_INTENSITY))
 
-// The chart of the "This week" card
+// The chart of the week card
 private val BAR_AREA_HEIGHT = 56.dp
 private val MIN_BAR_HEIGHT = 12.dp
 private val BAR_WIDTH = 20.dp
