@@ -14,19 +14,114 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.domain.symptom.SummarySymptom
+import com.github.se.oncompanion.model.symptom.Severity
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.severity
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.AddedBy
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDate
+
+/**
+ * Each of [symptoms] in one white card (design: M3, "Symptoms · Summary · Filled"): its name, the
+ * days of its first and last entry, its highest and latest strength, and how many times it was
+ * logged.
+ */
+@Composable
+internal fun SummarySymptoms(symptoms: List<SummarySymptom>, modifier: Modifier = Modifier) {
+  Surface(
+      modifier = modifier.fillMaxWidth(),
+      shape = MaterialTheme.shapes.large,
+      color = MaterialTheme.colorScheme.surfaceContainerLowest,
+  ) {
+    Column {
+      symptoms.forEachIndexed { index, symptom ->
+        if (index > 0) {
+          HorizontalDivider(
+              modifier = Modifier.padding(horizontal = Spacing.lg),
+              color = MaterialTheme.colorScheme.outlineVariant,
+          )
+        }
+        SymptomRow(symptom)
+      }
+    }
+  }
+}
+
+@Composable
+private fun SymptomRow(symptom: SummarySymptom) {
+  val tag = listOfNotNull(symptom.type.name, symptom.otherName).joinToString("_")
+  Row(
+      modifier =
+          Modifier.fillMaxWidth()
+              .padding(horizontal = Spacing.lg, vertical = Spacing.md)
+              .testTag(C.Tag.symptomSummarySymptom(tag)),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+  ) {
+    Column(Modifier.weight(1f)) {
+      Text(
+          symptomName(symptom.type, symptom.otherName),
+          style = MaterialTheme.typography.titleMedium,
+      )
+      Text(
+          text = symptom.days(),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Text(
+          text = symptom.strengthLine(),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    val count =
+        pluralStringResource(
+            R.plurals.symptom_summary_symptom_count_description,
+            symptom.count,
+            symptom.count,
+        )
+    Text(
+        text = stringResource(R.string.symptom_summary_symptom_count, symptom.count),
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.primary,
+        // "Logged 9 times" rather than "9 multiplication sign"
+        modifier = Modifier.semantics { contentDescription = count },
+    )
+  }
+}
+
+/** "29 Oct", "3 and 5 Nov" for two entries, or "12 Oct to 5 Nov". */
+@Composable
+private fun SummarySymptom.days(): String =
+    daysBetween(
+        firstDay,
+        lastDay,
+        if (count == 2) R.string.symptom_summary_symptom_two_days
+        else R.string.symptom_summary_symptom_days,
+    )
+
+/** "Highest: Severe · Latest: Moderate", or that no strength was given. */
+@Composable
+private fun SummarySymptom.strengthLine(): String {
+  val given = strengths ?: return stringResource(R.string.symptom_summary_symptom_no_strength)
+  return stringResource(
+      R.string.symptom_summary_symptom_strengths,
+      stringResource(Severity.of(given.highest).label),
+      stringResource(Severity.of(given.latest).label),
+  )
+}
 
 /** "Today", "Yesterday" or the date, above the entries of that day. */
 @Composable

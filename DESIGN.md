@@ -404,6 +404,9 @@ Time, title, detail and a 48 dp check target. A taken dose dims (On Surface Vari
 ### Progress
 Circular progress, 48 dp, centered where the content will appear; the small on-primary variant sits inside a button ("Signing you in…").
 
+### Chart
+The symptoms summary's "How hard each day felt", in a white card: a 96 dp plot (taller with large text, so each band fits its label) with 1 dp Outline Variant lines topping the Mild, Moderate and Severe bands, labeled in Label Small. One Primary bar per day, Small corners, 55 % of the day's width and 10 dp at most; an 8 dp open dot with a 1.5 dp border for a day logged without an intensity. Dates in Label Small under the first day and every seventh, then the last ("Today").
+
 ## Patterns
 
 ### Loading, empty, error, offline
