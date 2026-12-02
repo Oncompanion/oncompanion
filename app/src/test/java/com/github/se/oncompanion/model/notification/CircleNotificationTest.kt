@@ -27,8 +27,18 @@ class CircleNotificationTest {
 
   /** The section isn't stored: it follows from the kind, so the two never disagree. */
   @Test
-  fun aPrescriptionNotificationBelongsToPrescriptions() {
-    assertEquals(CarePermission.PRESCRIPTIONS, added("presc-1").section)
+  fun eachKindBelongsToTheSectionOfItsItem() {
+    val cases =
+        mapOf(
+            NotificationKind.PRESCRIPTION_ADDED to CarePermission.PRESCRIPTIONS,
+            NotificationKind.SYMPTOM_LOGGED to CarePermission.SYMPTOMS,
+            NotificationKind.APPOINTMENT_ADDED to CarePermission.PLANNING,
+            NotificationKind.EVENT_CONFIRMED to CarePermission.EVENTS,
+        )
+    assertEquals(NotificationKind.entries.toSet(), cases.keys)
+    for ((kind, section) in cases) {
+      assertEquals("$kind", section, added("item-1").copy(kind = kind).section)
+    }
   }
 
   /** The app refuses what the rules would: a blank or too long name, a blank item. */
