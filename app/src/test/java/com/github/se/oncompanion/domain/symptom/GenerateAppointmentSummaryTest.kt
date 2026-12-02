@@ -482,6 +482,50 @@ class GenerateAppointmentSummaryTest {
   }
 
   @Test
+  fun useCase_followsTheAppointmentsThatSetItsPeriod() = runTest {
+    val symptoms = FakeSymptomRepository(clock = { now })
+    val appointments = FakeAppointmentRepository()
+    symptoms.seed(
+        "alice",
+        entry("october", "2026-10-20T08:00"),
+        entry("november", "2026-11-03T08:00"),
+        entry("today", "2026-11-07T08:00"),
+    )
+    val checkUp = appointment("check-up", "2026-11-20T09:30")
+    appointments.seed("alice", appointment("blood", "2026-10-12T10:00"), checkUp)
+    val generate = GenerateAppointmentSummary(symptoms, appointments, Clock.fixed(now, zurich))
+
+    val summaries = mutableListOf<SymptomSummary>()
+    val period = MutableStateFlow<SummaryPeriod>(SummaryPeriod.SinceLastAppointment)
+    val collecting = launch { generate("alice", "check-up", period).take(4).toList(summaries) }
+    runCurrent()
+    // A newer appointment starts the period later
+    val scanId = appointments.addAppointment("alice", appointment("scan", "2026-11-01T10:00"))
+    runCurrent()
+    // The check-up moved into the past now ends it
+    appointments.updateAppointment("alice", checkUp.copy(scheduledAt = at("2026-11-05T09:30")))
+    runCurrent()
+    // Without the scan, it starts at the blood test again
+    appointments.deleteAppointment("alice", scanId)
+    collecting.join()
+
+    assertEquals(
+        listOf(
+            listOf("october", "november", "today"),
+            listOf("november", "today"),
+            listOf("november"),
+            listOf("october", "november"),
+        ),
+        summaries.map { it.ids() },
+    )
+    assertEquals(
+        listOf("blood", "scan", "scan", "blood"),
+        summaries.map { it.range.previousAppointment?.title },
+    )
+    assertEquals(at("2026-11-05T09:30"), summaries.last().range.until)
+  }
+
+  @Test
   fun useCase_readsTheOwnersData() = runTest {
     val symptoms = FakeSymptomRepository(clock = { now })
     symptoms.seed("bob", entry("bob's", "2026-11-05T08:00"))
