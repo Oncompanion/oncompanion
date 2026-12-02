@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.ui.prescription
 
+import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.domain.carecircle.followedPatientAccess
@@ -19,6 +20,9 @@ import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.medication.SeenPrescriptions
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsInMemory
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.ui.VirtualClock
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.Clock
@@ -29,11 +33,13 @@ import java.time.ZoneOffset
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -819,4 +825,134 @@ class PrescriptionsViewModelTest {
             viewModel.uiState.value.waiting.single().confirmation,
         )
       }
+
+  // ----- Notifications seen on the tab -----
+
+  private val notifications = FakeNotificationRepository { clock.instant() }
+
+  /** Marc's notification that he added prescription [itemId], an hour ago, not seen yet. */
+  private fun addedNotification(itemId: String) =
+      CircleNotification(
+          kind = NotificationKind.PRESCRIPTION_ADDED,
+          itemId = itemId,
+          actorUid = "marc",
+          actorFirstName = "Marc",
+          createdAt = clock.instant().minusSeconds(3600),
+      )
+
+  /** Whether each of [uid]'s notifications is seen, by prescription. */
+  private fun seenOf(uid: String = this.uid) =
+      notifications.notificationsOf(uid).associate { it.itemId to it.seen }
+
+  private val marking = mutableListOf<PrescriptionsViewModel>()
+
+  private fun patientList(auth: AuthRepository = signedIn()) =
+      PrescriptionsViewModel(auth, repository, clock, notificationRepository = notifications).also {
+        marking += it
+      }
+
+  /**
+   * Runs [test], then stops the ViewModels it created, also when it fails: one still marking
+   * follows the fake's 7-day window, which never ends on a clock that doesn't move, so a failing
+   * check would hang the test instead of failing it.
+   */
+  private fun runMarkingTest(test: suspend TestScope.() -> Unit) =
+      runTest(dispatcher) {
+        try {
+          test()
+        } finally {
+          marking.forEach { it.viewModelScope.cancel() }
+        }
+      }
+
+  @Test
+  fun theOpenTab_marksTheNotificationsOfTheListedPrescriptionsSeen() = runMarkingTest {
+    repository.seed(uid, added("p1", PrescriptionConfirmation.PENDING, by = "marc"))
+    notifications.deliver(uid, addedNotification("p1"))
+    // Its prescription hasn't reached the phone yet: not on the screen
+    notifications.deliver(uid, addedNotification("p2"))
+    val viewModel = patientList()
+    advanceUntilIdle()
+    // Only read: the tab isn't on screen yet
+    assertEquals(mapOf("p1" to false, "p2" to false), seenOf())
+
+    val open = viewModel.markSeenWhileShown()
+    runCurrent()
+
+    assertEquals(mapOf("p1" to true, "p2" to false), seenOf())
+    // Its prescription arrives while the tab is open
+    repository.seed(uid, added("p2", PrescriptionConfirmation.PENDING, by = "marc"))
+    runCurrent()
+    assertEquals(true, seenOf()["p2"])
+    open.cancel()
+  }
+
+  @Test
+  fun afterLeavingTheTab_aNewOneStaysUnseen() = runMarkingTest {
+    repository.seed(uid, added("p1", PrescriptionConfirmation.PENDING, by = "marc"))
+    val viewModel = patientList()
+    advanceUntilIdle()
+    val open = viewModel.markSeenWhileShown()
+    runCurrent()
+    open.cancel()
+
+    notifications.deliver(uid, addedNotification("p1"))
+    runCurrent()
+
+    assertEquals(false, seenOf()["p1"])
+  }
+
+  @Test
+  fun aListThatCantBeRead_marksNothingSeen() = runMarkingTest {
+    repository.seed(uid, added("p1", PrescriptionConfirmation.PENDING, by = "marc"))
+    repository.readError = IllegalStateException("no cache")
+    notifications.deliver(uid, addedNotification("p1"))
+    val viewModel = patientList()
+    advanceUntilIdle()
+    assertEquals(PrescriptionsLoad.FAILED, viewModel.uiState.value.load)
+
+    val open = viewModel.markSeenWhileShown()
+    runCurrent()
+
+    assertEquals(false, seenOf()["p1"])
+    open.cancel()
+  }
+
+  @Test
+  fun signedOut_marksNothingSeen() = runMarkingTest {
+    notifications.deliver(uid, addedNotification("p1"))
+    val viewModel = patientList(FakeAuthRepository())
+    advanceUntilIdle()
+
+    val open = viewModel.markSeenWhileShown()
+    runCurrent()
+
+    assertEquals(false, seenOf()["p1"])
+    open.cancel()
+  }
+
+  @Test
+  fun caregiver_theirPatientsListMarksNothingSeen() = runMarkingTest {
+    repository.seed("patient", added("p1", PrescriptionConfirmation.PENDING, by = "lea"))
+    // The caregiver's own notifications are never about the patient's list
+    notifications.deliver("caregiver", addedNotification("p1"))
+    val viewModel =
+        PrescriptionsViewModel(
+                signedIn("caregiver"),
+                repository,
+                clock,
+                patientUid = "patient",
+                resolveSection = followedPatientAccess(CarePermission.PRESCRIPTIONS),
+                notificationRepository = notifications,
+            )
+            .also { marking += it }
+    advanceUntilIdle()
+    assertEquals(listOf("p1"), viewModel.ids)
+
+    val open = viewModel.markSeenWhileShown()
+    runCurrent()
+
+    assertEquals(false, seenOf("caregiver")["p1"])
+    open.cancel()
+  }
 }

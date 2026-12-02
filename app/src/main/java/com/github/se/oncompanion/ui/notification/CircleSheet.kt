@@ -78,11 +78,15 @@ internal fun CircleSheetScreen(
     onOpen: (String) -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-  // Keeps "Today" and "Yesterday" right while the sheet is on screen: refreshes when it comes back,
-  // then at each midnight, as on the journal
+  // While the sheet is on screen: keeps "Today" and "Yesterday" right (refreshed when it comes
+  // back, then at each midnight, as on the journal), and marks what it shows seen, so the dot goes
   LifecycleResumeEffect(viewModel) {
     val following = viewModel.followToday()
-    onPauseOrDispose { following.cancel() }
+    val marking = viewModel.markSeenWhileShown()
+    onPauseOrDispose {
+      following.cancel()
+      marking.cancel()
+    }
   }
   CircleSheetContent(uiState, onManage, onAddSomeone, onOpen, viewModel::retry)
 }
