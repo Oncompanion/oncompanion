@@ -786,6 +786,21 @@ class AppNavHostTest {
     composeTestRule.runOnIdle { assertNull(navController.previousBackStackEntry) }
   }
 
+  @Test
+  fun caregiverMode_settings_haveNoNotificationsRow() {
+    val (auth, invites, circles) = followingCaregiver("p-anne" to "Anne")
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+    )
+    waitForTag(C.Tag.overview_whose_care)
+    composeTestRule.runOnUiThread { navController.navigate(Route.SETTINGS) }
+    waitForTag(C.Tag.settings_screen)
+    composeTestRule.onNodeWithTag(C.Tag.settings_notifications).assertDoesNotExist()
+  }
+
   private fun removedMessage(firstName: String) =
       ApplicationProvider.getApplicationContext<Context>()
           .getString(R.string.removed_from_circle, firstName)
@@ -1101,6 +1116,8 @@ class AppNavHostTest {
           .isNotEmpty()
     }
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_add).assertDoesNotExist()
+    // The summary is the patient's to show their doctor
+    composeTestRule.onNodeWithTag(C.Tag.symptom_journal_summary).assertDoesNotExist()
   }
 
   @Test
@@ -2431,6 +2448,31 @@ class AppNavHostTest {
           .performScrollTo()
           .assertIsNotSelected()
     }
+  }
+
+  @Test
+  fun symptomJournalSummaryButton_opensTheSummary_andBackReturns() {
+    val symptoms =
+        FakeSymptomRepository().apply {
+          seed(
+              "patient",
+              SymptomEntry(
+                  id = "s1",
+                  types = listOf(SymptomType.FATIGUE),
+                  occurredAt = Instant.now().minus(1, ChronoUnit.HOURS),
+              ),
+          )
+        }
+    setNavHost(Route.SYMPTOMS, authRepository = signedInPatient(), symptomRepository = symptoms)
+    composeTestRule.onNodeWithTag(C.Tag.symptom_journal_summary).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_screen).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.SYMPTOM_SUMMARY, NavigationActions(navController).currentRoute())
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_back_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptoms_screen).assertIsDisplayed()
   }
 
   @Test

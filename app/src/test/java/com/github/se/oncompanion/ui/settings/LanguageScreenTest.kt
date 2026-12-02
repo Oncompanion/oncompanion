@@ -72,7 +72,7 @@ class LanguageScreenTest {
     compose.onNodeWithText("Suivre l’appareil").assertIsDisplayed()
     compose.onNodeWithText("English").assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.language_french).assertIsSelected()
-    compose.onNodeWithText("mercredi 18 novembre, 14:30").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("18 nov. 2026 · 14:30").performScrollTo().assertIsDisplayed()
   }
 
   @Test
@@ -81,7 +81,7 @@ class LanguageScreenTest {
     compose.setContent { OncompanionTheme { LanguageContent(AppLanguage.FOLLOW_DEVICE, {}) {} } }
 
     compose.onNodeWithTag(C.Tag.language_device).assertIsSelected()
-    compose.onNodeWithText("mercredi 18 novembre, 14:30").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("18 nov. 2026 · 14:30").performScrollTo().assertIsDisplayed()
   }
 
   @Test

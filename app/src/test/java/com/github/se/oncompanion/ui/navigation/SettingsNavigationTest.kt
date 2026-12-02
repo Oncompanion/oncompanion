@@ -12,6 +12,10 @@ import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.reminder.FakeNotificationPreferencesRepository
+import com.github.se.oncompanion.model.reminder.NotificationCategory
+import com.github.se.oncompanion.model.reminder.NotificationPreferences
+import com.github.se.oncompanion.model.reminder.NotificationPreferencesRepositoryProvider
 import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.model.settings.FakeSettingsRepository
 import com.github.se.oncompanion.model.settings.SettingsRepositoryProvider
@@ -38,12 +42,52 @@ class SettingsNavigationTest {
   private val originalSettings = SettingsRepositoryProvider.repository
   private val originalAuth = AuthRepositoryProvider.repository
   private val originalProfiles = UserProfileRepositoryProvider.repository
+  private val originalPreferences = NotificationPreferencesRepositoryProvider.repository
 
   @After
   fun restoreProviders() {
     SettingsRepositoryProvider.repository = originalSettings
     AuthRepositoryProvider.repository = originalAuth
     UserProfileRepositoryProvider.repository = originalProfiles
+    NotificationPreferencesRepositoryProvider.repository = originalPreferences
+  }
+
+  @Test
+  fun aPatientsSettings_openNotifications_andTheirSwitchesSaveForTheAccount() {
+    SettingsRepositoryProvider.repository = FakeSettingsRepository()
+    val preferences = FakeNotificationPreferencesRepository()
+    NotificationPreferencesRepositoryProvider.repository = preferences
+    val auth = FakeAuthRepository()
+    val user = runBlocking { auth.signInWithGoogle("settings") }
+    AuthRepositoryProvider.repository = auth
+    UserProfileRepositoryProvider.repository =
+        FakeUserProfileRepository().apply { seed(UserProfile(user.uid, Role.PATIENT, "Alex")) }
+    lateinit var nav: TestNavHostController
+    compose.setContent {
+      val context = LocalContext.current
+      nav = remember {
+        TestNavHostController(context).apply { navigatorProvider.addNavigator(ComposeNavigator()) }
+      }
+      OncompanionTheme {
+        AppNavHost(
+            navController = nav,
+            startRoute = Route.SETTINGS,
+            credentialProvider = FakeGoogleCredentialProvider(),
+        )
+      }
+    }
+    compose.onNodeWithTag(C.Tag.settings_notifications).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.notification_settings_screen).assertIsDisplayed()
+    compose.runOnIdle { assertEquals(Screen.NOTIFICATION_SETTINGS, nav.currentDestination?.route) }
+    compose
+        .onNodeWithTag(C.Tag.notificationSettingsSwitch(NotificationCategory.EVENTS.name))
+        .performScrollTo()
+        .performClick()
+    compose.runOnIdle {
+      assertEquals(NotificationPreferences(events = false), preferences.saved.value[user.uid])
+    }
+    compose.onNodeWithTag(C.Tag.settings_back).performClick()
+    compose.onNodeWithTag(C.Tag.settings_screen).assertIsDisplayed()
   }
 
   @Test

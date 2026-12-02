@@ -141,6 +141,8 @@ object Screen {
   /** The [SYMPTOM_EDIT] screen of the symptom [symptomId]. */
   fun symptomEdit(symptomId: String) = "symptoms_edit/$symptomId"
 
+  const val SYMPTOM_SUMMARY = "symptoms_summary"
+
   // Route.PRESCRIPTIONS
   const val PRESCRIPTIONS = "prescriptions_home"
   const val PRESCRIPTION_ADD = "prescriptions_add"
@@ -205,6 +207,7 @@ object Screen {
   const val DATE_TIME_SETTINGS = "settings_date_time"
   const val TIME_FORMAT_SETTINGS = "settings_time_format"
   const val DATE_FORMAT_SETTINGS = "settings_date_format"
+  const val NOTIFICATION_SETTINGS = "settings_notifications"
 
   // Route.PROFILE
   const val PROFILE = "profile_home"

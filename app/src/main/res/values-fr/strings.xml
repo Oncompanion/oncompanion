@@ -239,6 +239,32 @@
     <string name="symptom_edit_title_for">Modifier l’entrée de %1$s</string>
     <string name="symptom_delete_title_for">Supprimer l’entrée de %1$s\u202F?</string>
     <string name="symptom_delete_message_for">Elle sera supprimée du journal de symptômes de %1$s. Cette action est irréversible.</string>
+    <string name="symptom_summary_title">Résumé des symptômes</string>
+    <string name="symptom_summary_error_title">Impossible de charger votre résumé des symptômes</string>
+    <string name="symptom_summary_appointment_place">%1$s · %2$s · %3$s</string>
+    <string name="symptom_summary_period_label">Période · %1$s</string>
+    <string name="symptom_summary_period_since_last">depuis votre dernier rendez-vous</string>
+    <string name="symptom_summary_period_last_7">7 derniers jours</string>
+    <string name="symptom_summary_period_last_30">30 derniers jours</string>
+    <string name="symptom_summary_period_dates">vos dates</string>
+    <string name="symptom_summary_period_limited">Seuls les 90 derniers jours sont affichés</string>
+    <string name="symptom_summary_days">%1$s – %2$s</string>
+    <string name="symptom_summary_headline">%1$s · %2$s</string>
+    <plurals name="symptom_summary_entries">
+        <item quantity="one">%1$d entrée</item>
+        <item quantity="many">%1$d entrées</item>
+        <item quantity="other">%1$d entrées</item>
+    </plurals>
+    <plurals name="symptom_summary_symptoms">
+        <item quantity="one">%1$d symptôme</item>
+        <item quantity="many">%1$d symptômes</item>
+        <item quantity="other">%1$d symptômes</item>
+    </plurals>
+    <string name="symptom_summary_entries_title">Entrées</string>
+    <string name="symptom_summary_empty_title">Aucun symptôme noté sur cette période</string>
+    <string name="symptom_summary_empty_message">Vous n’avez rien noté %1$s.</string>
+    <string name="symptom_summary_empty_from">du %1$s au %2$s</string>
+    <string name="symptom_summary_empty_on">le %1$s</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>
@@ -247,6 +273,7 @@
     <string name="overview_greeting_afternoon_name">Bonjour, %1$s</string>
     <string name="overview_greeting_evening">Bonsoir</string>
     <string name="overview_greeting_evening_name">Bonsoir, %1$s</string>
+    <string name="overview_date_heading">%1$s %2$s</string>
     <string name="overview_next_appointment">PROCHAIN RENDEZ-VOUS</string>
     <string name="overview_today_at">Aujourd’hui, %1$s</string>
     <string name="overview_tomorrow_at">Demain, %1$s</string>
@@ -940,6 +967,19 @@
     <string name="settings_text_size">Taille du texte</string>
     <string name="settings_text_size_percent">%1$d%% · Réglage du téléphone</string>
     <string name="settings_text_size_unavailable">Impossible d’ouvrir les réglages de taille du texte du téléphone.</string>
+    <string name="notification_settings_title">Notifications</string>
+    <string name="notification_settings_summary">Choisissez les rappels que vous recevez</string>
+    <string name="notification_settings_intro">Choisissez les rappels qu’oncompanion vous envoie. Vos choix sont enregistrés avec votre compte.</string>
+    <string name="notification_settings_appointments">Rendez-vous</string>
+    <string name="notification_settings_appointments_hint">Avant les rendez-vous pour lesquels vous avez choisi un rappel</string>
+    <string name="notification_settings_events">Événements</string>
+    <string name="notification_settings_events_hint">Avant les événements auxquels vous êtes inscrit·e</string>
+    <string name="notification_settings_medications">Médicaments</string>
+    <string name="notification_settings_medications_hint">Aux heures choisies pour vos médicaments</string>
+    <string name="notification_settings_offer">Autorisez les notifications pour recevoir ces rappels.</string>
+    <string name="notification_settings_blocked">Les notifications sont bloquées dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
+    <string name="notification_settings_channel">Les rappels de soins sont bloqués dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
+    <string name="notification_settings_exact">Autorisez les alarmes et rappels dans les paramètres Android pour recevoir ces rappels à l’heure.</string>
 
     <!-- Circle notifications -->
     <string name="circle_sheet_added">%1$s · %2$s · ajoutée</string>

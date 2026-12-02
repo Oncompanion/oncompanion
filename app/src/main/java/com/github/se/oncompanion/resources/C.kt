@@ -286,6 +286,17 @@ object C {
     const val symptom_voice_not_now = "symptom_voice_not_now"
     const val symptom_voice_downloading = "symptom_voice_downloading"
     const val symptom_voice_online_only = "symptom_voice_online_only"
+    // Symptoms summary
+    const val symptom_summary_screen = "symptom_summary_screen"
+    const val symptom_summary_loading = "symptom_summary_loading"
+    const val symptom_summary_error = "symptom_summary_error"
+    const val symptom_summary_retry = "symptom_summary_retry"
+    const val symptom_summary_list = "symptom_summary_list"
+    const val symptom_summary_appointment = "symptom_summary_appointment"
+    const val symptom_summary_period = "symptom_summary_period"
+    const val symptom_summary_headline = "symptom_summary_headline"
+    const val symptom_summary_empty = "symptom_summary_empty"
+    const val symptom_journal_summary = "symptom_journal_summary"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"
     // Settings
@@ -314,12 +325,19 @@ object C {
     const val settings_date_format_screen = "settings_date_format_screen"
     const val settings_format_preview = "settings_format_preview"
     const val settings_text_size = "settings_text_size"
+    const val settings_notifications = "settings_notifications"
+    const val notification_settings_screen = "notification_settings_screen"
+    const val notification_settings_access = "notification_settings_access"
+    const val notification_settings_access_action = "notification_settings_access_action"
 
     /** Identifies a clock-format option by its stable preference name. */
     fun settingsTimeChoice(name: String) = "settings_time_choice_$name"
 
     /** Identifies a date-format option by its stable preference name. */
     fun settingsDateChoice(name: String) = "settings_date_choice_$name"
+
+    /** Identifies a Notifications settings switch by its reminder category's name. */
+    fun notificationSettingsSwitch(name: String) = "notification_settings_switch_$name"
 
     // Profile
     const val profile_edit = "profile_edit"
@@ -409,6 +427,12 @@ object C {
      * [com.github.se.oncompanion.model.symptom.SymptomType] name.
      */
     fun symptomDetailStrengthBar(type: String) = "symptom_detail_strength_bar_$type"
+
+    /** The header of a day of the summary's entries; [date] is ISO. */
+    fun symptomSummaryDay(date: String) = "symptom_summary_day_$date"
+
+    /** An entry of the summary, by its ID. */
+    fun symptomSummaryEntry(symptomId: String) = "symptom_summary_entry_$symptomId"
 
     // Care circle
     const val care_circle_back_button = "care_circle_back_button"
