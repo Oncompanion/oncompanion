@@ -82,6 +82,8 @@ object C {
     const val planning_view_week = "planning_view_week"
     const val planning_view_month = "planning_view_month"
     const val planning_shared_only = "planning_shared_only"
+    const val planning_skeleton = "planning_skeleton"
+    const val planning_error_hint = "planning_error_hint"
 
     fun planningDay(date: String) = "planning_day_$date"
 

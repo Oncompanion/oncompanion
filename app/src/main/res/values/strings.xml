@@ -13,7 +13,7 @@
     <string name="planning_empty">Nothing planned for this day</string>
     <string name="planning_empty_hint">Tap + to add a doctor appointment.</string>
     <string name="planning_loading">Loading planning</string>
-    <string name="planning_error">We couldn’t load your planning.</string>
+    <string name="planning_error">Couldn\'t load your planning.</string>
     <string name="planning_retry">Retry</string>
     <string name="planning_no_set_time">No set time</string>
     <string name="planning_scheduled">Scheduled</string>
@@ -38,13 +38,15 @@
     <string name="planning_status_detail">%1$s · %2$s</string>
     <!-- The day and time an event over several days ends: "Wed 10:00", or "Nov 25 10:00" a week or more away -->
     <string name="planning_day_time">%1$s\u00A0%2$s</string>
-    <!-- The Planning band and view switcher -->
+    <!-- The Planning band, view switcher and error state -->
     <string name="planning_title_for">%1$s\'s planning</string>
     <string name="planning_view_list">List</string>
     <string name="planning_view_three_days">3 days</string>
     <string name="planning_view_week">Week</string>
     <string name="planning_view_month">Month</string>
     <string name="planning_view_coming_soon">This view is coming soon.</string>
+    <string name="planning_error_for">Couldn\'t load %1$s\'s planning.</string>
+    <string name="planning_error_hint">Please try again.</string>
 
     <!-- Placeholder titles, replaced when each screen is implemented -->
     <string name="onboarding_role_title">Who are you?</string>

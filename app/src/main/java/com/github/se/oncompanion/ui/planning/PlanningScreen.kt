@@ -6,6 +6,7 @@ package com.github.se.oncompanion.ui.planning
 
 import android.text.format.DateFormat
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -46,6 +47,7 @@ import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.StoneCard
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
@@ -417,37 +419,24 @@ internal fun PlanningAgenda(
             onItemClick.takeIf { canOpenItem(item) }?.let { open -> { open(item) } },
         )
       }
+  val hasItems = state.untimedItems.isNotEmpty() || state.scheduledItems.isNotEmpty()
+  val errorTitle =
+      caregiverOf?.let { stringResource(R.string.planning_error_for, it) }
+          ?: stringResource(R.string.planning_error)
   Column(modifier.fillMaxWidth()) {
-    if (state.isLoading) {
-      val label = stringResource(R.string.planning_loading)
-      LinearProgressIndicator(
-          Modifier.fillMaxWidth().testTag(C.Tag.planning_loading).semantics {
-            contentDescription = label
-          }
-      )
-    }
-    if (state.hasError) {
-      Column(Modifier.padding(16.dp).testTag(C.Tag.planning_error)) {
-        Text(stringResource(R.string.planning_error))
-        LakeButton(
-            text = stringResource(R.string.planning_retry),
-            onClick = onRetry,
-            style = LakeButtonStyle.Text,
-            modifier = Modifier.testTag(C.Tag.planning_retry),
-        )
-      }
-    }
     if (state.isNotShared && caregiverOf != null) {
       // Keep calendar navigation available without showing the patient's unshared entries.
       Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         header?.invoke()
         NotSharedMessage(caregiverOf, CarePermission.PLANNING)
       }
-    } else if (
-        (state.untimedItems.isEmpty() && state.scheduledItems.isEmpty()) &&
-            !state.isLoading &&
-            !state.hasError
-    ) {
+    } else if (!hasItems && (state.isLoading || state.hasError)) {
+      // Nothing to show yet: placeholder rows while reading, or the error and its Retry
+      Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        header?.invoke()
+        if (state.hasError) PlanningErrorCard(errorTitle, onRetry) else PlanningSkeleton()
+      }
+    } else if (!hasItems) {
       Column(
           Modifier.fillMaxSize()
               .then(
@@ -472,6 +461,16 @@ internal fun PlanningAgenda(
         }
       }
     } else {
+      // Cached entries stay readable while they refresh or after a failed read
+      if (state.isLoading) {
+        val label = stringResource(R.string.planning_loading)
+        LinearProgressIndicator(
+            Modifier.fillMaxWidth().testTag(C.Tag.planning_loading).semantics {
+              contentDescription = label
+            }
+        )
+      }
+      if (state.hasError) PlanningErrorCard(errorTitle, onRetry)
       LazyColumn(
           Modifier.testTag(C.Tag.planning_list),
           state = listState,
@@ -519,6 +518,66 @@ private fun RowSpacing(content: @Composable () -> Unit) {
     content()
   }
 }
+
+/**
+ * Three gray rows in the shape of the agenda's cards while nothing is known yet, so the list
+ * doesn't jump when the entries arrive. Read out as loading.
+ */
+@Composable
+private fun PlanningSkeleton() {
+  val label = stringResource(R.string.planning_loading)
+  Column(
+      Modifier.fillMaxWidth().testTag(C.Tag.planning_loading).semantics {
+        contentDescription = label
+      }
+  ) {
+    repeat(SKELETON_ROWS) {
+      RowSpacing {
+        Box(
+            Modifier.fillMaxWidth()
+                .height(SKELETON_ROW_HEIGHT)
+                .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large)
+                .testTag(C.Tag.planning_skeleton)
+        )
+      }
+    }
+  }
+}
+
+/**
+ * Why the planning couldn't be read, with a Retry. A caregiver reads the patient's name in it, so
+ * they know whose planning failed.
+ */
+@Composable
+private fun PlanningErrorCard(title: String, onRetry: () -> Unit) {
+  RowSpacing {
+    StoneCard(Modifier.testTag(C.Tag.planning_error)) {
+      Column(
+          Modifier.padding(Spacing.lg),
+          verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+      ) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.planning_error_hint),
+            Modifier.testTag(C.Tag.planning_error_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LakeButton(
+            text = stringResource(R.string.planning_retry),
+            onClick = onRetry,
+            style = LakeButtonStyle.Outlined,
+            modifier = Modifier.testTag(C.Tag.planning_retry),
+        )
+      }
+    }
+  }
+}
+
+private const val SKELETON_ROWS = 3
+
+/** About one row: a title and a detail line in their card. */
+private val SKELETON_ROW_HEIGHT = 72.dp
 
 /** Rows stop at 512 dp, on the left, in a wide window. */
 private val ROW_MAX_WIDTH = 512.dp

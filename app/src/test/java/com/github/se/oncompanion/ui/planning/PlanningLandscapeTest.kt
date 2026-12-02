@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.model.planning.*
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
@@ -20,6 +21,7 @@ import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -124,7 +126,7 @@ class PlanningLandscapeTest {
         )
     for ((value, tag) in cases) {
       compose.runOnIdle { current = value }
-      if (tag == C.Tag.planning_empty) compose.onNodeWithTag(tag).performScrollTo()
+      if (!value.isLoading) compose.onNodeWithTag(tag).performScrollTo()
       if (value.isLoading) compose.onNodeWithTag(tag).assertIsDisplayed()
       else compose.onNodeWithTag(tag).assertIsFullyVisible()
       if (value.hasError)
@@ -135,6 +137,33 @@ class PlanningLandscapeTest {
     }
     assertEquals(1, retries)
     compose.onNodeWithTag(C.Tag.planning_today).performScrollTo().assertIsFullyVisible()
+  }
+
+  /** Held sideways, rows keep a readable width and the error card above them fits. */
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscapeRowsStayReadableAndTheErrorCardFits() {
+    var retries = 0
+    compose.setContent {
+      OncompanionTheme {
+        PlanningContent(
+            state().copy(hasError = true),
+            day,
+            zone,
+            PlanningActions({}, {}, {}, {}, { retries++ }),
+            now = day.atTime(12, 0).atZone(zone).toInstant(),
+        )
+      }
+    }
+    val maxWidth = with(compose.density) { 512.dp.toPx() }
+    val rowTag = C.Tag.planningItem(entries.first().key)
+    compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasTestTag(rowTag))
+    val width = compose.onNodeWithTag(rowTag).fetchSemanticsNode().boundsInRoot.width
+    assertTrue("a row is $width px wide, more than 512 dp", width <= maxWidth + 0.5f)
+    // With cached rows the error card stays above the agenda rather than scrolling with it
+    compose.onNodeWithTag(C.Tag.planning_error).assertIsFullyVisible()
+    compose.onNodeWithTag(C.Tag.planning_retry).performClick()
+    assertEquals(1, retries)
   }
 
   /** Revoking access hides entries but keeps the calendar usable in landscape. */

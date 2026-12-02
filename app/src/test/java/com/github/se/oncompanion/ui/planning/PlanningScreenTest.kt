@@ -183,6 +183,8 @@ class PlanningScreenTest {
   fun loadingDoesNotShowEmpty() {
     render(state(loading = true))
     compose.onNodeWithTag(C.Tag.planning_loading).assertIsDisplayed()
+    // Gray rows in the shape of the cards, not an empty day
+    compose.onAllNodesWithTag(C.Tag.planning_skeleton).assertCountEquals(3)
     compose.onNodeWithTag(C.Tag.planning_empty).assertDoesNotExist()
   }
 
@@ -191,8 +193,11 @@ class PlanningScreenTest {
     var retries = 0
     render(state(error = true), onRetry = { retries++ })
     compose.onNodeWithTag(C.Tag.planning_error).assertIsDisplayed()
+    compose.onNodeWithText("Couldn't load your planning.").assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_error_hint).assertTextEquals("Please try again.")
     compose.onNodeWithTag(C.Tag.planning_retry).performClick()
     compose.onNodeWithTag(C.Tag.planning_empty).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.planning_skeleton).assertDoesNotExist()
     assertEquals(1, retries)
   }
 
@@ -480,6 +485,14 @@ class PlanningScreenTest {
     compose.onNodeWithText("Anne doesn't share Planning with you").assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_empty).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.planning_list).assertDoesNotExist()
+  }
+
+  @Test
+  fun caregiver_planningError_namesThePatient() {
+    renderCaregiver(state(error = true))
+
+    compose.onNodeWithText("Couldn't load Anne's planning.").assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_retry).assertIsDisplayed()
   }
 
   @Test
