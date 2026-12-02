@@ -118,7 +118,8 @@ class RestoreRemindersTest {
 
   @Test
   fun rebootRebuildsBothKinds_despiteOldReceipts_andKeepsStableIdentities() = runTest {
-    assertEquals(ReminderRestoration.COMPLETE, restore()())
+    val boundary: ReminderRestorer = restore()
+    assertEquals(ReminderRestoration.COMPLETE, boundary.restore())
     val expected = scheduler.reminders.toMap()
     assertEquals(2, expected.size)
     scheduler.reminders.clear()
@@ -290,15 +291,23 @@ class RestoreRemindersTest {
 
   @Test
   fun cancellationAlwaysPropagates_andAlreadyDeliveredAppointmentIsNotReplayed() = runTest {
-    val cancelled =
+    val cancelledAppointments =
         object : AppointmentRepository by appointments {
           override suspend fun getCachedAppointments(uid: String): List<Appointment> =
               throw CancellationException()
         }
-    try {
-      restore(cancelled)()
-      fail("Cancellation must propagate")
-    } catch (_: CancellationException) {}
+    val cancelledMedications =
+        object : MedicationRepository by medications {
+          override suspend fun getCachedMedications(uid: String): List<Medication> =
+              throw CancellationException()
+        }
+    for (boundary in
+        listOf(restore(repo = cancelledAppointments), restore(meds = cancelledMedications))) {
+      try {
+        boundary.restore()
+        fail("Cancellation must propagate rather than report completion or retry")
+      } catch (_: CancellationException) {}
+    }
     appointments.seed(
         "patient",
         Appointment("visit", "Fictional visit", noon.plusSeconds(120), AppointmentType.OTHER),
