@@ -244,6 +244,14 @@ fun AddSymptomContent(
                 modifier = Modifier.testTag(C.Tag.symptom_edit_error),
             )
           }
+      uiState.isEditUnavailable ->
+          MessageArea(Modifier.padding(innerPadding)) {
+            LakeMessageState(
+                title = stringResource(R.string.symptom_edit_unavailable_title),
+                message = stringResource(R.string.symptom_edit_unavailable_hint),
+                modifier = Modifier.testTag(C.Tag.symptom_edit_unavailable),
+            )
+          }
       uiState.isNotFound ->
           MessageArea(Modifier.padding(innerPadding)) {
             LakeMessageState(

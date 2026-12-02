@@ -263,4 +263,33 @@ class WhoseCareSheetTest {
     node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
     return layouts.single()
   }
+
+  @Test
+  fun theLakeHint_onlyWhenTheLakeHasAnotherBoatToTap() {
+    var state by mutableStateOf(fourPeople)
+    var hasBoats by mutableStateOf(true)
+    compose.setContent {
+      WhoseCareSheetContent(state, alex.uid, {}, {}, {}, {}, showsLakeHint = hasBoats)
+    }
+    val hint = compose.onNodeWithTag(C.Tag.whose_care_lake_hint)
+    hint.assertTextEquals("You can also tap a boat on the lake.")
+
+    val cases =
+        listOf(
+            // Alone: no other boat; loading or an error: no boat behind yet
+            fourPeople.copy(patients = listOf(alex)) to true,
+            WhoseCareUiState() to true,
+            fourPeople.copy(hasError = true) to true,
+            // Sideways or a large font: the header is a band, without boats
+            fourPeople to false,
+        )
+    for ((shown, boats) in cases) {
+      state = shown
+      hasBoats = boats
+      hint.assertDoesNotExist()
+    }
+    state = fourPeople.copy(patients = listOf(alex, anne))
+    hasBoats = true
+    hint.assertExists()
+  }
 }
