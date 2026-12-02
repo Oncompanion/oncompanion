@@ -55,6 +55,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /** The date of birth of Edit profile, typed or picked. In British English: DD/MM/YYYY. */
@@ -138,6 +139,43 @@ class EditProfileDateOfBirthTest {
       node(C.Tag.edit_profile_date_of_birth).assertTextContains(display)
       assertEquals(born, selected)
     }
+  }
+
+  @Test
+  fun deviceRegionChange_reformatsACompleteDraftAndPreservesItsDay() {
+    val (vm, _) = model()
+    val screen = @Composable { EditProfileScreen(onBack = {}, onSaved = {}, viewModel = vm) }
+    compose.setContent(screen)
+    compose.waitUntil(5000) { vm.uiState.value.status == EditProfileStatus.READY }
+    field().performTextInput("04051968")
+    field().assertTextContains("04/05/1968")
+
+    compose.runOnIdle { RuntimeEnvironment.setQualifiers("en-rUS") }
+    compose.activityRule.scenario.recreate()
+    compose.activity.setContent(content = screen)
+
+    field().assertTextContains("05/04/1968")
+    compose.runOnIdle { assertEquals(LocalDate.of(1968, 5, 4), vm.uiState.value.dateOfBirth) }
+  }
+
+  @Test
+  fun deviceRegionChange_keepsTheOrderOfAnUnfinishedDraftUntilItParses() {
+    val (vm, _) = model()
+    val screen = @Composable { EditProfileScreen(onBack = {}, onSaved = {}, viewModel = vm) }
+    compose.setContent(screen)
+    compose.waitUntil(5000) { vm.uiState.value.status == EditProfileStatus.READY }
+    field().performTextInput("0405")
+
+    compose.runOnIdle { RuntimeEnvironment.setQualifiers("en-rUS") }
+    compose.activityRule.scenario.recreate()
+    compose.activity.setContent(content = screen)
+
+    field().assertTextContains("04/05")
+    field().requestFocus().assertTextContains("DD/MM/YYYY")
+    node(C.Tag.edit_profile_save).performScrollTo().assertIsNotEnabled()
+    field().performTextReplacement("04051968")
+    field().assertTextContains("05/04/1968")
+    compose.runOnIdle { assertEquals(LocalDate.of(1968, 5, 4), vm.uiState.value.dateOfBirth) }
   }
 
   private fun field() = node(C.Tag.edit_profile_date_of_birth).performScrollTo()
@@ -336,11 +374,11 @@ class EditProfileDateOfBirthTest {
   }
 
   /**
-   * A day tapped in the picker but not confirmed yet survives the phone being turned and the user
+   * A day tapped in the picker but not confirmed yet survives a device region change and the user
    * switching to another app and back: OK then sets that day.
    */
   @Test
-  fun unconfirmedPickedDay_survivesRotationAndAppSwitch() {
+  fun unconfirmedPickedDay_survivesRegionChangeAndAppSwitch() {
     val (vm, profiles) = model()
     profiles.seed(UserProfile("uid-1", Role.PATIENT, "Alex", dateOfBirth = born))
     val screen = @Composable { EditProfileScreen(onBack = {}, onSaved = {}, viewModel = vm) }
@@ -356,6 +394,7 @@ class EditProfileDateOfBirthTest {
                 },
             LocalDate.of(1968, 3, 20) to
                 {
+                  compose.runOnIdle { RuntimeEnvironment.setQualifiers("en-rUS") }
                   compose.activityRule.scenario.recreate()
                   compose.activity.setContent(content = screen)
                 },
@@ -370,7 +409,8 @@ class EditProfileDateOfBirthTest {
       // The tapped day is selected: the headline shows it
       compose.onNodeWithText("${day.dayOfMonth} Mar 1968", substring = true).assertExists()
       interrupt()
-      compose.onNodeWithText("${day.dayOfMonth} Mar 1968", substring = true).assertExists()
+      val updatedDate = if (day.dayOfMonth == 20) "Mar 20, 1968" else "14 Mar 1968"
+      compose.onNodeWithText(updatedDate, substring = true).assertExists()
       node(C.Tag.edit_profile_date_of_birth_picker).assertExists()
       node(C.Tag.edit_profile_date_of_birth_confirm).performClick()
       compose.runOnIdle { assertEquals(day, vm.uiState.value.dateOfBirth) }

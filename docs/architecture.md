@@ -812,10 +812,11 @@ calendar precision.
 
 Ligue event ranges include the end date when they cross days.
 Profile uses the selected date format for the saved birth date. The edit field uses the selected
-numeric order or the phone's numeric order for a text format. Care Circle uses the date format
-for invite expiry and the shared message. Recent activity in the Your circle and Whose care?
-sheets uses both preferences. The language preview uses the same preferences when demonstrating
-French calendar text.
+numeric order or the phone's numeric order for a text format. A complete edit keeps its calendar
+day across format changes. Unfinished input keeps its original date order until it parses or is
+cleared. Care Circle uses the date format for invite expiry and the shared message. Recent
+activity in the Your circle and Whose care? sheets uses both preferences. The language preview
+uses the same preferences when demonstrating French calendar text.
 
 Symptom dates and times, including the Overview check-in, use the shared formatter. The journal
 keeps Today and Yesterday as relative headings. Other day headings use the selected date format,

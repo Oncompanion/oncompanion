@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -57,18 +58,21 @@ internal fun DateOfBirthField(
     onDateChange: (LocalDate?) -> Unit,
     onTyped: (String, LocalDate?) -> Unit,
 ) {
-  val locale = Resources.getSystem().configuration.locales[0]
+  val deviceLocale = Resources.getSystem().configuration.locales[0]
   val choice = displayDateTimeFormats().dateChoice
-  val format =
-      remember(locale, choice) {
+  val preferredPattern =
+      remember(LocalConfiguration.current, deviceLocale, choice) {
         when (choice) {
-          DateFormatPreference.DAY_MONTH_YEAR -> TypedDayFormat("dd/MM/yyyy")
-          DateFormatPreference.YEAR_MONTH_DAY -> TypedDayFormat("yyyy-MM-dd")
-          else -> TypedDayFormat.of(locale)
+          DateFormatPreference.DAY_MONTH_YEAR -> "dd/MM/yyyy"
+          DateFormatPreference.YEAR_MONTH_DAY -> "yyyy-MM-dd"
+          else -> TypedDayFormat.devicePattern(deviceLocale)
         }
       }
-  // What the user typed, else the date (as saved or picked)
-  val digits = typed ?: date?.let(format::digits).orEmpty()
+  // Preserve the input order only while the draft cannot be interpreted as a calendar day.
+  var draftPattern by rememberSaveable { mutableStateOf<String?>(null) }
+  val pattern = draftPattern?.takeIf { date == null && !typed.isNullOrEmpty() } ?: preferredPattern
+  val format = remember(pattern) { TypedDayFormat(pattern) }
+  val digits = date?.let(format::digits) ?: typed.orEmpty()
   val unreadable = digits.isNotEmpty() && date == null
   var focused by remember { mutableStateOf(false) }
   // After today: typed, or saved by another phone (ahead in time zone, or with a wrong clock)
@@ -83,7 +87,9 @@ internal fun DateOfBirthField(
       value = digits,
       onValueChange = {
         val newDigits = format.digitsOf(it)
-        onTyped(newDigits, format.parse(newDigits))
+        val parsed = format.parse(newDigits)
+        draftPattern = pattern.takeIf { newDigits.isNotEmpty() && parsed == null }
+        onTyped(newDigits, parsed)
       },
       enabled = enabled,
       label = { Text(stringResource(R.string.profile_date_of_birth)) },
@@ -127,6 +133,7 @@ internal fun DateOfBirthField(
         // A future date would open on a day that can't be picked
         date = date?.takeUnless { isInFuture } ?: today,
         onConfirm = {
+          draftPattern = null
           onDateChange(it)
           picking = false
         },
