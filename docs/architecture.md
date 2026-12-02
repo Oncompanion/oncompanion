@@ -808,7 +808,7 @@ Follow device uses the phone's date order and rereads the system clock mode on r
 Textual month names and AM/PM labels use the app locale.
 
 Planning and Overview format full dates and clock labels while keeping period labels at their
-calendar precision.
+calendar precision. The Overview day heading keeps the localized weekday alongside the date.
 
 Ligue event ranges include the end date when they cross days.
 Profile uses the selected date format for the saved birth date. The edit field uses the selected

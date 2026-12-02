@@ -72,6 +72,7 @@ import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
+import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.model.speech.FakeSpeechRecognizer
 import com.github.se.oncompanion.model.speech.SpeechRecognizer
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
@@ -83,7 +84,9 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.colorAt
+import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LakeButtonDefaults
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.common.TodayMedication
 import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -117,6 +120,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -301,14 +305,37 @@ class OverviewScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.overview_greeting)
         .assertTextEquals(context.getString(R.string.overview_greeting_evening))
-    composeTestRule.onNodeWithTag(C.Tag.overview_date).assertTextEquals("Oct 3, 2026")
+    composeTestRule.onNodeWithTag(C.Tag.overview_date).assertTextEquals("Saturday, Oct 3, 2026")
   }
 
   @Test
   @Config(qualifiers = "fr-rCH")
-  fun dateHeadingUsesFrenchMonthNames() {
+  fun dateHeadingUsesFrenchWeekdayAndMonthNames() {
     setContent(loaded.copy(now = morning))
-    composeTestRule.onNodeWithTag(C.Tag.overview_date).assertTextEquals("3 oct. 2026")
+    composeTestRule.onNodeWithTag(C.Tag.overview_date).assertTextEquals("samedi 3 oct. 2026")
+  }
+
+  @Test
+  @Config(qualifiers = "en-rUS")
+  fun dateHeadingKeepsTheWeekdayWhenTheSelectedFormatChanges() {
+    var choice by mutableStateOf(DateFormatPreference.DAY_MONTH_YEAR)
+    composeTestRule.setContent {
+      val formats = DateTimeFormats(Locale.US, "MMM d, y", true, dateChoice = choice)
+      CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+        OverviewContent(
+            uiState = loaded,
+            onShortcutClick = {},
+            onOpenPlanning = {},
+            onOpenAppointment = {},
+            onRetry = {},
+        )
+      }
+    }
+
+    val heading = composeTestRule.onNodeWithTag(C.Tag.overview_date)
+    heading.assertTextEquals("Saturday, 03/10/2026")
+    composeTestRule.runOnIdle { choice = DateFormatPreference.YEAR_MONTH_DAY }
+    heading.assertTextEquals("Saturday, 2026-10-03")
   }
 
   // ----- Each state -----
@@ -999,7 +1026,7 @@ class OverviewScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.overview_whose_care)
         .assertTextContains(context.getString(R.string.overview_care_of, "Anne"))
-        .assertTextContains("Oct 3, 2026")
+        .assertTextContains("Saturday, Oct 3, 2026")
         .performClick()
     composeTestRule.runOnIdle { assertEquals(1, switches) }
   }
