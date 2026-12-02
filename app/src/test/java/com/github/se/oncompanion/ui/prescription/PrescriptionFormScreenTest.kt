@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 
@@ -8,6 +9,7 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -61,6 +63,7 @@ import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
+import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
@@ -70,6 +73,8 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.colorAt
+import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.showKeyboard
 import com.github.se.oncompanion.ui.theme.DarkLakeColors
@@ -81,6 +86,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -271,12 +277,12 @@ class PrescriptionFormScreenTest {
     node(C.Tag.prescription_form_screen).assertExists()
     composeTestRule.onNodeWithText(string(R.string.prescription_form_add_title)).assertExists()
     field(C.Tag.prescription_form_prescribed_by_field).assertExists()
-    field(C.Tag.prescription_form_date_field).assertTextContains("29 Sep 2026")
+    field(C.Tag.prescription_form_date_field).assertTextContains("Sep 29, 2026")
     field(C.Tag.prescription_form_medication_title).assertTextContains("Medication 1")
     field(C.Tag.prescription_form_medication_name_field).assertExists()
     field(C.Tag.prescription_form_dosage_field).assertExists()
     field(C.Tag.prescription_form_frequency_field).assertExists()
-    field(C.Tag.prescription_form_start_date_field).assertTextContains("29 Sep 2026")
+    field(C.Tag.prescription_form_start_date_field).assertTextContains("Sep 29, 2026")
     field(C.Tag.prescription_form_duration_field).assertExists()
     field(C.Tag.prescription_form_add_medication_button).assertIsEnabled()
     node(C.Tag.prescription_form_save_button).assertIsNotEnabled()
@@ -297,11 +303,11 @@ class PrescriptionFormScreenTest {
     setContent(filled)
 
     field(C.Tag.prescription_form_prescribed_by_field).assertTextContains("Dr. Martin")
-    field(C.Tag.prescription_form_date_field).assertTextContains("29 Sep 2026")
+    field(C.Tag.prescription_form_date_field).assertTextContains("Sep 29, 2026")
     field(C.Tag.prescription_form_medication_name_field).assertTextContains("Ondansetron 8 mg")
     field(C.Tag.prescription_form_dosage_field).assertTextContains("1 tablet")
     field(C.Tag.prescription_form_frequency_field).assertTextContains("Twice a day")
-    field(C.Tag.prescription_form_start_date_field).assertTextContains("30 Sep 2026")
+    field(C.Tag.prescription_form_start_date_field).assertTextContains("Sep 30, 2026")
     field(C.Tag.prescription_form_duration_field).assertTextContains("5")
     node(C.Tag.prescription_form_save_button).assertIsEnabled()
   }
@@ -485,7 +491,9 @@ class PrescriptionFormScreenTest {
     field(C.Tag.prescriptionFormMedicationRow(0)).assertExists()
     composeTestRule.onNodeWithText("Ondansetron 8 mg").assertExists()
     // The start date is in the row too, short like the rest of it
-    composeTestRule.onNodeWithText("1 tablet · Twice a day · from 30 Sep · 5 days").assertExists()
+    composeTestRule
+        .onNodeWithText("1 tablet · Twice a day · from Sep 30, 2026 · 5 days")
+        .assertExists()
   }
 
   @Test
@@ -500,7 +508,7 @@ class PrescriptionFormScreenTest {
         )
     setContent(state)
 
-    composeTestRule.onNodeWithText("Twice a day · from 30 Sep · 1 day").assertExists()
+    composeTestRule.onNodeWithText("Twice a day · from Sep 30, 2026 · 1 day").assertExists()
   }
 
   @Test
@@ -1374,9 +1382,9 @@ class PrescriptionFormScreenTest {
     val messages =
         mapOf(
             savedBefore to
-                "Dr. Martin's prescription from 29 Sep 2026, with the same 2 medications",
+                "Dr. Martin's prescription from Sep 29, 2026, with the same 2 medications",
             savedBefore.copy(prescribedBy = null, medications = savedBefore.medications.take(1)) to
-                "Your prescription from 29 Sep 2026, with the same medication",
+                "Your prescription from Sep 29, 2026, with the same medication",
         )
     setContent(empty)
     for ((prescription, message) in messages) {
@@ -1424,9 +1432,9 @@ class PrescriptionFormScreenTest {
     val notices =
         mapOf(
             savedBefore to
-                "Same medications as Dr. Martin's prescription from 29 Sep 2026: this looks like a renewal.",
+                "Same medications as Dr. Martin's prescription from Sep 29, 2026: this looks like a renewal.",
             savedBefore.copy(prescribedBy = null) to
-                "Same medications as your prescription from 29 Sep 2026: this looks like a renewal.",
+                "Same medications as your prescription from Sep 29, 2026: this looks like a renewal.",
         )
     setContent(empty)
     composeTestRule.onNodeWithTag(C.Tag.prescription_renewal_notice).assertDoesNotExist()
@@ -1444,7 +1452,7 @@ class PrescriptionFormScreenTest {
     setContent(empty.copy(renewalOf = withoutDoctor), caregiverOf = "Anne")
     composeTestRule
         .onNodeWithText(
-            "Same medications as Anne's prescription from 29 Sep 2026",
+            "Same medications as Anne's prescription from Sep 29, 2026",
             substring = true,
         )
         .assertIsDisplayed()
@@ -1454,7 +1462,7 @@ class PrescriptionFormScreenTest {
         .onNodeWithText(context.getString(R.string.prescription_already_saved_title_for, "Anne"))
         .assertIsDisplayed()
     composeTestRule
-        .onNodeWithText("Anne's prescription from 29 Sep 2026", substring = true)
+        .onNodeWithText("Anne's prescription from Sep 29, 2026", substring = true)
         .assertIsDisplayed()
     for (yours in listOf("Already in your prescriptions", "Your prescription from")) {
       composeTestRule.onNodeWithText(yours, substring = true).assertDoesNotExist()
@@ -1810,6 +1818,29 @@ class PrescriptionFormScreenTest {
   private fun reminderTime(index: Int) = node(C.Tag.medicationReminderTime(index)).performScrollTo()
 
   @Test
+  fun confirmationKeepsTheReminderTimeAcrossDisplayFormats() {
+    val time = LocalTime.of(18, 0)
+    var clock by mutableStateOf(TimeFormatPreference.TWELVE_HOUR)
+    composeTestRule.setContent {
+      val formats = DateTimeFormats(Locale.US, "MMM d, y", true, timeChoice = clock)
+      CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+        MedicationReminders(
+            ondansetron.copy(reminderTimes = listOf(time)),
+            ReminderActions(onTimeChange = { index, value -> events += "time=$index,$value" }),
+            caregiverOf = null,
+        )
+      }
+    }
+
+    node(C.Tag.medicationReminderTime(0)).assertTextContains("6:00 PM").performClick()
+    node(C.Tag.medication_reminders_picker_confirm).performClick()
+    composeTestRule.runOnIdle { clock = TimeFormatPreference.TWENTY_FOUR_HOUR }
+    node(C.Tag.medicationReminderTime(0)).assertTextContains("18:00").performClick()
+    node(C.Tag.medication_reminders_picker_confirm).performClick()
+    assertEquals(listOf("time=0,18:00", "time=0,18:00"), events)
+  }
+
+  @Test
   fun reminders_areOffAtFirst_thenOneTimePerDose() {
     setContent(filled)
     node(C.Tag.medication_reminders_switch).performScrollTo().assertIsOff()
@@ -1823,8 +1854,8 @@ class PrescriptionFormScreenTest {
 
     assertEquals(listOf("remind=true"), events)
     node(C.Tag.medication_reminders_switch).assertIsOn()
-    reminderTime(0).assertTextContains("09:00")
-    reminderTime(1).assertTextContains("18:00")
+    reminderTime(0).assertTextContains("9:00 AM")
+    reminderTime(1).assertTextContains("6:00 PM")
     composeTestRule.onNodeWithText("2 a day").assertIsDisplayed()
     composeTestRule
         .onNodeWithText(string(R.string.medication_reminders_only_help))
@@ -1870,7 +1901,7 @@ class PrescriptionFormScreenTest {
 
     uiState = reminded(hours(9, 9))
     composeTestRule
-        .onNodeWithText(context.getString(R.string.medication_reminders_repeated, "09:00"))
+        .onNodeWithText(context.getString(R.string.medication_reminders_repeated, "9:00 AM"))
         .performScrollTo()
         .assertIsDisplayed()
   }
@@ -1891,7 +1922,7 @@ class PrescriptionFormScreenTest {
     node(C.Tag.medication_reminders_picker_confirm).performClick()
     assertEquals(listOf("time=0,09:00"), events)
     node(C.Tag.medication_reminders_switch).assertIsOn()
-    reminderTime(0).assertTextContains("09:00")
+    reminderTime(0).assertTextContains("9:00 AM")
   }
 
   @Test
@@ -1917,7 +1948,9 @@ class PrescriptionFormScreenTest {
         )
     )
 
-    composeTestRule.onNodeWithText("Reminders 09:00, 18:00", substring = true).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText("Reminders 9:00 AM, 6:00 PM", substring = true)
+        .assertIsDisplayed()
   }
 
   @Test
@@ -1951,7 +1984,7 @@ class PrescriptionFormScreenTest {
     setContent(reminded(hours(9, 18)), caregiverOf = "Anne")
 
     composeTestRule
-        .onNodeWithText("Anne's reminders: 09:00 · 18:00. Only Anne can change them.")
+        .onNodeWithText("Anne's reminders: 9:00 AM · 6:00 PM. Only Anne can change them.")
         .performScrollTo()
         .assertIsDisplayed()
     node(C.Tag.medication_reminders_switch).assertDoesNotExist()
@@ -2018,6 +2051,6 @@ class PrescriptionFormScreenTest {
     composeTestRule.runOnUiThread(show)
 
     node(C.Tag.medication_reminders_switch).performScrollTo().assertIsOn()
-    reminderTime(1).assertTextContains("18:00")
+    reminderTime(1).assertTextContains("6:00 PM")
   }
 }

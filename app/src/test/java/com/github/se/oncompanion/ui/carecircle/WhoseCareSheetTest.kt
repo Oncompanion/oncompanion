@@ -1,7 +1,9 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,10 +28,13 @@ import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.overview.LatestEntry
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -92,16 +97,20 @@ class WhoseCareSheetTest {
   /** What the sheet was asked to do, in order. */
   private val calls = mutableListOf<String>()
 
-  private fun show(state: WhoseCareUiState = fourPeople) {
+  private fun show(state: WhoseCareUiState = fourPeople, use24Hours: Boolean = true) {
     compose.setContent {
-      WhoseCareSheetContent(
-          uiState = state,
-          currentUid = alex.uid,
-          onChoose = { calls += "choose ${it.firstName}" },
-          onDismiss = { calls += "dismiss" },
-          onFollowSomeoneNew = { calls += "follow" },
-          onRetry = { calls += "retry" },
-      )
+      CompositionLocalProvider(
+          LocalDateTimeFormats provides DateTimeFormats(Locale.US, "d MMM uuuu", use24Hours)
+      ) {
+        WhoseCareSheetContent(
+            uiState = state,
+            currentUid = alex.uid,
+            onChoose = { calls += "choose ${it.firstName}" },
+            onDismiss = { calls += "dismiss" },
+            onFollowSomeoneNew = { calls += "follow" },
+            onRetry = { calls += "retry" },
+        )
+      }
     }
   }
 
@@ -177,6 +186,14 @@ class WhoseCareSheetTest {
   }
 
   @Test
+  fun newsUsesTheSelectedTwelveHourClock() {
+    show(use24Hours = false)
+    compose
+        .onNodeWithTag(C.Tag.whoseCareNews(anne.uid), useUnmergedTree = true)
+        .assertTextEquals("New · Nausea\u00A03/10 · 9:15 AM")
+  }
+
+  @Test
   fun eachLine_saysWhatThePersonLoggedLast_andWhen_newInBoldWithADot() {
     val cases =
         listOf(
@@ -190,7 +207,7 @@ class WhoseCareSheetTest {
             Triple(
                 "p-lea",
                 news(SymptomType.PAIN, 6, LocalTime.of(7, 5), daysAgo = 3),
-                "Pain\u00A06/10 · Wed 25 Nov at 07:05",
+                "Pain\u00A06/10 · 25 Nov 2026 at 07:05",
             ),
         )
     show(fourPeople.copy(news = cases.associate { (uid, news, _) -> uid to news }))

@@ -81,6 +81,14 @@ object C {
 
     fun planningItem(key: String) = "planning_item_$key"
 
+    const val planning_today_chip = "planning_today_chip"
+
+    fun planningDayLine(date: String) = "planning_day_line_$date"
+
+    fun planningDoses(date: String) = "planning_doses_$date"
+
+    fun planningMonth(month: String) = "planning_month_$month"
+
     const val main_screen_container = "main_screen_container"
 
     const val sign_in_screen = "sign_in_screen"
@@ -148,6 +156,7 @@ object C {
     const val overview_check_in_sheet_error = "overview_check_in_sheet_error"
     const val overview_check_in_sheet_save = "overview_check_in_sheet_save"
     const val overview_check_in_sheet_saving = "overview_check_in_sheet_saving"
+    const val overview_check_in_sheet_speak = "overview_check_in_sheet_speak"
     const val overview_saved = "overview_saved"
     const val overview_saved_entry = "overview_saved_entry"
     const val overview_saved_undo = "overview_saved_undo"
@@ -174,6 +183,7 @@ object C {
     const val bottom_navigation_tab_prescriptions = "bottom_navigation_tab_prescriptions"
     const val bottom_navigation_prescriptions_badge = "bottom_navigation_prescriptions_badge"
     const val planning_screen = "planning_screen"
+    const val planning_back = "planning_back"
     const val events_screen = "events_screen"
     const val events_title = "events_title"
     const val events_empty_state = "events_empty_state"

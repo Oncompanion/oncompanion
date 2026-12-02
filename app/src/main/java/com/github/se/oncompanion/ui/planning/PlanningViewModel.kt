@@ -12,15 +12,19 @@ import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningRange
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.ui.common.currentDay
+import com.github.se.oncompanion.ui.common.currentTime
 import java.text.Collator
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -121,6 +125,7 @@ data class PlanningListJump(val date: LocalDate, val keys: Set<String>)
  *
  * @property zoneId the time zone the days are shown in
  * @param patientUid in caregiver mode, the patient whose planning is shown; null for the user's own
+ * @param clock the current time, which the rows' status follows ([now])
  */
 class PlanningViewModel(
     private val observePlanning: ObserveCarePlanning = ObserveCarePlanning(),
@@ -141,6 +146,14 @@ class PlanningViewModel(
           )
       )
   val uiState: StateFlow<PlanningUiState> = mutableState.asStateFlow()
+
+  /**
+   * The time the rows' status is worked out at: now, then again at each new minute while the screen
+   * watches it, so "In 25 min" becomes "Happening now" without reopening Planning.
+   */
+  val now: StateFlow<Instant> =
+      currentTime(clock)
+          .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), clock.instant())
   private var observation: Job? = null
 
   init {
@@ -414,3 +427,6 @@ internal fun List<PlanningItem>.groupedByDay(zoneId: ZoneId): Map<LocalDate, Lis
       .toSortedMap()
       .mapValues { (_, items) -> items.sortedWith(agendaOrder) }
 }
+
+/** Keeps the minute ticking through a rotation instead of starting it again. */
+private const val STOP_TIMEOUT_MS = 5_000L

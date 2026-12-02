@@ -72,7 +72,7 @@ class GenerateAppointmentSummaryTest {
   // ----- The period -----
 
   @Test
-  fun sinceLastAppointment_startsAtThePreviousAppointmentOfAnyType_andRunsUpToNow() {
+  fun sinceLastAppointment_startsAtThePreviousAppointmentOfAnyType_andRunsToTheEndOfToday() {
     for (type in AppointmentType.entries) {
       val blood = appointment("blood", "2026-10-12T10:00", type)
       val symptoms =
@@ -96,7 +96,7 @@ class GenerateAppointmentSummaryTest {
   }
 
   @Test
-  fun forAFutureAppointment_theSummaryStartsAtTheLastPastAppointment_andRunsUpToNow() {
+  fun forAFutureAppointment_theSummaryStartsAtTheLastPastAppointment_andRunsToTheEndOfToday() {
     val checkUp = appointment("check-up", "2026-11-20T09:30")
     val upcoming = appointment("upcoming", "2026-11-10T14:00")
     val blood = appointment("blood", "2026-10-12T10:00")
@@ -185,11 +185,17 @@ class GenerateAppointmentSummaryTest {
   }
 
   @Test
-  fun aPeriodUpToNow_endsAtMidnight_likeItsChart() {
-    // Monday 23:58: an entry from a phone 3 minutes ahead is dated Tuesday
+  fun aPeriodEndingToday_keepsTodaysEntriesAheadOfTheClock_butNotTomorrows() {
+    // Monday 23:58 on the viewer's phone: entries from a phone 1 and 3 minutes ahead are dated
+    // Monday 23:59 and Tuesday 00:01
     val lateMonday = at("2026-11-09T23:58")
     val monday = LocalDate.of(2026, 11, 9)
-    val symptoms = listOf(entry("monday", "2026-11-09T23:00"), entry("tuesday", "2026-11-10T00:01"))
+    val symptoms =
+        listOf(
+            entry("monday", "2026-11-09T23:00"),
+            entry("ahead", "2026-11-09T23:59"),
+            entry("tuesday", "2026-11-10T00:01"),
+        )
     val blood = appointment("blood", "2026-10-12T10:00")
     val cases =
         listOf(
@@ -203,10 +209,11 @@ class GenerateAppointmentSummaryTest {
       val summary = summaryOf(symptoms, appointments, null, period, lateMonday, zurich)
 
       val case = "$period, ${appointments.size} appointment(s)"
-      assertEquals(case, listOf("monday"), summary.ids())
-      assertEquals(case, listOf(1), summary.symptoms.map { it.count })
+      assertEquals(case, listOf("monday", "ahead"), summary.ids())
+      assertEquals(case, listOf(2), summary.symptoms.map { it.count })
       assertEquals(case, monday, summary.days.last().date)
-      assertEquals(case, 1, summary.days.count { it.hasEntries })
+      // Both of Monday's entries are on its bar, the last of the chart
+      assertEquals(case, listOf(monday), summary.days.filter { it.hasEntries }.map { it.date })
     }
   }
 

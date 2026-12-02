@@ -100,7 +100,8 @@ private fun rangeOf(
 ): SummaryRange {
   val today = now.atZone(zone).toLocalDate()
   return when (period) {
-    // Without a previous appointment, the 30 days up to now, or up to the appointment if past
+    // Without a previous appointment, the 30 days up to the end of today, or up to the appointment
+    // if past
     SummaryPeriod.SinceLastAppointment ->
         sinceLastAppointment(appointments, appointment, now, zone)
             ?: pastStart(appointment, now).let { until ->
@@ -171,9 +172,11 @@ private fun lastDays(
     }
 
 /**
- * The end of [day]. A period running up to now ends there rather than at an unbounded "now": an
- * entry from a phone whose clock is a few minutes ahead stays in the summary, while one dated
- * tomorrow, which the chart has no day for, is left out.
+ * The end of [day], where a period that isn't cut by a past appointment ends, rather than at the
+ * time the summary is computed. An entry dated later today is kept on purpose: a caregiver's phone
+ * may be a few minutes ahead ([SymptomEntry.MAX_CLOCK_DRIFT]), and ending at the viewer's clock
+ * would hide the entry they just added while the summary is shown to the doctor. An entry dated
+ * tomorrow is left out, so the counts and the entries match the chart's days.
  */
 private fun midnightAfter(day: LocalDate, zone: ZoneId): Instant =
     day.plusDays(1).atStartOfDay(zone).toInstant()
