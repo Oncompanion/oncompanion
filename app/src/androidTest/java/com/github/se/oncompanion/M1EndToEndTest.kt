@@ -466,6 +466,7 @@ class M1EndToEndTest {
     com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider.install(context)
     MedicationReminderPlansProvider.install(context)
     ReminderCleanupProvider.install(context)
+    com.github.se.oncompanion.domain.reminder.EventRemindersProvider.install(context)
     // AppHostActivity hosts navigation only; start the same observer MainActivity owns.
     compose.runOnUiThread { ViewModelProvider(compose.activity)[RemindersViewModel::class.java] }
     ui.startApp(signIn)
