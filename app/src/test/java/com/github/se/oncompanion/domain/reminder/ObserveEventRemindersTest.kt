@@ -73,6 +73,7 @@ class ObserveEventRemindersTest {
   @After
   fun after() {
     EventRemindersProvider.reset()
+    ReminderSchedulerProvider.reset()
     SessionAccess.reopen()
   }
 
@@ -218,6 +219,8 @@ class ObserveEventRemindersTest {
       EventRemindersProvider.coordinator
       fail("not installed")
     } catch (_: IllegalStateException) {}
+    // The coordinator depends on the device service, just as in application startup.
+    ReminderSchedulerProvider.install(context)
     EventRemindersProvider.install(context)
     val installed = EventRemindersProvider.coordinator
     EventRemindersProvider.install(context)

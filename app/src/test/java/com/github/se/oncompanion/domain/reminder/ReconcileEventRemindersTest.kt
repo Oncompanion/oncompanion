@@ -83,6 +83,21 @@ class ReconcileEventRemindersTest {
   }
 
   @Test
+  fun partialCacheRemovesOnlyKnownExpiredEvents_untilACompleteSnapshotArrives() = runTest {
+    auth.signInWithGoogle("patient")
+    val c = coordinator()
+    c.reconcile("patient", listOf(event("known"), event("missing")), true)
+    val missingReceipt = plans.read("patient").getValue("missing")
+    c.reconcile("patient", listOf(event("known", -1)), true, knownIds = setOf("known"))
+    assertEquals(setOf(key("missing")), scheduler.reminders.keys)
+    assertEquals(mapOf("missing" to missingReceipt), plans.read("patient"))
+    // A successful live snapshot is complete and can remove the remaining obsolete record.
+    c.reconcile("patient", emptyList(), true)
+    assertTrue(scheduler.reminders.isEmpty())
+    assertTrue(plans.read("patient").isEmpty())
+  }
+
+  @Test
   fun editsReplacePendingContent_andRemovalCancelsOnlyTheEvent() = runTest {
     auth.signInWithGoogle("patient")
     val other = Reminder(ReminderKey("patient", "appointment", "yoga"), now, "Visit", "Visit")

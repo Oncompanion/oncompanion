@@ -106,6 +106,23 @@ class EventReminderRecoveryTest {
   }
 
   @Test
+  fun restorationWaitsForCachedConfirmationsBeforeSchedulingTheirEvents() = runTest {
+    val delayed =
+        object : EventRegistrationRepository by registrations {
+          override suspend fun getCachedRegisteredEventIds(uid: String) =
+              super<EventRegistrationRepository>.getCachedRegisteredEventIds(uid)
+
+          override fun observeRegisteredEventIds(uid: String) =
+              kotlinx.coroutines.flow.flow {
+                kotlinx.coroutines.yield()
+                emit(registrations.registeredEventIds(uid))
+              }
+        }
+    assertEquals(ReminderRestoration.COMPLETE, restore(confirmed = delayed)())
+    assertTrue(alarms.reminders.containsKey(eventKey))
+  }
+
+  @Test
   fun rebootRepairsEventDespiteOldReceipt_withoutReplayingDeliveredImmediateEvents() = runTest {
     assertEquals(ReminderRestoration.COMPLETE, restore()())
     val before = alarms.reminders.toMap()

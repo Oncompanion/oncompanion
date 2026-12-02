@@ -100,41 +100,73 @@ class ReconcileEventReminders(
             .filter { it.id.isNotBlank() && it.title.isNotBlank() && start(it) > now }
             .associateBy { it.id }
     val saved = plans.read(owner).toMutableMap()
-    // Only a successful source read may remove obsolete confirmations or deleted events.
-    for (id in saved.keys.toList() - eligible.keys) {
+    removeObsolete(owner, saved, eligible.keys, knownIds)
+    var blocked = false
+    for ((id, event) in eligible) {
+      if (reconcileEntry(owner, id, event, enabled, repair, now, saved)) blocked = true
+    }
+    if (blocked) EventReminderSync.BLOCKED else EventReminderSync.SYNCHRONIZED
+  }
+
+  // A cache snapshot can only invalidate confirmations whose identities it actually contains.
+  private fun removeObsolete(
+      owner: String,
+      saved: MutableMap<String, AppointmentReminderPlan>,
+      eligible: Set<String>,
+      knownIds: Set<String>?,
+  ) {
+    for (id in saved.keys.toList() - eligible) {
       if (knownIds != null && id !in knownIds) continue
       scheduler.cancel(key(owner, id))
       saved.remove(id)
       plans.write(owner, saved)
     }
+  }
+
+  // Each event keeps its own pause/delivery receipt even when another alarm is blocked.
+  private fun reconcileEntry(
+      owner: String,
+      id: String,
+      event: Event,
+      enabled: Boolean,
+      repair: Boolean,
+      now: Instant,
+      saved: MutableMap<String, AppointmentReminderPlan>,
+  ): Boolean {
+    val next = plan(event)
+    val previous = saved[id]
     var blocked = false
-    for ((id, event) in eligible) {
-      val next = plan(event)
-      val previous = saved[id]
-      if (!enabled) {
-        // Turning a category off leaves already displayed notifications in place.
-        if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
-        saved[id] = next.copy(timing = "paused:${next.timing}")
-      } else if (previous?.timing == "paused:${next.timing}" && next.due <= now) {
-        saved[id] = next.copy(timing = "skipped:${next.timing}")
-      } else if (previous?.timing == "skipped:${next.timing}") {
-        continue
-      } else if (needsUpdate(previous, next, now, repair, key(owner, id))) {
-        val content = text.format(event)
-        val result =
-            scheduler.schedule(
-                Reminder(key(owner, id), maxOf(next.due, now), content.title, content.text)
-            )
-        if (result == ReminderScheduleResult.SCHEDULED) saved[id] = next
-        else {
-          saved.remove(id)
-          blocked = true
-        }
-      }
-      // Only accepted schedules or explicit pauses suppress subsequent attempts.
-      plans.write(owner, saved)
+    if (!enabled) {
+      // Turning a category off leaves already displayed notifications in place.
+      if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
+      saved[id] = next.copy(timing = "paused:${next.timing}")
+    } else if (previous?.timing == "paused:${next.timing}" && next.due <= now) {
+      saved[id] = next.copy(timing = "skipped:${next.timing}")
+    } else if (previous?.timing == "skipped:${next.timing}") {
+      return false
+    } else if (needsUpdate(previous, next, now, repair, key(owner, id))) {
+      blocked = !schedule(owner, id, event, next, now, saved)
     }
-    if (blocked) EventReminderSync.BLOCKED else EventReminderSync.SYNCHRONIZED
+    // Only accepted schedules or explicit pauses suppress subsequent attempts.
+    plans.write(owner, saved)
+    return blocked
+  }
+
+  private fun schedule(
+      owner: String,
+      id: String,
+      event: Event,
+      next: AppointmentReminderPlan,
+      now: Instant,
+      saved: MutableMap<String, AppointmentReminderPlan>,
+  ): Boolean {
+    val content = text.format(event)
+    val result =
+        scheduler.schedule(
+            Reminder(key(owner, id), maxOf(next.due, now), content.title, content.text)
+        )
+    if (result == ReminderScheduleResult.SCHEDULED) saved[id] = next else saved.remove(id)
+    return result == ReminderScheduleResult.SCHEDULED
   }
 
   private fun start(event: Event): Instant =
