@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.notification
@@ -112,7 +113,7 @@ class CircleNotificationCardTest {
 
     compose.onNodeWithText("M").assertIsDisplayed()
     // The time as on the Overview, whatever the phone's 12- or 24-hour setting
-    compose.onNodeWithText("Marc · 08:05 · added").assertIsDisplayed()
+    compose.onNodeWithText("Marc · 8:05 AM · added").assertIsDisplayed()
     compose.onNodeWithText("Dr. Martin").assertIsDisplayed()
     compose.onNodeWithText(string(R.string.circle_sheet_to_confirm)).assertIsDisplayed()
     compose.onNodeWithText("Ondansetron, Dexamethasone").assertIsDisplayed()
@@ -125,7 +126,7 @@ class CircleNotificationCardTest {
   fun aConfirmedPrescription_withoutPrescriber_opensItsPage() {
     show(prescription(PrescriptionConfirmation.CONFIRMED, prescribedBy = " "), LocalTime.of(18, 30))
 
-    compose.onNodeWithText("Marc · 18:30 · added").assertIsDisplayed()
+    compose.onNodeWithText("Marc · 6:30 PM · added").assertIsDisplayed()
     compose.onNodeWithText(string(R.string.circle_sheet_prescription)).assertIsDisplayed()
     compose.onNodeWithText(string(R.string.circle_sheet_confirmed)).assertIsDisplayed()
     compose.onNodeWithTag(link).performClick()
@@ -150,7 +151,7 @@ class CircleNotificationCardTest {
         .onNodeWithText("S")
         .assertIsDisplayed()
         .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
-    compose.onNodeWithText("sophie · 08:05 · added").assertIsDisplayed()
+    compose.onNodeWithText("sophie · 8:05 AM · added").assertIsDisplayed()
     compose.onNodeWithText(string(R.string.prescription_detail_not_found_title)).assertIsDisplayed()
     compose.onNodeWithTag(link).assertDoesNotExist()
   }

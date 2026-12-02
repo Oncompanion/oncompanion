@@ -810,6 +810,17 @@ The preview uses one fixed example appointment and shares its formatting with th
 Follow device uses the phone's date order and rereads the system clock mode on resume.
 Textual month names and AM/PM labels use the app locale.
 
+Planning and Overview format full dates and clock labels while keeping period labels at their
+calendar precision. The Overview day heading keeps the localized weekday alongside the date.
+
+Ligue event ranges include the end date when they cross days.
+Profile uses the selected date format for the saved birth date. The edit field uses the selected
+numeric order or the phone's numeric order for a text format. A complete edit keeps its calendar
+day across format changes. Unfinished input keeps its original date order until it parses or is
+cleared. Care Circle uses the date format for invite expiry and the shared message. Recent
+activity in the Your circle and Whose care? sheets uses both preferences. The language preview
+uses the same preferences when demonstrating French calendar text.
+
 Symptom dates and times, including the Overview check-in, use the shared formatter. The journal
 keeps Today and Yesterday as relative headings. Other day headings use the selected date format,
 omit the weekday and always include the year.

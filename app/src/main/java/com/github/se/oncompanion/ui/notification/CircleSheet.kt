@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.notification
@@ -41,7 +42,7 @@ import com.github.se.oncompanion.ui.common.CardLink
 import com.github.se.oncompanion.ui.common.LINK_HEIGHT
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeMessageState
-import com.github.se.oncompanion.ui.common.rememberDayFormatter
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
 
@@ -185,14 +186,14 @@ private fun Circle(
         modifier = Modifier.testTag(C.Tag.circle_sheet_nothing_today),
     )
   }
-  val olderDay = rememberDayFormatter("EEEEdMMMM")
+  val formats = displayDateTimeFormats()
   circle.days.forEach { day ->
     Text(
         text =
             when (day.date) {
               circle.today -> stringResource(R.string.circle_sheet_today)
               circle.today.minusDays(1) -> stringResource(R.string.circle_sheet_yesterday)
-              else -> day.date.format(olderDay)
+              else -> formats.date(day.date)
             },
         // A group header in a list (DESIGN.md)
         style = MaterialTheme.typography.titleSmall,
