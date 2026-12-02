@@ -270,6 +270,22 @@ class ReconcileMedicationRemindersTest {
   }
 
   @Test
+  fun turningOff_afterTheMedicationsFailedToLoad_stillCancelsTheReminders() = runTest {
+    save(medication())
+    watch()
+    medications.failRunningReads(IllegalStateException("fictional failure"))
+    runCurrent()
+    assertEquals(MedicationReminderSync.FAILED, states.last())
+    assertEquals(3, scheduler.reminders.size)
+
+    // Without opening the app again
+    preferences.set("patient", NotificationCategory.MEDICATIONS, false)
+    runCurrent()
+    assertTrue(scheduler.reminders.isEmpty())
+    assertTrue(plans.read("patient").isEmpty())
+  }
+
+  @Test
   fun turningOff_forAnotherAccountThanTheSignedInOne_cancelsNothing() = runTest {
     save(medication())
     stop(watch())

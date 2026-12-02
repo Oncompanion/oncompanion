@@ -90,7 +90,10 @@ class ReconcileAppointmentReminders(
                         }
                     // Off doesn't wait for the appointments: one that loads late or fails to load
                     // must not leave an alarm
-                    if (enabled) updates else updates.onStart { emit(pauseSaved(owner)) }
+                    (if (enabled) updates else updates.onStart { emit(pauseSaved(owner)) })
+                        // A failed read stops only these updates: turning reminders off is still
+                        // followed
+                        .failuresAsState()
                   }
             }
           }
@@ -114,8 +117,10 @@ class ReconcileAppointmentReminders(
     val now = clock.instant()
     val saved = plans.read(owner).toMutableMap()
     val eligible = eligibleAppointments(entries, now)
+    val ended = entries.filter { it.scheduledAt <= now }.map { it.id }.toSet()
     for (id in saved.keys.toList() - eligible.keys) {
-      scheduler.cancel(key(owner, id))
+      // An appointment that ended keeps the notification it already showed
+      if (id !in ended || !scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
       saved.remove(id)
       plans.write(owner, saved)
     }
