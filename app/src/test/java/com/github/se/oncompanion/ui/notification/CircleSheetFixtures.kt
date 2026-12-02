@@ -15,6 +15,7 @@ import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
+import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.Clock
 import java.time.Instant
@@ -26,8 +27,8 @@ internal const val CIRCLE_PATIENT = "alex"
 
 /**
  * A "Your circle" ViewModel on fakes, for [CIRCLE_PATIENT] signed in: [members] in the circle, and
- * each prescription in [added] added by Marc a minute before [now], not seen yet. Read on a [clock]
- * at [now] unless given.
+ * each prescription in [added] added by Marc and each symptom entry in [logged] logged by Sophie, a
+ * minute before [now], not seen yet. Read on a [clock] at [now] unless given.
  */
 internal fun circleSheetViewModel(
     now: Instant,
@@ -35,6 +36,7 @@ internal fun circleSheetViewModel(
     members: List<CareCircleMember> = listOf(CareCircleMember("marc", "Marc")),
     added: List<Prescription> = emptyList(),
     medications: FakeMedicationRepository = FakeMedicationRepository(),
+    logged: List<SymptomEntry> = emptyList(),
 ): CircleSheetViewModel {
   val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = it) })
   runBlocking { auth.signInWithGoogle(CIRCLE_PATIENT) }
@@ -54,13 +56,27 @@ internal fun circleSheetViewModel(
         ),
     )
   }
+  val symptoms = FakeSymptomRepository()
+  for (entry in logged) {
+    symptoms.seed(CIRCLE_PATIENT, entry)
+    notifications.deliver(
+        CIRCLE_PATIENT,
+        CircleNotification(
+            kind = NotificationKind.SYMPTOM_LOGGED,
+            itemId = entry.id,
+            actorUid = "sophie",
+            actorFirstName = "Sophie",
+            createdAt = now.minusSeconds(60),
+        ),
+    )
+  }
   return CircleSheetViewModel(
       notifications,
       circle,
       FakeCareCircleInviteRepository(),
       ObserveCircleItems(
           medications,
-          FakeSymptomRepository(),
+          symptoms,
           FakeAppointmentRepository(),
           FakeEventRepository(events = emptyList()),
       ),
