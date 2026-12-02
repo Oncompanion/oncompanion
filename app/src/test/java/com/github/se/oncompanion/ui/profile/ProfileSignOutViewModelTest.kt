@@ -1,5 +1,6 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: Codex <noreply@openai.com>
 
 package com.github.se.oncompanion.ui.profile
 
@@ -84,6 +85,30 @@ class ProfileSignOutViewModelTest {
     signedIn.cancelSignOut()
     assertNotNull(auth.currentUser)
     assertEquals(0, auth.signOutCalls)
+  }
+
+  @Test
+  fun profileUpdatesDoNotReplaceTheDialogWhileSignOutSynchronizes() = runTest {
+    val vm = model()
+    advanceUntilIdle()
+    val uid = auth.currentUser!!.uid
+    val synchronize = CompletableDeferred<Unit>()
+    local.synchronizeAction = { synchronize.await() }
+
+    vm.requestSignOut()
+    vm.confirmSignOut {}
+    runCurrent()
+    val confirming = vm.uiState.value as ProfileUiState.ConfirmingSignOut
+    assertTrue(confirming.isSigningOut)
+    assertNotNull(auth.currentUser)
+
+    profiles.seed(UserProfile(uid, Role.PATIENT, "Updated during sign-out"))
+    runCurrent()
+    assertEquals(confirming, vm.uiState.value)
+
+    synchronize.complete(Unit)
+    advanceUntilIdle()
+    assertEquals(ProfileUiState.SignOutComplete, vm.uiState.value)
   }
 
   @Test
