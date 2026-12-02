@@ -70,7 +70,7 @@ internal fun DateOfBirthField(
       }
   // Preserve the input order only while the draft cannot be interpreted as a calendar day.
   var draftPattern by rememberSaveable { mutableStateOf<String?>(null) }
-  val pattern = draftPattern?.takeIf { date == null && !typed.isNullOrEmpty() } ?: preferredPattern
+  val pattern = if (date == null) draftPattern ?: preferredPattern else preferredPattern
   val format = remember(pattern) { TypedDayFormat(pattern) }
   val digits = date?.let(format::digits) ?: typed.orEmpty()
   val unreadable = digits.isNotEmpty() && date == null
