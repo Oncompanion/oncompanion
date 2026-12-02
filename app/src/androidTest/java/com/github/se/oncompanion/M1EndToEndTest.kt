@@ -334,11 +334,14 @@ class M1EndToEndTest {
       opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
       assertTrue("Notification tap opens MainActivity", opened != null)
       compose.waitForIdle()
-      val shown =
-          device.wait(
-              Until.hasObject(By.text(context.getString(R.string.prescription_detail_title))),
-              10_000,
-          ) && device.wait(Until.hasObject(By.textContains("Fictional tablet")), 10_000)
+      // Through the Compose rule, as for the appointment: UiAutomator's waits don't let it load
+      val shown = runCatching {
+        compose.waitUntil(timeoutMillis = 15_000) {
+          device.hasObject(By.text(context.getString(R.string.prescription_detail_title))) &&
+              device.hasObject(By.textContains("Fictional tablet"))
+        }
+      }
+          .isSuccess
       device.executeShellCommand(
           "screencap -p /sdcard/Download/oncompanion-medication-reminder-prescription.png"
       )
