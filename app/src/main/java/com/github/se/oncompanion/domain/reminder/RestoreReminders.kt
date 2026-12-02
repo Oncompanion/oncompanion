@@ -20,10 +20,10 @@ import kotlinx.coroutines.CancellationException
 enum class ReminderRestoration {
   /** Nothing can be restored without a signed-in patient and cached profile. */
   IDLE,
-  /**
-   * All reminder kinds have been rebuilt; disabled Android permissions remain a retryable outcome.
-   */
+  /** All reminder kinds have been rebuilt. */
   COMPLETE,
+  /** Android access prevents scheduling; returning from settings retries through live observers. */
+  BLOCKED,
   /** A read or scheduling operation failed; the other kind was still attempted. */
   RETRY,
 }
@@ -61,43 +61,55 @@ class RestoreReminders(
       if (profiles.getCachedProfile(owner)?.role != Role.PATIENT) return ReminderRestoration.IDLE
       val appointmentsOk = restoreAppointments(owner)
       val medicationsOk = restoreMedications(owner)
-      val eventsOk = restoreEvents(owner)
-      if (appointmentsOk && medicationsOk && eventsOk) ReminderRestoration.COMPLETE
-      else ReminderRestoration.RETRY
+      // Temporary failures need a job retry; permission blocks wait for user action.
+      val results = setOf(appointmentsOk, medicationsOk, restoreEvents(owner))
+      listOf(ReminderRestoration.RETRY, ReminderRestoration.BLOCKED, ReminderRestoration.IDLE)
+          .firstOrNull { it in results } ?: ReminderRestoration.COMPLETE
     } catch (error: Exception) {
       if (error is CancellationException) throw error
       ReminderRestoration.RETRY
     }
   }
 
-  private suspend fun restoreEvents(owner: String): Boolean =
+  private suspend fun restoreEvents(owner: String): ReminderRestoration =
       try {
         val ids = registrations.getCachedRegisteredEventIds(owner)
-        // No event data or preferences are needed when there are no cached confirmations.
         val entries = events.getCachedEvents(ids)
         val enabled = ids.isEmpty() || preferences.getCached(owner).events
-        eventReminders.reconcile(owner, entries, enabled, repair = true)
-        true
+        when (eventReminders.reconcile(owner, entries, enabled, repair = true, knownIds = ids)) {
+          EventReminderSync.SYNCHRONIZED -> ReminderRestoration.COMPLETE
+          EventReminderSync.BLOCKED -> ReminderRestoration.BLOCKED
+          EventReminderSync.IDLE -> ReminderRestoration.IDLE
+          EventReminderSync.FAILED -> ReminderRestoration.RETRY
+        }
       } catch (error: Exception) {
         if (error is CancellationException) throw error
-        false
+        ReminderRestoration.RETRY
       }
 
-  private suspend fun restoreAppointments(owner: String): Boolean =
+  private suspend fun restoreAppointments(owner: String): ReminderRestoration =
       try {
-        appointmentReminders.restore(owner, appointments.getCachedAppointments(owner))
-        true
+        when (appointmentReminders.restore(owner, appointments.getCachedAppointments(owner))) {
+          AppointmentReminderSync.SYNCHRONIZED -> ReminderRestoration.COMPLETE
+          AppointmentReminderSync.BLOCKED -> ReminderRestoration.BLOCKED
+          AppointmentReminderSync.IDLE -> ReminderRestoration.IDLE
+          AppointmentReminderSync.FAILED -> ReminderRestoration.RETRY
+        }
       } catch (error: Exception) {
         if (error is CancellationException) throw error
-        false
+        ReminderRestoration.RETRY
       }
 
-  private suspend fun restoreMedications(owner: String): Boolean =
+  private suspend fun restoreMedications(owner: String): ReminderRestoration =
       try {
-        medicationReminders.restore(owner, medications.getCachedMedications(owner))
-        true
+        when (medicationReminders.restore(owner, medications.getCachedMedications(owner))) {
+          MedicationReminderSync.SYNCHRONIZED -> ReminderRestoration.COMPLETE
+          MedicationReminderSync.BLOCKED -> ReminderRestoration.BLOCKED
+          MedicationReminderSync.IDLE -> ReminderRestoration.IDLE
+          MedicationReminderSync.FAILED -> ReminderRestoration.RETRY
+        }
       } catch (error: Exception) {
         if (error is CancellationException) throw error
-        false
+        ReminderRestoration.RETRY
       }
 }

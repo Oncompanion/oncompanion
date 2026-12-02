@@ -83,13 +83,15 @@ class ReconcileEventReminders(
   /**
    * Reconciles a complete successful snapshot of confirmed events. Read errors must never call this
    * with an empty list. A disabled category preserves pause receipts so re-enabling cannot ring
-   * late.
+   * late. [knownIds] restricts removal to confirmations found by a cache-only read; null means the
+   * snapshot is complete.
    */
   fun reconcile(
       owner: String,
       entries: List<Event>,
       enabled: Boolean,
       repair: Boolean = false,
+      knownIds: Set<String>? = null,
   ): EventReminderSync = SessionAccess.immediate {
     if (auth.currentUser?.uid != owner) return@immediate EventReminderSync.IDLE
     val now = clock.instant()
@@ -100,6 +102,7 @@ class ReconcileEventReminders(
     val saved = plans.read(owner).toMutableMap()
     // Only a successful source read may remove obsolete confirmations or deleted events.
     for (id in saved.keys.toList() - eligible.keys) {
+      if (knownIds != null && id !in knownIds) continue
       scheduler.cancel(key(owner, id))
       saved.remove(id)
       plans.write(owner, saved)

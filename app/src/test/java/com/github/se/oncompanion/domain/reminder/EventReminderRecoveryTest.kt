@@ -124,6 +124,34 @@ class EventReminderRecoveryTest {
   }
 
   @Test
+  fun incompleteRegistrationCachePreservesDeliveredEvent_andAndroidBlocksAreReported() = runTest {
+    events.seed(
+        event.copy(startDateTime = LocalDateTime.ofInstant(now.plusSeconds(60), ZoneOffset.UTC))
+    )
+    restore()()
+    alarms.delivered += eventKey
+    alarms.reminders.remove(eventKey)
+    val receipt = plans.read("patient")
+    val count = alarms.scheduled.count { it.key == eventKey }
+    val missing =
+        object : EventRegistrationRepository by registrations {
+          override suspend fun getCachedRegisteredEventIds(uid: String) = emptySet<String>()
+        }
+    assertEquals(ReminderRestoration.COMPLETE, restore(confirmed = missing)())
+    assertEquals(receipt, plans.read("patient"))
+    assertTrue(alarms.wasDelivered(eventKey))
+    restore()()
+    assertEquals(count, alarms.scheduled.count { it.key == eventKey })
+    // A changed event needs another alarm, so the Android refusal is observable.
+    events.seed(event)
+    alarms.result = ReminderScheduleResult.EXACT_ALARMS_BLOCKED
+    assertEquals(ReminderRestoration.BLOCKED, restore()())
+    alarms.result = ReminderScheduleResult.SCHEDULED
+    assertEquals(ReminderRestoration.COMPLETE, restore()())
+    assertTrue(alarms.reminders.containsKey(eventKey))
+  }
+
+  @Test
   fun signOutAndSameAccountSignInRebuildUnchangedEvents_andOtherAccountSeesNone() = runTest {
     restore()()
     alarms.cancel(eventKey)
@@ -173,30 +201,31 @@ class EventReminderRecoveryTest {
   }
 
   @Test
-  fun disabledPreferenceAndRemovedConfirmationsCancel_andCancellationPropagates() = runTest {
-    restore()()
-    preferences.set("patient", NotificationCategory.EVENTS, false)
-    restore()()
-    assertFalse(alarms.reminders.containsKey(eventKey))
-    preferences.set("patient", NotificationCategory.EVENTS, true)
-    restore()()
-    assertTrue(alarms.reminders.containsKey(eventKey))
-    registrations.remove("patient", "yoga")
-    val neverRead =
-        object : NotificationPreferencesRepository by preferences {
-          override suspend fun getCached(uid: String): NotificationPreferences =
-              error("unused for no registrations")
-        }
-    assertEquals(ReminderRestoration.COMPLETE, restore(settings = neverRead)())
-    assertFalse(alarms.reminders.containsKey(eventKey))
-    val cancelled =
-        object : EventRegistrationRepository by registrations {
-          override suspend fun getCachedRegisteredEventIds(uid: String): Set<String> =
-              throw CancellationException()
-        }
-    try {
-      restore(confirmed = cancelled)()
-      fail("cancelled")
-    } catch (_: CancellationException) {}
-  }
+  fun disabledPreferenceCancels_andMissingCachedConfirmationIsPreserved_andCancellationPropagates() =
+      runTest {
+        restore()()
+        preferences.set("patient", NotificationCategory.EVENTS, false)
+        restore()()
+        assertFalse(alarms.reminders.containsKey(eventKey))
+        preferences.set("patient", NotificationCategory.EVENTS, true)
+        restore()()
+        assertTrue(alarms.reminders.containsKey(eventKey))
+        registrations.remove("patient", "yoga")
+        val neverRead =
+            object : NotificationPreferencesRepository by preferences {
+              override suspend fun getCached(uid: String): NotificationPreferences =
+                  error("unused for no registrations")
+            }
+        assertEquals(ReminderRestoration.COMPLETE, restore(settings = neverRead)())
+        assertTrue(alarms.reminders.containsKey(eventKey))
+        val cancelled =
+            object : EventRegistrationRepository by registrations {
+              override suspend fun getCachedRegisteredEventIds(uid: String): Set<String> =
+                  throw CancellationException()
+            }
+        try {
+          restore(confirmed = cancelled)()
+          fail("cancelled")
+        } catch (_: CancellationException) {}
+      }
 }
