@@ -41,7 +41,10 @@ enum class MedicationReminderSync {
   SYNCHRONIZED,
   /** Android blocks notifications or exact alarms: the blocked ones are tried again next time. */
   BLOCKED,
-  /** The medications couldn't be read: nothing was cancelled, the caller collects again. */
+  /**
+   * The medications couldn't be read: nothing was cancelled, and turning medication reminders off
+   * still cancels them. The caller collects again to read the medications.
+   */
   FAILED,
 }
 
@@ -69,8 +72,8 @@ class ReconcileMedicationReminders(
   /**
    * Follows the signed-in account's medications and schedules or cancels their reminders after each
    * change. Only confirmed prescriptions count: one a caregiver added reminds of nothing until the
-   * patient confirms it. After [MedicationReminderSync.FAILED] the observation ends, and the caller
-   * collects again.
+   * patient confirms it. After [MedicationReminderSync.FAILED] the medications are no longer
+   * followed, only the choice to turn their reminders off, and the caller collects again.
    *
    * @param repairUndelivered schedule again, on the first snapshot, every reminder still to come:
    *   Android removes the app's alarms when it loses the exact alarm access, and the saved list
@@ -93,9 +96,14 @@ class ReconcileMedicationReminders(
                     // for the medications, which may load late or fail to load
                     if (!enabled) flow { emit(cancelAll(user.uid)) }
                     else
-                        medications.observeMedications(user.uid).map { entries ->
-                          reconcile(user.uid, entries, repair).also { repair = false }
-                        }
+                        medications
+                            .observeMedications(user.uid)
+                            .map { entries ->
+                              reconcile(user.uid, entries, repair).also { repair = false }
+                            }
+                            // A failed read stops only these updates: turning reminders off is
+                            // still followed
+                            .orFailed()
                   }
                   .orFailed()
             }
