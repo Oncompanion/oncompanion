@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.model.reminder
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.model.carecircle.joined
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
@@ -178,6 +179,91 @@ class NotificationPreferencesRepositoryFirestoreTest {
         db.clearPersistence().await()
       }
       // Auth retains named apps in its emulator registry; deleting one breaks later emulator tests.
+    }
+  }
+
+  /** Creates [caregiverUid]'s joined circle of [patientUid], as redeeming an invite leaves it. */
+  private suspend fun joined(caregiverUid: String, patientUid: String, extra: String = "") {
+    EmulatorTestData.replaceRawDocument(
+        db.joined(caregiverUid, patientUid).parent.path,
+        patientUid,
+        """{"patientFirstName": {"stringValue": "Fictional"},
+            "inviteCode": {"stringValue": "ABCDEFGHJK"},
+            "joinedAt": {"timestampValue": "2030-01-01T12:00:00Z"}$extra}""",
+    )
+  }
+
+  private suspend fun followed(caregiverUid: String = aliceUid) =
+      withTimeout(10_000) { repository.observeFollowed(caregiverUid).first() }
+
+  @Test
+  fun aCaregiversChoices_areAllOnByDefault_andEachIsSavedForItsPatientOnly(): Unit = runBlocking {
+    joined(aliceUid, "patient-b")
+    joined(aliceUid, "patient-c", """, "remindEvents": {"stringValue": "no"}""")
+    assertEquals(
+        mapOf("patient-b" to NotificationPreferences(), "patient-c" to NotificationPreferences()),
+        followed(),
+    )
+    repository.setFollowed(aliceUid, "patient-b", NotificationCategory.MEDICATIONS, false)
+    repository.setFollowed(aliceUid, "patient-b", NotificationCategory.APPOINTMENTS, false)
+    withTimeout(10_000) { db.waitForPendingWrites().await() }
+    assertEquals(
+        mapOf(
+            "patient-b" to NotificationPreferences(appointments = false, medications = false),
+            "patient-c" to NotificationPreferences(),
+        ),
+        followed(),
+    )
+    // The patient's own choices are separate
+    assertEquals(NotificationPreferences(), current())
+  }
+
+  @Test
+  fun aCaregiversOfflineChoice_returnsAtOnce_andSyncsWhenBackOnline(): Unit = runBlocking {
+    joined(aliceUid, "patient-b")
+    followed()
+    db.disableNetwork().await()
+    try {
+      assertReturnsWithoutServer("setFollowed") {
+        repository.setFollowed(aliceUid, "patient-b", NotificationCategory.EVENTS, false)
+      }
+      assertEquals(NotificationPreferences(events = false), followed()["patient-b"])
+    } finally {
+      db.enableNetwork().await()
+    }
+    withTimeout(10_000) { db.waitForPendingWrites().await() }
+    val server = withTimeout(10_000) { db.joined(aliceUid, "patient-b").get(Source.SERVER).await() }
+    assertEquals(false, server.getBoolean("remindEvents"))
+  }
+
+  @Test
+  fun aChoiceForAPatientWhoRemovedTheCaregiver_isRejected_andReported(): Unit = runBlocking {
+    joined(aliceUid, "patient-b")
+    followed()
+    EmulatorTestData.deleteRawDocument(db.joined(aliceUid, "patient-b").path)
+    withTimeout(10_000) { repository.observeFollowed(aliceUid).first { it.isEmpty() } }
+    assertEachRejectionIsReported(
+        db,
+        rejectedWrites,
+        listOf(
+            "a removed patient" to
+                {
+                  repository.setFollowed(aliceUid, "patient-b", NotificationCategory.EVENTS, false)
+                }
+        ),
+    )
+    assertEquals(emptyMap<String, NotificationPreferences>(), followed())
+  }
+
+  @Test
+  fun readingAnotherCaregiversChoices_failsWithPermissionDenied(): Unit = runBlocking {
+    val bobUid = EmulatorTestData.createUser("prefs-repo-bob")
+    EmulatorTestData.signIn("prefs-repo-alice")
+    try {
+      followed(bobUid)
+      fail("Expected PERMISSION_DENIED")
+    } catch (e: FirebaseFirestoreException) {
+      assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, e.code)
     }
   }
 
