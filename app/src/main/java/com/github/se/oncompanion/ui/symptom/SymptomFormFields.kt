@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.symptom
@@ -26,6 +27,7 @@ import com.github.se.oncompanion.ui.common.DayPickerDialog
 import com.github.se.oncompanion.ui.common.LakeTextField
 import com.github.se.oncompanion.ui.common.PickerTestTags
 import com.github.se.oncompanion.ui.common.TimePickerDialog
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.delay
@@ -58,7 +60,7 @@ internal fun WhenField(
           stringResource(
               R.string.symptom_add_date_time_value,
               dayLabel(date, today),
-              time.format(symptomTimeFormatter),
+              displayDateTimeFormats().time(time),
           ),
       label = stringResource(R.string.symptom_add_date_time),
       onClick = { picker = WhenPicker.DATE },
@@ -127,8 +129,6 @@ internal fun WhenPickers(
             onDismiss = { onPickerChange(WhenPicker.NONE) },
             confirmLabel = stringResource(R.string.symptom_add_picker_confirm),
             cancelLabel = stringResource(R.string.symptom_add_picker_cancel),
-            // As the symptom screens show times (HH:mm), whatever the phone's setting
-            is24Hour = true,
             testTags =
                 PickerTestTags(
                     picker = C.Tag.symptom_add_time_picker,

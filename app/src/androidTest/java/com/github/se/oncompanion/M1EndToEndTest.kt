@@ -233,11 +233,16 @@ class M1EndToEndTest {
       opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
       assertTrue("Notification tap opens MainActivity", opened != null)
       compose.waitForIdle()
+      // The toolbar appears while details are loading, so wait for the appointment too.
       val shown =
           device.wait(
               Until.hasObject(By.text(context.getString(R.string.appointment_detail))),
               10_000,
-          ) && device.hasObject(By.textContains("Fictional reminder visit"))
+          ) &&
+              device.wait(
+                  Until.hasObject(By.textContains("Fictional reminder visit")),
+                  10_000,
+              )
       val hierarchy = java.io.ByteArrayOutputStream()
       if (!shown) device.dumpWindowHierarchy(hierarchy)
       assertTrue("Appointment details are shown: $hierarchy", shown)

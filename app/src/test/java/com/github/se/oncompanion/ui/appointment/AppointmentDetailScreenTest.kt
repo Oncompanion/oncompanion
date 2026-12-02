@@ -20,12 +20,16 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.settings.DateFormatPreference
+import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.DeletePhase
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.*
@@ -197,7 +201,7 @@ class AppointmentDetailScreenTest {
             ZoneId.of("Europe/Zurich"),
         )
       }
-      compose.onNodeWithText("Fri 23 Oct 2026 · 01:00").assertIsDisplayed()
+      compose.onNodeWithText("Oct 23, 2026 · 01:00").assertIsDisplayed()
     } finally {
       Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, previous)
     }
@@ -222,10 +226,34 @@ class AppointmentDetailScreenTest {
           )
         }
       }
-      compose.onNodeWithText("Ven. 23 oct. 2026 · 1:00 AM").assertIsDisplayed()
+      compose.onNodeWithText("oct. 23, 2026 · 1:00 AM").assertIsDisplayed()
     } finally {
       Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, previous)
     }
+  }
+
+  @Test
+  fun savedFormatsDisplayTheStartInThePhoneTimeZone() {
+    val formats =
+        DateTimeFormats(
+            Locale.US,
+            "MMM d, y",
+            true,
+            DateFormatPreference.YEAR_MONTH_DAY,
+            TimeFormatPreference.TWELVE_HOUR,
+        )
+    compose.setContent {
+      CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+        AppointmentDetailContent(
+            AppointmentDetailUiState.Loaded(appointment),
+            {},
+            {},
+            ZoneId.of("Europe/Zurich"),
+        )
+      }
+    }
+
+    compose.onNodeWithText("2026-10-23 · 1:00 AM").assertIsDisplayed()
   }
 
   /** Optional fields vary independently and long text remains reachable at large font sizes. */
