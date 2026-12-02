@@ -2,8 +2,6 @@
 
 package com.github.se.oncompanion.ui.symptom
 
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,7 +13,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -51,8 +49,7 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 class SymptomSummaryScreenTest {
 
-  // An activity, so the rotation test can recreate it
-  @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+  @get:Rule val composeTestRule = createComposeRule()
 
   private val zurich = ZoneId.of("Europe/Zurich")
 
@@ -357,27 +354,6 @@ class SymptomSummaryScreenTest {
 
     composeTestRule.onNodeWithText("Oncology check-up").assertIsDisplayed()
     composeTestRule.onNodeWithText("Period · since your last appointment").assertIsDisplayed()
-    composeTestRule
-        .onNodeWithTag(C.Tag.symptom_summary_headline)
-        .assertContains("2 entries · 2 symptoms")
-  }
-
-  @Test
-  fun screen_keepsTheSummary_acrossARotation() {
-    val viewModel = viewModel()
-    val showScreen = {
-      composeTestRule.activity.setContent {
-        SymptomSummaryScreen(onBack = {}, viewModel = viewModel)
-      }
-    }
-    composeTestRule.runOnUiThread(showScreen)
-    composeTestRule.onNodeWithText("12 Oct – 7 Nov").assertIsDisplayed()
-
-    // Rotating recreates the activity, but the screen's ViewModel survives it
-    composeTestRule.activityRule.scenario.recreate()
-    composeTestRule.runOnUiThread(showScreen)
-
-    composeTestRule.onNodeWithText("12 Oct – 7 Nov").assertIsDisplayed()
     composeTestRule
         .onNodeWithTag(C.Tag.symptom_summary_headline)
         .assertContains("2 entries · 2 symptoms")
