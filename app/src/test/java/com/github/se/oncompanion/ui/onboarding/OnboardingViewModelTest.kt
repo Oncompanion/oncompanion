@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.onboarding
@@ -6,6 +7,7 @@ import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.domain.auth.SignOutState
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.session.SessionAccess
@@ -472,7 +474,10 @@ class OnboardingViewModelTest {
           onSignIn = { AuthUser(uid = "uid-$it", email = "alex.martin@example.com") }
         }
     runBlocking { fakeAuth.signInWithGoogle("1") }
-    val signOut = SignOut(fakeAuth, local).apply { initialize(FakeCleanupJournal()) }
+    val signOut =
+        SignOut(fakeAuth, local, reminders = FakeReminderCleanup()).apply {
+          initialize(FakeCleanupJournal())
+        }
     return OnboardingViewModel(fakeAuth, profiles, signOut) to signOut
   }
 
