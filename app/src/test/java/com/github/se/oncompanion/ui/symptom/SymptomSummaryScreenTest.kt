@@ -11,6 +11,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -242,6 +243,20 @@ class SymptomSummaryScreenTest {
   }
 
   @Test
+  fun eachDay_isCalledTodayYesterdayOrByItsDate() {
+    // Before the appointment at 09:30 this morning, so in the period
+    val thisMorning = tired.copy(id = "morning", occurredAt = Instant.parse("2026-11-07T07:00:00Z"))
+    val lastNight = evening.copy(id = "night", occurredAt = Instant.parse("2026-11-06T20:00:00Z"))
+    setContent(shown(symptoms = listOf(thisMorning, lastNight, tired)))
+
+    val cases =
+        listOf("2026-11-07" to "Today", "2026-11-06" to "Yesterday", "2026-11-03" to "Tue 3 Nov")
+    for ((date, label) in cases) {
+      scrollTo(C.Tag.symptomSummaryDay(date)).assertTextEquals(label)
+    }
+  }
+
+  @Test
   fun theEntriesOfADay_touch_toFormOneCard() {
     setContent(shown())
 
@@ -258,7 +273,7 @@ class SymptomSummaryScreenTest {
     scrollTo(C.Tag.symptomSummaryEntry("evening")).assertContains("Moderate")
   }
 
-  // ----- The chart -----
+  // ----- The period -----
 
   @Test
   fun aPeriodCutTo90Days_saysSo() {
