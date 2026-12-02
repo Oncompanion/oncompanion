@@ -21,13 +21,11 @@ class TextRecognizerProviderTest {
     TextRecognizerProvider.recognizer = original
   }
 
-  /** The app reads prescriptions with ML Kit unless told otherwise; building it loads nothing. */
   @Test
   fun exposesMlKitByDefault() {
     assertTrue(original is MlKitTextRecognizer)
   }
 
-  /** The scan reads photos with the provider's recognizer, so a test's fake replaces ML Kit. */
   @Test
   fun theScanReadsWithTheProvidersRecognizer() = runTest {
     val fake = FakeTextRecognizer()
