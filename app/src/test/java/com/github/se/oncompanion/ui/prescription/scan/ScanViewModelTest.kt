@@ -17,6 +17,7 @@ import java.io.IOException
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -430,6 +431,21 @@ class ScanViewModelTest {
         viewModel.retake()
         assertNull(state.nothingRead)
         assertFalse(photo.exists())
+      }
+
+  @Test
+  fun theScannerCancellingItsReading_stopsReading_andOffersRetakeOrManualEntry() =
+      runTest(dispatcher) {
+        // The scanner's own task was cancelled while the screen is still open
+        recognizer.error = CancellationException("The scanner cancelled its task")
+        val photo = photoTaken()
+
+        viewModel.usePhoto()
+        advanceUntilIdle()
+
+        assertFalse(state.isReading)
+        assertEquals(NothingRead.NO_TEXT, state.nothingRead)
+        assertEquals(photo.absoluteFile, state.photo?.absoluteFile)
       }
 
   @Test
