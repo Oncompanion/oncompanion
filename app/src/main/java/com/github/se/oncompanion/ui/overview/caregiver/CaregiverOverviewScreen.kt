@@ -36,6 +36,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.carecircle.ChosenPatient
+import com.github.se.oncompanion.ui.carecircle.FollowedPatient
+import com.github.se.oncompanion.ui.carecircle.LakeBoats
 import com.github.se.oncompanion.ui.carecircle.WhoseCareSheet
 import com.github.se.oncompanion.ui.carecircle.WhoseCareSwitch
 import com.github.se.oncompanion.ui.common.PaperLakeHeader
@@ -91,6 +93,7 @@ fun CaregiverOverviewScreen(
       uiState = uiState,
       patientName = patient.firstName,
       newsKey = whoseCareState.newsKey,
+      lake = patient to whoseCareState.lakeBoats(patient.uid),
       actions =
           CaregiverOverviewActions(
               onOpenPlanning = {
@@ -101,6 +104,7 @@ fun CaregiverOverviewScreen(
               onOpenJournal = { navigationActions.navigateTo(OverviewShortcut.SYMPTOMS.route) },
               onRetry = viewModel::retry,
               onSwitchPatient = { isWhoseCareOpen = true },
+              onChoosePatient = whoseCare.onChoose,
               onOpenProfile = { navigationActions.navigateTo(OverviewShortcut.PROFILE.route) },
               onOpenShortcut = { navigationActions.navigateTo(it.route) },
               onOpenHelp = { isHelpOpen = true },
@@ -165,6 +169,7 @@ data class CaregiverOverviewActions(
     val onOpenJournal: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onSwitchPatient: () -> Unit = {},
+    val onChoosePatient: (FollowedPatient) -> Unit = {},
     val onOpenProfile: () -> Unit = {},
     val onOpenShortcut: (OverviewShortcut) -> Unit = {},
     val onOpenHelp: () -> Unit = {},
@@ -176,6 +181,7 @@ data class CaregiverOverviewActions(
  *
  * @param newsKey which entries of the people followed are new, for the header button's dot and
  *   glow; `null` when none is
+ * @param lake the person shown and who sails behind them, on the header's lake; none without it
  */
 @Composable
 fun CaregiverOverviewContent(
@@ -184,6 +190,7 @@ fun CaregiverOverviewContent(
     actions: CaregiverOverviewActions,
     modifier: Modifier = Modifier,
     newsKey: String? = null,
+    lake: Pair<ChosenPatient, LakeBoats>? = null,
     bottomBar: @Composable () -> Unit = {},
 ) {
   Scaffold(
@@ -202,7 +209,21 @@ fun CaregiverOverviewContent(
             )
     ) {
       Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        PaperLakeHeader(uiState.now.toLocalTime(), Modifier.testTag(C.Tag.overview_header)) {
+        PaperLakeHeader(
+            uiState.now.toLocalTime(),
+            Modifier.testTag(C.Tag.overview_header),
+            lifted = lake != null,
+        ) {
+          // Not on the band (sideways, large font): no room, the header's button switches
+          if (lake != null && !isPaperLakeHeaderBand()) {
+            CaregiverLake(
+                shown = lake.first,
+                boats = lake.second,
+                onChoose = actions.onChoosePatient,
+                onOpenWhoseCare = actions.onSwitchPatient,
+                modifier = Modifier.matchParentSize(),
+            )
+          }
           CaregiverHeader(uiState, newsKey, actions)
         }
         CaregiverDay(uiState, patientName, actions)

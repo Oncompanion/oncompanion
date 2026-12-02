@@ -13,7 +13,7 @@ import org.junit.Test
 
 /**
  * Tests of where tapping a notification leads: the review of a prescription while it waits, its
- * page otherwise.
+ * page otherwise, and the page of any other item.
  */
 class NotificationRouteTest {
 
@@ -51,6 +51,19 @@ class NotificationRouteTest {
         )
     for ((current, expected) in cases) {
       assertEquals("${current?.confirmation}", expected, added.route(current))
+    }
+  }
+
+  @Test
+  fun theOtherKinds_openTheirItemsPage() {
+    val cases =
+        listOf(
+            NotificationKind.SYMPTOM_LOGGED to Screen.symptomDetail("item-1"),
+            NotificationKind.APPOINTMENT_ADDED to Screen.appointmentDetail("item-1"),
+            NotificationKind.EVENT_CONFIRMED to Screen.eventDetail("item-1"),
+        )
+    for ((kind, expected) in cases) {
+      assertEquals("$kind", expected, added.copy(kind = kind, itemId = "item-1").route(null))
     }
   }
 }
