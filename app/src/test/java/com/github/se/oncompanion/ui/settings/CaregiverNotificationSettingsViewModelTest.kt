@@ -18,8 +18,12 @@ import com.github.se.oncompanion.ui.reminder.ReminderAccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -169,6 +173,74 @@ class CaregiverNotificationSettingsViewModelTest {
     runCurrent()
     assertFalse(vm.uiState.value.readFailed)
     assertEquals(listOf("Anne"), patients(vm).map { it.firstName })
+  }
+
+  /** [preferences], whose choices arrive a second late while [slow]. */
+  private class Slow(val preferences: NotificationPreferencesRepository) :
+      NotificationPreferencesRepository by preferences {
+    /** Whether the choices arrive late. */
+    var slow = false
+
+    override fun observeFollowed(caregiverUid: String) =
+        if (!slow) preferences.observeFollowed(caregiverUid)
+        else
+            flow {
+              delay(1_000)
+              emitAll(preferences.observeFollowed(caregiverUid))
+            }
+  }
+
+  @Test
+  fun retryingAfterAFailure_showsLoading_notTheSwitchesReadBefore() = runTest {
+    follows("p-anne" to "Anne", shared = everything)
+    val slow = Slow(preferences)
+    val vm = model(slow)
+    runCurrent()
+    assertEquals(listOf("Anne"), patients(vm).map { it.firstName })
+
+    preferences.readFailure = IllegalStateException("fictional failure")
+    vm.retry()
+    runCurrent()
+    assertTrue(vm.uiState.value.readFailed)
+
+    preferences.readFailure = null
+    slow.slow = true
+    vm.retry()
+    runCurrent()
+    assertNull(vm.uiState.value.patients)
+    advanceTimeBy(1_001)
+    assertEquals(listOf("Anne"), patients(vm).map { it.firstName })
+  }
+
+  @Test
+  fun eachAccount_seesOnlyItsOwnChoices_andLoadsFromNothing() = runTest {
+    follows("p-anne" to "Anne", shared = everything)
+    preferences.setFollowed("carol", "p-anne", NotificationCategory.EVENTS, false)
+    val slow = Slow(preferences)
+    val vm = model(slow)
+    runCurrent()
+
+    auth.signOut()
+    runCurrent()
+    assertNull(vm.uiState.value.patients)
+    auth.signInWithGoogle("carol")
+    runCurrent()
+    assertEquals(NotificationPreferences(events = false), patients(vm).single().preferences)
+
+    // Dave follows Anne too, with his own choices, which arrive late
+    circles.setMembers(
+        "p-anne",
+        listOf("carol", "dave").map { CareCircleMember(it, it, permissions = everything) },
+    )
+    invites.setJoinedCircles("dave", listOf(JoinedCareCircle("p-anne", "Anne")))
+    preferences.join("dave", "p-anne")
+    preferences.setFollowed("dave", "p-anne", NotificationCategory.MEDICATIONS, false)
+    slow.slow = true
+    auth.signInWithGoogle("dave")
+    runCurrent()
+    assertNull(vm.uiState.value.patients)
+    advanceTimeBy(1_001)
+    assertEquals(NotificationPreferences(medications = false), patients(vm).single().preferences)
   }
 
   @Test

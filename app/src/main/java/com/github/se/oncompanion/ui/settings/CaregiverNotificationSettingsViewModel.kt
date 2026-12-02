@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onEmpty
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -112,7 +113,15 @@ class CaregiverNotificationSettingsViewModel(
     observation =
         auth
             .observeCurrentUser()
-            .flatMapLatest { user -> if (user == null) flowOf(null) else followed(user.uid) }
+            .flatMapLatest { user ->
+              if (user == null) flowOf(null)
+              else {
+                val patients: Flow<List<FollowedReminders>?> = followed(user.uid)
+                // Loading until read: neither another account's patients nor those read before a
+                // failure show meanwhile
+                patients.onStart { emit(null) }
+              }
+            }
             .onEach { patients -> state.update { it.copy(patients = patients) } }
             .catch { e ->
               Log.e(TAG, "Couldn't read the followed patients' notification choices", e)
