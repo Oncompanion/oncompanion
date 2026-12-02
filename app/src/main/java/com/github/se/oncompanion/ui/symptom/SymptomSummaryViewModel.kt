@@ -133,8 +133,8 @@ class SymptomSummaryViewModel(
       }
 
   /**
-   * [summary] with its entries by day, each saying who added it: for a caregiver, the name the
-   * patient gave them in [names].
+   * [summary] with its entries by day, each saying who added it: for an entry a caregiver added,
+   * the name the patient gave them in [names].
    */
   private fun shown(summary: SymptomSummary, names: Map<String, String>) =
       SymptomSummaryUiState.Shown(
