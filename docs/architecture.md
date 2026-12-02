@@ -824,3 +824,9 @@ is required. The use case invokes the same reconciliation rules with repair enab
 consumed appointment deliveries, skips elapsed medication times and rechecks the live account
 before scheduling. A read failure never stands for deletion and does not prevent restoration of
 the other reminder kind. Missing profiles, caregivers and signed-out sessions schedule nothing.
+
+Cache-only passes preserve scheduling and delivery records for entries missing from the cache: absence
+is not proof of deletion. Entries actually read still apply explicit reminder changes, while live
+reconciliation removes records for deleted entries. Restoration distinguishes completed work, Android
+permission blocks, unavailable sessions and retryable failures. Permission blocks wait for the user to
+restore access and return to the app; transient failures request a background retry.

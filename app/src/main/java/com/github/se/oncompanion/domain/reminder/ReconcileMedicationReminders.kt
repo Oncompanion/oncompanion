@@ -96,12 +96,13 @@ class ReconcileMedicationReminders(
    * updates.
    */
   internal fun restore(owner: String, entries: List<Medication>): MedicationReminderSync =
-      reconcile(owner, entries, true)
+      reconcile(owner, entries, true, removeMissing = false)
 
   private fun reconcile(
       owner: String,
       entries: List<Medication>,
       repair: Boolean,
+      removeMissing: Boolean = true,
   ): MedicationReminderSync = SessionAccess.immediate {
     // A late snapshot can't schedule for an account that signed out in the meantime
     if (auth.currentUser?.uid != owner) return@immediate MedicationReminderSync.IDLE
@@ -109,7 +110,9 @@ class ReconcileMedicationReminders(
     val zone = zoneId ?: ZoneId.systemDefault()
     val wanted = entries.flatMap { upcoming(owner, it, now, zone) }.associateBy { it.key.itemId }
     val saved = plans.read(owner).toMutableMap()
-    cancelRemoved(owner, wanted.keys, saved, now)
+    // Preserve records for medications absent from a possibly incomplete device cache.
+    val known = if (removeMissing) null else entries.map { "${it.prescriptionId}/${it.id}" }.toSet()
+    cancelRemoved(owner, wanted.keys, saved, now, known)
     val blocked = scheduleWanted(wanted, saved, repair)
     plans.write(owner, saved)
     if (blocked) MedicationReminderSync.BLOCKED else MedicationReminderSync.SYNCHRONIZED
@@ -123,9 +126,10 @@ class ReconcileMedicationReminders(
       wanted: Set<String>,
       saved: MutableMap<String, MedicationReminderPlan>,
       now: Instant,
+      known: Set<String>?,
   ) {
     for ((id, plan) in saved.toMap()) {
-      if (id in wanted) continue
+      if (id in wanted || (known != null && id.substringBeforeLast('@') !in known)) continue
       if (plan.due > now) scheduler.cancel(key(owner, id))
       saved.remove(id)
     }

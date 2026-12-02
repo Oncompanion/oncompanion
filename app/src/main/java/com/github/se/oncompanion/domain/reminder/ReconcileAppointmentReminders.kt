@@ -94,19 +94,23 @@ class ReconcileAppointmentReminders(
    * updates.
    */
   internal fun restore(owner: String, entries: List<Appointment>): AppointmentReminderSync =
-      reconcile(owner, entries, true)
+      reconcile(owner, entries, true, removeMissing = false)
 
   private fun reconcile(
       owner: String,
       entries: List<Appointment>,
       repairUndelivered: Boolean,
+      removeMissing: Boolean = true,
   ): AppointmentReminderSync = SessionAccess.immediate {
     // A late snapshot cannot schedule for an account whose auth callback has not arrived yet.
     if (auth.currentUser?.uid != owner) return@immediate AppointmentReminderSync.IDLE
     val now = clock.instant()
     val saved = plans.read(owner).toMutableMap()
     val eligible = eligibleAppointments(entries, now)
+    // A cache miss is not proof of deletion; explicit cached changes still cancel old alarms.
+    val known = entries.map { it.id }.toSet()
     for (id in saved.keys.toList() - eligible.keys) {
+      if (!removeMissing && id !in known) continue
       scheduler.cancel(key(owner, id))
       saved.remove(id)
       plans.write(owner, saved)
