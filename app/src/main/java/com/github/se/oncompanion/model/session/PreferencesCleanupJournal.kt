@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.model.session
 
+import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.github.se.oncompanion.domain.auth.CleanupJournal
@@ -29,5 +30,15 @@ class PreferencesCleanupJournal(private val preferences: SharedPreferences) : Cl
       // KTX returns Unit: check the synchronous commit here before its final no-op apply.
       check(commit()) { "Could not persist the local cleanup state" }
     }
+  }
+
+  companion object {
+    private const val PREFERENCES_NAME = "session_cleanup"
+
+    /** Opens the same durable sign-out journal for Activities, receivers and background jobs. */
+    fun from(context: Context): PreferencesCleanupJournal =
+        PreferencesCleanupJournal(
+            context.applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        )
   }
 }
