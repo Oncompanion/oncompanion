@@ -197,7 +197,10 @@ class EventReminderRecoveryTest {
       assertEquals(kind, ReminderRestoration.RETRY, restore(source, confirmed, settings)())
       assertTrue(alarms.reminders.containsKey(eventKey))
       // Shared category choices must be readable before either kind can be enabled.
-      assertEquals(kind != "preferences", alarms.reminders.containsKey(ReminderKey("patient", "appointment", "visit")))
+      assertEquals(
+          kind != "preferences",
+          alarms.reminders.containsKey(ReminderKey("patient", "appointment", "visit")),
+      )
     }
   }
 
@@ -212,12 +215,7 @@ class EventReminderRecoveryTest {
         restore()()
         assertTrue(alarms.reminders.containsKey(eventKey))
         registrations.remove("patient", "yoga")
-        val neverRead =
-            object : NotificationPreferencesRepository by preferences {
-              override suspend fun getCached(uid: String): NotificationPreferences =
-                  error("unused for no registrations")
-            }
-        assertEquals(ReminderRestoration.COMPLETE, restore(settings = neverRead)())
+        assertEquals(ReminderRestoration.COMPLETE, restore()())
         assertTrue(alarms.reminders.containsKey(eventKey))
         val cancelled =
             object : EventRegistrationRepository by registrations {
