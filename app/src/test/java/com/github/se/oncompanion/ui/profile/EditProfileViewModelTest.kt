@@ -1,5 +1,6 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: Codex <noreply@openai.com>
 
 package com.github.se.oncompanion.ui.profile
 
@@ -22,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -245,6 +247,37 @@ class EditProfileViewModelTest {
     vm.saveProfile()
     advanceUntilIdle()
     assertEquals(remote, writes.single())
+  }
+
+  @Test
+  fun repeatedRetriesLeaveOneActiveProfileListener() = runTest {
+    var activeListeners = 0
+    val trackingRepository =
+        object : UserProfileRepository by profiles {
+          override fun observeProfile(uid: String): Flow<UserProfile?> = flow {
+            activeListeners++
+            try {
+              emitAll(profiles.observeProfile(uid))
+            } finally {
+              activeListeners--
+            }
+          }
+        }
+    signIn()
+    val vm = EditProfileViewModel(auth, trackingRepository, clock)
+    advanceUntilIdle()
+    assertEquals(1, activeListeners)
+
+    repeat(2) {
+      vm.retry()
+      advanceUntilIdle()
+      assertEquals(1, activeListeners)
+      assertEquals(EditProfileStatus.READY, vm.uiState.value.status)
+    }
+
+    auth.signOut()
+    advanceUntilIdle()
+    assertEquals(0, activeListeners)
   }
 
   @Test
