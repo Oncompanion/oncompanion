@@ -235,27 +235,34 @@ class PlanningViewModel(
   }
 
   /**
-   * While the patient's Planning is on screen, marks as seen their news about the appointments it
-   * lists (a caregiver added them), until the returned job is cancelled: those listed now, then
-   * each one listed later. One not listed yet (not on the phone yet) stays unseen. The screen runs
-   * it while it is shown. Does nothing for a caregiver, whose news is never about the patient's
-   * planning.
+   * While the patient's Planning is on screen, marks as seen their news about the appointments and
+   * the confirmed events it lists (a caregiver added or confirmed them), until the returned job is
+   * cancelled: those listed now, then each one listed later. One not listed yet (not on the phone
+   * yet) stays unseen. The screen runs it while it is shown. Does nothing for a caregiver, whose
+   * news is never about the patient's planning.
    */
   fun markSeenWhileShown(): Job = viewModelScope.launch {
     if (patientUid == null) {
-      notificationRepository.markSeenWhileShown(
-          notificationRepository.unseenListedIn(
-              CarePermission.PLANNING,
-              authRepository,
-              mutableState.map { state ->
-                state.itemsByDay.values
-                    .flatten()
-                    .mapNotNull { (it.source as? PlanningSource.Appointment)?.appointmentId }
-                    .toSet()
-              },
-          )
-      )
+      launch {
+        markSeenListed(CarePermission.PLANNING) {
+          (it as? PlanningSource.Appointment)?.appointmentId
+        }
+      }
+      launch { markSeenListed(CarePermission.EVENTS) { (it as? PlanningSource.Event)?.eventId } }
     }
+  }
+
+  /** Marks seen the news of [section] about the entries listed, by their ID in that section. */
+  private suspend fun markSeenListed(section: CarePermission, idOf: (PlanningSource) -> String?) {
+    notificationRepository.markSeenWhileShown(
+        notificationRepository.unseenListedIn(
+            section,
+            authRepository,
+            mutableState.map { state ->
+              state.itemsByDay.values.flatten().mapNotNull { idOf(it.source) }.toSet()
+            },
+        )
+    )
   }
 
   /** Selects the current day, including after the screen has crossed midnight. */

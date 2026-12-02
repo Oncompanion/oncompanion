@@ -10,6 +10,9 @@ import com.github.se.oncompanion.domain.carecircle.CareSection
 import com.github.se.oncompanion.domain.carecircle.CaregiverName
 import com.github.se.oncompanion.domain.carecircle.ObserveCareSection
 import com.github.se.oncompanion.domain.carecircle.ResolveSectionAccess
+import com.github.se.oncompanion.domain.notification.NotifyThePatient
+import com.github.se.oncompanion.domain.notification.markSeenWhileShown
+import com.github.se.oncompanion.domain.notification.unseenListedIn
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.CareCircleRepository
@@ -23,6 +26,9 @@ import com.github.se.oncompanion.model.event.EventRegistrationRepository
 import com.github.se.oncompanion.model.event.EventRegistrationRepositoryProvider
 import com.github.se.oncompanion.model.event.EventRepository
 import com.github.se.oncompanion.model.event.EventRepositoryProvider
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.notification.NotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import java.time.Clock
@@ -91,10 +97,13 @@ data class EventDetailUiState(
 /**
  * Loads one of the Ligue's events for its detail screen, with whether the patient confirmed their
  * registration for it: the signed-in patient, or the patient a caregiver follows when they share
- * Events. Caregiver actions depend on the patient’s Events permissions.
+ * Events. Caregiver actions depend on the patient’s Events permissions. A caregiver's confirmation
+ * also tells the patient, in their "Your circle" sheet.
  *
  * @param patientUid the followed patient in caregiver mode, null for the user's own registration
  * @param clock the current time, in the time zone the event's times are given in
+ * @property notifications where the patient is told of a registration a caregiver confirmed for
+ *   them, and whose news about it the patient's page marks seen
  */
 class EventDetailViewModel(
     private val eventId: String,
@@ -108,7 +117,10 @@ class EventDetailViewModel(
     private val careCircleRepository: CareCircleRepository =
         CareCircleRepositoryProvider.repository,
     profileRepository: UserProfileRepository = UserProfileRepositoryProvider.repository,
+    private val notifications: NotificationRepository = NotificationRepositoryProvider.repository,
 ) : ViewModel() {
+
+  private val notifyThePatient = NotifyThePatient(notifications)
 
   private val observeSection = ObserveCareSection(resolveSection)
 
@@ -180,17 +192,49 @@ class EventDetailViewModel(
     // A caregiver signs it with their first name, read once per confirmation
     if (signing?.isActive == true) return
     signing = viewModelScope.launch {
-      val caregiverUid = authRepository.currentUser?.uid
-      val by = caregiverUid?.let { EventRegistration(it, caregiverName(it)) }
+      val signer = authRepository.currentUser?.uid?.let { it to caregiverName(it) }
       // The patient may have taken the permission away, or confirmed it, while the name was read
       refreshStatus()
       if (
           confirmableOwner != owner || _uiState.value.registration != RegistrationStatus.CAN_CONFIRM
       )
           return@launch
-      changeRegistration("confirm", owner) { uid ->
-        registrationRepository.confirm(uid, eventId, by ?: error("Nobody is signed in"))
+      // Nobody is signed in to sign it
+      val (caregiverUid, name) =
+          signer
+              ?: run {
+                showError()
+                return@launch
+              }
+      val confirmed =
+          changeRegistration("confirm", owner) { uid ->
+            registrationRepository.confirm(uid, eventId, EventRegistration(caregiverUid, name))
+          }
+      // Once it is saved on the device, as for an added item: the rules check it exists
+      if (confirmed) {
+        notifyThePatient(owner, NotificationKind.EVENT_CONFIRMED, eventId, caregiverUid, name)
       }
+    }
+  }
+
+  /**
+   * While the patient's page shows their registration as confirmed, marks as seen their news about
+   * it (a caregiver confirmed it for them), until the returned job is cancelled. Nothing while it
+   * isn't shown as confirmed, and nothing for a caregiver, whose news is never about the patient's
+   * registration. The screen runs it while it is shown.
+   */
+  fun markSeenWhileShown(): Job = viewModelScope.launch {
+    if (patientUid == null) {
+      notifications.markSeenWhileShown(
+          notifications.unseenListedIn(
+              CarePermission.EVENTS,
+              authRepository,
+              uiState.map { state ->
+                if (state.registration == RegistrationStatus.CONFIRMED) setOf(eventId)
+                else emptySet()
+              },
+          )
+      )
     }
   }
 
@@ -315,17 +359,21 @@ class EventDetailViewModel(
 
   /**
    * Runs [change] for [owner], whose registration this is; the observation then shows the new
-   * status. Without an owner, nothing changes but the error.
+   * status. Returns whether it was saved on the device; if it fails, shows the error.
    */
-  private fun changeRegistration(action: String, owner: String?, change: (uid: String) -> Unit) {
-    try {
-      val uid = owner ?: error("This registration can't be changed")
-      change(uid)
-    } catch (e: Exception) {
-      Log.e(TAG, "Failed to $action the registration for event $eventId", e)
-      showError()
-    }
-  }
+  private fun changeRegistration(
+      action: String,
+      owner: String,
+      change: (uid: String) -> Unit,
+  ): Boolean =
+      try {
+        change(owner)
+        true
+      } catch (e: Exception) {
+        Log.e(TAG, "Failed to $action the registration for event $eventId", e)
+        showError()
+        false
+      }
 
   /** Shows the registration error, which coming back to the screen doesn't hide. */
   private fun showError() {

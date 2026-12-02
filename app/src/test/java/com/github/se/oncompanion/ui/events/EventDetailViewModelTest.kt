@@ -17,6 +17,10 @@ import com.github.se.oncompanion.model.event.EventRegistrationRepository
 import com.github.se.oncompanion.model.event.EventRepository
 import com.github.se.oncompanion.model.event.FakeEventRegistrationRepository
 import com.github.se.oncompanion.model.event.FakeEventRepository
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.model.user.UserProfileRepository
@@ -58,6 +62,9 @@ class EventDetailViewModelTest {
   private val rejectedWrites = RejectedWrites()
   private val registrations = FakeEventRegistrationRepository(rejectedWrites)
 
+  /** The notifications a caregiver's page sends the patient. */
+  private val notifications = FakeNotificationRepository()
+
   private fun signedIn(uid: String = "alice") =
       FakeAuthRepository(onSignIn = { AuthUser(uid = uid) }).also {
         runBlocking { it.signInWithGoogle("token") }
@@ -87,7 +94,15 @@ class EventDetailViewModelTest {
       auth: AuthRepository = signedIn(),
       events: EventRepository = FakeEventRepository(listOf(event)),
       clock: Clock = clockAt(now),
-  ) = EventDetailViewModel(event.id, events, registrations, auth, clock)
+  ) =
+      EventDetailViewModel(
+          event.id,
+          events,
+          registrations,
+          auth,
+          clock,
+          notifications = notifications,
+      )
 
   /** Returns [event] from getEvent only once [release] is completed. */
   private class SlowRepository(private val event: Event) : EventRepository {
@@ -487,6 +502,7 @@ class EventDetailViewModelTest {
       now: LocalDateTime = beforeYoga,
       registrationRepository: EventRegistrationRepository = registrations,
       profiles: UserProfileRepository = patient.profiles,
+      notifier: NotificationRepository = notifications,
   ) =
       EventDetailViewModel(
           yoga.id,
@@ -498,6 +514,7 @@ class EventDetailViewModelTest {
           resolveSection = patient.sectionAccess,
           careCircleRepository = patient.circle,
           profileRepository = profiles,
+          notifications = notifier,
       )
 
   /** [profiles], whose reads wait for [release], like a slow cache. */
@@ -644,6 +661,160 @@ class EventDetailViewModelTest {
 
     viewModel.requestRemoval()
     assertFalse(viewModel.uiState.value.isConfirmingRemoval)
+  }
+
+  @Test
+  fun caregiver_confirming_notifiesThePatientOnce_afterTheRegistrationIsSaved() {
+    val patient = FollowedPatient(CarePermission.EVENTS, canAdd = setOf(CarePermission.EVENTS))
+    var registeredWhenNotified = false
+    val notifier =
+        object : NotificationRepository by notifications {
+          override suspend fun notify(recipientUid: String, notification: CircleNotification) {
+            registeredWhenNotified = "yoga" in registrations.registeredEventIds("patient")
+            notifications.notify(recipientUid, notification)
+          }
+        }
+    val viewModel = caregiverViewModel(patient, notifier = notifier)
+
+    viewModel.confirmRegistration()
+    ShadowLooper.idleMainLooper()
+
+    val sent = notifications.notificationsOf("patient").single()
+    assertEquals(NotificationKind.EVENT_CONFIRMED, sent.kind)
+    assertEquals("yoga", sent.itemId)
+    assertEquals("caregiver" to "Sam", sent.actorUid to sent.actorFirstName)
+    assertEquals(1, notifications.notifyCalls)
+    assertTrue(registeredWhenNotified)
+  }
+
+  @Test
+  fun caregiver_aNotificationThatCantBeSent_stillConfirms() {
+    notifications.notifyError = IllegalStateException("refused")
+    val patient = FollowedPatient(CarePermission.EVENTS, canAdd = setOf(CarePermission.EVENTS))
+    val viewModel = caregiverViewModel(patient)
+
+    viewModel.confirmRegistration()
+    ShadowLooper.idleMainLooper()
+
+    assertEquals(RegistrationStatus.CONFIRMED, viewModel.uiState.value.registration)
+    assertEquals(setOf("yoga"), registrations.registeredEventIds("patient"))
+  }
+
+  @Test
+  fun caregiver_aConfirmationThatCantBeSaved_notifiesNobody() {
+    registrations.writeError = IllegalStateException("invalid")
+    val patient = FollowedPatient(CarePermission.EVENTS, canAdd = setOf(CarePermission.EVENTS))
+    val viewModel = caregiverViewModel(patient)
+
+    viewModel.confirmRegistration()
+    ShadowLooper.idleMainLooper()
+
+    assertEquals(RegistrationStatus.ERROR, viewModel.uiState.value.registration)
+    assertEquals(0, notifications.notifyCalls)
+  }
+
+  @Test
+  fun caregiver_nobodySignedInWhenConfirming_writesNothing_andShowsTheError() {
+    val patient = FollowedPatient(CarePermission.EVENTS, canAdd = setOf(CarePermission.EVENTS))
+    // The account is gone by the time the confirmation is signed
+    val signedOut =
+        object : AuthRepository by patient.auth {
+          override val currentUser: AuthUser?
+            get() = null
+        }
+    val viewModel =
+        EventDetailViewModel(
+            yoga.id,
+            FakeEventRepository(listOf(yoga)),
+            registrations,
+            signedOut,
+            clockAt(beforeYoga),
+            patientUid = "patient",
+            resolveSection = patient.sectionAccess,
+            careCircleRepository = patient.circle,
+            profileRepository = patient.profiles,
+            notifications = notifications,
+        )
+    assertTrue(viewModel.uiState.value.caregiverCanConfirm)
+
+    viewModel.confirmRegistration()
+    ShadowLooper.idleMainLooper()
+
+    assertEquals(RegistrationStatus.ERROR, viewModel.uiState.value.registration)
+    assertTrue(registrations.registeredEventIds("patient").isEmpty())
+    assertEquals(0, notifications.notifyCalls)
+  }
+
+  @Test
+  fun patient_ownConfirmation_notifiesNobody() {
+    val viewModel = viewModel()
+
+    viewModel.confirmRegistration()
+    ShadowLooper.idleMainLooper()
+
+    assertEquals(setOf("yoga"), registrations.registeredEventIds("alice"))
+    assertEquals(0, notifications.notifyCalls)
+  }
+
+  /** Sam's news about the event [eventId], confirmed for alice a minute ago. */
+  private fun confirmedFor(eventId: String) =
+      CircleNotification(
+          kind = NotificationKind.EVENT_CONFIRMED,
+          itemId = eventId,
+          actorUid = "caregiver",
+          actorFirstName = "Sam",
+          createdAt = Instant.now().minusSeconds(60),
+      )
+
+  @Test
+  fun patient_pageShowingTheConfirmation_marksItsNewsSeen_onlyIts() {
+    registrations.confirm("alice", "yoga", EventRegistration("caregiver", "Sam"))
+    notifications.deliver("alice", confirmedFor("yoga"))
+    notifications.deliver("alice", confirmedFor("choir"))
+    val viewModel = viewModel()
+    assertEquals(RegistrationStatus.CONFIRMED, viewModel.uiState.value.registration)
+
+    val marking = viewModel.markSeenWhileShown()
+    try {
+      ShadowLooper.idleMainLooper()
+      val seen = notifications.notificationsOf("alice").associate { it.itemId to it.seen }
+      assertEquals(mapOf("yoga" to true, "choir" to false), seen)
+    } finally {
+      marking.cancel()
+    }
+  }
+
+  @Test
+  fun patient_pageWithoutTheConfirmation_marksNothing() {
+    // The registration was removed since: the page doesn't show it
+    notifications.deliver("alice", confirmedFor("yoga"))
+    val viewModel = viewModel()
+    assertEquals(RegistrationStatus.CAN_CONFIRM, viewModel.uiState.value.registration)
+
+    val marking = viewModel.markSeenWhileShown()
+    try {
+      ShadowLooper.idleMainLooper()
+      assertFalse(notifications.notificationsOf("alice").single().seen)
+    } finally {
+      marking.cancel()
+    }
+  }
+
+  @Test
+  fun caregiver_page_marksNothing() {
+    registrations.confirm("patient", "yoga", EventRegistration("caregiver", "Sam"))
+    // The caregiver's own news, about the same event
+    notifications.deliver("caregiver", confirmedFor("yoga"))
+    val viewModel = caregiverViewModel(FollowedPatient(CarePermission.EVENTS))
+    assertEquals(RegistrationStatus.CONFIRMED, viewModel.uiState.value.registration)
+
+    val marking = viewModel.markSeenWhileShown()
+    try {
+      ShadowLooper.idleMainLooper()
+      assertFalse(notifications.notificationsOf("caregiver").single().seen)
+    } finally {
+      marking.cancel()
+    }
   }
 
   @Test
