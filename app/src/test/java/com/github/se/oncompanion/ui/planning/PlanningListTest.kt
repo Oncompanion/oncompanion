@@ -521,4 +521,117 @@ class PlanningListTest {
       assertEquals("From $day", expected, earlier to later)
     }
   }
+
+  @Test
+  fun reselectingADayScrolledThroughOpensOnIt() {
+    val all = lines(everyDay(window.start, window.end.minusDays(1)))
+    val first = today.plusWeeks(2)
+    val second = today.plusWeeks(5)
+    var selected by mutableStateOf(first)
+    val screen =
+        actions.copy(
+            onTopDayChanged = {
+              topDays += it
+              selected = it
+            }
+        )
+    compose.setContent {
+      OncompanionTheme { PlanningList(all, window, selected, today, false, screen) { Entry(it) } }
+    }
+    compose
+        .onNodeWithTag(C.Tag.planning_list)
+        .performScrollToIndex(all.indexOfFirst { it.key == PlanningListLine.dayKey(second) })
+    compose.waitForIdle()
+    assertEquals(second, selected)
+
+    // Chosen again elsewhere, after the List already reported it once
+    selected = first
+    compose.waitForIdle()
+
+    compose.onNodeWithTag(C.Tag.planningDayLine(first.toString())).assertIsDisplayed()
+    assertEquals(first, topDays.last())
+  }
+
+  @Test
+  fun removingTheTopEntriesKeepsTheListOnTheSameDates() {
+    val day = today.plusWeeks(3)
+    val visit = appointment(day, "Visit")
+    val scan = appointment(day, "Scan").copy(source = PlanningSource.Appointment("scan"))
+    val days = everyDay(window.start, window.end.minusDays(1))
+    var shown by mutableStateOf(lines(days + (day to listOf(visit, scan))))
+    var selected by mutableStateOf(day)
+    lateinit var state: LazyListState
+    val screen =
+        actions.copy(
+            onTopDayChanged = {
+              topDays += it
+              selected = it
+            }
+        )
+    compose.setContent {
+      OncompanionTheme {
+        state = androidx.compose.foundation.lazy.rememberLazyListState()
+        PlanningList(shown, window, selected, today, false, screen, listState = state) { Entry(it) }
+      }
+    }
+    compose.waitForIdle()
+    val topKey = { compose.runOnIdle { state.layoutInfo.visibleItemsInfo.first().key } }
+    assertEquals(PlanningListLine.dayKey(day), topKey())
+
+    // A sync removes the top entry: the day stays at the top
+    shown = lines(days + (day to listOf(scan)))
+    compose.waitForIdle()
+    assertEquals(PlanningListLine.dayKey(day), topKey())
+    compose.onNodeWithText("Scan").assertIsDisplayed()
+
+    // Then the day's last one: its heading goes, and the next day takes its place
+    shown = lines(days - day)
+    compose.waitForIdle()
+    val next = day.plusDays(1)
+    assertEquals(PlanningListLine.dayKey(next), topKey())
+    assertEquals(next, topDays.last())
+    assertEquals(next, selected)
+    assertTrue(topDays.all { it in days.keys })
+  }
+
+  @Test
+  fun aFailedEdgeLoadKeepsTheEntriesAndCanBeRetried() {
+    val all = lines(everyDay(window.start, window.end.minusDays(1)))
+    var loading by mutableStateOf(false)
+    lateinit var state: LazyListState
+    compose.setContent {
+      OncompanionTheme {
+        state = androidx.compose.foundation.lazy.rememberLazyListState()
+        PlanningList(
+            all,
+            window,
+            window.start.plusDays(10),
+            today,
+            loading,
+            actions,
+            listState = state,
+        ) {
+          Entry(it)
+        }
+      }
+    }
+    compose.onNodeWithTag(C.Tag.planning_list).performTouchInput { swipeDown() }
+    compose.onNodeWithTag(C.Tag.planning_list).performTouchInput { swipeDown() }
+    compose.waitForIdle()
+    assertEquals(1, earlier)
+    val visible = compose.runOnIdle { state.layoutInfo.visibleItemsInfo.map { it.key } }
+
+    // The read fails: the window and the lines stay as they were
+    loading = true
+    compose.waitForIdle()
+    loading = false
+    compose.waitForIdle()
+    assertEquals(visible, compose.runOnIdle { state.layoutInfo.visibleItemsInfo.map { it.key } })
+
+    // Scrolling back toward the edge asks again
+    compose.onNodeWithTag(C.Tag.planning_list).performTouchInput { swipeUp() }
+    compose.onNodeWithTag(C.Tag.planning_list).performTouchInput { swipeDown() }
+    compose.waitForIdle()
+    assertEquals(2, earlier)
+  }
 }

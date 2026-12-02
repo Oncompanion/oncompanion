@@ -94,19 +94,22 @@ internal fun PlanningList(
   // Opens on the selected day once its lines are read. Not saved: a saved index would point into
   // other lines after process death, while the selected day is saved by the ViewModel
   var positioned by remember { mutableStateOf(false) }
-  // Days the List reported since it last opened on a day: the screen echoes them back, a frame or
-  // more later, and that echo isn't a new choice
-  val reportedDays = remember { mutableSetOf<LocalDate>() }
+  // Days the List reported and the screen hasn't echoed back yet, oldest first. An echo arrives a
+  // frame or more later and isn't a new choice; once echoed, the same day selected again is one
+  val unechoedDays = remember { ArrayDeque<LocalDate>() }
   LaunchedEffect(positioned, isLoading, lines.isNotEmpty()) {
     if (!positioned && !isLoading && lines.isNotEmpty()) {
       listState.scrollToItem(lines.firstIndexFrom(currentSelectedDate))
-      reportedDays.clear()
+      unechoedDays.clear()
       positioned = true
     }
   }
-  // A selected day the List didn't report comes from elsewhere (a grid, today far away): open on it
+  // A selected day that isn't an echo comes from elsewhere (a grid, today far away): open on it.
+  // An echo also settles the reports before it, which the screen may have skipped
   LaunchedEffect(selectedDate) {
-    if (positioned && selectedDate !in reportedDays) positioned = false
+    val echo = unechoedDays.indexOf(selectedDate)
+    if (echo >= 0) repeat(echo + 1) { unechoedDays.removeFirst() }
+    else if (positioned) positioned = false
   }
   // A read that drops the selected day's line (the window moved around it): open on it again once
   // it answers. A read that only adds days keeps it, so the List stays where it is
@@ -125,7 +128,7 @@ internal fun PlanningList(
           .filterNotNull()
           .distinctUntilChanged()
           .collect {
-            reportedDays += it
+            unechoedDays.addLast(it)
             currentActions.onTopDayChanged(it)
           }
     }
