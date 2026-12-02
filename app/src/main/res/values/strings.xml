@@ -276,6 +276,8 @@
     <string name="symptom_detail_symptoms">Symptoms</string>
     <!-- The "This week" card of the journal: e.g. "4 entries · Most often: Fatigue" -->
     <string name="symptom_week_title">This week</string>
+    <!-- The same card summing up the week before, while nothing is logged this week yet -->
+    <string name="symptom_week_last_title">Last week</string>
     <plurals name="symptom_week_summary">
         <item quantity="one">%1$d entry · Most often: %2$s</item>
         <item quantity="other">%1$d entries · Most often: %2$s</item>

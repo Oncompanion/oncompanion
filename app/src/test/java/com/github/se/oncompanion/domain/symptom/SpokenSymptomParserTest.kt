@@ -86,22 +86,74 @@ class SpokenSymptomParserTest {
             Case("0 hours ago"),
             Case("headache at 9 am", listOf(HEADACHE), time = at(9)),
             Case("headache at 1:30 p.m.", listOf(HEADACHE), time = at(13, 30)),
+            // "1.30" is a time, not a decimal
+            Case("headache at 1.30 pm", listOf(HEADACHE), time = at(13, 30)),
+            // Minutes said before the hour
+            Case("headache at half past 9 am", listOf(HEADACHE), time = at(9, 30)),
+            Case("headache at quarter past 1 pm", listOf(HEADACHE), time = at(13, 15)),
+            Case("headache at quarter to 10 am", listOf(HEADACHE), time = at(9, 45)),
             // 9 pm hasn't come yet, so only 9 in the morning is possible
             Case("headache at 9 o'clock", listOf(HEADACHE), time = at(9)),
             // Both 9:00 and 21:00 are possible yesterday: not guessed
             Case("yesterday at 9 o'clock", date = yesterday),
+            // "this morning" or "tonight" says which one
+            Case("headache tonight at 9 o'clock", listOf(HEADACHE)),
+            Case("headache this morning at 1 o'clock", listOf(HEADACHE), time = at(1)),
+            Case("headache this afternoon at 1 o'clock", listOf(HEADACHE), time = at(13)),
             // A bare number isn't a time, and a time that hasn't come yet is dropped
             Case("headache at 9", listOf(HEADACHE)),
             Case("headache at 3 pm", listOf(HEADACHE)),
+            // A range of times could be either end: not guessed, but the day is still sure
+            Case("nausea at 9 or 10 am", listOf(NAUSEA)),
+            Case("nausea from 9 to 10 am", listOf(NAUSEA)),
+            Case("nausea between 9 and 10 am", listOf(NAUSEA)),
+            Case("nausea at 9 am or 10 am", listOf(NAUSEA)),
+            Case("nausea from 9 till 10 am", listOf(NAUSEA)),
+            Case("nausea from 9 until 10 am", listOf(NAUSEA)),
+            Case("nausea at 9 am or 10", listOf(NAUSEA)),
+            Case("nausea at 9 or half past 9 am", listOf(NAUSEA)),
+            Case("nausea yesterday at 9 or 10 am", listOf(NAUSEA), date = yesterday),
             // A day that can't be placed: no time on today either
             Case("headache tomorrow at 9 am", listOf(HEADACHE)),
             Case("headache the day after tomorrow at 9 am", listOf(HEADACHE)),
             Case("headache Monday at 9 am", listOf(HEADACHE)),
             Case("headache next week", listOf(HEADACHE)),
             Case("headache yesterday at 9 am", listOf(HEADACHE), emptyMap(), yesterday, at(9)),
+            Case("nausea an hour and a half ago", listOf(NAUSEA), emptyMap(), today, at(12, 30)),
+            // A duration isn't a time of day
+            Case("slept only 4 hours"),
             // Contradicting times or intensities: not guessed
             Case("yesterday, no, 2 hours ago"),
             Case("2 hours ago or 3 hours ago"),
+            Case("nausea 2 or 3 hours ago", listOf(NAUSEA)),
+            Case("nausea 2 to 3 hours ago", listOf(NAUSEA)),
+            Case("nausea 2 hours or 3 hours ago", listOf(NAUSEA)),
+            Case("nausea 2-3 hours ago", listOf(NAUSEA)),
+            Case("nausea 2, or 3 hours ago", listOf(NAUSEA)),
+            // Only a number can be the other end of a range
+            Case(
+                "headache 2 hours ago and nausea",
+                listOf(HEADACHE, NAUSEA),
+                date = today,
+                time = at(12),
+            ),
+            Case("headache at 9 am and nausea", listOf(HEADACHE, NAUSEA), time = at(9)),
+            // A comma isn't a join: the 8 is the duration, the 7 the strength
+            Case(
+                "headache 7 out of 10, 8 hours ago",
+                listOf(HEADACHE),
+                mapOf(HEADACHE to 7),
+                today,
+                at(6),
+            ),
+            // The 10 is the scale of the strength, not the other end of a range
+            Case(
+                "nausea 7 out of 10 2 hours ago",
+                listOf(NAUSEA),
+                mapOf(NAUSEA to 7),
+                today,
+                at(12),
+            ),
             Case("yesterday or the day before yesterday"),
             Case("5 out of 10 then 7 out of 10"),
             // Only 1 to 10 is an intensity
@@ -181,6 +233,21 @@ class SpokenSymptomParserTest {
             Case("nausées il y a 3h", listOf(NAUSEA), emptyMap(), today, at(11)),
             Case("nausées à 9h", listOf(NAUSEA), time = at(9)),
             Case("nausées à 13h30", listOf(NAUSEA), time = at(13, 30)),
+            // Minutes said after the hour
+            Case("nausées à 9h et demie", listOf(NAUSEA), time = at(9, 30)),
+            Case("nausées à 13 heures et quart", listOf(NAUSEA), time = at(13, 15)),
+            Case("nausées à 10h moins le quart", listOf(NAUSEA), time = at(9, 45)),
+            Case(
+                "nausées à 8h et demie du soir hier",
+                listOf(NAUSEA),
+                emptyMap(),
+                yesterday,
+                at(20, 30),
+            ),
+            // Only after "h" or "heures": "7 et demie" alone is no time
+            Case("mal à la tête à 7 et demie", listOf(HEADACHE)),
+            // 23:45 today hasn't come yet
+            Case("nausées à 0h moins le quart", listOf(NAUSEA)),
             Case("nausées à 8 heures du soir hier", listOf(NAUSEA), emptyMap(), yesterday, at(20)),
             Case("nausées à 15h", listOf(NAUSEA)),
             // A day that can't be placed: no time on today either
@@ -189,6 +256,65 @@ class SpokenSymptomParserTest {
             Case("nausées lundi à 9h", listOf(NAUSEA)),
             Case("nausées la semaine dernière", listOf(NAUSEA)),
             Case("nausées hier à 9h", listOf(NAUSEA), emptyMap(), yesterday),
+            // "ce soir" or "ce matin" says which 9h: the evening hasn't come yet at 14:00
+            Case("nausées ce soir à 9h", listOf(NAUSEA)),
+            Case("nausées ce matin à 1h", listOf(NAUSEA), time = at(1)),
+            Case("nausées cet après-midi à 1h", listOf(NAUSEA), time = at(13)),
+            // A range of times could be either end: not guessed, but the day is still sure
+            Case("nausées de 9h à 10h", listOf(NAUSEA)),
+            Case("nausées à 9h ou 10h", listOf(NAUSEA)),
+            Case("nausées vers 9 ou 10 heures", listOf(NAUSEA)),
+            Case("nausées de 9 à 10h", listOf(NAUSEA)),
+            Case("nausées de 7 à 8 heures", listOf(NAUSEA)),
+            Case("nausées de 9h jusqu'à 10h", listOf(NAUSEA)),
+            Case("nausées de 9 jusqu'à 10h", listOf(NAUSEA)),
+            Case("nausées à 9h, ou peut-être 10h", listOf(NAUSEA)),
+            Case("nausées entre 7 et 8 heures du matin", listOf(NAUSEA)),
+            Case("nausées avant-hier de 9h à 10h", listOf(NAUSEA), date = today.minusDays(2)),
+            // "à" before a time says the time, not a range from the strength
+            Case(
+                "mal à la tête 7 sur 10 à 10h",
+                listOf(HEADACHE),
+                mapOf(HEADACHE to 7),
+                time = at(10),
+            ),
+            // A duration and an hour sound the same: a time needs "à", "vers" or "du matin"
+            Case("j'ai dormi que 4 heures"),
+            Case("j'ai dormi 4h"),
+            Case("nausées depuis deux heures", listOf(NAUSEA)),
+            Case("nausées pendant une heure", listOf(NAUSEA)),
+            Case("j'ai vomi pendant 1h30", listOf(NAUSEA)),
+            Case("nausées depuis 11h", listOf(NAUSEA)),
+            Case("nausées vers 9h", listOf(NAUSEA), time = at(9)),
+            Case("nausées à 9 heures", listOf(NAUSEA), time = at(9)),
+            Case("nausées 8 heures du matin", listOf(NAUSEA), time = at(8)),
+            Case("nausées il y a 1h30", listOf(NAUSEA), emptyMap(), today, at(12, 30)),
+            Case(
+                "nausées il y a une heure et demie",
+                listOf(NAUSEA),
+                emptyMap(),
+                today,
+                at(12, 30),
+            ),
+            Case("nausées il y a 2h et demie", listOf(NAUSEA), emptyMap(), today, at(11, 30)),
+            // A range of durations could be either end: not guessed
+            Case("nausées il y a 2h ou 3h", listOf(NAUSEA)),
+            Case("nausées il y a 2 ou 3 heures", listOf(NAUSEA)),
+            Case("nausées il y a 2 à 3 heures", listOf(NAUSEA)),
+            Case("nausées il y a 2 heures ou 3", listOf(NAUSEA)),
+            Case("nausées il y a 2 heures ou 3, mal à la tête", listOf(NAUSEA, HEADACHE)),
+            // Days ago aren't read, so neither are ranges of them
+            Case("nausées il y a 3 jours", listOf(NAUSEA)),
+            Case("nausées il y a 2 ou 3 jours", listOf(NAUSEA)),
+            // A count after the join isn't the other end of a range
+            Case("vomi il y a 2h et 3 fois", listOf(NAUSEA), emptyMap(), today, at(12)),
+            Case("vomi à 9h et 3 fois", listOf(NAUSEA), time = at(9)),
+            // Two times: not guessed
+            Case("nausées à 8h, mal à la tête à 10h", listOf(NAUSEA, HEADACHE)),
+            Case("nausées il y a 1h75", listOf(NAUSEA)),
+            Case("4h de sommeil, je suis épuisée", listOf(FATIGUE)),
+            // A transcript cut off before the duration
+            Case("nausées il y a", listOf(NAUSEA)),
             Case("je ne me sens pas très bien"),
         ),
     )
@@ -247,6 +373,27 @@ class SpokenSymptomParserTest {
             // Words aren't turned into a number
             Case("a lot of pain", listOf(PAIN)),
             Case("a mild headache", listOf(HEADACHE)),
+            // A decimal or a range isn't one strength: not rounded or picked
+            Case("pain 7.5 out of 10", listOf(PAIN)),
+            Case("pain 7 and a half out of 10", listOf(PAIN)),
+            Case("headache 7 or 8 out of 10", listOf(HEADACHE)),
+            Case("headache 7 to 8 out of 10", listOf(HEADACHE)),
+            Case("headache 7-8/10", listOf(HEADACHE)),
+            Case("headache between 7 and 8 out of 10", listOf(HEADACHE)),
+            Case("headache 7 or 8", listOf(HEADACHE)),
+            Case("headache 7 or maybe 8", listOf(HEADACHE)),
+            Case("headache 7 out of 10 maybe 8", listOf(HEADACHE)),
+            Case("headache 7 out of 10 or 8", listOf(HEADACHE)),
+            Case("headache like a 7 or an 8", listOf(HEADACHE)),
+            // The 3 is a count, not the other end of a range
+            Case("nausea 7 out of 10 and 3 times", listOf(NAUSEA), mapOf(NAUSEA to 7)),
+            Case("headache 7 or 8 out of 20", listOf(HEADACHE)),
+            Case("headache 7 out of 20 or 8", listOf(HEADACHE)),
+            Case("headache 7 or 8 on my scale", listOf(HEADACHE)),
+            // A temperature with a decimal doesn't take the next symptom's strength
+            Case("fever 38.5, headache 6", listOf(FEVER, HEADACHE), mapOf(HEADACHE to 6)),
+            // A decimal duration isn't read either
+            Case("nausea 1.5 hours ago", listOf(NAUSEA)),
         ),
     )
     check(
@@ -292,7 +439,19 @@ class SpokenSymptomParserTest {
             Case("mal à la tête à 6 heures", listOf(HEADACHE), time = at(6)),
             Case("j'ai vomi 3 fois", listOf(NAUSEA)),
             Case("fièvre à 38", listOf(FEVER)),
+            // 39 is a temperature, not the first end of a range of times
+            Case("fièvre à 39 à 10h", listOf(FEVER), time = at(10)),
             Case("un peu nauséeuse", listOf(NAUSEA)),
+            Case("douleur 7,5 sur 10", listOf(PAIN)),
+            Case("douleur 7,5", listOf(PAIN)),
+            Case("douleur sept et demi sur dix", listOf(PAIN)),
+            Case("mal à la tête 7 ou 8 sur 10", listOf(HEADACHE)),
+            Case("mal à la tête 7 ou 8", listOf(HEADACHE)),
+            Case("mal à la tête 7 à 8 sur 10", listOf(HEADACHE)),
+            Case("mal à la tête entre 7 et 8 sur 10", listOf(HEADACHE)),
+            Case("mal à la tête 7 ou peut-être 8", listOf(HEADACHE)),
+            Case("mal à la tête 7 sur 10 voire 8", listOf(HEADACHE)),
+            Case("mal à la tête 7 sur 10 ou plutôt 8", listOf(HEADACHE)),
         ),
     )
   }
