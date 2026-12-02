@@ -836,7 +836,8 @@ restore access and return to the app; transient failures request a background re
 `ReminderBootReceiver` handles `BOOT_COMPLETED` after the device is unlocked and queues one
 `ReminderRecoveryJob` through Android's built-in JobScheduler. The receiver never starts a screen,
 requests permissions or waits for Firestore. The finite job installs the same device adapters as
-Activity startup and calls `RestoreReminders` with a 20-second bound and Android-managed retry for
+Activity startup through `installReminderRuntime`, with the use-case provider in `domain/reminder`,
+and calls `RestoreReminders` with a 20-second bound and Android-managed retry for
 failures. No network constraint is required: repository reads use only `Source.CACHE`. Signed-out
 accounts, unknown cached profiles and incomplete sign-out journals schedule nothing. Android
 notification and exact-alarm access are still checked by the scheduler. A blocked result does not
@@ -845,10 +846,11 @@ the live observers.
 
 Foreground startup and resume cancel pending recovery work before the live observers take over,
 so a delayed cached pass does not compete with current screen-driven observations. Android job
-interruption cancels its coroutine and never reports successful completion. Sign-in continues to
-use the existing auth observers; no second sign-in receiver is introduced. This restores alarms
-after reboot, not rolling medication renewal while the app stays unopened beyond its three-day
-window. Force-stopping the app also remains an Android restriction until the user opens it again.
+interruption cancels its coroutine and never reports successful completion. Sign-in is handled by
+the auth observers, not by a receiver. This restores alarms after reboot, not rolling medication
+renewal while the app stays unopened beyond its three-day window. A force-stop clears the alarms,
+and Android sends the app no broadcast until the user opens it again, so they come back then.
+`PreferencesCleanupJournal.from(context)` opens the same persisted sign-out fence in all three paths.
 
 ### Event reminder policy (#569, first slice)
 

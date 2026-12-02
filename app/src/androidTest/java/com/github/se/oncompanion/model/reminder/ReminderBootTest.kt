@@ -6,28 +6,56 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.github.se.oncompanion.domain.reminder.*
-import com.github.se.oncompanion.model.appointment.*
-import com.github.se.oncompanion.model.event.*
-import com.github.se.oncompanion.model.medication.*
+import com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider
+import com.github.se.oncompanion.domain.reminder.EventRemindersProvider
+import com.github.se.oncompanion.domain.reminder.ReminderRestoration
+import com.github.se.oncompanion.domain.reminder.RestoreReminders
+import com.github.se.oncompanion.model.appointment.Appointment
+import com.github.se.oncompanion.model.appointment.AppointmentRepositoryProvider
+import com.github.se.oncompanion.model.appointment.AppointmentType
+import com.github.se.oncompanion.model.event.EventRegistrationRepositoryProvider
+import com.github.se.oncompanion.model.event.EventRepositoryProvider
+import com.github.se.oncompanion.model.medication.Medication
+import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
+import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
-import java.time.*
+import java.io.FileInputStream
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
  * Exercises Android's real recovery job without an Activity, with an optional two-process reboot
- * fixture.
+ * fixture. Run this class normally to check manifest registration and the Android job on CI. For a
+ * real reboot, install the app and test APKs once, then run:
+ * ```
+ * adb shell am instrument -w -e class com.github.se.oncompanion.model.reminder.ReminderBootTest -e reminderBootPhase prepare com.github.se.oncompanion.test/com.github.se.oncompanion.utils.OncompanionTestRunner
+ * adb reboot
+ * adb wait-for-device
+ * adb shell am instrument -w -e class com.github.se.oncompanion.model.reminder.ReminderBootTest -e reminderBootPhase verify com.github.se.oncompanion.test/com.github.se.oncompanion.utils.OncompanionTestRunner
+ * ```
+ *
+ * Wait for Android to finish booting, unlock it, and allow BOOT_COMPLETED to arrive before verify
+ * (this can take about 40 seconds after boot). Do not reinstall or clear app data between phases:
+ * verify reads the persisted fixture and waits for the job to finish without opening an Activity.
  */
 @RunWith(AndroidJUnit4::class)
 class ReminderBootTest {
@@ -35,6 +63,26 @@ class ReminderBootTest {
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private val fixture = context.getSharedPreferences("reminder_boot_fixture", Context.MODE_PRIVATE)
   private val versions = context.getSharedPreferences("reminder_deliveries", Context.MODE_PRIVATE)
+
+  @Test
+  fun manifestReceivesBootAndRequestsItsPermission() {
+    val manager = context.packageManager
+    val receivers =
+        manager.queryBroadcastReceivers(
+            Intent(Intent.ACTION_BOOT_COMPLETED).setPackage(context.packageName),
+            0,
+        )
+    val receiver =
+        receivers
+            .single { it.activityInfo.name == ReminderBootReceiver::class.java.name }
+            .activityInfo
+    assertTrue(receiver.enabled)
+    assertFalse(receiver.exported)
+    val app = manager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+    assertTrue(
+        app.requestedPermissions.orEmpty().contains(Manifest.permission.RECEIVE_BOOT_COMPLETED)
+    )
+  }
 
   @Test
   fun bootRecoveryRestoresCachedAlarmsWithoutOpeningAScreen() = runBlocking {
@@ -47,22 +95,21 @@ class ReminderBootTest {
         keys().forEach { AlarmReminderScheduler(context).cancel(it) }
         ReminderBootReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
       }
-      val complete = java.util.concurrent.CountDownLatch(1)
+      val complete = CountDownLatch(1)
       fun restored(): Boolean =
           keys().all {
             val next = versions.getString(it.uri().toString(), null)
             next != null && next != fixture.getString(it.uri().toString(), null)
           }
-      val listener =
-          android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-            if (restored()) complete.countDown()
-          }
+      val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        if (restored()) complete.countDown()
+      }
       versions.registerOnSharedPreferenceChangeListener(listener)
       try {
         if (restored()) complete.countDown()
         assertTrue(
             "All cached reminder kinds were rebuilt by the Android job",
-            complete.await(20, java.util.concurrent.TimeUnit.SECONDS),
+            complete.await(20, TimeUnit.SECONDS),
         )
       } finally {
         versions.unregisterOnSharedPreferenceChangeListener(listener)
@@ -88,7 +135,7 @@ class ReminderBootTest {
     if (Build.VERSION.SDK_INT >= 31)
         instrumentation.uiAutomation
             .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
-            .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+            .use { FileInputStream(it.fileDescriptor).readBytes() }
     val manager = context.getSystemService(NotificationManager::class.java)
     manager.deleteNotificationChannel(REMINDER_CHANNEL_ID)
     ReminderSchedulerProvider.install(context)

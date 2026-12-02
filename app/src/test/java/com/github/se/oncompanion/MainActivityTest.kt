@@ -3,6 +3,7 @@
 
 package com.github.se.oncompanion
 
+import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Intent
 import android.view.WindowManager
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -22,6 +24,7 @@ import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.reminder.ReminderCleanupProvider
+import com.github.se.oncompanion.model.reminder.ReminderRecovery
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.settings.AppearancePreference
 import com.github.se.oncompanion.model.settings.FakeSettingsRepository
@@ -81,6 +84,40 @@ class MainActivityTest {
       }
 
   @get:Rule(order = 1) val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+  @Test
+  fun creationCancelsQueuedRecoveryBeforeTheActivityResumes() {
+    val context = composeTestRule.activity.applicationContext
+    val jobs = context.getSystemService(JobScheduler::class.java)
+    assertTrue(ReminderRecovery.request(context))
+    assertEquals(1, jobs.allPendingJobs.size)
+    val controller = Robolectric.buildActivity(MainActivity::class.java)
+    try {
+      controller.create()
+      assertTrue(
+          "onCreate must cancel recovery before live observers can start",
+          jobs.allPendingJobs.isEmpty(),
+      )
+    } finally {
+      controller.destroy()
+      jobs.cancelAll()
+    }
+  }
+
+  @Test
+  fun returningFromBackgroundCancelsQueuedRecovery() {
+    val scenario = composeTestRule.activityRule.scenario
+    val jobs = composeTestRule.activity.getSystemService(JobScheduler::class.java)
+    try {
+      scenario.moveToState(Lifecycle.State.CREATED)
+      assertTrue(ReminderRecovery.request(composeTestRule.activity))
+      assertEquals(1, jobs.allPendingJobs.size)
+      scenario.moveToState(Lifecycle.State.RESUMED)
+      assertTrue("onResume must cancel newly queued recovery", jobs.allPendingJobs.isEmpty())
+    } finally {
+      jobs.cancelAll()
+    }
+  }
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
