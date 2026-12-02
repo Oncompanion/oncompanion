@@ -89,7 +89,7 @@ class GenerateAppointmentSummaryTest {
       assertEquals(type.name, blood, range.previousAppointment)
       assertEquals(LocalDate.of(2026, 10, 12), range.firstDay)
       assertEquals(today, range.lastDay)
-      assertNull(range.until)
+      assertEquals(at("2026-11-08T00:00"), range.until)
       assertFalse(range.isLimited)
       assertEquals(type.name, listOf("at", "since"), summary.ids())
     }
@@ -107,7 +107,7 @@ class GenerateAppointmentSummaryTest {
     assertEquals(checkUp, summary.appointment)
     assertEquals(blood, summary.range.previousAppointment)
     assertEquals(today, summary.range.lastDay)
-    assertNull(summary.range.until)
+    assertEquals(at("2026-11-08T00:00"), summary.range.until)
   }
 
   @Test
@@ -182,6 +182,32 @@ class GenerateAppointmentSummaryTest {
     assertEquals(30, summary.days.size)
     // The choices the sheet offers stay the last days up to today
     assertEquals(listOf(today, today), summary.choices.map { it.lastDay })
+  }
+
+  @Test
+  fun aPeriodUpToNow_endsAtMidnight_likeItsChart() {
+    // Monday 23:58: an entry from a phone 3 minutes ahead is dated Tuesday
+    val lateMonday = at("2026-11-09T23:58")
+    val monday = LocalDate.of(2026, 11, 9)
+    val symptoms = listOf(entry("monday", "2026-11-09T23:00"), entry("tuesday", "2026-11-10T00:01"))
+    val blood = appointment("blood", "2026-10-12T10:00")
+    val cases =
+        listOf(
+            listOf(blood) to SummaryPeriod.SinceLastAppointment,
+            emptyList<Appointment>() to SummaryPeriod.SinceLastAppointment,
+            listOf(blood) to SummaryPeriod.LastSevenDays,
+            listOf(blood) to SummaryPeriod.LastThirtyDays,
+        )
+
+    for ((appointments, period) in cases) {
+      val summary = summaryOf(symptoms, appointments, null, period, lateMonday, zurich)
+
+      val case = "$period, ${appointments.size} appointment(s)"
+      assertEquals(case, listOf("monday"), summary.ids())
+      assertEquals(case, listOf(1), summary.symptoms.map { it.count })
+      assertEquals(case, monday, summary.days.last().date)
+      assertEquals(case, 1, summary.days.count { it.hasEntries })
+    }
   }
 
   @Test

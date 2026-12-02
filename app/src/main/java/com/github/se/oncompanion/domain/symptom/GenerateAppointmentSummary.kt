@@ -114,9 +114,9 @@ private fun rangeOf(
 }
 
 /**
- * Since the appointment before [appointment] (or before now, without one): up to now, or up to
- * [appointment] once it has started. `null` when there is no previous appointment. Any appointment
- * counts, whatever its type.
+ * Since the appointment before [appointment] (or before now, without one): up to the end of today,
+ * or up to [appointment] once it has started. `null` when there is no previous appointment. Any
+ * appointment counts, whatever its type.
  */
 private fun sinceLastAppointment(
     appointments: List<Appointment>,
@@ -139,7 +139,7 @@ private fun sinceLastAppointment(
       firstDay = if (isLimited) earliest else previous.scheduledAt.atZone(zone).toLocalDate(),
       lastDay = lastDay,
       from = if (isLimited) earliest.atStartOfDay(zone).toInstant() else previous.scheduledAt,
-      until = until,
+      until = until ?: midnightAfter(lastDay, zone),
       previousAppointment = previous,
       isLimited = isLimited,
   )
@@ -151,7 +151,7 @@ private fun pastStart(appointment: Appointment?, now: Instant): Instant? =
 
 /**
  * [lastDay] and the [count] − 1 days before it, from midnight, as [period]: up to [until] if given,
- * or up to now.
+ * or to the end of [lastDay].
  */
 private fun lastDays(
     period: SummaryPeriod,
@@ -166,9 +166,17 @@ private fun lastDays(
           firstDay = firstDay,
           lastDay = lastDay,
           from = firstDay.atStartOfDay(zone).toInstant(),
-          until = until,
+          until = until ?: midnightAfter(lastDay, zone),
       )
     }
+
+/**
+ * The end of [day]. A period running up to now ends there rather than at an unbounded "now": an
+ * entry from a phone whose clock is a few minutes ahead stays in the summary, while one dated
+ * tomorrow, which the chart has no day for, is left out.
+ */
+private fun midnightAfter(day: LocalDate, zone: ZoneId): Instant =
+    day.plusDays(1).atStartOfDay(zone).toInstant()
 
 /**
  * The days the patient picked, both included. Its last day is at most [today], and it covers at
@@ -183,7 +191,7 @@ private fun datesOf(period: SummaryPeriod.Dates, today: LocalDate, zone: ZoneId)
       firstDay = firstDay,
       lastDay = lastDay,
       from = firstDay.atStartOfDay(zone).toInstant(),
-      until = lastDay.plusDays(1).atStartOfDay(zone).toInstant(),
+      until = midnightAfter(lastDay, zone),
       isLimited = period.start.isBefore(earliest),
   )
 }

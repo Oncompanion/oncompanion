@@ -42,7 +42,7 @@ sealed interface SummaryPeriod {
  * @property from the first moment covered, included: the previous appointment's time, or the
  *   [firstDay]'s midnight
  * @property until the end, excluded: the time of an appointment that has already started, or the
- *   midnight after the chosen days; `null` when the period runs up to now
+ *   midnight after [lastDay], so the entries counted are those of the days the chart shows
  * @property previousAppointment the appointment the period starts at, for
  *   [SummaryPeriod.SinceLastAppointment]
  * @property isLimited whether the period was cut to its last [GenerateAppointmentSummary.MAX_DAYS]
@@ -53,13 +53,13 @@ data class SummaryRange(
     val firstDay: LocalDate,
     val lastDay: LocalDate,
     val from: Instant,
-    val until: Instant?,
+    val until: Instant,
     val previousAppointment: Appointment? = null,
     val isLimited: Boolean = false,
 ) {
   /** Whether something that happened at [instant] belongs to the period. */
   operator fun contains(instant: Instant): Boolean =
-      !instant.isBefore(from) && (until == null || instant.isBefore(until))
+      !instant.isBefore(from) && instant.isBefore(until)
 }
 
 /**
