@@ -18,6 +18,7 @@ import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.medication.FakeTakenDosesRepository
 import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
@@ -1468,5 +1469,147 @@ class PlanningViewModelTest {
         assertEquals(day, restored.uiState.value.selectedDate)
         assertEquals(PlanningListWindow.around(day), restored.uiState.value.listWindow)
         assertEquals(PlanningListWindow.around(day).range(zone), repository.ranges.single())
+      }
+
+  // ----- Today's doses, ticked as on the Overview -----
+
+  /** "Twice a day" from 1 to 10 October 2026, a medication Planning lists every day. */
+  private val twiceADay =
+      PlanningItem(
+          PlanningSource.Medication("prescription", "m"),
+          PlanningTiming.DateOnly(LocalDate.of(2026, 10, 2)),
+          "Ondansetron",
+          frequency = "Twice a day",
+      )
+
+  private fun planningWith(vararg items: PlanningItem) =
+      FakePlanningRepository().apply { this.items.value = items.toList() }
+
+  @Test
+  fun todaysMedications_tickAndCorrectLikeTheOverview_onTheDayFollowed() =
+      runTest(dispatcher) {
+        val doses = FakeTakenDosesRepository()
+        val vm =
+            PlanningViewModel(
+                ownPlanning(planningWith(twiceADay)),
+                clock,
+                zone,
+                SavedStateHandle(),
+                authRepository = signedInPatient(),
+                takenDosesRepository = doses,
+            )
+        drain()
+        assertEquals(2, vm.uiState.value.todayMedications.single().dosesPerDay)
+
+        vm.tickDose("m")
+        vm.openDoses("m")
+        vm.moreDoses()
+        vm.saveDoses()
+        drain()
+
+        val day = LocalDate.of(2026, 10, 2)
+        assertEquals(
+            listOf(
+                FakeTakenDosesRepository.Write("patient", day, "m", 1),
+                FakeTakenDosesRepository.Write("patient", day, "m", 2),
+            ),
+            doses.writes,
+        )
+        assertEquals(2, vm.uiState.value.todayMedications.single().taken)
+        assertNull(vm.uiState.value.dosesSheet)
+
+        // Closing the sheet without Done saves nothing
+        vm.openDoses("m")
+        vm.lessDoses()
+        vm.closeDoses()
+        drain()
+        assertNull(vm.uiState.value.dosesSheet)
+        assertEquals(2, doses.writes.size)
+        assertEquals(2, vm.uiState.value.todayMedications.single().taken)
+      }
+
+  @Test
+  fun aCaregiver_orSomeoneSignedOut_ticksNothing() =
+      runTest(dispatcher) {
+        val doses = FakeTakenDosesRepository()
+        val caregiver =
+            PlanningViewModel(
+                followedPlanning(
+                    planningWith(twiceADay),
+                    setOf(CarePermission.PLANNING, CarePermission.PRESCRIPTIONS),
+                ),
+                clock,
+                zone,
+                SavedStateHandle(),
+                patientUid = "patient",
+                authRepository = signedInPatient(),
+                takenDosesRepository = doses,
+            )
+        val signedOut =
+            PlanningViewModel(
+                ownPlanning(planningWith(twiceADay)),
+                clock,
+                zone,
+                SavedStateHandle(),
+                authRepository = FakeAuthRepository(),
+                takenDosesRepository = doses,
+            )
+        drain()
+
+        // The caregiver sees the medication in the agenda, with no doses to tick
+        assertEquals("Ondansetron", caregiver.uiState.value.untimedItems.single().title)
+        assertTrue(caregiver.uiState.value.todayMedications.isEmpty())
+        for (vm in listOf(caregiver, signedOut)) {
+          vm.tickDose("m")
+          vm.openDoses("m")
+        }
+        drain()
+        assertNull(signedOut.uiState.value.todayMedications.singleOrNull()?.dosesPerDay)
+        assertNull(signedOut.uiState.value.dosesSheet)
+        assertTrue(doses.writes.isEmpty())
+      }
+
+  @Test
+  fun atMidnight_theDosesFollowedAreTheNewDays_andAnOpenSheetCloses() =
+      runTest(dispatcher) {
+        // 23:59 in Zurich on Friday 2 October 2026
+        val clock = VirtualClock(testScheduler, Instant.parse("2026-10-02T21:59:00Z"), zone)
+        val doses = FakeTakenDosesRepository()
+        val vm =
+            PlanningViewModel(
+                ownPlanning(
+                    planningWith(
+                        twiceADay,
+                        twiceADay.copy(timing = PlanningTiming.DateOnly(LocalDate.of(2026, 10, 3))),
+                    )
+                ),
+                clock,
+                zone,
+                SavedStateHandle(),
+                authRepository = signedInPatient(),
+                takenDosesRepository = doses,
+            )
+        drain()
+        val following = vm.followToday()
+        runCurrent()
+        vm.tickDose("m")
+        vm.openDoses("m")
+        runCurrent()
+
+        advanceTimeBy(1.minutes)
+        runCurrent()
+        vm.goToToday()
+        drain()
+        vm.tickDose("m")
+        drain()
+
+        // The new day starts at 0, and its tick is saved on that day
+        assertNull(vm.uiState.value.dosesSheet)
+        assertEquals(
+            listOf(LocalDate.of(2026, 10, 2), LocalDate.of(2026, 10, 3)),
+            doses.writes.map { it.date },
+        )
+        assertEquals(1, vm.uiState.value.todayMedications.single().taken)
+        following.cancel()
       }
 }

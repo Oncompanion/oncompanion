@@ -8,11 +8,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.oncompanion.domain.planning.CarePlanning
 import com.github.se.oncompanion.domain.planning.ObserveCarePlanning
+import com.github.se.oncompanion.model.auth.AuthRepository
+import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.auth.signedInUid
+import com.github.se.oncompanion.model.medication.TakenDosesRepository
+import com.github.se.oncompanion.model.medication.TakenDosesRepositoryProvider
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningRange
 import com.github.se.oncompanion.model.planning.PlanningTiming
+import com.github.se.oncompanion.ui.common.DoseTicks
+import com.github.se.oncompanion.ui.common.DosesSheet
+import com.github.se.oncompanion.ui.common.TodayMedication
 import com.github.se.oncompanion.ui.common.currentDay
 import com.github.se.oncompanion.ui.common.currentTime
+import com.github.se.oncompanion.ui.common.todayMedicationsOf
 import java.text.Collator
 import java.time.Clock
 import java.time.Instant
@@ -53,6 +62,10 @@ import kotlinx.coroutines.launch
  * @property isNotShared in caregiver mode, the patient doesn't share their planning: no entries
  * @property canAdd whether adding an appointment is offered: always in the user's own planning, and
  *   in caregiver mode once the patient's planning shows and they let the caregiver add
+ * @property todayMedications today's medications with the doses the patient ticked, as on the
+ *   Overview, in their own planning only (a caregiver ticks nothing); their keys are those of
+ *   today's entries. Empty while today isn't loaded
+ * @property dosesSheet the sheet correcting a medication's doses, or `null` when it is closed
  */
 data class PlanningUiState(
     val selectedDate: LocalDate,
@@ -68,6 +81,8 @@ data class PlanningUiState(
     val today: LocalDate = selectedDate,
     val isNotShared: Boolean = false,
     val canAdd: Boolean = true,
+    val todayMedications: List<TodayMedication> = emptyList(),
+    val dosesSheet: DosesSheet? = null,
 ) {
   /** The complete agenda in section order, derived from the two displayed sections. */
   val items: List<PlanningItem>
@@ -126,6 +141,8 @@ data class PlanningListJump(val date: LocalDate, val keys: Set<String>)
  * @property zoneId the time zone the days are shown in
  * @param patientUid in caregiver mode, the patient whose planning is shown; null for the user's own
  * @param clock the current time, which the rows' status follows ([now])
+ * @param authRepository who ticks today's doses: the signed-in patient
+ * @param takenDosesRepository the doses ticked each day, shared with the Overview
  */
 class PlanningViewModel(
     private val observePlanning: ObserveCarePlanning = ObserveCarePlanning(),
@@ -133,6 +150,8 @@ class PlanningViewModel(
     val zoneId: ZoneId = ZoneId.systemDefault(),
     private val savedStateHandle: SavedStateHandle,
     private val patientUid: String? = null,
+    private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
+    takenDosesRepository: TakenDosesRepository = TakenDosesRepositoryProvider.repository,
 ) : ViewModel() {
   private val today = LocalDate.now(clock.withZone(zoneId))
   private val initialSelection = restoreSelection()
@@ -156,10 +175,17 @@ class PlanningViewModel(
           .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), clock.instant())
   private var observation: Job? = null
 
+  /** Today's doses and their sheet, with the Overview's rules; followed from [init]. */
+  private val doseTicks =
+      DoseTicks(viewModelScope, takenDosesRepository, authRepository) {
+        publish(mutableState.value)
+      }
+
   init {
     save(mutableState.value)
     // The observation follows account and access changes itself
     observePeriod()
+    followDoses(today)
   }
 
   /**
@@ -217,9 +243,7 @@ class PlanningViewModel(
   fun nextPeriod() = move(1)
 
   /** Updates the today marker without changing the selected day or restarting observation. */
-  fun refreshToday() {
-    mutableState.value = mutableState.value.copy(today = LocalDate.now(clock.withZone(zoneId)))
-  }
+  fun refreshToday() = showToday(LocalDate.now(clock.withZone(zoneId)))
 
   /**
    * Keeps the today marker right while Planning is open: updates it now, then at each midnight,
@@ -227,10 +251,41 @@ class PlanningViewModel(
    * runs it while it is shown.
    */
   fun followToday(): Job = viewModelScope.launch {
-    currentDay(clock.withZone(zoneId)).collect { today ->
-      mutableState.value = mutableState.value.copy(today = today)
-    }
+    currentDay(clock.withZone(zoneId)).collect(::showToday)
   }
+
+  /** Marks [today]; on a new day, the doses followed are that day's, and an open sheet closes. */
+  private fun showToday(today: LocalDate) {
+    val newDay = today != mutableState.value.today
+    publish(mutableState.value.copy(today = today))
+    if (newDay) followDoses(today)
+  }
+
+  /** Follows the doses the patient ticks on [day], in their own planning only. */
+  private fun followDoses(day: LocalDate) {
+    if (patientUid == null) doseTicks.follow(authRepository.signedInUid(TAG), day)
+  }
+
+  private fun medication(medicationId: String) =
+      mutableState.value.todayMedications.find { it.medicationId == medicationId }
+
+  /** Ticks a dose of [medicationId], as on the Overview: the next one, or toggles a daily one. */
+  fun tickDose(medicationId: String) = doseTicks.tick(medication(medicationId))
+
+  /** Opens the sheet correcting the doses of [medicationId], taken several times a day. */
+  fun openDoses(medicationId: String) = doseTicks.openSheet(medication(medicationId))
+
+  /** One dose fewer in the sheet's draft. */
+  fun lessDoses() = doseTicks.lessDoses()
+
+  /** One dose more in the sheet's draft. */
+  fun moreDoses() = doseTicks.moreDoses()
+
+  /** Done: closes the sheet and saves its draft if it changed. */
+  fun saveDoses() = doseTicks.saveSheet()
+
+  /** Closes the sheet without saving. */
+  fun closeDoses() = doseTicks.closeSheet()
 
   /** Selects the current day, including after the screen has crossed midnight. */
   fun goToToday() {
@@ -298,7 +353,26 @@ class PlanningViewModel(
     val range = next.loadedRange(zoneId)
     // Days that are still loaded don't need a new read. Either way the new selection is published
     // once, with its own agenda
-    if (range == previousRange) mutableState.value = next.withDayAgenda() else observePeriod(next)
+    if (range == previousRange) publish(next) else observePeriod(next)
+  }
+
+  /**
+   * Publishes [state] with the selected day's agenda and today's medications with their doses, and
+   * keeps the doses sheet only while its medication is still among them.
+   */
+  private fun publish(state: PlanningUiState) {
+    val agenda = state.withDayAgenda()
+    val medications =
+        if (patientUid != null) emptyList()
+        else
+            todayMedicationsOf(
+                agenda.itemsByDay[agenda.today].orEmpty(),
+                agenda.today.atStartOfDay(),
+                zoneId,
+                doseTicks.taken,
+            )
+    doseTicks.keepSheetFor(medications)
+    mutableState.value = agenda.copy(todayMedications = medications, dosesSheet = doseTicks.sheet)
   }
 
   private fun save(state: PlanningUiState) {
@@ -316,15 +390,14 @@ class PlanningViewModel(
     observation?.cancel()
     val range = from.loadedRange(zoneId)
     // Only the entries of the days still loaded are kept, so only those days stay read
-    mutableState.value =
-        from
-            .copy(
-                isLoading = true,
-                readDays = from.readDays?.intersect(range),
-                hasError = false,
-                itemsByDay = from.itemsByDay.filterKeys { it in range },
-            )
-            .withDayAgenda()
+    publish(
+        from.copy(
+            isLoading = true,
+            readDays = from.readDays?.intersect(range),
+            hasError = false,
+            itemsByDay = from.itemsByDay.filterKeys { it in range },
+        )
+    )
     // The kept items stay until the first answer, whatever it is; after that, an account change
     // clears them again
     var keepItems = true
@@ -347,19 +420,17 @@ class PlanningViewModel(
           val readDays = state.readDaysAfter(planning, range, keepItems)
           if (planning !is CarePlanning.Loading) keepItems = false
           // The entries, the flags and the selected day's agenda are published together
-          mutableState.value =
-              state
-                  .copy(
-                      itemsByDay = itemsByDay ?: state.itemsByDay,
-                      isLoading = planning is CarePlanning.Loading,
-                      readDays = readDays,
-                      hasError = planning is CarePlanning.Failed,
-                      isNotShared = planning is CarePlanning.NotShared,
-                      // A caregiver only gets "Add" with the patient's planning on screen
-                      canAdd =
-                          patientUid == null || (planning as? CarePlanning.Shown)?.canAdd == true,
-                  )
-                  .withDayAgenda()
+          publish(
+              state.copy(
+                  itemsByDay = itemsByDay ?: state.itemsByDay,
+                  isLoading = planning is CarePlanning.Loading,
+                  readDays = readDays,
+                  hasError = planning is CarePlanning.Failed,
+                  isNotShared = planning is CarePlanning.NotShared,
+                  // A caregiver only gets "Add" with the patient's planning on screen
+                  canAdd = patientUid == null || (planning as? CarePlanning.Shown)?.canAdd == true,
+              )
+          )
         }
       } catch (cancelled: CancellationException) {
         throw cancelled
@@ -388,6 +459,7 @@ class PlanningViewModel(
       }
 
   private companion object {
+    const val TAG = "PlanningViewModel"
     const val SELECTED_DATE = "planning_selected_date"
     const val VIEW = "planning_view"
     const val PERIOD_START = "planning_period_start"
