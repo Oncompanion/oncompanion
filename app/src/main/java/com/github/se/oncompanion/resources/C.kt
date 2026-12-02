@@ -286,6 +286,7 @@ object C {
     const val symptom_summary_period = "symptom_summary_period"
     const val symptom_summary_headline = "symptom_summary_headline"
     const val symptom_summary_empty = "symptom_summary_empty"
+    const val symptom_journal_summary = "symptom_journal_summary"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"
     // Settings
