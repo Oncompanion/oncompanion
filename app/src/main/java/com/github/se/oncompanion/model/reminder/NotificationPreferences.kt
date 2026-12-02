@@ -47,6 +47,26 @@ interface NotificationPreferencesRepository {
    * once saved on the device, also offline.
    */
   suspend fun set(uid: String, category: NotificationCategory, enabled: Boolean)
+
+  /**
+   * The caregiver [caregiverUid]'s choices for each patient they follow, by the patient's uid, now
+   * and every time they change; the defaults for a patient whose choices never changed. They are
+   * the caregiver's own, separate from the patient's, and go away when the patient removes them
+   * from the circle.
+   */
+  fun observeFollowed(caregiverUid: String): Flow<Map<String, NotificationPreferences>>
+
+  /**
+   * Turns the caregiver [caregiverUid]'s reminders of [category] for the patient [patientUid] on or
+   * off, as [enabled] says, leaving the other categories and patients alone. It returns once saved
+   * on the device, also offline; the server rejects it once the patient removed them.
+   */
+  suspend fun setFollowed(
+      caregiverUid: String,
+      patientUid: String,
+      category: NotificationCategory,
+      enabled: Boolean,
+  )
 }
 
 /** Gives ViewModels the app's [NotificationPreferencesRepository]; tests set a fake. */
