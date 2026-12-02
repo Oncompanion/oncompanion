@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.overview
@@ -47,6 +48,7 @@ import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeTextField
 import com.github.se.oncompanion.ui.common.SavePhase
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.symptom.AddSymptomUiState
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
@@ -58,7 +60,6 @@ import com.github.se.oncompanion.ui.symptom.WhenPicker
 import com.github.se.oncompanion.ui.symptom.WhenPickers
 import com.github.se.oncompanion.ui.symptom.dayLabel
 import com.github.se.oncompanion.ui.symptom.messageRes
-import com.github.se.oncompanion.ui.symptom.symptomTimeFormatter
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDate
 import java.time.LocalTime
@@ -263,7 +264,7 @@ private fun WhenRow(
 ) {
   var picker by rememberSaveable { mutableStateOf(WhenPicker.NONE) }
   val today = uiState.now.toLocalDate()
-  val time = (uiState.time ?: uiState.now.toLocalTime()).format(symptomTimeFormatter)
+  val time = displayDateTimeFormats().time(uiState.time ?: uiState.now.toLocalTime())
   val text =
       if (uiState.isNow) stringResource(R.string.overview_check_in_sheet_now, time)
       else

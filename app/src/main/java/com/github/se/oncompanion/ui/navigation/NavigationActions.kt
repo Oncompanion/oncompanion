@@ -205,6 +205,7 @@ object Screen {
   const val DATE_TIME_SETTINGS = "settings_date_time"
   const val TIME_FORMAT_SETTINGS = "settings_time_format"
   const val DATE_FORMAT_SETTINGS = "settings_date_format"
+  const val NOTIFICATION_SETTINGS = "settings_notifications"
 
   // Route.PROFILE
   const val PROFILE = "profile_home"
@@ -254,6 +255,16 @@ open class NavigationActions(private val navController: NavHostController) {
       launchSingleTop = true
       restoreState = true
     }
+  }
+
+  /**
+   * Opens a tab from a page of the patient's day, which belongs to the Overview tab: the page is
+   * left first, so the tab opens as it would from the day, and Overview is the day again. Through
+   * [navigateToTab] alone, the Overview tab's saved state would bring the page back.
+   */
+  open fun navigateToTabFromPage(route: String) {
+    navController.popBackStack(Screen.OVERVIEW, inclusive = false)
+    navigateToTab(route)
   }
 
   /**

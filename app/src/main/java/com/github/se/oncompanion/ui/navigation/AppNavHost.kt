@@ -94,6 +94,8 @@ import com.github.se.oncompanion.ui.settings.AppearanceScreen
 import com.github.se.oncompanion.ui.settings.DateFormatScreen
 import com.github.se.oncompanion.ui.settings.DateTimeSettingsScreen
 import com.github.se.oncompanion.ui.settings.LanguageScreen
+import com.github.se.oncompanion.ui.settings.NotificationSettingsScreen
+import com.github.se.oncompanion.ui.settings.NotificationSettingsViewModel
 import com.github.se.oncompanion.ui.settings.SettingsScreen
 import com.github.se.oncompanion.ui.settings.SettingsViewModel
 import com.github.se.oncompanion.ui.settings.TimeFormatScreen
@@ -362,6 +364,10 @@ private fun SessionNavHost(
                 else null,
             bottomBar = bottomBar,
             onReminderAccessChanged = onReminderAccessChanged,
+            // A caregiver's bar has no Planning tab: the patient's planning is a page of their day.
+            // A second tap while it is leaving is dropped, so Back happens once
+            onBack =
+                dropUnlessResumed { navigationActions.goBack() }.takeIf { chosenPatient != null },
         )
       }
       composable(
@@ -482,6 +488,16 @@ private fun SessionNavHost(
             navigationActions,
             viewModel = viewModel { SymptomJournalViewModel(patientUid = chosenPatient?.uid) },
             caregiverOf = chosenPatient?.firstName,
+            // A caregiver's journal is a page of the patient's day, under their Overview tab
+            bottomBar = {
+              if (chosenPatient != null) {
+                BottomNavigationBar(
+                    Tab.OVERVIEW,
+                    { navigationActions.navigateToTabFromPage(it.route) },
+                    state = bottomBar,
+                )
+              }
+            },
         )
       }
       composable(
@@ -591,14 +607,16 @@ private fun SessionNavHost(
             caregiverOf = chosenPatient?.firstName,
             // The patient reviews a prescription a caregiver added in the form
             onReview = { id -> navigationActions.navigateTo(Screen.prescriptionEdit(id)) },
+            // The patient's tab, or a page of the patient's day under the caregiver's Overview tab
             bottomBar = {
-              if (chosenPatient == null) {
-                BottomNavigationBar(
-                    Tab.PRESCRIPTIONS,
-                    { navigationActions.navigateToTab(it.route) },
-                    state = bottomBar,
-                )
-              }
+              BottomNavigationBar(
+                  if (chosenPatient == null) Tab.PRESCRIPTIONS else Tab.OVERVIEW,
+                  {
+                    if (chosenPatient == null) navigationActions.navigateToTab(it.route)
+                    else navigationActions.navigateToTabFromPage(it.route)
+                  },
+                  state = bottomBar,
+              )
             },
         )
       }
@@ -802,6 +820,17 @@ private fun SessionNavHost(
             onAppearance = { navigationActions.navigateTo(Screen.APPEARANCE) },
             onLanguage = { navigationActions.navigateTo(Screen.LANGUAGE) },
             onDateTime = { navigationActions.navigateTo(Screen.DATE_TIME_SETTINGS) },
+            // Only a patient has reminders of their own to choose
+            onNotifications =
+                if (chosenPatient == null) {
+                  { navigationActions.navigateTo(Screen.NOTIFICATION_SETTINGS) }
+                } else null,
+        )
+      }
+      composable(Screen.NOTIFICATION_SETTINGS) {
+        NotificationSettingsScreen(
+            viewModel { NotificationSettingsViewModel() },
+            onBack = navigationActions::goBack,
         )
       }
       composable(Screen.LANGUAGE) { LanguageScreen(onBack = navigationActions::goBack) }

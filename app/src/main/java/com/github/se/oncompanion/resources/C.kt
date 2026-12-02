@@ -183,6 +183,7 @@ object C {
     const val bottom_navigation_tab_prescriptions = "bottom_navigation_tab_prescriptions"
     const val bottom_navigation_prescriptions_badge = "bottom_navigation_prescriptions_badge"
     const val planning_screen = "planning_screen"
+    const val planning_back = "planning_back"
     const val events_screen = "events_screen"
     const val events_title = "events_title"
     const val events_empty_state = "events_empty_state"
@@ -313,12 +314,19 @@ object C {
     const val settings_date_format_screen = "settings_date_format_screen"
     const val settings_format_preview = "settings_format_preview"
     const val settings_text_size = "settings_text_size"
+    const val settings_notifications = "settings_notifications"
+    const val notification_settings_screen = "notification_settings_screen"
+    const val notification_settings_access = "notification_settings_access"
+    const val notification_settings_access_action = "notification_settings_access_action"
 
     /** Identifies a clock-format option by its stable preference name. */
     fun settingsTimeChoice(name: String) = "settings_time_choice_$name"
 
     /** Identifies a date-format option by its stable preference name. */
     fun settingsDateChoice(name: String) = "settings_date_choice_$name"
+
+    /** Identifies a Notifications settings switch by its reminder category's name. */
+    fun notificationSettingsSwitch(name: String) = "notification_settings_switch_$name"
 
     // Profile
     const val profile_edit = "profile_edit"

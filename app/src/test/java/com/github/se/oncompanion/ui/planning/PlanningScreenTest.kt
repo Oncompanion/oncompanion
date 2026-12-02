@@ -443,6 +443,7 @@ class PlanningScreenTest {
       state: PlanningUiState,
       fontScale: Float = 1f,
       bottomBar: @Composable () -> Unit = {},
+      onBack: (() -> Unit)? = null,
   ) {
     compose.setContent {
       CompositionLocalProvider(
@@ -456,6 +457,7 @@ class PlanningScreenTest {
               PlanningActions({}, {}, {}, {}, {}),
               bottomBar = bottomBar,
               caregiverOf = "Anne",
+              onBack = onBack,
               now = date.atTime(12, 0).atZone(zone).toInstant(),
           )
         }
@@ -471,6 +473,35 @@ class PlanningScreenTest {
     compose.onNodeWithText("Anne doesn't share Planning with you").assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_empty).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.planning_list).assertDoesNotExist()
+  }
+
+  @Test
+  fun caregiver_planningPage_isTitledForThePatient_andItsArrowGoesBack() {
+    var backs = 0
+    renderCaregiver(state(), onBack = { backs++ })
+
+    compose.onNodeWithText("Anne's planning").assertIsDisplayed()
+    // The top bar says whose planning it is, so the day's "Planning" headline is left out
+    compose.onNodeWithText("Planning").assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.planning_back).performClick()
+    compose.runOnIdle { assertEquals(1, backs) }
+  }
+
+  @Test
+  fun planningTab_hasItsHeadline_andNoBackArrow() {
+    render(state())
+
+    compose.onNodeWithText("Planning").assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_back).assertDoesNotExist()
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun caregiver_planningPage_titleAndArrowFitInLandscape_atDoubleFontSize() {
+    renderCaregiver(state(), fontScale = 2f, onBack = {})
+
+    compose.onNodeWithText("Anne's planning").assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_back).assertIsFullyVisible()
   }
 
   @Test

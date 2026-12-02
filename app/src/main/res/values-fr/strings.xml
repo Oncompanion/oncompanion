@@ -31,6 +31,8 @@
     <string name="planning_type_event">Événement de soutien</string>
     <string name="planning_type_medication">Médicament</string>
     <string name="planning_date_unavailable">Date hors de la plage prise en charge</string>
+    <string name="planning_title_for">Planning de %1$s</string>
+    <string name="planning_back">Retour</string>
     <plurals name="planning_in_minutes">
         <item quantity="one">Dans %1$d\u00A0min</item>
         <item quantity="many">Dans %1$d\u00A0min</item>
@@ -161,6 +163,7 @@
     <string name="symptom_edit_unavailable_title">Modification indisponible</string>
     <string name="symptom_edit_unavailable_hint">Vous n\'avez pas l\'autorisation de modifier cette entrée.</string>
     <string name="symptom_journal_error_title_for">Impossible de charger les symptômes de %1$s</string>
+    <string name="symptom_journal_title_for">Journal de %1$s</string>
     <string name="symptom_journal_empty_hint_for">Les symptômes notés pour %1$s apparaîtront ici, du plus récent au plus ancien.</string>
     <string name="symptom_add_title_for">Noter des symptômes pour %1$s</string>
     <string name="symptom_added_by">Ajouté par %1$s</string>
@@ -937,6 +940,19 @@
     <string name="settings_text_size">Taille du texte</string>
     <string name="settings_text_size_percent">%1$d%% · Réglage du téléphone</string>
     <string name="settings_text_size_unavailable">Impossible d’ouvrir les réglages de taille du texte du téléphone.</string>
+    <string name="notification_settings_title">Notifications</string>
+    <string name="notification_settings_summary">Choisissez les rappels que vous recevez</string>
+    <string name="notification_settings_intro">Choisissez les rappels qu’oncompanion vous envoie. Vos choix sont enregistrés avec votre compte.</string>
+    <string name="notification_settings_appointments">Rendez-vous</string>
+    <string name="notification_settings_appointments_hint">Avant les rendez-vous pour lesquels vous avez choisi un rappel</string>
+    <string name="notification_settings_events">Événements</string>
+    <string name="notification_settings_events_hint">Avant les événements auxquels vous êtes inscrit·e</string>
+    <string name="notification_settings_medications">Médicaments</string>
+    <string name="notification_settings_medications_hint">Aux heures choisies pour vos médicaments</string>
+    <string name="notification_settings_offer">Autorisez les notifications pour recevoir ces rappels.</string>
+    <string name="notification_settings_blocked">Les notifications sont bloquées dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
+    <string name="notification_settings_channel">Les rappels de soins sont bloqués dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
+    <string name="notification_settings_exact">Autorisez les alarmes et rappels dans les paramètres Android pour recevoir ces rappels à l’heure.</string>
 
     <!-- Circle notifications -->
     <string name="circle_sheet_added">%1$s · %2$s · ajoutée</string>
