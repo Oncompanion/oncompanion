@@ -122,6 +122,16 @@ private fun PatientGroup(
                         patient.firstName,
                         stringResource(FollowedReminders.sectionOf(category).label),
                     ),
+            // About the patient's reminders, not the caregiver's own
+            hint =
+                when (category) {
+                  NotificationCategory.APPOINTMENTS ->
+                      R.string.caregiver_notification_settings_appointments_hint
+                  NotificationCategory.EVENTS ->
+                      R.string.caregiver_notification_settings_events_hint
+                  NotificationCategory.MEDICATIONS ->
+                      R.string.caregiver_notification_settings_medications_hint
+                },
         )
       }
     }

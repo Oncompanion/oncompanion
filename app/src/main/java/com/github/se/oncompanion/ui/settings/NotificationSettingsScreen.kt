@@ -139,7 +139,8 @@ internal fun AndroidAccessBanner(anyOn: Boolean, access: ReminderAccess?, onAllo
 }
 
 /**
- * One kind of reminder that the whole row toggles; with [notShared], it is disabled and says why.
+ * One kind of reminder that the whole row toggles, described by [hint] when given; with
+ * [notShared], it is disabled and says why.
  */
 @Composable
 internal fun CategorySwitch(
@@ -148,6 +149,7 @@ internal fun CategorySwitch(
     onSwitch: (NotificationCategory, Boolean) -> Unit,
     tag: String = C.Tag.notificationSettingsSwitch(category.name),
     notShared: String? = null,
+    hint: Int? = null,
 ) {
   val (label, description) =
       when (category) {
@@ -162,7 +164,7 @@ internal fun CategorySwitch(
       }
   ListItem(
       headlineContent = { Text(stringResource(label)) },
-      supportingContent = { Text(notShared ?: stringResource(description)) },
+      supportingContent = { Text(notShared ?: stringResource(hint ?: description)) },
       // The row handles the tap, so the switch only shows the state
       trailingContent = {
         Switch(checked = on, onCheckedChange = null, enabled = notShared == null)

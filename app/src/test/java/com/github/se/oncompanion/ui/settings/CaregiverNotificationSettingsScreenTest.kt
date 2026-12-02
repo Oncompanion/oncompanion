@@ -120,6 +120,14 @@ class CaregiverNotificationSettingsScreenTest {
         .assertIsOff()
         .assertIsNotEnabled()
         .assertTextContains("Marc doesn't share Prescriptions with you")
+    // About the patient's reminders, not the caregiver's own
+    val hints =
+        mapOf(
+            NotificationCategory.APPOINTMENTS to "Before their appointments that have a reminder",
+            NotificationCategory.EVENTS to "Before the events they registered for",
+            NotificationCategory.MEDICATIONS to "At the times chosen for their medications",
+        )
+    for ((category, hint) in hints) switch("p-anne", category).assertTextContains(hint)
 
     switch("p-anne", NotificationCategory.EVENTS).performClick()
     switch("p-marc", NotificationCategory.APPOINTMENTS).performClick()

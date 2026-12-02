@@ -1003,6 +1003,10 @@
     <string name="caregiver_notification_settings_intro">Choose which reminders you get for each person you follow.</string>
     <string name="caregiver_notification_settings_own">These choices are yours: what each person chooses for themselves never changes them. They go away if someone removes you from their care circle.</string>
     <string name="caregiver_notification_settings_nobody">You don\'t follow anyone yet, so there are no reminders to choose.</string>
+    <!-- Under each switch of a followed patient: their reminders, not the caregiver's; no name, as their first name heads the group -->
+    <string name="caregiver_notification_settings_appointments_hint">Before their appointments that have a reminder</string>
+    <string name="caregiver_notification_settings_events_hint">Before the events they registered for</string>
+    <string name="caregiver_notification_settings_medications_hint">At the times chosen for their medications</string>
     <!-- %1$s is the person's first name, %2$s the section they don't share, e.g. "Prescriptions" -->
     <string name="caregiver_notification_settings_not_shared">%1$s doesn\'t share %2$s with you</string>
     <!-- Only the "Care reminders" notification category is blocked in Android settings -->
