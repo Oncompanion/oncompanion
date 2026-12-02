@@ -54,6 +54,7 @@ import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.theme.Spacing
@@ -72,6 +73,7 @@ fun SymptomJournalScreen(
     modifier: Modifier = Modifier,
     viewModel: SymptomJournalViewModel = viewModel { SymptomJournalViewModel() },
     caregiverOf: String? = null,
+    bottomBar: @Composable () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   // Keeps "Today" and "Yesterday" right while the journal is on screen: refreshes when it comes
@@ -89,6 +91,7 @@ fun SymptomJournalScreen(
       onSummaryClick = { navigationActions.navigateTo(Screen.SYMPTOM_SUMMARY) },
       modifier = modifier,
       caregiverOf = caregiverOf,
+      bottomBar = bottomBar,
   )
 }
 
@@ -100,6 +103,8 @@ fun SymptomJournalScreen(
  * @param onRetry reloads the journal after an error
  * @param onSummaryClick opens the symptoms summary, when [SymptomJournalUiState.canOpenSummary]
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
+ * @param bottomBar the caregiver's bar, as the journal is a page of the patient's day; none for the
+ *   patient
  */
 @Composable
 fun SymptomJournalContent(
@@ -111,12 +116,15 @@ fun SymptomJournalContent(
     modifier: Modifier = Modifier,
     onSummaryClick: () -> Unit = {},
     caregiverOf: String? = null,
+    bottomBar: @Composable () -> Unit = {},
 ) {
   Scaffold(
       modifier = modifier.testTag(C.Tag.symptoms_screen),
       topBar = {
         LakeTopAppBar(
-            title = stringResource(R.string.symptoms_title),
+            title =
+                caregiverOf?.let { stringResource(R.string.symptom_journal_title_for, it) }
+                    ?: stringResource(R.string.symptoms_title),
             navigationIcon = { BackButton(onBack) },
         )
       },
@@ -133,6 +141,7 @@ fun SymptomJournalContent(
           )
         }
       },
+      bottomBar = bottomBar,
   ) { innerPadding ->
     Box(Modifier.fillMaxSize().padding(innerPadding)) {
       when {
@@ -331,7 +340,7 @@ private fun EntryRow(
           journalEntry.addedByName?.let { AddedBy(it) }
         }
         Text(
-            text = journalEntry.time.format(symptomTimeFormatter),
+            text = displayDateTimeFormats().time(journalEntry.time),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.symptom
@@ -225,7 +226,7 @@ class VoiceSymptomContentTest {
         listOf(
             string(SymptomType.FATIGUE.label),
             string(SymptomType.NAUSEA.label),
-            "Yesterday · 09:00",
+            "Yesterday · 9:00 AM",
         )
     for (label in picked) compose.onNodeWithText(label).assertIsDisplayed()
     compose.onNodeWithText("/10", substring = true).assertDoesNotExist()
@@ -256,7 +257,14 @@ class VoiceSymptomContentTest {
   fun aTimeSaidWithoutADay_isToday() {
     show(VoiceUiState.Listening("at 9", SymptomDraft(time = LocalTime.of(9, 0), notes = "at 9")))
 
-    compose.onNodeWithText("Today · 09:00").assertIsDisplayed()
+    compose.onNodeWithText("Today · 9:00 AM").assertIsDisplayed()
+  }
+
+  @Test
+  fun aDictatedDayWithoutATimeShowsOnlyTheDate() {
+    show(VoiceUiState.Listening("October 3", SymptomDraft(date = today.minusDays(2))))
+
+    compose.onNodeWithText("Oct 3, 2026").assertIsDisplayed()
   }
 
   @Test

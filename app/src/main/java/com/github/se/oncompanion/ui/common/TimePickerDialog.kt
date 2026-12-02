@@ -13,6 +13,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,19 +47,7 @@ fun TimePickerDialog(
     is24Hour: Boolean =
         LocalDateTimeFormats.current?.is24Hour ?: DateFormat.is24HourFormat(LocalContext.current),
 ) {
-  val pickerState =
-      rememberTimePickerState(
-          initialHour = time.hour,
-          initialMinute = time.minute,
-          is24Hour = is24Hour,
-      )
-  // Material saves the selection, but its clock mode is not observable.
-  val displayState =
-      remember(pickerState, is24Hour) {
-        object : TimePickerState by pickerState {
-          override var is24hour = is24Hour
-        }
-      }
+  val pickerState = rememberDisplayTimePickerState(time, is24Hour)
   val compact = isCompactHeight()
   AlertDialog(
       onDismissRequest = onDismiss,
@@ -87,9 +76,11 @@ fun TimePickerDialog(
                 )
         ) {
           if (compact) {
-            TimeInput(state = displayState, modifier = Modifier.testTag(testTags.picker))
+            key(is24Hour) {
+              TimeInput(state = pickerState, modifier = Modifier.testTag(testTags.picker))
+            }
           } else {
-            TimePicker(state = displayState, modifier = Modifier.testTag(testTags.picker))
+            TimePicker(state = pickerState, modifier = Modifier.testTag(testTags.picker))
           }
         }
       },
@@ -110,4 +101,17 @@ fun TimePickerDialog(
         )
       },
   )
+}
+
+/** Keeps the selected time when the effective clock format changes. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun rememberDisplayTimePickerState(time: LocalTime, is24Hour: Boolean): TimePickerState {
+  val selection = rememberTimePickerState(time.hour, time.minute, is24Hour)
+  // Material saves the selection, but its clock mode is not observable.
+  return remember(selection, is24Hour) {
+    object : TimePickerState by selection {
+      override var is24hour = is24Hour
+    }
+  }
 }

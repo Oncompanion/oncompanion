@@ -203,7 +203,7 @@ class SymptomJournalScreenTest {
     val fatigueTag = C.Tag.symptomJournalItem("fatigue")
     composeTestRule.onNodeWithTag(fatigueTag).assertIsDisplayed()
     assertTextInside("Fatigue", fatigueTag)
-    assertTextInside("14:30", fatigueTag)
+    assertTextInside("2:30 PM", fatigueTag)
     assertTextInside("Severe", fatigueTag)
     composeTestRule
         .onNode(hasText("7/10") and hasAnyAncestor(hasTestTag(fatigueTag)), useUnmergedTree = true)
@@ -211,7 +211,7 @@ class SymptomJournalScreenTest {
 
     val feverTag = C.Tag.symptomJournalItem("fever")
     assertTextInside("Fever, Headache", feverTag)
-    assertTextInside("08:05", feverTag)
+    assertTextInside("8:05 AM", feverTag)
     assertTextInside("Mild", feverTag)
 
     composeTestRule.onAllNodesWithTag(fatigueTag).assertCountEquals(1)
@@ -224,7 +224,7 @@ class SymptomJournalScreenTest {
 
     val fatigueTag = C.Tag.symptomJournalItem("fatigue")
     assertTextInside("Fatigue", fatigueTag)
-    assertTextInside("14:30", fatigueTag)
+    assertTextInside("2:30 PM", fatigueTag)
     listOf("Mild", "Moderate", "Severe").forEach { severity ->
       composeTestRule
           .onNode(
@@ -368,14 +368,14 @@ class SymptomJournalScreenTest {
 
   @Test
   @Config(qualifiers = "fr-rCH")
-  fun standaloneDayHeadingStartsWithACapitalInFrench() {
+  fun olderDayHeadingUsesTheFrenchDate() {
     val saturday = LocalDate.of(2026, 10, 3)
     setContent(loaded.copy(days = listOf(day(saturday, fatigue to "14:30"))))
 
     composeTestRule
         .onNodeWithTag(C.Tag.symptomJournalDay(saturday.toString()))
         .performScrollTo()
-        .assertTextEquals("Sam. 3 oct.")
+        .assertTextEquals("3 oct. 2026")
         .assert(isHeading())
   }
 
@@ -398,8 +398,8 @@ class SymptomJournalScreenTest {
         listOf(
             "2026-10-05" to "Today",
             "2026-10-04" to "Yesterday",
-            "2026-09-28" to "Mon 28 Sep",
-            "2025-12-31" to "Wed 31 Dec 2025",
+            "2026-09-28" to "Sep 28, 2026",
+            "2025-12-31" to "Dec 31, 2025",
         )
     headers.forEach { (date, text) ->
       // Older days are below the screen, not composed until the list scrolls to them
@@ -601,6 +601,8 @@ class SymptomJournalScreenTest {
     setCaregiverContent(filled.copy(canAdd = false, canOpenSummary = false))
 
     composeTestRule.onNodeWithTag(C.Tag.symptomJournalItem("fatigue")).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Anne's journal").assertIsDisplayed()
+    composeTestRule.onNodeWithText(context.getString(R.string.symptoms_title)).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_add).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_summary).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.not_shared).assertDoesNotExist()

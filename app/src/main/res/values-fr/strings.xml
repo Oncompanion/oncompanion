@@ -1,4 +1,5 @@
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
+<!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
 <resources>
     <string name="settings_language">Langue</string>
     <string name="settings_title">Paramètres</string>
@@ -30,7 +31,29 @@
     <string name="planning_type_event">Événement de soutien</string>
     <string name="planning_type_medication">Médicament</string>
     <string name="planning_date_unavailable">Date hors de la plage prise en charge</string>
+    <string name="planning_title_for">Planning de %1$s</string>
+    <string name="planning_back">Retour</string>
+    <plurals name="planning_in_minutes">
+        <item quantity="one">Dans %1$d\u00A0min</item>
+        <item quantity="many">Dans %1$d\u00A0min</item>
+        <item quantity="other">Dans %1$d\u00A0min</item>
+    </plurals>
+    <plurals name="planning_in_hours">
+        <item quantity="one">Dans %1$d\u00A0h</item>
+        <item quantity="many">Dans %1$d\u00A0h</item>
+        <item quantity="other">Dans %1$d\u00A0h</item>
+    </plurals>
+    <string name="planning_happening_now">En cours</string>
+    <string name="planning_until">jusqu’à\u00A0%1$s</string>
+    <string name="planning_status_detail">%1$s · %2$s</string>
+    <string name="planning_day_time">%1$s\u00A0%2$s</string>
     <string name="planning_title">Planning</string>
+    <string name="planning_today_chip">Aujourd’hui · %1$s</string>
+    <plurals name="planning_day_doses">
+        <item quantity="one">%d dose</item>
+        <item quantity="many">%d doses</item>
+        <item quantity="other">%d doses</item>
+    </plurals>
     <string name="day_picker_title">Choisir une date</string>
     <string name="day_picker_headline">%1$s %2$s</string>
     <string name="time_picker_title">Choisir une heure</string>
@@ -140,6 +163,7 @@
     <string name="symptom_edit_unavailable_title">Modification indisponible</string>
     <string name="symptom_edit_unavailable_hint">Vous n\'avez pas l\'autorisation de modifier cette entrée.</string>
     <string name="symptom_journal_error_title_for">Impossible de charger les symptômes de %1$s</string>
+    <string name="symptom_journal_title_for">Journal de %1$s</string>
     <string name="symptom_journal_empty_hint_for">Les symptômes notés pour %1$s apparaîtront ici, du plus récent au plus ancien.</string>
     <string name="symptom_add_title_for">Noter des symptômes pour %1$s</string>
     <string name="symptom_added_by">Ajouté par %1$s</string>

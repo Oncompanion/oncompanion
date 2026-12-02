@@ -32,6 +32,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.MessageArea
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDate
 
@@ -157,7 +158,7 @@ private fun SummaryList(state: SymptomSummaryUiState.Shown) {
 @Composable
 private fun AppointmentHeader(appointment: SummaryAppointment, today: LocalDate) {
   val day = dayLabel(appointment.at.toLocalDate(), today)
-  val time = appointment.at.toLocalTime().format(symptomTimeFormatter)
+  val time = displayDateTimeFormats().time(appointment.at.toLocalTime())
   Column(Modifier.padding(bottom = Spacing.md).testTag(C.Tag.symptom_summary_appointment)) {
     Text(
         text = appointment.title,

@@ -203,7 +203,7 @@ class SymptomSummaryScreenTest {
     setContent(shown())
 
     composeTestRule.onNodeWithText("Oncology check-up").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Today · 09:30 · HUG").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Today · 9:30 AM · HUG").assertIsDisplayed()
     composeTestRule.onNodeWithText("Period · since your last appointment").assertIsDisplayed()
     composeTestRule.onNodeWithText("12 Oct – 7 Nov").assertIsDisplayed()
     composeTestRule
@@ -221,7 +221,7 @@ class SymptomSummaryScreenTest {
   fun anAppointmentWithoutAPlace_showsItsDayAndTime() {
     setContent(shown(appointments = listOf(blood, checkUp.copy(location = null))))
 
-    composeTestRule.onNodeWithText("Today · 09:30").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Today · 9:30 AM").assertIsDisplayed()
   }
 
   @Test
@@ -229,13 +229,13 @@ class SymptomSummaryScreenTest {
     setContent(shown())
 
     scrollTo(C.Tag.symptomSummaryEntry("tired"))
-        .assertContains("09:00")
+        .assertContains("9:00 AM")
         .assertContains("Severe fatigue · Tired after the infusion")
         .assertHasNoClickAction()
     scrollTo(C.Tag.symptomSummaryEntry("nausea"))
         .assertContains("Mild nausea")
         .assertContains("Added by Sam")
-    scrollTo(C.Tag.symptomSummaryEntry("evening")).assertContains("19:00")
+    scrollTo(C.Tag.symptomSummaryEntry("evening")).assertContains("7:00 PM")
     scrollTo(C.Tag.symptomSummaryDay("2026-11-03")).assertIsDisplayed()
   }
 
@@ -247,7 +247,7 @@ class SymptomSummaryScreenTest {
     setContent(shown(symptoms = listOf(thisMorning, lastNight, tired)))
 
     val cases =
-        listOf("2026-11-07" to "Today", "2026-11-06" to "Yesterday", "2026-11-03" to "Tue 3 Nov")
+        listOf("2026-11-07" to "Today", "2026-11-06" to "Yesterday", "2026-11-03" to "Nov 3, 2026")
     for ((date, label) in cases) {
       scrollTo(C.Tag.symptomSummaryDay(date)).assertTextEquals(label)
     }
