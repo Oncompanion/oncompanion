@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.overview
@@ -111,7 +112,7 @@ class OverviewSavedCheckInTest {
     showContent(saved)
     node(C.Tag.overview_saved).performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText(context.getString(R.string.overview_saved_title)).assertExists()
-    composeTestRule.onNodeWithText("09:30").assertExists()
+    composeTestRule.onNodeWithText("9:30 AM").assertExists()
     composeTestRule.onNodeWithText("Nausea\u00A07/10 · Fatigue\u00A06/10").assertExists()
     node(C.Tag.overview_check_in).assertDoesNotExist()
 
@@ -313,7 +314,7 @@ class OverviewSavedCheckInTest {
     // The card changes to the entry saved before; the next tap undoes that one
     node(C.Tag.overview_saved_undo).performScrollTo().performClick()
     composeTestRule.onNodeWithText("Headache 4/10").assertExists()
-    composeTestRule.onNodeWithText("08:00").assertExists()
+    composeTestRule.onNodeWithText("8:00 AM").assertExists()
     assertEquals(listOf("e0"), overview.symptoms.symptoms("patient").map { it.id })
 
     node(C.Tag.overview_saved_undo).performScrollTo().performClick()

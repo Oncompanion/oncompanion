@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -77,11 +78,11 @@ class MedicationDetailScreenTest {
             "Duration",
             "Prescription date",
             "Reminders",
-            "09:00 · 18:00",
+            "9:00 AM · 6:00 PM",
         )) {
       compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
     }
-    compose.onAllNodesWithText("10 Nov 2026").assertCountEquals(2)
+    compose.onAllNodesWithText("Nov 10, 2026").assertCountEquals(2)
     compose.onNodeWithTag(C.Tag.medication_detail_prescription).performClick()
     assertEquals("p", opened)
     compose.onNodeWithTag(C.Tag.medication_detail_back).performClick()

@@ -99,3 +99,8 @@ private val hour24Pattern = Regex("[Hk]")
 
 /** The resolved date and time preferences supplied by the app root. */
 internal val LocalDateTimeFormats = compositionLocalOf<DateTimeFormats?> { null }
+
+/** Reads the active formats, using the device defaults for standalone screen content. */
+@Composable
+internal fun displayDateTimeFormats(): DateTimeFormats =
+    LocalDateTimeFormats.current ?: rememberDateTimeFormats()

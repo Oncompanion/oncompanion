@@ -41,9 +41,11 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.navigation.NavigationActions
+import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.symptom.AddSymptomError
 import com.github.se.oncompanion.ui.symptom.AddSymptomUiState
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
+import com.github.se.oncompanion.ui.symptom.PickedSymptoms
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.io.IOException
 import java.time.Clock
@@ -90,6 +92,7 @@ class CheckInSheetTest {
           onNotesChange = { calls += "notes $it" },
           onSave = { calls += "save" },
           onClose = { calls += "close" },
+          onSpeak = { calls += "speak" },
       )
 
   private val nausea =
@@ -119,7 +122,7 @@ class CheckInSheetTest {
         .onNodeWithText("How strong is your nausea? (optional)")
         .performScrollTo()
         .assertIsDisplayed()
-    node(C.Tag.overview_check_in_sheet_when).assertTextContains("Now, 09:30 · Change")
+    node(C.Tag.overview_check_in_sheet_when).assertTextContains("Now, 9:30 AM · Change")
     node(C.Tag.overview_check_in_sheet_save).performScrollTo().assertIsEnabled()
     node(C.Tag.overview_check_in_sheet_saving).assertDoesNotExist()
   }
@@ -189,12 +192,12 @@ class CheckInSheetTest {
     // (state) to (the row's text, flagged)
     listOf(
             nausea.copy(date = LocalDate.of(2026, 10, 2), time = LocalTime.of(21, 0)) to
-                ("Yesterday, 21:00 · Change" to false),
+                ("Yesterday, 9:00 PM · Change" to false),
             nausea.copy(
                 date = morning.toLocalDate(),
                 time = LocalTime.of(23, 0),
                 isInFuture = true,
-            ) to ("Today, 23:00 · Change" to true),
+            ) to ("Today, 11:00 PM · Change" to true),
         )
         .forEach { (state, expected) ->
           showSheet(state)
@@ -230,6 +233,23 @@ class CheckInSheetTest {
     showSheet(other.copy(otherName = "Hiccups"))
     composeTestRule.onNodeWithText("How strong is your Hiccups? (optional)").assertExists()
     node(C.Tag.overview_check_in_sheet_save).performScrollTo().assertIsEnabled()
+  }
+
+  @Test
+  fun speakInstead_isOfferedOnlyWhenThePhoneCanListen_andNotWhileSaving() {
+    showSheet(nausea)
+    node(C.Tag.overview_check_in_sheet_speak).assertDoesNotExist()
+
+    showSheet(nausea.copy(canDictate = true))
+    node(C.Tag.overview_check_in_sheet_speak)
+        .performScrollTo()
+        .assertTextContains(context.getString(R.string.symptom_voice_speak_instead))
+        .assertIsEnabled()
+        .performClick()
+    composeTestRule.runOnIdle { assertEquals(listOf("speak"), calls) }
+
+    showSheet(nausea.copy(canDictate = true, save = SavePhase.SAVING))
+    node(C.Tag.overview_check_in_sheet_speak).performScrollTo().assertIsNotEnabled()
   }
 
   @Test
@@ -363,6 +383,63 @@ class CheckInSheetTest {
   }
 
   @Test
+  fun speakInstead_closesTheSheet_andDictatesFromWhatWasPicked_withoutSaving() {
+    val overview = overview()
+    tapCheckInTile(SymptomType.NAUSEA)
+    composeTestRule.runOnIdle { overview.checkIn.onStrengthChange(4) }
+    tile(SymptomType.FATIGUE).performScrollTo().performClick()
+
+    node(C.Tag.overview_check_in_sheet_speak).performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+
+    node(C.Tag.overview_check_in_sheet).assertDoesNotExist()
+    assertEquals(
+        listOf(
+            Screen.symptomSpeak(
+                PickedSymptoms(
+                    listOf(SymptomType.NAUSEA, SymptomType.FATIGUE),
+                    mapOf(SymptomType.NAUSEA to 4),
+                )
+            )
+        ),
+        overview.navigationActions.openedRoutes,
+    )
+    assertTrue(overview.symptoms.symptoms("patient").isEmpty())
+  }
+
+  @Test
+  fun speakInstead_keepsTheTimeTheNoteAndTheNameOfOther() {
+    val overview = overview()
+    val yesterday = morning.toLocalDate().minusDays(1)
+    tapCheckInTile(SymptomType.NAUSEA)
+    tile(SymptomType.OTHER).performScrollTo().performClick()
+    node(C.Tag.symptom_add_other_name).performScrollTo().performTextInput("Hiccups")
+    composeTestRule.runOnIdle {
+      overview.checkIn.onDateChange(yesterday)
+      overview.checkIn.onTimeChange(LocalTime.of(21, 0))
+    }
+    node(C.Tag.overview_check_in_sheet_note).performScrollTo().performTextInput("After lunch")
+
+    node(C.Tag.overview_check_in_sheet_speak).performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(
+        listOf(
+            Screen.symptomSpeak(
+                PickedSymptoms(
+                    listOf(SymptomType.NAUSEA, SymptomType.OTHER),
+                    date = yesterday,
+                    time = LocalTime.of(21, 0),
+                    notes = "After lunch",
+                    otherName = "Hiccups",
+                )
+            )
+        ),
+        overview.navigationActions.openedRoutes,
+    )
+  }
+
+  @Test
   fun aFailedSave_keepsTheSheetOpenWithWhatWasPicked_andNothingLeftSaving() {
     val overview = overview()
     overview.symptoms.writeError = IOException("disk full")
@@ -412,12 +489,12 @@ class CheckInSheetTest {
     val overview = overview(clock)
     tapCheckInTile(SymptomType.NAUSEA)
     val whenRow = node(C.Tag.overview_check_in_sheet_when).performScrollTo()
-    whenRow.assertTextContains(context.getString(R.string.overview_check_in_sheet_now, "09:30"))
+    whenRow.assertTextContains(context.getString(R.string.overview_check_in_sheet_now, "9:30 AM"))
 
     // Ten minutes later, at the next tick
     clock.now = morning.plusMinutes(10).toInstant(ZoneOffset.UTC)
     composeTestRule.mainClock.advanceTimeBy(60_000)
-    whenRow.assertTextContains(context.getString(R.string.overview_check_in_sheet_now, "09:40"))
+    whenRow.assertTextContains(context.getString(R.string.overview_check_in_sheet_now, "9:40 AM"))
 
     // A time still to come can't be saved, until the clock passes it
     composeTestRule.runOnIdle { overview.checkIn.onTimeChange(LocalTime.of(9, 45)) }
@@ -496,6 +573,14 @@ class CheckInSheetTest {
     showSheet(nausea)
     node(C.Tag.overview_check_in_sheet_close).assertExists()
     dragHandle().assertDoesNotExist()
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun sideways_speakInsteadAndSave_canBeReachedWhole() {
+    showSheet(nausea.copy(canDictate = true))
+    node(C.Tag.overview_check_in_sheet_speak).performScrollTo().assertIsFullyVisible()
+    node(C.Tag.overview_check_in_sheet_save).performScrollTo().assertIsFullyVisible()
   }
 
   @Test

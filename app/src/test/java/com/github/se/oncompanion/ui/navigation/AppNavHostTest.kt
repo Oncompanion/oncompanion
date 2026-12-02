@@ -104,10 +104,12 @@ import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
 import com.github.se.oncompanion.ui.overview.OverviewShortcut
 import com.github.se.oncompanion.ui.overview.caregiver.HelpAction
 import com.github.se.oncompanion.ui.reminder.ReminderTarget
+import com.github.se.oncompanion.ui.symptom.PickedSymptoms
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CompletableDeferred
@@ -609,6 +611,165 @@ class AppNavHostTest {
         "$it".endsWith(WhoseCareViewModel::class.java.canonicalName!!)
       }
 
+  /**
+   * Anne's caregiver, with everything shared, on Anne's empty day: nothing planned, no medication
+   * and nothing logged.
+   */
+  private fun onAnnesDay(restoration: StateRestorationTester? = null): FakeCareCircleRepository {
+    val (auth, invites, circles) =
+        followingCaregiver(
+            "p-anne" to "Anne",
+            shared =
+                setOf(
+                    CarePermission.PLANNING,
+                    CarePermission.SYMPTOMS,
+                    CarePermission.PRESCRIPTIONS,
+                ),
+        )
+    setNavHost(
+        Route.WHOSE_CARE,
+        planningRepository = FakePlanningRepository(),
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+        restoration = restoration,
+    )
+    waitForTag(C.Tag.caregiver_overview_day_title)
+    return circles
+  }
+
+  /** The caregiver's bar: Overview selected, Events, and no Planning nor Prescriptions tab. */
+  private fun assertCaregiverBarOnOverview() {
+    composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).assertIsSelected()
+    composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).assertIsNotSelected()
+    listOf(Tab.PLANNING, Tab.PRESCRIPTIONS).forEach {
+      composeTestRule.onNodeWithTag(it.testTag).assertDoesNotExist()
+    }
+  }
+
+  @Test
+  fun caregiverMode_annesPlanning_isAPageOfHerDay_thatEachWayBackLeaves() {
+    onAnnesDay()
+    val leaves =
+        listOf<() -> Unit>(
+            { composeTestRule.onNodeWithTag(C.Tag.planning_back).performClick() },
+            { Espresso.pressBack() },
+            { composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).performClick() },
+        )
+    for (leave in leaves) {
+      openThePatientsPlanning()
+      composeTestRule
+          .onNodeWithText(context.getString(R.string.planning_title_for, "Anne"))
+          .assertIsDisplayed()
+      assertCaregiverBarOnOverview()
+
+      leave()
+
+      waitForTag(C.Tag.caregiver_overview_day_title)
+      composeTestRule.onNodeWithTag(C.Tag.planning_screen).assertDoesNotExist()
+      composeTestRule.runOnIdle {
+        assertEquals(Screen.OVERVIEW, NavigationActions(navController).currentRoute())
+      }
+    }
+  }
+
+  /** One of Anne's pages: the link on her empty day that opens it, and its title, if checked. */
+  private data class AnnesPage(val link: String, val page: String, val title: String?)
+
+  private fun annesPages() =
+      listOf(
+          AnnesPage(
+              C.Tag.overview_nothing_planned,
+              C.Tag.planning_screen,
+              context.getString(R.string.planning_title_for, "Anne"),
+          ),
+          AnnesPage(
+              C.Tag.caregiver_overview_full_journal,
+              C.Tag.symptoms_screen,
+              context.getString(R.string.symptom_journal_title_for, "Anne"),
+          ),
+          // No medication today, so the Prescriptions tile opens them
+          AnnesPage(
+              OverviewShortcut.PRESCRIPTIONS.testTag,
+              C.Tag.prescriptions_screen,
+              null,
+          ),
+      )
+
+  private fun openAnnes(page: AnnesPage) {
+    composeTestRule.onNodeWithTag(page.link).performScrollTo().performClick()
+    waitForTag(page.page)
+  }
+
+  private fun assertBackOnAnnesDay(page: AnnesPage) {
+    waitForTag(C.Tag.caregiver_overview_day_title)
+    composeTestRule.onNodeWithTag(page.page).assertDoesNotExist()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.OVERVIEW, NavigationActions(navController).currentRoute())
+    }
+  }
+
+  @Test
+  fun caregiverMode_annesEmptyDay_opensEachPageUnderTheOverviewTab_andTheTabsBringTheDayBack() {
+    onAnnesDay()
+    for (page in annesPages()) {
+      openAnnes(page)
+      page.title?.let { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
+      assertCaregiverBarOnOverview()
+
+      // The Overview tab brings back Anne's day
+      composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).performClick()
+      assertBackOnAnnesDay(page)
+
+      // From the page, the Events tab opens Events as from the day...
+      openAnnes(page)
+      composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).performClick()
+      waitForTag(C.Tag.events_screen)
+      composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).assertIsSelected()
+      // ...and the Overview tab from Events is Anne's day, not the page left for Events
+      composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).performClick()
+      assertBackOnAnnesDay(page)
+    }
+  }
+
+  @Test
+  fun caregiverMode_annesPlanning_staysOpenWhenItsSavedStateIsRestored() {
+    val restoration = StateRestorationTester(composeTestRule)
+    onAnnesDay(restoration)
+    openThePatientsPlanning()
+
+    restoration.emulateSavedInstanceStateRestore()
+
+    waitForTag(C.Tag.planning_back)
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.planning_title_for, "Anne"))
+        .assertIsDisplayed()
+    assertCaregiverBarOnOverview()
+  }
+
+  @Test
+  fun caregiverMode_removedWhileOnAnnesPlanning_goesBackToJoiningACircle() {
+    val circles = onAnnesDay()
+    openThePatientsPlanning()
+
+    circles.setMembers("p-anne", emptyList())
+
+    waitForTag(C.Tag.join_circle_screen)
+    composeTestRule.onNodeWithTag(C.Tag.planning_screen).assertDoesNotExist()
+    composeTestRule.runOnIdle { assertNull(navController.previousBackStackEntry) }
+  }
+
+  /** Opens the patient's planning from their day: Next up's "Planning ›", or the empty day card. */
+  private fun openThePatientsPlanning() {
+    val links = listOf(C.Tag.overview_next_up_planning_link, C.Tag.overview_nothing_planned)
+    fun shown() = links.filter {
+      composeTestRule.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { shown().isNotEmpty() }
+    composeTestRule.onNodeWithTag(shown().first()).performScrollTo().performClick()
+    waitForTag(C.Tag.planning_screen)
+  }
+
   /** Waits until a node with [tag] is on screen. */
   private fun waitForTag(tag: String) =
       composeTestRule.waitUntil(timeoutMillis = 5_000) {
@@ -649,6 +810,21 @@ class AppNavHostTest {
     composeTestRule.onNodeWithTag(C.Tag.overview_screen).assertDoesNotExist()
     composeTestRule.onNodeWithText(removedMessage("Anne")).assertIsDisplayed()
     composeTestRule.runOnIdle { assertNull(navController.previousBackStackEntry) }
+  }
+
+  @Test
+  fun caregiverMode_settings_haveNoNotificationsRow() {
+    val (auth, invites, circles) = followingCaregiver("p-anne" to "Anne")
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+    )
+    waitForTag(C.Tag.overview_whose_care)
+    composeTestRule.runOnUiThread { navController.navigate(Route.SETTINGS) }
+    waitForTag(C.Tag.settings_screen)
+    composeTestRule.onNodeWithTag(C.Tag.settings_notifications).assertDoesNotExist()
   }
 
   private fun removedMessage(firstName: String) =
@@ -789,8 +965,7 @@ class AppNavHostTest {
     composeTestRule.onNodeWithTag(C.Tag.overview_shortcuts).assertDoesNotExist()
 
     // Without the patient's permission, a caregiver can't add appointments
-    composeTestRule.onNodeWithTag(Tab.PLANNING.testTag).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.planning_screen).assertIsDisplayed()
+    openThePatientsPlanning()
     composeTestRule.onNodeWithTag(C.Tag.planning_add).assertDoesNotExist()
   }
 
@@ -917,8 +1092,7 @@ class AppNavHostTest {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithText("Anne's chemotherapy").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag(Tab.PLANNING.testTag).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.planning_screen).assertIsDisplayed()
+    openThePatientsPlanning()
 
     composeTestRule.runOnIdle {
       // The Overview and Planning only read Anne's planning, never the caregiver's
@@ -968,6 +1142,8 @@ class AppNavHostTest {
           .isNotEmpty()
     }
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_add).assertDoesNotExist()
+    // The summary is the patient's to show their doctor
+    composeTestRule.onNodeWithTag(C.Tag.symptom_journal_summary).assertDoesNotExist()
   }
 
   @Test
@@ -1033,10 +1209,7 @@ class AppNavHostTest {
         careCircleInviteRepository = invites,
         authRepository = auth,
     )
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodesWithTag(Tab.PLANNING.testTag).fetchSemanticsNodes().isNotEmpty()
-    }
-    composeTestRule.onNodeWithTag(Tab.PLANNING.testTag).performClick()
+    openThePatientsPlanning()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag(C.Tag.planning_add).fetchSemanticsNodes().isNotEmpty()
     }
@@ -1094,9 +1267,9 @@ class AppNavHostTest {
         .performScrollTo()
         .performClick()
     waitForTag(C.Tag.prescriptions_enter_manually_button)
-    // Opened from the Overview, not a tab: a back arrow, and no bottom bar
+    // A page of Anne's day: a back arrow, under the caregiver's Overview tab
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_back_button).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
+    assertCaregiverBarOnOverview()
 
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_enter_manually_button).performClick()
     // The form says whose prescriptions it goes to
@@ -1179,7 +1352,7 @@ class AppNavHostTest {
   }
 
   @Test
-  fun caregiverMode_planningNotShared_isLockedOnTheOverview_andSaidOnPlanning() {
+  fun caregiverMode_planningNotShared_isLockedOnTheOverview_andHasNoWayToPlanning() {
     val (auth, invites, circles) = followingCaregiver("p-anne" to "Anne")
     val planning = FakePlanningRepository()
     setNavHost(
@@ -1195,12 +1368,35 @@ class AppNavHostTest {
             "Anne",
             context.getString(R.string.permission_planning),
         )
-    // The caregiver's own Overview locks the planning card
+    // The caregiver's own Overview locks the planning card, with no link nor tab to Planning
     waitForTag(C.Tag.caregiverOverviewPrivate(CarePermission.PLANNING.name))
-    composeTestRule.onNodeWithTag(Tab.PLANNING.testTag).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.planning_screen).assertIsDisplayed()
-    composeTestRule.onNodeWithText(notShared).assertIsDisplayed()
+    listOf(
+            Tab.PLANNING.testTag,
+            C.Tag.overview_next_up_planning_link,
+            C.Tag.overview_nothing_planned,
+        )
+        .forEach { composeTestRule.onNodeWithTag(it).assertDoesNotExist() }
     composeTestRule.runOnIdle { assertTrue(planning.owners.isEmpty()) }
+    // Shared, then taken back while the caregiver looks at it: the page says so
+    circles.setMembers(
+        "p-anne",
+        listOf(
+            CareCircleMember(
+                uid = "caregiver",
+                firstName = "Sam",
+                permissions = setOf(CarePermission.PLANNING),
+            )
+        ),
+    )
+    openThePatientsPlanning()
+    circles.setMembers(
+        "p-anne",
+        listOf(CareCircleMember(uid = "caregiver", firstName = "Sam", permissions = emptySet())),
+    )
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithText(notShared).fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.planning_back).assertIsDisplayed()
   }
 
   @Test
@@ -2213,7 +2409,36 @@ class AppNavHostTest {
   }
 
   @Test
-  fun symptomAddRoute_picksTheGivenSymptom_andAnUnknownOneOpensItEmpty() {
+  fun symptomSpeakRoute_carriesWhatTheSheetHeld_whateverCharactersItsTextsHave() {
+    setNavHost(Route.SYMPTOMS, authRepository = signedInPatient())
+    val picked =
+        PickedSymptoms(
+            listOf(SymptomType.OTHER, SymptomType.NAUSEA),
+            mapOf(SymptomType.NAUSEA to 4),
+            date = LocalDate.of(2026, 12, 1),
+            time = LocalTime.of(21, 0),
+            notes = "Après 2 doses: 3/4 & ça va?\n100% + #fatigue, {ok}",
+            otherName = "Hiccups, =1",
+        )
+
+    composeTestRule.runOnIdle { navController.navigate(Screen.symptomSpeak(picked)) }
+
+    composeTestRule.runOnIdle {
+      val args = navController.currentBackStackEntry?.arguments
+      val read =
+          PickedSymptoms.fromArgs(
+              args?.getString(Screen.SYMPTOM_PICKED),
+              args?.getString(Screen.SYMPTOM_DAY),
+              args?.getString(Screen.SYMPTOM_TIME),
+              args?.getString(Screen.SYMPTOM_NOTE),
+              args?.getString(Screen.SYMPTOM_OTHER),
+          )
+      assertEquals(picked, read)
+    }
+  }
+
+  @Test
+  fun symptomAddRoute_picksTheGivenSymptoms_andAnUnknownOneOpensItEmpty() {
     setNavHost(Route.SYMPTOMS, authRepository = signedInPatient())
 
     composeTestRule.runOnIdle { navController.navigate(Screen.symptomAdd(SymptomType.FEVER)) }
@@ -2226,9 +2451,22 @@ class AppNavHostTest {
         .performScrollTo()
         .assertIsNotSelected()
 
+    // Several symptoms, each with its strength if it has one
     composeTestRule.runOnIdle {
       navController.popBackStack()
-      navController.navigate("symptoms_add?type=SNEEZING")
+      navController.navigate("symptoms_add?picked=NAUSEA:4,FATIGUE")
+    }
+    listOf(SymptomType.NAUSEA, SymptomType.FATIGUE).forEach {
+      composeTestRule
+          .onNodeWithTag(C.Tag.symptomAddType(it.name))
+          .performScrollTo()
+          .assertIsSelected()
+    }
+    composeTestRule.onNodeWithText("Nausea · 4/10").assertExists()
+
+    composeTestRule.runOnIdle {
+      navController.popBackStack()
+      navController.navigate("symptoms_add?picked=SNEEZING")
     }
     SymptomType.entries.forEach {
       composeTestRule
@@ -2236,6 +2474,31 @@ class AppNavHostTest {
           .performScrollTo()
           .assertIsNotSelected()
     }
+  }
+
+  @Test
+  fun symptomJournalSummaryButton_opensTheSummary_andBackReturns() {
+    val symptoms =
+        FakeSymptomRepository().apply {
+          seed(
+              "patient",
+              SymptomEntry(
+                  id = "s1",
+                  types = listOf(SymptomType.FATIGUE),
+                  occurredAt = Instant.now().minus(1, ChronoUnit.HOURS),
+              ),
+          )
+        }
+    setNavHost(Route.SYMPTOMS, authRepository = signedInPatient(), symptomRepository = symptoms)
+    composeTestRule.onNodeWithTag(C.Tag.symptom_journal_summary).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_screen).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.SYMPTOM_SUMMARY, NavigationActions(navController).currentRoute())
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_back_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptoms_screen).assertIsDisplayed()
   }
 
   @Test
@@ -2691,7 +2954,7 @@ class AppNavHostTest {
     assertEquals("prescriptions_add", Screen.PRESCRIPTION_ADD)
     assertEquals("prescriptions_scan", Screen.PRESCRIPTION_SCAN)
     assertEquals("symptoms_add", Screen.symptomAdd())
-    assertEquals("symptoms_add?type=FEVER", Screen.symptomAdd(SymptomType.FEVER))
+    assertEquals("symptoms_add?picked=FEVER", Screen.symptomAdd(SymptomType.FEVER))
     assertEquals("sign_in", Screen.SIGN_IN)
     assertEquals("onboarding_role", Screen.ONBOARDING_ROLE)
     assertEquals("onboarding_information", Screen.ONBOARDING_INFORMATION)
@@ -2895,7 +3158,7 @@ class AppNavHostTest {
             .fetchSemanticsNodes()
             .isNotEmpty()
       }
-      composeTestRule.onNodeWithTag(Tab.PLANNING.testTag).performClick()
+      openThePatientsPlanning()
 
       openEventFromNextWeek(event)
 

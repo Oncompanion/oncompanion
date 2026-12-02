@@ -189,6 +189,8 @@ class ReminderBootTest {
         NotificationCategory.EVENTS,
         true,
     )
+    NotificationPreferencesRepositoryProvider.repository.set(owner, NotificationCategory.APPOINTMENTS, true)
+    NotificationPreferencesRepositoryProvider.repository.set(owner, NotificationCategory.MEDICATIONS, true)
     FirebaseEmulator.firestore.waitForPendingWrites().await()
     assertEquals(ReminderRestoration.COMPLETE, RestoreReminders()())
     val tags =

@@ -196,7 +196,8 @@ class EventReminderRecoveryTest {
           else preferences
       assertEquals(kind, ReminderRestoration.RETRY, restore(source, confirmed, settings)())
       assertTrue(alarms.reminders.containsKey(eventKey))
-      assertTrue(alarms.reminders.containsKey(ReminderKey("patient", "appointment", "visit")))
+      // Shared category choices must be readable before either kind can be enabled.
+      assertEquals(kind != "preferences", alarms.reminders.containsKey(ReminderKey("patient", "appointment", "visit")))
     }
   }
 

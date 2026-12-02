@@ -89,7 +89,9 @@ class RestoreReminders(
 
   private suspend fun restoreAppointments(owner: String): ReminderRestoration =
       try {
-        when (appointmentReminders.restore(owner, appointments.getCachedAppointments(owner))) {
+        val enabled = preferences.getCached(owner).appointments
+        val entries = if (enabled) appointments.getCachedAppointments(owner) else emptyList()
+        when (appointmentReminders.restore(owner, entries, enabled)) {
           AppointmentReminderSync.SYNCHRONIZED -> ReminderRestoration.COMPLETE
           AppointmentReminderSync.BLOCKED -> ReminderRestoration.BLOCKED
           AppointmentReminderSync.IDLE -> ReminderRestoration.IDLE
@@ -102,7 +104,9 @@ class RestoreReminders(
 
   private suspend fun restoreMedications(owner: String): ReminderRestoration =
       try {
-        when (medicationReminders.restore(owner, medications.getCachedMedications(owner))) {
+        val enabled = preferences.getCached(owner).medications
+        val entries = if (enabled) medications.getCachedMedications(owner) else emptyList()
+        when (medicationReminders.restore(owner, entries, enabled)) {
           MedicationReminderSync.SYNCHRONIZED -> ReminderRestoration.COMPLETE
           MedicationReminderSync.BLOCKED -> ReminderRestoration.BLOCKED
           MedicationReminderSync.IDLE -> ReminderRestoration.IDLE

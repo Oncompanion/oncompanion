@@ -50,6 +50,7 @@ class RemindersViewModelTest {
   private val events = FakeEventRepository(emptyList())
   private val registrations = FakeEventRegistrationRepository()
   private val eventPreferences = FakeNotificationPreferencesRepository()
+  private val preferences = FakeNotificationPreferencesRepository()
   private val store = ViewModelStore()
   private val now = Instant.parse("2030-01-01T12:00:00Z")
   private val key = ReminderKey("patient", "appointment", "visit")
@@ -101,6 +102,7 @@ class RemindersViewModelTest {
             alarms,
             receipts,
             clock,
+            preferences = preferences,
         )
     val medicationReminders =
         ReconcileMedicationReminders(
@@ -110,6 +112,7 @@ class RemindersViewModelTest {
             medicationPlans,
             clock,
             ZoneOffset.UTC,
+            preferences,
         )
     val eventReminders =
         ReconcileEventReminders(
