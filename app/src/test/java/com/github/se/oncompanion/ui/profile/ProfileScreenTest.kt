@@ -1,9 +1,11 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.profile
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,16 +23,20 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LakeButtonDefaults
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Instant
 import java.time.LocalDate
+import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -64,18 +70,21 @@ class ProfileScreenTest {
       state: ProfileUiState,
       onBack: () -> Unit = {},
       onRetry: () -> Unit = {},
+      formats: DateTimeFormats? = null,
   ) {
     composeTestRule.setContent {
-      ProfileContent(
-          uiState = state,
-          onBack = onBack,
-          onRetry = onRetry,
-          onEdit = {},
-          onSignOut = {},
-          onCancelSignOut = {},
-          onConfirmSignOut = {},
-          onSettings = {},
-      )
+      CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+        ProfileContent(
+            uiState = state,
+            onBack = onBack,
+            onRetry = onRetry,
+            onEdit = {},
+            onSignOut = {},
+            onCancelSignOut = {},
+            onConfirmSignOut = {},
+            onSettings = {},
+        )
+      }
     }
   }
 
@@ -339,6 +348,23 @@ class ProfileScreenTest {
     fun top(tag: String) = composeTestRule.onNodeWithTag(tag).getUnclippedBoundsInRoot().top
     assert(top(C.Tag.profile_family_name) < top(C.Tag.profile_date_of_birth))
     assert(top(C.Tag.profile_date_of_birth) < top(C.Tag.profile_email))
+  }
+
+  @Test
+  fun dateOfBirth_usesTheSelectedReadOnlyFormat() {
+    setContent(
+        loaded(LocalDate.of(1968, 3, 12)),
+        formats =
+            DateTimeFormats(
+                Locale.US,
+                "MMM d, y",
+                true,
+                dateChoice = DateFormatPreference.YEAR_MONTH_DAY,
+            ),
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.profile_date_of_birth).performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("1968-03-12").assertIsDisplayed()
   }
 
   @Test

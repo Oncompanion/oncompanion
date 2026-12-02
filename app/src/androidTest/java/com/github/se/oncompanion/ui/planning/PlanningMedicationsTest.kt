@@ -5,7 +5,9 @@
 package com.github.se.oncompanion.ui.planning
 
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Bitmap
+import android.text.format.DateFormat
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -29,6 +31,7 @@ import com.google.firebase.firestore.Source
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
@@ -215,13 +218,18 @@ class PlanningMedicationsTest {
     compose.onAllNodesWithText("Edited medication").assertCountEquals(1)
   }
 
+  private fun deviceDate(date: LocalDate): String {
+    val locale = Resources.getSystem().configuration.locales[0]
+    return DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "yMMMd"), locale)
+        .format(date)
+  }
+
   // Date changes restart observation; neither a calendar heading nor an empty list proves
   // readiness.
   private fun planningIsReady(date: LocalDate): Boolean =
       compose
           .onAllNodes(
-              hasTestTag(C.Tag.planning_heading) and
-                  hasText(PlanningDates.format(date), substring = true)
+              hasTestTag(C.Tag.planning_heading) and hasText(deviceDate(date), substring = true)
           )
           .fetchSemanticsNodes()
           .size == 1 &&
