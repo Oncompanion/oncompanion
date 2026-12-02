@@ -516,7 +516,7 @@ service cloud.firestore {
 
       // ---------- Care circles joined ----------
       // /users/{uid}/patients/{patientUid}: the circles this caregiver joined, created with the
-      // member doc when redeeming an invite. The patient deletes it when removing the caregiver:
+      // member doc when redeeming an invite, then holding the caregiver's reminder choices. The patient deletes it when removing the caregiver:
       // the only write a patient makes into another user's data, so no link to a circle the
       // caregiver can no longer read is left behind.
       match /patients/{patientUid} {
@@ -529,6 +529,17 @@ service cloud.firestore {
                       && redeemsInvite(request.resource.data.inviteCode, patientUid)
                       && request.resource.data.patientFirstName
                              == get(invitePath(request.resource.data.inviteCode)).data.ownerFirstName;
+        // The caregiver's reminder choices for this patient, one Boolean per kind; nothing else
+        // changes, so the patient's removal still deletes them with the document
+        allow update: if isOwner(uid)
+                      && request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['remindAppointments', 'remindEvents', 'remindMedications'])
+                      && (!('remindAppointments' in request.resource.data)
+                          || request.resource.data.remindAppointments is bool)
+                      && (!('remindEvents' in request.resource.data)
+                          || request.resource.data.remindEvents is bool)
+                      && (!('remindMedications' in request.resource.data)
+                          || request.resource.data.remindMedications is bool);
         allow delete: if isOwner(patientUid);
       }
 
