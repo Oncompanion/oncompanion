@@ -23,6 +23,11 @@
     <string name="planning_type_event">Support event</string>
     <string name="planning_type_medication">Medication</string>
     <string name="planning_date_unavailable">Date outside supported range</string>
+    <string name="planning_today_chip">Today · %1$s</string>
+    <plurals name="planning_day_doses">
+        <item quantity="one">%d dose</item>
+        <item quantity="other">%d doses</item>
+    </plurals>
     <!-- Where an entry stands, on its row: "In 25 min · Cabinet Rive", "Happening now · until 15:00".
          No-break spaces keep "In 25 min" and "until 15:00" together; a row that can't fit both shows them on two lines, without the "·" -->
     <plurals name="planning_in_minutes">
