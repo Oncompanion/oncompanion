@@ -12,6 +12,7 @@ import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer as MlKitClient
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 import java.io.IOException
@@ -31,9 +32,14 @@ import kotlinx.coroutines.withContext
  * tablet"). Only larger photos are scaled down, to keep memory reasonable.
  *
  * @param ioDispatcher where the photo is decoded, off the main thread
+ * @param newClient opens the ML Kit client that reads one photo
  */
-class MlKitTextRecognizer(private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) :
-    TextRecognizer {
+class MlKitTextRecognizer(
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val newClient: () -> MlKitClient = {
+      TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    },
+) : TextRecognizer {
 
   override suspend fun recognize(photo: File): RecognizedText {
     val image =
@@ -46,7 +52,7 @@ class MlKitTextRecognizer(private val ioDispatcher: CoroutineDispatcher = Dispat
       return size
     }
     // One client per photo: scans are rare, and closing it frees the model's memory
-    val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    val client = newClient()
     var reading: Task<Text>? = null
     try {
       val text =

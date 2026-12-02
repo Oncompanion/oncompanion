@@ -2,20 +2,45 @@
 
 package com.github.se.oncompanion.model.medication.scan
 
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.media.Image
 import androidx.exifinterface.media.ExifInterface
+import androidx.test.core.app.ApplicationProvider
+import com.google.android.gms.common.Feature
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
+import com.google.android.odml.image.MlImage
+import com.google.mlkit.common.sdkinternal.MlKitContext
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
+import java.nio.ByteBuffer
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 /**
- * The pure parts of [MlKitTextRecognizer]: how much a photo is scaled down, how it is turned
- * upright, how a line read by ML Kit becomes a [RecognizedLine], and when what ML Kit reads is
- * freed. Reading real photos is tested on a device (androidTest).
+ * [MlKitTextRecognizer] without ML Kit: how much a photo is scaled down, how it is turned upright,
+ * how a line read by ML Kit becomes a [RecognizedLine], and when what ML Kit reads is freed.
+ * Reading real photos is tested on a device (androidTest).
  */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MlKitTextRecognizerTest {
+
+  @get:Rule val folder = TemporaryFolder()
 
   @Test
   fun photosUpToTwelveMegapixelsAreReadAtFullSize() {
@@ -143,5 +168,71 @@ class MlKitTextRecognizerTest {
       mlKit.setResult("text")
       assertEquals(1, freed)
     }
+  }
+
+  @Test
+  fun aReadingCancelledWhileMlKitReads_freesThePhotoAndTheClientOnlyOnceMlKitIsDone() {
+    val dispatcher = StandardTestDispatcher()
+    // What InputImage needs, as the app does when it starts
+    MlKitContext.initializeIfNeeded(ApplicationProvider.getApplicationContext())
+    runTest(dispatcher) {
+      val photo = folder.newFile("scan.jpg")
+      photo.outputStream().use {
+        Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+            .compress(Bitmap.CompressFormat.JPEG, 90, it)
+      }
+      val client = PendingClient()
+      val reading = launch { MlKitTextRecognizer(dispatcher) { client }.recognize(photo) }
+      advanceUntilIdle()
+
+      reading.cancel()
+      advanceUntilIdle()
+
+      assertTrue(reading.isCancelled)
+      assertFalse(client.closed)
+      assertFalse(client.image!!.isRecycled)
+      client.mlKit.setException(IllegalStateException("ML Kit stopped"))
+      assertTrue(client.closed)
+      assertTrue(client.image!!.isRecycled)
+    }
+  }
+
+  /** An ML Kit client still reading the photo until [mlKit] completes. */
+  private class PendingClient : com.google.mlkit.vision.text.TextRecognizer {
+    val mlKit = TaskCompletionSource<Text>()
+    var image: Bitmap? = null
+    var closed = false
+
+    override fun process(image: InputImage): Task<Text> {
+      this.image = image.bitmapInternal
+      return mlKit.task
+    }
+
+    override fun close() {
+      closed = true
+    }
+
+    override fun process(image: MlImage): Task<Text> = unused()
+
+    override fun process(bitmap: Bitmap, rotation: Int): Task<Text> = unused()
+
+    override fun process(image: Image, rotation: Int): Task<Text> = unused()
+
+    override fun process(image: Image, rotation: Int, matrix: Matrix): Task<Text> = unused()
+
+    override fun process(
+        buffer: ByteBuffer,
+        width: Int,
+        height: Int,
+        rotation: Int,
+        format: Int,
+    ): Task<Text> = unused()
+
+    override fun getDetectorType(): Int = unused()
+
+    override fun getOptionalFeatures(): Array<Feature> = unused()
+
+    private fun unused(): Nothing =
+        throw UnsupportedOperationException("Not used by the recognizer")
   }
 }
