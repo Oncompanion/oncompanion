@@ -8,6 +8,7 @@ package com.github.se.oncompanion.ui.navigation
 import android.net.Uri
 import androidx.navigation.NavHostController
 import com.github.se.oncompanion.model.symptom.SymptomType
+import com.github.se.oncompanion.ui.symptom.PickedSymptoms
 import java.time.LocalDate
 
 /**
@@ -100,16 +101,40 @@ object Screen {
   /** The [SYMPTOM_DETAIL] screen of the symptom [symptomId]. */
   fun symptomDetail(symptomId: String) = "symptoms_detail/$symptomId"
 
-  const val SYMPTOM_TYPE = "type"
+  const val SYMPTOM_PICKED = "picked"
+  const val SYMPTOM_DAY = "day"
+  const val SYMPTOM_TIME = "time"
+  const val SYMPTOM_NOTE = "note"
+  const val SYMPTOM_OTHER = "other"
   const val SYMPTOM_SPEAK = "speak"
-  const val SYMPTOM_ADD = "symptoms_add?type={$SYMPTOM_TYPE}&$SYMPTOM_SPEAK={$SYMPTOM_SPEAK}"
+  const val SYMPTOM_ADD =
+      "symptoms_add?$SYMPTOM_PICKED={$SYMPTOM_PICKED}&$SYMPTOM_DAY={$SYMPTOM_DAY}" +
+          "&$SYMPTOM_TIME={$SYMPTOM_TIME}&$SYMPTOM_NOTE={$SYMPTOM_NOTE}" +
+          "&$SYMPTOM_OTHER={$SYMPTOM_OTHER}&$SYMPTOM_SPEAK={$SYMPTOM_SPEAK}"
 
-  /** The [SYMPTOM_ADD] screen, with [type] already picked if given (the Overview's check-in). */
+  /** The [SYMPTOM_ADD] screen, with [type] already picked if given. */
   fun symptomAdd(type: SymptomType? = null) =
-      if (type == null) "symptoms_add" else "symptoms_add?type=${type.name}"
+      if (type == null) "symptoms_add"
+      else "symptoms_add?$SYMPTOM_PICKED=${PickedSymptoms(listOf(type)).toArg()}"
 
-  /** The [SYMPTOM_ADD] screen already listening ("Speak how you feel" on the Overview). */
-  fun symptomSpeak() = "symptoms_add?$SYMPTOM_SPEAK=true"
+  /**
+   * The [SYMPTOM_ADD] screen already listening: "Speak how you feel" on the Overview, or Speak
+   * instead in its check-in sheet with what was [picked] there kept: the symptoms and their
+   * strengths, when, the note and the name of "Other".
+   */
+  fun symptomSpeak(picked: PickedSymptoms = PickedSymptoms()): String {
+    // Only what was filled in; the texts are encoded, since they can hold any character
+    val args =
+        listOfNotNull(
+            picked.toArg().ifEmpty { null }?.let { "$SYMPTOM_PICKED=$it" },
+            picked.date?.let { "$SYMPTOM_DAY=$it" },
+            picked.time?.let { "$SYMPTOM_TIME=$it" },
+            picked.notes.ifEmpty { null }?.let { "$SYMPTOM_NOTE=${Uri.encode(it)}" },
+            picked.otherName.ifEmpty { null }?.let { "$SYMPTOM_OTHER=${Uri.encode(it)}" },
+            "$SYMPTOM_SPEAK=true",
+        )
+    return "symptoms_add?" + args.joinToString("&")
+  }
 
   const val SYMPTOM_EDIT = "symptoms_edit/{$SYMPTOM_DETAIL_ID}"
 

@@ -41,9 +41,11 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.navigation.NavigationActions
+import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.symptom.AddSymptomError
 import com.github.se.oncompanion.ui.symptom.AddSymptomUiState
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
+import com.github.se.oncompanion.ui.symptom.PickedSymptoms
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.io.IOException
 import java.time.Clock
@@ -90,6 +92,7 @@ class CheckInSheetTest {
           onNotesChange = { calls += "notes $it" },
           onSave = { calls += "save" },
           onClose = { calls += "close" },
+          onSpeak = { calls += "speak" },
       )
 
   private val nausea =
@@ -233,6 +236,23 @@ class CheckInSheetTest {
   }
 
   @Test
+  fun speakInstead_isOfferedOnlyWhenThePhoneCanListen_andNotWhileSaving() {
+    showSheet(nausea)
+    node(C.Tag.overview_check_in_sheet_speak).assertDoesNotExist()
+
+    showSheet(nausea.copy(canDictate = true))
+    node(C.Tag.overview_check_in_sheet_speak)
+        .performScrollTo()
+        .assertTextContains(context.getString(R.string.symptom_voice_speak_instead))
+        .assertIsEnabled()
+        .performClick()
+    composeTestRule.runOnIdle { assertEquals(listOf("speak"), calls) }
+
+    showSheet(nausea.copy(canDictate = true, save = SavePhase.SAVING))
+    node(C.Tag.overview_check_in_sheet_speak).performScrollTo().assertIsNotEnabled()
+  }
+
+  @Test
   fun whileSaving_nothingClosesTheSheet_andItSaysItIsSaving() {
     showSheet(nausea.copy(save = SavePhase.SAVING))
 
@@ -360,6 +380,63 @@ class CheckInSheetTest {
         .performScrollTo()
         .assertIsDisplayed()
     node(C.Tag.overview_check_in).assertDoesNotExist()
+  }
+
+  @Test
+  fun speakInstead_closesTheSheet_andDictatesFromWhatWasPicked_withoutSaving() {
+    val overview = overview()
+    tapCheckInTile(SymptomType.NAUSEA)
+    composeTestRule.runOnIdle { overview.checkIn.onStrengthChange(4) }
+    tile(SymptomType.FATIGUE).performScrollTo().performClick()
+
+    node(C.Tag.overview_check_in_sheet_speak).performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+
+    node(C.Tag.overview_check_in_sheet).assertDoesNotExist()
+    assertEquals(
+        listOf(
+            Screen.symptomSpeak(
+                PickedSymptoms(
+                    listOf(SymptomType.NAUSEA, SymptomType.FATIGUE),
+                    mapOf(SymptomType.NAUSEA to 4),
+                )
+            )
+        ),
+        overview.navigationActions.openedRoutes,
+    )
+    assertTrue(overview.symptoms.symptoms("patient").isEmpty())
+  }
+
+  @Test
+  fun speakInstead_keepsTheTimeTheNoteAndTheNameOfOther() {
+    val overview = overview()
+    val yesterday = morning.toLocalDate().minusDays(1)
+    tapCheckInTile(SymptomType.NAUSEA)
+    tile(SymptomType.OTHER).performScrollTo().performClick()
+    node(C.Tag.symptom_add_other_name).performScrollTo().performTextInput("Hiccups")
+    composeTestRule.runOnIdle {
+      overview.checkIn.onDateChange(yesterday)
+      overview.checkIn.onTimeChange(LocalTime.of(21, 0))
+    }
+    node(C.Tag.overview_check_in_sheet_note).performScrollTo().performTextInput("After lunch")
+
+    node(C.Tag.overview_check_in_sheet_speak).performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+
+    assertEquals(
+        listOf(
+            Screen.symptomSpeak(
+                PickedSymptoms(
+                    listOf(SymptomType.NAUSEA, SymptomType.OTHER),
+                    date = yesterday,
+                    time = LocalTime.of(21, 0),
+                    notes = "After lunch",
+                    otherName = "Hiccups",
+                )
+            )
+        ),
+        overview.navigationActions.openedRoutes,
+    )
   }
 
   @Test
@@ -496,6 +573,14 @@ class CheckInSheetTest {
     showSheet(nausea)
     node(C.Tag.overview_check_in_sheet_close).assertExists()
     dragHandle().assertDoesNotExist()
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun sideways_speakInsteadAndSave_canBeReachedWhole() {
+    showSheet(nausea.copy(canDictate = true))
+    node(C.Tag.overview_check_in_sheet_speak).performScrollTo().assertIsFullyVisible()
+    node(C.Tag.overview_check_in_sheet_save).performScrollTo().assertIsFullyVisible()
   }
 
   @Test

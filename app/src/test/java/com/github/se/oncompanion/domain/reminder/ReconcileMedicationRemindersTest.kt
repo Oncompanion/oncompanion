@@ -2,13 +2,16 @@
 
 package com.github.se.oncompanion.domain.reminder
 
+import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.reminder.FakeMedicationReminderPlans
+import com.github.se.oncompanion.model.reminder.FakeNotificationPreferencesRepository
 import com.github.se.oncompanion.model.reminder.FakeReminderScheduler
+import com.github.se.oncompanion.model.reminder.NotificationCategory
 import com.github.se.oncompanion.model.reminder.Reminder
 import com.github.se.oncompanion.model.reminder.ReminderKey
 import com.github.se.oncompanion.model.reminder.ReminderScheduleResult
@@ -22,6 +25,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -57,6 +61,7 @@ class ReconcileMedicationRemindersTest {
   private val medications = FakeMedicationRepository()
   private val scheduler = FakeReminderScheduler()
   private val plans = FakeMedicationReminderPlans()
+  private val preferences = FakeNotificationPreferencesRepository()
   private val states = mutableListOf<MedicationReminderSync>()
 
   private fun medication(
@@ -95,7 +100,8 @@ class ReconcileMedicationRemindersTest {
   }
 
   private fun TestScope.watch(zone: ZoneId = ZoneOffset.UTC, repair: Boolean = false): Job {
-    val reconcile = ReconcileMedicationReminders(medications, auth, scheduler, plans, clock, zone)
+    val reconcile =
+        ReconcileMedicationReminders(medications, auth, scheduler, plans, clock, zone, preferences)
     val job = backgroundScope.launch { reconcile.observe(repair).collect { states += it } }
     runCurrent()
     return job
@@ -224,6 +230,136 @@ class ReconcileMedicationRemindersTest {
       assertEquals(0, scheduler.reminders.keys.count { it.itemId.startsWith("rx/med@") })
       stop(job)
     }
+  }
+
+  @Test
+  fun turningMedicationRemindersOff_cancelsThem_andOnAgain_schedulesOnlyTheTimesToCome() = runTest {
+    save(medication())
+    watch()
+    preferences.set("patient", NotificationCategory.MEDICATIONS, false)
+    runCurrent()
+    assertTrue(scheduler.reminders.isEmpty())
+    assertTrue(plans.read("patient").isEmpty())
+    // Off, a new medication schedules nothing either
+    save(medication(), medication(id = "other"))
+    assertTrue(scheduler.reminders.isEmpty())
+
+    // 18:00 passed while they were off: it never rings late
+    clock.now = at("2030-01-01T19:00:00Z")
+    preferences.set("patient", NotificationCategory.MEDICATIONS, true)
+    runCurrent()
+    assertEquals(
+        listOf(at("2030-01-02T09:00:00Z"), at("2030-01-02T18:00:00Z")),
+        pending().distinct(),
+    )
+    assertTrue(scheduler.reminders.values.none { it.at <= clock.now })
+    assertEquals(MedicationReminderSync.SYNCHRONIZED, states.last())
+  }
+
+  @Test
+  fun turningOff_cancelsTheReminders_evenWhenTheMedicationsFailToLoad() = runTest {
+    save(medication())
+    stop(watch())
+    assertEquals(3, scheduler.reminders.size)
+
+    preferences.set("patient", NotificationCategory.MEDICATIONS, false)
+    medications.readError = IllegalStateException("fictional failure")
+    watch()
+    assertTrue(scheduler.reminders.isEmpty())
+    assertTrue(plans.read("patient").isEmpty())
+  }
+
+  @Test
+  fun turningOff_afterTheMedicationsFailedToLoad_stillCancelsTheReminders() = runTest {
+    save(medication())
+    watch()
+    medications.failRunningReads(IllegalStateException("fictional failure"))
+    runCurrent()
+    assertEquals(MedicationReminderSync.FAILED, states.last())
+    assertEquals(3, scheduler.reminders.size)
+
+    // Without opening the app again
+    preferences.set("patient", NotificationCategory.MEDICATIONS, false)
+    runCurrent()
+    assertTrue(scheduler.reminders.isEmpty())
+    assertTrue(plans.read("patient").isEmpty())
+  }
+
+  @Test
+  fun turningOff_forAnotherAccountThanTheSignedInOne_cancelsNothing() = runTest {
+    save(medication())
+    stop(watch())
+    preferences.set("patient", NotificationCategory.MEDICATIONS, false)
+    for (current in listOf(AuthUser("someone-else"), null)) {
+      // The account changed after the preferences were read
+      val stale =
+          object : AuthRepository by auth {
+            override val currentUser = current
+
+            override fun observeCurrentUser() = flowOf(AuthUser("patient"))
+          }
+      val reconcile =
+          ReconcileMedicationReminders(
+              medications,
+              stale,
+              scheduler,
+              plans,
+              clock,
+              null,
+              preferences,
+          )
+      val job = backgroundScope.launch { reconcile.observe().collect { states += it } }
+      runCurrent()
+      assertEquals(MedicationReminderSync.IDLE, states.last())
+      stop(job)
+    }
+    assertTrue(scheduler.cancelled.isEmpty())
+    assertEquals(3, plans.read("patient").size)
+  }
+
+  @Test
+  fun turningOff_cancelsOneAndroidHasntRungYet_butKeepsTheNotificationOfOneThatRang() = runTest {
+    val late = key("rx/med@2030-01-01T18:00")
+    for (rang in listOf(true, false)) {
+      preferences.set("patient", NotificationCategory.MEDICATIONS, true)
+      clock.now = noon
+      save(medication())
+      val job = watch()
+      scheduler.cancelled.clear()
+      // 18:00 is past: Android may still ring it late
+      clock.now = at("2030-01-01T19:00:00Z")
+      if (rang) scheduler.delivered += late
+      preferences.set("patient", NotificationCategory.MEDICATIONS, false)
+      runCurrent()
+      assertEquals("$rang", !rang, late in scheduler.cancelled)
+      assertEquals(2, scheduler.cancelled.count { it != late })
+      assertTrue(plans.read("patient").isEmpty())
+      stop(job)
+    }
+  }
+
+  @Test
+  fun theOtherCategories_neverChangeTheMedicationReminders() = runTest {
+    save(medication())
+    watch()
+    val before = scheduler.scheduled.size
+    preferences.set("patient", NotificationCategory.APPOINTMENTS, false)
+    preferences.set("patient", NotificationCategory.EVENTS, false)
+    runCurrent()
+    assertEquals(before, scheduler.scheduled.size)
+    assertTrue(scheduler.cancelled.isEmpty())
+    assertEquals(3, scheduler.reminders.size)
+  }
+
+  @Test
+  fun aPreferencesReadFailure_cancelsNothing() = runTest {
+    save(medication())
+    watch()
+    preferences.readFailure = IllegalStateException("fictional failure")
+    watch()
+    assertEquals(MedicationReminderSync.FAILED, states.last())
+    assertTrue(scheduler.cancelled.isEmpty())
+    assertEquals(3, scheduler.reminders.size)
   }
 
   @Test
