@@ -106,6 +106,7 @@ import com.github.se.oncompanion.ui.symptom.SymptomDetailScreen
 import com.github.se.oncompanion.ui.symptom.SymptomDetailViewModel
 import com.github.se.oncompanion.ui.symptom.SymptomJournalScreen
 import com.github.se.oncompanion.ui.symptom.SymptomJournalViewModel
+import com.github.se.oncompanion.ui.symptom.SymptomSummaryScreen
 import com.github.se.oncompanion.ui.symptom.label
 import java.time.Clock
 import java.time.LocalDate
@@ -589,6 +590,10 @@ private fun SessionNavHost(
             onSaved = navigationActions::goBack,
             caregiverOf = chosenPatient?.firstName,
         )
+      }
+      // The patient's own summary: the journal offers it only to them
+      composable(Screen.SYMPTOM_SUMMARY) {
+        SymptomSummaryScreen(onBack = navigationActions::goBack)
       }
     }
     navigation(startDestination = Screen.PRESCRIPTIONS, route = Route.PRESCRIPTIONS) {

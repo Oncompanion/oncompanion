@@ -49,6 +49,7 @@ import com.github.se.oncompanion.ui.common.AddedBy
 import com.github.se.oncompanion.ui.common.EmptyLake
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonDefaults
+import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.MessageArea
@@ -63,7 +64,8 @@ import java.time.LocalDate
 
 /**
  * The symptom journal: the user's symptoms grouped by day, newest first (design: M3, "Journal · My
- * symptoms"). Tapping one opens its detail, and the add button opens the add symptom screen.
+ * symptoms"). Tapping one opens its detail, the add button opens the add symptom screen, and
+ * "Symptoms summary" opens the summary to show their doctor.
  */
 @Composable
 fun SymptomJournalScreen(
@@ -86,6 +88,7 @@ fun SymptomJournalScreen(
       onEntryClick = { id -> navigationActions.navigateTo(Screen.symptomDetail(id)) },
       onAddClick = { navigationActions.navigateTo(Screen.symptomAdd()) },
       onRetry = viewModel::load,
+      onSummaryClick = { navigationActions.navigateTo(Screen.SYMPTOM_SUMMARY) },
       modifier = modifier,
       caregiverOf = caregiverOf,
       bottomBar = bottomBar,
@@ -98,6 +101,7 @@ fun SymptomJournalScreen(
  * @param onEntryClick opens the entry with the given ID
  * @param onAddClick opens the add symptom screen
  * @param onRetry reloads the journal after an error
+ * @param onSummaryClick opens the symptoms summary, when [SymptomJournalUiState.canOpenSummary]
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
  * @param bottomBar the caregiver's bar, as the journal is a page of the patient's day; none for the
  *   patient
@@ -110,6 +114,7 @@ fun SymptomJournalContent(
     onAddClick: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onSummaryClick: () -> Unit = {},
     caregiverOf: String? = null,
     bottomBar: @Composable () -> Unit = {},
 ) {
@@ -168,7 +173,14 @@ fun SymptomJournalContent(
                         ?: stringResource(R.string.symptom_journal_empty_hint),
                 modifier = Modifier.align(Alignment.Center),
             )
-        else -> JournalList(uiState.days, uiState.today, uiState.canAdd, onEntryClick)
+        else ->
+            JournalList(
+                days = uiState.days,
+                today = uiState.today,
+                hasAddButton = uiState.canAdd,
+                onEntryClick = onEntryClick,
+                onSummaryClick = onSummaryClick.takeIf { uiState.canOpenSummary },
+            )
       }
     }
   }
@@ -203,8 +215,9 @@ private fun EmptyJournal(hint: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * The days, newest first, each under its header with its entries in one white card. Each entry
- * stays its own lazy item, so a long day still loads only what is on screen.
+ * The days, newest first, each under its header with its entries in one white card, below the
+ * week's card and "Symptoms summary" when [onSummaryClick] is given. Each entry stays its own lazy
+ * item, so a long day still loads only what is on screen.
  */
 @Composable
 private fun JournalList(
@@ -212,6 +225,7 @@ private fun JournalList(
     today: LocalDate,
     hasAddButton: Boolean,
     onEntryClick: (String) -> Unit,
+    onSummaryClick: (() -> Unit)?,
 ) {
   // The week's summary, if something was logged this week
   val week = remember(days, today) { weekSummaryOf(days, today) }
@@ -228,6 +242,19 @@ private fun JournalList(
           ),
   ) {
     week?.let { item(key = "week") { WeekCard(it, Modifier.padding(top = Spacing.sm)) } }
+    onSummaryClick?.let {
+      item(key = "summary") {
+        LakeButton(
+            text = stringResource(R.string.symptom_summary_title),
+            onClick = it,
+            style = LakeButtonStyle.Outlined,
+            modifier =
+                Modifier.fillMaxWidth()
+                    .padding(top = Spacing.md)
+                    .testTag(C.Tag.symptom_journal_summary),
+        )
+      }
+    }
     days.forEach { day ->
       item(key = "day-${day.date}") { DayHeader(day.date, today) }
       itemsIndexed(day.entries, key = { _, it -> it.entry.id }) { index, journalEntry ->

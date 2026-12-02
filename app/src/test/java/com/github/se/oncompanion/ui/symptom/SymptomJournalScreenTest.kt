@@ -85,7 +85,8 @@ class SymptomJournalScreenTest {
   /** Monday 5 October 2026. */
   private val today = LocalDate.of(2026, 10, 5)
 
-  private val loaded = SymptomJournalUiState(today = today, isLoading = false, canAdd = true)
+  private val loaded =
+      SymptomJournalUiState(today = today, isLoading = false, canAdd = true, canOpenSummary = true)
 
   private fun day(date: LocalDate, vararg entries: Pair<SymptomEntry, String>) =
       JournalDay(date, entries.map { (entry, time) -> JournalEntry(entry, LocalTime.parse(time)) })
@@ -259,6 +260,10 @@ class SymptomJournalScreenTest {
             notes = null,
         )
     )
+    // Below the week's card and the summary button
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptom_journal_list)
+        .performScrollToNode(hasTestTag(C.Tag.symptomJournalItem("fatigue")))
 
     assertTextInside(
         "mes crampes · intensité légère · Nausées · intensité forte · Douleur · intensité modérée",
@@ -397,9 +402,12 @@ class SymptomJournalScreenTest {
             "2025-12-31" to "Dec 31, 2025",
         )
     headers.forEach { (date, text) ->
+      // Older days are below the screen, not composed until the list scrolls to them
+      composeTestRule
+          .onNodeWithTag(C.Tag.symptom_journal_list)
+          .performScrollToNode(hasTestTag(C.Tag.symptomJournalDay(date)))
       composeTestRule
           .onNodeWithTag(C.Tag.symptomJournalDay(date))
-          .performScrollTo()
           .assertTextEquals(text)
           .assert(isHeading())
     }
@@ -455,6 +463,25 @@ class SymptomJournalScreenTest {
   }
 
   @Test
+  fun summaryButton_isShownToThePatient_andOpensTheSummary() {
+    var summaries = 0
+    composeTestRule.setContent {
+      SymptomJournalContent(
+          uiState = filled,
+          onBack = {},
+          onEntryClick = {},
+          onAddClick = {},
+          onRetry = {},
+          onSummaryClick = { summaries++ },
+      )
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_journal_summary).assertIsDisplayed().performClick()
+
+    assertEquals(1, summaries)
+  }
+
+  @Test
   fun addButton_isShownAfterAnError() {
     setContent(loaded.copy(hasError = true))
 
@@ -479,11 +506,12 @@ class SymptomJournalScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.symptomJournalItem("fatigue")).performClick()
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_add).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_journal_summary).performClick()
     composeTestRule.onNodeWithTag(C.Tag.symptom_back_button).performClick()
 
     composeTestRule.runOnIdle {
       assertEquals(
-          listOf(Screen.symptomDetail("fatigue"), Screen.symptomAdd()),
+          listOf(Screen.symptomDetail("fatigue"), Screen.symptomAdd(), Screen.SYMPTOM_SUMMARY),
           navigationActions.opened,
       )
       assertEquals(1, navigationActions.backCount)
@@ -569,13 +597,14 @@ class SymptomJournalScreenTest {
   }
 
   @Test
-  fun caregiver_seesThePatientsJournal_withoutTheAddButton() {
-    setCaregiverContent(filled.copy(canAdd = false))
+  fun caregiver_seesThePatientsJournal_withoutTheAddOrSummaryButtons() {
+    setCaregiverContent(filled.copy(canAdd = false, canOpenSummary = false))
 
+    composeTestRule.onNodeWithTag(C.Tag.symptomJournalItem("fatigue")).assertIsDisplayed()
     composeTestRule.onNodeWithText("Anne's journal").assertIsDisplayed()
     composeTestRule.onNodeWithText(context.getString(R.string.symptoms_title)).assertDoesNotExist()
-
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_add).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_journal_summary).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.not_shared).assertDoesNotExist()
   }
 
