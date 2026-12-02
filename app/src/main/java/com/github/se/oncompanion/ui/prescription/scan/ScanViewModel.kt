@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** Where the camera permission stands on the scan screen. */
@@ -213,9 +214,15 @@ class ScanViewModel(
           try {
             draftFromScan(photo)
           } catch (e: CancellationException) {
-            // The screen is gone: the reading has let go of the photo, which is deleted now
-            photoStore.delete(photo)
-            throw e
+            if (!isActive) {
+              // The screen is gone: the reading has let go of the photo, which is deleted now
+              photoStore.delete(photo)
+              throw e
+            }
+            // The scanner cancelling its task is a failure like any other, or the spinner would
+            // never stop
+            Log.w(TAG, "The scanner cancelled its reading", e)
+            ScanOutcome.NoText
           } catch (e: Exception) {
             // Whatever failed, the patient retakes it or enters it manually, rather than
             // waiting for a reading that will never finish
