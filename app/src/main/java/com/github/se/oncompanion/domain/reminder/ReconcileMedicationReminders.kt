@@ -121,8 +121,12 @@ class ReconcileMedicationReminders(
    * Rebuilds [owner]'s cached reminders using the same timing and deduplication rules as live
    * updates.
    */
-  internal fun restore(owner: String, entries: List<Medication>): MedicationReminderSync =
-      reconcile(owner, entries, true, removeMissing = false)
+  internal fun restore(
+      owner: String,
+      entries: List<Medication>,
+      enabled: Boolean = true,
+  ): MedicationReminderSync =
+      if (enabled) reconcile(owner, entries, true, removeMissing = false) else cancelAll(owner)
 
   private fun reconcile(
       owner: String,

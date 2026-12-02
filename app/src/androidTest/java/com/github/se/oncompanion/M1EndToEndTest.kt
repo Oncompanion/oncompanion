@@ -393,6 +393,17 @@ class M1EndToEndTest {
     val restore = com.github.se.oncompanion.domain.reminder.RestoreReminders()
     try {
       runBlocking {
+        // Model category choices already cached by a previous foreground session.
+        NotificationPreferencesRepositoryProvider.repository.set(
+            owner,
+            NotificationCategory.APPOINTMENTS,
+            true,
+        )
+        NotificationPreferencesRepositoryProvider.repository.set(
+            owner,
+            NotificationCategory.MEDICATIONS,
+            true,
+        )
         FirebaseEmulator.firestore.waitForPendingWrites().await()
         FirebaseEmulator.firestore.disableNetwork().await()
         try {

@@ -110,8 +110,14 @@ class ReconcileAppointmentReminders(
    * Rebuilds [owner]'s cached reminders using the same timing and deduplication rules as live
    * updates.
    */
-  internal fun restore(owner: String, entries: List<Appointment>): AppointmentReminderSync =
-      reconcile(owner, entries, true, true, removeMissing = false)
+  internal fun restore(
+      owner: String,
+      entries: List<Appointment>,
+      enabled: Boolean = true,
+  ): AppointmentReminderSync {
+    if (!enabled) pauseSaved(owner)
+    return reconcile(owner, entries, enabled, true, removeMissing = false)
+  }
 
   private fun reconcile(
       owner: String,

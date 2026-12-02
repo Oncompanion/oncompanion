@@ -854,3 +854,8 @@ is not proof of deletion. Entries actually read still apply explicit reminder ch
 reconciliation removes records for deleted entries. Restoration distinguishes completed work, Android
 permission blocks, unavailable sessions and retryable failures. Permission blocks wait for the user to
 restore access and return to the app; transient failures request a background retry.
+
+Cached restoration reads the account's notification-category choices before scheduling either kind.
+A disabled category cancels or pauses its saved alarms without requiring the appointments or
+medications to be readable. Missing preference data fails safely; it never means enabling reminders.
+Re-enabling appointments preserves pause receipts so missed times are not replayed.
