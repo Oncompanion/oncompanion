@@ -202,7 +202,7 @@ class SymptomJournalScreenTest {
     val fatigueTag = C.Tag.symptomJournalItem("fatigue")
     composeTestRule.onNodeWithTag(fatigueTag).assertIsDisplayed()
     assertTextInside("Fatigue", fatigueTag)
-    assertTextInside("14:30", fatigueTag)
+    assertTextInside("2:30 PM", fatigueTag)
     assertTextInside("Severe", fatigueTag)
     composeTestRule
         .onNode(hasText("7/10") and hasAnyAncestor(hasTestTag(fatigueTag)), useUnmergedTree = true)
@@ -210,7 +210,7 @@ class SymptomJournalScreenTest {
 
     val feverTag = C.Tag.symptomJournalItem("fever")
     assertTextInside("Fever, Headache", feverTag)
-    assertTextInside("08:05", feverTag)
+    assertTextInside("8:05 AM", feverTag)
     assertTextInside("Mild", feverTag)
 
     composeTestRule.onAllNodesWithTag(fatigueTag).assertCountEquals(1)
@@ -223,7 +223,7 @@ class SymptomJournalScreenTest {
 
     val fatigueTag = C.Tag.symptomJournalItem("fatigue")
     assertTextInside("Fatigue", fatigueTag)
-    assertTextInside("14:30", fatigueTag)
+    assertTextInside("2:30 PM", fatigueTag)
     listOf("Mild", "Moderate", "Severe").forEach { severity ->
       composeTestRule
           .onNode(
@@ -363,14 +363,14 @@ class SymptomJournalScreenTest {
 
   @Test
   @Config(qualifiers = "fr-rCH")
-  fun standaloneDayHeadingStartsWithACapitalInFrench() {
+  fun olderDayHeadingUsesTheFrenchDate() {
     val saturday = LocalDate.of(2026, 10, 3)
     setContent(loaded.copy(days = listOf(day(saturday, fatigue to "14:30"))))
 
     composeTestRule
         .onNodeWithTag(C.Tag.symptomJournalDay(saturday.toString()))
         .performScrollTo()
-        .assertTextEquals("Sam. 3 oct.")
+        .assertTextEquals("3 oct. 2026")
         .assert(isHeading())
   }
 
@@ -393,8 +393,8 @@ class SymptomJournalScreenTest {
         listOf(
             "2026-10-05" to "Today",
             "2026-10-04" to "Yesterday",
-            "2026-09-28" to "Mon 28 Sep",
-            "2025-12-31" to "Wed 31 Dec 2025",
+            "2026-09-28" to "Sep 28, 2026",
+            "2025-12-31" to "Dec 31, 2025",
         )
     headers.forEach { (date, text) ->
       composeTestRule
@@ -571,6 +571,9 @@ class SymptomJournalScreenTest {
   @Test
   fun caregiver_seesThePatientsJournal_withoutTheAddButton() {
     setCaregiverContent(filled.copy(canAdd = false))
+
+    composeTestRule.onNodeWithText("Anne's journal").assertIsDisplayed()
+    composeTestRule.onNodeWithText(context.getString(R.string.symptoms_title)).assertDoesNotExist()
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_add).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.not_shared).assertDoesNotExist()
@@ -761,8 +764,34 @@ class SymptomJournalScreenTest {
   }
 
   @Test
-  fun weekCard_isHiddenWhenNothingWasLoggedThisWeek() {
-    setContent(filled.copy(days = listOf(day(LocalDate.of(2026, 9, 28), fatigue to "14:30"))))
+  fun weekCard_nothingLoggedThisWeek_summarizesLastWeek() {
+    // Monday 5 October, nothing yet: last week ran from Monday 28 September to Sunday 4 October
+    setContent(
+        filled.copy(
+            days =
+                listOf(
+                    day(LocalDate.of(2026, 10, 4), fever to "08:05"),
+                    day(LocalDate.of(2026, 9, 28), fatigue to "14:30"),
+                )
+        )
+    )
+
+    assertTextInside("Last week", C.Tag.symptom_journal_week)
+    assertTextInside("2 entries", C.Tag.symptom_journal_week)
+    composeTestRule
+        .onNode(
+            hasText("This week") and hasAnyAncestor(hasTestTag(C.Tag.symptom_journal_week)),
+            useUnmergedTree = true,
+        )
+        .assertDoesNotExist()
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptomJournalWeekDay("2026-09-28"), useUnmergedTree = true)
+        .assert(hasContentDescription("Monday, Severe"))
+  }
+
+  @Test
+  fun weekCard_isHiddenWhenNothingWasLoggedThisWeekOrLastWeek() {
+    setContent(filled.copy(days = listOf(day(LocalDate.of(2026, 9, 27), fatigue to "14:30"))))
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_week).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_list).assertIsDisplayed()

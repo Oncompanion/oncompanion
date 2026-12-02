@@ -52,6 +52,7 @@ import com.github.se.oncompanion.ui.common.EditedBy
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 
 private val actionTags =
@@ -265,7 +266,7 @@ private fun PrescriptionDetail(prescription: Prescription) {
       )
     }
     LabelledRow(
-        value = prescription.prescribedOn.format(prescriptionDateFormatter),
+        value = displayDateTimeFormats().date(prescription.prescribedOn),
         label = stringResource(R.string.prescription_detail_date),
         icon = painterResource(R.drawable.ic_schedule),
         testTag = C.Tag.prescription_detail_date,
@@ -313,7 +314,7 @@ private fun MedicationItem(medication: Medication) {
   val starts =
       stringResource(
           R.string.prescription_detail_starts,
-          medication.startDate.format(prescriptionDateFormatter),
+          displayDateTimeFormats().date(medication.startDate),
       )
   ListItem(
       headlineContent = { Text(medication.name) },

@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.prescription
@@ -43,6 +44,9 @@ import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
@@ -477,11 +481,11 @@ class PrescriptionsScreenTest {
     composeTestRule.onNodeWithTag(chemoTag).assertIsDisplayed()
     // Every medication of the prescription is named, in the order it was saved
     assertTextInside("Ondansetron, Dexamethasone", chemoTag)
-    assertTextInside("Dr. Martin · 29 Sep 2026", chemoTag)
+    assertTextInside("Dr. Martin · Sep 29, 2026", chemoTag)
 
     val nauseaTag = C.Tag.prescriptionsItem("nausea")
     assertTextInside("Metoclopramide 10 mg", nauseaTag)
-    assertTextInside("Dr. Dubois · 20 Aug 2026", nauseaTag)
+    assertTextInside("Dr. Dubois · Aug 20, 2026", nauseaTag)
 
     composeTestRule.onAllNodesWithTag(chemoTag).assertCountEquals(1)
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_empty).assertDoesNotExist()
@@ -495,7 +499,7 @@ class PrescriptionsScreenTest {
 
     val feverTag = C.Tag.prescriptionsItem("fever")
     assertTextInside("Paracetamol 1 g", feverTag)
-    assertTextInside("1 Sep 2026", feverTag)
+    assertTextInside("Sep 1, 2026", feverTag)
     composeTestRule
         .onNode(
             hasText("·", substring = true) and hasAnyAncestor(hasTestTag(feverTag)),
@@ -508,7 +512,7 @@ class PrescriptionsScreenTest {
   fun blankPrescriber_isTreatedAsMissing() {
     setContent(loaded.copy(prescriptions = listOf(fever.copy(prescribedBy = "  "))))
 
-    assertTextInside("1 Sep 2026", C.Tag.prescriptionsItem("fever"))
+    assertTextInside("Sep 1, 2026", C.Tag.prescriptionsItem("fever"))
   }
 
   @Test
@@ -690,6 +694,43 @@ class PrescriptionsScreenTest {
       assertEquals(1, backs)
       assertEquals(listOf("nausea"), opened)
     }
+  }
+
+  @Test
+  fun screen_onScreen_marksThePatientsNotificationsAboutItsPrescriptionsSeen() {
+    val repository = FakeMedicationRepository().apply { seed("alice", chemo) }
+    val clock = Clock.fixed(today.atTime(9, 30).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+    val notifications = FakeNotificationRepository { clock.instant() }
+    notifications.deliver(
+        "alice",
+        CircleNotification(
+            kind = NotificationKind.PRESCRIPTION_ADDED,
+            itemId = "chemo",
+            actorUid = "marc",
+            actorFirstName = "Marc",
+            createdAt = clock.instant().minusSeconds(60),
+        ),
+    )
+    val viewModel =
+        PrescriptionsViewModel(
+            signedIn("alice"),
+            repository,
+            clock,
+            notificationRepository = notifications,
+        )
+
+    composeTestRule.setContent {
+      PrescriptionsScreen(
+          viewModel = viewModel,
+          onBack = null,
+          onAdd = {},
+          onScan = {},
+          onOpen = {},
+      )
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("chemo")).assertIsDisplayed()
+    composeTestRule.waitUntil { notifications.notificationsOf("alice").single().seen }
   }
 
   @Test

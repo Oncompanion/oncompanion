@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.prescription
@@ -19,6 +20,7 @@ import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.DialogTags
 import com.github.se.oncompanion.ui.common.LakeDialog
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 
 /**
  * Asks before saving a prescription that is the same as [saved] (design: M3, "Review · Already
@@ -33,7 +35,7 @@ internal fun AlreadySavedDialog(
     onSaveAnyway: () -> Unit,
     caregiverOf: String? = null,
 ) {
-  val date = saved.prescribedOn.format(prescriptionDateFormatter)
+  val date = displayDateTimeFormats().date(saved.prescribedOn)
   val count = saved.medications.size
   // Whose prescription it is: the doctor's name, else the patient's for a caregiver
   val message =
@@ -65,7 +67,7 @@ internal fun AlreadySavedDialog(
  */
 @Composable
 internal fun RenewalNotice(previous: Prescription, caregiverOf: String? = null) {
-  val date = previous.prescribedOn.format(prescriptionDateFormatter)
+  val date = displayDateTimeFormats().date(previous.prescribedOn)
   Surface(
       color = MaterialTheme.colorScheme.secondaryContainer,
       contentColor = MaterialTheme.colorScheme.onSecondaryContainer,

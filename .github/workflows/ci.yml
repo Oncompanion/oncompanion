@@ -322,6 +322,7 @@ jobs:
           name: connected-test-logs-${{ matrix.shard }}
           path: |
             emulator-logcat.txt
+            emulator-logcat-at-failure.txt
             firebase-emulators.log
             test-results/
           if-no-files-found: ignore

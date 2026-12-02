@@ -34,9 +34,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.carecircle.ChosenPatient
+import com.github.se.oncompanion.ui.carecircle.FollowedPatient
+import com.github.se.oncompanion.ui.carecircle.LakeBoats
 import com.github.se.oncompanion.ui.carecircle.WhoseCareSheet
 import com.github.se.oncompanion.ui.carecircle.WhoseCareSwitch
 import com.github.se.oncompanion.ui.common.PaperLakeHeader
@@ -58,7 +59,8 @@ import com.github.se.oncompanion.ui.theme.lakeColors
  * @param patient the patient the caregiver follows
  * @param onOpenAppointment opens the appointment in Next up
  * @param onOpenEvent opens the event in Next up
- * @param whoseCare what the boat in the header opens: "Whose care?", as a sheet
+ * @param whoseCare what the three-people button in the header opens: "Whose care?", as a sheet; its
+ *   ViewModel also says whether someone logged something new, for the button's dot
  * @param bottomBar what the bottom bar shows: a caregiver's has no Prescriptions tab
  */
 @Composable
@@ -73,16 +75,25 @@ fun CaregiverOverviewScreen(
     bottomBar: BottomBarUiState = BottomBarUiState(caregiverMode = true),
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val whoseCareState by whoseCare.viewModel.uiState.collectAsStateWithLifecycle()
   // Kept open across a rotation, as the patient's sheets
   var isWhoseCareOpen by rememberSaveable { mutableStateOf(false) }
+  var isHelpOpen by rememberSaveable { mutableStateOf(false) }
   // Keeps the date, the greeting and Next up current while the Overview is shown
   LifecycleResumeEffect(viewModel) {
     val following = viewModel.followToday()
     onPauseOrDispose { following.cancel() }
   }
+  // Only while it is on screen: what the person logs with the phone locked isn't seen yet
+  LifecycleResumeEffect(whoseCare.viewModel, patient.uid) {
+    whoseCare.viewModel.show(patient.uid)
+    onPauseOrDispose { whoseCare.viewModel.show(null) }
+  }
   CaregiverOverviewContent(
       uiState = uiState,
       patientName = patient.firstName,
+      newsKey = whoseCareState.newsKey,
+      lake = patient to whoseCareState.lakeBoats(patient.uid),
       actions =
           CaregiverOverviewActions(
               onOpenPlanning = {
@@ -93,8 +104,10 @@ fun CaregiverOverviewScreen(
               onOpenJournal = { navigationActions.navigateTo(OverviewShortcut.SYMPTOMS.route) },
               onRetry = viewModel::retry,
               onSwitchPatient = { isWhoseCareOpen = true },
+              onChoosePatient = whoseCare.onChoose,
               onOpenProfile = { navigationActions.navigateTo(OverviewShortcut.PROFILE.route) },
               onOpenShortcut = { navigationActions.navigateTo(it.route) },
+              onOpenHelp = { isHelpOpen = true },
           ),
       modifier = modifier,
       bottomBar = {
@@ -122,6 +135,18 @@ fun CaregiverOverviewScreen(
         onSignedOut = whoseCare.onSignedOut,
     )
   }
+  if (isHelpOpen) {
+    HelpSheet(
+        actions = uiState.helpActions,
+        patientName = patient.firstName,
+        onDismiss = { isHelpOpen = false },
+        // Closed first, so Back from the form comes back to the Overview without it
+        onHelp = { action ->
+          isHelpOpen = false
+          navigationActions.navigateTo(action.route(uiState.now.toLocalDate()))
+        },
+    )
+  }
 }
 
 /**
@@ -135,6 +160,7 @@ fun CaregiverOverviewScreen(
  * @property onSwitchPatient opens "Whose care?" to follow another patient
  * @property onOpenProfile opens the caregiver's profile
  * @property onOpenShortcut opens the section of a shortcut tile
+ * @property onOpenHelp opens "Help Alex", what the caregiver may add for the patient
  */
 data class CaregiverOverviewActions(
     val onOpenPlanning: () -> Unit = {},
@@ -143,13 +169,19 @@ data class CaregiverOverviewActions(
     val onOpenJournal: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onSwitchPatient: () -> Unit = {},
+    val onChoosePatient: (FollowedPatient) -> Unit = {},
     val onOpenProfile: () -> Unit = {},
     val onOpenShortcut: (OverviewShortcut) -> Unit = {},
+    val onOpenHelp: () -> Unit = {},
 )
 
 /**
  * Stateless content of the caregiver's Overview, so each state can be tested without a ViewModel.
  * Everything scrolls together, so a large font or a phone held sideways never hides the day.
+ *
+ * @param newsKey which entries of the people followed are new, for the header button's dot and
+ *   glow; `null` when none is
+ * @param lake the person shown and who sails behind them, on the header's lake; none without it
  */
 @Composable
 fun CaregiverOverviewContent(
@@ -157,6 +189,8 @@ fun CaregiverOverviewContent(
     patientName: String,
     actions: CaregiverOverviewActions,
     modifier: Modifier = Modifier,
+    newsKey: String? = null,
+    lake: Pair<ChosenPatient, LakeBoats>? = null,
     bottomBar: @Composable () -> Unit = {},
 ) {
   Scaffold(
@@ -175,8 +209,22 @@ fun CaregiverOverviewContent(
             )
     ) {
       Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        PaperLakeHeader(uiState.now.toLocalTime(), Modifier.testTag(C.Tag.overview_header)) {
-          CaregiverHeader(uiState, actions)
+        PaperLakeHeader(
+            uiState.now.toLocalTime(),
+            Modifier.testTag(C.Tag.overview_header),
+            lifted = lake != null,
+        ) {
+          // Not on the band (sideways, large font): no room, the header's button switches
+          if (lake != null && !isPaperLakeHeaderBand()) {
+            CaregiverLake(
+                shown = lake.first,
+                boats = lake.second,
+                onChoose = actions.onChoosePatient,
+                onOpenWhoseCare = actions.onSwitchPatient,
+                modifier = Modifier.matchParentSize(),
+            )
+          }
+          CaregiverHeader(uiState, newsKey, actions)
         }
         CaregiverDay(uiState, patientName, actions)
       }
@@ -188,7 +236,11 @@ fun CaregiverOverviewContent(
 
 /** "Good morning, Marc", today's date, "Whose care?" and the profile, on the sky of the header. */
 @Composable
-private fun CaregiverHeader(uiState: CaregiverOverviewUiState, actions: CaregiverOverviewActions) {
+private fun CaregiverHeader(
+    uiState: CaregiverOverviewUiState,
+    newsKey: String?,
+    actions: CaregiverOverviewActions,
+) {
   val titleStyle =
       if (isPaperLakeHeaderBand()) MaterialTheme.typography.headlineMedium
       else MaterialTheme.typography.headlineLarge
@@ -205,16 +257,7 @@ private fun CaregiverHeader(uiState: CaregiverOverviewUiState, actions: Caregive
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
       Box(Modifier.weight(1f)) { Greeting(uiState.firstName, uiState.now, titleStyle) }
-      IconButton(
-          onClick = actions.onSwitchPatient,
-          // The same tag as the old caregiver title that opened "Whose care?"
-          modifier = Modifier.testTag(C.Tag.overview_whose_care),
-      ) {
-        Icon(
-            painterResource(R.drawable.ic_care_circle),
-            contentDescription = stringResource(R.string.overview_switch_patient),
-        )
-      }
+      WhoseCareButton(newsKey, onClick = actions.onSwitchPatient)
       val profile = OverviewShortcut.PROFILE
       IconButton(onClick = actions.onOpenProfile, modifier = Modifier.testTag(profile.testTag)) {
         Icon(painterResource(profile.icon), contentDescription = stringResource(profile.label))

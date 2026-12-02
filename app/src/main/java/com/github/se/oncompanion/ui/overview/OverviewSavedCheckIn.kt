@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.overview
@@ -27,7 +28,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LinkAction
-import com.github.se.oncompanion.ui.symptom.symptomTimeFormatter
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.elevation1
 import com.github.se.oncompanion.ui.theme.lakeColors
@@ -176,7 +177,7 @@ private fun SavedEntry(
 @Composable
 private fun RowScope.EntryText(saved: LatestEntry) {
   Text(
-      saved.at.format(symptomTimeFormatter),
+      displayDateTimeFormats().time(saved.at.toLocalTime()),
       style = MaterialTheme.typography.labelLarge,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
