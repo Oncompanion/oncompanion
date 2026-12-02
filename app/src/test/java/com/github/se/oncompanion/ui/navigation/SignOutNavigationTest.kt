@@ -20,6 +20,7 @@ import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
@@ -75,7 +76,9 @@ class SignOutNavigationTest {
     AuthRepositoryProvider.repository = auth
     UserProfileRepositoryProvider.repository = profiles
     SignOutProvider.signOut =
-        SignOut(auth, FakeLocalSessionRepository()).apply { initialize(FakeCleanupJournal()) }
+        SignOut(auth, FakeLocalSessionRepository(), reminders = FakeReminderCleanup()).apply {
+          initialize(FakeCleanupJournal())
+        }
     compose.setContent {
       val generation by SignOutProvider.signOut.generation.collectAsStateWithLifecycle()
       key(generation) {
