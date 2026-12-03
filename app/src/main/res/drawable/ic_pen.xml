@@ -1,0 +1,20 @@
+<!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
+<!-- The pen of the Figma's "logged for you" card (outlined, 1.5 dp stroke), as drawn at 18 dp in the "Your circle" sheet -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="18dp"
+    android:viewportWidth="18"
+    android:viewportHeight="18">
+    <path
+        android:pathData="M12.375,2.625C12.673,2.327 13.078,2.159 13.5,2.159C13.709,2.159 13.916,2.2 14.109,2.28C14.302,2.36 14.477,2.477 14.625,2.625C14.773,2.773 14.89,2.948 14.97,3.141C15.05,3.334 15.091,3.541 15.091,3.75C15.091,3.959 15.05,4.166 14.97,4.359C14.89,4.552 14.773,4.727 14.625,4.875L5.25,14.25L2.25,15L3,12L12.375,2.625Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="@android:color/black"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M9,15L15.75,15"
+        android:strokeWidth="1.5"
+        android:strokeColor="@android:color/black"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

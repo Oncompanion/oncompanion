@@ -8,6 +8,10 @@ import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CarePermission.SYMPTOMS
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.speech.DeclinedDownloads
 import com.github.se.oncompanion.model.speech.FakeSpeechRecognizer
@@ -106,6 +110,9 @@ class AddSymptomViewModelTest {
   /** The phone's speech recognizer, which the test speaks through. */
   private val speech = FakeSpeechRecognizer()
 
+  /** The notifications a caregiver's form sends the patient. */
+  private val notifications = FakeNotificationRepository(clock = { current })
+
   @Before
   fun setUp() {
     Dispatchers.setMain(dispatcher)
@@ -127,6 +134,7 @@ class AddSymptomViewModelTest {
           locale = locale,
           symptomName = ::listedName,
           declinedDownloads = declined,
+          notificationRepository = notifications,
       )
 
   /** The downloads declined since the app started, shared by every form of a test. */
@@ -1270,6 +1278,7 @@ class AddSymptomViewModelTest {
           profileRepository = profiles,
           speechRecognizer = speech,
           symptomName = ::listedName,
+          notificationRepository = notifications,
       )
 
   @Test
@@ -1333,6 +1342,115 @@ class AddSymptomViewModelTest {
         assertTrue(repository.symptoms("patient").isEmpty())
         assertEquals(SavePhase.EDITING, viewModel.state.save)
         assertEquals(AddSymptomError.NOT_SIGNED_IN, viewModel.state.error)
+      }
+
+  /** A caregiver, Sam, signed in to log for "patient". */
+  private fun sam() =
+      FakeUserProfileRepository().apply {
+        seed(UserProfile(uid, Role.CAREGIVER, firstName = "Sam"))
+      }
+
+  @Test
+  fun caregiver_loggingASymptom_notifiesThePatientOnce_afterTheEntryIsSaved() =
+      runTest(dispatcher) {
+        var entriesWhenNotified = -1
+        val notifier =
+            object : NotificationRepository by notifications {
+              override suspend fun notify(recipientUid: String, notification: CircleNotification) {
+                entriesWhenNotified = repository.symptoms("patient").size
+                notifications.notify(recipientUid, notification)
+              }
+            }
+        val viewModel =
+            AddSymptomViewModel(
+                auth,
+                repository,
+                clock,
+                patientUid = "patient",
+                profileRepository = sam(),
+                speechRecognizer = speech,
+                symptomName = ::listedName,
+                notificationRepository = notifier,
+            )
+        viewModel.toggleType(SymptomType.NAUSEA)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        val entry = repository.symptoms("patient").single()
+        val sent = notifications.notificationsOf("patient").single()
+        assertEquals(NotificationKind.SYMPTOM_LOGGED, sent.kind)
+        assertEquals(entry.id, sent.itemId)
+        assertEquals(uid, sent.actorUid)
+        assertEquals("Sam", sent.actorFirstName)
+        assertEquals(1, notifications.notifyCalls)
+        assertEquals(1, entriesWhenNotified)
+      }
+
+  @Test
+  fun caregiver_closingTheFormWhileTheSymptomIsSaved_stillNotifiesThePatient() =
+      runTest(dispatcher) {
+        // The entry is written, but saving takes a moment to return: the form closes meanwhile
+        val returning = CompletableDeferred<Unit>()
+        val slow =
+            object : SymptomRepository by repository {
+              override suspend fun addSymptom(uid: String, entry: SymptomEntry): String {
+                val id = repository.addSymptom(uid, entry)
+                returning.await()
+                return id
+              }
+            }
+        val store = ViewModelStore()
+        val viewModel =
+            AddSymptomViewModel(
+                    auth,
+                    slow,
+                    clock,
+                    patientUid = "patient",
+                    profileRepository = sam(),
+                    speechRecognizer = speech,
+                    symptomName = ::listedName,
+                    notificationRepository = notifications,
+                )
+                .also { store.put("form", it) }
+        viewModel.toggleType(SymptomType.NAUSEA)
+        viewModel.save()
+        advanceUntilIdle()
+
+        store.clear()
+        returning.complete(Unit)
+        advanceUntilIdle()
+
+        val entry = repository.symptoms("patient").single()
+        assertEquals(entry.id, notifications.notificationsOf("patient").single().itemId)
+      }
+
+  @Test
+  fun caregiver_aNotificationThatCantBeSent_stillSavesTheSymptom() =
+      runTest(dispatcher) {
+        notifications.notifyError = IllegalStateException("refused")
+        val viewModel = caregiverViewModel(sam())
+        viewModel.toggleType(SymptomType.NAUSEA)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(SavePhase.SAVED, viewModel.state.save)
+        assertNull(viewModel.state.error)
+        assertEquals(1, repository.symptoms("patient").size)
+      }
+
+  @Test
+  fun patient_ownSymptom_notifiesNobody() =
+      runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.toggleType(SymptomType.NAUSEA)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(SavePhase.SAVED, viewModel.state.save)
+        assertEquals(0, notifications.notifyCalls)
       }
 
   @Test
@@ -2333,6 +2451,7 @@ class AddSymptomViewModelTest {
         profileRepository = profiles,
         speechRecognizer = speech,
         symptomName = ::listedName,
+        notificationRepository = notifications,
         resolveSection = patient.sectionAccess,
     )
   }
@@ -2526,6 +2645,20 @@ class AddSymptomViewModelTest {
         assertEquals("Sam", saved.editedByName)
         assertEquals("bob", saved.addedBy)
         assertEquals("Bob", saved.addedByName)
+      }
+
+  @Test
+  fun caregiver_editingThePatientsSymptom_notifiesNobody() =
+      runTest(dispatcher) {
+        val viewModel = caregiverEditing()
+        advanceUntilIdle()
+
+        viewModel.onStrengthChange(6)
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(SavePhase.SAVED, viewModel.state.save)
+        assertEquals(0, notifications.notifyCalls)
       }
 
   @Test

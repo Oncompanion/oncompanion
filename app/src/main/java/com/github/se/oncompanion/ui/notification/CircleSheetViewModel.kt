@@ -5,6 +5,8 @@ package com.github.se.oncompanion.ui.notification
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.se.oncompanion.domain.notification.CircleItem
+import com.github.se.oncompanion.domain.notification.ObserveCircleItems
 import com.github.se.oncompanion.domain.notification.UnseenOnScreen
 import com.github.se.oncompanion.domain.notification.markSeenWhileShown
 import com.github.se.oncompanion.model.auth.AuthRepository
@@ -16,10 +18,6 @@ import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CareCircleRepository
 import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.common.keepUntilExpired
-import com.github.se.oncompanion.model.medication.MedicationRepository
-import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
-import com.github.se.oncompanion.model.medication.Prescription
-import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
@@ -48,15 +46,14 @@ import kotlinx.coroutines.launch
  *
  * @property notification the notification itself
  * @property time when it arrived, in the phone's time zone
- * @property prescription the prescription it is about, read live: its [Prescription.confirmation]
- *   says whether it waits for the patient, was confirmed or was rejected (a rejected one is read
- *   from where it was moved, with its medications). `null` once it is gone: deleted, or rejected
- *   and then deleted by the caregiver who added it
+ * @property item what it is about, as it is now: the prescription, symptom, appointment or event.
+ *   `null` once it is gone: deleted (a prescription also once rejected and then deleted by the
+ *   caregiver who added it), or an event no longer in the catalogue
  */
 data class CircleCard(
     val notification: CircleNotification,
     val time: LocalTime,
-    val prescription: Prescription?,
+    val item: CircleItem?,
 )
 
 /** The notifications that arrived on [date], newest first. */
@@ -145,8 +142,7 @@ class CircleSheetViewModel(
         CareCircleRepositoryProvider.repository,
     private val inviteRepository: CareCircleInviteRepository =
         CareCircleInviteRepositoryProvider.repository,
-    private val medicationRepository: MedicationRepository =
-        MedicationRepositoryProvider.repository,
+    private val items: ObserveCircleItems = ObserveCircleItems(),
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
@@ -236,35 +232,23 @@ class CircleSheetViewModel(
 
   private fun circleOf(uid: String): Flow<CircleSheetUiState> =
       combine(
-          notificationRepository.observeRecent(uid),
+          items(uid, notificationRepository.observeRecent(uid)),
           careCircleRepository.observeMembers(uid),
           // An expired invitation can't be used anymore: that person isn't coming. It leaves the
           // moment it expires, even while the sheet stays open
           inviteRepository.observePendingInvites(uid).keepUntilExpired(clock::instant) {
             it.expiresAt
           },
-          prescriptionsOf(uid),
           today,
-      ) { notifications, members, invites, prescriptions, today ->
-        toUiState(notifications, members, invites, prescriptions, today)
-      }
-
-  /**
-   * The prescriptions of [uid] by ID, the rejected ones included: a rejected prescription leaves
-   * the prescriptions for a collection of its own, where it keeps its medications, marked
-   * [PrescriptionConfirmation.REJECTED]. Both are read in step, so a card never shows one being
-   * rejected as gone.
-   */
-  private fun prescriptionsOf(uid: String): Flow<Map<String, Prescription>> =
-      medicationRepository.observePrescriptionsWithRejected(uid).map { all ->
-        all.associateBy { it.id }
+      ) { (notifications, items), members, invites, today ->
+        toUiState(notifications, members, invites, items, today)
       }
 
   private fun toUiState(
       notifications: List<CircleNotification>,
       members: List<CareCircleMember>,
       invites: List<CareCircleInvite>,
-      prescriptions: Map<String, Prescription>,
+      items: Map<String, CircleItem?>,
       today: LocalDate,
   ): CircleSheetUiState {
     if (members.isEmpty() && invites.isEmpty() && notifications.isEmpty()) {
@@ -280,7 +264,7 @@ class CircleSheetViewModel(
                     CircleCard(
                         it,
                         it.createdAt.atZone(clock.zone).toLocalTime(),
-                        prescriptions[it.itemId],
+                        items[it.id],
                     )
                   },
               )

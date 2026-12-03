@@ -11,12 +11,16 @@ import com.github.se.oncompanion.domain.carecircle.CaregiverEditSession
 import com.github.se.oncompanion.domain.carecircle.CaregiverName
 import com.github.se.oncompanion.domain.carecircle.ObserveCareSection
 import com.github.se.oncompanion.domain.carecircle.ResolveSectionAccess
+import com.github.se.oncompanion.domain.notification.NotifyThePatient
 import com.github.se.oncompanion.domain.symptom.SymptomDraft
 import com.github.se.oncompanion.domain.symptom.parseSpokenSymptom
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.signedInUid
 import com.github.se.oncompanion.model.carecircle.CarePermission
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.notification.NotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
 import com.github.se.oncompanion.model.speech.DeclinedDownloads
 import com.github.se.oncompanion.model.speech.DeclinedDownloadsProvider
 import com.github.se.oncompanion.model.speech.OfflineSpeech
@@ -212,7 +216,8 @@ data class AddSymptomUiState(
  * In caregiver mode, it logs the symptom in the journal of [patientUid], signed with the
  * caregiver's uid and first name; the rules only accept it if the patient lets them add symptoms.
  * It edits one of the patient's the same way, signed as its last editor, if the patient lets them
- * edit and delete symptoms.
+ * edit and delete symptoms. A new symptom a caregiver logs also tells the patient, in their "Your
+ * circle" sheet; an edit doesn't.
  *
  * @param clock the current time, and the time zone the day and time are chosen in
  * @param symptomId the symptom to edit, or `null` to log a new one
@@ -232,6 +237,7 @@ data class AddSymptomUiState(
  * @param speakOnOpen the form is opened to speak ("Speak how you feel" on the Overview, or Speak
  *   instead in its check-in sheet): it shows the voice screen at once and starts dictating in
  *   [onOpened]. Ignored when editing or when the phone can't listen
+ * @param notificationRepository where the patient is told of a symptom a caregiver logged for them
  */
 class AddSymptomViewModel(
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
@@ -246,12 +252,14 @@ class AddSymptomViewModel(
     private val symptomName: (SymptomType) -> String,
     private val declinedDownloads: DeclinedDownloads = DeclinedDownloadsProvider.declined,
     speakOnOpen: Boolean = false,
+    notificationRepository: NotificationRepository = NotificationRepositoryProvider.repository,
     resolveSection: ResolveSectionAccess = ResolveSectionAccess(auth = authRepository),
 ) : ViewModel() {
 
   /** The first name a caregiver's symptom is signed with. */
   private val caregiverName = CaregiverName(profileRepository, authRepository)
 
+  private val notifyThePatient = NotifyThePatient(notificationRepository)
   private val caregiverEdit = patientUid != null && symptomId != null
   private val editingActor = if (caregiverEdit) authRepository.signedInUid(TAG) else null
   private val editAccess = CaregiverEditSession()
@@ -893,7 +901,15 @@ class AddSymptomViewModel(
           else entry.copy(addedBy = uid, addedByName = name)
         }
     if (symptomId != null) symptomRepository.updateSymptom(owner, signed)
-    else symptomRepository.addSymptom(owner, signed)
+    else {
+      // Only a caregiver's new entry is signed as added: the patient's own is news to nobody
+      val name = signed.addedByName
+      if (name == null) symptomRepository.addSymptom(owner, signed)
+      else
+          notifyThePatient.saveThenNotify(owner, NotificationKind.SYMPTOM_LOGGED, uid, name) {
+            symptomRepository.addSymptom(owner, signed)
+          }
+    }
     return true
   }
 

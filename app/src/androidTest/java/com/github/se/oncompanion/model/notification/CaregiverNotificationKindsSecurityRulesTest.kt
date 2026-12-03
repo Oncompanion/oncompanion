@@ -27,7 +27,8 @@ import org.junit.runner.RunWith
  * Tests that firestore.rules let a caregiver notify the patient of a symptom they logged, an
  * appointment they added or an event registration they confirmed for them, as for a prescription:
  * about their own item, in the collection of the notification's kind, while they may add to its
- * section, once. alice is the patient, carol her caregiver, dave another member.
+ * section, once; a registration again when it is confirmed again. alice is the patient, carol her
+ * caregiver, dave another member.
  */
 @RunWith(AndroidJUnit4::class)
 class CaregiverNotificationKindsSecurityRulesTest {
@@ -106,8 +107,18 @@ class CaregiverNotificationKindsSecurityRulesTest {
   private fun marker(id: String): DocumentReference =
       db.collection("users").document(aliceUid).collection("notificationsSent").document(id)
 
-  /** Carol's notification of [kind] about item [itemId], with its marker, as the app sends it. */
-  private fun send(kind: Kind, itemId: String = "carols", id: String = idOf(kind, itemId)) =
+  /**
+   * Carol's notification of [kind] about item [itemId], with its marker, as the app sends it: a
+   * registration's marker keeps when it was sent ([sentAt], the server's time unless given), the
+   * others are empty.
+   */
+  private fun send(
+      kind: Kind,
+      itemId: String = "carols",
+      id: String = idOf(kind, itemId),
+      sentAt: Any = FieldValue.serverTimestamp(),
+      emptyMarker: Boolean = kind != registration,
+  ) =
       db.batch()
           .set(
               notification(id),
@@ -121,8 +132,36 @@ class CaregiverNotificationKindsSecurityRulesTest {
                   "seen" to false,
               ),
           )
-          .set(marker(id), emptyMap<String, Any>())
+          .set(marker(id), if (emptyMarker) emptyMap() else mapOf("sentAt" to sentAt))
           .commit()
+
+  /**
+   * Carol confirms alice's registration [id] again, as the app does: removed, then confirmed with
+   * the server's time, which the rules compare with the marker's.
+   */
+  private suspend fun confirmAgain(id: String = "carols") {
+    // The rules only accept a confirmation for an event that hasn't started
+    EmulatorTestData.replaceRawDocument(
+        "events",
+        id,
+        """{"startAt": {"timestampValue": "${Instant.now().plus(Duration.ofDays(7))}"}}""",
+    )
+    EmulatorTestData.deleteRawDocument("users/$aliceUid/${registration.collection}/$id")
+    allowed(
+        db.collection("users")
+            .document(aliceUid)
+            .collection(registration.collection)
+            .document(id)
+            .set(
+                mapOf(
+                    "confirmedAt" to FieldValue.serverTimestamp(),
+                    "addedBy" to carolUid,
+                    "addedByName" to "Carol",
+                )
+            )
+    )
+    EmulatorTestData.deleteRawDocument("events/$id")
+  }
 
   @Test
   fun caregiverNotifiesThePatient_ofEachKindOfTheirOwnItem(): Unit = runBlocking {
@@ -176,5 +215,61 @@ class CaregiverNotificationKindsSecurityRulesTest {
   fun theIdMustBeTheKindAndTheItem(): Unit = runBlocking {
     denied(send(symptom, id = "carols"))
     denied(send(symptom, id = idOf(appointment, "carols")))
+  }
+
+  @Test
+  fun aNewerConfirmation_notifiesAgain_butARetryDoesnt(): Unit = runBlocking {
+    allowed(send(registration))
+
+    // The registration is confirmed again: its card is replaced, unseen again
+    confirmAgain()
+    allowed(send(registration))
+    // The same confirmation, retried
+    denied(send(registration))
+  }
+
+  @Test
+  fun aNewerConfirmation_notifiesAgain_afterTheFirstCardExpired(): Unit = runBlocking {
+    allowed(send(registration))
+    // Firestore's TTL deleted the first notification; its marker stays
+    EmulatorTestData.deleteRawDocument(
+        "users/$aliceUid/notifications/${idOf(registration, "carols")}"
+    )
+    denied(send(registration))
+
+    confirmAgain()
+    allowed(send(registration))
+  }
+
+  @Test
+  fun aRegistrationsMarker_keepsTheServersTimeOfSending(): Unit = runBlocking {
+    // A later time would let a retry pass for a newer confirmation
+    denied(send(registration, sentAt = Timestamp(Instant.now().plus(Duration.ofDays(1)))))
+    denied(send(registration, emptyMarker = true))
+    allowed(send(registration))
+  }
+
+  @Test
+  fun theOtherKinds_staySentOnce_withAnEmptyMarker(): Unit = runBlocking {
+    for (kind in listOf(symptom, appointment)) {
+      denied(send(kind, emptyMarker = false))
+      allowed(send(kind))
+      // Sent again with a time of sending, as a registration is
+      denied(send(kind, emptyMarker = false))
+    }
+  }
+
+  @Test
+  fun anEmptyMarkerFromBefore_letsANewerConfirmationThrough(): Unit = runBlocking {
+    // A registration's marker written before markers kept their time of sending
+    EmulatorTestData.createRawDocument(
+        "users/$aliceUid/notificationsSent",
+        idOf(registration, "carols"),
+        "{}",
+    )
+    denied(send(registration))
+
+    confirmAgain()
+    allowed(send(registration))
   }
 }
