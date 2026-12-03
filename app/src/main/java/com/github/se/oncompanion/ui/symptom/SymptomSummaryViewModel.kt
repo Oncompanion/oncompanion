@@ -125,9 +125,9 @@ class SymptomSummaryViewModel(
     period.value = chosen
   }
 
-  /** Shows the summary over the days from [first] to [second], picked in either order. */
-  fun chooseDates(first: LocalDate, second: LocalDate) {
-    choose(SummaryPeriod.Dates(minOf(first, second), maxOf(first, second)))
+  /** Shows the summary over the days from [start] to [end], both included. */
+  fun chooseDates(start: LocalDate, end: LocalDate) {
+    choose(SummaryPeriod.Dates(start, end))
   }
 
   private fun CareSection<Pair<SymptomSummary, Map<String, String>>>.toUiState():

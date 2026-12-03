@@ -155,6 +155,22 @@ class SymptomSummaryScreenTest {
     }
   }
 
+  /**
+   * Shows [state] by setting the activity's content, which a test can do again: after a rotation,
+   * or for each of its cases.
+   */
+  private fun showOnActivity(state: SymptomSummaryUiState) = composeTestRule.runOnUiThread {
+    composeTestRule.activity.setContent {
+      SymptomSummaryContent(
+          uiState = state,
+          onBack = {},
+          onRetry = {},
+          onChoose = { chosen += it },
+          onChooseDates = { start, end -> chosenDates += start to end },
+      )
+    }
+  }
+
   /** Scrolls the summary to the node tagged [tag], then returns it. */
   private fun scrollTo(tag: String) =
       composeTestRule
@@ -420,6 +436,66 @@ class SymptomSummaryScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker).assertDoesNotExist()
     composeTestRule.runOnIdle {
       assertEquals(listOf(LocalDate.of(2026, 10, 12) to today), chosenDates)
+    }
+  }
+
+  @Test
+  fun chooseDates_refusesDaysOutsideThePeriodsLimits() {
+    val nov3to5 = SummaryPeriod.Dates(LocalDate.of(2026, 11, 3), LocalDate.of(2026, 11, 5))
+    val jul1toSep28 = SummaryPeriod.Dates(LocalDate.of(2026, 7, 1), LocalDate.of(2026, 9, 28))
+    // The period shown, the day tapped in the start picker then in the end picker (null: none),
+    // and the days chosen: a refused day leaves the one the picker opened on
+    val cases =
+        listOf(
+            Triple(nov3to5, null to "November 2, 2026", nov3to5), // before the start
+            Triple(nov3to5, null to "November 8, 2026", nov3to5), // after today
+            Triple(nov3to5, "November 8, 2026" to null, nov3to5), // a start after today
+            Triple(jul1toSep28, null to "September 29, 2026", jul1toSep28), // a 91st day
+        )
+    for ((period, taps, expected) in cases) {
+      chosenDates.clear()
+      showOnActivity(shown(period = period))
+      openSheet()
+      composeTestRule.onNodeWithTag(C.Tag.symptomSummaryChoice("Dates")).performClick()
+
+      for (day in listOf(taps.first, taps.second)) {
+        day?.let { composeTestRule.onNode(hasText(it, substring = true)).performClick() }
+        composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker_confirm).performClick()
+      }
+
+      val (start, end) = expected as SummaryPeriod.Dates
+      composeTestRule.runOnIdle { assertEquals(listOf(start to end), chosenDates) }
+    }
+  }
+
+  @Test
+  fun chooseDates_acceptsTheEndDaysAtItsLimits() {
+    // The period shown, the end day tapped (in the month the end picker opens on), and the end day
+    // chosen: the start day itself, and the 90th day from it
+    val cases =
+        listOf(
+            Triple(
+                SummaryPeriod.Dates(LocalDate.of(2026, 11, 3), LocalDate.of(2026, 11, 5)),
+                "November 3, 2026",
+                LocalDate.of(2026, 11, 3),
+            ),
+            Triple(
+                SummaryPeriod.Dates(LocalDate.of(2026, 7, 1), LocalDate.of(2026, 9, 15)),
+                "September 28, 2026",
+                LocalDate.of(2026, 9, 28),
+            ),
+        )
+    for ((period, tapped, end) in cases) {
+      chosenDates.clear()
+      showOnActivity(shown(period = period))
+      openSheet()
+      composeTestRule.onNodeWithTag(C.Tag.symptomSummaryChoice("Dates")).performClick()
+      composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker_confirm).performClick()
+
+      composeTestRule.onNode(hasText(tapped, substring = true)).performClick()
+      composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker_confirm).performClick()
+
+      composeTestRule.runOnIdle { assertEquals(listOf(period.start to end), chosenDates) }
     }
   }
 

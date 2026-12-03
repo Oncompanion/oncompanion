@@ -174,9 +174,10 @@ private fun ChoiceRow(
 }
 
 /**
- * "Choose dates…": a day picker for the start day, then one for the end day, up to [today] and
- * within [GenerateAppointmentSummary.MAX_DAYS] of the start. Each starts on the [current] period's
- * days. [onChosen] gets both days; cancelling either calls [onDismiss].
+ * "Choose dates…": a day picker for the start day, then one for the end day, up to [today]. The end
+ * day is never before the start day, and the two cover at most
+ * [GenerateAppointmentSummary.MAX_DAYS] days. Each starts on the [current] period's days.
+ * [onChosen] gets the start then the end day; cancelling either calls [onDismiss].
  */
 @Composable
 internal fun SummaryDatesPicker(
@@ -215,6 +216,7 @@ internal fun SummaryDatesPicker(
         confirmLabel = stringResource(R.string.symptom_summary_pick_done),
         cancelLabel = cancel,
         testTags = tags,
+        earliestDate = picked,
         latestDate = latest,
         title = stringResource(R.string.symptom_summary_pick_end),
     )

@@ -142,16 +142,15 @@ class SymptomSummaryViewModelTest {
   }
 
   @Test
-  fun chosenDates_inEitherOrder_giveTheSameDays() {
-    val first = LocalDate.of(2026, 11, 1)
-    val last = LocalDate.of(2026, 11, 3)
+  fun chosenDates_showTheSummaryFromTheStartToTheEndDay() {
     val vm = viewModel()
 
-    for ((picked, then) in listOf(first to last, last to first)) {
-      vm.chooseDates(picked, then)
+    vm.chooseDates(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 3))
 
-      assertEquals(SummaryPeriod.Dates(first, last), vm.shown().summary.range.period)
-    }
+    assertEquals(
+        SummaryPeriod.Dates(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 3)),
+        vm.shown().summary.range.period,
+    )
   }
 
   @Test
