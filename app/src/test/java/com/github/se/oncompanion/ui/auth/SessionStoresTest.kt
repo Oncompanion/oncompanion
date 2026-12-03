@@ -4,13 +4,15 @@ package com.github.se.oncompanion.ui.auth
 
 import androidx.lifecycle.SavedStateHandle
 import com.github.se.oncompanion.domain.auth.SignOut
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import org.junit.Assert.*
 import org.junit.Test
 
 /** Root saved state must follow the same privacy boundary as retained navigation ViewModels. */
 class SessionStoresTest {
-  private val signOut = SignOut(FakeAuthRepository(), FakeLocalSessionRepository())
+  private val signOut =
+      SignOut(FakeAuthRepository(), FakeLocalSessionRepository(), reminders = FakeReminderCleanup())
 
   @Test
   fun sameUserProcessRestorationKeepsChoiceButNextGenerationClearsIt() {

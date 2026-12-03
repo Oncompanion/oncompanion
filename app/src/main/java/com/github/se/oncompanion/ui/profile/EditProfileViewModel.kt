@@ -1,5 +1,6 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: Codex <noreply@openai.com>
 
 package com.github.se.oncompanion.ui.profile
 
@@ -115,61 +116,61 @@ class EditProfileViewModel(
     retry()
   }
 
+  /** Restarts loading the signed-in profile and clears the previous draft. */
   fun retry() {
     observation?.cancel()
     reset(EditProfileStatus.LOADING)
-    observation = viewModelScope.launch {
-      try {
-        authRepository
-            .observeCurrentUser()
-            .map { it?.uid }
-            .distinctUntilChanged()
-            .collectLatest { uid ->
-              reset(if (uid == null) EditProfileStatus.SIGNED_OUT else EditProfileStatus.LOADING)
-              if (uid != null) {
-                try {
-                  profileRepository.observeProfile(uid).collect { current ->
-                    if (current == null) {
-                      reset(EditProfileStatus.MISSING_PROFILE)
-                    } else {
-                      val state = _uiState.value
-                      _uiState.value =
-                          state.copy(
-                              status = EditProfileStatus.READY,
-                              today = LocalDate.now(clock),
-                              isPatient = current.role == Role.PATIENT,
-                              hospital =
-                                  if (hospitalEdited) state.hospital
-                                  else current.hospital.orEmpty(),
-                              firstName =
-                                  if (firstNameEdited) state.firstName else current.firstName,
-                              familyName =
-                                  if (familyNameEdited) state.familyName
-                                  else current.familyName.orEmpty(),
-                              cancerType =
-                                  if (cancerTypeEdited) state.cancerType
-                                  else current.cancerType.orEmpty(),
-                              dateOfBirth =
-                                  if (dateOfBirthEdited) state.dateOfBirth else current.dateOfBirth,
-                              dateOfBirthTyped =
-                                  if (dateOfBirthEdited) state.dateOfBirthTyped else null,
-                          )
-                      profile = current
-                    }
-                  }
-                } catch (e: CancellationException) {
-                  throw e
-                } catch (e: Exception) {
-                  reset(EditProfileStatus.ERROR)
-                }
-              }
-            }
-      } catch (e: CancellationException) {
-        throw e
-      } catch (e: Exception) {
-        reset(EditProfileStatus.ERROR)
-      }
+    observation = viewModelScope.launch { observeAccount() }
+  }
+
+  private suspend fun observeAccount() {
+    try {
+      authRepository
+          .observeCurrentUser()
+          .map { it?.uid }
+          .distinctUntilChanged()
+          .collectLatest { uid -> observeAccountProfile(uid) }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      reset(EditProfileStatus.ERROR)
     }
+  }
+
+  private suspend fun observeAccountProfile(uid: String?) {
+    if (uid == null) {
+      reset(EditProfileStatus.SIGNED_OUT)
+      return
+    }
+
+    reset(EditProfileStatus.LOADING)
+    try {
+      profileRepository.observeProfile(uid).collect { current ->
+        if (current == null) reset(EditProfileStatus.MISSING_PROFILE) else refreshDraft(current)
+      }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      reset(EditProfileStatus.ERROR)
+    }
+  }
+
+  // Keep local edits while refreshing untouched fields from the latest profile.
+  private fun refreshDraft(current: UserProfile) {
+    val state = _uiState.value
+    _uiState.value =
+        state.copy(
+            status = EditProfileStatus.READY,
+            today = LocalDate.now(clock),
+            isPatient = current.role == Role.PATIENT,
+            hospital = if (hospitalEdited) state.hospital else current.hospital.orEmpty(),
+            firstName = if (firstNameEdited) state.firstName else current.firstName,
+            familyName = if (familyNameEdited) state.familyName else current.familyName.orEmpty(),
+            cancerType = if (cancerTypeEdited) state.cancerType else current.cancerType.orEmpty(),
+            dateOfBirth = if (dateOfBirthEdited) state.dateOfBirth else current.dateOfBirth,
+            dateOfBirthTyped = if (dateOfBirthEdited) state.dateOfBirthTyped else null,
+        )
+    profile = current
   }
 
   fun onFirstNameChange(value: String) = edit {
