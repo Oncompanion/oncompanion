@@ -901,3 +901,28 @@ the auth observers, not by a receiver. This restores alarms after reboot, not ro
 renewal while the app stays unopened beyond its three-day window. A force-stop clears the alarms,
 and Android sends the app no broadcast until the user opens it again, so they come back then.
 `PreferencesCleanupJournal.from(context)` opens the same persisted sign-out fence in all three paths.
+
+### Event reminder policy
+
+`ReconcileEventReminders` reconciles complete snapshots of confirmed events without starting
+observers or installing Android adapters. The start uses the phone zone supplied by the event
+repository; the reminder offset is one elapsed hour. A future event inside the hour gets one
+immediate reminder. Stable account/feature/event keys prevent duplicates. Title/place changes
+replace pending content without replaying a reminder whose time passed; changing the start
+creates a new timing.
+
+A started event receives no new alarm. Its delivered notification stays visible, while an
+undelivered alarm is cancelled and its scheduling receipt removed. Removing a confirmation or
+event from a complete snapshot cancels its reminder, including an already shown notification.
+Unchanged entries do not rewrite their scheduling receipts.
+
+Event receipts reuse `AppointmentReminderPlan` and the checked preference adapter in their own
+`event_reminder_plans` namespace. Only due times and timing/content hashes are retained.
+`EventReminderPlansProvider` preserves injected stores. Disabling the category keeps pause
+receipts; re-enabling skips a reminder whose time passed while disabled, even if this device
+did not observe a changed start while the category was off. Failed source reads must not be
+represented as empty snapshots. Sign-out cancels account alarms before clearing event receipts;
+interrupted cleanup remains retryable.
+
+Confirmation requests a one-hour reminder subject to category and Android access. The event
+policy does not offer per-event reminder choices or modify registration confirmations.
