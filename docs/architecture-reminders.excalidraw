@@ -1473,7 +1473,7 @@
       "x": 20,
       "y": 700,
       "width": 994,
-      "height": 300,
+      "height": 350,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1493,8 +1493,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "Patients receive appointment and medication reminders according to category choices.\nA notification opens the corresponding appointment or prescription after the matching account signs in.\nAppointment notifications also offer direct access to the symptoms summary.\nSaving or changing an item reconciles its reminders; sign-in and resume restore live observations.\nReboot restores cached alarms; medication renewal beyond three days requires app resume.\nSign-out cancels account alarms before clearing receipts, with durable retry after interruption.\nOwnerless signed-out recovery discovers tracked accounts; missing cleanup installation fails safely.\nCache repair preserves records absent from cache and respects readable category choices.\nAndroid permission blocks wait for settings and app resume; failed reads remain retryable.\nActivity startup, alarm delivery and recovery share the durable sign-out journal.\nThe event policy reconciles supplied confirmed events without starting live observations.\nAn event starting keeps its shown notification; removing it from the snapshot cancels its reminder.",
-      "originalText": "Patients receive appointment and medication reminders according to category choices.\nA notification opens the corresponding appointment or prescription after the matching account signs in.\nAppointment notifications also offer direct access to the symptoms summary.\nSaving or changing an item reconciles its reminders; sign-in and resume restore live observations.\nReboot restores cached alarms; medication renewal beyond three days requires app resume.\nSign-out cancels account alarms before clearing receipts, with durable retry after interruption.\nOwnerless signed-out recovery discovers tracked accounts; missing cleanup installation fails safely.\nCache repair preserves records absent from cache and respects readable category choices.\nAndroid permission blocks wait for settings and app resume; failed reads remain retryable.\nActivity startup, alarm delivery and recovery share the durable sign-out journal.\nThe event policy reconciles supplied confirmed events without starting live observations.\nAn event starting keeps its shown notification; removing it from the snapshot cancels its reminder.",
+      "text": "Patients receive appointment reminders, confirmed event reminders and medication reminders.\nCategory preferences control which reminders are enabled; caregiver choices are per followed patient.\nSaving or changing an item reconciles its reminders. A notification opens its appointment,\nevent or prescription after the matching patient account signs in.\nAppointment notifications also offer direct access to the symptoms summary.\nA shown event notification remains available when the event starts; its receipt is removed.\nEvent preference changes pause saved alarms independently of data listener failures.\nSign-out cancels account alarms and clears receipts with durable, retryable cleanup.\nOwnerless signed-out recovery cancels all tracked accounts; missing installation fails cleanup.\nReboot restores cached appointment and medication alarms; event reboot recovery is unavailable.\nMedication renewal beyond three days requires app resume.\nCache repair preserves records absent from cache and respects readable category choices.\nAndroid permission blocks wait for settings and app resume; failed reads remain retryable.\nActivity startup, alarm delivery and recovery share the durable sign-out journal.",
+      "originalText": "Patients receive appointment reminders, confirmed event reminders and medication reminders.\nCategory preferences control which reminders are enabled; caregiver choices are per followed patient.\nSaving or changing an item reconciles its reminders. A notification opens its appointment,\nevent or prescription after the matching patient account signs in.\nAppointment notifications also offer direct access to the symptoms summary.\nA shown event notification remains available when the event starts; its receipt is removed.\nEvent preference changes pause saved alarms independently of data listener failures.\nSign-out cancels account alarms and clears receipts with durable, retryable cleanup.\nOwnerless signed-out recovery cancels all tracked accounts; missing installation fails cleanup.\nReboot restores cached appointment and medication alarms; event reboot recovery is unavailable.\nMedication renewal beyond three days requires app resume.\nCache repair preserves records absent from cache and respects readable category choices.\nAndroid permission blocks wait for settings and app resume; failed reads remain retryable.\nActivity startup, alarm delivery and recovery share the durable sign-out journal.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -2049,11 +2049,11 @@
       "width": 240,
       "height": 100,
       "angle": 0,
-      "strokeColor": "#868e96",
-      "backgroundColor": "#ffffff",
+      "strokeColor": "#f08c00",
+      "backgroundColor": "#fff3bf",
       "fillStyle": "solid",
       "strokeWidth": 2,
-      "strokeStyle": "dashed",
+      "strokeStyle": "solid",
       "roughness": 0,
       "opacity": 100,
       "groupIds": [],
@@ -2069,6 +2069,10 @@
         {
           "id": "event_schedule_t",
           "type": "text"
+        },
+        {
+          "id": "event_plans_arrow",
+          "type": "arrow"
         }
       ],
       "updated": 1794000000000,
@@ -2083,7 +2087,7 @@
       "width": 220,
       "height": 75,
       "angle": 0,
-      "strokeColor": "#868e96",
+      "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 1,
@@ -2101,8 +2105,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "ReconcileEventReminders\nConfirmed events \u00b7 1 hour\n(planned activation)",
-      "originalText": "ReconcileEventReminders\nConfirmed events \u00b7 1 hour\n(planned activation)",
+      "text": "ReconcileEventReminders\nConfirmed events + preferences\nCollected by RemindersViewModel",
+      "originalText": "ReconcileEventReminders\nConfirmed events + preferences\nCollected by RemindersViewModel",
       "fontSize": 14,
       "fontFamily": 2,
       "textAlign": "center",
@@ -2110,6 +2114,132 @@
       "containerId": "event_schedule",
       "lineHeight": 1.25,
       "autoResize": true
+    },
+    {
+      "id": "event_plans",
+      "type": "rectangle",
+      "x": 1570,
+      "y": 380,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "#d3f9d8",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 2083486417,
+      "version": 1,
+      "versionNonce": 1005808149,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "event_plans_t",
+          "type": "text"
+        },
+        {
+          "id": "event_plans_arrow",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "event_plans_t",
+      "type": "text",
+      "x": 1580,
+      "y": 392.5,
+      "width": 220,
+      "height": 75,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 85862001,
+      "version": 2,
+      "versionNonce": 939636682,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "EventReminderPlansProvider\nSeparate preference namespace\nShared receipt adapter",
+      "originalText": "EventReminderPlansProvider\nSeparate preference namespace\nShared receipt adapter",
+      "fontSize": 15,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "event_plans",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "event_plans_arrow",
+      "type": "arrow",
+      "x": 1690,
+      "y": 300,
+      "width": 0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1006822760,
+      "version": 1,
+      "versionNonce": 369603013,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "event_schedule",
+        "focus": 0,
+        "gap": 0
+      },
+      "endBinding": {
+        "elementId": "event_plans",
+        "focus": 0,
+        "gap": 0
+      }
     }
   ],
   "appState": {

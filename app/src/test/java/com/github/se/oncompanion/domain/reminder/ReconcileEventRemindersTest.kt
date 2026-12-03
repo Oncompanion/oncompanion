@@ -129,6 +129,31 @@ class ReconcileEventRemindersTest {
   }
 
   @Test
+  fun startedEventsKeepShownNotifications_butPendingAndRemovedEventsAreCancelled() = runTest {
+    auth.signInWithGoogle("patient")
+    for ((secondsLater, delivered, shouldCancel) in
+        listOf(
+            Triple(2100L, true, false),
+            Triple(2100L, false, true),
+            Triple(900L, true, true),
+        )) {
+      coordinator().reconcile("patient", listOf(event(seconds = 1800)), true)
+      if (delivered) scheduler.delivered += key()
+      val cancellations = scheduler.cancelled.size
+      val resumed = coordinator(clock = Clock.fixed(now.plusSeconds(secondsLater), ZoneOffset.UTC))
+      resumed.reconcile("patient", emptyList(), true, confirmedIds = setOf("yoga"))
+      assertEquals(
+          "elapsed=$secondsLater, delivered=$delivered",
+          cancellations + if (shouldCancel) 1 else 0,
+          scheduler.cancelled.size,
+      )
+      assertTrue(plans.read("patient").isEmpty())
+      resumed.reconcile("patient", emptyList(), true, confirmedIds = setOf("yoga"))
+      assertEquals(cancellations + if (shouldCancel) 1 else 0, scheduler.cancelled.size)
+    }
+  }
+
+  @Test
   fun timingBoundaries_andDuplicateSnapshots() = runTest {
     auth.signInWithGoogle("patient")
     val cases =

@@ -325,6 +325,32 @@ class AppNavHostTest {
   }
 
   @Test
+  fun eventReminderTap_opensItsEventOnce_andBackReturnsToOverview() {
+    val auth = FakeAuthRepository { AuthUser("patient") }
+    runBlocking { auth.signInWithGoogle("token") }
+    var opened = false
+    setNavHost(
+        Route.OVERVIEW,
+        authRepository = auth,
+        reminder = ReminderTarget(ReminderTarget.Kind.EVENT, "gentle-yoga"),
+        onReminderHandled = { !opened.also { opened = true } },
+    )
+    composeTestRule.waitForIdle()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.EVENT_DETAIL, navController.currentDestination?.route)
+      assertEquals(
+          "gentle-yoga",
+          navController.currentBackStackEntry?.arguments?.getString(Screen.EVENT_ID),
+      )
+      NavigationActions(navController).goBack()
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.OVERVIEW, navController.currentDestination?.route)
+    }
+  }
+
+  @Test
   fun reminderTap_waitsOnSignIn_andDoesNotConsumeWhileBlocked() {
     var consumed = 0
     setNavHost(

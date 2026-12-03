@@ -4,23 +4,28 @@ package com.github.se.oncompanion.domain.reminder
 
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
-import com.github.se.oncompanion.model.event.Event
+import com.github.se.oncompanion.model.event.*
 import com.github.se.oncompanion.model.reminder.*
 import com.github.se.oncompanion.model.session.SessionAccess
+import com.github.se.oncompanion.model.user.*
 import java.security.MessageDigest
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.*
 
 /** Outcome of reconciling one patient's confirmed events with device reminders. */
 enum class EventReminderSync {
   IDLE,
   SYNCHRONIZED,
   BLOCKED,
+  FAILED,
 }
 
 /**
- * Schedules one reminder an elapsed hour before each confirmed event from supplied snapshots.
+ * Schedules one-hour reminders from supplied snapshots or live patient observations.
  *
  * @property text formats the recorded event content for Android notifications
  * @property auth identifies the account allowed to schedule
@@ -28,6 +33,10 @@ enum class EventReminderSync {
  * @property plans persists account-scoped scheduling receipts
  * @property clock supplies the instant used for timing decisions
  * @property zone interprets event local times; null uses the device zone
+ * @property events supplies upcoming event snapshots
+ * @property registrations supplies the patient's confirmed event IDs
+ * @property preferences supplies independent notification category choices
+ * @property profiles limits observation to patient accounts
  */
 class ReconcileEventReminders(
     private val text: EventReminderText,
@@ -36,7 +45,62 @@ class ReconcileEventReminders(
     private val plans: AppointmentReminderPlans = EventReminderPlansProvider.repository,
     private val clock: Clock = Clock.systemUTC(),
     private val zone: ZoneId? = null,
+    private val events: EventRepository = EventRepositoryProvider.repository,
+    private val registrations: EventRegistrationRepository =
+        EventRegistrationRepositoryProvider.repository,
+    private val preferences: NotificationPreferencesRepository =
+        NotificationPreferencesRepositoryProvider.repository,
+    private val profiles: UserProfileRepository = UserProfileRepositoryProvider.repository,
 ) {
+  /** Follows confirmed events and category preferences; a failed read never means deletion. */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun observe(repairUndelivered: Boolean = false): Flow<EventReminderSync> =
+      auth
+          .observeCurrentUser()
+          .flatMapLatest { user ->
+            if (user == null) flowOf(EventReminderSync.IDLE)
+            else
+                profiles
+                    .observeProfile(user.uid)
+                    .flatMapLatest { profile ->
+                      if (profile?.role != Role.PATIENT) flowOf(EventReminderSync.IDLE)
+                      else {
+                        var repair = repairUndelivered
+                        preferences
+                            .observe(user.uid)
+                            .map { it.events }
+                            .distinctUntilChanged()
+                            .flatMapLatest { enabled ->
+                              val updates =
+                                  combine(
+                                      events.getUpcomingEvents(),
+                                      registrations.observeRegisteredEventIds(user.uid),
+                                  ) { entries, confirmed ->
+                                    reconcile(
+                                            user.uid,
+                                            entries.filter { it.id in confirmed },
+                                            enabled,
+                                            repair,
+                                            confirmed,
+                                        )
+                                        .also { repair = false }
+                                  }
+                              // Off must cancel saved alarms even when event data cannot be read.
+                              (if (enabled) updates
+                                  else updates.onStart { emit(pauseSaved(user.uid)) })
+                                  .failuresAsState()
+                            }
+                      }
+                    }
+                    .failuresAsState()
+          }
+          .failuresAsState()
+
+  private fun Flow<EventReminderSync>.failuresAsState(): Flow<EventReminderSync> = catch { error ->
+    if (error is CancellationException) throw error
+    emit(EventReminderSync.FAILED)
+  }
+
   /**
    * Reconciles a complete successful snapshot [entries] for [owner]. Read errors must never call
    * this with an empty list. A disabled category preserves pause receipts so re-enabling cannot
@@ -45,13 +109,15 @@ class ReconcileEventReminders(
    * delivered, for example after Android loses an alarm. Returns IDLE for another account,
    * SYNCHRONIZED when all eligible plans are accepted or deliberately paused/skipped, and BLOCKED
    * when Android refuses at least one schedule. Storage and scheduling exceptions propagate to the
-   * caller.
+   * caller. [confirmedIds] can include IDs omitted by an upcoming-only query: a delivered
+   * notification is preserved once its saved start has passed, without creating a new alarm.
    */
   fun reconcile(
       owner: String,
       entries: List<Event>,
       enabled: Boolean,
       repair: Boolean = false,
+      confirmedIds: Set<String> = entries.map { it.id }.toSet(),
   ): EventReminderSync = SessionAccess.immediate {
     if (auth.currentUser?.uid != owner) return@immediate EventReminderSync.IDLE
     val now = clock.instant()
@@ -67,8 +133,10 @@ class ReconcileEventReminders(
     val saved = plans.read(owner).toMutableMap()
     // Only a successful source read may remove obsolete confirmations or deleted events.
     for (id in saved.keys.toList() - eligible.keys) {
-      // Starting an event must not dismiss its notification; removal still cancels it.
-      if (id !in ended || !scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
+      // Upcoming queries omit started events; their confirmed IDs and saved starts still apply.
+      val started =
+          id in ended || (id in confirmedIds && saved.getValue(id).due.plusSeconds(3600) <= now)
+      if (!started || !scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
       saved.remove(id)
       plans.write(owner, saved)
     }
@@ -77,6 +145,19 @@ class ReconcileEventReminders(
       if (reconcileEntry(owner, id, event, enabled, repair, now, saved)) blocked = true
     }
     if (blocked) EventReminderSync.BLOCKED else EventReminderSync.SYNCHRONIZED
+  }
+
+  // A preference change cannot depend on a successful events/confirmations read.
+  private fun pauseSaved(owner: String): EventReminderSync = SessionAccess.immediate {
+    if (auth.currentUser?.uid != owner) return@immediate EventReminderSync.IDLE
+    val saved = plans.read(owner).toMutableMap()
+    for ((id, plan) in saved.toMap()) {
+      if (plan.timing.startsWith("paused:")) continue
+      if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
+      saved[id] = plan.copy(timing = "paused:${plan.timing.removePrefix("skipped:")}")
+      plans.write(owner, saved)
+    }
+    EventReminderSync.SYNCHRONIZED
   }
 
   // An event keeps its own pause/delivery receipt even if another alarm is blocked.
