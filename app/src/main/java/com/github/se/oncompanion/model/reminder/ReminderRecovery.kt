@@ -1,0 +1,102 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
+
+package com.github.se.oncompanion.model.reminder
+
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import com.github.se.oncompanion.domain.reminder.ReminderRecoveryProvider
+import com.github.se.oncompanion.domain.reminder.ReminderRestoration
+import com.github.se.oncompanion.model.session.PreferencesCleanupJournal
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+
+/** Android's reboot notification queues bounded cache recovery without opening an Activity. */
+class ReminderBootReceiver : BroadcastReceiver() {
+  override fun onReceive(context: Context, intent: Intent) {
+    if (intent.action == Intent.ACTION_BOOT_COMPLETED) ReminderRecovery.request(context)
+  }
+}
+
+/** Queues and cancels the job that restores reminder alarms from the cache after a reboot. */
+object ReminderRecovery {
+  private const val JOB_ID = 0x524D
+
+  /** Requests cache restoration after boot; Android runs the work outside the receiver lifetime. */
+  fun request(context: Context): Boolean =
+      context
+          .getSystemService(JobScheduler::class.java)
+          .schedule(
+              JobInfo.Builder(JOB_ID, ComponentName(context, ReminderRecoveryJob::class.java))
+                  // JobInfo requires a constraint, even when recovery can run immediately.
+                  .setMinimumLatency(0)
+                  .build()
+          ) == JobScheduler.RESULT_SUCCESS
+
+  /** The foreground's live collectors take ownership instead of racing a stale cached pass. */
+  fun foreground(context: Context) {
+    context.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
+  }
+}
+
+/** Runs a finite cache pass; Android interruption cancels reads and requests a later retry. */
+class ReminderRecoveryJob : JobService() {
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+  private var work: Job? = null
+
+  override fun onStartJob(params: JobParameters): Boolean {
+    work?.cancel()
+    work = scope.launch {
+      val result =
+          try {
+            withTimeout(20_000) { recover() }
+          } catch (_: TimeoutCancellationException) {
+            ReminderRestoration.RETRY
+          } catch (error: CancellationException) {
+            throw error
+          } catch (_: Exception) {
+            ReminderRestoration.RETRY
+          }
+      // A permission block needs user action, not repeated background attempts.
+      val retry =
+          when (result) {
+            ReminderRestoration.RETRY -> true
+            ReminderRestoration.BLOCKED,
+            ReminderRestoration.IDLE,
+            ReminderRestoration.COMPLETE -> false
+          }
+      jobFinished(params, retry)
+    }
+    return true
+  }
+
+  private suspend fun recover(): ReminderRestoration {
+    // Never reopen a session or recover alarms through an interrupted sign-out boundary.
+    val journal = PreferencesCleanupJournal.from(this)
+    if (journal.pending) return ReminderRestoration.IDLE
+    ReminderRecoveryProvider.install(applicationContext)
+    return ReminderRecoveryProvider.restorer.restore()
+  }
+
+  override fun onStopJob(params: JobParameters): Boolean {
+    work?.cancel()
+    return true
+  }
+
+  override fun onDestroy() {
+    scope.cancel()
+    super.onDestroy()
+  }
+}

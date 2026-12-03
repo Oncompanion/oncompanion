@@ -1522,6 +1522,50 @@ class PlanningViewModelTest {
       }
 
   @Test
+  fun theTab_marksSeenTheNewsAboutTheEventsItLists_too() =
+      runTest(dispatcher) {
+        val auth = FakeAuthRepository { AuthUser(it) }
+        auth.signInWithGoogle("alex")
+        val notifications = FakeNotificationRepository { clock.instant() }
+        val listed = news(NotificationKind.EVENT_CONFIRMED, "yoga")
+        val notListed = news(NotificationKind.EVENT_CONFIRMED, "choir")
+        // An appointment's news about an ID that is only listed as an event
+        val otherSection = news(NotificationKind.APPOINTMENT_ADDED, "yoga")
+        for (n in listOf(listed, notListed, otherSection)) notifications.deliver("alex", n)
+        val repository = FakePlanningRepository()
+        repository.items.value =
+            listOf(
+                PlanningItem(
+                    PlanningSource.Event("yoga"),
+                    PlanningTiming.Timed(Instant.parse("2026-10-02T12:00:00Z")),
+                    "Gentle yoga",
+                )
+            )
+        val vm =
+            PlanningViewModel(
+                ownPlanning(repository, auth),
+                clock,
+                zone,
+                SavedStateHandle(),
+                authRepository = auth,
+                notificationRepository = notifications,
+            )
+        drain()
+
+        val marking = vm.markSeenWhileShown()
+        try {
+          drain()
+          val seen = notifications.notificationsOf("alex").associate { it.id to it.seen }
+          assertEquals(
+              mapOf(listed.id to true, notListed.id to false, otherSection.id to false),
+              seen,
+          )
+        } finally {
+          marking.cancel()
+        }
+      }
+
+  @Test
   fun aCaregiversView_marksNothing() =
       runTest(dispatcher) {
         val auth = FakeAuthRepository { AuthUser(it) }

@@ -57,7 +57,8 @@ enum class MedicationReminderSync {
  * patient turns medication reminders off in their [NotificationPreferences], none is scheduled.
  *
  * The reminder says the medication's name, dosage and frequency as recorded: it only helps the
- * patient remember, never says whether to take it. Nothing starts until [observe] is collected.
+ * patient remember, never says whether to take it. Live observation and finite cached restoration
+ * use the same scheduling policy.
  */
 class ReconcileMedicationReminders(
     private val medications: MedicationRepository = MedicationRepositoryProvider.repository,
