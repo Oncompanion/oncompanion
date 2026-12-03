@@ -152,7 +152,10 @@ class FakeMedicationRepository(
             createdAt = existing.createdAt,
             addedBy = existing.addedBy,
             addedByName = existing.addedByName,
-            answeredAt = if (answered) clock() else existing.answeredAt,
+            // Like the rules: answered only when a waiting one is confirmed, never again after
+            answeredAt =
+                if (answered && existing.confirmation == PrescriptionConfirmation.PENDING) clock()
+                else existing.answeredAt,
         ),
     )
   }
