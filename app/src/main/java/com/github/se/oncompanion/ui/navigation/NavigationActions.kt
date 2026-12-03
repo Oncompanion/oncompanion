@@ -141,6 +141,8 @@ object Screen {
   /** The [SYMPTOM_EDIT] screen of the symptom [symptomId]. */
   fun symptomEdit(symptomId: String) = "symptoms_edit/$symptomId"
 
+  const val SYMPTOM_SUMMARY = "symptoms_summary"
+
   // Route.PRESCRIPTIONS
   const val PRESCRIPTIONS = "prescriptions_home"
   const val PRESCRIPTION_ADD = "prescriptions_add"

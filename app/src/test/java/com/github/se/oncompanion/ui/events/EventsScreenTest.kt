@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.events
@@ -213,7 +214,7 @@ class EventsScreenTest {
 
     val card = C.Tag.eventCard(yoga.id)
     composeTestRule.onNodeWithTag(card).assertIsDisplayed()
-    assertTextInside("Sat 3 Oct · 10:00", card)
+    assertTextInside("Oct 3, 2026 · 10:00 AM", card)
     assertTextInside(yoga.place, card)
     assertTextInside(yoga.title, card)
     assertTextInside(yoga.summary, card)

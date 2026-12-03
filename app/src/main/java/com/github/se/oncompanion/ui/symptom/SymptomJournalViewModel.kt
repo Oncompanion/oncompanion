@@ -60,6 +60,8 @@ data class JournalDay(val date: LocalDate, val entries: List<JournalEntry>)
  * @property canAdd whether a symptom can be added: to the user's own journal, or to the patient's
  *   if they let this caregiver add symptoms, once the access is known
  * @property isNotShared in caregiver mode, the patient doesn't share their symptoms: no entries
+ * @property canOpenSummary whether the symptoms summary is offered: it is the patient's, to show
+ *   their doctor, so a caregiver isn't offered it
  */
 data class SymptomJournalUiState(
     val today: LocalDate,
@@ -68,6 +70,7 @@ data class SymptomJournalUiState(
     val hasError: Boolean = false,
     val canAdd: Boolean = false,
     val isNotShared: Boolean = false,
+    val canOpenSummary: Boolean = false,
 )
 
 /**
@@ -91,7 +94,10 @@ class SymptomJournalViewModel(
 
   private val observeSection = ObserveCareSection(resolveSection)
 
-  private val _uiState = MutableStateFlow(SymptomJournalUiState(today = LocalDate.now(clock)))
+  private val _uiState =
+      MutableStateFlow(
+          SymptomJournalUiState(today = LocalDate.now(clock), canOpenSummary = patientUid == null)
+      )
   val uiState: StateFlow<SymptomJournalUiState> = _uiState.asStateFlow()
 
   private var observation: Job? = null

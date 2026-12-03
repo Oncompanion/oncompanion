@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -54,11 +55,13 @@ import com.github.se.oncompanion.model.speech.SpeechRecognizer
 import com.github.se.oncompanion.model.speech.SpeechRecognizerProvider
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.reminder.RemindersViewModel
 import com.github.se.oncompanion.utils.EmulatorGoogleSignIn
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.EndToEndTestDriver
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.ScriptedSpeechRecognizer
+import com.github.se.oncompanion.utils.hasRegisteredAlarm
 import java.io.File
 import java.time.Clock
 import java.time.Duration
@@ -71,6 +74,7 @@ import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.tasks.await
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -334,24 +338,100 @@ class M1EndToEndTest {
       opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
       assertTrue("Notification tap opens MainActivity", opened != null)
       compose.waitForIdle()
-      // Through the Compose rule, as for the appointment: UiAutomator's waits don't let it load
-      val shown = runCatching {
-        compose.waitUntil(timeoutMillis = 15_000) {
-          device.hasObject(By.text(context.getString(R.string.prescription_detail_title))) &&
-              device.hasObject(By.textContains("Fictional tablet"))
-        }
-      }
-          .isSuccess
+      // Advance Compose while the asynchronously loaded prescription becomes visible.
+      ui.waitFor(
+              hasTestTag(C.Tag.prescription_detail_content) and
+                  hasAnyDescendant(hasText("Fictional tablet")),
+              failure = "The notification must open the matching prescription.",
+          )
+          .assertIsDisplayed()
       device.executeShellCommand(
           "screencap -p /sdcard/Download/oncompanion-medication-reminder-prescription.png"
       )
-      val hierarchy = java.io.ByteArrayOutputStream()
-      if (!shown) device.dumpWindowHierarchy(hierarchy)
-      assertTrue("The prescription is shown: $hierarchy", shown)
     } finally {
       ReminderSchedulerProvider.scheduler.cancel(key)
       opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
       instrumentation.removeMonitor(monitor)
+    }
+  }
+
+  @Test
+  fun appointmentReminders_restoreOffline_andReturnAfterSignOutAndSignIn() {
+    val context = compose.activity.applicationContext
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    if (Build.VERSION.SDK_INT >= 33)
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    if (Build.VERSION.SDK_INT >= 31)
+        instrumentation.uiAutomation
+            .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+            .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+    ReminderSchedulerProvider.install(context)
+    com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider.install(context)
+    MedicationReminderPlansProvider.install(context)
+    ReminderCleanupProvider.install(context)
+    // AppHostActivity hosts navigation only; start the same observer MainActivity owns.
+    compose.runOnUiThread { ViewModelProvider(compose.activity)[RemindersViewModel::class.java] }
+    ui.startApp(signIn)
+    signInAndOnboard(firstName = "Sam")
+    val owner = checkNotNull(FirebaseEmulator.auth.currentUser).uid
+    val id = runBlocking {
+      AppointmentRepositoryProvider.repository.addAppointment(
+          owner,
+          Appointment(
+              "",
+              "Fictional recovery visit",
+              Instant.now().plusSeconds(86400),
+              AppointmentType.OTHER,
+          ),
+      )
+    }
+    val key = ReminderKey(owner, "appointment", id)
+    val restore = com.github.se.oncompanion.domain.reminder.RestoreReminders()
+    try {
+      runBlocking {
+        // Model category choices already cached by a previous foreground session.
+        NotificationPreferencesRepositoryProvider.repository.set(
+            owner,
+            NotificationCategory.APPOINTMENTS,
+            true,
+        )
+        NotificationPreferencesRepositoryProvider.repository.set(
+            owner,
+            NotificationCategory.MEDICATIONS,
+            true,
+        )
+        FirebaseEmulator.firestore.waitForPendingWrites().await()
+        FirebaseEmulator.firestore.disableNetwork().await()
+        try {
+          org.junit.Assert.assertEquals(
+              com.github.se.oncompanion.domain.reminder.ReminderRestoration.COMPLETE,
+              restore(),
+          )
+          assertTrue(AppointmentReminderPlansProvider.repository.read(owner).containsKey(id))
+          assertTrue(hasRegisteredAlarm(key))
+          ReminderSchedulerProvider.scheduler.cancel(key)
+          org.junit.Assert.assertFalse(hasRegisteredAlarm(key))
+          // Scheduling receipts survive Android losing alarms, as on reboot.
+          org.junit.Assert.assertEquals(
+              com.github.se.oncompanion.domain.reminder.ReminderRestoration.COMPLETE,
+              restore(),
+          )
+          assertTrue("Offline recovery must register the Android alarm", hasRegisteredAlarm(key))
+        } finally {
+          FirebaseEmulator.firestore.enableNetwork().await()
+        }
+      }
+      ui.open(C.Tag.overview_shortcut_profile, hasTestTag(C.Tag.profile_screen))
+      signOut()
+      assertTrue(AppointmentReminderPlansProvider.repository.read(owner).isEmpty())
+      signInAgain(firstName = "Sam", nextAppointment = "Fictional recovery visit")
+      compose.waitUntil(15_000) { hasRegisteredAlarm(key) }
+      assertTrue(AppointmentReminderPlansProvider.repository.read(owner).containsKey(id))
+    } finally {
+      ReminderSchedulerProvider.scheduler.cancel(key)
     }
   }
 

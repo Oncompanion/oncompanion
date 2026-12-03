@@ -1116,6 +1116,8 @@ class AppNavHostTest {
           .isNotEmpty()
     }
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_add).assertDoesNotExist()
+    // The summary is the patient's to show their doctor
+    composeTestRule.onNodeWithTag(C.Tag.symptom_journal_summary).assertDoesNotExist()
   }
 
   @Test
@@ -2446,6 +2448,31 @@ class AppNavHostTest {
           .performScrollTo()
           .assertIsNotSelected()
     }
+  }
+
+  @Test
+  fun symptomJournalSummaryButton_opensTheSummary_andBackReturns() {
+    val symptoms =
+        FakeSymptomRepository().apply {
+          seed(
+              "patient",
+              SymptomEntry(
+                  id = "s1",
+                  types = listOf(SymptomType.FATIGUE),
+                  occurredAt = Instant.now().minus(1, ChronoUnit.HOURS),
+              ),
+          )
+        }
+    setNavHost(Route.SYMPTOMS, authRepository = signedInPatient(), symptomRepository = symptoms)
+    composeTestRule.onNodeWithTag(C.Tag.symptom_journal_summary).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_screen).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.SYMPTOM_SUMMARY, NavigationActions(navController).currentRoute())
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_back_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptoms_screen).assertIsDisplayed()
   }
 
   @Test
