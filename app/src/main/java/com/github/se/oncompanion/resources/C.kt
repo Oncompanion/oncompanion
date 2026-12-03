@@ -23,6 +23,7 @@ object C {
     const val appointment_delete_confirm = "appointment_delete_confirm"
     const val appointment_delete_cancel = "appointment_delete_cancel"
     const val appointment_delete_error = "appointment_delete_error"
+    const val appointment_summary_card = "appointment_summary_card"
     // Appointment form
     const val appointment_screen = "appointment_screen"
     const val appointment_back = "appointment_back"

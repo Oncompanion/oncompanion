@@ -391,6 +391,9 @@ private fun SessionNavHost(
               if (navController.currentBackStackEntry == entry) navigationActions.goBack()
             },
             caregiverOf = chosenPatient?.firstName,
+            // The patient's summary since their last appointment, for this one; Back returns here
+            onOpenSummary =
+                dropUnlessResumed { navigationActions.navigateTo(Screen.symptomSummary(id)) },
         )
       }
       composable(
@@ -592,7 +595,7 @@ private fun SessionNavHost(
             caregiverOf = chosenPatient?.firstName,
         )
       }
-      // The patient's own summary: the journal offers it only to them
+      // The patient's own summary: the journal and their appointments offer it only to them
       composable(
           Screen.SYMPTOM_SUMMARY,
           arguments =
