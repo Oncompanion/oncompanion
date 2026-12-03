@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.auth.SignOut
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
@@ -138,7 +139,9 @@ class ProfileSignOutScreenTest {
         ProfileViewModel(
             auth,
             profiles,
-            SignOut(auth, FakeLocalSessionRepository()).apply { initialize(FakeCleanupJournal()) },
+            SignOut(auth, FakeLocalSessionRepository(), reminders = FakeReminderCleanup()).apply {
+              initialize(FakeCleanupJournal())
+            },
         )
     compose.setContent {
       ProfileScreen(
@@ -174,7 +177,9 @@ class ProfileSignOutScreenTest {
         ProfileViewModel(
             auth,
             profiles,
-            SignOut(auth, FakeLocalSessionRepository()).apply { initialize(FakeCleanupJournal()) },
+            SignOut(auth, FakeLocalSessionRepository(), reminders = FakeReminderCleanup()).apply {
+              initialize(FakeCleanupJournal())
+            },
         )
     val gate = CompletableDeferred<Unit>()
     val provider = FakeGoogleCredentialProvider(onClear = { gate.await() })

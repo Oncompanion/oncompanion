@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.notification
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -35,11 +37,15 @@ import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation.PENDING
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.settings.DateFormatPreference
+import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.colorAt
+import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
@@ -48,6 +54,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Locale
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -67,6 +74,11 @@ class CircleNotificationCardTest {
   private fun string(id: Int) = context.getString(id)
 
   private val opened = mutableListOf<String>()
+
+  /**
+   * The formats chosen in Settings: a written date and 24-hour times unless a test changes them.
+   */
+  private var formats = DateTimeFormats(Locale.US, "d MMM uuuu", deviceUses24Hours = true)
 
   private fun prescription(
       confirmation: PrescriptionConfirmation,
@@ -102,15 +114,17 @@ class CircleNotificationCardTest {
   ) {
     compose.setContent {
       OncompanionTheme {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-          CircleNotificationCard(
-              CircleCard(
-                  notification.copy(actorFirstName = by),
-                  time,
-                  prescription?.let(CircleItem::OfPrescription),
-              ),
-              { opened += it },
-          )
+        CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+          Column(Modifier.verticalScroll(rememberScrollState())) {
+            CircleNotificationCard(
+                CircleCard(
+                    notification.copy(actorFirstName = by),
+                    time,
+                    prescription?.let(CircleItem::OfPrescription),
+                ),
+                { opened += it },
+            )
+          }
         }
       }
     }
@@ -128,14 +142,16 @@ class CircleNotificationCardTest {
   ) {
     compose.setContent {
       OncompanionTheme {
-        CircleNotificationCard(
-            CircleCard(
-                notification.copy(kind = kind, itemId = itemId, actorFirstName = by),
-                time,
-                item,
-            ),
-            { opened += it },
-        )
+        CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+          CircleNotificationCard(
+              CircleCard(
+                  notification.copy(kind = kind, itemId = itemId, actorFirstName = by),
+                  time,
+                  item,
+              ),
+              { opened += it },
+          )
+        }
       }
     }
   }
@@ -201,13 +217,42 @@ class CircleNotificationCardTest {
 
     compose.onNodeWithText("Sophie · 18:30 · added").assertIsDisplayed()
     compose.onNodeWithText("Blood test").assertIsDisplayed()
-    compose.onNodeWithText("Thu 8 Oct · 10:00 · HUG, ground floor").assertIsDisplayed()
+    compose.onNodeWithText("8 Oct 2026 · 10:00 · HUG, ground floor").assertIsDisplayed()
     compose.onNodeWithText(string(R.string.circle_sheet_see_appointment)).assertIsDisplayed()
     compose
         .onNodeWithTag(linkOf(NotificationKind.APPOINTMENT_ADDED, "appt-1"))
         .assertHeightIsAtLeast(48.dp)
         .performClick()
     assertEquals(listOf(Screen.appointmentDetail("appt-1")), opened)
+  }
+
+  @Test
+  fun theTimesAndTheDay_followTheFormatsChosenInSettings() {
+    formats =
+        DateTimeFormats(
+            Locale.US,
+            "d MMM uuuu",
+            deviceUses24Hours = true,
+            dateChoice = DateFormatPreference.DAY_MONTH_YEAR,
+            timeChoice = TimeFormatPreference.TWELVE_HOUR,
+        )
+    val bloodTest =
+        Appointment(
+            id = "appt-1",
+            title = "Blood test",
+            scheduledAt = october8At10,
+            type = AppointmentType.CONSULTATION,
+            location = "HUG, ground floor",
+        )
+    showItem(
+        NotificationKind.APPOINTMENT_ADDED,
+        "appt-1",
+        CircleItem.OfAppointment(bloodTest),
+        LocalTime.of(18, 30),
+    )
+
+    compose.onNodeWithText("Sophie · 6:30 PM · added").assertIsDisplayed()
+    compose.onNodeWithText("08/10/2026 · 10:00 AM · HUG, ground floor").assertIsDisplayed()
   }
 
   @Test
@@ -227,7 +272,7 @@ class CircleNotificationCardTest {
         LocalTime.of(18, 30),
     )
 
-    compose.onNodeWithText("Thu 8 Oct · 10:00").assertIsDisplayed()
+    compose.onNodeWithText("8 Oct 2026 · 10:00").assertIsDisplayed()
   }
 
   @Test
@@ -242,7 +287,7 @@ class CircleNotificationCardTest {
 
     compose.onNodeWithText("Marc · 09:40 · confirmed for you").assertIsDisplayed()
     compose.onNodeWithText("Gentle yoga for patients").assertIsDisplayed()
-    compose.onNodeWithText("Sat 10 Oct · 10:00 · Wellness center").assertIsDisplayed()
+    compose.onNodeWithText("10 Oct 2026 · 10:00 · Wellness center").assertIsDisplayed()
     compose.onNodeWithText(string(R.string.circle_sheet_see_event)).assertIsDisplayed()
     compose.onNodeWithTag(linkOf(NotificationKind.EVENT_CONFIRMED, "yoga")).performClick()
     assertEquals(listOf(Screen.eventDetail("yoga")), opened)
@@ -298,7 +343,7 @@ class CircleNotificationCardTest {
     show(prescription(PrescriptionConfirmation.PENDING))
 
     compose.onNodeWithText("M").assertIsDisplayed()
-    // The time as on the Overview, whatever the phone's 12- or 24-hour setting
+    // The time in the chosen format, here the 24-hour clock
     compose.onNodeWithText("Marc · 08:05 · added").assertIsDisplayed()
     compose.onNodeWithText("Dr. Martin").assertIsDisplayed()
     compose.onNodeWithText(string(R.string.circle_sheet_to_confirm)).assertIsDisplayed()

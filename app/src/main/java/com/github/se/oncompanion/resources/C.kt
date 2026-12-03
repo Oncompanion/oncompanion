@@ -81,6 +81,14 @@ object C {
 
     fun planningItem(key: String) = "planning_item_$key"
 
+    const val planning_today_chip = "planning_today_chip"
+
+    fun planningDayLine(date: String) = "planning_day_line_$date"
+
+    fun planningDoses(date: String) = "planning_doses_$date"
+
+    fun planningMonth(month: String) = "planning_month_$month"
+
     const val main_screen_container = "main_screen_container"
 
     const val sign_in_screen = "sign_in_screen"
@@ -148,6 +156,7 @@ object C {
     const val overview_check_in_sheet_error = "overview_check_in_sheet_error"
     const val overview_check_in_sheet_save = "overview_check_in_sheet_save"
     const val overview_check_in_sheet_saving = "overview_check_in_sheet_saving"
+    const val overview_check_in_sheet_speak = "overview_check_in_sheet_speak"
     const val overview_saved = "overview_saved"
     const val overview_saved_entry = "overview_saved_entry"
     const val overview_saved_undo = "overview_saved_undo"
@@ -174,6 +183,7 @@ object C {
     const val bottom_navigation_tab_prescriptions = "bottom_navigation_tab_prescriptions"
     const val bottom_navigation_prescriptions_badge = "bottom_navigation_prescriptions_badge"
     const val planning_screen = "planning_screen"
+    const val planning_back = "planning_back"
     const val events_screen = "events_screen"
     const val events_title = "events_title"
     const val events_empty_state = "events_empty_state"
@@ -253,6 +263,7 @@ object C {
     const val symptom_edit_loading = "symptom_edit_loading"
     const val symptom_edit_error = "symptom_edit_error"
     const val symptom_edit_retry = "symptom_edit_retry"
+    const val symptom_edit_unavailable = "symptom_edit_unavailable"
     const val symptom_edit_not_found = "symptom_edit_not_found"
     const val symptom_detail_edit = "symptom_detail_edit"
     const val symptom_detail_symptoms = "symptom_detail_symptoms"
@@ -275,6 +286,17 @@ object C {
     const val symptom_voice_not_now = "symptom_voice_not_now"
     const val symptom_voice_downloading = "symptom_voice_downloading"
     const val symptom_voice_online_only = "symptom_voice_online_only"
+    // Symptoms summary
+    const val symptom_summary_screen = "symptom_summary_screen"
+    const val symptom_summary_loading = "symptom_summary_loading"
+    const val symptom_summary_error = "symptom_summary_error"
+    const val symptom_summary_retry = "symptom_summary_retry"
+    const val symptom_summary_list = "symptom_summary_list"
+    const val symptom_summary_appointment = "symptom_summary_appointment"
+    const val symptom_summary_period = "symptom_summary_period"
+    const val symptom_summary_headline = "symptom_summary_headline"
+    const val symptom_summary_empty = "symptom_summary_empty"
+    const val symptom_journal_summary = "symptom_journal_summary"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"
     // Settings
@@ -303,12 +325,19 @@ object C {
     const val settings_date_format_screen = "settings_date_format_screen"
     const val settings_format_preview = "settings_format_preview"
     const val settings_text_size = "settings_text_size"
+    const val settings_notifications = "settings_notifications"
+    const val notification_settings_screen = "notification_settings_screen"
+    const val notification_settings_access = "notification_settings_access"
+    const val notification_settings_access_action = "notification_settings_access_action"
 
     /** Identifies a clock-format option by its stable preference name. */
     fun settingsTimeChoice(name: String) = "settings_time_choice_$name"
 
     /** Identifies a date-format option by its stable preference name. */
     fun settingsDateChoice(name: String) = "settings_date_choice_$name"
+
+    /** Identifies a Notifications settings switch by its reminder category's name. */
+    fun notificationSettingsSwitch(name: String) = "notification_settings_switch_$name"
 
     // Profile
     const val profile_edit = "profile_edit"
@@ -398,6 +427,12 @@ object C {
      * [com.github.se.oncompanion.model.symptom.SymptomType] name.
      */
     fun symptomDetailStrengthBar(type: String) = "symptom_detail_strength_bar_$type"
+
+    /** The header of a day of the summary's entries; [date] is ISO. */
+    fun symptomSummaryDay(date: String) = "symptom_summary_day_$date"
+
+    /** An entry of the summary, by its ID. */
+    fun symptomSummaryEntry(symptomId: String) = "symptom_summary_entry_$symptomId"
 
     // Care circle
     const val care_circle_back_button = "care_circle_back_button"
@@ -520,6 +555,21 @@ object C {
     // The caregiver header's "Whose care?" button when something is new
     const val overview_whose_care_dot = "overview_whose_care_dot"
     const val overview_whose_care_glow = "overview_whose_care_glow"
+
+    /** The sheet's "You can also tap a boat on the lake." */
+    const val whose_care_lake_hint = "whose_care_lake_hint"
+
+    /** [uid]'s boat on the caregiver's lake, wherever it sails. */
+    fun caregiverLakeBoat(uid: String) = "caregiver_lake_boat_$uid"
+
+    /** The label of the person shown now, under the notch's boat. */
+    const val caregiver_lake_shown = "caregiver_lake_shown"
+
+    /** What tapping [uid]'s boat behind does: show their day. */
+    fun caregiverLakeSwitch(uid: String) = "caregiver_lake_switch_$uid"
+
+    /** The small far boat that opens "Whose care?", for the people without a boat. */
+    const val caregiver_lake_more = "caregiver_lake_more"
 
     const val removed_from_circle_snackbar = "removed_from_circle_snackbar"
 
@@ -715,7 +765,7 @@ object C {
     /** The card of the "Your circle" notification with this ID. */
     fun circleSheetCard(notificationId: String) = "circle_sheet_card_$notificationId"
 
-    /** The "See prescription" link of the notification with this ID. */
+    /** What opens the item of the notification with this ID: its link, or a symptom's row. */
     fun circleSheetOpen(notificationId: String) = "circle_sheet_open_$notificationId"
 
     // Medication reminders in the prescription form

@@ -1,10 +1,13 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.symptom
 
 import androidx.lifecycle.ViewModelStore
+import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.carecircle.CarePermission.SYMPTOMS
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
@@ -182,7 +185,7 @@ class AddSymptomViewModelTest {
             repository,
             clock,
             speechRecognizer = speech,
-            picked = SymptomType.FEVER,
+            picked = PickedSymptoms(listOf(SymptomType.FEVER)),
             symptomName = ::listedName,
         )
     assertEquals(listOf(SymptomType.FEVER), viewModel.state.types)
@@ -868,12 +871,13 @@ class AddSymptomViewModelTest {
                 clock,
                 symptomId = logged.id,
                 speechRecognizer = speech,
-                picked = SymptomType.PAIN,
+                picked = PickedSymptoms(listOf(SymptomType.PAIN), mapOf(SymptomType.PAIN to 3)),
                 symptomName = ::listedName,
             )
         advanceUntilIdle()
 
         assertEquals(listOf(SymptomType.FATIGUE), viewModel.state.types)
+        assertEquals(logged.strengths, viewModel.state.strengths)
         assertFalse(viewModel.state.hasChanges)
       }
 
@@ -1889,18 +1893,108 @@ class AddSymptomViewModelTest {
 
   // ----- Speaking from the Overview -----
 
-  /** A form opened from the Overview's mic, to speak. */
-  private fun openedToSpeak() =
+  /** A form opened from the Overview's mic to speak, with what was [picked] in its sheet. */
+  private fun openedToSpeak(picked: PickedSymptoms = PickedSymptoms()) =
       AddSymptomViewModel(
           auth,
           repository,
           clock,
           speechRecognizer = speech,
           locale = Locale.ENGLISH,
+          picked = picked,
           symptomName = ::listedName,
           declinedDownloads = declined,
           speakOnOpen = true,
       )
+
+  @Test
+  fun openedToSpeak_fromTheSheet_keepsWhatWasPicked_andTheDraftAddsToIt() =
+      runTest(dispatcher) {
+        // Nausea at 4 and fatigue without a strength in the sheet; a strength for a symptom not
+        // picked, or one that can't be saved, is dropped
+        val viewModel =
+            openedToSpeak(
+                PickedSymptoms(
+                    listOf(SymptomType.NAUSEA, SymptomType.FATIGUE),
+                    mapOf(
+                        SymptomType.NAUSEA to 4,
+                        SymptomType.FATIGUE to 11,
+                        SymptomType.PAIN to 5,
+                    ),
+                )
+            )
+        assertEquals(listOf(SymptomType.NAUSEA, SymptomType.FATIGUE), viewModel.state.types)
+        assertEquals(mapOf(SymptomType.NAUSEA to 4), viewModel.state.strengths)
+        assertEquals(SymptomType.FATIGUE, viewModel.state.strengthOf)
+        assertTrue(viewModel.state.leavesOnClose)
+
+        viewModel.onOpened(hasMicrophone = true)
+        advanceUntilIdle()
+        hear(SpeechEvent.FinalText("I feel sick 7/10 and I have a headache"))
+        viewModel.onDone()
+
+        // The headache is added after them, and the nausea keeps the strength picked in the sheet
+        assertEquals(
+            listOf(SymptomType.NAUSEA, SymptomType.FATIGUE, SymptomType.HEADACHE),
+            viewModel.state.types,
+        )
+        assertEquals(4, viewModel.state.strengths[SymptomType.NAUSEA])
+        assertTrue(viewModel.state.isDrafted)
+        assertTrue(repository.symptoms(uid).isEmpty())
+      }
+
+  @Test
+  fun openedToSpeak_fromTheSheet_keepsItsTimeAndNote_andTheDraftDoesntReplaceThem() =
+      runTest(dispatcher) {
+        val yesterday = today.minusDays(1)
+        val viewModel =
+            openedToSpeak(
+                PickedSymptoms(
+                    listOf(SymptomType.OTHER),
+                    date = yesterday,
+                    time = LocalTime.of(21, 0),
+                    notes = "After lunch",
+                    otherName = "Hiccups",
+                )
+            )
+        assertEquals(yesterday, viewModel.state.date)
+        assertEquals(LocalTime.of(21, 0), viewModel.state.time)
+        assertEquals("After lunch", viewModel.state.notes)
+        assertEquals("Hiccups", viewModel.state.savedOtherName)
+        assertFalse(viewModel.state.isInFuture)
+
+        viewModel.onOpened(hasMicrophone = true)
+        advanceUntilIdle()
+        hear(SpeechEvent.FinalText("headache at 9 am"))
+        viewModel.onDone()
+
+        // The time chosen in the sheet stays; what was said follows the note
+        assertEquals(yesterday, viewModel.state.date)
+        assertEquals(LocalTime.of(21, 0), viewModel.state.time)
+        assertEquals("After lunch\nheadache at 9 am", viewModel.state.notes)
+        assertEquals(listOf(SymptomType.OTHER, SymptomType.HEADACHE), viewModel.state.types)
+      }
+
+  @Test
+  fun openedToSpeak_fromTheSheet_checksItsTimeAndOtherName_asTheFormDoes() =
+      runTest(dispatcher) {
+        // 15:00 today is still to come at 14:00
+        val later =
+            openedToSpeak(
+                PickedSymptoms(listOf(SymptomType.NAUSEA), date = today, time = LocalTime.of(15, 0))
+            )
+        assertTrue(later.state.isInFuture)
+        assertFalse(later.state.canSave)
+
+        val named =
+            openedToSpeak(
+                PickedSymptoms(
+                    listOf(SymptomType.OTHER),
+                    otherName = listedName(SymptomType.NAUSEA),
+                )
+            )
+        assertEquals(SymptomType.NAUSEA, named.state.otherNameListedAs)
+      }
 
   @Test
   fun openedToSpeak_showsTheVoiceScreenAtOnce_thenListensOnlyOnce() =
@@ -2338,23 +2432,199 @@ class AddSymptomViewModelTest {
   private fun caregiverEditing(
       entry: SymptomEntry = logged,
       symptoms: FakeSymptomRepository = repository,
+      patient: FollowedPatient =
+          FollowedPatient(
+              SYMPTOMS,
+              canAdd = setOf(SYMPTOMS),
+              canEditAndDelete = setOf(SYMPTOMS),
+          ),
+      writes: SymptomRepository = symptoms,
+      profiles: UserProfileRepository = patient.profiles,
   ): AddSymptomViewModel {
     symptoms.seed("patient", entry)
     return AddSymptomViewModel(
-        auth,
-        symptoms,
+        patient.auth,
+        writes,
         clock,
         symptomId = entry.id,
         patientUid = "patient",
-        profileRepository =
-            FakeUserProfileRepository().apply {
-              seed(UserProfile(uid, Role.CAREGIVER, firstName = "Sam"))
-            },
+        profileRepository = profiles,
         speechRecognizer = speech,
         symptomName = ::listedName,
         notificationRepository = notifications,
+        resolveSection = patient.sectionAccess,
     )
   }
+
+  /** Losing edit access during attribution prevents the symptom update. */
+  @Test
+  fun caregiverEditRevokedWhileReadingNameWritesNothing() =
+      runTest(dispatcher) {
+        val patient =
+            FollowedPatient(
+                SYMPTOMS,
+                canAdd = setOf(SYMPTOMS),
+                canEditAndDelete = setOf(SYMPTOMS),
+            )
+        val nameRequested = CompletableDeferred<Unit>()
+        val releaseName = CompletableDeferred<Unit>()
+        val profiles =
+            object : UserProfileRepository by patient.profiles {
+              override fun observeProfile(uid: String): Flow<UserProfile?> = flow {
+                nameRequested.complete(Unit)
+                releaseName.await()
+                emit(UserProfile(uid, Role.CAREGIVER, firstName = "Sam"))
+              }
+            }
+        val vm = caregiverEditing(patient = patient, profiles = profiles)
+        advanceUntilIdle()
+        vm.onNotesChange("Unsaved notes")
+        vm.save()
+        advanceUntilIdle()
+        assertTrue(nameRequested.isCompleted)
+
+        patient.shares(SYMPTOMS, canAdd = setOf(SYMPTOMS))
+        advanceUntilIdle()
+        assertTrue(vm.state.isEditUnavailable)
+        releaseName.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf(logged), repository.symptoms("patient"))
+      }
+
+  /** A suspended save cannot restore its success or error after membership is removed. */
+  @Test
+  fun caregiverSaveResultAfterRemovalIsIgnored() =
+      runTest(dispatcher) {
+        for (fail in listOf(false, true)) {
+          val patient =
+              FollowedPatient(
+                  SYMPTOMS,
+                  canAdd = setOf(SYMPTOMS),
+                  canEditAndDelete = setOf(SYMPTOMS),
+              )
+          val release = CompletableDeferred<Unit>()
+          val started = CompletableDeferred<Unit>()
+          val writes =
+              object : SymptomRepository by repository {
+                override suspend fun updateSymptom(uid: String, entry: SymptomEntry) {
+                  started.complete(Unit)
+                  release.await()
+                  if (fail) throw IOException("Write failed")
+                }
+              }
+          val vm = caregiverEditing(patient = patient, writes = writes)
+          advanceUntilIdle()
+          vm.onStrengthChange(6)
+          vm.save()
+          advanceUntilIdle()
+          assertTrue(started.isCompleted)
+
+          patient.removesTheCaregiver()
+          advanceUntilIdle()
+          release.complete(Unit)
+          advanceUntilIdle()
+          assertTrue(vm.state.types.isEmpty())
+          assertEquals(SavePhase.EDITING, vm.state.save)
+          assertNull(vm.state.error)
+        }
+      }
+
+  /** A failed caregiver read can be retried, including when the record no longer exists. */
+  @Test
+  fun caregiverRetryAfterReadFailure() =
+      runTest(dispatcher) {
+        repository.observeError = IOException("Read failed")
+        val viewModel = caregiverEditing()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.hasLoadError)
+
+        repository.observeError = null
+        repository.deleteSymptom("patient", logged.id)
+        viewModel.load()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.isNotFound)
+        assertTrue(viewModel.state.types.isEmpty())
+
+        repository.seed("patient", logged)
+        advanceUntilIdle()
+        assertEquals(logged.types, viewModel.state.types)
+      }
+
+  /** A revoked edit grant clears the draft, and regrant loads the saved entry. */
+  @Test
+  fun caregiverEditRevocationShowsAccessFeedbackAndRegrantReloads() =
+      runTest(dispatcher) {
+        val patient =
+            FollowedPatient(
+                SYMPTOMS,
+                canAdd = setOf(SYMPTOMS),
+                canEditAndDelete = setOf(SYMPTOMS),
+            )
+        val vm = caregiverEditing(patient = patient)
+        advanceUntilIdle()
+        vm.onNotesChange("Unsaved notes")
+
+        patient.shares(SYMPTOMS, canAdd = setOf(SYMPTOMS))
+        advanceUntilIdle()
+        assertTrue(vm.state.isEditUnavailable)
+        assertFalse(vm.state.isNotFound)
+        assertTrue(vm.state.notes.isEmpty())
+        assertFalse(vm.state.canSave)
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(listOf(logged), repository.symptoms("patient"))
+
+        patient.shares(SYMPTOMS, canAdd = setOf(SYMPTOMS), canEditAndDelete = setOf(SYMPTOMS))
+        advanceUntilIdle()
+        assertTrue(vm.state.isFormShown)
+        assertFalse(vm.state.isEditUnavailable)
+        assertEquals(logged.notes.orEmpty(), vm.state.notes)
+      }
+
+  /** Signing out while a caregiver draft is open clears the patient's details. */
+  @Test
+  fun caregiverSignOutClearsOpenDraft() =
+      runTest(dispatcher) {
+        val patient =
+            FollowedPatient(
+                SYMPTOMS,
+                canAdd = setOf(SYMPTOMS),
+                canEditAndDelete = setOf(SYMPTOMS),
+            )
+        val viewModel = caregiverEditing(patient = patient)
+        advanceUntilIdle()
+        viewModel.onStrengthChange(6)
+
+        patient.auth.signOut()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.hasLoadError)
+        assertTrue(viewModel.state.types.isEmpty())
+      }
+
+  /** Removing membership clears the open symptom draft and prevents an update. */
+  @Test
+  fun caregiverMembershipRemovalClearsOpenDraft() =
+      runTest(dispatcher) {
+        val patient =
+            FollowedPatient(
+                SYMPTOMS,
+                canAdd = setOf(SYMPTOMS),
+                canEditAndDelete = setOf(SYMPTOMS),
+            )
+        val viewModel = caregiverEditing(patient = patient)
+        advanceUntilIdle()
+        viewModel.onStrengthChange(6)
+
+        patient.removesTheCaregiver()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.types.isEmpty())
+        assertTrue(viewModel.state.isEditUnavailable)
+        assertFalse(viewModel.state.isNotFound)
+        viewModel.save()
+        advanceUntilIdle()
+        assertEquals(listOf(logged), repository.symptoms("patient"))
+      }
 
   @Test
   fun caregiver_editsThePatientsSymptom_signedAsEditor_keepingWhoAddedIt() =
@@ -2371,7 +2641,7 @@ class AddSymptomViewModelTest {
         assertTrue(repository.symptoms(uid).isEmpty())
         val saved = repository.symptoms("patient").single()
         assertEquals(mapOf(SymptomType.FATIGUE to 6), saved.strengths)
-        assertEquals(uid, saved.editedBy)
+        assertEquals("caregiver", saved.editedBy)
         assertEquals("Sam", saved.editedByName)
         assertEquals("bob", saved.addedBy)
         assertEquals("Bob", saved.addedByName)
@@ -2452,7 +2722,7 @@ class AddSymptomViewModelTest {
         val saved = repository.symptoms("patient").single()
         assertEquals("Slept badly", saved.notes)
         assertEquals(logged.intensity, saved.intensity)
-        assertEquals(uid, saved.editedBy)
+        assertEquals("caregiver", saved.editedBy)
       }
 
   /** The patient deletes the symptom while the caregiver edits it: the save can't bring it back. */

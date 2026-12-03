@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.common
@@ -8,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.domain.auth.SignOutState
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.session.RejectedWrites
@@ -46,7 +48,9 @@ class RejectedWriteViewModelTest {
   }
 
   private fun signOut(scope: CoroutineScope) =
-      SignOut(auth, FakeLocalSessionRepository(), scope).apply { initialize(FakeCleanupJournal()) }
+      SignOut(auth, FakeLocalSessionRepository(), scope, reminders = FakeReminderCleanup()).apply {
+        initialize(FakeCleanupJournal())
+      }
 
   private suspend fun TestScope.signOutCompletely(signOut: SignOut) {
     auth.signInWithGoogle("alice")
