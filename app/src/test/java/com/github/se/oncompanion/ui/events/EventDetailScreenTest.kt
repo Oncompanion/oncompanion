@@ -29,17 +29,26 @@ import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.event.Event
+import com.github.se.oncompanion.model.event.EventRegistration
 import com.github.se.oncompanion.model.event.FakeEventRegistrationRepository
 import com.github.se.oncompanion.model.event.FakeEventRepository
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.settings.DateFormatPreference
+import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.carecircle.label
+import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import java.time.Clock
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -137,7 +146,7 @@ class EventDetailScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.event_detail_event_title)
         .assertTextEquals("Gentle yoga for patients")
-    assertTextInside("Sat 3 Oct · 10:00 – 11:30", C.Tag.event_detail_date_time)
+    assertTextInside("Oct 3, 2026 · 10:00 AM – 11:30 AM", C.Tag.event_detail_date_time)
     assertTextInside(
         context.getString(R.string.event_detail_date_time),
         C.Tag.event_detail_date_time,
@@ -157,20 +166,39 @@ class EventDetailScreenTest {
         )
     )
 
-    assertTextInside("Sat 3 Oct · 10:00", C.Tag.event_detail_date_time)
+    assertTextInside("Oct 3, 2026 · 10:00 AM", C.Tag.event_detail_date_time)
     composeTestRule.onNodeWithTag(C.Tag.event_detail_category).assertDoesNotExist()
   }
 
   @Test
-  fun eventEndingAnotherDay_showsBothDates() {
-    setContent(
-        EventDetailUiState(
-            event = yoga.copy(endDateTime = LocalDateTime.of(2026, 10, 4, 12, 0)),
-            isLoading = false,
+  fun eventEndingAnotherDayShowsBothDatesInTheChosenFormat() {
+    val formats =
+        DateTimeFormats(
+            Locale.US,
+            "MMM d, y",
+            true,
+            DateFormatPreference.YEAR_MONTH_DAY,
+            TimeFormatPreference.TWELVE_HOUR,
         )
-    )
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+        EventDetailContent(
+            uiState =
+                EventDetailUiState(
+                    event = yoga.copy(endDateTime = LocalDateTime.of(2026, 10, 4, 12, 0)),
+                    isLoading = false,
+                ),
+            onBack = {},
+            onRetry = {},
+            onConfirmRegistration = {},
+            onRequestRemoval = {},
+            onCancelRemoval = {},
+            onRemoveRegistration = {},
+        )
+      }
+    }
 
-    assertTextInside("Sat 3 Oct · 10:00 – Sun 4 Oct · 12:00", C.Tag.event_detail_date_time)
+    assertTextInside("2026-10-03 · 10:00 AM – 2026-10-04 · 12:00 PM", C.Tag.event_detail_date_time)
   }
 
   @Test
@@ -446,6 +474,44 @@ class EventDetailScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.event_detail_confirm).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.event_detail_remove).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.event_detail_registration_error).assertDoesNotExist()
+  }
+
+  @Test
+  fun screen_showingAConfirmationForThePatient_marksItsNewsSeen() {
+    val registrations = FakeEventRegistrationRepository()
+    registrations.confirm("alice", "yoga", EventRegistration("sam", "Sam"))
+    val auth =
+        FakeAuthRepository(onSignIn = { AuthUser(uid = "alice") }).also {
+          runBlocking { it.signInWithGoogle("token") }
+        }
+    val zone = ZoneId.of("Europe/Zurich")
+    val clock = Clock.fixed(yoga.startDateTime.minusDays(1).atZone(zone).toInstant(), zone)
+    val notifications = FakeNotificationRepository { clock.instant() }
+    notifications.deliver(
+        "alice",
+        CircleNotification(
+            kind = NotificationKind.EVENT_CONFIRMED,
+            itemId = "yoga",
+            actorUid = "sam",
+            actorFirstName = "Sam",
+            createdAt = clock.instant().minusSeconds(60),
+        ),
+    )
+    val viewModel =
+        EventDetailViewModel(
+            "yoga",
+            FakeEventRepository(listOf(yoga)),
+            registrations,
+            auth,
+            clock,
+            notifications = notifications,
+        )
+    composeTestRule.setContent {
+      EventDetailScreen(eventId = "yoga", onBack = {}, viewModel = viewModel)
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.event_detail_registration_confirmed).assertIsDisplayed()
+    composeTestRule.waitUntil { notifications.notificationsOf("alice").single().seen }
   }
 
   @Test

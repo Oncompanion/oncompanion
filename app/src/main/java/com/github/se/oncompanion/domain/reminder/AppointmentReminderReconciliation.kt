@@ -55,12 +55,58 @@ internal class AppointmentReminderReconciliation(
       text: AppointmentReminderText,
       disabled: Set<String> = emptySet(),
       suspended: Set<String> = emptySet(),
+  ): AppointmentReminderSync =
+      reconcileSnapshot(
+          owner,
+          Snapshot(entries, complete = true),
+          enabled,
+          repairUndelivered,
+          text,
+          disabled,
+          suspended,
+      )
+
+  /** Repairs cached entries without treating absent records as deletions. */
+  fun restore(
+      owner: String,
+      entries: List<Appointment>,
+      enabled: Boolean,
+      text: AppointmentReminderText,
   ): AppointmentReminderSync = SessionAccess.immediate {
+    if (!enabled) pauseSaved(owner)
+    reconcileSnapshot(
+        owner,
+        Snapshot(entries, complete = false),
+        enabled,
+        true,
+        text,
+        emptySet(),
+        emptySet(),
+    )
+  }
+
+  private data class Snapshot(val entries: List<Appointment>, val complete: Boolean)
+
+  private fun reconcileSnapshot(
+      owner: String,
+      snapshot: Snapshot,
+      enabled: Boolean,
+      repairUndelivered: Boolean,
+      text: AppointmentReminderText,
+      disabled: Set<String>,
+      suspended: Set<String>,
+  ): AppointmentReminderSync = SessionAccess.immediate {
+    val entries = snapshot.entries
     val now = clock.instant()
     val saved = plans.read(owner).toMutableMap()
     val eligible = eligibleAppointments(entries, now)
+    val known = entries.map { it.id }.toSet()
+    val ended = entries.filter { it.scheduledAt <= now }.map { it.id }.toSet()
     for (id in saved.keys.toList() - eligible.keys) {
-      scheduler.cancel(key(owner, id))
+      // Missing cached entries are unknown; explicit cached edits still update their alarms.
+      if (!snapshot.complete && id !in known) continue
+      // Keep a shown notification when its appointment ends, but still cancel revoked access.
+      if (id !in ended || !scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
       // Unknown access cancels delivery but keeps missed-time suppression for a later answer.
       if (id in suspended) saved[id] = saved.getValue(id).copy(timing = PAUSED)
       else saved.remove(id)

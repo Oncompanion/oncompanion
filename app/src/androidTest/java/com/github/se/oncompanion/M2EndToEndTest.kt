@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -22,7 +23,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,6 +38,7 @@ import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.MedicationRepositoryFirestore
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.auth.GoogleCredentialProvider
 import com.github.se.oncompanion.ui.navigation.Route
@@ -45,6 +50,7 @@ import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.Source
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -74,6 +80,7 @@ class M2EndToEndTest {
   private val ui = EndToEndTestDriver(compose)
 
   private val run = UUID.randomUUID().toString()
+  private val ligueEvent = "m2-event-$run"
   private val patient = Account("patient", "Sam")
   private val caregiver = Account("caregiver", "Julie")
   // The patient's private contact name differs from the caregiver's own account name.
@@ -139,6 +146,7 @@ class M2EndToEndTest {
     for (account in listOf(patient, caregiver)) {
       account.uid?.let { uid -> attempt { runBlocking { EmulatorTestData.deleteUserData(uid) } } }
     }
+    attempt { runBlocking { EmulatorTestData.deleteRawDocument("events/$ligueEvent") } }
     attempt { EmulatorTestData.signOut() }
     if (failures.isNotEmpty()) {
       throw AssertionError("M2 cleanup failed", failures.first()).apply {
@@ -175,6 +183,7 @@ class M2EndToEndTest {
     signOutThroughProfile()
 
     signIn(patient, patientGreeting())
+    assertTheCaregiversSymptomIsNews()
     openSymptoms(asPatient = true)
     assertSymptom("FATIGUE", patientNotes)
     val addedBy = compose.activity.getString(R.string.symptom_added_by, circleName)
@@ -289,6 +298,115 @@ class M2EndToEndTest {
     assertSymptom("FATIGUE", editedNotes)
     ui.tag(C.Tag.symptom_journal_add).assertIsDisplayed().assertIsEnabled()
     assertReadOnly(editedNotes)
+  }
+
+  /**
+   * The caregiver adds an appointment for the patient from "+ Help": the patient finds it as news
+   * in the "Your circle" sheet, and its card opens the appointment.
+   */
+  @Test
+  fun caregiversAppointment_isNewsThePatientCanOpen() {
+    ui.startApp(credentials)
+    signInAndOnboard(patient, C.Tag.onboarding_role_patient, patientGreeting())
+    inviteCaregiver(addPlanning = true)
+    ui.open(C.Tag.care_circle_back_button, patientGreeting())
+    signOutThroughProfile()
+    credentials.select(caregiver)
+    signInAndOnboard(
+        caregiver,
+        C.Tag.onboarding_role_caregiver,
+        hasTestTag(C.Tag.join_circle_screen),
+    )
+    joinCareCircle()
+
+    val title = "Blood test $run"
+    val addAppointment = C.Tag.caregiverHelpAction("ADD_APPOINTMENT")
+    ui.open(C.Tag.caregiver_overview_help, hasTestTag(addAppointment))
+    ui.open(addAppointment, hasTestTag(C.Tag.appointment_title)).replaceText(title)
+    ui.tag(C.Tag.appointment_time).performClick()
+    ui.tag(C.Tag.appointment_confirm).performClick()
+    ui.open(C.Tag.appointment_save, caregiverTitle())
+    signOutThroughProfile()
+
+    signIn(patient, patientGreeting())
+    val opensIt = opensNewsOf(NotificationKind.APPOINTMENT_ADDED)
+    ui.open(C.Tag.circle_button, opensIt)
+    ui.waitFor(hasText(title) and hasAnyAncestor(cardOf(NotificationKind.APPOINTMENT_ADDED)))
+        .assertIsDisplayed()
+    ui.open(opensIt, hasTestTag(C.Tag.appointment_detail_content))
+    ui.waitFor(hasText(title)).assertIsDisplayed()
+    // Back to the Overview, as the other journeys end
+    ui.open(C.Tag.appointment_back, patientGreeting())
+  }
+
+  /**
+   * The caregiver confirms the patient's registration to a Ligue event: the patient's page of the
+   * event, showing it confirmed, clears the news from the sailboat, and its card in the "Your
+   * circle" sheet opens the event.
+   */
+  @Test
+  fun caregiversConfirmation_isNewsThePatientCanOpen() {
+    val title = "Gentle yoga $run"
+    val startAt =
+        LocalDate.now().plusDays(1).atTime(15, 0).atZone(ZoneId.systemDefault()).toInstant()
+    runBlocking {
+      EmulatorTestData.createRawDocument(
+          "events",
+          ligueEvent,
+          """{"title": {"stringValue": "$title"}, "place": {"stringValue": "Ligue, Geneva"},
+             "summary": {"stringValue": "A gentle class"},
+             "description": {"stringValue": "Gentle yoga for patients."},
+             "startAt": {"timestampValue": "$startAt"}}""",
+      )
+    }
+    ui.startApp(credentials)
+    signInAndOnboard(patient, C.Tag.onboarding_role_patient, patientGreeting())
+    inviteCaregiver(addEvents = true)
+    ui.open(C.Tag.care_circle_back_button, patientGreeting())
+    signOutThroughProfile()
+    credentials.select(caregiver)
+    signInAndOnboard(
+        caregiver,
+        C.Tag.onboarding_role_caregiver,
+        hasTestTag(C.Tag.join_circle_screen),
+    )
+    joinCareCircle()
+
+    // The list only composes the cards on screen: scroll to ours first
+    ui.open(C.Tag.bottom_navigation_tab_events, hasTestTag(C.Tag.events_list))
+        .performScrollToKey(ligueEvent)
+    ui.open(
+        hasTestTag(C.Tag.eventCard(ligueEvent)),
+        hasTestTag(C.Tag.event_detail_event_title) and hasText(title),
+    )
+    ui.waitFor(hasTestTag(C.Tag.event_detail_confirm)).reveal().performClick()
+    ui.waitFor(hasTestTag(C.Tag.event_detail_registration_confirmed))
+    ui.open(C.Tag.event_detail_back, hasTestTag(C.Tag.events_list))
+    ui.open(C.Tag.bottom_navigation_tab_overview, caregiverTitle())
+    signOutThroughProfile()
+
+    signIn(patient, patientGreeting())
+    ui.waitFor(hasTestTag(C.Tag.circle_button_dot), unmerged = true)
+    // The sheet marks what it shows seen: open the event from the Events tab first
+    ui.open(C.Tag.bottom_navigation_tab_events, hasTestTag(C.Tag.events_list))
+        .performScrollToKey(ligueEvent)
+    ui.open(
+        hasTestTag(C.Tag.eventCard(ligueEvent)),
+        hasTestTag(C.Tag.event_detail_registration_confirmed),
+    )
+    ui.open(C.Tag.event_detail_back, hasTestTag(C.Tag.events_list))
+    ui.open(C.Tag.bottom_navigation_tab_overview, patientGreeting())
+    ui.waitFor(hasTestTag(C.Tag.circle_button_dot), unmerged = true, gone = true)
+
+    val opensIt = opensNewsOf(NotificationKind.EVENT_CONFIRMED)
+    ui.open(C.Tag.circle_button, opensIt)
+    ui.waitFor(hasText(title) and hasAnyAncestor(cardOf(NotificationKind.EVENT_CONFIRMED)))
+        .assertIsDisplayed()
+    // A small screen opens the sheet half expanded, the card's link below its edge: drag it up,
+    // as a user would
+    ui.tag(C.Tag.circle_sheet).performTouchInput { swipeUp() }
+    ui.open(opensIt, hasTestTag(C.Tag.event_detail_registration_confirmed))
+    ui.open(C.Tag.event_detail_back, patientGreeting())
   }
 
   /**
@@ -538,6 +656,37 @@ class M2EndToEndTest {
           hasTestTag(C.Tag.symptom_journal_add),
       )
 
+  /**
+   * The patient's "Your circle" sheet shows the caregiver's entry as news ("… logged for you",
+   * "Nausea"), and its row opens that entry.
+   */
+  private fun assertTheCaregiversSymptomIsNews() {
+    val loggedForYou = hasText("logged for you", substring = true)
+    ui.open(C.Tag.circle_button, loggedForYou)
+    val opensTheEntry = opensNewsOf(NotificationKind.SYMPTOM_LOGGED)
+    ui.waitFor(
+        opensTheEntry and
+            hasText(compose.activity.getString(R.string.symptom_type_nausea), substring = true)
+    )
+    ui.open(opensTheEntry, hasTestTag(C.Tag.symptom_detail_content))
+    ui.waitFor(hasText(caregiverNotes)).reveal().assertIsDisplayed()
+    ui.open(C.Tag.symptom_back_button, patientGreeting())
+  }
+
+  /**
+   * The link of a "Your circle" card about news of [kind]. Its notification's ID holds the item's,
+   * which the test doesn't know: the card is found by its kind.
+   */
+  private fun opensNewsOf(kind: NotificationKind) = taggedFor(kind, C.Tag::circleSheetOpen)
+
+  /** A "Your circle" card about news of [kind], found by its kind as [opensNewsOf] is. */
+  private fun cardOf(kind: NotificationKind) = taggedFor(kind, C.Tag::circleSheetCard)
+
+  private fun taggedFor(kind: NotificationKind, tag: (String) -> String) =
+      SemanticsMatcher("$kind news") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(tag("${kind}_")) == true
+      }
+
   private fun logSymptom(type: String, notes: String) {
     ui.open(C.Tag.symptom_journal_add, hasTestTag(C.Tag.symptomAddType(type))).performClick()
     ui.tag(C.Tag.symptom_add_notes).reveal().replaceText(notes)
@@ -589,7 +738,11 @@ class M2EndToEndTest {
     )
   }
 
-  private fun inviteCaregiver(addPrescriptions: Boolean = false) {
+  private fun inviteCaregiver(
+      addPrescriptions: Boolean = false,
+      addPlanning: Boolean = false,
+      addEvents: Boolean = false,
+  ) {
     ui.open(C.Tag.circle_button, hasTestTag(C.Tag.circle_sheet_add_someone))
     ui.open(C.Tag.circle_sheet_add_someone, hasTestTag(C.Tag.care_circle_form_first_name))
         .replaceText(circleName)
@@ -611,6 +764,14 @@ class M2EndToEndTest {
     if (addPrescriptions) {
       ui.tag(C.Tag.careCircleFormCanAdd("PRESCRIPTIONS")).reveal().assertIsOff().performClick()
       ui.tag(C.Tag.careCircleFormCanAdd("PRESCRIPTIONS")).assertIsOn()
+    }
+    for ((section, add) in listOf("PLANNING" to addPlanning, "EVENTS" to addEvents)) {
+      if (!add) continue
+      for (tag in
+          listOf(C.Tag.careCircleFormPermission(section), C.Tag.careCircleFormCanAdd(section))) {
+        ui.tag(tag).reveal().assertIsOff().performClick()
+        ui.tag(tag).assertIsOn()
+      }
     }
     ui.open(C.Tag.care_circle_form_save_button, hasTestTag(C.Tag.care_circle_invite_code))
     val displayed =

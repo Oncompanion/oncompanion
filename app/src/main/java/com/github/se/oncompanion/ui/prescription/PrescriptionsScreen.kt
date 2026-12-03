@@ -58,6 +58,7 @@ import com.github.se.oncompanion.ui.common.AddedBy
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 
 /**
@@ -89,11 +90,15 @@ fun PrescriptionsScreen(
     bottomBar: @Composable () -> Unit = {},
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-  // Keeps "This month" right while the list is on screen: refreshes when it comes back, then at
-  // each midnight
+  // While the list is on screen: keeps "This month" right (refreshed when it comes back, then at
+  // each midnight), and marks the patient's notifications about what it lists seen
   LifecycleResumeEffect(viewModel) {
     val following = viewModel.followToday()
-    onPauseOrDispose { following.cancel() }
+    val marking = viewModel.markSeenWhileShown()
+    onPauseOrDispose {
+      following.cancel()
+      marking.cancel()
+    }
   }
   PrescriptionsContent(
       uiState = uiState,
@@ -347,7 +352,7 @@ private fun PrescriptionItem(
     state: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-  val date = prescription.prescribedOn.format(prescriptionDateFormatter)
+  val date = displayDateTimeFormats().date(prescription.prescribedOn)
   val prescribedBy = prescription.prescribedBy?.trim().orEmpty()
   ListItem(
       headlineContent = {

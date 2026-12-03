@@ -1,8 +1,10 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.reminder
 
 import android.util.Log
+import com.github.se.oncompanion.model.carecircle.CareCircleInviteRepositoryFirestore
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.RejectedWritesProvider
 import com.github.se.oncompanion.model.session.SessionAccess
@@ -10,9 +12,11 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.tasks.await
 
 /**
  * [NotificationPreferencesRepository] backed by Cloud Firestore: one document at
@@ -31,6 +35,10 @@ class NotificationPreferencesRepositoryFirestore(
   // where Firebase isn't initialized, like unit tests
   private val db: FirebaseFirestore
     get() = dbProvider()
+
+  override suspend fun getCached(uid: String): NotificationPreferences = SessionAccess.operation {
+    preferencesIn(document(uid).get(Source.CACHE).await())
+  }
 
   override fun observe(uid: String): Flow<NotificationPreferences> =
       SessionAccess.snapshots {
@@ -110,7 +118,9 @@ class NotificationPreferencesRepositoryFirestore(
   // The circles the caregiver joined: their choices live in each one's document, so they go when
   // the patient removes the caregiver
   private fun followed(caregiverUid: String) =
-      db.collection(USERS_COLLECTION).document(caregiverUid).collection(FOLLOWED_COLLECTION)
+      db.collection(USERS_COLLECTION)
+          .document(caregiverUid)
+          .collection(CareCircleInviteRepositoryFirestore.PATIENTS_COLLECTION)
 
   private fun document(uid: String) =
       db.collection(USERS_COLLECTION).document(uid).collection(COLLECTION).document(DOCUMENT)
@@ -155,8 +165,6 @@ class NotificationPreferencesRepositoryFirestore(
     const val FIELD_EVENTS = "events"
     const val FIELD_MEDICATIONS = "medications"
     const val FIELD_UPDATED_AT = "updatedAt"
-    /** The circles a caregiver joined, one document per patient (`/users/{uid}/patients`). */
-    const val FOLLOWED_COLLECTION = "patients"
     // A caregiver's choices for one patient, in the document of the circle they joined
     const val FIELD_FOLLOWED_APPOINTMENTS = "remindAppointments"
     const val FIELD_FOLLOWED_EVENTS = "remindEvents"

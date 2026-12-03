@@ -5,6 +5,10 @@ package com.github.se.oncompanion.ui.notification
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.se.oncompanion.domain.notification.CircleItem
+import com.github.se.oncompanion.domain.notification.ObserveCircleItems
+import com.github.se.oncompanion.domain.notification.UnseenOnScreen
+import com.github.se.oncompanion.domain.notification.markSeenWhileShown
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.CareCircleInvite
@@ -14,10 +18,6 @@ import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CareCircleRepository
 import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.common.keepUntilExpired
-import com.github.se.oncompanion.model.medication.MedicationRepository
-import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
-import com.github.se.oncompanion.model.medication.Prescription
-import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 /**
@@ -45,15 +46,14 @@ import kotlinx.coroutines.launch
  *
  * @property notification the notification itself
  * @property time when it arrived, in the phone's time zone
- * @property prescription the prescription it is about, read live: its [Prescription.confirmation]
- *   says whether it waits for the patient, was confirmed or was rejected (a rejected one is read
- *   from where it was moved, with its medications). `null` once it is gone: deleted, or rejected
- *   and then deleted by the caregiver who added it
+ * @property item what it is about, as it is now: the prescription, symptom, appointment or event.
+ *   `null` once it is gone: deleted (a prescription also once rejected and then deleted by the
+ *   caregiver who added it), or an event no longer in the catalogue
  */
 data class CircleCard(
     val notification: CircleNotification,
     val time: LocalTime,
-    val prescription: Prescription?,
+    val item: CircleItem?,
 )
 
 /** The notifications that arrived on [date], newest first. */
@@ -89,14 +89,22 @@ sealed interface CircleSheetUiState {
     /** Nothing arrived [today]: the sheet says "Nothing new from your circle today". */
     val nothingToday: Boolean
       get() = days.none { it.date == today }
+
+    /** The IDs of the notifications in the sheet that are still unseen. */
+    val unseenIds: Set<String>
+      get() =
+          days
+              .flatMap { it.cards }
+              .map { it.notification }
+              .filterNot { it.seen }
+              .map { it.id }
+              .toSet()
   }
 }
 
 /** Whether something in the sheet is unseen: the sailboat then shows its dot. */
 val CircleSheetUiState.hasUnseen: Boolean
-  get() =
-      this is CircleSheetUiState.Circle &&
-          days.any { day -> day.cards.any { !it.notification.seen } }
+  get() = this is CircleSheetUiState.Circle && unseenIds.isNotEmpty()
 
 /** What the sailboat in the Overview header points out (design: M3, "Boat button"). */
 enum class SailboatBadge {
@@ -122,6 +130,9 @@ val CircleSheetUiState.sailboatBadge: SailboatBadge
  * sailboat button that opens it. It follows the signed-in account, so another account never sees
  * the previous one's circle.
  *
+ * Reading the circle marks nothing seen: the Overview reads it for the sailboat while the sheet is
+ * closed. The open sheet marks what it shows seen with [markSeenWhileShown].
+ *
  * @param clock the time zone the days and times are shown in, and the day the sheet calls "Today"
  */
 class CircleSheetViewModel(
@@ -131,8 +142,7 @@ class CircleSheetViewModel(
         CareCircleRepositoryProvider.repository,
     private val inviteRepository: CareCircleInviteRepository =
         CareCircleInviteRepositoryProvider.repository,
-    private val medicationRepository: MedicationRepository =
-        MedicationRepositoryProvider.repository,
+    private val items: ObserveCircleItems = ObserveCircleItems(),
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
@@ -147,6 +157,9 @@ class CircleSheetViewModel(
 
   private var observeJob: Job? = null
 
+  /** What the sheet shows that is still unseen, and whose it is; `null` when it shows none. */
+  private val unseenOnScreen = MutableStateFlow<UnseenOnScreen?>(null)
+
   /** The day the sheet calls "Today", kept right by [followToday]. */
   private val today = MutableStateFlow(LocalDate.now(clock))
 
@@ -160,6 +173,16 @@ class CircleSheetViewModel(
    * so a phone that slept past midnight (where a waiting timer stops) is right at once.
    */
   fun followToday(): Job = viewModelScope.launch { currentDay(clock).collect { today.value = it } }
+
+  /**
+   * Marks as seen everything the sheet shows, then each notification that arrives while it is open,
+   * until the returned job is cancelled: the dot then goes. The sheet runs it while it is on
+   * screen, so a notification that arrives once it is closed brings the dot back. Nothing is marked
+   * while it loads or shows an error, and only the signed-in account's notifications are.
+   */
+  fun markSeenWhileShown(): Job = viewModelScope.launch {
+    notificationRepository.markSeenWhileShown(unseenOnScreen)
+  }
 
   /** Reads everything again after an [CircleSheetUiState.Error]. */
   fun retry() {
@@ -177,10 +200,15 @@ class CircleSheetViewModel(
             .observeCurrentUser()
             .map { it?.uid }
             .distinctUntilChanged()
+            // Until the new account's circle is read, nothing on screen is theirs
+            .onEach { unseenOnScreen.value = null }
             .flatMapLatest { uid ->
               if (uid == null) flowOf(CircleSheetUiState.Error)
               // Caught for this account only: the next one signed in still reads its own circle
-              else circleOf(uid).catch { emit(failed("Couldn't read the circle", it)) }
+              else
+                  circleOf(uid)
+                      .catch { emit(failed("Couldn't read the circle", it)) }
+                      .onEach { unseenOnScreen.value = it.unseenOf(uid) }
             }
             .collect { _uiState.value = it }
       } catch (e: CancellationException) {
@@ -191,6 +219,10 @@ class CircleSheetViewModel(
     }
   }
 
+  /** What of [uid]'s circle the sheet shows unseen in this state: nothing unless it shows it. */
+  private fun CircleSheetUiState.unseenOf(uid: String): UnseenOnScreen? =
+      (this as? CircleSheetUiState.Circle)?.let { UnseenOnScreen(uid, it.unseenIds) }
+
   /** A refused read: showing part of the circle would hide what failed. */
   private fun failed(message: String, e: Throwable): CircleSheetUiState {
     // The type only: a Firestore error's message can name the document path (AGENTS.md)
@@ -200,35 +232,23 @@ class CircleSheetViewModel(
 
   private fun circleOf(uid: String): Flow<CircleSheetUiState> =
       combine(
-          notificationRepository.observeRecent(uid),
+          items(uid, notificationRepository.observeRecent(uid)),
           careCircleRepository.observeMembers(uid),
           // An expired invitation can't be used anymore: that person isn't coming. It leaves the
           // moment it expires, even while the sheet stays open
           inviteRepository.observePendingInvites(uid).keepUntilExpired(clock::instant) {
             it.expiresAt
           },
-          prescriptionsOf(uid),
           today,
-      ) { notifications, members, invites, prescriptions, today ->
-        toUiState(notifications, members, invites, prescriptions, today)
-      }
-
-  /**
-   * The prescriptions of [uid] by ID, the rejected ones included: a rejected prescription leaves
-   * the prescriptions for a collection of its own, where it keeps its medications, marked
-   * [PrescriptionConfirmation.REJECTED]. Both are read in step, so a card never shows one being
-   * rejected as gone.
-   */
-  private fun prescriptionsOf(uid: String): Flow<Map<String, Prescription>> =
-      medicationRepository.observePrescriptionsWithRejected(uid).map { all ->
-        all.associateBy { it.id }
+      ) { (notifications, items), members, invites, today ->
+        toUiState(notifications, members, invites, items, today)
       }
 
   private fun toUiState(
       notifications: List<CircleNotification>,
       members: List<CareCircleMember>,
       invites: List<CareCircleInvite>,
-      prescriptions: Map<String, Prescription>,
+      items: Map<String, CircleItem?>,
       today: LocalDate,
   ): CircleSheetUiState {
     if (members.isEmpty() && invites.isEmpty() && notifications.isEmpty()) {
@@ -244,7 +264,7 @@ class CircleSheetViewModel(
                     CircleCard(
                         it,
                         it.createdAt.atZone(clock.zone).toLocalTime(),
-                        prescriptions[it.itemId],
+                        items[it.id],
                     )
                   },
               )

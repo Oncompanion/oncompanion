@@ -6,10 +6,20 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.medication.ManageMedicationSchedule
 import com.github.se.oncompanion.domain.medication.MedicationDraft
 import com.github.se.oncompanion.domain.medication.PrescriptionDraft
+import com.github.se.oncompanion.domain.notification.NotifyThePatient
+import com.github.se.oncompanion.model.appointment.Appointment
+import com.github.se.oncompanion.model.appointment.AppointmentRepositoryFirestore
+import com.github.se.oncompanion.model.appointment.AppointmentType
 import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryFirestore
+import com.github.se.oncompanion.model.event.EventRegistration
+import com.github.se.oncompanion.model.event.EventRegistrationRepositoryFirestore
 import com.github.se.oncompanion.model.medication.MedicationRepositoryFirestore
+import com.github.se.oncompanion.model.symptom.SymptomEntry
+import com.github.se.oncompanion.model.symptom.SymptomRepositoryFirestore
+import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
+import com.github.se.oncompanion.utils.assertReturnsWithoutServer
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -248,15 +258,18 @@ class NotificationRepositoryFirestoreTest {
   // ---- notify: the caregiver's phone tells the patient, right after saving the prescription ----
 
   /** carol joins alice's circle, allowed to add prescriptions, and stays signed in. */
-  private suspend fun carolMayAddAlicesPrescriptions(): String {
+  private suspend fun carolMayAddAlicesPrescriptions(): String = carolMayAddTo("PRESCRIPTIONS")
+
+  /** carol joins alice's circle, allowed to see and add to [section], and stays signed in. */
+  private suspend fun carolMayAddTo(section: String): String {
     val carolUid = EmulatorTestData.createUser("carol")
     EmulatorTestData.replaceRawDocument(
         "users/$aliceUid/${CareCircleRepositoryFirestore.COLLECTION}",
         carolUid,
         """{"firstName": {"stringValue": "Carol"},
             "relationship": {"stringValue": "SISTER"},
-            "permissions": {"arrayValue": {"values": [{"stringValue": "PRESCRIPTIONS"}]}},
-            "canAdd": {"arrayValue": {"values": [{"stringValue": "PRESCRIPTIONS"}]}},
+            "permissions": {"arrayValue": {"values": [{"stringValue": "$section"}]}},
+            "canAdd": {"arrayValue": {"values": [{"stringValue": "$section"}]}},
             "inviteCode": {"stringValue": "ABCDEFGHJK"}}""",
     )
     return carolUid
@@ -358,6 +371,134 @@ class NotificationRepositoryFirestoreTest {
         assertEquals(carolUid to "Carol", received.actorUid to received.actorFirstName)
         assertFalse(received.seen)
       }
+
+  @Test
+  fun caregiversSymptomSavedOffline_reachesThePatient_withItsNotification(): Unit = runBlocking {
+    val carolUid = carolMayAddTo("SYMPTOMS")
+    val symptoms = SymptomRepositoryFirestore(dbProvider = { db })
+    val entry =
+        SymptomEntry(
+            types = listOf(SymptomType.NAUSEA),
+            strengths = mapOf(SymptomType.NAUSEA to 3),
+            occurredAt = Instant.now().minusSeconds(60),
+            addedBy = carolUid,
+            addedByName = "Carol",
+        )
+    db.disableNetwork().await()
+
+    // What carol's symptom form does when she saves
+    var entryId = ""
+    assertReturnsWithoutServer("Saving the symptom and its notification") {
+      entryId =
+          NotifyThePatient(repository).saveThenNotify(
+              aliceUid,
+              NotificationKind.SYMPTOM_LOGGED,
+              carolUid,
+              "Carol",
+          ) {
+            symptoms.addSymptom(aliceUid, entry)
+          }
+    }
+
+    // Back online, the server applies the entry, then accepts its notification
+    db.enableNetwork().await()
+    awaitServerAck()
+    EmulatorTestData.signIn("alice")
+    val received = repository.observeRecent(aliceUid).awaitFirst { it.isNotEmpty() }.single()
+    assertEquals(NotificationKind.SYMPTOM_LOGGED, received.kind)
+    assertEquals(entryId, received.itemId)
+    assertEquals(carolUid to "Carol", received.actorUid to received.actorFirstName)
+    assertFalse(received.seen)
+  }
+
+  @Test
+  fun caregiversAppointmentSavedOffline_reachesThePatient_withItsNotification(): Unit =
+      runBlocking {
+        val carolUid = carolMayAddTo("PLANNING")
+        val appointments = AppointmentRepositoryFirestore(dbProvider = { db })
+        val appointment =
+            Appointment(
+                title = "Blood test",
+                scheduledAt = Instant.now().plusSeconds(86_400),
+                type = AppointmentType.CONSULTATION,
+                addedBy = carolUid,
+                addedByName = "Carol",
+            )
+        db.disableNetwork().await()
+
+        // What carol's appointment form does when she saves
+        var appointmentId = ""
+        assertReturnsWithoutServer("Saving the appointment and its notification") {
+          appointmentId =
+              NotifyThePatient(repository).saveThenNotify(
+                  aliceUid,
+                  NotificationKind.APPOINTMENT_ADDED,
+                  carolUid,
+                  "Carol",
+              ) {
+                appointments.addAppointment(aliceUid, appointment)
+              }
+        }
+
+        // Back online, the server applies the appointment, then accepts its notification
+        db.enableNetwork().await()
+        awaitServerAck()
+        EmulatorTestData.signIn("alice")
+        val received = repository.observeRecent(aliceUid).awaitFirst { it.isNotEmpty() }.single()
+        assertEquals(NotificationKind.APPOINTMENT_ADDED, received.kind)
+        assertEquals(appointmentId, received.itemId)
+        assertEquals(carolUid to "Carol", received.actorUid to received.actorFirstName)
+      }
+
+  @Test
+  fun aRegistrationConfirmedAgain_isNotifiedAgain_unseen_butARetryIsnt(): Unit = runBlocking {
+    val carolUid = carolMayAddTo("EVENTS")
+    val registrations = EventRegistrationRepositoryFirestore(dbProvider = { db })
+    val yoga = "yoga-$aliceUid"
+    // The rules accept a confirmation only for an event that hasn't started
+    EmulatorTestData.replaceRawDocument(
+        "events",
+        yoga,
+        """{"startAt": {"timestampValue": "${Instant.now().plus(Duration.ofDays(7))}"}}""",
+    )
+    val notifyThePatient = NotifyThePatient(repository)
+    // What carol's event page does when she confirms for alice
+    suspend fun carolConfirms() {
+      registrations.confirm(aliceUid, yoga, EventRegistration(carolUid, "Carol"))
+      notifyThePatient(aliceUid, NotificationKind.EVENT_CONFIRMED, yoga, carolUid, "Carol")
+      awaitServerAck()
+    }
+    try {
+      carolConfirms()
+      EmulatorTestData.signIn("alice")
+      val first = repository.observeRecent(aliceUid).awaitFirst { it.isNotEmpty() }.single()
+      repository.markSeen(aliceUid, listOf(first.id))
+      awaitServerAck()
+
+      // The registration is removed, then confirmed again: the card is new news
+      EmulatorTestData.deleteRawDocument(
+          "users/$aliceUid/${EventRegistrationRepositoryFirestore.COLLECTION}/$yoga"
+      )
+      EmulatorTestData.signIn("carol")
+      carolConfirms()
+      EmulatorTestData.signIn("alice")
+      val again =
+          repository.observeRecent(aliceUid).awaitFirst { list -> list.any { !it.seen } }.single()
+      assertFalse(again.seen)
+      assertTrue(again.createdAt > first.createdAt)
+
+      // The same confirmation, sent again: nothing changes
+      repository.markSeen(aliceUid, listOf(again.id))
+      awaitServerAck()
+      EmulatorTestData.signIn("carol")
+      notifyThePatient(aliceUid, NotificationKind.EVENT_CONFIRMED, yoga, carolUid, "Carol")
+      awaitServerAck()
+      EmulatorTestData.signIn("alice")
+      assertTrue(repository.observeRecent(aliceUid).awaitFirst().single().seen)
+    } finally {
+      EmulatorTestData.deleteRawDocument("events/$yoga")
+    }
+  }
 
   @Test
   fun notify_again_isRefusedQuietly_andCantMakeItUnseen(): Unit = runBlocking {

@@ -19,6 +19,9 @@ import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
@@ -135,6 +138,53 @@ class PlanningScreenIntegrationTest {
     compose.onAllNodesWithText("Recorded medication").assertCountEquals(1)
     compose.runOnIdle { runTest { auth.signOut() } }
     compose.onNodeWithText("Recorded medication").assertDoesNotExist()
+  }
+
+  /** While shown, the patient's Planning marks seen Sophie's news about an appointment it lists. */
+  @Test
+  fun shown_marksSeenTheNewsAboutAListedAppointment() {
+    val auth = FakeAuthRepository { AuthUser(it) }
+    runTest { auth.signInWithGoogle("patient") }
+    val noon = date.atTime(12, 0).atZone(zone).toInstant()
+    val appointments = FakeAppointmentRepository()
+    appointments.seed(
+        "patient",
+        Appointment("a", "Blood test", noon.plusSeconds(7200), AppointmentType.CONSULTATION),
+    )
+    val notifications = FakeNotificationRepository { noon }
+    notifications.deliver(
+        "patient",
+        CircleNotification(
+            kind = NotificationKind.APPOINTMENT_ADDED,
+            itemId = "a",
+            actorUid = "sophie",
+            actorFirstName = "Sophie",
+            createdAt = noon.minusSeconds(60),
+        ),
+    )
+    val vm =
+        PlanningViewModel(
+            ownPlanning(AppointmentPlanningSource(appointments), auth),
+            Clock.fixed(noon, zone),
+            zone,
+            SavedStateHandle(),
+            authRepository = auth,
+            notificationRepository = notifications,
+        )
+    compose.setContent {
+      OncompanionTheme {
+        PlanningScreen(
+            NavigationActions(TestNavHostController(ApplicationProvider.getApplicationContext())),
+            vm,
+            onOpenAppointment = {},
+            onOpenEvent = {},
+            onOpenMedication = { _, _ -> },
+        )
+      }
+    }
+
+    compose.onNodeWithText("Blood test").assertIsDisplayed()
+    compose.waitUntil { notifications.notificationsOf("patient").single().seen }
   }
 
   @Test
@@ -353,7 +403,7 @@ class PlanningScreenIntegrationTest {
       )
     }
     compose.onNodeWithText("Oncology consultation").assertIsDisplayed()
-    compose.onNodeWithText("HUG").assertIsDisplayed()
+    compose.onNodeWithText("HUG", substring = true).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_empty).assertDoesNotExist()
     compose.runOnIdle {
       appointments.seed(

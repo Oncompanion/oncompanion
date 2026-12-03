@@ -1,8 +1,10 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.reminder
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.model.carecircle.joined
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
@@ -63,6 +65,24 @@ class NotificationPreferencesRepositoryFirestoreTest {
 
   private suspend fun current(uid: String = aliceUid) =
       withTimeout(10_000) { repository.observe(uid).first() }
+
+  @Test
+  fun cachedDisabledCategoriesReturnWithoutServer(): Unit = runBlocking {
+    repository.set(aliceUid, NotificationCategory.APPOINTMENTS, false)
+    repository.set(aliceUid, NotificationCategory.MEDICATIONS, false)
+    db.waitForPendingWrites().await()
+    db.disableNetwork().await()
+    try {
+      assertReturnsWithoutServer("cached notification choices") {
+        assertEquals(
+            NotificationPreferences(appointments = false, medications = false),
+            repository.getCached(aliceUid),
+        )
+      }
+    } finally {
+      db.enableNetwork().await()
+    }
+  }
 
   @Test
   fun theAppsRepository_savesInFirestore(): Unit = runBlocking {
@@ -184,7 +204,7 @@ class NotificationPreferencesRepositoryFirestoreTest {
   /** Creates [caregiverUid]'s joined circle of [patientUid], as redeeming an invite leaves it. */
   private suspend fun joined(caregiverUid: String, patientUid: String, extra: String = "") {
     EmulatorTestData.replaceRawDocument(
-        "users/$caregiverUid/${NotificationPreferencesRepositoryFirestore.FOLLOWED_COLLECTION}",
+        db.joined(caregiverUid, patientUid).parent.path,
         patientUid,
         """{"patientFirstName": {"stringValue": "Fictional"},
             "inviteCode": {"stringValue": "ABCDEFGHJK"},
@@ -231,15 +251,7 @@ class NotificationPreferencesRepositoryFirestoreTest {
       db.enableNetwork().await()
     }
     withTimeout(10_000) { db.waitForPendingWrites().await() }
-    val server =
-        withTimeout(10_000) {
-          db.collection("users")
-              .document(aliceUid)
-              .collection(NotificationPreferencesRepositoryFirestore.FOLLOWED_COLLECTION)
-              .document("patient-b")
-              .get(Source.SERVER)
-              .await()
-        }
+    val server = withTimeout(10_000) { db.joined(aliceUid, "patient-b").get(Source.SERVER).await() }
     assertEquals(false, server.getBoolean("remindEvents"))
   }
 
@@ -247,9 +259,7 @@ class NotificationPreferencesRepositoryFirestoreTest {
   fun aChoiceForAPatientWhoRemovedTheCaregiver_isRejected_andReported(): Unit = runBlocking {
     joined(aliceUid, "patient-b")
     followed()
-    EmulatorTestData.deleteRawDocument(
-        "users/$aliceUid/${NotificationPreferencesRepositoryFirestore.FOLLOWED_COLLECTION}/patient-b"
-    )
+    EmulatorTestData.deleteRawDocument(db.joined(aliceUid, "patient-b").path)
     withTimeout(10_000) { repository.observeFollowed(aliceUid).first { it.isEmpty() } }
     assertEachRejectionIsReported(
         db,

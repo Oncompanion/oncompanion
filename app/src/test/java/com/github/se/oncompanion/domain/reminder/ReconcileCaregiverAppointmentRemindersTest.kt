@@ -87,6 +87,7 @@ class ReconcileCaregiverAppointmentRemindersTest {
       caregiver: String = "caregiver",
       permissions: Set<CarePermission> = setOf(CarePermission.PLANNING),
   ) {
+    preferences.join(caregiver, patient)
     circles.setJoinedCircles(
         caregiver,
         circles.joinedCircles(caregiver) + JoinedCareCircle(patient, "Alex"),

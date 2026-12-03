@@ -42,8 +42,7 @@ import com.github.se.oncompanion.ui.common.DoseActions
 import com.github.se.oncompanion.ui.common.LINK_HEIGHT
 import com.github.se.oncompanion.ui.common.MedicationRow
 import com.github.se.oncompanion.ui.common.TodayMedication
-import com.github.se.oncompanion.ui.common.formatDateHeading
-import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.cardDetail
 import com.github.se.oncompanion.ui.theme.cardEyebrow
@@ -51,15 +50,6 @@ import com.github.se.oncompanion.ui.theme.cardTitle
 import com.github.se.oncompanion.ui.theme.elevation1
 import com.github.se.oncompanion.ui.theme.lakeColors
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-/** "10:00" */
-private val nextUpTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
-
-/** "Thu 8 Oct · 10:00", for a later day. Day and month names follow the app language. */
-private val nextUpDayFormatter
-  @Composable get() = rememberAppDateFormatter("EEE d MMM · HH:mm")
 
 /** How many medications the card lists before "N more ›", so the cards under it never move. */
 internal const val MEDICATIONS_SHOWN = 2
@@ -236,12 +226,12 @@ internal fun NextUpCard(
 @Composable
 private fun nextUpWhen(nextUp: NextUp, today: LocalDate): String {
   val start = nextUp.dateTime
+  val formats = displayDateTimeFormats()
   val time =
       when (start.toLocalDate()) {
-        today -> start.format(nextUpTimeFormatter)
-        today.plusDays(1) ->
-            stringResource(R.string.overview_tomorrow_at, start.format(nextUpDayFormatter))
-        else -> nextUpDayFormatter.formatDateHeading(start)
+        today -> formats.time(start.toLocalTime())
+        today.plusDays(1) -> stringResource(R.string.overview_tomorrow_at, formats.dateTime(start))
+        else -> formats.dateTime(start)
       }
   val place = nextUp.place?.takeIf { it.isNotBlank() } ?: return time
   return stringResource(R.string.overview_with_place, time, place)

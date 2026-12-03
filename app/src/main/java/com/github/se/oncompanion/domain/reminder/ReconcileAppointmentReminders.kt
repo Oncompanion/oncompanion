@@ -31,9 +31,9 @@ enum class AppointmentReminderSync {
  * Reconciles the signed-in patient's appointment snapshots with device alarms. Nothing starts until
  * [observe] is collected by the Activity-owned integration. Receipts suppress repeated immediate
  * scheduling across normal process recreation, not a device reboot or an atomic transaction between
- * preferences and AlarmManager. Alarms are not restored after the phone restarts. While the patient
- * turns appointment reminders off in their [NotificationPreferences], none is scheduled, and
- * turning them on again never rings one whose time passed meanwhile.
+ * preferences and AlarmManager. Reboot recovery invokes the same repair rules from cached data.
+ * While appointment reminders are disabled in [NotificationPreferences], none is scheduled;
+ * re-enabling them never rings a reminder whose time passed while disabled.
  */
 class ReconcileAppointmentReminders(
     private val text: AppointmentReminderText,
@@ -88,7 +88,10 @@ class ReconcileAppointmentReminders(
                         }
                     // Off doesn't wait for the appointments: one that loads late or fails to load
                     // must not leave an alarm
-                    if (enabled) updates else updates.onStart { emit(pauseSaved(owner)) }
+                    (if (enabled) updates else updates.onStart { emit(pauseSaved(owner)) })
+                        // A failed read stops only these updates: turning reminders off is still
+                        // followed
+                        .failuresAsState()
                   }
             }
           }
@@ -100,6 +103,19 @@ class ReconcileAppointmentReminders(
         if (error is CancellationException) throw error
         emit(AppointmentReminderSync.FAILED)
       }
+
+  /**
+   * Rebuilds [owner]'s cached reminders using the same timing and deduplication rules as live
+   * updates.
+   */
+  internal fun restore(
+      owner: String,
+      entries: List<Appointment>,
+      enabled: Boolean = true,
+  ): AppointmentReminderSync = SessionAccess.immediate {
+    if (auth.currentUser?.uid != owner) AppointmentReminderSync.IDLE
+    else reconciliation.restore(owner, entries, enabled, text)
+  }
 
   private fun reconcile(
       owner: String,

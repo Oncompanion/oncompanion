@@ -13,7 +13,10 @@ class FakeNotificationPreferencesRepository : NotificationPreferencesRepository 
   /** The saved preferences, by account; an account missing has the defaults. */
   val saved = MutableStateFlow<Map<String, NotificationPreferences>>(emptyMap())
 
-  /** A caregiver's choices for each patient they follow: by caregiver, then by patient. */
+  /**
+   * A caregiver's choices for each patient they follow: by caregiver, then by patient. Only a
+   * patient they [join]ed is there, as Firestore keeps the choices in the joined circle's document.
+   */
   val followed = MutableStateFlow<Map<String, Map<String, NotificationPreferences>>>(emptyMap())
 
   /** When set, [observe] and [observeFollowed] fail with it, as a Firestore read the rules deny. */
@@ -39,6 +42,19 @@ class FakeNotificationPreferencesRepository : NotificationPreferencesRepository 
     return followed.map { it[caregiverUid].orEmpty() }
   }
 
+  /**
+   * [caregiverUid] joins [patientUid]'s care circle: the patient is followed, with every reminder
+   * on until the caregiver changes it. Joining again keeps the choices.
+   */
+  fun join(caregiverUid: String, patientUid: String) {
+    followed.update { all ->
+      val patients = all[caregiverUid].orEmpty()
+      if (patientUid in patients) all
+      else all + (caregiverUid to patients + (patientUid to NotificationPreferences()))
+    }
+  }
+
+  /** Changes the choice only for a patient [caregiverUid] joined, as Firestore rejects the rest. */
   override suspend fun setFollowed(
       caregiverUid: String,
       patientUid: String,
@@ -47,7 +63,7 @@ class FakeNotificationPreferencesRepository : NotificationPreferencesRepository 
   ) {
     followed.update { all ->
       val patients = all[caregiverUid].orEmpty()
-      val current = patients[patientUid] ?: NotificationPreferences()
+      val current = patients[patientUid] ?: return@update all
       all + (caregiverUid to patients + (patientUid to current.with(category, enabled)))
     }
   }

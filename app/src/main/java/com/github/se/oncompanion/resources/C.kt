@@ -81,6 +81,14 @@ object C {
 
     fun planningItem(key: String) = "planning_item_$key"
 
+    const val planning_today_chip = "planning_today_chip"
+
+    fun planningDayLine(date: String) = "planning_day_line_$date"
+
+    fun planningDoses(date: String) = "planning_doses_$date"
+
+    fun planningMonth(month: String) = "planning_month_$month"
+
     const val main_screen_container = "main_screen_container"
 
     const val sign_in_screen = "sign_in_screen"
@@ -148,6 +156,7 @@ object C {
     const val overview_check_in_sheet_error = "overview_check_in_sheet_error"
     const val overview_check_in_sheet_save = "overview_check_in_sheet_save"
     const val overview_check_in_sheet_saving = "overview_check_in_sheet_saving"
+    const val overview_check_in_sheet_speak = "overview_check_in_sheet_speak"
     const val overview_saved = "overview_saved"
     const val overview_saved_entry = "overview_saved_entry"
     const val overview_saved_undo = "overview_saved_undo"
@@ -164,6 +173,8 @@ object C {
     const val caregiver_overview_journal = "caregiver_overview_journal"
     const val caregiver_overview_full_journal = "caregiver_overview_full_journal"
     const val caregiver_overview_prescriptions_link = "caregiver_overview_prescriptions_link"
+    const val caregiver_overview_help = "caregiver_overview_help"
+    const val caregiver_help_sheet = "caregiver_help_sheet"
 
     const val bottom_navigation_bar = "bottom_navigation_bar"
     const val bottom_navigation_tab_overview = "bottom_navigation_tab_overview"
@@ -172,6 +183,7 @@ object C {
     const val bottom_navigation_tab_prescriptions = "bottom_navigation_tab_prescriptions"
     const val bottom_navigation_prescriptions_badge = "bottom_navigation_prescriptions_badge"
     const val planning_screen = "planning_screen"
+    const val planning_back = "planning_back"
     const val events_screen = "events_screen"
     const val events_title = "events_title"
     const val events_empty_state = "events_empty_state"
@@ -251,6 +263,7 @@ object C {
     const val symptom_edit_loading = "symptom_edit_loading"
     const val symptom_edit_error = "symptom_edit_error"
     const val symptom_edit_retry = "symptom_edit_retry"
+    const val symptom_edit_unavailable = "symptom_edit_unavailable"
     const val symptom_edit_not_found = "symptom_edit_not_found"
     const val symptom_detail_edit = "symptom_detail_edit"
     const val symptom_detail_symptoms = "symptom_detail_symptoms"
@@ -273,6 +286,17 @@ object C {
     const val symptom_voice_not_now = "symptom_voice_not_now"
     const val symptom_voice_downloading = "symptom_voice_downloading"
     const val symptom_voice_online_only = "symptom_voice_online_only"
+    // Symptoms summary
+    const val symptom_summary_screen = "symptom_summary_screen"
+    const val symptom_summary_loading = "symptom_summary_loading"
+    const val symptom_summary_error = "symptom_summary_error"
+    const val symptom_summary_retry = "symptom_summary_retry"
+    const val symptom_summary_list = "symptom_summary_list"
+    const val symptom_summary_appointment = "symptom_summary_appointment"
+    const val symptom_summary_period = "symptom_summary_period"
+    const val symptom_summary_headline = "symptom_summary_headline"
+    const val symptom_summary_empty = "symptom_summary_empty"
+    const val symptom_journal_summary = "symptom_journal_summary"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"
     // Settings
@@ -378,6 +402,9 @@ object C {
     /** The locked card of a section the patient keeps private, by its [CarePermission] name. */
     fun caregiverOverviewPrivate(section: String) = "caregiver_overview_private_$section"
 
+    /** A row of "Help Alex", by its [HelpAction] name. */
+    fun caregiverHelpAction(action: String) = "caregiver_help_action_$action"
+
     fun symptomJournalItem(symptomId: String) = "symptom_journal_item_$symptomId"
 
     /** The header of a day of the journal; [date] is ISO, e.g. `2026-10-05`. */
@@ -400,6 +427,12 @@ object C {
      * [com.github.se.oncompanion.model.symptom.SymptomType] name.
      */
     fun symptomDetailStrengthBar(type: String) = "symptom_detail_strength_bar_$type"
+
+    /** The header of a day of the summary's entries; [date] is ISO. */
+    fun symptomSummaryDay(date: String) = "symptom_summary_day_$date"
+
+    /** An entry of the summary, by its ID. */
+    fun symptomSummaryEntry(symptomId: String) = "symptom_summary_entry_$symptomId"
 
     // Care circle
     const val care_circle_back_button = "care_circle_back_button"
@@ -512,6 +545,31 @@ object C {
     /** The "Whose care?" sheet over the caregiver's Overview, and its "Follow someone new" row. */
     const val whose_care_sheet = "whose_care_sheet"
     const val whose_care_follow_new = "whose_care_follow_new"
+
+    /** What [uid] logged last, under their name in the sheet. */
+    fun whoseCareNews(uid: String) = "whose_care_news_$uid"
+
+    /** The dot after [uid]'s name when they logged something the caregiver hasn't seen. */
+    fun whoseCareNewDot(uid: String) = "whose_care_new_dot_$uid"
+
+    // The caregiver header's "Whose care?" button when something is new
+    const val overview_whose_care_dot = "overview_whose_care_dot"
+    const val overview_whose_care_glow = "overview_whose_care_glow"
+
+    /** The sheet's "You can also tap a boat on the lake." */
+    const val whose_care_lake_hint = "whose_care_lake_hint"
+
+    /** [uid]'s boat on the caregiver's lake, wherever it sails. */
+    fun caregiverLakeBoat(uid: String) = "caregiver_lake_boat_$uid"
+
+    /** The label of the person shown now, under the notch's boat. */
+    const val caregiver_lake_shown = "caregiver_lake_shown"
+
+    /** What tapping [uid]'s boat behind does: show their day. */
+    fun caregiverLakeSwitch(uid: String) = "caregiver_lake_switch_$uid"
+
+    /** The small far boat that opens "Whose care?", for the people without a boat. */
+    const val caregiver_lake_more = "caregiver_lake_more"
 
     const val removed_from_circle_snackbar = "removed_from_circle_snackbar"
 
@@ -707,7 +765,7 @@ object C {
     /** The card of the "Your circle" notification with this ID. */
     fun circleSheetCard(notificationId: String) = "circle_sheet_card_$notificationId"
 
-    /** The "See prescription" link of the notification with this ID. */
+    /** What opens the item of the notification with this ID: its link, or a symptom's row. */
     fun circleSheetOpen(notificationId: String) = "circle_sheet_open_$notificationId"
 
     // Medication reminders in the prescription form

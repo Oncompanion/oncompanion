@@ -4,7 +4,12 @@
 
 package com.github.se.oncompanion.ui.appointment
 
+import androidx.lifecycle.ViewModelStore
 import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
@@ -58,6 +63,7 @@ class AppointmentFormViewModelTest {
   private val day = LocalDate.of(2026, 10, 15)
   private val repo = FakeAppointmentRepository()
   private val auth = FakeAuthRepository()
+  private val notifications = FakeNotificationRepository()
   private lateinit var vm: AppointmentFormViewModel
 
   /** Supplies deterministic dispatching and an authenticated patient. */
@@ -65,7 +71,14 @@ class AppointmentFormViewModelTest {
   fun setup() {
     Dispatchers.setMain(dispatcher)
     runTest(dispatcher) { auth.signInWithGoogle("patient") }
-    vm = AppointmentFormViewModel(day, ZoneId.of("Europe/Zurich"), repo, auth)
+    vm =
+        AppointmentFormViewModel(
+            day,
+            ZoneId.of("Europe/Zurich"),
+            repo,
+            auth,
+            notificationRepository = notifications,
+        )
   }
 
   /** Restores the process dispatcher for other tests. */
@@ -304,6 +317,113 @@ class AppointmentFormViewModelTest {
         assertEquals("Oncology check-up", added.title)
         assertEquals("uid-patient", added.addedBy)
         assertEquals("Sam", added.addedByName)
+      }
+
+  /**
+   * The signed-in caregiver Sam's form for Anne's planning, saving through [appointments] and
+   * telling her through [notifier].
+   */
+  private fun samsForm(
+      notifier: NotificationRepository = notifications,
+      appointments: AppointmentRepository = repo,
+  ) =
+      AppointmentFormViewModel(
+          day,
+          ZoneId.of("Europe/Zurich"),
+          appointments,
+          auth,
+          patientUid = "anne",
+          profileRepository =
+              FakeUserProfileRepository().apply {
+                seed(UserProfile("uid-patient", Role.CAREGIVER, firstName = "Sam"))
+              },
+          notificationRepository = notifier,
+      )
+
+  @Test
+  fun caregiver_addingAnAppointment_notifiesThePatientOnce_afterItIsSaved() =
+      runTest(dispatcher) {
+        var savedWhenNotified = -1
+        val notifier =
+            object : NotificationRepository by notifications {
+              override suspend fun notify(recipientUid: String, notification: CircleNotification) {
+                savedWhenNotified = repo.appointments("anne").size
+                notifications.notify(recipientUid, notification)
+              }
+            }
+        val form = samsForm(notifier)
+        advanceUntilIdle()
+        form.onTitleChange("Blood test")
+        form.onTimeChange(LocalTime.of(9, 0))
+
+        form.save()
+        advanceUntilIdle()
+
+        val added = repo.appointments("anne").single()
+        val sent = notifications.notificationsOf("anne").single()
+        assertEquals(NotificationKind.APPOINTMENT_ADDED, sent.kind)
+        assertEquals(added.id, sent.itemId)
+        assertEquals("uid-patient" to "Sam", sent.actorUid to sent.actorFirstName)
+        assertEquals(1, notifications.notifyCalls)
+        assertEquals(1, savedWhenNotified)
+      }
+
+  @Test
+  fun caregiver_closingTheFormWhileTheAppointmentIsSaved_stillNotifiesThePatient() =
+      runTest(dispatcher) {
+        // Written, but saving takes a moment to return: the form closes meanwhile
+        val returning = CompletableDeferred<Unit>()
+        val slow =
+            object : AppointmentRepository by repo {
+              override suspend fun addAppointment(uid: String, appointment: Appointment): String {
+                val id = repo.addAppointment(uid, appointment)
+                returning.await()
+                return id
+              }
+            }
+        val store = ViewModelStore()
+        val form = samsForm(appointments = slow).also { store.put("form", it) }
+        advanceUntilIdle()
+        form.onTitleChange("Blood test")
+        form.onTimeChange(LocalTime.of(9, 0))
+        form.save()
+        advanceUntilIdle()
+
+        store.clear()
+        returning.complete(Unit)
+        advanceUntilIdle()
+
+        val added = repo.appointments("anne").single()
+        assertEquals(added.id, notifications.notificationsOf("anne").single().itemId)
+      }
+
+  @Test
+  fun caregiver_aNotificationThatCantBeSent_stillSavesTheAppointment() =
+      runTest(dispatcher) {
+        notifications.notifyError = IllegalStateException("refused")
+        val form = samsForm()
+        advanceUntilIdle()
+        form.onTitleChange("Blood test")
+        form.onTimeChange(LocalTime.of(9, 0))
+
+        form.save()
+        advanceUntilIdle()
+
+        assertEquals(SavePhase.SAVED, form.uiState.value.save)
+        assertNull(form.uiState.value.error)
+        assertEquals(1, repo.appointments("anne").size)
+      }
+
+  @Test
+  fun patient_ownAppointment_notifiesNobody() =
+      runTest(dispatcher) {
+        valid()
+
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(SavePhase.SAVED, vm.uiState.value.save)
+        assertEquals(0, notifications.notifyCalls)
       }
 
   /**

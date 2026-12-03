@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.domain.reminder
@@ -41,7 +42,10 @@ enum class MedicationReminderSync {
   SYNCHRONIZED,
   /** Android blocks notifications or exact alarms: the blocked ones are tried again next time. */
   BLOCKED,
-  /** The medications couldn't be read: nothing was cancelled, the caller collects again. */
+  /**
+   * The medications couldn't be read: nothing was cancelled, and turning medication reminders off
+   * still cancels them. The caller collects again to read the medications.
+   */
   FAILED,
 }
 
@@ -53,7 +57,8 @@ enum class MedicationReminderSync {
  * patient turns medication reminders off in their [NotificationPreferences], none is scheduled.
  *
  * The reminder says the medication's name, dosage and frequency as recorded: it only helps the
- * patient remember, never says whether to take it. Nothing starts until [observe] is collected.
+ * patient remember, never says whether to take it. Live observation and finite cached restoration
+ * use the same scheduling policy.
  */
 class ReconcileMedicationReminders(
     private val medications: MedicationRepository = MedicationRepositoryProvider.repository,
@@ -69,8 +74,8 @@ class ReconcileMedicationReminders(
   /**
    * Follows the signed-in account's medications and schedules or cancels their reminders after each
    * change. Only confirmed prescriptions count: one a caregiver added reminds of nothing until the
-   * patient confirms it. After [MedicationReminderSync.FAILED] the observation ends, and the caller
-   * collects again.
+   * patient confirms it. After [MedicationReminderSync.FAILED] the medications are no longer
+   * followed, only the choice to turn their reminders off, and the caller collects again.
    *
    * @param repairUndelivered schedule again, on the first snapshot, every reminder still to come:
    *   Android removes the app's alarms when it loses the exact alarm access, and the saved list
@@ -93,9 +98,14 @@ class ReconcileMedicationReminders(
                     // for the medications, which may load late or fail to load
                     if (!enabled) flow { emit(cancelAll(user.uid)) }
                     else
-                        medications.observeMedications(user.uid).map { entries ->
-                          reconcile(user.uid, entries, repair).also { repair = false }
-                        }
+                        medications
+                            .observeMedications(user.uid)
+                            .map { entries ->
+                              reconcile(user.uid, entries, repair).also { repair = false }
+                            }
+                            // A failed read stops only these updates: turning reminders off is
+                            // still followed
+                            .orFailed()
                   }
                   .orFailed()
             }
@@ -108,10 +118,22 @@ class ReconcileMedicationReminders(
     emit(MedicationReminderSync.FAILED)
   }
 
+  /**
+   * Rebuilds [owner]'s cached reminders using the same timing and deduplication rules as live
+   * updates.
+   */
+  internal fun restore(
+      owner: String,
+      entries: List<Medication>,
+      enabled: Boolean = true,
+  ): MedicationReminderSync =
+      if (enabled) reconcile(owner, entries, true, removeMissing = false) else cancelAll(owner)
+
   private fun reconcile(
       owner: String,
       entries: List<Medication>,
       repair: Boolean,
+      removeMissing: Boolean = true,
   ): MedicationReminderSync = SessionAccess.immediate {
     // A late snapshot can't schedule for an account that signed out in the meantime
     if (auth.currentUser?.uid != owner) return@immediate MedicationReminderSync.IDLE
@@ -119,7 +141,9 @@ class ReconcileMedicationReminders(
     val zone = zoneId ?: ZoneId.systemDefault()
     val wanted = entries.flatMap { upcoming(owner, it, now, zone) }.associateBy { it.key.itemId }
     val saved = plans.read(owner).toMutableMap()
-    cancelRemoved(owner, wanted.keys, saved, now)
+    // Preserve records for medications absent from a possibly incomplete device cache.
+    val known = if (removeMissing) null else entries.map { "${it.prescriptionId}/${it.id}" }.toSet()
+    cancelRemoved(owner, wanted.keys, saved, now, known)
     val blocked = scheduleWanted(wanted, saved, repair)
     plans.write(owner, saved)
     if (blocked) MedicationReminderSync.BLOCKED else MedicationReminderSync.SYNCHRONIZED
@@ -133,9 +157,10 @@ class ReconcileMedicationReminders(
       wanted: Set<String>,
       saved: MutableMap<String, MedicationReminderPlan>,
       now: Instant,
+      known: Set<String>?,
   ) {
     for ((id, plan) in saved.toMap()) {
-      if (id in wanted) continue
+      if (id in wanted || (known != null && id.substringBeforeLast('@') !in known)) continue
       if (plan.due > now) scheduler.cancel(key(owner, id))
       saved.remove(id)
     }

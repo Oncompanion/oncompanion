@@ -9,12 +9,23 @@ import java.time.Instant
 /**
  * What someone in the care circle did that a notification tells the user about.
  *
- * @property section the section of the patient's data the item belongs to, for the counts on its
- *   tab
+ * @property section the section of the patient's data the item belongs to, which also names the tab
+ *   it shows under
+ * @property canBeSentAgain whether the same item can be news again: a registration can be removed
+ *   and confirmed again, and its ID stays the event's. Every other kind is sent once, ever
  */
-enum class NotificationKind(val section: CarePermission) {
+enum class NotificationKind(val section: CarePermission, val canBeSentAgain: Boolean = false) {
   /** A caregiver added a prescription that waits for the patient's review. */
   PRESCRIPTION_ADDED(CarePermission.PRESCRIPTIONS),
+
+  /** A caregiver logged a symptom in the patient's journal for them. */
+  SYMPTOM_LOGGED(CarePermission.SYMPTOMS),
+
+  /** A caregiver added an appointment to the patient's planning for them. */
+  APPOINTMENT_ADDED(CarePermission.PLANNING),
+
+  /** A caregiver confirmed the patient's registration to an event for them. */
+  EVENT_CONFIRMED(CarePermission.EVENTS, canBeSentAgain = true),
 }
 
 /**
@@ -30,7 +41,7 @@ enum class NotificationKind(val section: CarePermission) {
  * @property actorUid who did it
  * @property actorFirstName their first name when they did it, kept if they later leave the circle
  * @property createdAt when the server received it
- * @property seen whether the user has seen it, for the dot on the sailboat and the tab counts
+ * @property seen whether the user has seen it: the sailboat shows a dot while one is unseen
  */
 data class CircleNotification(
     val kind: NotificationKind,
@@ -66,10 +77,3 @@ data class CircleNotification(
     fun idOf(kind: NotificationKind, itemId: String) = "${kind.name}_$itemId"
   }
 }
-
-/** How many notifications are unseen in each section, for the counts on the tabs. */
-fun List<CircleNotification>.unseenCountBySection(): Map<CarePermission, Int> = filterNot {
-  it.seen
-}
-    .groupingBy { it.section }
-    .eachCount()

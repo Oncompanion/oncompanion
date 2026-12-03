@@ -1,5 +1,6 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: Codex <noreply@openai.com>
 
 package com.github.se.oncompanion.ui.profile
 
@@ -11,6 +12,7 @@ import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.domain.auth.SignOutState
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import java.time.Instant
@@ -178,21 +180,7 @@ class ProfileViewModel(
               flowOf(ProfileUiState.SignedOut)
             } else {
               profileRepository.observeProfile(user.uid).map { profile ->
-                if (profile == null) {
-                  ProfileUiState.MissingProfile
-                } else {
-                  ProfileUiState.Loaded(
-                      ProfileDetails(
-                          firstName = profile.firstName,
-                          familyName = profile.familyName,
-                          cancerType = profile.cancerType,
-                          hospital = profile.hospital,
-                          email = user.email,
-                          memberSince = profile.createdAt,
-                          dateOfBirth = profile.dateOfBirth,
-                      )
-                  )
-                }
+                profileState(profile, user.email)
               }
             }
           }
@@ -201,14 +189,32 @@ class ProfileViewModel(
             Log.e(TAG, "Couldn't observe the signed-in user's profile", error)
             emit(ProfileUiState.Error)
           }
-          .collect { profile ->
-            val state = _uiState.value
-            _uiState.value =
-                if (state is ProfileUiState.ConfirmingSignOut)
-                    if (state.isSigningOut || profile == ProfileUiState.SignedOut) state
-                    else state.copy(profile = profile)
-                else profile
-          }
+          .collect { profile -> applyProfileState(profile) }
+    }
+  }
+
+  private fun profileState(profile: UserProfile?, email: String?): ProfileUiState {
+    if (profile == null) return ProfileUiState.MissingProfile
+    return ProfileUiState.Loaded(
+        ProfileDetails(
+            firstName = profile.firstName,
+            familyName = profile.familyName,
+            cancerType = profile.cancerType,
+            hospital = profile.hospital,
+            email = email,
+            memberSince = profile.createdAt,
+            dateOfBirth = profile.dateOfBirth,
+        )
+    )
+  }
+
+  // Sign-out owns the screen once it starts. Before confirmation, refresh behind the dialog.
+  private fun applyProfileState(profile: ProfileUiState) {
+    val confirmation = _uiState.value as? ProfileUiState.ConfirmingSignOut
+    if (confirmation == null) {
+      _uiState.value = profile
+    } else if (!confirmation.isSigningOut && profile != ProfileUiState.SignedOut) {
+      _uiState.value = confirmation.copy(profile = profile)
     }
   }
 

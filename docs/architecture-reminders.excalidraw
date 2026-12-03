@@ -8,7 +8,7 @@
       "type": "rectangle",
       "x": 20,
       "y": -2,
-      "width": 1554,
+      "width": 1550,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -37,7 +37,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 178,
-      "width": 1554,
+      "width": 1550,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -66,7 +66,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 358,
-      "width": 1554,
+      "width": 1550,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -95,7 +95,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 538,
-      "width": 1554,
+      "width": 1550,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -293,10 +293,6 @@
           "id": "schedule_t"
         },
         {
-          "type": "arrow",
-          "id": "restore_triggers_schedule"
-        },
-        {
           "id": "schedule_appointment_plans",
           "type": "arrow"
         }
@@ -489,9 +485,9 @@
       "id": "scheduler",
       "type": "rectangle",
       "x": 480,
-      "y": 380,
+      "y": 370,
       "width": 240,
-      "height": 100,
+      "height": 120,
       "angle": 0,
       "strokeColor": "#2f9e44",
       "backgroundColor": "#d3f9d8",
@@ -513,6 +509,14 @@
         {
           "type": "text",
           "id": "scheduler_t"
+        },
+        {
+          "type": "arrow",
+          "id": "schedule_scheduler"
+        },
+        {
+          "type": "arrow",
+          "id": "scheduler_workmanager"
         }
       ],
       "updated": 1794000000000,
@@ -523,9 +527,9 @@
       "id": "scheduler_t",
       "type": "text",
       "x": 490,
-      "y": 392.5,
+      "y": 380,
       "width": 220,
-      "height": 75,
+      "height": 100,
       "angle": 0,
       "strokeColor": "#2f9e44",
       "backgroundColor": "transparent",
@@ -545,8 +549,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "ReminderScheduler + provider\nReminderPermissionHistory\nDelivery versions on disk",
-      "originalText": "ReminderScheduler + provider\nReminderPermissionHistory\nDelivery versions on disk",
+      "text": "ReminderScheduler + cleanup\nReminderPermissionHistory\nDurable cancellation queue\nDelivery versions on disk",
+      "originalText": "ReminderScheduler + cleanup\nReminderPermissionHistory\nDurable cancellation queue\nDelivery versions on disk",
       "fontSize": 14,
       "fontFamily": 2,
       "textAlign": "center",
@@ -935,7 +939,7 @@
       "x": 600.0,
       "y": 300,
       "width": 0.0,
-      "height": 80,
+      "height": 70,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -963,8 +967,8 @@
           0
         ],
         [
-          0.0,
-          80
+          0,
+          70
         ]
       ],
       "lastCommittedPoint": null,
@@ -1095,9 +1099,9 @@
       "id": "scheduler_workmanager",
       "type": "arrow",
       "x": 600.0,
-      "y": 480,
+      "y": 490,
       "width": 0.0,
-      "height": 80,
+      "height": 70,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -1125,8 +1129,8 @@
           0
         ],
         [
-          0.0,
-          80
+          0,
+          70
         ]
       ],
       "lastCommittedPoint": null,
@@ -1473,7 +1477,7 @@
       "x": 20,
       "y": 700,
       "width": 994,
-      "height": 325,
+      "height": 525,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1493,8 +1497,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nBoot recovery and full sign-out cancellation remain #454.\nCaregiver appointment policy is prepared but not collected: activation, delivery access checks,\ntap navigation and recovery remain planned. Patient and caregiver share timing/receipt rules.",
-      "originalText": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nBoot recovery and full sign-out cancellation remain #454.\nCaregiver appointment policy is prepared but not collected: activation, delivery access checks,\ntap navigation and recovery remain planned. Patient and caregiver share timing/receipt rules.",
+      "text": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nReboot restores cached alarms; sign-out clears alarms and receipts.\nMedication renewal beyond three days still needs an app resume.\nOwnerless signed-out recovery cancels all tracked accounts with durable retry.\nMissing cleanup installation keeps sign-out failed.\nCache recovery preserves records absent from cache; explicit changes still apply.\nBlocked Android access waits for settings + app resume; failed reads remain retryable.\nActivity and reboot share reminder startup; the restoration provider lives in domain.\nActivities, alarm delivery and recovery open the same durable sign-out journal.\nCache repair reads category choices first; disabled kinds stay paused and unknown choices retry.\nCaregiver appointment policy is not collected; delivery, taps and recovery are not active.\nPatient and caregiver policy share timing, pauses and receipt rules.",
+      "originalText": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nReboot restores cached alarms; sign-out clears alarms and receipts.\nMedication renewal beyond three days still needs an app resume.\nOwnerless signed-out recovery cancels all tracked accounts with durable retry.\nMissing cleanup installation keeps sign-out failed.\nCache recovery preserves records absent from cache; explicit changes still apply.\nBlocked Android access waits for settings + app resume; failed reads remain retryable.\nActivity and reboot share reminder startup; the restoration provider lives in domain.\nActivities, alarm delivery and recovery open the same durable sign-out journal.\nCache repair reads category choices first; disabled kinds stay paused and unknown choices retry.\nCaregiver appointment policy is not collected; delivery, taps and recovery are not active.\nPatient and caregiver policy share timing, pauses and receipt rules.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -1511,11 +1515,11 @@
       "width": 240,
       "height": 100,
       "angle": 0,
-      "strokeColor": "#868e96",
-      "backgroundColor": "#ffffff",
+      "strokeColor": "#7048e8",
+      "backgroundColor": "#e5dbff",
       "fillStyle": "solid",
       "strokeWidth": 2,
-      "strokeStyle": "dashed",
+      "strokeStyle": "solid",
       "roughness": 0,
       "opacity": 100,
       "groupIds": [],
@@ -1545,11 +1549,11 @@
       "id": "restore_triggers_t",
       "type": "text",
       "x": 760,
-      "y": 38.125,
+      "y": 43.75,
       "width": 220,
-      "height": 63.75,
+      "height": 52.5,
       "angle": 0,
-      "strokeColor": "#868e96",
+      "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 1,
@@ -1567,9 +1571,9 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "Sign-in, a phone restart,\nSignOut (see Account)\n(planned)",
-      "originalText": "Sign-in, a phone restart,\nSignOut (see Account)\n(planned)",
-      "fontSize": 17,
+      "text": "Boot receiver + recovery job\nSign-in uses live observers\nSignOut cancels alarms",
+      "originalText": "Boot receiver + recovery job\nSign-in uses live observers\nSignOut cancels alarms",
+      "fontSize": 14,
       "fontFamily": 2,
       "textAlign": "center",
       "verticalAlign": "middle",
@@ -1580,16 +1584,16 @@
     {
       "id": "restore_triggers_schedule",
       "type": "arrow",
-      "x": 760,
+      "x": 870,
       "y": 120,
-      "width": 60,
+      "width": 280,
       "height": 80,
       "angle": 0,
-      "strokeColor": "#868e96",
+      "strokeColor": "#e67700",
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 2,
-      "strokeStyle": "dotted",
+      "strokeStyle": "solid",
       "roughness": 0,
       "opacity": 100,
       "groupIds": [],
@@ -1611,7 +1615,15 @@
           0
         ],
         [
-          -60,
+          0,
+          40
+        ],
+        [
+          280,
+          40
+        ],
+        [
+          280,
           80
         ]
       ],
@@ -1624,7 +1636,7 @@
         "gap": 4
       },
       "endBinding": {
-        "elementId": "schedule",
+        "elementId": "restore_cached",
         "focus": 0,
         "gap": 4
       }
@@ -1933,8 +1945,16 @@
           0
         ],
         [
-          420,
+          20,
           0
+        ],
+        [
+          20,
+          70
+        ],
+        [
+          420,
+          70
         ],
         [
           420,
@@ -1956,18 +1976,92 @@
       }
     },
     {
-      "id": "caregiver_schedule",
+      "id": "restore_cached",
       "type": "rectangle",
-      "x": 1020,
+      "x": 1030,
       "y": 200,
       "width": 240,
       "height": 100,
       "angle": 0,
-      "strokeColor": "#e67700",
+      "strokeColor": "#f08c00",
       "backgroundColor": "#fff3bf",
       "fillStyle": "solid",
       "strokeWidth": 2,
       "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 1971964491,
+      "version": 1,
+      "versionNonce": 2093375978,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "restore_cached_t",
+          "type": "text"
+        },
+        {
+          "id": "restore_triggers_schedule",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "restore_cached_t",
+      "type": "text",
+      "x": 1040,
+      "y": 212.5,
+      "width": 220,
+      "height": 75,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1946188981,
+      "version": 2,
+      "versionNonce": 1677090217,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "RestoreReminders\nCache-only pass\nUses both coordinators",
+      "originalText": "RestoreReminders\nCache-only pass\nUses both coordinators",
+      "fontSize": 14,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "restore_cached",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "caregiver_schedule",
+      "type": "rectangle",
+      "x": 1290,
+      "y": 190,
+      "width": 240,
+      "height": 120,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "#ffffff",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "dashed",
       "roughness": 0,
       "opacity": 100,
       "groupIds": [],
@@ -2000,12 +2094,12 @@
     {
       "id": "caregiver_schedule_t",
       "type": "text",
-      "x": 1030,
-      "y": 212.5,
+      "x": 1300,
+      "y": 200,
       "width": 220,
-      "height": 75,
+      "height": 100,
       "angle": 0,
-      "strokeColor": "#1e1e1e",
+      "strokeColor": "#868e96",
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 1,
@@ -2023,8 +2117,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "Caregiver appointment reminders\nAccess + per-patient preferences\nShared appointment policy",
-      "originalText": "Caregiver appointment reminders\nAccess + per-patient preferences\nShared appointment policy",
+      "text": "Caregiver appointment policy\nAccess + patient preferences\nShared timing/receipt policy\n(not collected)",
+      "originalText": "Caregiver appointment policy\nAccess + patient preferences\nShared timing/receipt policy\n(not collected)",
       "fontSize": 14,
       "fontFamily": 2,
       "textAlign": "center",
@@ -2036,23 +2130,21 @@
     {
       "id": "caregiver_schedule_sources",
       "type": "arrow",
-      "x": 1140,
-      "y": 300,
-      "width": 270,
-      "height": 80,
+      "x": 1530,
+      "y": 250,
+      "width": 670,
+      "height": 260,
       "angle": 0,
-      "strokeColor": "#e67700",
+      "strokeColor": "#868e96",
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 2,
-      "strokeStyle": "solid",
+      "strokeStyle": "dashed",
       "roughness": 0,
       "opacity": 100,
       "groupIds": [],
       "frameId": null,
-      "roundness": {
-        "type": 2
-      },
+      "roundness": null,
       "seed": 1006822760,
       "version": 1,
       "versionNonce": 369603013,
@@ -2067,8 +2159,20 @@
           0
         ],
         [
-          -270,
-          80
+          10,
+          0
+        ],
+        [
+          10,
+          260
+        ],
+        [
+          -660,
+          260
+        ],
+        [
+          -660,
+          230
         ]
       ],
       "lastCommittedPoint": null,
@@ -2088,23 +2192,21 @@
     {
       "id": "caregiver_schedule_appointment_plans",
       "type": "arrow",
-      "x": 1140,
-      "y": 300,
-      "width": 0,
-      "height": 80,
+      "x": 1530,
+      "y": 250,
+      "width": 400,
+      "height": 260,
       "angle": 0,
-      "strokeColor": "#e67700",
+      "strokeColor": "#868e96",
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 2,
-      "strokeStyle": "solid",
+      "strokeStyle": "dashed",
       "roughness": 0,
       "opacity": 100,
       "groupIds": [],
       "frameId": null,
-      "roundness": {
-        "type": 2
-      },
+      "roundness": null,
       "seed": 1006822760,
       "version": 1,
       "versionNonce": 369603013,
@@ -2119,8 +2221,20 @@
           0
         ],
         [
-          0,
-          80
+          10,
+          0
+        ],
+        [
+          10,
+          260
+        ],
+        [
+          -390,
+          260
+        ],
+        [
+          -390,
+          230
         ]
       ],
       "lastCommittedPoint": null,

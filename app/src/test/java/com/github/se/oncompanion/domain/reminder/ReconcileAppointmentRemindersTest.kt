@@ -233,6 +233,39 @@ class ReconcileAppointmentRemindersTest {
   }
 
   @Test
+  fun turningOff_afterTheAppointmentEnded_keepsTheNotificationItShowed() = runTest {
+    for (rang in listOf(true, false)) {
+      val f = fixture()
+      val time = MovingClock(now)
+      // Due half an hour ago, so it rings at once
+      f.appointments.seed("patient", appointment(at = now.plusSeconds(1800)))
+      val job = watchAt(f, time)
+      if (rang) f.scheduler.delivered += appointmentKey()
+      // The appointment is over
+      time.now = now.plusSeconds(3600)
+      appointmentReminders(f, false)
+      assertEquals("$rang", !rang, appointmentKey() in f.scheduler.cancelled)
+      stop(job)
+    }
+  }
+
+  @Test
+  fun turningOff_afterTheAppointmentsFailedToLoad_stillCancelsTheAlarms() = runTest {
+    val f = fixture()
+    f.appointments.seed("patient", appointment())
+    val states = mutableListOf<AppointmentReminderSync>()
+    watch(f, states)
+    f.appointments.failActiveObservations(IllegalStateException("fictional failure"))
+    runCurrent()
+    assertEquals(AppointmentReminderSync.FAILED, states.last())
+    assertEquals(1, f.scheduler.reminders.size)
+
+    // Without opening the app again
+    appointmentReminders(f, false)
+    assertTrue(f.scheduler.reminders.isEmpty())
+  }
+
+  @Test
   fun aReminderSkippedWhileOff_neverRingsLate_whenReopeningRepairsTheOthers() = runTest {
     val f = fixture()
     val time = MovingClock(now)
