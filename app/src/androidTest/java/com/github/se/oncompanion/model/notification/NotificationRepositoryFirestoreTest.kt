@@ -17,6 +17,7 @@ import com.github.se.oncompanion.model.symptom.SymptomRepositoryFirestore
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
+import com.github.se.oncompanion.utils.assertReturnsWithoutServer
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -384,18 +385,18 @@ class NotificationRepositoryFirestoreTest {
     db.disableNetwork().await()
 
     // What carol's symptom form does when she saves
-    val entryId =
-        withTimeout(2.seconds) {
-          symptoms.addSymptom(aliceUid, entry).also {
-            NotifyThePatient(repository)(
-                aliceUid,
-                NotificationKind.SYMPTOM_LOGGED,
-                it,
-                carolUid,
-                "Carol",
-            )
+    var entryId = ""
+    assertReturnsWithoutServer("Saving the symptom and its notification") {
+      entryId =
+          NotifyThePatient(repository).saveThenNotify(
+              aliceUid,
+              NotificationKind.SYMPTOM_LOGGED,
+              carolUid,
+              "Carol",
+          ) {
+            symptoms.addSymptom(aliceUid, entry)
           }
-        }
+    }
 
     // Back online, the server applies the entry, then accepts its notification
     db.enableNetwork().await()
