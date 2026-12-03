@@ -910,8 +910,9 @@ Event receipts reuse the single-occurrence `AppointmentReminderPlan` format and 
 adapter in their own `event_reminder_plans` namespace. Only due times and timing/content hashes
 are retained. `EventReminderPlansProvider` preserves injected stores. A disabled Events category
 keeps pause receipts, and re-enabling skips a reminder whose time passed while disabled. Failed
-source reads must not be represented as empty snapshots. Restoration and sign-out integration
-will add this namespace in the final slice, before the feature is declared complete.
+source reads must not be represented as empty snapshots. Sign-out cleanup includes this namespace
+now: account alarms are cancelled before event receipts are cleared, and interrupted cleanup remains
+retryable. Cache-only event restoration is supplied by the final slice.
 
 The approved scope follows US-31: confirmation automatically requests a one-hour reminder, subject
 to category and Android access. A future enhancement may offer appointment-style per-event choices

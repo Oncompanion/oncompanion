@@ -82,7 +82,12 @@ class ReminderCleanupPreferences(
     }
   }
 
-  private val receiptStores = listOf("appointment_reminder_plans", "medication_reminder_plans")
+  private val receiptStores =
+      listOf(
+          "appointment_reminder_plans",
+          "medication_reminder_plans",
+          EventReminderPlansProvider.PREFERENCES_NAME,
+      )
 
   private fun keyOf(tag: String): ReminderKey? {
     val uri = tag.toUri()
