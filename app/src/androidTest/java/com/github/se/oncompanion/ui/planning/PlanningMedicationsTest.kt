@@ -240,13 +240,24 @@ class PlanningMedicationsTest {
           compose.onAllNodesWithTag(C.Tag.planning_loading).fetchSemanticsNodes().isEmpty() &&
           compose.onAllNodesWithTag(C.Tag.planning_error).fetchSemanticsNodes().isEmpty()
 
+  // The header leaves the list little room on a phone, so the row can sit below the fold: scroll
+  // to it before checking it is shown once.
   private fun awaitMedication(date: LocalDate, name: String) {
     compose.waitUntil("one visible medication on the expected loaded Planning day", 10_000) {
       planningIsReady(date) &&
+          scrolledTo(name) &&
           compose.onAllNodesWithText(name).fetchSemanticsNodes().size == 1 &&
           compose.onNodeWithText(name).isDisplayed()
     }
   }
+
+  private fun scrolledTo(name: String): Boolean =
+      try {
+        compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasText(name))
+        true
+      } catch (_: AssertionError) {
+        false
+      }
 
   private fun screenshot(name: String) {
     val context = ApplicationProvider.getApplicationContext<Context>()
