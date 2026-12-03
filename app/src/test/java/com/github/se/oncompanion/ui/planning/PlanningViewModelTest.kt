@@ -1486,6 +1486,33 @@ class PlanningViewModelTest {
       FakePlanningRepository().apply { this.items.value = items.toList() }
 
   @Test
+  fun retry_readsTheDosesAgain_afterTheyCouldNotBeRead() =
+      runTest(dispatcher) {
+        val doses = FakeTakenDosesRepository(readFailure = IllegalStateException("offline"))
+        val vm =
+            PlanningViewModel(
+                ownPlanning(planningWith(twiceADay)),
+                clock,
+                zone,
+                SavedStateHandle(),
+                authRepository = signedInPatient(),
+                takenDosesRepository = doses,
+            )
+        drain()
+        // Unread doses can't be ticked
+        assertNull(vm.uiState.value.todayMedications.single().dosesPerDay)
+
+        doses.readFailure = null
+        vm.retry()
+        drain()
+
+        assertEquals(2, vm.uiState.value.todayMedications.single().dosesPerDay)
+        vm.tickDose("m")
+        drain()
+        assertEquals(1, vm.uiState.value.todayMedications.single().taken)
+      }
+
+  @Test
   fun todaysMedications_tickAndCorrectLikeTheOverview_onTheDayFollowed() =
       runTest(dispatcher) {
         val doses = FakeTakenDosesRepository()

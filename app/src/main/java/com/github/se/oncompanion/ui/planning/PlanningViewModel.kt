@@ -293,8 +293,14 @@ class PlanningViewModel(
     selectDate(mutableState.value.today)
   }
 
-  /** Retries observation while keeping previously displayed items. */
-  fun retry() = observePeriod()
+  /**
+   * Retries observation while keeping previously displayed items, and reads today's doses again, as
+   * the Overview's Retry does: doses that couldn't be read can't be ticked until then.
+   */
+  fun retry() {
+    observePeriod()
+    followDoses(mutableState.value.today)
+  }
 
   /**
    * The selected day and period saved before the activity was recreated, as a whole: if any part
