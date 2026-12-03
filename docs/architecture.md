@@ -386,7 +386,7 @@ The saved reminder choice determines the offset: None, 15 minutes, one hour (inc
 
 `AppointmentReminderPlansPreferences` stores accepted scheduling receipts per account/item: the original due instant and SHA-256 timing/content identifiers, without title, location, notes or credentials. Reads and checked synchronous commits join the session fence; malformed JSON or due instants reset only the affected account's receipts with a checked commit, allowing its current appointments to rebuild them. That exceptional reset may replay eligible immediate reminders; failed resets and closed sessions still fail closed. Its provider preserves injected fakes. Receipts survive normal collector/process recreation; blocked schedules are not recorded as accepted and can be retried by recollection. A failed observation stops following appointment updates until the caller recollects (or an account change starts a new patient observation). Notification display time zones are resolved at formatting time so a long-lived coordinator follows phone zone changes.
 
-Receipts acknowledge **scheduling**, not notification display. Preferences, AlarmManager and notification posting are not atomic: process death between a device-service action and its receipt/consumed-marker commit has no exactly-once guarantee. Device-reboot recovery and complete account cleanup are separate work. Resume deliberately recollects the account/profile/appointment observations to retry failed reads and blocked notification access as well as repair exact-alarm loss. Even when access did not change, accepted but unconsumed plans are replaced by the same key, repairing alarms removed when exact-alarm access was revoked. A consumed marker prevents replay after normal reopening; permission-blocked delivery is not consumed. Sign-out cancels the account's alarms and clears its scheduling receipts through `ReminderCleanup`; device-reboot restoration is separate work; the persisted cleanup/account/version checks still protect the receiver. The Activity-owned ViewModel registers pending tap memory with SignOut; cleanup clears it and pauses scheduling. Notification content intents carry only the owner/item URI. Fresh cold and warm taps wait for sign-in and a patient profile, discard another account's request, and recheck the live account/session gate before one-shot navigation. Intents relaunched from Android history are ignored so Recents cannot replay an old notification tap. The existing detail screen handles missing/deleted appointments. Back returns to the prior app destination. No Firebase rules, remote resources or forms change.
+Receipts acknowledge **scheduling**, not notification display. Preferences, AlarmManager and notification posting are not atomic: process death between a device-service action and its receipt/consumed-marker commit has no exactly-once guarantee. Reboot recovery and account cleanup use the same durable scheduling and delivery identities. Resume deliberately recollects the account/profile/appointment observations to retry failed reads and blocked notification access as well as repair exact-alarm loss. Even when access did not change, accepted but unconsumed plans are replaced by the same key, repairing alarms removed when exact-alarm access was revoked. A consumed marker prevents replay after normal reopening; permission-blocked delivery is not consumed. Sign-out cancels the account's alarms and clears its scheduling receipts through `ReminderCleanup`; a reboot recovery job restores cached choices; the persisted cleanup/account/version checks still protect the receiver. The Activity-owned ViewModel registers pending tap memory with SignOut; cleanup clears it and pauses scheduling. Notification content intents carry only the owner/item URI. Fresh cold and warm taps wait for sign-in and a patient profile, discard another account's request, and recheck the live account/session gate before one-shot navigation. Intents relaunched from Android history are ignored so Recents cannot replay an old notification tap. The existing detail screen handles missing/deleted appointments. Back returns to the prior app destination. No Firebase rules, remote resources or forms change.
 
 ### Appointment reminder choices
 
@@ -877,3 +877,24 @@ Cached restoration reads the account's notification-category choices before sche
 A disabled category cancels or pauses its saved alarms without requiring the appointments or
 medications to be readable. Missing preference data fails safely; it never means enabling reminders.
 Re-enabling appointments preserves pause receipts so missed times are not replayed.
+
+### Android reboot integration
+
+`ReminderBootReceiver` handles `BOOT_COMPLETED` after the device is unlocked and queues one
+`ReminderRecoveryJob` through Android's built-in JobScheduler. The receiver never starts a screen,
+requests permissions or waits for Firestore. The finite job installs the same device adapters as
+Activity startup through `installReminderRuntime`, with the use-case provider in `domain/reminder`,
+and calls `RestoreReminders` with a 20-second bound and Android-managed retry for
+failures. No network constraint is required: repository reads use only `Source.CACHE`. Signed-out
+accounts, unknown cached profiles and incomplete sign-out journals schedule nothing. Android
+notification and exact-alarm access are still checked by the scheduler. A blocked result does not
+request repeated background attempts: restoring permission and resuming the app retries through
+the live observers.
+
+Foreground startup and resume cancel pending recovery work before the live observers take over,
+so a delayed cached pass does not compete with current screen-driven observations. Android job
+interruption cancels its coroutine and never reports successful completion. Sign-in is handled by
+the auth observers, not by a receiver. This restores alarms after reboot, not rolling medication
+renewal while the app stays unopened beyond its three-day window. A force-stop clears the alarms,
+and Android sends the app no broadcast until the user opens it again, so they come back then.
+`PreferencesCleanupJournal.from(context)` opens the same persisted sign-out fence in all three paths.
