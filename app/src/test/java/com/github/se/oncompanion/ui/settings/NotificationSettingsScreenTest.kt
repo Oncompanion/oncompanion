@@ -103,6 +103,8 @@ class NotificationSettingsScreenTest {
     switch(NotificationCategory.APPOINTMENTS).assertIsOn()
     switch(NotificationCategory.EVENTS).assertIsOff()
     switch(NotificationCategory.MEDICATIONS).assertIsOn()
+    // Addressed to the patient
+    switch(NotificationCategory.EVENTS).assertTextContains("Before the events you registered for")
     for (category in NotificationCategory.entries) switch(category).performClick()
     assertEquals(
         listOf(

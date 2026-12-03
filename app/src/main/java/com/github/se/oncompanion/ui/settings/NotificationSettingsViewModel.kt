@@ -81,7 +81,7 @@ class NotificationSettingsViewModel(
   }
 
   /** Turns the reminders of [category] on or off, as [enabled] says, leaving the others alone. */
-  fun set(category: NotificationCategory, enabled: Boolean) {
+  fun setEnabled(category: NotificationCategory, enabled: Boolean) {
     val uid = auth.currentUser?.uid ?: return
     viewModelScope.launch {
       try {
