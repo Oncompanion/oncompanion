@@ -51,7 +51,11 @@ class ObserveEventRemindersTest {
   private val states = mutableListOf<EventReminderSync>()
   private val key = ReminderKey("patient", "event", "yoga")
 
-  private fun coordinator(source: EventRepository = events, account: AuthRepository = auth) =
+  private fun coordinator(
+      source: EventRepository = events,
+      account: AuthRepository = auth,
+      confirmed: EventRegistrationRepository = registrations,
+  ) =
       ReconcileEventReminders(
           EventReminderText { ReminderText(it.title, it.place) },
           account,
@@ -60,7 +64,7 @@ class ObserveEventRemindersTest {
           Clock.fixed(now, ZoneOffset.UTC),
           ZoneOffset.UTC,
           source,
-          registrations,
+          confirmed,
           preferences,
           profiles,
       )
@@ -73,6 +77,7 @@ class ObserveEventRemindersTest {
   @After
   fun after() {
     EventRemindersProvider.reset()
+    ReminderSchedulerProvider.reset()
     SessionAccess.reopen()
   }
 
@@ -171,6 +176,82 @@ class ObserveEventRemindersTest {
   }
 
   @Test
+  fun disablingAfterEitherDataListenerFailsPausesSavedAlarms_andReenablingRetries() = runTest {
+    signIn()
+    registrations.confirm("patient", "yoga")
+    for (kind in listOf("events", "registrations")) {
+      val failed = MutableStateFlow(false)
+      val source =
+          object : EventRepository by events {
+            override fun getUpcomingEvents() = failed.flatMapLatest {
+              if (it && kind == "events") flow { throw IllegalStateException("Read failed") }
+              else events.getUpcomingEvents()
+            }
+          }
+      val confirmed =
+          object : EventRegistrationRepository by registrations {
+            override fun observeRegisteredEventIds(uid: String) = failed.flatMapLatest {
+              if (it && kind == "registrations") flow { throw IllegalStateException("Read failed") }
+              else registrations.observeRegisteredEventIds(uid)
+            }
+          }
+      val job = watch(coordinator(source = source, confirmed = confirmed))
+      assertTrue(kind, alarms.reminders.containsKey(key))
+      failed.value = true
+      runCurrent()
+      assertEquals(kind, EventReminderSync.FAILED, states.last())
+      preferences.set("patient", NotificationCategory.EVENTS, false)
+      runCurrent()
+      assertFalse("Disabled after $kind failure", alarms.reminders.containsKey(key))
+      assertTrue(plans.read("patient").getValue("yoga").timing.startsWith("paused:"))
+      failed.value = false
+      preferences.set("patient", NotificationCategory.EVENTS, true)
+      runCurrent()
+      assertEquals(EventReminderSync.SYNCHRONIZED, states.last())
+      assertTrue(alarms.reminders.containsKey(key))
+      job.cancel()
+      runCurrent()
+    }
+  }
+
+  @Test
+  fun disablingWithoutDataKeepsDeliveredNotifications_andRejectsAStaleAccount() = runTest {
+    signIn()
+    val never =
+        object : EventRepository by events {
+          override fun getUpcomingEvents() = emptyFlow<List<Event>>()
+        }
+    for (delivered in listOf(false, true)) {
+      preferences.set("patient", NotificationCategory.EVENTS, true)
+      coordinator().reconcile("patient", listOf(event), true)
+      if (delivered) alarms.delivered += key
+      preferences.set("patient", NotificationCategory.EVENTS, false)
+      val cancellations = alarms.cancelled.size
+      val receipt = plans.read("patient")
+      val replaced =
+          object : AuthRepository by auth {
+            override val currentUser = AuthUser("other")
+          }
+      val stale = watch(coordinator(never, replaced))
+      assertEquals(EventReminderSync.IDLE, states.last())
+      assertEquals(cancellations, alarms.cancelled.size)
+      assertEquals(receipt, plans.read("patient"))
+      stale.cancel()
+      runCurrent()
+      var job = watch(coordinator(never))
+      assertEquals(cancellations + if (delivered) 0 else 1, alarms.cancelled.size)
+      assertTrue(plans.read("patient").getValue("yoga").timing.startsWith("paused:"))
+      job.cancel()
+      runCurrent()
+      val after = alarms.cancelled.size
+      job = watch(coordinator(never))
+      assertEquals("Already paused plans must not cancel again", after, alarms.cancelled.size)
+      job.cancel()
+      runCurrent()
+    }
+  }
+
+  @Test
   fun failedReadsNeverCancelExistingAlarms_andRecollectionRetries() = runTest {
     signIn()
     registrations.confirm("patient", "yoga")
@@ -218,6 +299,7 @@ class ObserveEventRemindersTest {
       EventRemindersProvider.coordinator
       fail("not installed")
     } catch (_: IllegalStateException) {}
+    ReminderSchedulerProvider.install(context)
     EventRemindersProvider.install(context)
     val installed = EventRemindersProvider.coordinator
     EventRemindersProvider.install(context)

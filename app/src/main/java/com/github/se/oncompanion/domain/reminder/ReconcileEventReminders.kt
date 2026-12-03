@@ -56,19 +56,29 @@ class ReconcileEventReminders(
                       if (profile?.role != Role.PATIENT) flowOf(EventReminderSync.IDLE)
                       else {
                         var repair = repairUndelivered
-                        combine(
-                            events.getUpcomingEvents(),
-                            registrations.observeRegisteredEventIds(user.uid),
-                            preferences.observe(user.uid),
-                        ) { entries, confirmed, settings ->
-                          reconcile(
-                                  user.uid,
-                                  entries.filter { it.id in confirmed },
-                                  settings.events,
-                                  repair,
-                              )
-                              .also { repair = false }
-                        }
+                        preferences
+                            .observe(user.uid)
+                            .map { it.events }
+                            .distinctUntilChanged()
+                            .flatMapLatest { enabled ->
+                              val updates =
+                                  combine(
+                                      events.getUpcomingEvents(),
+                                      registrations.observeRegisteredEventIds(user.uid),
+                                  ) { entries, confirmed ->
+                                    reconcile(
+                                            user.uid,
+                                            entries.filter { it.id in confirmed },
+                                            enabled,
+                                            repair,
+                                        )
+                                        .also { repair = false }
+                                  }
+                              // Off must cancel saved alarms even when event data cannot be read.
+                              (if (enabled) updates
+                                  else updates.onStart { emit(pauseSaved(user.uid)) })
+                                  .failuresAsState()
+                            }
                       }
                     }
                     .failuresAsState()
@@ -115,6 +125,19 @@ class ReconcileEventReminders(
       if (reconcileEntry(owner, id, event, enabled, repair, now, saved)) blocked = true
     }
     if (blocked) EventReminderSync.BLOCKED else EventReminderSync.SYNCHRONIZED
+  }
+
+  // A preference change cannot depend on a successful events/confirmations read.
+  private fun pauseSaved(owner: String): EventReminderSync = SessionAccess.immediate {
+    if (auth.currentUser?.uid != owner) return@immediate EventReminderSync.IDLE
+    val saved = plans.read(owner).toMutableMap()
+    for ((id, plan) in saved.toMap()) {
+      if (plan.timing.startsWith("paused:")) continue
+      if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
+      saved[id] = plan.copy(timing = "paused:${plan.timing.removePrefix("skipped:")}")
+      plans.write(owner, saved)
+    }
+    EventReminderSync.SYNCHRONIZED
   }
 
   // An event keeps its own pause/delivery receipt even if another alarm is blocked.
