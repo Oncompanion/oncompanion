@@ -4,7 +4,10 @@
 
 package com.github.se.oncompanion.ui.appointment
 
+import androidx.lifecycle.ViewModelStore
 import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.appointment.Appointment
+import com.github.se.oncompanion.model.appointment.AppointmentRepository
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
@@ -18,6 +21,7 @@ import com.github.se.oncompanion.ui.common.SavePhase
 import java.io.IOException
 import java.time.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.*
@@ -318,12 +322,18 @@ class AppointmentFormViewModelTest {
         assertEquals("Sam", added.addedByName)
       }
 
-  /** The signed-in caregiver Sam's form for Anne's planning, telling her through [notifier]. */
-  private fun samsForm(notifier: NotificationRepository = notifications) =
+  /**
+   * The signed-in caregiver Sam's form for Anne's planning, saving through [appointments] and
+   * telling her through [notifier].
+   */
+  private fun samsForm(
+      notifier: NotificationRepository = notifications,
+      appointments: AppointmentRepository = repo,
+  ) =
       AppointmentFormViewModel(
           day,
           ZoneId.of("Europe/Zurich"),
-          repo,
+          appointments,
           auth,
           patientUid = "anne",
           profileRepository =
@@ -359,6 +369,35 @@ class AppointmentFormViewModelTest {
         assertEquals("uid-patient" to "Sam", sent.actorUid to sent.actorFirstName)
         assertEquals(1, notifications.notifyCalls)
         assertEquals(1, savedWhenNotified)
+      }
+
+  @Test
+  fun caregiver_closingTheFormWhileTheAppointmentIsSaved_stillNotifiesThePatient() =
+      runTest(dispatcher) {
+        // Written, but saving takes a moment to return: the form closes meanwhile
+        val returning = CompletableDeferred<Unit>()
+        val slow =
+            object : AppointmentRepository by repo {
+              override suspend fun addAppointment(uid: String, appointment: Appointment): String {
+                val id = repo.addAppointment(uid, appointment)
+                returning.await()
+                return id
+              }
+            }
+        val store = ViewModelStore()
+        val form = samsForm(appointments = slow).also { store.put("form", it) }
+        advanceUntilIdle()
+        form.onTitleChange("Blood test")
+        form.onTimeChange(LocalTime.of(9, 0))
+        form.save()
+        advanceUntilIdle()
+
+        store.clear()
+        returning.complete(Unit)
+        advanceUntilIdle()
+
+        val added = repo.appointments("anne").single()
+        assertEquals(added.id, notifications.notificationsOf("anne").single().itemId)
       }
 
   @Test
