@@ -7,12 +7,19 @@ import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.domain.carecircle.followedPatientAccess
 import com.github.se.oncompanion.model.appointment.*
 import com.github.se.oncompanion.model.carecircle.CareCircleMember
+import com.github.se.oncompanion.model.carecircle.CareCircleRepository
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
+import com.github.se.oncompanion.model.symptom.SymptomEntry
+import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.DeletePhase
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.test.*
 import org.junit.*
 import org.junit.Assert.*
@@ -22,7 +29,12 @@ import org.junit.Assert.*
 class AppointmentDetailViewModelTest {
   private val dispatcher = StandardTestDispatcher()
   private val repository = FakeAppointmentRepository()
+  private val symptoms = FakeSymptomRepository()
   private val auth = FakeAuthRepository()
+  // Three days after the appointment below, so it is past
+  private val clock = Clock.fixed(Instant.parse("2026-10-25T09:00:00Z"), ZoneId.of("Europe/Zurich"))
+  // "visit" has no appointment before it: its summary covers the 30 days up to it
+  private val nothingIn30Days = SummaryCount(0, SummaryCountPeriod.LAST_30_DAYS)
   private val appointment =
       Appointment(
           "visit",
@@ -48,13 +60,16 @@ class AppointmentDetailViewModelTest {
   fun unavailableThenLoadedAndUpdated() =
       runTest(dispatcher) {
         auth.signInWithGoogle("patient")
-        val vm = AppointmentDetailViewModel("visit", repository, auth)
+        val vm = ownViewModel()
         assertEquals(AppointmentDetailUiState.Loading, vm.uiState.value)
         advanceUntilIdle()
         assertEquals(AppointmentDetailUiState.Unavailable, vm.uiState.value)
         repository.seed("uid-patient", appointment)
         advanceUntilIdle()
-        assertEquals(AppointmentDetailUiState.Loaded(appointment), vm.uiState.value)
+        assertEquals(
+            AppointmentDetailUiState.Loaded(appointment, summaryCount = nothingIn30Days),
+            vm.uiState.value,
+        )
         repository.seed("uid-patient", appointment.copy(title = "Changed"))
         advanceUntilIdle()
         assertEquals(
@@ -69,7 +84,7 @@ class AppointmentDetailViewModelTest {
       runTest(dispatcher) {
         auth.signInWithGoogle("patient")
         repository.observeError = IllegalStateException("denied")
-        val vm = AppointmentDetailViewModel("visit", repository, auth)
+        val vm = ownViewModel()
         advanceUntilIdle()
         assertEquals(AppointmentDetailUiState.Error, vm.uiState.value)
         repository.observeError = null
@@ -77,7 +92,10 @@ class AppointmentDetailViewModelTest {
         vm.retry()
         vm.retry()
         advanceUntilIdle()
-        assertEquals(AppointmentDetailUiState.Loaded(appointment), vm.uiState.value)
+        assertEquals(
+            AppointmentDetailUiState.Loaded(appointment, summaryCount = nothingIn30Days),
+            vm.uiState.value,
+        )
       }
 
   /** Switching owners and signing out clears the first patient's details. */
@@ -86,7 +104,7 @@ class AppointmentDetailViewModelTest {
       runTest(dispatcher) {
         repository.seed("uid-first", appointment)
         auth.signInWithGoogle("first")
-        val vm = AppointmentDetailViewModel("visit", repository, auth)
+        val vm = ownViewModel()
         advanceUntilIdle()
         assertTrue(vm.uiState.value is AppointmentDetailUiState.Loaded)
         auth.signInWithGoogle("second")
@@ -115,13 +133,16 @@ class AppointmentDetailViewModelTest {
         auth.signInWithGoogle("first")
         repository.seed("uid-first", appointment)
         auth.observeError = IllegalStateException("auth failed")
-        val vm = AppointmentDetailViewModel("visit", repository, auth)
+        val vm = ownViewModel()
         advanceUntilIdle()
         assertEquals(AppointmentDetailUiState.Error, vm.uiState.value)
         auth.observeError = null
         vm.retry()
         advanceUntilIdle()
-        assertEquals(AppointmentDetailUiState.Loaded(appointment), vm.uiState.value)
+        assertEquals(
+            AppointmentDetailUiState.Loaded(appointment, summaryCount = nothingIn30Days),
+            vm.uiState.value,
+        )
         auth.signInWithGoogle("second")
         advanceUntilIdle()
         assertEquals(AppointmentDetailUiState.Unavailable, vm.uiState.value)
@@ -138,15 +159,189 @@ class AppointmentDetailViewModelTest {
   fun invalidIdentifierIsAnError() =
       runTest(dispatcher) {
         auth.signInWithGoogle("patient")
-        val vm = AppointmentDetailViewModel("", repository, auth)
+        val vm = ownViewModel(id = "")
         advanceUntilIdle()
         assertEquals(AppointmentDetailUiState.Error, vm.uiState.value)
+      }
+
+  /** The signed-in patient's detail of the appointment [id], with the test's fakes and clock. */
+  private fun ownViewModel(
+      id: String = "visit",
+      circle: CareCircleRepository = FakeCareCircleRepository(),
+      appointments: FakeAppointmentRepository = repository,
+      symptomRepository: FakeSymptomRepository = symptoms,
+  ) =
+      AppointmentDetailViewModel(
+          id,
+          appointments,
+          auth,
+          careCircleRepository = circle,
+          symptomRepository = symptomRepository,
+          clock = clock,
+      )
+
+  // ----- The symptoms summary card -----
+
+  private val older = appointment.copy(id = "older", scheduledAt = at("2026-10-15T08:00:00Z"))
+  private val next = appointment.copy(id = "next", scheduledAt = at("2026-10-28T09:00:00Z"))
+
+  private fun at(instant: String) = Instant.parse(instant)
+
+  private fun entry(id: String, at: String, vararg types: SymptomType) =
+      SymptomEntry(id, types.toList().ifEmpty { listOf(SymptomType.FATIGUE) }, Instant.parse(at))
+
+  private fun summaryCountOf(vm: AppointmentDetailViewModel) =
+      (vm.uiState.value as AppointmentDetailUiState.Loaded).summaryCount
+
+  @Test
+  fun futureAppointment_countsEachEntrySinceTheLastOne() =
+      runTest(dispatcher) {
+        auth.signInWithGoogle("patient")
+        repository.seed("uid-patient", appointment, next)
+        symptoms.seed(
+            "uid-patient",
+            entry("before", "2026-10-21T09:00:00Z"),
+            // Two symptoms in one entry count once
+            entry("both", "2026-10-23T09:00:00Z", SymptomType.FATIGUE, SymptomType.NAUSEA),
+            // A third symptom, so counting the symptoms (3) instead of the entries (2) shows
+            entry("since", "2026-10-24T09:00:00Z", SymptomType.PAIN),
+        )
+
+        val vm = ownViewModel(id = "next")
+        advanceUntilIdle()
+
+        assertEquals(
+            SummaryCount(2, SummaryCountPeriod.SINCE_LAST_APPOINTMENT),
+            summaryCountOf(vm),
+        )
+      }
+
+  @Test
+  fun pastAppointment_countsUntilItStarted() =
+      runTest(dispatcher) {
+        auth.signInWithGoogle("patient")
+        repository.seed("uid-patient", older, appointment)
+        symptoms.seed(
+            "uid-patient",
+            entry("beforeOlder", "2026-10-14T09:00:00Z"),
+            entry("between", "2026-10-20T09:00:00Z"),
+            entry("afterIt", "2026-10-23T09:00:00Z"),
+        )
+
+        val vm = ownViewModel()
+        advanceUntilIdle()
+
+        assertEquals(
+            SummaryCount(1, SummaryCountPeriod.SINCE_LAST_APPOINTMENT),
+            summaryCountOf(vm),
+        )
+      }
+
+  @Test
+  fun countNamesThePeriodTheSummaryCovers() =
+      runTest(dispatcher) {
+        auth.signInWithGoogle("patient")
+        val longAgo = appointment.copy(id = "longAgo", scheduledAt = at("2026-06-01T08:00:00Z"))
+        val logged = entry("logged", "2026-10-20T09:00:00Z")
+        val cases =
+            listOf(
+                // No appointment before it: the 30 days up to it
+                listOf(appointment) to SummaryCount(1, SummaryCountPeriod.LAST_30_DAYS),
+                // The one before it is more than 90 days earlier: the last 90 days
+                listOf(longAgo, appointment) to SummaryCount(1, SummaryCountPeriod.LAST_90_DAYS),
+                listOf(older, appointment) to
+                    SummaryCount(1, SummaryCountPeriod.SINCE_LAST_APPOINTMENT),
+            )
+        for ((appointments, expected) in cases) {
+          val vm =
+              ownViewModel(
+                  appointments =
+                      FakeAppointmentRepository().apply {
+                        seed("uid-patient", *appointments.toTypedArray())
+                      },
+                  symptomRepository = FakeSymptomRepository().apply { seed("uid-patient", logged) },
+              )
+          advanceUntilIdle()
+          assertEquals(appointments.map { it.id }.toString(), expected, summaryCountOf(vm))
+        }
+      }
+
+  @Test
+  fun newEntry_updatesTheCount() =
+      runTest(dispatcher) {
+        auth.signInWithGoogle("patient")
+        repository.seed("uid-patient", older, appointment)
+        val vm = ownViewModel()
+        advanceUntilIdle()
+        assertEquals(
+            SummaryCount(0, SummaryCountPeriod.SINCE_LAST_APPOINTMENT),
+            summaryCountOf(vm),
+        )
+
+        symptoms.seed("uid-patient", entry("new", "2026-10-20T09:00:00Z"))
+        advanceUntilIdle()
+
+        assertEquals(
+            SummaryCount(1, SummaryCountPeriod.SINCE_LAST_APPOINTMENT),
+            summaryCountOf(vm),
+        )
+      }
+
+  @Test
+  fun symptomReadError_keepsTheAppointment_withoutACount() =
+      runTest(dispatcher) {
+        auth.signInWithGoogle("patient")
+        repository.seed("uid-patient", appointment)
+        symptoms.observeError = IllegalStateException("symptoms unreadable")
+
+        val vm = ownViewModel()
+        advanceUntilIdle()
+
+        assertEquals(AppointmentDetailUiState.Loaded(appointment), vm.uiState.value)
+      }
+
+  @Test
+  fun caregiver_hasNoSummaryCount() =
+      runTest(dispatcher) {
+        repository.seed("patient", appointment)
+        symptoms.seed("patient", entry("logged", "2026-10-20T09:00:00Z"))
+
+        val vm = caregiverViewModel(CarePermission.PLANNING, CarePermission.SYMPTOMS)
+        advanceUntilIdle()
+
+        assertNull(summaryCountOf(vm))
+      }
+
+  @Test
+  fun accountChange_neverShowsThePreviousAccountsCount() =
+      runTest(dispatcher) {
+        auth.signInWithGoogle("first")
+        repository.seed("uid-first", appointment)
+        repository.seed("uid-second", appointment)
+        symptoms.seed("uid-first", entry("private", "2026-10-20T09:00:00Z"))
+        val vm = ownViewModel()
+        advanceUntilIdle()
+        assertEquals(SummaryCount(1, SummaryCountPeriod.LAST_30_DAYS), summaryCountOf(vm))
+        // Every state shown after the switch, not only the last one
+        val shown = mutableListOf<AppointmentDetailUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+          vm.uiState.drop(1).collect { shown += it }
+        }
+
+        auth.signInWithGoogle("second")
+        advanceUntilIdle()
+
+        assertEquals(nothingIn30Days, summaryCountOf(vm))
+        assertTrue(
+            shown.toString(),
+            shown.none { (it as? AppointmentDetailUiState.Loaded)?.summaryCount?.entries == 1 },
+        )
       }
 
   private suspend fun TestScope.loaded(): AppointmentDetailViewModel {
     auth.signInWithGoogle("patient")
     repository.seed("uid-patient", appointment)
-    val vm = AppointmentDetailViewModel("visit", repository, auth)
+    val vm = ownViewModel()
     advanceUntilIdle()
     return vm
   }
@@ -261,7 +456,10 @@ class AppointmentDetailViewModelTest {
     if (failure) repository.writeError = IllegalStateException("old enqueue failed")
     repository.writeGate!!.complete(Unit)
     advanceUntilIdle()
-    assertEquals(AppointmentDetailUiState.Loaded(second), vm.uiState.value)
+    assertEquals(
+        AppointmentDetailUiState.Loaded(second, summaryCount = nothingIn30Days),
+        vm.uiState.value,
+    )
     assertEquals(listOf(second), repository.appointments("uid-second"))
     assertEquals(listOf("uid-patient" to "visit"), repository.deleteRequests)
     assertFalse(vm.canLeaveAfterDeletion())
@@ -293,7 +491,10 @@ class AppointmentDetailViewModelTest {
         repository.writeError = IllegalStateException("stale failure")
         repository.writeGate!!.complete(Unit)
         advanceUntilIdle()
-        assertEquals(AppointmentDetailUiState.Loaded(appointment), vm.uiState.value)
+        assertEquals(
+            AppointmentDetailUiState.Loaded(appointment, summaryCount = nothingIn30Days),
+            vm.uiState.value,
+        )
       }
 
   /** A destroyed ViewModel cancels queued work without reporting a deletion error. */
@@ -323,6 +524,8 @@ class AppointmentDetailViewModelTest {
           auth,
           patientUid = "patient",
           resolveSection = followedPatientAccess(*shared),
+          symptomRepository = symptoms,
+          clock = clock,
       )
 
   @Test
@@ -364,8 +567,7 @@ class AppointmentDetailViewModelTest {
               setMembers("uid-patient", listOf(CareCircleMember(uid = "carol", firstName = "Sis")))
             }
 
-        val own =
-            AppointmentDetailViewModel("visit", repository, auth, careCircleRepository = circle)
+        val own = ownViewModel(circle = circle)
         val followed = caregiverViewModel(CarePermission.PLANNING)
         advanceUntilIdle()
 
@@ -388,8 +590,7 @@ class AppointmentDetailViewModelTest {
         repository.seed("uid-patient", added)
         val circle = FakeCareCircleRepository().apply { membersNeverAnswer = true }
 
-        val vm =
-            AppointmentDetailViewModel("visit", repository, auth, careCircleRepository = circle)
+        val vm = ownViewModel(circle = circle)
         advanceUntilIdle()
 
         assertEquals(
@@ -528,8 +729,7 @@ class AppointmentDetailViewModelTest {
               setMembers("uid-patient", listOf(CareCircleMember(uid = "carol", firstName = "Sis")))
             }
 
-        val own =
-            AppointmentDetailViewModel("visit", repository, auth, careCircleRepository = circle)
+        val own = ownViewModel(circle = circle)
         val followed = viewModelOf(allowedCaregiver())
         advanceUntilIdle()
 
