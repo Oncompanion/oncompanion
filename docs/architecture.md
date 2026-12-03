@@ -310,8 +310,11 @@ nothing. The Events switch has no reminders to stop. A caregiver has their own c
 document of that joined circle (`observeFollowed`, `setFollowed`): the patient's choices never
 change them, and the patient removing the caregiver deletes them with the document. An update, not
 a set, so a choice made offline after that removal is rejected instead of bringing it back. A patient changes them in Settings →
-Notifications (`NotificationSettingsScreen`), one switch per kind; a caregiver doesn't see that
-row. Turning one on asks Android for the notification permission the first time; once refused,
+Notifications (`NotificationSettingsScreen`), one switch per kind. In caregiver mode the same row
+opens `CaregiverNotificationSettingsScreen`: one group of switches per patient who still has the
+caregiver in their circle (`CaregiverNotificationSettingsViewModel` follows the joined circles and
+each one's `observeMembership`, like "Whose care?"), and a kind whose section the patient doesn't
+share (Planning for appointments, Events, Prescriptions for medications) is disabled and says so. Turning one on asks Android for the notification permission the first time; once refused,
 the screen says notifications are blocked and opens Android's settings. Layouts reuse Planning, without its unrelated Figma restyle.
 
 Scheduling from appointment saves, the saved reminder choices and notification-tap navigation are
@@ -910,7 +913,10 @@ changes replace pending content without replaying a reminder whose time passed. 
 start creates a new timing. Removing a confirmation or event cancels its pending alarm. When an
 event starts, its receipt is removed without dismissing a notification already shown; an
 undelivered alarm is cancelled instead. The saved due time plus one hour identifies a started
-event even when the upcoming-event read omits it.
+event even when the upcoming-event read omits it, provided its ID is still confirmed. An
+explicitly removed confirmation cancels the reminder instead.
+
+Unchanged events do not rewrite scheduling receipts, and notification text is formatted once per pass.
 
 Event receipts reuse the single-occurrence `AppointmentReminderPlan` format and checked preference
 adapter in their own `event_reminder_plans` namespace. Only due times and timing/content hashes

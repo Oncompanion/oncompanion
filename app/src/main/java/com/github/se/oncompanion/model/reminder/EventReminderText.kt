@@ -14,7 +14,11 @@ fun interface EventReminderText {
   fun format(event: Event): ReminderText
 }
 
-/** Uses the device locale; event local times already come from the repository's display zone. */
+/**
+ * Formats an event in the device locale using the repository's display-zone local times.
+ *
+ * @param context supplies localized Android resources; only its application context is retained
+ */
 class AndroidEventReminderText(context: Context) : EventReminderText {
   private val context = context.applicationContext
 

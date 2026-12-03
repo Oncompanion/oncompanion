@@ -92,35 +92,49 @@ class ObserveEventRemindersTest {
       backgroundScope.launch { c.observe(true).collect { states += it } }.also { runCurrent() }
 
   @Test
-  fun resumingAfterStartKeepsShownNotifications_whenTheUpcomingQueryOmitsTheirEvents() = runTest {
+  fun resumingAfterStartDistinguishesQueryOmissionFromAnUnconfirmedEvent() = runTest {
     signIn()
     val clock = VirtualClock(testScheduler, now, ZoneOffset.UTC)
-    val near = event.copy(startDateTime = event.startDateTime.minusMinutes(90))
-    val source =
-        FakeEventRepository(
-            listOf(near),
-            now = { LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC) },
-        )
-    registrations.confirm("patient", "yoga")
-    var job = watch(coordinator(source = source, clock = clock))
-    assertEquals(1, alarms.scheduled.size)
-    alarms.delivered += key
-    val cancellations = alarms.cancelled.size
-    job.cancel()
-    runCurrent()
-    advanceTimeBy(1800_001)
-    assertTrue(source.getUpcomingEvents().first().isEmpty())
-    // Resume starts a fresh query at the new time, just like the foreground model.
-    job = watch(coordinator(source = source, clock = clock))
-    assertEquals(cancellations, alarms.cancelled.size)
-    assertTrue(alarms.wasDelivered(key))
-    assertTrue(plans.read("patient").isEmpty())
-    assertEquals(1, alarms.scheduled.size)
-    job.cancel()
-    runCurrent()
-    watch(coordinator(source = source, clock = clock))
-    assertEquals(cancellations, alarms.cancelled.size)
-    assertEquals(1, alarms.scheduled.size)
+    for (stillConfirmed in listOf(true, false)) {
+      val near =
+          event.copy(
+              startDateTime =
+                  LocalDateTime.ofInstant(
+                      clock.instant().plusSeconds(1800),
+                      ZoneOffset.UTC,
+                  )
+          )
+      val source =
+          FakeEventRepository(
+              listOf(near),
+              now = { LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC) },
+          )
+      registrations.confirm("patient", "yoga")
+      var job = watch(coordinator(source = source, clock = clock))
+      val scheduled = alarms.scheduled.size
+      alarms.delivered += key
+      val cancellations = alarms.cancelled.size
+      job.cancel()
+      runCurrent()
+      advanceTimeBy(1800_001)
+      assertTrue(source.getUpcomingEvents().first().isEmpty())
+      if (!stillConfirmed) registrations.remove("patient", "yoga")
+      // Resume rebuilds the query at the new time, just like the foreground model.
+      job = watch(coordinator(source = source, clock = clock))
+      val expected = cancellations + if (stillConfirmed) 0 else 1
+      assertEquals(expected, alarms.cancelled.size)
+      assertEquals(stillConfirmed, alarms.wasDelivered(key))
+      assertTrue(plans.read("patient").isEmpty())
+      assertEquals(scheduled, alarms.scheduled.size)
+      job.cancel()
+      runCurrent()
+      job = watch(coordinator(source = source, clock = clock))
+      assertEquals(expected, alarms.cancelled.size)
+      assertEquals(scheduled, alarms.scheduled.size)
+      job.cancel()
+      runCurrent()
+      alarms.cancel(key)
+    }
   }
 
   @Test

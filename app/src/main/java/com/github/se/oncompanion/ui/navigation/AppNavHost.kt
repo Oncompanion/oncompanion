@@ -91,6 +91,8 @@ import com.github.se.oncompanion.ui.profile.ProfileViewModel
 import com.github.se.oncompanion.ui.reminder.ReminderPermissionViewModel
 import com.github.se.oncompanion.ui.reminder.ReminderTarget
 import com.github.se.oncompanion.ui.settings.AppearanceScreen
+import com.github.se.oncompanion.ui.settings.CaregiverNotificationSettingsScreen
+import com.github.se.oncompanion.ui.settings.CaregiverNotificationSettingsViewModel
 import com.github.se.oncompanion.ui.settings.DateFormatScreen
 import com.github.se.oncompanion.ui.settings.DateTimeSettingsScreen
 import com.github.se.oncompanion.ui.settings.LanguageScreen
@@ -825,14 +827,18 @@ private fun SessionNavHost(
             onAppearance = { navigationActions.navigateTo(Screen.APPEARANCE) },
             onLanguage = { navigationActions.navigateTo(Screen.LANGUAGE) },
             onDateTime = { navigationActions.navigateTo(Screen.DATE_TIME_SETTINGS) },
-            // Only a patient has reminders of their own to choose
-            onNotifications =
-                if (chosenPatient == null) {
-                  { navigationActions.navigateTo(Screen.NOTIFICATION_SETTINGS) }
-                } else null,
+            onNotifications = { navigationActions.navigateTo(Screen.NOTIFICATION_SETTINGS) },
         )
       }
       composable(Screen.NOTIFICATION_SETTINGS) {
+        // A caregiver has no reminders of their own, only one set per patient they follow
+        if (chosenPatient != null) {
+          CaregiverNotificationSettingsScreen(
+              viewModel { CaregiverNotificationSettingsViewModel() },
+              onBack = navigationActions::goBack,
+          )
+          return@composable
+        }
         NotificationSettingsScreen(
             viewModel { NotificationSettingsViewModel() },
             onBack = navigationActions::goBack,
