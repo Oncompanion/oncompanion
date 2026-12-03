@@ -74,16 +74,17 @@ class ManageMedicationSchedule(
                   confirmation = PrescriptionConfirmation.PENDING,
               )
         }
-    medicationRepository.addPrescription(uid, prescription)
-    if (signature != null) {
-      notifyThePatient(
-          uid,
-          NotificationKind.PRESCRIPTION_ADDED,
-          prescription.id,
-          signature.uid,
-          signature.firstName,
-      )
-    }
+    if (signature == null) medicationRepository.addPrescription(uid, prescription)
+    else
+        notifyThePatient.saveThenNotify(
+            uid,
+            NotificationKind.PRESCRIPTION_ADDED,
+            signature.uid,
+            signature.firstName,
+        ) {
+          medicationRepository.addPrescription(uid, prescription)
+          prescription.id
+        }
   }
 
   /**
