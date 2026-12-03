@@ -296,6 +296,7 @@ object C {
     const val symptom_summary_appointment = "symptom_summary_appointment"
     const val symptom_summary_period = "symptom_summary_period"
     const val symptom_summary_headline = "symptom_summary_headline"
+    const val symptom_summary_chart = "symptom_summary_chart"
     const val symptom_summary_empty = "symptom_summary_empty"
     const val symptom_journal_summary = "symptom_journal_summary"
     const val symptom_summary_change_period = "symptom_summary_change_period"
@@ -442,6 +443,12 @@ object C {
      * [com.github.se.oncompanion.domain.symptom.SummaryPeriod] name, e.g. `LastSevenDays`.
      */
     fun symptomSummaryChoice(period: String) = "symptom_summary_choice_$period"
+
+    /** The drawn bar (or dot) of a day in the summary's chart; [date] is ISO. */
+    fun symptomSummaryBar(date: String) = "symptom_summary_bar_$date"
+
+    /** A symptom of the summary, by its type's name, and for "Other" its name too. */
+    fun symptomSummarySymptom(key: String) = "symptom_summary_symptom_$key"
 
     /** The header of a day of the summary's entries; [date] is ISO. */
     fun symptomSummaryDay(date: String) = "symptom_summary_day_$date"

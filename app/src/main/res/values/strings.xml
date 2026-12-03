@@ -423,6 +423,29 @@
         <item quantity="one">%1$d symptom</item>
         <item quantity="other">%1$d symptoms</item>
     </plurals>
+    <!-- The chart of the highest intensity logged each day -->
+    <string name="symptom_summary_chart_title">How hard each day felt</string>
+    <string name="symptom_summary_chart_hint">Highest intensity you logged each day</string>
+    <string name="symptom_summary_chart_no_intensity">Logged without an intensity</string>
+    <!-- Under the chart's last bar when it is today -->
+    <string name="symptom_summary_chart_today">Today</string>
+    <!-- What screen readers hear for the chart after its title: each day something was logged, e.g. "12 October: Moderate. 26 October: logged without an intensity", then this sentence when some days have nothing -->
+    <string name="symptom_summary_chart_other_days">Nothing logged on the other days.</string>
+    <string name="symptom_summary_chart_day">%1$s: %2$s</string>
+    <string name="symptom_summary_chart_day_no_intensity">%1$s: logged without an intensity</string>
+    <!-- A symptom of the summary: the days of its first and last entry, e.g. "12 Oct to 5 Nov" or "3 and 5 Nov" -->
+    <string name="symptom_summary_symptom_days">%1$s to %2$s</string>
+    <string name="symptom_summary_symptom_two_days">%1$s and %2$s</string>
+    <!-- e.g. "Highest: Severe · Latest: Moderate" -->
+    <string name="symptom_summary_symptom_strengths">Highest: %1$s · Latest: %2$s</string>
+    <string name="symptom_summary_symptom_no_strength">No intensity given</string>
+    <!-- How many times a symptom was logged, e.g. "9×" -->
+    <string name="symptom_summary_symptom_count">%1$d×</string>
+    <!-- What screen readers say for that count, e.g. "Logged 9 times" -->
+    <plurals name="symptom_summary_symptom_count_description">
+        <item quantity="one">Logged %1$d time</item>
+        <item quantity="other">Logged %1$d times</item>
+    </plurals>
     <string name="symptom_summary_entries_title">Entries</string>
     <!-- No symptom in the period (design: M3, "Symptoms · Summary · Nothing in this period"), e.g. "You didn't log anything from 29 to 30 Oct." -->
     <string name="symptom_summary_empty_title">No symptoms logged in this period</string>

@@ -186,6 +186,12 @@ private fun SummaryList(state: SymptomSummaryUiState.Shown, onChangePeriod: () -
             modifier = Modifier.padding(top = Spacing.md).testTag(C.Tag.symptom_summary_headline),
         )
       }
+      item(key = "chart") {
+        SummaryChart(summary.days, state.today, Modifier.padding(top = Spacing.md))
+      }
+      item(key = "symptoms") {
+        SummarySymptoms(summary.symptoms, Modifier.padding(top = Spacing.md))
+      }
       item(key = "entries") {
         Text(
             text = stringResource(R.string.symptom_summary_entries_title),

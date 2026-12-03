@@ -274,6 +274,23 @@
         <item quantity="many">%1$d symptômes</item>
         <item quantity="other">%1$d symptômes</item>
     </plurals>
+    <string name="symptom_summary_chart_title">Ressenti de chaque jour</string>
+    <string name="symptom_summary_chart_hint">Intensité la plus forte notée chaque jour</string>
+    <string name="symptom_summary_chart_no_intensity">Noté sans intensité</string>
+    <string name="symptom_summary_chart_today">Aujourd’hui</string>
+    <string name="symptom_summary_chart_other_days">Rien de noté les autres jours.</string>
+    <string name="symptom_summary_chart_day">%1$s\u00A0: %2$s</string>
+    <string name="symptom_summary_chart_day_no_intensity">%1$s\u00A0: noté sans intensité</string>
+    <string name="symptom_summary_symptom_days">du %1$s au %2$s</string>
+    <string name="symptom_summary_symptom_two_days">%1$s et %2$s</string>
+    <string name="symptom_summary_symptom_strengths">Plus forte\u00A0: %1$s · Dernière\u00A0: %2$s</string>
+    <string name="symptom_summary_symptom_no_strength">Aucune intensité donnée</string>
+    <string name="symptom_summary_symptom_count">%1$d×</string>
+    <plurals name="symptom_summary_symptom_count_description">
+        <item quantity="one">Noté %1$d fois</item>
+        <item quantity="many">Noté %1$d fois</item>
+        <item quantity="other">Noté %1$d fois</item>
+    </plurals>
     <string name="symptom_summary_entries_title">Entrées</string>
     <string name="symptom_summary_empty_title">Aucun symptôme noté sur cette période</string>
     <string name="symptom_summary_empty_message">Vous n’avez rien noté %1$s. Choisissez une autre période pour voir vos symptômes.</string>
