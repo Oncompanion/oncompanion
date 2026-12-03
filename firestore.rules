@@ -89,7 +89,7 @@ service cloud.firestore {
     function isValidPrescription(data) {
       return data.keys().hasOnly(['prescribedBy', 'prescribedOn', 'createdAt', 'medications',
                                   'addedBy', 'addedByName', 'confirmation', 'editedBy', 'editedByName',
-                                  'reminders'])
+                                  'reminders', 'answeredAt'])
           && data.keys().hasAll(['prescribedOn', 'createdAt', 'medications'])
           && confirmationOf(data) in ['CONFIRMED', 'PENDING', 'REJECTED']
           && (data.get('addedBy', null) != null || confirmationOf(data) == 'CONFIRMED')
@@ -123,6 +123,14 @@ service cloud.firestore {
       return confirmationOf(previous) == 'PENDING'
           ? confirmationOf(data) == 'CONFIRMED'
           : confirmationOf(data) == confirmationOf(previous);
+    }
+
+    // When the patient answered a caregiver's prescription, by the server's clock, so the caregiver
+    // learns it: set when it goes from waiting to confirmed, never written otherwise
+    function keepsOrAnswers(data, previous) {
+      return confirmationOf(previous) == 'PENDING' && confirmationOf(data) == 'CONFIRMED'
+          ? data.get('answeredAt', null) == request.time
+          : data.get('answeredAt', null) == previous.get('answeredAt', null);
     }
 
     // The signed-in user is the caregiver who added this prescription
@@ -347,6 +355,7 @@ service cloud.firestore {
                       && isValidAttribution(uid, request.resource.data)
                       && isNotEdited(request.resource.data)
                       && (isOwner(uid) || confirmationOf(request.resource.data) == 'PENDING')
+                      && !('answeredAt' in request.resource.data)
                       && request.resource.data.createdAt == request.time;
         allow update: if canEditIn(uid, 'PRESCRIPTIONS')
                       && isValidPrescription(request.resource.data)
@@ -359,6 +368,7 @@ service cloud.firestore {
                           : (confirmationOf(request.resource.data) == confirmationOf(resource.data)
                               && request.resource.data.get('reminders', null)
                                   == resource.data.get('reminders', null)))
+                      && keepsOrAnswers(request.resource.data, resource.data)
                       && request.resource.data.createdAt == resource.data.createdAt;
       }
 
@@ -374,7 +384,8 @@ service cloud.firestore {
                       && isValidPrescription(request.resource.data)
                       && confirmationOf(request.resource.data) == 'REJECTED'
                       && wasWaitingFor(uid, prescriptionId, request.resource.data)
-                      && request.resource.data.createdAt == request.time;
+                      && request.resource.data.createdAt == request.time
+                      && request.resource.data.get('answeredAt', null) == request.time;
       }
 
       // ---------- Doses taken ----------

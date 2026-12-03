@@ -23,6 +23,7 @@ object C {
     const val appointment_delete_confirm = "appointment_delete_confirm"
     const val appointment_delete_cancel = "appointment_delete_cancel"
     const val appointment_delete_error = "appointment_delete_error"
+    const val appointment_summary_card = "appointment_summary_card"
     // Appointment form
     const val appointment_screen = "appointment_screen"
     const val appointment_back = "appointment_back"
@@ -295,8 +296,14 @@ object C {
     const val symptom_summary_appointment = "symptom_summary_appointment"
     const val symptom_summary_period = "symptom_summary_period"
     const val symptom_summary_headline = "symptom_summary_headline"
+    const val symptom_summary_chart = "symptom_summary_chart"
     const val symptom_summary_empty = "symptom_summary_empty"
     const val symptom_journal_summary = "symptom_journal_summary"
+    const val symptom_summary_change_period = "symptom_summary_change_period"
+    const val symptom_summary_sheet = "symptom_summary_sheet"
+    const val symptom_summary_picker = "symptom_summary_picker"
+    const val symptom_summary_picker_confirm = "symptom_summary_picker_confirm"
+    const val symptom_summary_picker_cancel = "symptom_summary_picker_cancel"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"
     // Settings
@@ -336,7 +343,10 @@ object C {
     /** Identifies a date-format option by its stable preference name. */
     fun settingsDateChoice(name: String) = "settings_date_choice_$name"
 
-    /** Identifies a Notifications settings switch by its reminder category's name. */
+    /**
+     * Identifies a Notifications settings switch by its reminder category's name, preceded on a
+     * caregiver's screen by the patient's uid and `_`.
+     */
     fun notificationSettingsSwitch(name: String) = "notification_settings_switch_$name"
 
     // Profile
@@ -427,6 +437,18 @@ object C {
      * [com.github.se.oncompanion.model.symptom.SymptomType] name.
      */
     fun symptomDetailStrengthBar(type: String) = "symptom_detail_strength_bar_$type"
+
+    /**
+     * A choice of the summary's period sheet, by
+     * [com.github.se.oncompanion.domain.symptom.SummaryPeriod] name, e.g. `LastSevenDays`.
+     */
+    fun symptomSummaryChoice(period: String) = "symptom_summary_choice_$period"
+
+    /** The drawn bar (or dot) of a day in the summary's chart; [date] is ISO. */
+    fun symptomSummaryBar(date: String) = "symptom_summary_bar_$date"
+
+    /** A symptom of the summary, by its type's name, and for "Other" its name too. */
+    fun symptomSummarySymptom(key: String) = "symptom_summary_symptom_$key"
 
     /** The header of a day of the summary's entries; [date] is ISO. */
     fun symptomSummaryDay(date: String) = "symptom_summary_day_$date"

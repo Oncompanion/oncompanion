@@ -386,16 +386,33 @@
     <string name="symptom_summary_error_title">Couldn\'t load your symptoms summary</string>
     <!-- The appointment the summary is for: its day, time and place, e.g. "Today · 09:30 · HUG, Oncology day unit" -->
     <string name="symptom_summary_appointment_place">%1$s · %2$s · %3$s</string>
-    <!-- Over the days of the period, e.g. "Period · since your last appointment" -->
+    <!-- Over the period field, e.g. "Period · since your last appointment" -->
     <string name="symptom_summary_period_label">Period · %1$s</string>
     <string name="symptom_summary_period_since_last">since your last appointment</string>
     <string name="symptom_summary_period_last_7">last 7 days</string>
     <string name="symptom_summary_period_last_30">last 30 days</string>
     <string name="symptom_summary_period_dates">your dates</string>
-    <!-- Under the days of the period when the period was cut to its last 90 days -->
+    <!-- Under the period field when the period was cut to its last 90 days -->
     <string name="symptom_summary_period_limited">Only the last 90 days are shown</string>
+    <!-- What tapping the period field does, read by screen readers -->
+    <string name="symptom_summary_period_click_label">Change the period</string>
     <!-- A range of days, e.g. "12 Oct – 7 Nov" or "29 – 30 Oct" -->
     <string name="symptom_summary_days">%1$s – %2$s</string>
+    <!-- The sheet to choose the period (design: M3, "Symptoms · Summary · Choose period") -->
+    <string name="symptom_summary_sheet_title">Period</string>
+    <string name="symptom_summary_choice_since_last">Since your last appointment</string>
+    <!-- Under "Since your last appointment": its days and that appointment, e.g. "12 Oct – 7 Nov · Blood test" -->
+    <string name="symptom_summary_choice_since_last_hint">%1$s · %2$s</string>
+    <string name="symptom_summary_choice_last_7">Last 7 days</string>
+    <string name="symptom_summary_choice_last_30">Last 30 days</string>
+    <string name="symptom_summary_choice_dates">Choose dates…</string>
+    <string name="symptom_summary_choice_dates_hint">Pick a start day and an end day</string>
+    <!-- The two day pickers of "Choose dates…": first the start day, then the end day -->
+    <string name="symptom_summary_pick_start">Start day</string>
+    <string name="symptom_summary_pick_end">End day</string>
+    <string name="symptom_summary_pick_next">Next</string>
+    <string name="symptom_summary_pick_done">Show</string>
+    <string name="symptom_summary_pick_cancel">Cancel</string>
     <!-- The headline, e.g. "14 entries · 4 symptoms" -->
     <string name="symptom_summary_headline">%1$s · %2$s</string>
     <plurals name="symptom_summary_entries">
@@ -406,12 +423,36 @@
         <item quantity="one">%1$d symptom</item>
         <item quantity="other">%1$d symptoms</item>
     </plurals>
+    <!-- The chart of the highest intensity logged each day -->
+    <string name="symptom_summary_chart_title">How hard each day felt</string>
+    <string name="symptom_summary_chart_hint">Highest intensity you logged each day</string>
+    <string name="symptom_summary_chart_no_intensity">Logged without an intensity</string>
+    <!-- Under the chart's last bar when it is today -->
+    <string name="symptom_summary_chart_today">Today</string>
+    <!-- What screen readers hear for the chart after its title: each day something was logged, e.g. "12 October: Moderate. 26 October: logged without an intensity", then this sentence when some days have nothing -->
+    <string name="symptom_summary_chart_other_days">Nothing logged on the other days.</string>
+    <string name="symptom_summary_chart_day">%1$s: %2$s</string>
+    <string name="symptom_summary_chart_day_no_intensity">%1$s: logged without an intensity</string>
+    <!-- A symptom of the summary: the days of its first and last entry, e.g. "12 Oct to 5 Nov" or "3 and 5 Nov" -->
+    <string name="symptom_summary_symptom_days">%1$s to %2$s</string>
+    <string name="symptom_summary_symptom_two_days">%1$s and %2$s</string>
+    <!-- e.g. "Highest: Severe · Latest: Moderate" -->
+    <string name="symptom_summary_symptom_strengths">Highest: %1$s · Latest: %2$s</string>
+    <string name="symptom_summary_symptom_no_strength">No intensity given</string>
+    <!-- How many times a symptom was logged, e.g. "9×" -->
+    <string name="symptom_summary_symptom_count">%1$d×</string>
+    <!-- What screen readers say for that count, e.g. "Logged 9 times" -->
+    <plurals name="symptom_summary_symptom_count_description">
+        <item quantity="one">Logged %1$d time</item>
+        <item quantity="other">Logged %1$d times</item>
+    </plurals>
     <string name="symptom_summary_entries_title">Entries</string>
     <!-- No symptom in the period (design: M3, "Symptoms · Summary · Nothing in this period"), e.g. "You didn't log anything from 29 to 30 Oct." -->
     <string name="symptom_summary_empty_title">No symptoms logged in this period</string>
-    <string name="symptom_summary_empty_message">You didn\'t log anything %1$s.</string>
+    <string name="symptom_summary_empty_message">You didn\'t log anything %1$s. Choose another period to see your symptoms.</string>
     <string name="symptom_summary_empty_from">from %1$s to %2$s</string>
     <string name="symptom_summary_empty_on">on %1$s</string>
+    <string name="symptom_summary_change_period">Change period</string>
 
     <!-- Sign-in -->
     <string name="sign_in_welcome">Welcome to oncompanion</string>
@@ -652,6 +693,9 @@
     <string name="whose_care_news">%1$s · %2$s</string>
     <!-- The same, when the caregiver hasn't seen it yet -->
     <string name="whose_care_news_new">New · %1$s · %2$s</string>
+    <!-- What a followed person did last, when it is their answer to a prescription the caregiver added -->
+    <string name="whose_care_news_accepted">Accepted your prescription</string>
+    <string name="whose_care_news_rejected">Rejected your prescription</string>
     <!-- The header's "Whose care?" button when someone logged something the caregiver hasn't seen -->
     <string name="overview_switch_patient_new">Choose whose care to follow, something new</string>
     <!-- Under the people in the sheet: the boats on the caregiver's lake are the other way to switch -->
@@ -950,6 +994,27 @@
     <string name="appointment_delete_confirm">Delete</string>
     <string name="appointment_delete_cancel">Cancel</string>
     <string name="appointment_delete_error">Couldn\'t delete this appointment. Try again.</string>
+    <!-- The card that opens the symptoms summary for this appointment: how many entries it holds, over the period it covers -->
+    <plurals name="appointment_summary_since_last">
+        <item quantity="one">%1$d entry since your last appointment</item>
+        <item quantity="other">%1$d entries since your last appointment</item>
+    </plurals>
+    <!-- Without an appointment before this one, the summary covers the last 30 days -->
+    <plurals name="appointment_summary_last_30_days">
+        <item quantity="one">%1$d entry in the last 30 days</item>
+        <item quantity="other">%1$d entries in the last 30 days</item>
+    </plurals>
+    <!-- The appointment before this one is more than 90 days earlier: the summary covers the last 90 days -->
+    <plurals name="appointment_summary_last_90_days">
+        <item quantity="one">%1$d entry in the last 90 days</item>
+        <item quantity="other">%1$d entries in the last 90 days</item>
+    </plurals>
+    <!-- The same card when the summary's period holds no entry -->
+    <string name="appointment_summary_none_since_last">Nothing logged since your last appointment</string>
+    <string name="appointment_summary_none_last_30_days">Nothing logged in the last 30 days</string>
+    <string name="appointment_summary_none_last_90_days">Nothing logged in the last 90 days</string>
+    <!-- Read by screen readers for the card: what tapping it does -->
+    <string name="appointment_summary_open">Open the symptoms summary</string>
     <!-- Appointment form -->
     <string name="appointment_add">Add appointment</string>
     <string name="appointment_back">Back</string>
@@ -1090,6 +1155,15 @@
     <!-- Shown while notifications are not yet allowed; the button asks Android -->
     <string name="notification_settings_offer">Allow notifications to get these reminders.</string>
     <string name="notification_settings_blocked">Notifications are blocked in Android settings, so you won\'t get these reminders.</string>
+    <string name="caregiver_notification_settings_intro">Choose which reminders you get for each person you follow.</string>
+    <string name="caregiver_notification_settings_own">These choices are yours: what each person chooses for themselves never changes them. They go away if someone removes you from their care circle.</string>
+    <string name="caregiver_notification_settings_nobody">You don\'t follow anyone yet, so there are no reminders to choose.</string>
+    <!-- Under each switch of a followed patient: their reminders, not the caregiver's; no name, as their first name heads the group -->
+    <string name="caregiver_notification_settings_appointments_hint">Before their appointments that have a reminder</string>
+    <string name="caregiver_notification_settings_events_hint">Before the events they registered for</string>
+    <string name="caregiver_notification_settings_medications_hint">At the times chosen for their medications</string>
+    <!-- %1$s is the person's first name, %2$s the section they don't share, e.g. "Prescriptions" -->
+    <string name="caregiver_notification_settings_not_shared">%1$s doesn\'t share %2$s with you</string>
     <!-- Only the "Care reminders" notification category is blocked in Android settings -->
     <string name="notification_settings_channel">Care reminders are blocked in Android settings, so you won\'t get these reminders.</string>
     <!-- Only Android's "Alarms & reminders" access is off -->
@@ -1155,4 +1229,7 @@
     <string name="circle_button_new">Your circle, something new</string>
     <!-- … while nobody is in the circle yet (a "+" on the sailboat) -->
     <string name="circle_button_add">Your circle, add someone</string>
+    <!-- Event reminders -->
+    <!-- Text of an event reminder: %1$s is the event date and time, %2$s is its place. -->
+    <string name="event_reminder_with_location">%1$s · %2$s</string>
 </resources>

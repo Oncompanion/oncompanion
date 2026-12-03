@@ -79,7 +79,7 @@ class NotificationSettingsViewModelTest {
             ),
         )
     for ((category, enabled, expected) in cases) {
-      vm.set(category, enabled)
+      vm.setEnabled(category, enabled)
       runCurrent()
       assertEquals(expected, vm.uiState.value.preferences)
       assertEquals(expected, preferences.saved.value["patient"])
@@ -97,7 +97,7 @@ class NotificationSettingsViewModelTest {
     auth.signOut()
     runCurrent()
     assertNull(vm.uiState.value.preferences)
-    vm.set(NotificationCategory.APPOINTMENTS, false)
+    vm.setEnabled(NotificationCategory.APPOINTMENTS, false)
     runCurrent()
     assertEquals(setOf("alice"), preferences.saved.value.keys)
   }
@@ -127,7 +127,7 @@ class NotificationSettingsViewModelTest {
         }
     val vm = model(refusing)
     runCurrent()
-    vm.set(NotificationCategory.APPOINTMENTS, false)
+    vm.setEnabled(NotificationCategory.APPOINTMENTS, false)
     runCurrent()
     assertEquals(NotificationPreferences(), vm.uiState.value.preferences)
   }

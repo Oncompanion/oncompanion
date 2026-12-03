@@ -11,8 +11,10 @@ import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.tasks.await
 
 /**
  * [EventRegistrationRepository] backed by Cloud Firestore, one document per confirmed event at
@@ -38,6 +40,12 @@ class EventRegistrationRepositoryFirestore(
   // ViewModel default) where Firebase isn't initialized, like unit tests
   private val db: FirebaseFirestore
     get() = dbProvider()
+
+  override suspend fun getCachedRegisteredEventIds(uid: String): Set<String> =
+      SessionAccess.operation {
+        requirePathSegment(uid)
+        registrations(uid).get(Source.CACHE).await().documents.map { it.id }.toSet()
+      }
 
   override fun observeRegistration(uid: String, eventId: String): Flow<EventRegistration?> {
     requirePathSegment(uid)

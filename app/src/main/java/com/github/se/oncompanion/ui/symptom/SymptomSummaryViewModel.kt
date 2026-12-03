@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 /** What the symptoms summary shows. */
@@ -70,9 +69,9 @@ sealed interface SymptomSummaryUiState {
 data class SummaryAppointment(val title: String, val at: LocalDateTime, val location: String?)
 
 /**
- * Loads the summary of the symptoms the signed-in patient logged since their last appointment, for
- * them to show their doctor, and keeps it up to date. It reads only what is on the phone, so it
- * works offline.
+ * Loads the summary of the symptoms the signed-in patient logged over a period, for them to show
+ * their doctor, and keeps it up to date as they choose another period. It reads only what is on the
+ * phone, so it works offline. The period chosen survives a rotation with the ViewModel.
  *
  * @param appointmentId the appointment the summary is for, `null` when opened from the journal
  * @param clock the current time and the phone's time zone, in which the days are counted
@@ -93,8 +92,8 @@ class SymptomSummaryViewModel(
   private val generateSummary =
       GenerateAppointmentSummary(symptomRepository, appointmentRepository, clock)
 
-  /** The period shown: since the patient's last appointment. */
-  private val period = flowOf<SummaryPeriod>(SummaryPeriod.SinceLastAppointment)
+  /** The period the patient chose; by default since their last appointment. */
+  private val period = MutableStateFlow<SummaryPeriod>(SummaryPeriod.SinceLastAppointment)
 
   private val _uiState = MutableStateFlow<SymptomSummaryUiState>(SymptomSummaryUiState.Loading)
   val uiState: StateFlow<SymptomSummaryUiState> = _uiState.asStateFlow()
@@ -119,6 +118,16 @@ class SymptomSummaryViewModel(
           }
           .collect { section -> _uiState.value = section.toUiState() }
     }
+  }
+
+  /** Shows the summary over [chosen]; it updates right away. */
+  fun choose(chosen: SummaryPeriod) {
+    period.value = chosen
+  }
+
+  /** Shows the summary over the days from [start] to [end], both included. */
+  fun chooseDates(start: LocalDate, end: LocalDate) {
+    choose(SummaryPeriod.Dates(start, end))
   }
 
   private fun CareSection<Pair<SymptomSummary, Map<String, String>>>.toUiState():

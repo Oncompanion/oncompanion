@@ -5,6 +5,7 @@ package com.github.se.oncompanion.model.symptom
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.RejectingServer
 import java.time.Instant
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -26,9 +27,9 @@ import kotlinx.coroutines.flow.update
  *   entry keeping its `createdAt` and who added it, and does nothing if it doesn't exist.
  * - [deleteSymptom] removes the entry, and does nothing if it doesn't exist.
  *
- * Test hooks: [observeError] and [writeError] simulate failures, [serverRejectsWrites] and
- * [rejectPendingWrites] a server that rejects writes after they returned, [symptoms] exposes the
- * stored data.
+ * Test hooks: [observeError] and [writeError] simulate failures, [symptomsNeverAnswer] a journal
+ * that hasn't been read yet, [serverRejectsWrites] and [rejectPendingWrites] a server that rejects
+ * writes after they returned, [symptoms] exposes the stored data.
  *
  * @param clock source of the `createdAt` timestamp set when adding (the "server time")
  * @param rejectedWrites where [rejectPendingWrites] reports the writes it undoes
@@ -45,6 +46,12 @@ class FakeSymptomRepository(
 
   /** When non-null, both observe flows fail with it (checked when collection starts). */
   var observeError: Exception? = null
+
+  /**
+   * When true, [observeSymptoms] emits nothing, like a journal still being read (checked when
+   * collection starts).
+   */
+  var symptomsNeverAnswer = false
 
   /**
    * When non-null, [addSymptom], [updateSymptom] and [deleteSymptom] throw it and change nothing.
@@ -73,6 +80,7 @@ class FakeSymptomRepository(
 
   override fun observeSymptoms(uid: String): Flow<List<SymptomEntry>> = flow {
     observeError?.let { throw it }
+    if (symptomsNeverAnswer) awaitCancellation()
     emitAll(
         store
             .map { it[uid].orEmpty().values.sortedByDescending(SymptomEntry::occurredAt) }

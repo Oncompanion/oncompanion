@@ -33,8 +33,12 @@ data class PickerTestTags(val picker: String, val confirm: String, val cancel: S
  * typing the date. [onConfirm] gets the picked day. Dismissing or cancelling calls [onDismiss]. The
  * caller closes the dialog in both cases.
  *
+ * @param earliestDate the first day that can be picked (e.g. the start of a period, when picking
+ *   its end), or `null` for no limit
  * @param latestDate the last day that can be picked (e.g. today, for something that already
  *   happened), or `null` for no limit
+ * @param title what the day is for, over the selected day, when "Select date" isn't enough (e.g.
+ *   "Start day" then "End day" when picking two)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,12 +49,16 @@ fun DayPickerDialog(
     confirmLabel: String,
     cancelLabel: String,
     testTags: PickerTestTags,
+    earliestDate: LocalDate? = null,
     latestDate: LocalDate? = null,
+    title: String = stringResource(R.string.day_picker_title),
 ) {
   val pickerState =
       rememberDatePickerState(
           initialSelectedDateMillis = date.toPickerMillis(),
-          selectableDates = latestDate?.let(::selectableUpTo) ?: DatePickerDefaults.AllDates,
+          selectableDates =
+              if (earliestDate == null && latestDate == null) DatePickerDefaults.AllDates
+              else selectableBetween(earliestDate, latestDate),
       )
   val colors =
       DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
@@ -85,7 +93,7 @@ fun DayPickerDialog(
         showModeToggle = false,
         title = {
           Text(
-              stringResource(R.string.day_picker_title),
+              title,
               style = MaterialTheme.typography.labelMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.padding(start = Spacing.xl, end = Spacing.md, top = Spacing.lg),
@@ -118,14 +126,20 @@ fun DayPickerDialog(
 // The fields of the headline: the phone's language decides their order and punctuation
 private const val HEADLINE_SKELETON = "EEEdMMMyyyy"
 
-/** Only the days up to [latestDate] (and their years) can be picked. */
+/**
+ * Only the days from [earliestDate] to [latestDate] (and their years) can be picked; a `null` end
+ * has no limit.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
-internal fun selectableUpTo(latestDate: LocalDate): SelectableDates {
-  val latestMillis = latestDate.toPickerMillis()
+internal fun selectableBetween(earliestDate: LocalDate?, latestDate: LocalDate?): SelectableDates {
+  val earliestMillis = earliestDate?.toPickerMillis() ?: Long.MIN_VALUE
+  val latestMillis = latestDate?.toPickerMillis() ?: Long.MAX_VALUE
   return object : SelectableDates {
-    override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= latestMillis
+    override fun isSelectableDate(utcTimeMillis: Long) =
+        utcTimeMillis in earliestMillis..latestMillis
 
-    override fun isSelectableYear(year: Int) = year <= latestDate.year
+    override fun isSelectableYear(year: Int) =
+        year in (earliestDate?.year ?: Int.MIN_VALUE)..(latestDate?.year ?: Int.MAX_VALUE)
   }
 }
 
