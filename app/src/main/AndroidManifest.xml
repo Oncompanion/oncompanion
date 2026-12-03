@@ -5,6 +5,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Restoring alarms after the user unlocks a restarted phone -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- Reminder delivery -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -49,6 +52,13 @@
             <meta-data android:name="autoStoreLocales" android:value="true" />
         </service>
         <receiver android:name=".model.reminder.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".model.reminder.ReminderBootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <service android:name=".model.reminder.ReminderRecoveryJob"
+            android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

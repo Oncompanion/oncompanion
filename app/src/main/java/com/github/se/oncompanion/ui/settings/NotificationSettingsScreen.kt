@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -28,11 +29,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.reminder.NotificationCategory
-import com.github.se.oncompanion.model.reminder.NotificationPreferences
 import com.github.se.oncompanion.model.reminder.ReminderPermissionHistory
 import com.github.se.oncompanion.model.reminder.ReminderPermissionHistoryProvider
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeBanner
+import com.github.se.oncompanion.ui.common.LakeButtonDefaults
 import com.github.se.oncompanion.ui.reminder.ReminderAccess
 import com.github.se.oncompanion.ui.reminder.openReminderSettings
 import com.github.se.oncompanion.ui.reminder.reminderAccess
@@ -50,37 +51,17 @@ fun NotificationSettingsScreen(
     onBack: () -> Unit,
     history: ReminderPermissionHistory? = null,
 ) {
-  val context = LocalContext.current
-  val requestHistory =
-      history ?: remember(context) { ReminderPermissionHistoryProvider.of(context) }
   val state by viewModel.uiState.collectAsStateWithLifecycle()
-  val launcher =
-      rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        viewModel.refresh(reminderAccess(context, requestHistory))
-      }
-  // Android's settings or the permission dialog may have changed the access meanwhile
-  LifecycleResumeEffect(viewModel, requestHistory) {
-    viewModel.refresh(reminderAccess(context, requestHistory))
-    onPauseOrDispose {}
-  }
-  // Only an explicit tap opens Android's dialog or settings
-  val askAndroid = {
-    val access = reminderAccess(context, requestHistory)
-    if (access == ReminderAccess.OFFER && Build.VERSION.SDK_INT >= 33) {
-      requestHistory.markRequested()
-      launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-    } else if (access != ReminderAccess.READY) openReminderSettings(context, access)
-    viewModel.refresh(access)
-  }
+  val android = rememberReminderAccessRequest(history, viewModel::refresh)
   NotificationSettingsContent(
       state,
       onBack,
       onSwitch = { category, enabled ->
-        viewModel.set(category, enabled)
-        if (enabled && reminderAccess(context, requestHistory) == ReminderAccess.OFFER) askAndroid()
+        viewModel.setEnabled(category, enabled)
+        if (enabled) android.offerIfNeeded()
       },
       onRetry = viewModel::retry,
-      onAllow = askAndroid,
+      onAllow = android.ask,
   )
 }
 
@@ -112,7 +93,7 @@ internal fun NotificationSettingsContent(
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
-      AndroidAccessBanner(state, onAllow)
+      AndroidAccessBanner(state.anyOn, state.access, onAllow)
       Surface(
           shape = MaterialTheme.shapes.large,
           color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -127,11 +108,13 @@ internal fun NotificationSettingsContent(
   }
 }
 
-/** Says when Android keeps the reminders that are on from ringing, with the way to allow them. */
+/**
+ * While [anyOn], says when Android's [access] keeps the reminders from ringing, and how to allow
+ * it.
+ */
 @Composable
-private fun AndroidAccessBanner(state: NotificationSettingsUiState, onAllow: () -> Unit) {
-  val access = state.access
-  if (!state.anyOn || access == null || access == ReminderAccess.READY) return
+internal fun AndroidAccessBanner(anyOn: Boolean, access: ReminderAccess?, onAllow: () -> Unit) {
+  if (!anyOn || access == null || access == ReminderAccess.READY) return
   val offer = access == ReminderAccess.OFFER
   Column(Modifier.testTag(C.Tag.notification_settings_access)) {
     LakeBanner(
@@ -155,12 +138,18 @@ private fun AndroidAccessBanner(state: NotificationSettingsUiState, onAllow: () 
   }
 }
 
-/** One kind of reminder; the whole row toggles it. */
+/**
+ * One kind of reminder that the whole row toggles, described by [hint] when given; with
+ * [notShared], it is disabled and says why.
+ */
 @Composable
-private fun CategorySwitch(
+internal fun CategorySwitch(
     category: NotificationCategory,
     on: Boolean,
     onSwitch: (NotificationCategory, Boolean) -> Unit,
+    tag: String = C.Tag.notificationSettingsSwitch(category.name),
+    notShared: String? = null,
+    hint: Int? = null,
 ) {
   val (label, description) =
       when (category) {
@@ -175,22 +164,57 @@ private fun CategorySwitch(
       }
   ListItem(
       headlineContent = { Text(stringResource(label)) },
-      supportingContent = { Text(stringResource(description)) },
+      supportingContent = { Text(notShared ?: stringResource(hint ?: description)) },
       // The row handles the tap, so the switch only shows the state
-      trailingContent = { Switch(checked = on, onCheckedChange = null) },
+      trailingContent = {
+        Switch(checked = on, onCheckedChange = null, enabled = notShared == null)
+      },
       colors =
           ListItemDefaults.colors(
               containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
           ),
       modifier =
-          Modifier.toggleable(value = on, role = Role.Switch) { onSwitch(category, it) }
-              .testTag(C.Tag.notificationSettingsSwitch(category.name)),
+          // Not shared: faded as a whole, like a disabled button
+          Modifier.alpha(if (notShared == null) 1f else LakeButtonDefaults.DISABLED_ALPHA)
+              .toggleable(value = on, enabled = notShared == null, role = Role.Switch) {
+                onSwitch(category, it)
+              }
+              .testTag(tag),
   )
 }
 
-private fun NotificationPreferences.isOn(category: NotificationCategory) =
-    when (category) {
-      NotificationCategory.APPOINTMENTS -> appointments
-      NotificationCategory.EVENTS -> events
-      NotificationCategory.MEDICATIONS -> medications
-    }
+/**
+ * Opens Android's dialog or settings on a tap ([ask]), or only while never asked ([offerIfNeeded]).
+ */
+internal class ReminderAccessRequest(val ask: () -> Unit, val offerIfNeeded: () -> Unit)
+
+/** Gives [onAccess] Android's access on resume and after its dialog; [history] is for tests. */
+@Composable
+internal fun rememberReminderAccessRequest(
+    history: ReminderPermissionHistory?,
+    onAccess: (ReminderAccess) -> Unit,
+): ReminderAccessRequest {
+  val context = LocalContext.current
+  val requestHistory =
+      history ?: remember(context) { ReminderPermissionHistoryProvider.of(context) }
+  val launcher =
+      rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        onAccess(reminderAccess(context, requestHistory))
+      }
+  // Android's settings or the permission dialog may have changed the access meanwhile
+  LifecycleResumeEffect(requestHistory) {
+    onAccess(reminderAccess(context, requestHistory))
+    onPauseOrDispose {}
+  }
+  val ask = {
+    val access = reminderAccess(context, requestHistory)
+    if (access == ReminderAccess.OFFER && Build.VERSION.SDK_INT >= 33) {
+      requestHistory.markRequested()
+      launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    } else if (access != ReminderAccess.READY) openReminderSettings(context, access)
+    onAccess(access)
+  }
+  return ReminderAccessRequest(ask) {
+    if (reminderAccess(context, requestHistory) == ReminderAccess.OFFER) ask()
+  }
+}

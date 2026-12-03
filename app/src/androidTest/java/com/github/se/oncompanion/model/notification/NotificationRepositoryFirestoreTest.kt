@@ -11,6 +11,8 @@ import com.github.se.oncompanion.model.appointment.Appointment
 import com.github.se.oncompanion.model.appointment.AppointmentRepositoryFirestore
 import com.github.se.oncompanion.model.appointment.AppointmentType
 import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryFirestore
+import com.github.se.oncompanion.model.event.EventRegistration
+import com.github.se.oncompanion.model.event.EventRegistrationRepositoryFirestore
 import com.github.se.oncompanion.model.medication.MedicationRepositoryFirestore
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomRepositoryFirestore
@@ -447,6 +449,56 @@ class NotificationRepositoryFirestoreTest {
         assertEquals(appointmentId, received.itemId)
         assertEquals(carolUid to "Carol", received.actorUid to received.actorFirstName)
       }
+
+  @Test
+  fun aRegistrationConfirmedAgain_isNotifiedAgain_unseen_butARetryIsnt(): Unit = runBlocking {
+    val carolUid = carolMayAddTo("EVENTS")
+    val registrations = EventRegistrationRepositoryFirestore(dbProvider = { db })
+    val yoga = "yoga-$aliceUid"
+    // The rules accept a confirmation only for an event that hasn't started
+    EmulatorTestData.replaceRawDocument(
+        "events",
+        yoga,
+        """{"startAt": {"timestampValue": "${Instant.now().plus(Duration.ofDays(7))}"}}""",
+    )
+    val notifyThePatient = NotifyThePatient(repository)
+    // What carol's event page does when she confirms for alice
+    suspend fun carolConfirms() {
+      registrations.confirm(aliceUid, yoga, EventRegistration(carolUid, "Carol"))
+      notifyThePatient(aliceUid, NotificationKind.EVENT_CONFIRMED, yoga, carolUid, "Carol")
+      awaitServerAck()
+    }
+    try {
+      carolConfirms()
+      EmulatorTestData.signIn("alice")
+      val first = repository.observeRecent(aliceUid).awaitFirst { it.isNotEmpty() }.single()
+      repository.markSeen(aliceUid, listOf(first.id))
+      awaitServerAck()
+
+      // The registration is removed, then confirmed again: the card is new news
+      EmulatorTestData.deleteRawDocument(
+          "users/$aliceUid/${EventRegistrationRepositoryFirestore.COLLECTION}/$yoga"
+      )
+      EmulatorTestData.signIn("carol")
+      carolConfirms()
+      EmulatorTestData.signIn("alice")
+      val again =
+          repository.observeRecent(aliceUid).awaitFirst { list -> list.any { !it.seen } }.single()
+      assertFalse(again.seen)
+      assertTrue(again.createdAt > first.createdAt)
+
+      // The same confirmation, sent again: nothing changes
+      repository.markSeen(aliceUid, listOf(again.id))
+      awaitServerAck()
+      EmulatorTestData.signIn("carol")
+      notifyThePatient(aliceUid, NotificationKind.EVENT_CONFIRMED, yoga, carolUid, "Carol")
+      awaitServerAck()
+      EmulatorTestData.signIn("alice")
+      assertTrue(repository.observeRecent(aliceUid).awaitFirst().single().seen)
+    } finally {
+      EmulatorTestData.deleteRawDocument("events/$yoga")
+    }
+  }
 
   @Test
   fun notify_again_isRefusedQuietly_andCantMakeItUnseen(): Unit = runBlocking {

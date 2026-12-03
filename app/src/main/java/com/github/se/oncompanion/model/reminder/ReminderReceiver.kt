@@ -50,10 +50,7 @@ class ReminderReceiver : BroadcastReceiver() {
     SessionAccess.immediate {
       synchronized(ReminderDeliveries.lock) {
         // Alarms can cold-start the process without MainActivity restoring the cleanup gate.
-        val journal =
-            PreferencesCleanupJournal(
-                context.getSharedPreferences("session_cleanup", Context.MODE_PRIVATE)
-            )
+        val journal = PreferencesCleanupJournal.from(context)
         if (journal.pending) return@immediate
         val deliveries = ReminderDeliveries(context)
         if (!deliveries.isCurrent(uri.toString(), version)) return@immediate

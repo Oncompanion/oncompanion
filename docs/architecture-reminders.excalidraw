@@ -8,7 +8,7 @@
       "type": "rectangle",
       "x": 20,
       "y": -2,
-      "width": 1820,
+      "width": 1550,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -37,7 +37,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 178,
-      "width": 1820,
+      "width": 1550,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -66,7 +66,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 358,
-      "width": 1820,
+      "width": 1550,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -95,7 +95,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 538,
-      "width": 1820,
+      "width": 1550,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -179,8 +179,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "NotificationSettingsScreen\n+ ViewModel\nOne switch per kind",
-      "originalText": "NotificationSettingsScreen\n+ ViewModel\nOne switch per kind",
+      "text": "NotificationSettingsScreen\n+ caregiver version\nOne switch per kind",
+      "originalText": "NotificationSettingsScreen\n+ caregiver version\nOne switch per kind",
       "fontSize": 14,
       "fontFamily": 2,
       "textAlign": "center",
@@ -291,10 +291,6 @@
         {
           "type": "text",
           "id": "schedule_t"
-        },
-        {
-          "type": "arrow",
-          "id": "restore_triggers_schedule"
         },
         {
           "id": "schedule_appointment_plans",
@@ -1477,7 +1473,7 @@
       "x": 20,
       "y": 700,
       "width": 994,
-      "height": 400,
+      "height": 475,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1497,8 +1493,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nSign-out clears alarms and receipts; reboot restoration is planned.\nOwnerless signed-out recovery cancels all tracked accounts with durable retry.\nMissing cleanup installation keeps sign-out failed.\nCache recovery preserves records absent from cache; explicit changes still apply.\nBlocked Android access waits for settings + app resume; failed reads remain retryable.\nCache repair reads category choices first; disabled kinds stay paused and unknown choices retry.",
-      "originalText": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nSign-out clears alarms and receipts; reboot restoration is planned.\nOwnerless signed-out recovery cancels all tracked accounts with durable retry.\nMissing cleanup installation keeps sign-out failed.\nCache recovery preserves records absent from cache; explicit changes still apply.\nBlocked Android access waits for settings + app resume; failed reads remain retryable.\nCache repair reads category choices first; disabled kinds stay paused and unknown choices retry.",
+      "text": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nReboot restores cached alarms; sign-out clears alarms and receipts.\nMedication renewal beyond three days still needs an app resume.\nOwnerless signed-out recovery cancels all tracked accounts with durable retry.\nMissing cleanup installation keeps sign-out failed.\nCache recovery preserves records absent from cache; explicit changes still apply.\nBlocked Android access waits for settings + app resume; failed reads remain retryable.\nActivity and reboot share reminder startup; the restoration provider lives in domain.\nActivities, alarm delivery and recovery open the same durable sign-out journal.\nCache repair reads category choices first; disabled kinds stay paused and unknown choices retry.",
+      "originalText": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nReboot restores cached alarms; sign-out clears alarms and receipts.\nMedication renewal beyond three days still needs an app resume.\nOwnerless signed-out recovery cancels all tracked accounts with durable retry.\nMissing cleanup installation keeps sign-out failed.\nCache recovery preserves records absent from cache; explicit changes still apply.\nBlocked Android access waits for settings + app resume; failed reads remain retryable.\nActivity and reboot share reminder startup; the restoration provider lives in domain.\nActivities, alarm delivery and recovery open the same durable sign-out journal.\nCache repair reads category choices first; disabled kinds stay paused and unknown choices retry.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -1515,11 +1511,11 @@
       "width": 240,
       "height": 100,
       "angle": 0,
-      "strokeColor": "#868e96",
-      "backgroundColor": "#ffffff",
+      "strokeColor": "#7048e8",
+      "backgroundColor": "#e5dbff",
       "fillStyle": "solid",
       "strokeWidth": 2,
-      "strokeStyle": "dashed",
+      "strokeStyle": "solid",
       "roughness": 0,
       "opacity": 100,
       "groupIds": [],
@@ -1549,11 +1545,11 @@
       "id": "restore_triggers_t",
       "type": "text",
       "x": 760,
-      "y": 38.125,
+      "y": 43.75,
       "width": 220,
-      "height": 63.75,
+      "height": 52.5,
       "angle": 0,
-      "strokeColor": "#868e96",
+      "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 1,
@@ -1571,9 +1567,9 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "SignOut cancels + clears\nSign-in / reboot restore\n(restoration planned)",
-      "originalText": "SignOut cancels + clears\nSign-in / reboot restore\n(restoration planned)",
-      "fontSize": 17,
+      "text": "Boot receiver + recovery job\nSign-in uses live observers\nSignOut cancels alarms",
+      "originalText": "Boot receiver + recovery job\nSign-in uses live observers\nSignOut cancels alarms",
+      "fontSize": 14,
       "fontFamily": 2,
       "textAlign": "center",
       "verticalAlign": "middle",
@@ -1584,16 +1580,16 @@
     {
       "id": "restore_triggers_schedule",
       "type": "arrow",
-      "x": 760,
+      "x": 870,
       "y": 120,
-      "width": 60,
+      "width": 280,
       "height": 80,
       "angle": 0,
-      "strokeColor": "#868e96",
+      "strokeColor": "#e67700",
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 2,
-      "strokeStyle": "dotted",
+      "strokeStyle": "solid",
       "roughness": 0,
       "opacity": 100,
       "groupIds": [],
@@ -1615,7 +1611,15 @@
           0
         ],
         [
-          -60,
+          0,
+          40
+        ],
+        [
+          280,
+          40
+        ],
+        [
+          280,
           80
         ]
       ],
@@ -1628,7 +1632,7 @@
         "gap": 4
       },
       "endBinding": {
-        "elementId": "schedule",
+        "elementId": "restore_cached",
         "focus": 0,
         "gap": 4
       }
@@ -1933,8 +1937,16 @@
           0
         ],
         [
-          420,
+          20,
           0
+        ],
+        [
+          20,
+          70
+        ],
+        [
+          420,
+          70
         ],
         [
           420,
@@ -1958,8 +1970,8 @@
     {
       "id": "restore_cached",
       "type": "rectangle",
-      "x": 1570,
-      "y": 260,
+      "x": 1030,
+      "y": 200,
       "width": 240,
       "height": 100,
       "angle": 0,
@@ -1983,6 +1995,10 @@
         {
           "id": "restore_cached_t",
           "type": "text"
+        },
+        {
+          "id": "restore_triggers_schedule",
+          "type": "arrow"
         }
       ],
       "updated": 1794000000000,
@@ -1992,8 +2008,8 @@
     {
       "id": "restore_cached_t",
       "type": "text",
-      "x": 1580,
-      "y": 272.5,
+      "x": 1040,
+      "y": 212.5,
       "width": 220,
       "height": 75,
       "angle": 0,

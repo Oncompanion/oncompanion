@@ -980,6 +980,13 @@
     <string name="notification_settings_medications_hint">Aux heures choisies pour vos médicaments</string>
     <string name="notification_settings_offer">Autorisez les notifications pour recevoir ces rappels.</string>
     <string name="notification_settings_blocked">Les notifications sont bloquées dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
+    <string name="caregiver_notification_settings_intro">Choisissez les rappels que vous recevez pour chaque personne que vous suivez.</string>
+    <string name="caregiver_notification_settings_own">Ces choix sont les vôtres : ce que chaque personne choisit pour elle-même ne les change pas. Ils disparaissent si quelqu’un vous retire de son cercle de soins.</string>
+    <string name="caregiver_notification_settings_nobody">Vous ne suivez encore personne : il n’y a pas de rappels à choisir.</string>
+    <string name="caregiver_notification_settings_appointments_hint">Avant ses rendez-vous avec un rappel</string>
+    <string name="caregiver_notification_settings_events_hint">Avant les événements auxquels la personne est inscrite</string>
+    <string name="caregiver_notification_settings_medications_hint">Aux heures choisies pour ses médicaments</string>
+    <string name="caregiver_notification_settings_not_shared">%1$s ne partage pas %2$s avec vous</string>
     <string name="notification_settings_channel">Les rappels de soins sont bloqués dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
     <string name="notification_settings_exact">Autorisez les alarmes et rappels dans les paramètres Android pour recevoir ces rappels à l’heure.</string>
 
