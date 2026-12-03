@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: Gemini <noreply@google.com>
 
 package com.github.se.oncompanion.ui.planning
 
@@ -110,7 +111,10 @@ class PlanningMedicationsTest {
     compose.onNodeWithText("Frequency: Mondays and Thursdays").assertIsDisplayed()
     compose.onNodeWithText("Frequency not specified").assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_no_set_time).assertIsDisplayed()
-    compose.onNodeWithTag(C.Tag.planning_scheduled).performScrollTo().assertIsDisplayed()
+    compose
+        .onNodeWithTag(C.Tag.planning_list)
+        .performScrollToNode(hasTestTag(C.Tag.planning_scheduled))
+    compose.onNodeWithTag(C.Tag.planning_scheduled).assertIsDisplayed()
     screenshot("planning-medications-mixed.png")
     compose.onNodeWithTag(C.Tag.planning_next).performClick()
     awaitMedication(today.plusWeeks(1), a.name)
