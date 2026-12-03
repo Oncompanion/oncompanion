@@ -220,6 +220,9 @@ remain separate work.
 
 ### Care circle
 
+Join care circle offers Back only when opened from another screen, returning to Whose care or
+the caregiver’s Overview. First-time joining keeps Profile available without a back arrow.
+
 Caregiver edits use a shared `CaregiverEditSession` with live access from `ObserveCareSection`.
 The prescription, appointment and symptom forms discard drafts when permission is lost and load
 the saved record again on regrant. Symptom deletion and event registration also discard pending
