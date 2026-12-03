@@ -647,6 +647,7 @@ service cloud.firestore {
       // registration's, which keeps when it was last sent (the server's time); nobody reads or
       // deletes a marker.
       match /notificationsSent/{notificationId} {
+        // The kinds that can be sent again. Keep in sync with NotificationKind.canBeSentAgain.
         function isRegistrations() {
           return notificationId.matches('EVENT_CONFIRMED_.*');
         }
