@@ -891,6 +891,8 @@
     <string name="whose_care_follow_new_hint">Saisissez le code d’invitation qu’elle vous a transmis</string>
     <string name="whose_care_news">%1$s · %2$s</string>
     <string name="whose_care_news_new">Nouveau · %1$s · %2$s</string>
+    <string name="whose_care_news_accepted">A accepté votre ordonnance</string>
+    <string name="whose_care_news_rejected">A refusé votre ordonnance</string>
     <string name="overview_switch_patient_new">Choisir la personne à suivre, il y a du nouveau</string>
     <string name="whose_care_lake_hint">Vous pouvez aussi toucher un bateau sur le lac.</string>
     <string name="caregiver_lake_shown">%1$s, journée affichée</string>

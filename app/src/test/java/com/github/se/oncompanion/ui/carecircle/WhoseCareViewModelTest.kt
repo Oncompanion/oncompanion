@@ -12,6 +12,11 @@ import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.carecircle.FakeLastOpened
 import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
 import com.github.se.oncompanion.model.carecircle.LastOpened
+import com.github.se.oncompanion.model.medication.FakeMedicationRepository
+import com.github.se.oncompanion.model.medication.Medication
+import com.github.se.oncompanion.model.medication.MedicationRepository
+import com.github.se.oncompanion.model.medication.Prescription
+import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomRepository
@@ -21,6 +26,7 @@ import com.github.se.oncompanion.ui.overview.toLatestEntry
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -57,6 +63,9 @@ class WhoseCareViewModelTest {
   private lateinit var invites: FakeCareCircleInviteRepository
   private lateinit var circles: FakeCareCircleRepository
   private val journals = FakeSymptomRepository()
+  /** The server's time of the next rejection. */
+  private var rejectedAt: Instant = Instant.EPOCH
+  private val prescriptions = FakeMedicationRepository(clock = { rejectedAt })
   private val lastOpened = FakeLastOpened()
   private val clock = TestClock(at(9, 0))
 
@@ -106,8 +115,19 @@ class WhoseCareViewModelTest {
   private fun viewModel(
       circleRepository: CareCircleRepository = circles,
       symptomRepository: SymptomRepository = journals,
+      medicationRepository: MedicationRepository = prescriptions,
       store: LastOpened = lastOpened,
-  ) = WhoseCareViewModel(auth, invites, circleRepository, symptomRepository, store, clock, ZURICH)
+  ) =
+      WhoseCareViewModel(
+          auth,
+          invites,
+          circleRepository,
+          symptomRepository,
+          medicationRepository,
+          store,
+          clock,
+          ZURICH,
+      )
 
   /** [hour]:[minute] on the test's day, in Zurich. */
   private fun at(hour: Int, minute: Int): Instant =
@@ -135,6 +155,52 @@ class WhoseCareViewModelTest {
               addedBy = addedBy,
           ),
       )
+
+  /**
+   * [uid] answers [id], a prescription [addedBy] added for them: accepts it, or rejects it, at
+   * [answeredAt] (the server's time; `null` when answered before answers were timed).
+   */
+  private fun answers(
+      uid: String,
+      id: String,
+      answeredAt: Instant?,
+      accepted: Boolean = true,
+      addedBy: String = caregiver,
+  ) {
+    val waiting =
+        Prescription(
+            id = id,
+            prescribedOn = LocalDate.of(2026, 11, 1),
+            medications =
+                listOf(
+                    Medication(
+                        "$id-m",
+                        id,
+                        "Ondansetron 8 mg",
+                        startDate = LocalDate.of(2026, 11, 1),
+                    )
+                ),
+            addedBy = addedBy,
+            addedByName = "Sam",
+            confirmation = PrescriptionConfirmation.PENDING,
+        )
+    if (accepted)
+        prescriptions.seed(
+            uid,
+            waiting.copy(
+                confirmation = PrescriptionConfirmation.CONFIRMED,
+                answeredAt = answeredAt,
+            ),
+        )
+    else {
+      rejectedAt = requireNotNull(answeredAt)
+      runBlocking { prescriptions.rejectPrescription(uid, waiting) }
+    }
+  }
+
+  /** [uid]'s answer to [id] at [hour]:[minute], as "Whose care?" says it. */
+  private fun answered(id: String, accepted: Boolean, hour: Int, minute: Int) =
+      LatestNews.Answered(id, accepted, LocalDateTime.of(2026, 11, 28, hour, minute))
 
   private fun opened(uid: String): Instant? = runBlocking {
     lastOpened.observe(caregiver).first()[uid]
@@ -358,7 +424,7 @@ class WhoseCareViewModelTest {
         advanceUntilIdle()
 
         assertEquals(setOf("p-anne"), vm.state.news.keys)
-        assertEquals("backdated", vm.state.news.getValue("p-anne").latest.entry.id)
+        assertEquals("entry/backdated", vm.state.news.getValue("p-anne").latest.id)
         // Said at the time it was logged, which made it the newest, in the caregiver's zone
         assertEquals(LocalTime.of(8, 40), vm.state.news.getValue("p-anne").latest.at.toLocalTime())
         assertEquals(LocalDate.of(2026, 11, 28), vm.state.today)
@@ -371,7 +437,7 @@ class WhoseCareViewModelTest {
     logs("p-anne", "pending", loggedAt = null, felt = at(8, 20))
     val vm = viewModel()
     advanceUntilIdle()
-    assertEquals("pending", vm.state.news.getValue("p-anne").latest.entry.id)
+    assertEquals("entry/pending", vm.state.news.getValue("p-anne").latest.id)
   }
 
   @Test
@@ -570,7 +636,7 @@ class WhoseCareViewModelTest {
       val vm = viewModel(store = unreadable)
       advanceUntilIdle()
 
-      assertEquals("$before", "a1", vm.state.news.getValue("p-anne").latest.entry.id)
+      assertEquals("$before", "entry/a1", vm.state.news.getValue("p-anne").latest.id)
       assertEquals("$before", emptySet<String>(), vm.newIds)
       // Unknown is not first sight: nothing is remembered on top
       assertNull("$before", opened("p-anne"))
@@ -630,6 +696,163 @@ class WhoseCareViewModelTest {
     assertNull(opened("p-anne"))
   }
 
+  // ----- Answers to the prescriptions the caregiver added -----
+
+  @Test
+  fun anAnswer_isNews_onlyToTheCaregiverWhoAddedIt_fromWhoSharesPrescriptions_onceTimed() =
+      runTest {
+        follow("p-anne", "Anne", CarePermission.SYMPTOMS, CarePermission.PRESCRIPTIONS)
+        follow("p-paul", "Paul", CarePermission.SYMPTOMS)
+        follow("p-lea", "Léa", CarePermission.PRESCRIPTIONS)
+        answers("p-anne", "anne-accepted", answeredAt = at(8, 10))
+        // Another caregiver's prescription, and one answered before answers were timed
+        answers("p-anne", "other-caregivers", answeredAt = at(8, 50), addedBy = "other")
+        answers("p-anne", "untimed", answeredAt = null)
+        // Paul doesn't share his prescriptions: only his journal is news
+        logs("p-paul", "paul-entry", loggedAt = at(8, 0))
+        answers("p-paul", "paul-accepted", answeredAt = at(8, 30))
+        answers("p-lea", "lea-rejected", answeredAt = at(8, 20), accepted = false)
+
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        val news = vm.state.news.mapValues { it.value.latest }
+        assertEquals(answered("anne-accepted", accepted = true, 8, 10), news["p-anne"])
+        assertEquals("entry/paul-entry", news["p-paul"]?.id)
+        assertEquals(answered("lea-rejected", accepted = false, 8, 20), news["p-lea"])
+      }
+
+  @Test
+  fun theNewerOfTheEntryAndTheAnswer_isTheNews_andEachNewOneGlows() = runTest {
+    follow("p-anne", "Anne", CarePermission.SYMPTOMS, CarePermission.PRESCRIPTIONS)
+    lastOpened.markOpened(caregiver, "p-anne", at(7, 0))
+    logs("p-anne", "a1", loggedAt = at(8, 0))
+    answers("p-anne", "p1", answeredAt = at(8, 30))
+    val vm = viewModel()
+    advanceUntilIdle()
+    assertEquals(answered("p1", accepted = true, 8, 30), vm.state.news.getValue("p-anne").latest)
+    assertEquals(setOf("p-anne"), vm.newIds)
+    val answerKey = vm.state.newsKey
+
+    // Logged after the answer: the entry is the news, and the button glows for it
+    logs("p-anne", "a2", loggedAt = at(8, 40))
+    advanceUntilIdle()
+    assertEquals("entry/a2", vm.state.news.getValue("p-anne").latest.id)
+    assertNotEquals(answerKey, vm.state.newsKey)
+    val entryKey = vm.state.newsKey
+
+    answers("p-anne", "p2", answeredAt = at(8, 50), accepted = false)
+    advanceUntilIdle()
+    assertEquals(answered("p2", accepted = false, 8, 50), vm.state.news.getValue("p-anne").latest)
+    assertNotEquals(entryKey, vm.state.newsKey)
+
+    // Seen at the answer's time, not at an entry's
+    vm.show("p-anne")
+    advanceUntilIdle()
+    assertEquals(at(8, 50), opened("p-anne"))
+    assertNull(vm.state.newsKey)
+  }
+
+  @Test
+  fun theNewestAnswer_isTheNews_whetherAcceptedOrRejected() = runTest {
+    follow("p-anne", "Anne", CarePermission.PRESCRIPTIONS)
+    follow("p-lea", "Léa", CarePermission.PRESCRIPTIONS)
+    // Anne accepted one after rejecting another, Léa the other way round
+    answers("p-anne", "anne-rejected", answeredAt = at(8, 10), accepted = false)
+    answers("p-anne", "anne-accepted", answeredAt = at(8, 40))
+    answers("p-lea", "lea-accepted", answeredAt = at(8, 10))
+    answers("p-lea", "lea-rejected", answeredAt = at(8, 40), accepted = false)
+
+    val vm = viewModel()
+    advanceUntilIdle()
+
+    val news = vm.state.news.mapValues { it.value.latest }
+    assertEquals(answered("anne-accepted", accepted = true, 8, 40), news["p-anne"])
+    assertEquals(answered("lea-rejected", accepted = false, 8, 40), news["p-lea"])
+    // An answer is told apart from an entry with the same ID, so each one glows
+    assertEquals("answer/anne-accepted", news["p-anne"]?.id)
+  }
+
+  @Test
+  fun anAnswerOlderThanTheLastLook_orWhileTheirDayIsShown_isNotNew() = runTest {
+    follow("p-anne", "Anne", CarePermission.PRESCRIPTIONS)
+    lastOpened.markOpened(caregiver, "p-anne", at(8, 0))
+    answers("p-anne", "p1", answeredAt = at(7, 30))
+    val vm = viewModel()
+    advanceUntilIdle()
+    assertEquals(answered("p1", accepted = true, 7, 30), vm.state.news.getValue("p-anne").latest)
+    assertEquals(emptySet<String>(), vm.newIds)
+
+    vm.show("p-anne")
+    answers("p-anne", "p2", answeredAt = at(9, 5))
+    advanceUntilIdle()
+    assertEquals(emptySet<String>(), vm.newIds)
+    assertEquals(at(9, 5), opened("p-anne"))
+  }
+
+  @Test
+  fun aRejectedOneTheCaregiverDeletes_givesTheJournalNewsBack() = runTest {
+    follow("p-anne", "Anne", CarePermission.SYMPTOMS, CarePermission.PRESCRIPTIONS)
+    logs("p-anne", "a1", loggedAt = at(8, 0))
+    answers("p-anne", "p1", answeredAt = at(8, 30), accepted = false)
+    val vm = viewModel()
+    advanceUntilIdle()
+    assertEquals(answered("p1", accepted = false, 8, 30), vm.state.news.getValue("p-anne").latest)
+    // Opening her day only sees it: the rejected prescription stays for its outcome card
+    vm.show("p-anne")
+    advanceUntilIdle()
+    assertEquals(listOf("p1"), prescriptions.rejectedOf("p-anne").map { it.id })
+
+    runBlocking { prescriptions.deleteRejectedPrescription("p-anne", "p1") }
+    advanceUntilIdle()
+
+    assertEquals("entry/a1", vm.state.news.getValue("p-anne").latest.id)
+  }
+
+  @Test
+  fun prescriptionsThatCantBeRead_leaveTheJournalNews() = runTest {
+    follow("p-anne", "Anne", CarePermission.SYMPTOMS, CarePermission.PRESCRIPTIONS)
+    follow("p-lea", "Léa", CarePermission.PRESCRIPTIONS)
+    logs("p-anne", "a1", loggedAt = at(8, 0))
+    prescriptions.readError = IllegalStateException("permission denied")
+
+    val vm = viewModel()
+    advanceUntilIdle()
+
+    assertEquals("entry/a1", vm.state.news.getValue("p-anne").latest.id)
+    assertEquals(setOf("p-anne"), vm.state.news.keys)
+    assertFalse(vm.state.hasError)
+  }
+
+  @Test
+  fun keptOrRejectedPrescriptionsThatCantBeRead_leaveTheOthersAnswers() = runTest {
+    val denied = IllegalStateException("permission denied")
+    // Anne's kept prescriptions can't be read, Léa's rejected ones can't
+    val partlyUnreadable =
+        object : MedicationRepository by prescriptions {
+          override fun observePrescriptions(uid: String) =
+              if (uid == "p-anne") flow { throw denied }
+              else prescriptions.observePrescriptions(uid)
+
+          override fun observeRejectedPrescriptions(uid: String, addedBy: String) =
+              if (uid == "p-lea") flow { throw denied }
+              else prescriptions.observeRejectedPrescriptions(uid, addedBy)
+        }
+    for (uid in listOf("p-anne", "p-lea")) {
+      follow(uid, uid, CarePermission.PRESCRIPTIONS)
+      answers(uid, "$uid-rejected", answeredAt = at(8, 10), accepted = false)
+      answers(uid, "$uid-accepted", answeredAt = at(8, 20))
+    }
+
+    val vm = viewModel(medicationRepository = partlyUnreadable)
+    advanceUntilIdle()
+
+    // Each keeps the answer from the prescriptions still readable
+    val news = vm.state.news.mapValues { it.value.latest }
+    assertEquals(answered("p-anne-rejected", accepted = false, 8, 10), news["p-anne"])
+    assertEquals(answered("p-lea-accepted", accepted = true, 8, 20), news["p-lea"])
+  }
+
   @Test
   fun lakeBoats_theNextPersonBehind_thenTheFarBoatForTheRest_newsFirst() {
     fun person(name: String) = FollowedPatient("p-$name", name, setOf(CarePermission.PLANNING))
@@ -655,7 +878,11 @@ class WhoseCareViewModelTest {
 
     // Léa logged something new: she sails behind first
     val entry = SymptomEntry(types = listOf(SymptomType.NAUSEA), occurredAt = Instant.EPOCH)
-    val news = mapOf(lea.uid to PatientNews(entry.toLatestEntry(ZoneOffset.UTC), isNew = true))
+    val news =
+        mapOf(
+            lea.uid to
+                PatientNews(LatestNews.Logged(entry.toLatestEntry(ZoneOffset.UTC)), isNew = true)
+        )
     assertEquals(
         LakeBoats(back = lea, far = alex, more = 3),
         with(alex, anne, jean, lea, marc).copy(news = news).lakeBoats(anne.uid).withoutLetters(),

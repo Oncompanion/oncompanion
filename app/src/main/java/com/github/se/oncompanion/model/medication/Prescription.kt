@@ -21,6 +21,9 @@ import java.time.LocalDate
  * @property editedBy the caregiver who last edited it, null when the patient edited it last
  * @property editedByName that caregiver's first name, shown as "Edited by Sam"
  * @property confirmation whether the patient confirmed it; only a caregiver's can wait for it
+ * @property answeredAt when the patient confirmed or rejected a caregiver's prescription, by the
+ *   server's clock; `null` before they answer, before the server has it, and for prescriptions
+ *   answered before this was recorded
  */
 data class Prescription(
     val id: String,
@@ -33,6 +36,7 @@ data class Prescription(
     val confirmation: PrescriptionConfirmation = PrescriptionConfirmation.CONFIRMED,
     val editedBy: String? = null,
     val editedByName: String? = null,
+    val answeredAt: Instant? = null,
 ) {
   /** Whether the patient confirmed it: theirs always are, a caregiver's once they confirm it. */
   val isConfirmed: Boolean
