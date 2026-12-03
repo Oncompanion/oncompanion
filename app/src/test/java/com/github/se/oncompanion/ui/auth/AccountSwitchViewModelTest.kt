@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.auth
@@ -5,6 +6,7 @@ package com.github.se.oncompanion.ui.auth
 import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.domain.auth.SignOutState
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.session.SessionAccess
@@ -47,7 +49,10 @@ class AccountSwitchViewModelTest {
   ): Pair<AccountSwitchViewModel, SignOut> {
     val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = "anne") })
     runBlocking { auth.signInWithGoogle("token") }
-    val signOut = SignOut(auth, local).apply { initialize(FakeCleanupJournal()) }
+    val signOut =
+        SignOut(auth, local, reminders = FakeReminderCleanup()).apply {
+          initialize(FakeCleanupJournal())
+        }
     return AccountSwitchViewModel(signOut) to signOut
   }
 

@@ -305,7 +305,10 @@ passed that Android hasn't rung yet (it can ring late); one that rang keeps its 
 An appointment reminder keeps a paused plan while off, and still after it is on again while its time
 has passed, so it never rings late, also after the app restarts and checks the undelivered
 reminders. A failed read of the preferences cancels
-nothing. The Events switch has no reminders to stop. A patient changes them in Settings →
+nothing. The Events switch has no reminders to stop. A caregiver has their own choices for each patient they follow, saved in the
+document of that joined circle (`observeFollowed`, `setFollowed`): the patient's choices never
+change them, and the patient removing the caregiver deletes them with the document. An update, not
+a set, so a choice made offline after that removal is rejected instead of bringing it back. A patient changes them in Settings →
 Notifications (`NotificationSettingsScreen`), one switch per kind; a caregiver doesn't see that
 row. Turning one on asks Android for the notification permission the first time; once refused,
 the screen says notifications are blocked and opens Android's settings. Layouts reuse Planning, without its unrelated Figma restyle.
@@ -382,7 +385,7 @@ The saved reminder choice determines the offset: None, 15 minutes, one hour (inc
 
 `AppointmentReminderPlansPreferences` stores accepted scheduling receipts per account/item: the original due instant and SHA-256 timing/content identifiers, without title, location, notes or credentials. Reads and checked synchronous commits join the session fence; malformed JSON or due instants reset only the affected account's receipts with a checked commit, allowing its current appointments to rebuild them. That exceptional reset may replay eligible immediate reminders; failed resets and closed sessions still fail closed. Its provider preserves injected fakes. Receipts survive normal collector/process recreation; blocked schedules are not recorded as accepted and can be retried by recollection. A failed observation stops following appointment updates until the caller recollects (or an account change starts a new patient observation). Notification display time zones are resolved at formatting time so a long-lived coordinator follows phone zone changes.
 
-Receipts acknowledge **scheduling**, not notification display. Preferences, AlarmManager and notification posting are not atomic: process death between a device-service action and its receipt/consumed-marker commit has no exactly-once guarantee. Device-reboot recovery and complete account cleanup are separate work. Resume deliberately recollects the account/profile/appointment observations to retry failed reads and blocked notification access as well as repair exact-alarm loss. Even when access did not change, accepted but unconsumed plans are replaced by the same key, repairing alarms removed when exact-alarm access was revoked. A consumed marker prevents replay after normal reopening; permission-blocked delivery is not consumed. Sign-out cancellation and device-reboot restoration are separate work; account cleanup must cancel alarms and clear scheduling receipts together so sign-in can rebuild future reminders; the persisted cleanup/account/version checks still protect the receiver. The Activity-owned ViewModel registers pending tap memory with SignOut; cleanup clears it and pauses scheduling. Notification content intents carry only the owner/item URI. Fresh cold and warm taps wait for sign-in and a patient profile, discard another account's request, and recheck the live account/session gate before one-shot navigation. Intents relaunched from Android history are ignored so Recents cannot replay an old notification tap. The existing detail screen handles missing/deleted appointments. Back returns to the prior app destination. No Firebase rules, remote resources or forms change.
+Receipts acknowledge **scheduling**, not notification display. Preferences, AlarmManager and notification posting are not atomic: process death between a device-service action and its receipt/consumed-marker commit has no exactly-once guarantee. Device-reboot recovery and complete account cleanup are separate work. Resume deliberately recollects the account/profile/appointment observations to retry failed reads and blocked notification access as well as repair exact-alarm loss. Even when access did not change, accepted but unconsumed plans are replaced by the same key, repairing alarms removed when exact-alarm access was revoked. A consumed marker prevents replay after normal reopening; permission-blocked delivery is not consumed. Sign-out cancels the account's alarms and clears its scheduling receipts through `ReminderCleanup`; device-reboot restoration is separate work; the persisted cleanup/account/version checks still protect the receiver. The Activity-owned ViewModel registers pending tap memory with SignOut; cleanup clears it and pauses scheduling. Notification content intents carry only the owner/item URI. Fresh cold and warm taps wait for sign-in and a patient profile, discard another account's request, and recheck the live account/session gate before one-shot navigation. Intents relaunched from Android history are ignored so Recents cannot replay an old notification tap. The existing detail screen handles missing/deleted appointments. Back returns to the prior app destination. No Firebase rules, remote resources or forms change.
 
 ### Appointment reminder choices
 
@@ -643,7 +646,8 @@ See the [Firebase Android lifecycle reference](https://firebase.google.com/docs/
                                       day; only the patient writes
 /users/{uid}/appointments/{id}
 /users/{uid}/circle/{memberUid}       permissions granted to a care-circle member
-/users/{uid}/patients/{patientUid}    circles this caregiver joined
+/users/{uid}/patients/{patientUid}    circles this caregiver joined, with their reminder choices for
+                                      that patient (remindAppointments, remindEvents, remindMedications)
 /users/{uid}/lastOpened/{patientUid}  when this caregiver last had that person's day open (the
                                       server's time of the newest entry seen); only they read and
                                       write it, and a time only moves forward
@@ -812,6 +816,17 @@ The preview uses one fixed example appointment and shares its formatting with th
 Follow device uses the phone's date order and rereads the system clock mode on resume.
 Textual month names and AM/PM labels use the app locale.
 
+Planning and Overview format full dates and clock labels while keeping period labels at their
+calendar precision. The Overview day heading keeps the localized weekday alongside the date.
+
+Ligue event ranges include the end date when they cross days.
+Profile uses the selected date format for the saved birth date. The edit field uses the selected
+numeric order or the phone's numeric order for a text format. A complete edit keeps its calendar
+day across format changes. Unfinished input keeps its original date order until it parses or is
+cleared. Care Circle uses the date format for invite expiry and the shared message. Recent
+activity in the Your circle and Whose care? sheets uses both preferences. The language preview
+uses the same preferences when demonstrating French calendar text.
+
 Symptom dates and times, including the Overview check-in, use the shared formatter. The journal
 keeps Today and Yesterday as relative headings. Other day headings use the selected date format,
 omit the weekday and always include the year.
@@ -821,3 +836,43 @@ selected dates and times when saving.
 
 Appointment fields and the time picker use the selected formats. Appointment details convert the
 saved start to the phone time zone before formatting it.
+
+### Reminder sign-out cleanup
+
+`SignOut` persists the owner with the cleanup flag before clearing authentication.
+`ReminderCleanupPreferences` snapshots that owner’s delivery identities into a durable cancellation
+queue, cancels pending alarms and displayed notifications, then removes appointment and medication
+receipts. It bypasses the already closed session gate only for cleanup. The queue survives partial
+cancellation and is removed last; retry after process death uses the journal’s owner even when Auth
+is empty. With a known owner, other accounts’ alarms and receipts are untouched. Staying signed in
+never invokes cleanup.
+
+A pending cleanup record without an owner recovers only while authentication is empty: it gathers
+owner IDs from delivery records, cancellation queues and appointment/medication receipts, then runs
+the durable cancellation for each. It rechecks authentication before each account, and leaves the
+recovery flag pending on failure. A queue still identifies an alarm if a failed cancellation already
+invalidated its delivery record. A cleanup service that was not installed throws rather than silently
+succeeding; MainActivity installs it before initializing sign-out recovery.
+The existing signed-in observers rebuild eligible reminders from saved choices after data is read
+again; Firestore cache deletion still means sign-in needs data to synchronize first.
+
+### Cached reminder restoration
+
+`RestoreReminders` reads the signed-in patient's profile and data exclusively from the device cache.
+Appointment and medication repositories expose bounded cached reads using `Source.CACHE`, sharing
+their existing decoders and confirmed-prescription filtering. No network response or live listener
+is required. The use case invokes the same reconciliation rules with repair enabled, preserves
+consumed appointment deliveries, skips elapsed medication times and rechecks the live account
+before scheduling. A read failure never stands for deletion and does not prevent restoration of
+the other reminder kind. Missing profiles, caregivers and signed-out sessions schedule nothing.
+
+Cache-only passes preserve scheduling and delivery records for entries missing from the cache: absence
+is not proof of deletion. Entries actually read still apply explicit reminder changes, while live
+reconciliation removes records for deleted entries. Restoration distinguishes completed work, Android
+permission blocks, unavailable sessions and retryable failures. Permission blocks wait for the user to
+restore access and return to the app; transient failures request a background retry.
+
+Cached restoration reads the account's notification-category choices before scheduling either kind.
+A disabled category cancels or pauses its saved alarms without requiring the appointments or
+medications to be readable. Missing preference data fails safely; it never means enabling reminders.
+Re-enabling appointments preserves pause receipts so missed times are not replayed.

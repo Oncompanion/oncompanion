@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.notification
@@ -342,7 +343,7 @@ class CircleNotificationCardTest {
     show(prescription(PrescriptionConfirmation.PENDING))
 
     compose.onNodeWithText("M").assertIsDisplayed()
-    // The time as on the Overview, whatever the phone's 12- or 24-hour setting
+    // The time in the chosen format, here the 24-hour clock
     compose.onNodeWithText("Marc · 08:05 · added").assertIsDisplayed()
     compose.onNodeWithText("Dr. Martin").assertIsDisplayed()
     compose.onNodeWithText(string(R.string.circle_sheet_to_confirm)).assertIsDisplayed()

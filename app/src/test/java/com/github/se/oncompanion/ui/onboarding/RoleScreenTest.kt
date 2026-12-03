@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.onboarding
@@ -29,6 +30,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.auth.SignOut
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.session.SessionAccess
@@ -294,7 +296,10 @@ class RoleScreenTest {
   private fun switchingScreen(): OnboardingViewModel {
     val auth = FakeAuthRepository()
     runBlocking { auth.signInWithGoogle("1") }
-    val signOut = SignOut(auth, local).apply { initialize(FakeCleanupJournal()) }
+    val signOut =
+        SignOut(auth, local, reminders = FakeReminderCleanup()).apply {
+          initialize(FakeCleanupJournal())
+        }
     val viewModel = OnboardingViewModel(auth, FakeUserProfileRepository(), signOut)
     showRole(viewModel)
     return viewModel

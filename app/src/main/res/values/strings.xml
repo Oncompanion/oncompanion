@@ -99,6 +99,7 @@
     <string name="overview_greeting_afternoon_name">Good afternoon, %1$s</string>
     <string name="overview_greeting_evening">Good evening</string>
     <string name="overview_greeting_evening_name">Good evening, %1$s</string>
+    <string name="overview_date_heading">%1$s, %2$s</string>
     <string name="overview_next_appointment">NEXT APPOINTMENT</string>
     <string name="overview_today_at">Today, %1$s</string>
     <string name="overview_tomorrow_at">Tomorrow, %1$s</string>
