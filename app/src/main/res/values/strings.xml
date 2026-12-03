@@ -395,7 +395,7 @@
     <!-- Under the period field when the period was cut to its last 90 days -->
     <string name="symptom_summary_period_limited">Only the last 90 days are shown</string>
     <!-- What tapping the period field does, read by screen readers -->
-    <string name="symptom_summary_period_change">Change the period</string>
+    <string name="symptom_summary_period_click_label">Change the period</string>
     <!-- A range of days, e.g. "12 Oct – 7 Nov" or "29 – 30 Oct" -->
     <string name="symptom_summary_days">%1$s – %2$s</string>
     <!-- The sheet to choose the period (design: M3, "Symptoms · Summary · Choose period") -->
