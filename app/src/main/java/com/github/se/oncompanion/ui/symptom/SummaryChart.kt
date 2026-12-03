@@ -213,7 +213,8 @@ private fun DayMark(
 
 /**
  * The first day and every seventh after it, and the last day ("Today" when it is), under their
- * bars. A weekly label too close to the last one is left out rather than overlap it.
+ * bars. The first and last are always shown, the last on a line of its own when the two don't fit
+ * side by side; a weekly label without room before the last one is left out rather than overlap.
  */
 @Composable
 private fun DayLabels(days: List<SummaryDay>, today: LocalDate) {
@@ -234,15 +235,20 @@ private fun DayLabels(days: List<SummaryDay>, today: LocalDate) {
     val width = constraints.maxWidth
     val slot = width.toFloat() / days.size
     val gap = Spacing.sm.roundToPx()
-    layout(width, placeables.maxOf { it.height }) {
-      // The last label ends with the chart; the others start under their bar. Placed relative to
-      // the layout direction, as the bars are: right to left, the last day is on the left
-      val lastX = (width - placeables.last().width).coerceAtLeast(0)
-      placeables.last().placeRelative(lastX, 0)
+    val lastLabelPlaceable = placeables.last()
+    val dated = marks.zip(placeables)
+    // The last label ends with the chart; the others start under their bar
+    val lastX = (width - lastLabelPlaceable.width).coerceAtLeast(0)
+    val lineHeight = placeables.maxOf { it.height }
+    val firstFits = dated.isEmpty() || dated.first().second.width + gap <= lastX
+    layout(width, if (firstFits) lineHeight else lineHeight * 2) {
+      // Placed relative to the layout direction, as the bars are: right to left, the last day is
+      // on the left
+      lastLabelPlaceable.placeRelative(lastX, if (firstFits) 0 else lineHeight)
       var free = 0
-      marks.zip(placeables).forEach { (index, label) ->
+      dated.forEach { (index, label) ->
         val x = (index * slot).roundToInt()
-        if (x >= free && x + label.width + gap <= lastX) {
+        if (index == 0 || (x >= free && x + label.width + gap <= lastX)) {
           label.placeRelative(x, 0)
           free = x + label.width + gap
         }

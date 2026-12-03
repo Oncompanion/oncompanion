@@ -66,6 +66,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [SymptomSummaryScreen] and its content. */
 @RunWith(AndroidJUnit4::class)
@@ -552,6 +553,27 @@ class SymptomSummaryScreenTest {
     composeTestRule.setContent { SummaryChart(days, today, Modifier.width(280.dp)) }
 
     assertTrue(boundsOfBar("2026-11-03").right < boundsOfBar("2026-11-04").left)
+  }
+
+  // Real text sizes: without them, Robolectric measures every label about 0 dp wide
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun aNarrowChartWithLargeText_stillShowsItsFirstAndLastDays() {
+    val days = shown().summary.days
+    composeTestRule.setContent {
+      val density = LocalDensity.current
+      CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+        SummaryChart(days, today, Modifier.width(240.dp))
+      }
+    }
+
+    for (label in listOf("12 Oct", "Today")) {
+      composeTestRule.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
+    }
+    // Side by side, or the last day on a line below
+    val first = boundsOfText("12 Oct")
+    val last = boundsOfText("Today")
+    assertTrue(first.right <= last.left || first.bottom <= last.top)
   }
 
   @Test
