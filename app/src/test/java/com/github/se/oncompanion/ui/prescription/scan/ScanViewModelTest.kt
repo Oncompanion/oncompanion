@@ -17,6 +17,7 @@ import java.io.IOException
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -414,6 +415,60 @@ class ScanViewModelTest {
       }
 
   @Test
+  fun anUnexpectedFailure_stopsReading_andOffersRetakeOrManualEntry() =
+      runTest(dispatcher) {
+        // Not an IOException: nothing between ML Kit and the screen expects it
+        recognizer.error = IllegalStateException("ML Kit stopped")
+        val photo = photoTaken()
+
+        viewModel.usePhoto()
+        advanceUntilIdle()
+
+        assertFalse(state.isReading)
+        assertEquals(NothingRead.NO_TEXT, state.nothingRead)
+        assertNull(state.read)
+        assertEquals(photo.absoluteFile, state.photo?.absoluteFile)
+        viewModel.retake()
+        assertNull(state.nothingRead)
+        assertFalse(photo.exists())
+      }
+
+  @Test
+  fun theScannerCancellingItsReading_stopsReading_andOffersRetakeOrManualEntry() =
+      runTest(dispatcher) {
+        // The scanner's own task was cancelled while the screen is still open
+        recognizer.error = CancellationException("The scanner cancelled its task")
+        val photo = photoTaken()
+
+        viewModel.usePhoto()
+        advanceUntilIdle()
+
+        assertFalse(state.isReading)
+        assertEquals(NothingRead.NO_TEXT, state.nothingRead)
+        assertEquals(photo.absoluteFile, state.photo?.absoluteFile)
+      }
+
+  @Test
+  fun closedWhileReading_thenAnUnexpectedFailure_leavesNoPhotoAndNoSpinner() =
+      runTest(dispatcher) {
+        val photo = photoTaken()
+        val reading = CompletableDeferred<Unit>()
+        recognizer.reading = reading
+        recognizer.error = IllegalStateException("ML Kit stopped")
+        viewModel.usePhoto()
+        advanceUntilIdle()
+
+        viewModel.onClose()
+        reading.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(state.isReading)
+        assertNull(state.photo)
+        assertNull(state.nothingRead)
+        assertFalse(photo.exists())
+      }
+
+  @Test
   fun retake_afterNothingRead_deletesThePhoto_andShowsTheCameraAgain() =
       runTest(dispatcher) {
         recognizer.result = FakeTextRecognizer.NO_TEXT
@@ -431,7 +486,7 @@ class ScanViewModelTest {
       }
 
   @Test
-  fun closedWhileReading_deletesThePhoto_andHandsNothingOver() =
+  fun closedWhileReading_keepsThePhotoUntilReadingEnds_thenDeletesIt_andHandsNothingOver() =
       runTest(dispatcher) {
         val photo = photoTaken()
         recognizer.reading = CompletableDeferred()
@@ -439,9 +494,13 @@ class ScanViewModelTest {
         advanceUntilIdle()
 
         viewModel.onClose()
+        advanceUntilIdle()
+        // Still being read: nothing reads a deleted photo
+        assertTrue(photo.exists())
         recognizer.reading!!.complete(Unit)
         advanceUntilIdle()
 
+        assertEquals(listOf(true), recognizer.photoThereWhenDone)
         assertFalse(photo.exists())
         assertNull(state.read)
         assertFalse(state.isReading)
@@ -632,6 +691,37 @@ class ScanViewModelTest {
         advanceUntilIdle()
 
         assertTrue(photosOnDisk.isEmpty())
+      }
+
+  @Test
+  fun screenGoneWhileThePhotoIsStillDecoded_keepsItUntilDecoded_thenDeletesIt() =
+      runTest(dispatcher) {
+        // Closed first or not, the screen is destroyed while the photo is decoded, which can't stop
+        for (closedFirst in listOf(false, true)) {
+          val store = ViewModelStore()
+          val scoped =
+              scopedTo(store).apply {
+                onPermissionGranted()
+                onCameraReady()
+              }
+          scoped.capture(writePhoto)
+          advanceUntilIdle()
+          recognizer.reading = CompletableDeferred()
+          recognizer.finishesWhenCancelled = true
+          scoped.usePhoto()
+          advanceUntilIdle()
+
+          if (closedFirst) scoped.onClose()
+          store.clear()
+          advanceUntilIdle()
+          assertEquals("closed first: $closedFirst", 1, photosOnDisk.size)
+
+          recognizer.reading!!.complete(Unit)
+          advanceUntilIdle()
+          assertEquals("closed first: $closedFirst", true, recognizer.photoThereWhenDone.last())
+          assertTrue("closed first: $closedFirst", photosOnDisk.isEmpty())
+          assertNull(scoped.uiState.value.read)
+        }
       }
 
   @Test

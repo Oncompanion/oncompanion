@@ -8,16 +8,22 @@ import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.github.se.oncompanion.domain.auth.SignOut
+import com.github.se.oncompanion.domain.reminder.AppointmentReminderSync
+import com.github.se.oncompanion.domain.reminder.EventReminderSync
 import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
+import com.github.se.oncompanion.domain.reminder.ReconcileEventReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
 import com.github.se.oncompanion.model.appointment.*
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.event.FakeEventRegistrationRepository
+import com.github.se.oncompanion.model.event.FakeEventRepository
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.reminder.*
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.*
 import com.github.se.oncompanion.model.user.*
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
@@ -43,6 +49,9 @@ class RemindersViewModelTest {
   private val receipts = FakeAppointmentReminderPlans()
   private val medications = FakeMedicationRepository()
   private val medicationPlans = FakeMedicationReminderPlans()
+  private val events = FakeEventRepository(emptyList())
+  private val registrations = FakeEventRegistrationRepository()
+  private val eventPreferences = FakeNotificationPreferencesRepository()
   private val preferences = FakeNotificationPreferencesRepository()
   private val store = ViewModelStore()
   private val now = Instant.parse("2030-01-01T12:00:00Z")
@@ -67,7 +76,7 @@ class RemindersViewModelTest {
         SessionAccess.reopen()
         profiles.seed(UserProfile("patient", Role.PATIENT, "Alex"))
         auth.signInWithGoogle("patient")
-        signOut = SignOut(auth, local, signOutScope)
+        signOut = SignOut(auth, local, signOutScope, reminders = FakeReminderCleanup())
         signOut.initialize(FakeCleanupJournal())
       }
 
@@ -107,9 +116,83 @@ class RemindersViewModelTest {
             ZoneOffset.UTC,
             preferences,
         )
-    return RemindersViewModel(saved, coordinator, account, profiles, signOut, medicationReminders)
+    val eventReminders =
+        ReconcileEventReminders(
+            EventReminderText { ReminderText(it.title, "Date") },
+            account,
+            alarms,
+            FakeAppointmentReminderPlans(),
+            clock,
+            events = events,
+            registrations = registrations,
+            preferences = eventPreferences,
+            profiles = profiles,
+        )
+    return RemindersViewModel(
+            saved,
+            coordinator,
+            account,
+            profiles,
+            signOut,
+            medicationReminders,
+            eventReminders,
+        )
         .also { store.put("reminders", it) }
   }
+
+  @Test
+  fun eventRequest_waitsForSignIn_survivesRestoration_andRejectsAnotherAccount() =
+      runTest(dispatcher) {
+        auth.signOut()
+        val saved = SavedStateHandle()
+        val target = ReminderTarget(ReminderTarget.Kind.EVENT, "yoga")
+        var vm = model(saved)
+        vm.open("patient", target)
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        val restored =
+            SavedStateHandle(
+                mapOf("reminder_request" to saved.get<List<String>>("reminder_request"))
+            )
+        store.clear()
+        vm = model(restored)
+        auth.signInWithGoogle("patient")
+        runCurrent()
+        assertEquals(target, vm.uiState.value.target)
+        assertTrue(vm.consume())
+        assertFalse(vm.consume())
+        vm.open("patient", target)
+        auth.signInWithGoogle("other")
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        assertNull(restored.get<List<String>>("reminder_request"))
+      }
+
+  @Test
+  fun failedEventsDoNotStopAppointmentAndMedicationCollectors() =
+      runTest(dispatcher) {
+        seed()
+        eventPreferences.readFailure = IllegalStateException()
+        val vm = model()
+        runCurrent()
+        assertEquals(
+            EventReminderSync.FAILED,
+            vm.uiState.value.eventSync,
+        )
+        assertEquals(
+            AppointmentReminderSync.SYNCHRONIZED,
+            vm.uiState.value.appointmentSync,
+        )
+        assertEquals(MedicationReminderSync.SYNCHRONIZED, vm.uiState.value.medicationSync)
+        assertTrue(alarms.reminders.containsKey(key))
+        eventPreferences.readFailure = null
+        vm.refresh()
+        runCurrent()
+        assertEquals(
+            EventReminderSync.SYNCHRONIZED,
+            vm.uiState.value.eventSync,
+        )
+      }
 
   private fun appointment(id: String) = ReminderTarget(ReminderTarget.Kind.APPOINTMENT, id)
 
@@ -358,7 +441,7 @@ class RemindersViewModelTest {
         vm.open("patient", appointment("visit"))
         runCurrent()
         assertEquals(
-            com.github.se.oncompanion.domain.reminder.AppointmentReminderSync.FAILED,
+            AppointmentReminderSync.FAILED,
             vm.uiState.value.appointmentSync,
         )
         assertNull(vm.uiState.value.target)
@@ -368,7 +451,7 @@ class RemindersViewModelTest {
         assertEquals(appointment("visit"), vm.uiState.value.target)
         assertTrue(vm.consume())
         assertEquals(
-            com.github.se.oncompanion.domain.reminder.AppointmentReminderSync.SYNCHRONIZED,
+            AppointmentReminderSync.SYNCHRONIZED,
             vm.uiState.value.appointmentSync,
         )
       }
@@ -401,7 +484,8 @@ class RemindersViewModelTest {
                 ("patient" to prescription("rx")),
             "oncompanion-reminder://local/patient/medication/med%402030-01-01T18%3A00" to null,
             "oncompanion-reminder://local/patient/medication/%2Fmed" to null,
-            "oncompanion-reminder://local/patient/event/visit" to null,
+            "oncompanion-reminder://local/patient/event/visit" to
+                ("patient" to ReminderTarget(ReminderTarget.Kind.EVENT, "visit")),
             "https://local/patient/appointment/visit" to null,
             "oncompanion-reminder://other/patient/appointment/visit" to null,
             "oncompanion-reminder://local/patient/appointment" to null,

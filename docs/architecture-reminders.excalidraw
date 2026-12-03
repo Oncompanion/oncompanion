@@ -8,7 +8,7 @@
       "type": "rectangle",
       "x": 20,
       "y": -2,
-      "width": 1554,
+      "width": 1820,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -37,7 +37,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 178,
-      "width": 1554,
+      "width": 1820,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -66,7 +66,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 358,
-      "width": 1554,
+      "width": 1820,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -95,7 +95,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 538,
-      "width": 1554,
+      "width": 1820,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -127,11 +127,11 @@
       "width": 240,
       "height": 100,
       "angle": 0,
-      "strokeColor": "#868e96",
-      "backgroundColor": "#ffffff",
+      "strokeColor": "#7048e8",
+      "backgroundColor": "#e5dbff",
       "fillStyle": "solid",
       "strokeWidth": 2,
-      "strokeStyle": "dashed",
+      "strokeStyle": "solid",
       "roughness": 0,
       "opacity": 100,
       "groupIds": [],
@@ -157,11 +157,11 @@
       "id": "prefs_ui_t",
       "type": "text",
       "x": 217.8,
-      "y": 38.125,
+      "y": 32.5,
       "width": 224.4,
-      "height": 63.75,
+      "height": 75,
       "angle": 0,
-      "strokeColor": "#868e96",
+      "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 1,
@@ -179,9 +179,9 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "Notification preferences\n(US-37)\n(planned)",
-      "originalText": "Notification preferences\n(US-37)\n(planned)",
-      "fontSize": 17,
+      "text": "NotificationSettingsScreen\n+ caregiver version\nOne switch per kind",
+      "originalText": "NotificationSettingsScreen\n+ caregiver version\nOne switch per kind",
+      "fontSize": 14,
       "fontFamily": 2,
       "textAlign": "center",
       "verticalAlign": "middle",
@@ -291,10 +291,6 @@
         {
           "type": "text",
           "id": "schedule_t"
-        },
-        {
-          "type": "arrow",
-          "id": "restore_triggers_schedule"
         },
         {
           "id": "schedule_appointment_plans",
@@ -475,8 +471,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "NotificationPreferences\nRepository + provider\nAll on by default",
-      "originalText": "NotificationPreferences\nRepository + provider\nAll on by default",
+      "text": "NotificationPreferences\nRepository + provider\nOwn + per followed patient",
+      "originalText": "NotificationPreferences\nRepository + provider\nOwn + per followed patient",
       "fontSize": 17,
       "fontFamily": 2,
       "textAlign": "center",
@@ -489,9 +485,9 @@
       "id": "scheduler",
       "type": "rectangle",
       "x": 480,
-      "y": 380,
+      "y": 370,
       "width": 240,
-      "height": 100,
+      "height": 120,
       "angle": 0,
       "strokeColor": "#2f9e44",
       "backgroundColor": "#d3f9d8",
@@ -513,6 +509,14 @@
         {
           "type": "text",
           "id": "scheduler_t"
+        },
+        {
+          "type": "arrow",
+          "id": "schedule_scheduler"
+        },
+        {
+          "type": "arrow",
+          "id": "scheduler_workmanager"
         }
       ],
       "updated": 1794000000000,
@@ -523,9 +527,9 @@
       "id": "scheduler_t",
       "type": "text",
       "x": 490,
-      "y": 392.5,
+      "y": 380,
       "width": 220,
-      "height": 75,
+      "height": 100,
       "angle": 0,
       "strokeColor": "#2f9e44",
       "backgroundColor": "transparent",
@@ -545,8 +549,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "ReminderScheduler + provider\nReminderPermissionHistory\nDelivery versions on disk",
-      "originalText": "ReminderScheduler + provider\nReminderPermissionHistory\nDelivery versions on disk",
+      "text": "ReminderScheduler + cleanup\nReminderPermissionHistory\nDurable cancellation queue\nDelivery versions on disk",
+      "originalText": "ReminderScheduler + cleanup\nReminderPermissionHistory\nDurable cancellation queue\nDelivery versions on disk",
       "fontSize": 14,
       "fontFamily": 2,
       "textAlign": "center",
@@ -781,7 +785,7 @@
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 2,
-      "strokeStyle": "dotted",
+      "strokeStyle": "solid",
       "roughness": 0,
       "opacity": 100,
       "groupIds": [],
@@ -931,7 +935,7 @@
       "x": 600.0,
       "y": 300,
       "width": 0.0,
-      "height": 80,
+      "height": 70,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -959,8 +963,8 @@
           0
         ],
         [
-          0.0,
-          80
+          0,
+          70
         ]
       ],
       "lastCommittedPoint": null,
@@ -1091,9 +1095,9 @@
       "id": "scheduler_workmanager",
       "type": "arrow",
       "x": 600.0,
-      "y": 480,
+      "y": 490,
       "width": 0.0,
-      "height": 80,
+      "height": 70,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -1121,8 +1125,8 @@
           0
         ],
         [
-          0.0,
-          80
+          0,
+          70
         ]
       ],
       "lastCommittedPoint": null,
@@ -1469,7 +1473,7 @@
       "x": 20,
       "y": 700,
       "width": 994,
-      "height": 275,
+      "height": 350,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -1489,8 +1493,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nBoot recovery and full sign-out cancellation remain #454.",
-      "originalText": "The reminders epic: a patient is reminded before appointments (US-16), before events\n(US-31) and at medication times (US-32), and chooses which in the notification\npreferences (US-37). A caregiver can be reminded of the patient's (US-21, US-33, US-34).\nSaving an appointment, an event or a prescription reschedules its reminders;\na notification opens the appointment, event or prescription it is about.\nAt sign-in and after a phone restart, the reminders are scheduled again; SignOut cancels\nthe account's pending ones (#454). An appointment reminder has an \"Open symptoms\nsummary\" action that opens the summary directly, after sign-in if needed (US-48, see Appointments).\nAppointment and medication reconciliation is active; a tap opens the appointment, or\nthe medication's prescription, once the matching patient account is signed in.\nBoot recovery and full sign-out cancellation remain #454.",
+      "text": "Patients receive appointment reminders, confirmed event reminders and medication reminders.\nCategory preferences control which reminders are enabled; caregiver choices are per followed patient.\nSaving or changing an item reconciles its reminders. A notification opens its appointment,\nevent or prescription after the matching patient account signs in.\nAppointment notifications also offer direct access to the symptoms summary.\nA shown event notification remains available when the event starts; its receipt is removed.\nEvent preference changes pause saved alarms independently of data listener failures.\nSign-out cancels account alarms and clears receipts with durable, retryable cleanup.\nOwnerless signed-out recovery cancels all tracked accounts; missing installation fails cleanup.\nReboot restores cached appointment and medication alarms; event reboot recovery is unavailable.\nMedication renewal beyond three days requires app resume.\nCache repair preserves records absent from cache and respects readable category choices.\nAndroid permission blocks wait for settings and app resume; failed reads remain retryable.\nActivity startup, alarm delivery and recovery share the durable sign-out journal.",
+      "originalText": "Patients receive appointment reminders, confirmed event reminders and medication reminders.\nCategory preferences control which reminders are enabled; caregiver choices are per followed patient.\nSaving or changing an item reconciles its reminders. A notification opens its appointment,\nevent or prescription after the matching patient account signs in.\nAppointment notifications also offer direct access to the symptoms summary.\nA shown event notification remains available when the event starts; its receipt is removed.\nEvent preference changes pause saved alarms independently of data listener failures.\nSign-out cancels account alarms and clears receipts with durable, retryable cleanup.\nOwnerless signed-out recovery cancels all tracked accounts; missing installation fails cleanup.\nReboot restores cached appointment and medication alarms; event reboot recovery is unavailable.\nMedication renewal beyond three days requires app resume.\nCache repair preserves records absent from cache and respects readable category choices.\nAndroid permission blocks wait for settings and app resume; failed reads remain retryable.\nActivity startup, alarm delivery and recovery share the durable sign-out journal.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -1507,11 +1511,11 @@
       "width": 240,
       "height": 100,
       "angle": 0,
-      "strokeColor": "#868e96",
-      "backgroundColor": "#ffffff",
+      "strokeColor": "#7048e8",
+      "backgroundColor": "#e5dbff",
       "fillStyle": "solid",
       "strokeWidth": 2,
-      "strokeStyle": "dashed",
+      "strokeStyle": "solid",
       "roughness": 0,
       "opacity": 100,
       "groupIds": [],
@@ -1541,11 +1545,11 @@
       "id": "restore_triggers_t",
       "type": "text",
       "x": 760,
-      "y": 38.125,
+      "y": 43.75,
       "width": 220,
-      "height": 63.75,
+      "height": 52.5,
       "angle": 0,
-      "strokeColor": "#868e96",
+      "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 1,
@@ -1563,9 +1567,9 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "Sign-in, a phone restart,\nSignOut (see Account)\n(planned)",
-      "originalText": "Sign-in, a phone restart,\nSignOut (see Account)\n(planned)",
-      "fontSize": 17,
+      "text": "Boot receiver + recovery job\nSign-in uses live observers\nSignOut cancels alarms",
+      "originalText": "Boot receiver + recovery job\nSign-in uses live observers\nSignOut cancels alarms",
+      "fontSize": 14,
       "fontFamily": 2,
       "textAlign": "center",
       "verticalAlign": "middle",
@@ -1576,16 +1580,16 @@
     {
       "id": "restore_triggers_schedule",
       "type": "arrow",
-      "x": 760,
+      "x": 870,
       "y": 120,
-      "width": 60,
+      "width": 280,
       "height": 80,
       "angle": 0,
-      "strokeColor": "#868e96",
+      "strokeColor": "#e67700",
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 2,
-      "strokeStyle": "dotted",
+      "strokeStyle": "solid",
       "roughness": 0,
       "opacity": 100,
       "groupIds": [],
@@ -1607,7 +1611,15 @@
           0
         ],
         [
-          -60,
+          0,
+          40
+        ],
+        [
+          280,
+          40
+        ],
+        [
+          280,
           80
         ]
       ],
@@ -1620,7 +1632,7 @@
         "gap": 4
       },
       "endBinding": {
-        "elementId": "schedule",
+        "elementId": "restore_cached",
         "focus": 0,
         "gap": 4
       }
@@ -1925,8 +1937,16 @@
           0
         ],
         [
-          420,
+          20,
           0
+        ],
+        [
+          20,
+          70
+        ],
+        [
+          420,
+          70
         ],
         [
           420,
@@ -1943,6 +1963,280 @@
       },
       "endBinding": {
         "elementId": "medication_plans",
+        "focus": 0,
+        "gap": 0
+      }
+    },
+    {
+      "id": "restore_cached",
+      "type": "rectangle",
+      "x": 1030,
+      "y": 200,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#f08c00",
+      "backgroundColor": "#fff3bf",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 1971964491,
+      "version": 1,
+      "versionNonce": 2093375978,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "restore_cached_t",
+          "type": "text"
+        },
+        {
+          "id": "restore_triggers_schedule",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "restore_cached_t",
+      "type": "text",
+      "x": 1040,
+      "y": 212.5,
+      "width": 220,
+      "height": 75,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1946188981,
+      "version": 2,
+      "versionNonce": 1677090217,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "RestoreReminders\nCache-only pass\nUses both coordinators",
+      "originalText": "RestoreReminders\nCache-only pass\nUses both coordinators",
+      "fontSize": 14,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "restore_cached",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "event_schedule",
+      "type": "rectangle",
+      "x": 1570,
+      "y": 200,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#f08c00",
+      "backgroundColor": "#fff3bf",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 1062750933,
+      "version": 1,
+      "versionNonce": 899355977,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "event_schedule_t",
+          "type": "text"
+        },
+        {
+          "id": "event_plans_arrow",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "event_schedule_t",
+      "type": "text",
+      "x": 1580,
+      "y": 212.5,
+      "width": 220,
+      "height": 75,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1721037354,
+      "version": 1,
+      "versionNonce": 130110578,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "ReconcileEventReminders\nConfirmed events + preferences\nCollected by RemindersViewModel",
+      "originalText": "ReconcileEventReminders\nConfirmed events + preferences\nCollected by RemindersViewModel",
+      "fontSize": 14,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "event_schedule",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "event_plans",
+      "type": "rectangle",
+      "x": 1570,
+      "y": 380,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "#d3f9d8",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 2083486417,
+      "version": 1,
+      "versionNonce": 1005808149,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "event_plans_t",
+          "type": "text"
+        },
+        {
+          "id": "event_plans_arrow",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "event_plans_t",
+      "type": "text",
+      "x": 1580,
+      "y": 392.5,
+      "width": 220,
+      "height": 75,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 85862001,
+      "version": 2,
+      "versionNonce": 939636682,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "EventReminderPlansProvider\nSeparate preference namespace\nShared receipt adapter",
+      "originalText": "EventReminderPlansProvider\nSeparate preference namespace\nShared receipt adapter",
+      "fontSize": 15,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "event_plans",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "event_plans_arrow",
+      "type": "arrow",
+      "x": 1690,
+      "y": 300,
+      "width": 0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1006822760,
+      "version": 1,
+      "versionNonce": 369603013,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "event_schedule",
+        "focus": 0,
+        "gap": 0
+      },
+      "endBinding": {
+        "elementId": "event_plans",
         "focus": 0,
         "gap": 0
       }

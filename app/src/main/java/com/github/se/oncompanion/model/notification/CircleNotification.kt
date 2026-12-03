@@ -11,8 +11,10 @@ import java.time.Instant
  *
  * @property section the section of the patient's data the item belongs to, which also names the tab
  *   it shows under
+ * @property canBeSentAgain whether the same item can be news again: a registration can be removed
+ *   and confirmed again, and its ID stays the event's. Every other kind is sent once, ever
  */
-enum class NotificationKind(val section: CarePermission) {
+enum class NotificationKind(val section: CarePermission, val canBeSentAgain: Boolean = false) {
   /** A caregiver added a prescription that waits for the patient's review. */
   PRESCRIPTION_ADDED(CarePermission.PRESCRIPTIONS),
 
@@ -23,7 +25,7 @@ enum class NotificationKind(val section: CarePermission) {
   APPOINTMENT_ADDED(CarePermission.PLANNING),
 
   /** A caregiver confirmed the patient's registration to an event for them. */
-  EVENT_CONFIRMED(CarePermission.EVENTS),
+  EVENT_CONFIRMED(CarePermission.EVENTS, canBeSentAgain = true),
 }
 
 /**

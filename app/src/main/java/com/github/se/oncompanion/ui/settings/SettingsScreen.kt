@@ -37,7 +37,10 @@ import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.theme.Spacing
 import kotlin.math.roundToInt
 
-/** Opens the device preferences; unfinished categories remain hidden. */
+/**
+ * Opens the device preferences; unfinished categories remain hidden. The Notifications row shows
+ * only when [onNotifications] is given.
+ */
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -46,6 +49,7 @@ fun SettingsScreen(
     onDateTime: () -> Unit,
     modifier: Modifier = Modifier,
     onLanguage: () -> Unit = {},
+    onNotifications: (() -> Unit)? = null,
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
@@ -67,6 +71,7 @@ fun SettingsScreen(
       onLanguage,
       textSizePercent = textSizePercent,
       onTextSize = { openTextSizeSettings(context) },
+      onNotifications = onNotifications,
   )
 }
 
@@ -83,6 +88,7 @@ internal fun SettingsContent(
     onLanguage: () -> Unit = {},
     textSizePercent: Int = 100,
     onTextSize: () -> Unit = {},
+    onNotifications: (() -> Unit)? = null,
 ) {
   SettingsLayout(
       stringResource(R.string.settings_title),
@@ -130,6 +136,19 @@ internal fun SettingsContent(
               Modifier.testTag(C.Tag.settings_date_time),
           )
         }
+      }
+    }
+    if (onNotifications != null) {
+      Surface(
+          shape = MaterialTheme.shapes.large,
+          color = MaterialTheme.colorScheme.surfaceContainerLowest,
+      ) {
+        SettingsLinkRow(
+            stringResource(R.string.notification_settings_title),
+            stringResource(R.string.notification_settings_summary),
+            onNotifications,
+            Modifier.testTag(C.Tag.settings_notifications),
+        )
       }
     }
     Surface(

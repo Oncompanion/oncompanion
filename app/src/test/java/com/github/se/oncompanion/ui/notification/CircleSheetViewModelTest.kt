@@ -3,12 +3,19 @@
 package com.github.se.oncompanion.ui.notification
 
 import androidx.lifecycle.viewModelScope
+import com.github.se.oncompanion.domain.notification.CircleItem
+import com.github.se.oncompanion.domain.notification.ObserveCircleItems
+import com.github.se.oncompanion.model.appointment.Appointment
+import com.github.se.oncompanion.model.appointment.AppointmentType
+import com.github.se.oncompanion.model.appointment.FakeAppointmentRepository
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CareCircleInvite
 import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CareCircleMemberDetails
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.event.Event
+import com.github.se.oncompanion.model.event.FakeEventRepository
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
@@ -16,12 +23,16 @@ import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
+import com.github.se.oncompanion.model.symptom.SymptomEntry
+import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +69,17 @@ class CircleSheetViewModelTest {
   private val circle = FakeCareCircleRepository()
   private val invites = FakeCareCircleInviteRepository()
   private val medications = FakeMedicationRepository()
+  private val symptoms = FakeSymptomRepository(clock = { now })
+  private val appointments = FakeAppointmentRepository()
+  private val yoga =
+      Event(
+          id = "yoga",
+          title = "Gentle yoga for patients",
+          place = "Wellness center",
+          startDateTime = LocalDateTime.of(today.plusDays(7), LocalTime.of(10, 0)),
+          summary = "Yoga",
+          description = "Gentle yoga",
+      )
   private lateinit var auth: FakeAuthRepository
 
   private fun at(date: LocalDate, hour: Int, minute: Int): Instant =
@@ -113,7 +135,13 @@ class CircleSheetViewModelTest {
               notificationRepository = notifications,
               careCircleRepository = circle,
               inviteRepository = invites,
-              medicationRepository = medications,
+              items =
+                  ObserveCircleItems(
+                      medications,
+                      symptoms,
+                      appointments,
+                      FakeEventRepository(events = listOf(yoga)),
+                  ),
               authRepository = auth,
               clock = clock,
           )
@@ -132,6 +160,10 @@ class CircleSheetViewModelTest {
           created.forEach { it.viewModelScope.cancel() }
         }
       }
+
+  /** The prescription a card shows, `null` when it shows another kind or a gone one. */
+  private val CircleCard.prescription: Prescription?
+    get() = (item as? CircleItem.OfPrescription)?.prescription
 
   private val CircleSheetViewModel.circleState: CircleSheetUiState.Circle
     get() = uiState.value as CircleSheetUiState.Circle
@@ -316,6 +348,8 @@ class CircleSheetViewModelTest {
 
   @Test
   fun aReadFailure_isAnError_andRetryReadsAgain() = runViewModelTest {
+    // A card's prescription can't be read
+    notifications.deliver(uid, added("p1", at(today, 8, 5)))
     medications.readError = IOException("refused")
     val vm = viewModel()
     runCurrent()
@@ -333,6 +367,7 @@ class CircleSheetViewModelTest {
 
   @Test
   fun aReadFailure_stillFollowsTheAccount_soTheNextOneSeesItsCircle() = runViewModelTest {
+    notifications.deliver(uid, added("p1", at(today, 8, 5)))
     medications.readError = IOException("refused")
     val vm = viewModel()
     runCurrent()
@@ -464,6 +499,43 @@ class CircleSheetViewModelTest {
     // Yesterday's card is no longer under "Today"
     assertEquals(today, vm.circleState.days.single().date)
     following.cancel()
+  }
+
+  @Test
+  fun eachKindsCard_showsItsOwnItem_asItIsNow() = runViewModelTest {
+    symptoms.seed(
+        uid,
+        SymptomEntry(id = "sym-1", types = listOf(SymptomType.NAUSEA), occurredAt = now),
+    )
+    appointments.seed(
+        uid,
+        Appointment(
+            id = "appt-1",
+            title = "Blood test",
+            scheduledAt = at(today.plusDays(5), 10, 0),
+            type = AppointmentType.CONSULTATION,
+        ),
+    )
+    fun of(kind: NotificationKind, itemId: String, at: Instant) =
+        added(itemId, at).copy(kind = kind)
+    notifications.deliver(uid, of(NotificationKind.SYMPTOM_LOGGED, "sym-1", at(today, 9, 0)))
+    notifications.deliver(uid, of(NotificationKind.APPOINTMENT_ADDED, "appt-1", at(today, 8, 0)))
+    notifications.deliver(uid, of(NotificationKind.EVENT_CONFIRMED, "yoga", at(today, 7, 0)))
+    notifications.deliver(uid, of(NotificationKind.EVENT_CONFIRMED, "gone", at(today, 6, 0)))
+    val vm = viewModel()
+    runCurrent()
+
+    val items = vm.circleState.days.single().cards.map { it.item }
+    assertEquals(SymptomType.NAUSEA, (items[0] as CircleItem.OfSymptom).entry.types.single())
+    assertEquals("Blood test", (items[1] as CircleItem.OfAppointment).appointment.title)
+    assertEquals(CircleItem.OfEvent(yoga), items[2])
+    // An event no longer in the catalogue shows as gone
+    assertNull(items[3])
+
+    // Deleted elsewhere: its card follows
+    symptoms.deleteSymptom(uid, "sym-1")
+    runCurrent()
+    assertNull(vm.circleState.days.single().cards[0].item)
   }
 
   // ----- Seen -----

@@ -23,6 +23,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.model.carecircle.CarePermission
+import com.github.se.oncompanion.model.settings.DateFormatPreference
+import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
@@ -67,12 +69,26 @@ class WhoseCareSheetTest {
       isNew: Boolean = false,
   ) =
       PatientNews(
-          LatestEntry(
-              SymptomEntry(types = listOf(type), occurredAt = Instant.EPOCH),
-              today.minusDays(daysAgo).atTime(time),
-              listOf(type to strength),
-              overall = null,
+          LatestNews.Logged(
+              LatestEntry(
+                  SymptomEntry(types = listOf(type), occurredAt = Instant.EPOCH),
+                  today.minusDays(daysAgo).atTime(time),
+                  listOf(type to strength),
+                  overall = null,
+              )
           ),
+          isNew,
+      )
+
+  /** Their answer to a prescription the caregiver added, [daysAgo] days before today at [time]. */
+  private fun answer(
+      accepted: Boolean,
+      time: LocalTime,
+      daysAgo: Long = 0,
+      isNew: Boolean = false,
+  ) =
+      PatientNews(
+          LatestNews.Answered("prescription", accepted, today.minusDays(daysAgo).atTime(time)),
           isNew,
       )
 
@@ -97,11 +113,12 @@ class WhoseCareSheetTest {
   /** What the sheet was asked to do, in order. */
   private val calls = mutableListOf<String>()
 
-  private fun show(state: WhoseCareUiState = fourPeople, use24Hours: Boolean = true) {
+  private fun show(
+      state: WhoseCareUiState = fourPeople,
+      formats: DateTimeFormats = DateTimeFormats(Locale.US, "MMM d, y", true),
+  ) {
     compose.setContent {
-      CompositionLocalProvider(
-          LocalDateTimeFormats provides DateTimeFormats(Locale.US, "d MMM uuuu", use24Hours)
-      ) {
+      CompositionLocalProvider(LocalDateTimeFormats provides formats) {
         WhoseCareSheetContent(
             uiState = state,
             currentUid = alex.uid,
@@ -187,7 +204,7 @@ class WhoseCareSheetTest {
 
   @Test
   fun newsUsesTheSelectedTwelveHourClock() {
-    show(use24Hours = false)
+    show(formats = DateTimeFormats(Locale.US, "MMM d, y", false))
     compose
         .onNodeWithTag(C.Tag.whoseCareNews(anne.uid), useUnmergedTree = true)
         .assertTextEquals("New · Nausea\u00A03/10 · 9:15 AM")
@@ -207,10 +224,27 @@ class WhoseCareSheetTest {
             Triple(
                 "p-lea",
                 news(SymptomType.PAIN, 6, LocalTime.of(7, 5), daysAgo = 3),
-                "Pain\u00A06/10 · 25 Nov 2026 at 07:05",
+                "Pain\u00A06/10 · Nov 25, 2026 at 07:05",
+            ),
+            // Their answer to a prescription the caregiver added (design: M3, "Overview ·
+            // Caregiver · Whose care? · Alex accepted" and "Alex rejected")
+            Triple(
+                "p-marc",
+                answer(accepted = true, LocalTime.of(10, 5), isNew = true),
+                "New · Accepted your prescription · 10:05",
+            ),
+            Triple(
+                "p-nina",
+                answer(accepted = false, LocalTime.of(18, 30), daysAgo = 1),
+                "Rejected your prescription · Yesterday at 18:30",
             ),
         )
-    show(fourPeople.copy(news = cases.associate { (uid, news, _) -> uid to news }))
+    show(
+        fourPeople.copy(
+            patients = fourPeople.patients + patient("p-marc", "Marc") + patient("p-nina", "Nina"),
+            news = cases.associate { (uid, news, _) -> uid to news },
+        )
+    )
 
     for ((uid, news, line) in cases) {
       compose.onNodeWithTag(C.Tag.whoseCareNews(uid), useUnmergedTree = true).assertTextEquals(line)
@@ -228,10 +262,39 @@ class WhoseCareSheetTest {
   @Test
   @Config(qualifiers = "+fr")
   fun inFrench_aNewLineSaysNouveau() {
-    show()
+    val rejected = answer(accepted = false, LocalTime.of(10, 5), isNew = true)
+    val cases =
+        listOf(
+            fourPeople.news.getValue("p-anne") to "Nouveau · Nausées 3/10 · 09:15",
+            rejected to "Nouveau · A refusé votre ordonnance · 10:05",
+            answer(accepted = true, LocalTime.of(10, 5)) to "A accepté votre ordonnance · 10:05",
+        )
+    var state by mutableStateOf(fourPeople)
+    compose.setContent { WhoseCareSheetContent(state, alex.uid, {}, {}, {}, {}) }
+    for ((news, line) in cases) {
+      state = fourPeople.copy(news = mapOf(anne.uid to news))
+      compose
+          .onNodeWithTag(C.Tag.whoseCareNews(anne.uid), useUnmergedTree = true)
+          .assertTextEquals(line)
+    }
+  }
+
+  @Test
+  fun olderActivityUsesTheSelectedDateAndTimeFormats() {
+    val oldActivity = news(SymptomType.FATIGUE, 4, LocalTime.of(20, 15), daysAgo = 3)
+    show(
+        fourPeople.copy(news = mapOf("p-jean" to oldActivity)),
+        DateTimeFormats(
+            Locale.US,
+            "MMM d, y",
+            true,
+            DateFormatPreference.YEAR_MONTH_DAY,
+            TimeFormatPreference.TWELVE_HOUR,
+        ),
+    )
     compose
-        .onNodeWithTag(C.Tag.whoseCareNews(anne.uid), useUnmergedTree = true)
-        .assertTextEquals("Nouveau · Nausées 3/10 · 09:15")
+        .onNodeWithTag(C.Tag.whoseCareNews("p-jean"), useUnmergedTree = true)
+        .assertTextEquals("Fatigue\u00A04/10 · 2026-11-25 at 8:15 PM")
   }
 
   @Test

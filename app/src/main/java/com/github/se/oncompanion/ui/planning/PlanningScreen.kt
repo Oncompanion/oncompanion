@@ -4,7 +4,6 @@
 
 package com.github.se.oncompanion.ui.planning
 
-import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -43,10 +41,14 @@ import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.ui.common.DoseActions
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
+import com.github.se.oncompanion.ui.common.MedicationDosesSheet
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.formatDateHeading
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
@@ -74,6 +76,8 @@ import java.util.Locale
  * @property onAddAppointment opens the appointment form on a day; `null` when adding isn't offered
  * @property onItemClick opens an entry; `null` when entries can't be opened
  * @property canOpenItem whether an entry can be opened
+ * @property doseActions ticks today's doses and opens their sheet; `null` shows no dose button. A
+ *   caregiver's planning gets them too, but lists no medication to tick, so it shows none
  */
 data class PlanningActions(
     val onDateSelected: (LocalDate) -> Unit,
@@ -84,6 +88,7 @@ data class PlanningActions(
     val onAddAppointment: ((LocalDate) -> Unit)? = null,
     val onItemClick: ((PlanningItem) -> Unit)? = null,
     val canOpenItem: (PlanningItem) -> Boolean = { true },
+    val doseActions: DoseActions? = null,
 )
 
 /**
@@ -119,11 +124,15 @@ fun PlanningScreen(
   val openItem: (PlanningItem) -> Unit = {
     openPlanningItem(it, onOpenAppointment, onOpenEvent, onOpenMedication)
   }
-  // Keeps the today marker right while Planning is on screen: refreshes when it comes back, then
-  // at each midnight
+  // While Planning is on screen: keeps the today marker right (refreshed when it comes back, then
+  // at each midnight), and marks the patient's news about the appointments it lists seen
   LifecycleResumeEffect(viewModel) {
     val following = viewModel.followToday()
-    onPauseOrDispose { following.cancel() }
+    val marking = viewModel.markSeenWhileShown()
+    onPauseOrDispose {
+      following.cancel()
+      marking.cancel()
+    }
   }
   PlanningContent(
       state = state,
@@ -139,6 +148,7 @@ fun PlanningScreen(
               viewModel::retry,
               onAddAppointment = onAddAppointment,
               onItemClick = openItem,
+              doseActions = DoseActions(viewModel::tickDose, viewModel::openDoses),
           ),
       modifier = modifier,
       bottomBar = {
@@ -156,6 +166,16 @@ fun PlanningScreen(
       reminderNotice = reminderNotice,
       onBack = onBack,
   )
+  // The doses sheet, shared with the Overview: only Done saves
+  state.dosesSheet?.let { sheet ->
+    MedicationDosesSheet(
+        sheet,
+        onLess = viewModel::lessDoses,
+        onMore = viewModel::moreDoses,
+        onDone = viewModel::saveDoses,
+        onClose = viewModel::closeDoses,
+    )
+  }
 }
 
 /** Opens the page of the feature that owns [item], preserving its source identifiers. */
@@ -213,13 +233,13 @@ fun PlanningContent(
         PlanningAgenda(
             state,
             zoneId,
-            locale,
             actions.onRetry,
             actions.onItemClick,
             now,
             Modifier.weight(1f),
             listEnd = listEnd,
             canOpenItem = actions.canOpenItem,
+            doseActions = actions.doseActions,
             header =
                 if (compact || reminderNotice != null) {
                   {
@@ -284,7 +304,7 @@ private fun PlanningHeader(
     actions: PlanningActions,
     withTitle: Boolean = true,
 ) {
-  val fullDate = PlanningDates.format(state.selectedDate)
+  val fullDate = displayDateTimeFormats().date(state.selectedDate)
   Column {
     if (withTitle) {
       Text(
@@ -374,6 +394,7 @@ private fun WeekDay(
     modifier: Modifier = Modifier,
 ) {
   val selected = date == selectedDate
+  val formats = displayDateTimeFormats()
   val supported = PlanningDates.isSupported(date)
   val unavailableLabel = stringResource(R.string.planning_date_unavailable)
   val todayText = stringResource(R.string.planning_today)
@@ -399,7 +420,7 @@ private fun WeekDay(
               )
               .semantics(mergeDescendants = true) {
                 contentDescription =
-                    dayDescription(date, today, supported, todayText, unavailableLabel)
+                    dayDescription(date, today, supported, todayText, unavailableLabel, formats)
               },
   ) {
     Column(
@@ -424,9 +445,10 @@ private fun dayDescription(
     supported: Boolean,
     todayText: String,
     unavailableLabel: String,
+    formats: DateTimeFormats,
 ): String {
   if (!supported) return unavailableLabel
-  val formattedDate = PlanningDates.format(date)
+  val formattedDate = formats.date(date)
   return if (date == today) "$formattedDate, $todayText" else formattedDate
 }
 
@@ -434,7 +456,6 @@ private fun dayDescription(
 internal fun PlanningAgenda(
     state: PlanningUiState,
     zoneId: ZoneId,
-    locale: Locale,
     onRetry: () -> Unit,
     onItemClick: ((PlanningItem) -> Unit)?,
     now: Instant,
@@ -442,6 +463,7 @@ internal fun PlanningAgenda(
     listEnd: Dp = 96.dp,
     canAdd: Boolean = false,
     canOpenItem: (PlanningItem) -> Boolean = { true },
+    doseActions: DoseActions? = null,
     header: (@Composable () -> Unit)? = null,
     caregiverOf: String? = null,
 ) {
@@ -450,9 +472,7 @@ internal fun PlanningAgenda(
       rememberSaveable(state.selectedDate.toString(), saver = LazyListState.Saver) {
         LazyListState()
       }
-  val timePattern = if (DateFormat.is24HourFormat(LocalContext.current)) "HH:mm" else "h:mm a"
-  val timeFormatter =
-      remember(timePattern, locale) { DateTimeFormatter.ofPattern(timePattern, locale) }
+  val timeFormatter = displayDateTimeFormats().clockFormatter()
   val isToday = state.selectedDate == state.today
   // One column of times for the whole list, as wide as its widest time, so the cards line up
   val timeColumnWidth =
@@ -476,6 +496,9 @@ internal fun PlanningAgenda(
             isToday,
             timeColumnWidth,
             onItemClick.takeIf { canOpenItem(item) }?.let { open -> { open(item) } },
+            // Today's medications get their doses to tick, found by the entry's key
+            medication = state.todayMedications.find { it.key == item.key }.takeIf { isToday },
+            doseActions = doseActions,
         )
       }
   Column(modifier.fillMaxWidth()) {

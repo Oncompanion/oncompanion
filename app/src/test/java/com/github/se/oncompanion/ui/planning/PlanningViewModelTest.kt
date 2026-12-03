@@ -18,6 +18,10 @@ import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.medication.FakeTakenDosesRepository
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
@@ -1468,5 +1472,297 @@ class PlanningViewModelTest {
         assertEquals(day, restored.uiState.value.selectedDate)
         assertEquals(PlanningListWindow.around(day), restored.uiState.value.listWindow)
         assertEquals(PlanningListWindow.around(day).range(zone), repository.ranges.single())
+      }
+
+  // ----- Today's doses, ticked as on the Overview -----
+
+  /** "Twice a day" from 1 to 10 October 2026, a medication Planning lists every day. */
+  private val twiceADay =
+      PlanningItem(
+          PlanningSource.Medication("prescription", "m"),
+          PlanningTiming.DateOnly(LocalDate.of(2026, 10, 2)),
+          "Ondansetron",
+          frequency = "Twice a day",
+      )
+
+  private fun planningWith(vararg items: PlanningItem) =
+      FakePlanningRepository().apply { this.items.value = items.toList() }
+
+  @Test
+  fun retry_readsTheDosesAgain_afterTheyCouldNotBeRead() =
+      runTest(dispatcher) {
+        val doses = FakeTakenDosesRepository(readFailure = IllegalStateException("offline"))
+        val vm =
+            PlanningViewModel(
+                ownPlanning(planningWith(twiceADay)),
+                clock,
+                zone,
+                SavedStateHandle(),
+                authRepository = signedInPatient(),
+                takenDosesRepository = doses,
+            )
+        drain()
+        // Unread doses can't be ticked
+        assertNull(vm.uiState.value.todayMedications.single().dosesPerDay)
+
+        doses.readFailure = null
+        vm.retry()
+        drain()
+
+        assertEquals(2, vm.uiState.value.todayMedications.single().dosesPerDay)
+        vm.tickDose("m")
+        drain()
+        assertEquals(1, vm.uiState.value.todayMedications.single().taken)
+      }
+
+  @Test
+  fun todaysMedications_tickAndCorrectLikeTheOverview_onTheDayFollowed() =
+      runTest(dispatcher) {
+        val doses = FakeTakenDosesRepository()
+        val vm =
+            PlanningViewModel(
+                ownPlanning(planningWith(twiceADay)),
+                clock,
+                zone,
+                SavedStateHandle(),
+                authRepository = signedInPatient(),
+                takenDosesRepository = doses,
+            )
+        drain()
+        assertEquals(2, vm.uiState.value.todayMedications.single().dosesPerDay)
+
+        vm.tickDose("m")
+        vm.openDoses("m")
+        vm.moreDoses()
+        vm.saveDoses()
+        drain()
+
+        val day = LocalDate.of(2026, 10, 2)
+        assertEquals(
+            listOf(
+                FakeTakenDosesRepository.Write("patient", day, "m", 1),
+                FakeTakenDosesRepository.Write("patient", day, "m", 2),
+            ),
+            doses.writes,
+        )
+        assertEquals(2, vm.uiState.value.todayMedications.single().taken)
+        assertNull(vm.uiState.value.dosesSheet)
+
+        // Closing the sheet without Done saves nothing
+        vm.openDoses("m")
+        vm.lessDoses()
+        vm.closeDoses()
+        drain()
+        assertNull(vm.uiState.value.dosesSheet)
+        assertEquals(2, doses.writes.size)
+        assertEquals(2, vm.uiState.value.todayMedications.single().taken)
+      }
+
+  @Test
+  fun aCaregiver_orSomeoneSignedOut_ticksNothing() =
+      runTest(dispatcher) {
+        val doses = FakeTakenDosesRepository()
+        val caregiver =
+            PlanningViewModel(
+                followedPlanning(
+                    planningWith(twiceADay),
+                    setOf(CarePermission.PLANNING, CarePermission.PRESCRIPTIONS),
+                ),
+                clock,
+                zone,
+                SavedStateHandle(),
+                patientUid = "patient",
+                authRepository = signedInPatient(),
+                takenDosesRepository = doses,
+            )
+        val signedOut =
+            PlanningViewModel(
+                ownPlanning(planningWith(twiceADay)),
+                clock,
+                zone,
+                SavedStateHandle(),
+                authRepository = FakeAuthRepository(),
+                takenDosesRepository = doses,
+            )
+        drain()
+
+        // The caregiver sees the medication in the agenda, with no doses to tick
+        assertEquals("Ondansetron", caregiver.uiState.value.untimedItems.single().title)
+        assertTrue(caregiver.uiState.value.todayMedications.isEmpty())
+        for (vm in listOf(caregiver, signedOut)) {
+          vm.tickDose("m")
+          vm.openDoses("m")
+        }
+        drain()
+        assertNull(signedOut.uiState.value.todayMedications.singleOrNull()?.dosesPerDay)
+        assertNull(signedOut.uiState.value.dosesSheet)
+        assertTrue(doses.writes.isEmpty())
+      }
+
+  @Test
+  fun atMidnight_theDosesFollowedAreTheNewDays_andAnOpenSheetCloses() =
+      runTest(dispatcher) {
+        // 23:59 in Zurich on Friday 2 October 2026
+        val clock = VirtualClock(testScheduler, Instant.parse("2026-10-02T21:59:00Z"), zone)
+        val doses = FakeTakenDosesRepository()
+        val vm =
+            PlanningViewModel(
+                ownPlanning(
+                    planningWith(
+                        twiceADay,
+                        twiceADay.copy(timing = PlanningTiming.DateOnly(LocalDate.of(2026, 10, 3))),
+                    )
+                ),
+                clock,
+                zone,
+                SavedStateHandle(),
+                authRepository = signedInPatient(),
+                takenDosesRepository = doses,
+            )
+        drain()
+        val following = vm.followToday()
+        runCurrent()
+        vm.tickDose("m")
+        vm.openDoses("m")
+        runCurrent()
+
+        advanceTimeBy(1.minutes)
+        runCurrent()
+        vm.goToToday()
+        drain()
+        vm.tickDose("m")
+        drain()
+
+        // The new day starts at 0, and its tick is saved on that day
+        assertNull(vm.uiState.value.dosesSheet)
+        assertEquals(
+            listOf(LocalDate.of(2026, 10, 2), LocalDate.of(2026, 10, 3)),
+            doses.writes.map { it.date },
+        )
+        assertEquals(1, vm.uiState.value.todayMedications.single().taken)
+        following.cancel()
+      }
+
+  // ----- The tab marks the news about the appointments it lists -----
+
+  /** Sophie's news about [itemId], of [kind], arrived a minute ago. */
+  private fun news(kind: NotificationKind, itemId: String) =
+      CircleNotification(
+          kind = kind,
+          itemId = itemId,
+          actorUid = "sophie",
+          actorFirstName = "Sophie",
+          createdAt = clock.instant().minusSeconds(60),
+      )
+
+  @Test
+  fun theTab_marksSeenTheNewsAboutTheAppointmentsItLists_onlyThose() =
+      runTest(dispatcher) {
+        val auth = FakeAuthRepository { AuthUser(it) }
+        auth.signInWithGoogle("alex")
+        val notifications = FakeNotificationRepository { clock.instant() }
+        val listed = news(NotificationKind.APPOINTMENT_ADDED, "blood-test")
+        val notListed = news(NotificationKind.APPOINTMENT_ADDED, "scan")
+        val otherSection = news(NotificationKind.SYMPTOM_LOGGED, "blood-test")
+        for (n in listOf(listed, notListed, otherSection)) notifications.deliver("alex", n)
+        val repository = FakePlanningRepository()
+        repository.items.value = listOf(item("blood-test", "2026-10-02T08:00:00Z"))
+        val vm =
+            PlanningViewModel(
+                ownPlanning(repository, auth),
+                clock,
+                zone,
+                SavedStateHandle(),
+                authRepository = auth,
+                notificationRepository = notifications,
+            )
+        drain()
+
+        val marking = vm.markSeenWhileShown()
+        try {
+          drain()
+          val seen = notifications.notificationsOf("alex").associate { it.id to it.seen }
+          assertEquals(
+              mapOf(listed.id to true, notListed.id to false, otherSection.id to false),
+              seen,
+          )
+        } finally {
+          marking.cancel()
+        }
+      }
+
+  @Test
+  fun theTab_marksSeenTheNewsAboutTheEventsItLists_too() =
+      runTest(dispatcher) {
+        val auth = FakeAuthRepository { AuthUser(it) }
+        auth.signInWithGoogle("alex")
+        val notifications = FakeNotificationRepository { clock.instant() }
+        val listed = news(NotificationKind.EVENT_CONFIRMED, "yoga")
+        val notListed = news(NotificationKind.EVENT_CONFIRMED, "choir")
+        // An appointment's news about an ID that is only listed as an event
+        val otherSection = news(NotificationKind.APPOINTMENT_ADDED, "yoga")
+        for (n in listOf(listed, notListed, otherSection)) notifications.deliver("alex", n)
+        val repository = FakePlanningRepository()
+        repository.items.value =
+            listOf(
+                PlanningItem(
+                    PlanningSource.Event("yoga"),
+                    PlanningTiming.Timed(Instant.parse("2026-10-02T12:00:00Z")),
+                    "Gentle yoga",
+                )
+            )
+        val vm =
+            PlanningViewModel(
+                ownPlanning(repository, auth),
+                clock,
+                zone,
+                SavedStateHandle(),
+                authRepository = auth,
+                notificationRepository = notifications,
+            )
+        drain()
+
+        val marking = vm.markSeenWhileShown()
+        try {
+          drain()
+          val seen = notifications.notificationsOf("alex").associate { it.id to it.seen }
+          assertEquals(
+              mapOf(listed.id to true, notListed.id to false, otherSection.id to false),
+              seen,
+          )
+        } finally {
+          marking.cancel()
+        }
+      }
+
+  @Test
+  fun aCaregiversView_marksNothing() =
+      runTest(dispatcher) {
+        val auth = FakeAuthRepository { AuthUser(it) }
+        auth.signInWithGoogle("sam")
+        val notifications = FakeNotificationRepository { clock.instant() }
+        // The caregiver's own news, about an ID that happens to be listed
+        notifications.deliver("sam", news(NotificationKind.APPOINTMENT_ADDED, "chemo"))
+        val repository = FakePlanningRepository()
+        repository.items.value = listOf(item("chemo", "2026-10-02T09:00:00Z"))
+        val vm =
+            PlanningViewModel(
+                followedPlanning(repository, setOf(CarePermission.PLANNING)),
+                clock,
+                zone,
+                SavedStateHandle(),
+                patientUid = "patient",
+                authRepository = auth,
+                notificationRepository = notifications,
+            )
+        drain()
+
+        val marking = vm.markSeenWhileShown()
+        try {
+          drain()
+          assertFalse(notifications.notificationsOf("sam").single().seen)
+        } finally {
+          marking.cancel()
+        }
       }
 }

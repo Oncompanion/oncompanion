@@ -5,6 +5,7 @@ package com.github.se.oncompanion.ui.common
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,14 +44,14 @@ import com.github.se.oncompanion.ui.theme.full
 import com.github.se.oncompanion.ui.theme.lakeColors
 
 /**
- * What the patient can do with the doses on their medications (e.g. the Overview's card); a
- * caregiver's rows have none.
+ * What the patient can do with the doses on their medications (the Overview's card, today's entries
+ * in Planning); a caregiver's rows have none.
  *
  * @property onTickDose ticks the next dose of a medication, by its ID, or unticks one taken once a
  *   day
  * @property onOpenDoses opens the sheet to correct the doses of one taken several times a day
  */
-internal data class DoseActions(
+data class DoseActions(
     val onTickDose: (String) -> Unit,
     val onOpenDoses: (String) -> Unit,
 )
@@ -112,7 +113,7 @@ internal fun MedicationRow(medication: TodayMedication, actions: DoseActions?) {
  * chip.
  */
 @Composable
-private fun DosesLine(medication: TodayMedication, readOnly: Boolean) {
+internal fun DosesLine(medication: TodayMedication, readOnly: Boolean) {
   if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
       frequencyLabel(medication)?.let { FrequencyChip(it) }
@@ -180,11 +181,47 @@ internal fun DoseBar(doses: Int, taken: Int, modifier: Modifier, segmentHeight: 
 }
 
 /**
- * The round button at the end of a row: "+" until every dose is taken, then a filled check. Taken
- * once a day, the check unticks the dose; several times a day, it opens the sheet to correct them.
+ * The round dose button alone, for a row that opens something else when tapped (a Planning entry
+ * opens the medication's page). It ticks, or opens the sheet once every dose is taken, exactly like
+ * the button of a [MedicationRow], and always says what it does to TalkBack. Since the row can't
+ * open the sheet as on the Overview, a long press does, at any count, so a mistaken tick can be
+ * undone; taken once a day, a tap already unticks it. Nothing without doses to tick.
  */
 @Composable
-private fun DoseButton(medication: TodayMedication, label: String, onClick: () -> Unit) {
+internal fun DoseTickButton(medication: TodayMedication, actions: DoseActions) {
+  val doses = medication.dosesPerDay ?: return
+  val openSheet = { actions.onOpenDoses(medication.medicationId) }
+  val onClick =
+      if (doses > 1 && medication.taken >= doses) openSheet
+      else {
+        { actions.onTickDose(medication.medicationId) }
+      }
+  DoseButton(
+      medication,
+      doseButtonLabel(medication),
+      onClick,
+      alone = true,
+      onLongClick = openSheet.takeIf { doses > 1 },
+      longClickLabel = stringResource(R.string.overview_doses_correct, medication.name),
+  )
+}
+
+/**
+ * The round button at the end of a row: "+" until every dose is taken, then a filled check. Taken
+ * once a day, the check unticks the dose; several times a day, it opens the sheet to correct them.
+ *
+ * @param alone the row around it does something else, so TalkBack hears the button itself
+ * @param onLongClick what a long press does, named [longClickLabel] for TalkBack; none if `null`
+ */
+@Composable
+private fun DoseButton(
+    medication: TodayMedication,
+    label: String,
+    onClick: () -> Unit,
+    alone: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    longClickLabel: String? = null,
+) {
   val doses = medication.dosesPerDay ?: return
   val allTaken = medication.taken >= doses
   val disc =
@@ -196,10 +233,15 @@ private fun DoseButton(medication: TodayMedication, label: String, onClick: () -
           .testTag(C.Tag.overviewDoseButton(medication.key))
           .then(
               // Taken once a day, the row does the same: TalkBack stops on the row only, not twice
-              if (doses == 1) Modifier.clearAndSetSemantics {}
+              if (doses == 1 && !alone) Modifier.clearAndSetSemantics {}
               else Modifier.semantics { contentDescription = label }
           )
-          .clickable(role = Role.Button, onClick = onClick),
+          .combinedClickable(
+              role = Role.Button,
+              onLongClickLabel = longClickLabel.takeIf { onLongClick != null },
+              onLongClick = onLongClick,
+              onClick = onClick,
+          ),
       contentAlignment = Alignment.Center,
   ) {
     Box(Modifier.size(DOSE_DISC_SIZE).then(disc), contentAlignment = Alignment.Center) {

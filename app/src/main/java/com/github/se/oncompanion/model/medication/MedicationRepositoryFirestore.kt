@@ -80,6 +80,16 @@ class MedicationRepositoryFirestore(
         awaitClose { registration.remove() }
       }
 
+  override suspend fun getCachedMedications(uid: String): List<Medication> =
+      SessionAccess.operation {
+        prescriptions(uid)
+            .get(Source.CACHE)
+            .await()
+            .documents
+            .mapNotNull(::toPrescription)
+            .confirmedMedications()
+      }
+
   override fun observeMedications(uid: String): Flow<List<Medication>> =
       snapshots(uid).map { documents ->
         documents.mapNotNull(::toPrescription).confirmedMedications()
@@ -103,6 +113,15 @@ class MedicationRepositoryFirestore(
       }
 
   override suspend fun updatePrescription(uid: String, prescription: Prescription): Unit =
+      update(uid, prescription, answered = false)
+
+  override suspend fun confirmPrescription(uid: String, prescription: Prescription) {
+    require(prescription.isConfirmed) { "A confirmation must confirm the prescription" }
+    update(uid, prescription, answered = true)
+  }
+
+  /** Saves [prescription] over the stored one; [answered] also records when the patient did. */
+  private suspend fun update(uid: String, prescription: Prescription, answered: Boolean): Unit =
       SessionAccess.operation {
         require(prescription.isValid()) { "Invalid prescription" }
         if (isKnownAsDeleted(uid, prescription.id)) return@operation
@@ -117,7 +136,9 @@ class MedicationRepositoryFirestore(
                     prescriptionFields(prescription) +
                         reminderFields(prescription).mapValues { it.value ?: FieldValue.delete() }
                 else prescriptionFields(prescription) - FIELD_CONFIRMATION) +
-                    editorFields(prescription)
+                    editorFields(prescription) +
+                    (if (answered) mapOf(FIELD_ANSWERED_AT to FieldValue.serverTimestamp())
+                    else emptyMap())
             )
             .reportServerRejection(prescription.id)
       }
@@ -138,7 +159,8 @@ class MedicationRepositoryFirestore(
                 prescriptionFields(rejected) +
                     attributionFields(rejected) +
                     (if (rejected.editedBy == null) emptyMap() else editorFields(rejected)) +
-                    (FIELD_CREATED_AT to FieldValue.serverTimestamp()),
+                    (FIELD_CREATED_AT to FieldValue.serverTimestamp()) +
+                    (FIELD_ANSWERED_AT to FieldValue.serverTimestamp()),
             )
             .commit()
             .reportServerRejection(prescription.id)
@@ -317,6 +339,7 @@ class MedicationRepositoryFirestore(
               addedByName = doc.getString(FIELD_ADDED_BY_NAME),
               editedBy = doc.getString(FIELD_EDITED_BY),
               editedByName = doc.getString(FIELD_EDITED_BY_NAME),
+              answeredAt = doc.getTimestamp(FIELD_ANSWERED_AT)?.let(Timestamp::toInstant),
               // Saved before prescriptions recorded who added them: the patient's own, so confirmed
               confirmation =
                   doc.getString(FIELD_CONFIRMATION)?.let(PrescriptionConfirmation::valueOf)
@@ -384,6 +407,8 @@ class MedicationRepositoryFirestore(
     const val FIELD_CONFIRMATION = "confirmation"
     const val FIELD_EDITED_BY = "editedBy"
     const val FIELD_EDITED_BY_NAME = "editedByName"
+    /** When the patient confirmed or rejected a caregiver's prescription, by the server's clock. */
+    const val FIELD_ANSWERED_AT = "answeredAt"
     /** The medications of the prescription, in the order they were saved. */
     const val FIELD_MEDICATIONS = "medications"
     /** The reminder times the patient chose, as a list of "HH:mm" by medication ID. */

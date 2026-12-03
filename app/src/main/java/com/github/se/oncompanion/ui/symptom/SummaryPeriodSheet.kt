@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,9 +58,11 @@ internal fun SummaryPeriodSheet(
     onDismiss: () -> Unit,
 ) {
   ActionSheet(onDismiss = onDismiss) { leaveThen ->
-    // Scrolls on a phone held sideways, where the sheet is taller than the window
+    // Scrolls on a phone held sideways, where the sheet is taller than the window. One group, so
+    // screen readers count the choices ("1 of 4")
     Column(
         Modifier.verticalScroll(rememberScrollState())
+            .selectableGroup()
             .padding(bottom = Spacing.lg)
             .testTag(C.Tag.symptom_summary_sheet)
     ) {
@@ -174,9 +177,10 @@ private fun ChoiceRow(
 }
 
 /**
- * "Choose dates…": a day picker for the start day, then one for the end day, up to [today] and
- * within [GenerateAppointmentSummary.MAX_DAYS] of the start. Each starts on the [current] period's
- * days. [onChosen] gets both days; cancelling either calls [onDismiss].
+ * "Choose dates…": a day picker for the start day, then one for the end day, up to [today]. The end
+ * day is never before the start day, and the two cover at most
+ * [GenerateAppointmentSummary.MAX_DAYS] days. Each starts on the [current] period's days.
+ * [onChosen] gets the start then the end day; cancelling either calls [onDismiss].
  */
 @Composable
 internal fun SummaryDatesPicker(
@@ -215,6 +219,7 @@ internal fun SummaryDatesPicker(
         confirmLabel = stringResource(R.string.symptom_summary_pick_done),
         cancelLabel = cancel,
         testTags = tags,
+        earliestDate = picked,
         latestDate = latest,
         title = stringResource(R.string.symptom_summary_pick_end),
     )

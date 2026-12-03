@@ -435,7 +435,7 @@ The sun says what is happening:
 - **Remove animations on**: no breathing; every change is immediate.
 
 ### Reminders
-Android notifications with the ribbon icon: what and when ("Oncology check-up at 09:30", "In 1 hour · HUG"). Caregiver reminders start with the patient's name. Reminders never advise and never say whether a dose was taken. Each category (appointments, events, medications) has a switch in Profile.
+Android notifications with the ribbon icon: what and when ("Oncology check-up at 09:30", "In 1 hour · HUG"). Caregiver reminders start with the patient's name. Reminders never advise and never say whether a dose was taken. Each category (appointments, events, medications) has a switch in Settings → Notifications. A caregiver has one set of these switches for each patient they follow, under the patient's first name; a category the patient doesn't share is disabled and says so ("Marc doesn't share Prescriptions with you").
 
 ## Do's and Don'ts
 

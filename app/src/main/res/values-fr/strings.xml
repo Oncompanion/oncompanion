@@ -1,3 +1,4 @@
+<!-- Co-authored-by: ChatGPT <noreply@openai.com> -->
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
 <resources>
@@ -248,7 +249,7 @@
     <string name="symptom_summary_period_last_30">30 derniers jours</string>
     <string name="symptom_summary_period_dates">vos dates</string>
     <string name="symptom_summary_period_limited">Seuls les 90 derniers jours sont affichés</string>
-    <string name="symptom_summary_period_change">Changer la période</string>
+    <string name="symptom_summary_period_click_label">Changer la période</string>
     <string name="symptom_summary_days">%1$s – %2$s</string>
     <string name="symptom_summary_sheet_title">Période</string>
     <string name="symptom_summary_choice_since_last">Depuis votre dernier rendez-vous</string>
@@ -304,6 +305,7 @@
     <string name="overview_greeting_afternoon_name">Bonjour, %1$s</string>
     <string name="overview_greeting_evening">Bonsoir</string>
     <string name="overview_greeting_evening_name">Bonsoir, %1$s</string>
+    <string name="overview_date_heading">%1$s %2$s</string>
     <string name="overview_next_appointment">PROCHAIN RENDEZ-VOUS</string>
     <string name="overview_today_at">Aujourd’hui, %1$s</string>
     <string name="overview_tomorrow_at">Demain, %1$s</string>
@@ -427,6 +429,25 @@
     <string name="appointment_delete_confirm">Supprimer</string>
     <string name="appointment_delete_cancel">Annuler</string>
     <string name="appointment_delete_error">Impossible de supprimer ce rendez-vous. Réessayez.</string>
+    <plurals name="appointment_summary_since_last">
+        <item quantity="one">%1$d entrée depuis votre dernier rendez-vous</item>
+        <item quantity="many">%1$d entrées depuis votre dernier rendez-vous</item>
+        <item quantity="other">%1$d entrées depuis votre dernier rendez-vous</item>
+    </plurals>
+    <plurals name="appointment_summary_last_30_days">
+        <item quantity="one">%1$d entrée ces 30 derniers jours</item>
+        <item quantity="many">%1$d entrées ces 30 derniers jours</item>
+        <item quantity="other">%1$d entrées ces 30 derniers jours</item>
+    </plurals>
+    <plurals name="appointment_summary_last_90_days">
+        <item quantity="one">%1$d entrée ces 90 derniers jours</item>
+        <item quantity="many">%1$d entrées ces 90 derniers jours</item>
+        <item quantity="other">%1$d entrées ces 90 derniers jours</item>
+    </plurals>
+    <string name="appointment_summary_none_since_last">Aucun symptôme noté depuis votre dernier rendez-vous</string>
+    <string name="appointment_summary_none_last_30_days">Aucun symptôme noté ces 30 derniers jours</string>
+    <string name="appointment_summary_none_last_90_days">Aucun symptôme noté ces 90 derniers jours</string>
+    <string name="appointment_summary_open">Ouvrir le résumé des symptômes</string>
     <string name="appointment_add">Ajouter un rendez-vous</string>
     <string name="appointment_back">Retour</string>
     <string name="appointment_reminder">Me rappeler</string>
@@ -901,6 +922,8 @@
     <string name="whose_care_follow_new_hint">Saisissez le code d’invitation qu’elle vous a transmis</string>
     <string name="whose_care_news">%1$s · %2$s</string>
     <string name="whose_care_news_new">Nouveau · %1$s · %2$s</string>
+    <string name="whose_care_news_accepted">A accepté votre ordonnance</string>
+    <string name="whose_care_news_rejected">A refusé votre ordonnance</string>
     <string name="overview_switch_patient_new">Choisir la personne à suivre, il y a du nouveau</string>
     <string name="whose_care_lake_hint">Vous pouvez aussi toucher un bateau sur le lac.</string>
     <string name="caregiver_lake_shown">%1$s, journée affichée</string>
@@ -997,6 +1020,26 @@
     <string name="settings_text_size">Taille du texte</string>
     <string name="settings_text_size_percent">%1$d%% · Réglage du téléphone</string>
     <string name="settings_text_size_unavailable">Impossible d’ouvrir les réglages de taille du texte du téléphone.</string>
+    <string name="notification_settings_title">Notifications</string>
+    <string name="notification_settings_summary">Choisissez les rappels que vous recevez</string>
+    <string name="notification_settings_intro">Choisissez les rappels qu’oncompanion vous envoie. Vos choix sont enregistrés avec votre compte.</string>
+    <string name="notification_settings_appointments">Rendez-vous</string>
+    <string name="notification_settings_appointments_hint">Avant les rendez-vous pour lesquels vous avez choisi un rappel</string>
+    <string name="notification_settings_events">Événements</string>
+    <string name="notification_settings_events_hint">Avant les événements auxquels vous êtes inscrit·e</string>
+    <string name="notification_settings_medications">Médicaments</string>
+    <string name="notification_settings_medications_hint">Aux heures choisies pour vos médicaments</string>
+    <string name="notification_settings_offer">Autorisez les notifications pour recevoir ces rappels.</string>
+    <string name="notification_settings_blocked">Les notifications sont bloquées dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
+    <string name="caregiver_notification_settings_intro">Choisissez les rappels que vous recevez pour chaque personne que vous suivez.</string>
+    <string name="caregiver_notification_settings_own">Ces choix sont les vôtres : ce que chaque personne choisit pour elle-même ne les change pas. Ils disparaissent si quelqu’un vous retire de son cercle de soins.</string>
+    <string name="caregiver_notification_settings_nobody">Vous ne suivez encore personne : il n’y a pas de rappels à choisir.</string>
+    <string name="caregiver_notification_settings_appointments_hint">Avant ses rendez-vous avec un rappel</string>
+    <string name="caregiver_notification_settings_events_hint">Avant les événements auxquels la personne est inscrite</string>
+    <string name="caregiver_notification_settings_medications_hint">Aux heures choisies pour ses médicaments</string>
+    <string name="caregiver_notification_settings_not_shared">%1$s ne partage pas %2$s avec vous</string>
+    <string name="notification_settings_channel">Les rappels de soins sont bloqués dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
+    <string name="notification_settings_exact">Autorisez les alarmes et rappels dans les paramètres Android pour recevoir ces rappels à l’heure.</string>
 
     <!-- Circle notifications -->
     <string name="circle_sheet_added">%1$s · %2$s · ajoutée</string>
@@ -1005,6 +1048,14 @@
     <string name="circle_sheet_confirmed">Confirmée</string>
     <string name="circle_sheet_rejected">Refusée</string>
     <string name="circle_sheet_see_prescription">Voir l’ordonnance</string>
+    <string name="circle_sheet_added_appointment">%1$s · %2$s · ajouté</string>
+    <string name="circle_sheet_logged_for_you">%1$s · %2$s · noté pour vous</string>
+    <string name="circle_sheet_confirmed_for_you">%1$s · %2$s · inscription confirmée</string>
+    <string name="circle_sheet_see_appointment">Voir le rendez-vous</string>
+    <string name="circle_sheet_see_event">Voir l’événement</string>
+    <string name="circle_sheet_appointment_gone">Ce rendez-vous n’existe plus</string>
+    <string name="circle_sheet_event_gone">Cet événement n’existe plus</string>
+    <string name="circle_sheet_event_pending">Les détails de l’événement s’afficheront une fois de retour en ligne</string>
     <string name="circle_sheet_title">Votre cercle</string>
     <string name="circle_sheet_manage">Gérer</string>
     <string name="circle_sheet_manage_description">Gérer votre cercle</string>
@@ -1019,4 +1070,7 @@
     <string name="circle_button">Votre cercle</string>
     <string name="circle_button_new">Votre cercle, du nouveau</string>
     <string name="circle_button_add">Votre cercle, ajouter quelqu’un</string>
+    <!-- Event reminders -->
+    <!-- Text of an event reminder: %1$s is the event date and time, %2$s is its place. -->
+    <string name="event_reminder_with_location">%1$s · %2$s</string>
 </resources>

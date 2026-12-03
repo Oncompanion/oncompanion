@@ -99,6 +99,7 @@
     <string name="overview_greeting_afternoon_name">Good afternoon, %1$s</string>
     <string name="overview_greeting_evening">Good evening</string>
     <string name="overview_greeting_evening_name">Good evening, %1$s</string>
+    <string name="overview_date_heading">%1$s, %2$s</string>
     <string name="overview_next_appointment">NEXT APPOINTMENT</string>
     <string name="overview_today_at">Today, %1$s</string>
     <string name="overview_tomorrow_at">Tomorrow, %1$s</string>
@@ -394,7 +395,7 @@
     <!-- Under the period field when the period was cut to its last 90 days -->
     <string name="symptom_summary_period_limited">Only the last 90 days are shown</string>
     <!-- What tapping the period field does, read by screen readers -->
-    <string name="symptom_summary_period_change">Change the period</string>
+    <string name="symptom_summary_period_click_label">Change the period</string>
     <!-- A range of days, e.g. "12 Oct – 7 Nov" or "29 – 30 Oct" -->
     <string name="symptom_summary_days">%1$s – %2$s</string>
     <!-- The sheet to choose the period (design: M3, "Symptoms · Summary · Choose period") -->
@@ -692,6 +693,9 @@
     <string name="whose_care_news">%1$s · %2$s</string>
     <!-- The same, when the caregiver hasn't seen it yet -->
     <string name="whose_care_news_new">New · %1$s · %2$s</string>
+    <!-- What a followed person did last, when it is their answer to a prescription the caregiver added -->
+    <string name="whose_care_news_accepted">Accepted your prescription</string>
+    <string name="whose_care_news_rejected">Rejected your prescription</string>
     <!-- The header's "Whose care?" button when someone logged something the caregiver hasn't seen -->
     <string name="overview_switch_patient_new">Choose whose care to follow, something new</string>
     <!-- Under the people in the sheet: the boats on the caregiver's lake are the other way to switch -->
@@ -990,6 +994,27 @@
     <string name="appointment_delete_confirm">Delete</string>
     <string name="appointment_delete_cancel">Cancel</string>
     <string name="appointment_delete_error">Couldn\'t delete this appointment. Try again.</string>
+    <!-- The card that opens the symptoms summary for this appointment: how many entries it holds, over the period it covers -->
+    <plurals name="appointment_summary_since_last">
+        <item quantity="one">%1$d entry since your last appointment</item>
+        <item quantity="other">%1$d entries since your last appointment</item>
+    </plurals>
+    <!-- Without an appointment before this one, the summary covers the last 30 days -->
+    <plurals name="appointment_summary_last_30_days">
+        <item quantity="one">%1$d entry in the last 30 days</item>
+        <item quantity="other">%1$d entries in the last 30 days</item>
+    </plurals>
+    <!-- The appointment before this one is more than 90 days earlier: the summary covers the last 90 days -->
+    <plurals name="appointment_summary_last_90_days">
+        <item quantity="one">%1$d entry in the last 90 days</item>
+        <item quantity="other">%1$d entries in the last 90 days</item>
+    </plurals>
+    <!-- The same card when the summary's period holds no entry -->
+    <string name="appointment_summary_none_since_last">Nothing logged since your last appointment</string>
+    <string name="appointment_summary_none_last_30_days">Nothing logged in the last 30 days</string>
+    <string name="appointment_summary_none_last_90_days">Nothing logged in the last 90 days</string>
+    <!-- Read by screen readers for the card: what tapping it does -->
+    <string name="appointment_summary_open">Open the symptoms summary</string>
     <!-- Appointment form -->
     <string name="appointment_add">Add appointment</string>
     <string name="appointment_back">Back</string>
@@ -1117,6 +1142,32 @@
     <string name="settings_text_size">Text size</string>
     <string name="settings_text_size_percent">%1$d%% · Phone setting</string>
     <string name="settings_text_size_unavailable">Couldn\'t open your phone\'s text size settings.</string>
+    <!-- The Notifications settings: one switch per kind of reminder the patient gets -->
+    <string name="notification_settings_title">Notifications</string>
+    <string name="notification_settings_summary">Choose which reminders you get</string>
+    <string name="notification_settings_intro">Choose which reminders oncompanion sends you. Your choices are saved with your account.</string>
+    <string name="notification_settings_appointments">Appointments</string>
+    <string name="notification_settings_appointments_hint">Before the appointments you set a reminder for</string>
+    <string name="notification_settings_events">Events</string>
+    <string name="notification_settings_events_hint">Before the events you registered for</string>
+    <string name="notification_settings_medications">Medications</string>
+    <string name="notification_settings_medications_hint">At the times you chose for your medications</string>
+    <!-- Shown while notifications are not yet allowed; the button asks Android -->
+    <string name="notification_settings_offer">Allow notifications to get these reminders.</string>
+    <string name="notification_settings_blocked">Notifications are blocked in Android settings, so you won\'t get these reminders.</string>
+    <string name="caregiver_notification_settings_intro">Choose which reminders you get for each person you follow.</string>
+    <string name="caregiver_notification_settings_own">These choices are yours: what each person chooses for themselves never changes them. They go away if someone removes you from their care circle.</string>
+    <string name="caregiver_notification_settings_nobody">You don\'t follow anyone yet, so there are no reminders to choose.</string>
+    <!-- Under each switch of a followed patient: their reminders, not the caregiver's; no name, as their first name heads the group -->
+    <string name="caregiver_notification_settings_appointments_hint">Before their appointments that have a reminder</string>
+    <string name="caregiver_notification_settings_events_hint">Before the events they registered for</string>
+    <string name="caregiver_notification_settings_medications_hint">At the times chosen for their medications</string>
+    <!-- %1$s is the person's first name, %2$s the section they don't share, e.g. "Prescriptions" -->
+    <string name="caregiver_notification_settings_not_shared">%1$s doesn\'t share %2$s with you</string>
+    <!-- Only the "Care reminders" notification category is blocked in Android settings -->
+    <string name="notification_settings_channel">Care reminders are blocked in Android settings, so you won\'t get these reminders.</string>
+    <!-- Only Android's "Alarms & reminders" access is off -->
+    <string name="notification_settings_exact">Allow alarms and reminders in Android settings so these reminders arrive on time.</string>
 
     <!-- Medication reminders in the prescription form -->
     <string name="medication_reminders_section">Reminders</string>
@@ -1148,6 +1199,18 @@
     <string name="circle_sheet_confirmed">Confirmed</string>
     <string name="circle_sheet_rejected">Rejected</string>
     <string name="circle_sheet_see_prescription">See prescription</string>
+    <!-- Who added an appointment and when, e.g. "Sophie · 18:30 · added" -->
+    <string name="circle_sheet_added_appointment">%1$s · %2$s · added</string>
+    <!-- Who logged a symptom for the patient and when, e.g. "Sophie · 07:50 · logged for you" -->
+    <string name="circle_sheet_logged_for_you">%1$s · %2$s · logged for you</string>
+    <!-- Who confirmed the patient's registration to an event and when, e.g. "Marc · 09:40 · confirmed for you" -->
+    <string name="circle_sheet_confirmed_for_you">%1$s · %2$s · confirmed for you</string>
+    <string name="circle_sheet_see_appointment">See appointment</string>
+    <string name="circle_sheet_see_event">See event</string>
+    <string name="circle_sheet_appointment_gone">This appointment no longer exists</string>
+    <string name="circle_sheet_event_gone">This event no longer exists</string>
+    <!-- An event confirmed for the patient whose details haven't reached the phone yet, offline -->
+    <string name="circle_sheet_event_pending">Event details will show once you\'re back online</string>
     <string name="circle_sheet_title">Your circle</string>
     <string name="circle_sheet_manage">Manage</string>
     <!-- What screen readers say for "Manage" -->
@@ -1166,4 +1229,7 @@
     <string name="circle_button_new">Your circle, something new</string>
     <!-- … while nobody is in the circle yet (a "+" on the sailboat) -->
     <string name="circle_button_add">Your circle, add someone</string>
+    <!-- Event reminders -->
+    <!-- Text of an event reminder: %1$s is the event date and time, %2$s is its place. -->
+    <string name="event_reminder_with_location">%1$s · %2$s</string>
 </resources>

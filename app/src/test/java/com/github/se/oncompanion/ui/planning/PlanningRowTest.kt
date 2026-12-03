@@ -12,11 +12,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -42,6 +49,8 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.assertTextStyle
 import com.github.se.oncompanion.ui.colorAt
+import com.github.se.oncompanion.ui.common.DoseActions
+import com.github.se.oncompanion.ui.common.todayMedicationsOf
 import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.LakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
@@ -94,6 +103,21 @@ class PlanningRowTest {
           "Physiotherapy",
           "Cabinet Rive",
       )
+  private val vitaminD =
+      PlanningItem(
+          PlanningSource.Medication("prescription", "vitamin-d"),
+          PlanningTiming.DateOnly(day),
+          "Vitamin D",
+          frequency = "Once a day",
+      )
+  /** A frequency no count of doses a day can be read from. */
+  private val methotrexate =
+      PlanningItem(
+          PlanningSource.Medication("prescription", "methotrexate"),
+          PlanningTiming.DateOnly(day),
+          "Methotrexate",
+          frequency = "Mondays and Thursdays",
+      )
   private val ondansetron =
       PlanningItem(
           PlanningSource.Medication("prescription", "ondansetron"),
@@ -118,6 +142,10 @@ class PlanningRowTest {
   private lateinit var typography: Typography
   private lateinit var lake: LakeColors
   private val opened = mutableListOf<PlanningItem>()
+  private val ticked = mutableListOf<String>()
+  private var canTick by mutableStateOf(true)
+  private var today by mutableStateOf(day)
+  private val corrected = mutableListOf<String>()
 
   /** The phone shows 24-hour times, so rows read "14:00"; put back what it was after the test. */
   private val resolver = context.contentResolver
@@ -133,8 +161,12 @@ class PlanningRowTest {
     Settings.System.putString(resolver, Settings.System.TIME_12_24, clock12or24)
   }
 
-  /** Shows [items] on [day] once; the tests then change the state above and look again. */
-  private fun render(items: List<PlanningItem>) {
+  /**
+   * Shows [items] on [day] once; the tests then change the state above and look again. With [taken]
+   * (today's ticks, by medication ID), today's medications get their doses, ticked while [canTick]
+   * (the patient's own planning) on the day [today] says.
+   */
+  private fun render(items: List<PlanningItem>, taken: Map<String, Int>? = null) {
     compose.setContent {
       CompositionLocalProvider(
           LocalDensity provides Density(LocalDensity.current.density, fontScale)
@@ -149,7 +181,10 @@ class PlanningRowTest {
                   untimedItems = items.filter { it.timing is PlanningTiming.DateOnly },
                   scheduledItems = items.filter { it.timing is PlanningTiming.Timed },
                   isLoading = false,
-                  today = day,
+                  today = today,
+                  todayMedications =
+                      if (taken == null) emptyList()
+                      else todayMedicationsOf(items, today.atStartOfDay(), zone, taken),
               ),
               day,
               zone,
@@ -161,6 +196,8 @@ class PlanningRowTest {
                   {},
                   onAddAppointment = {},
                   onItemClick = { opened += it },
+                  doseActions =
+                      DoseActions({ ticked += it }, { corrected += it }).takeIf { canTick },
               ),
               now = now,
           )
@@ -185,6 +222,106 @@ class PlanningRowTest {
           )
           .fetchSemanticsNode()
           .boundsInRoot
+
+  /** A medication's time on the day shown when it is today. */
+  private val todayLabel = context.getString(R.string.planning_today)
+
+  private fun dose(item: PlanningItem) = compose.onNodeWithTag(C.Tag.overviewDoseButton(item.key))
+
+  private val threeTimesADay =
+      context.resources.getQuantityString(R.plurals.overview_frequency_times, 3, 3)
+
+  @Test
+  fun today_aMedicationShowsItsDoses_itsButtonTicks_andTheRowStillOpensIt() {
+    // Today, a medication the patient ticks has the Overview's line and dose button
+    render(listOf(ondansetron, vitaminD), taken = mapOf("ondansetron" to 1))
+    row(ondansetron)
+        .assertTextEquals(
+            todayLabel,
+            "Ondansetron",
+            threeTimesADay,
+            context.getString(R.string.overview_doses_taken, 1, 3),
+        )
+    // Once a day: no count; the button says what it does, since the row opens the page
+    row(vitaminD)
+        .assertTextEquals(
+            todayLabel,
+            "Vitamin D",
+            context.getString(R.string.overview_frequency_once),
+        )
+    dose(vitaminD)
+        .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription))
+        .performClick()
+    dose(ondansetron).performClick()
+    row(ondansetron).performClick()
+
+    assertEquals(listOf("vitamin-d", "ondansetron"), ticked)
+    assertEquals(listOf(ondansetron), opened)
+    assertTrue(corrected.isEmpty())
+  }
+
+  @Test
+  fun today_onceEveryDoseIsTaken_theButtonOpensTheSheet() {
+    // Every dose taken: "All taken", and the check opens the sheet to correct them
+    render(listOf(ondansetron), taken = mapOf("ondansetron" to 3))
+    row(ondansetron)
+        .assertTextEquals(
+            todayLabel,
+            "Ondansetron",
+            threeTimesADay,
+            context.getString(R.string.overview_doses_all_taken),
+        )
+    dose(ondansetron).performClick()
+    assertEquals(listOf("ondansetron"), corrected)
+    assertTrue(ticked.isEmpty())
+  }
+
+  @Test
+  fun today_aLongPressOnTheButton_opensTheSheet_toUndoAMistakenTick() {
+    // 1 of 3 ticked by mistake: a long press opens the sheet without ticking another dose
+    render(listOf(ondansetron, vitaminD), taken = mapOf("ondansetron" to 1))
+    dose(ondansetron)
+        .assert(
+            SemanticsMatcher("its long press says it corrects the doses") {
+              it.config.getOrNull(SemanticsActions.OnLongClick)?.label ==
+                  context.getString(R.string.overview_doses_correct, "Ondansetron")
+            }
+        )
+        .performTouchInput { longClick() }
+    assertEquals(listOf("ondansetron"), corrected)
+    assertTrue(ticked.isEmpty())
+    // Once a day, a tap already unticks it: no long press
+    dose(vitaminD).assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick))
+  }
+
+  @Test
+  fun withoutDosesToTick_aMedicationKeepsItsRecordedFrequency() {
+    // Nothing to tick, so the recorded frequency and the chevron as on any other day: a frequency
+    // without a count, a caregiver's planning, or a day that isn't today
+    render(listOf(ondansetron, methotrexate), taken = mapOf("ondansetron" to 1))
+    row(methotrexate)
+        .assertTextEquals(
+            todayLabel,
+            "Methotrexate",
+            context.getString(R.string.planning_frequency, "Mondays and Thursdays"),
+        )
+    dose(methotrexate).assertDoesNotExist()
+    for ((patient, shownToday) in listOf(false to day, true to day.plusDays(1))) {
+      canTick = patient
+      today = shownToday
+      compose.waitForIdle()
+      row(ondansetron)
+          .assertTextEquals(
+              *listOfNotNull(
+                      todayLabel.takeIf { shownToday == day },
+                      "Ondansetron",
+                      context.getString(R.string.planning_frequency, "3 times a day"),
+                  )
+                  .toTypedArray()
+          )
+      dose(ondansetron).assertDoesNotExist()
+    }
+  }
 
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE)
@@ -393,4 +530,47 @@ class PlanningRowTest {
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun heldSideways_at200Percent_theLastRowsChevronScrollsClearOfAdd() =
       assertTheLastRowScrollsClearOfAdd()
+
+  /** A day of medications only, each taken 3 times a day, so the last row has a dose button. */
+  private val medicationsOnly =
+      (1..6).map { n ->
+        ondansetron.copy(
+            source = PlanningSource.Medication("prescription", "medication-$n"),
+            title = "Medication $n",
+        )
+      }
+
+  /**
+   * At each font scale in [scales], the last medication's dose button, scrolled to the end of the
+   * list, is fully visible, clear of Add, and ticks; its row still says "1 of 3".
+   */
+  private fun assertTheLastDoseButtonScrollsClearOfAdd(vararg scales: Float) {
+    val last = medicationsOnly.last()
+    render(medicationsOnly, taken = (1..6).associate { "medication-$it" to 1 })
+    for (scale in scales) {
+      fontScale = scale
+      compose
+          .onNodeWithTag(C.Tag.planning_list)
+          .performScrollToNode(hasTestTag(C.Tag.planningItem(last.key)))
+          // Then to the very end, as far as the list lets the user scroll
+          .performTouchInput { repeat(3) { swipeUp() } }
+      compose.waitForIdle()
+      dose(last).assertIsFullyVisible()
+      val add = compose.onNodeWithTag(C.Tag.planning_add).fetchSemanticsNode().boundsInRoot
+      assertFalse("At $scale×", dose(last).fetchSemanticsNode().boundsInRoot.overlaps(add))
+      row(last).assert(hasText(context.getString(R.string.overview_doses_taken, 1, 3)))
+      dose(last).performClick()
+    }
+    assertEquals(scales.map { "medication-6" }, ticked)
+  }
+
+  @Test
+  @Config(qualifiers = PHONE)
+  fun at200Percent_theLastDoseButtonScrollsClearOfAdd() =
+      assertTheLastDoseButtonScrollsClearOfAdd(2f)
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun heldSideways_at100And200Percent_theLastDoseButtonScrollsClearOfAdd() =
+      assertTheLastDoseButtonScrollsClearOfAdd(1f, 2f)
 }

@@ -4,6 +4,7 @@
 package com.github.se.oncompanion.model.medication
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /**
  * Reads and writes the prescriptions of a user and their medications. A prescription and its
@@ -16,6 +17,9 @@ import kotlinx.coroutines.flow.Flow
  * tells the user.
  */
 interface MedicationRepository {
+
+  /** Reads only device-cached medications, without waiting for the network. */
+  suspend fun getCachedMedications(uid: String): List<Medication> = observeMedications(uid).first()
 
   /** A new unique ID for a [Prescription] or a [Medication]. Works offline. */
   fun newId(): String
@@ -61,6 +65,16 @@ interface MedicationRepository {
   suspend fun updatePrescription(uid: String, prescription: Prescription)
 
   /**
+   * Saves [prescription], one a caregiver added that waited for [uid], as [uid] confirmed it: like
+   * [updatePrescription], and records the server's time of the answer as [Prescription.answeredAt],
+   * so the caregiver who added it learns it was accepted.
+   *
+   * @throws IllegalArgumentException if the prescription is not [Prescription.isValid] or not
+   *   confirmed
+   */
+  suspend fun confirmPrescription(uid: String, prescription: Prescription)
+
+  /**
    * Deletes the prescription [id] of [uid] and its medications. Does nothing if it doesn't exist.
    */
   suspend fun deletePrescription(uid: String, id: String)
@@ -68,7 +82,8 @@ interface MedicationRepository {
   /**
    * Rejects [prescription], one a caregiver added that waits for [uid]: in one write, it leaves
    * [uid]'s prescriptions and is kept apart as [PrescriptionConfirmation.REJECTED], where only
-   * [uid] and the caregiver who added it can read it.
+   * [uid] and the caregiver who added it can read it, with the server's time of the answer as
+   * [Prescription.answeredAt].
    */
   suspend fun rejectPrescription(uid: String, prescription: Prescription)
 

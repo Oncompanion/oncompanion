@@ -245,7 +245,7 @@ private fun PeriodField(range: SummaryRange, onClick: () -> Unit) {
               stringResource(range.period.fieldName),
           ),
       onClick = onClick,
-      onClickLabel = stringResource(R.string.symptom_summary_period_change),
+      onClickLabel = stringResource(R.string.symptom_summary_period_click_label),
       trailingIcon = {
         // A chevron pointing down: the field opens a sheet below. Decorative, as the field is a
         // button for screen readers
