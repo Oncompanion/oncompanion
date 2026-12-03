@@ -754,6 +754,26 @@ class WhoseCareViewModelTest {
   }
 
   @Test
+  fun theNewestAnswer_isTheNews_whetherAcceptedOrRejected() = runTest {
+    follow("p-anne", "Anne", CarePermission.PRESCRIPTIONS)
+    follow("p-lea", "Léa", CarePermission.PRESCRIPTIONS)
+    // Anne accepted one after rejecting another, Léa the other way round
+    answers("p-anne", "anne-rejected", answeredAt = at(8, 10), accepted = false)
+    answers("p-anne", "anne-accepted", answeredAt = at(8, 40))
+    answers("p-lea", "lea-accepted", answeredAt = at(8, 10))
+    answers("p-lea", "lea-rejected", answeredAt = at(8, 40), accepted = false)
+
+    val vm = viewModel()
+    advanceUntilIdle()
+
+    val news = vm.state.news.mapValues { it.value.latest }
+    assertEquals(answered("anne-accepted", accepted = true, 8, 40), news["p-anne"])
+    assertEquals(answered("lea-rejected", accepted = false, 8, 40), news["p-lea"])
+    // An answer is told apart from an entry with the same ID, so each one glows
+    assertEquals("answer/anne-accepted", news["p-anne"]?.id)
+  }
+
+  @Test
   fun anAnswerOlderThanTheLastLook_orWhileTheirDayIsShown_isNotNew() = runTest {
     follow("p-anne", "Anne", CarePermission.PRESCRIPTIONS)
     lastOpened.markOpened(caregiver, "p-anne", at(8, 0))
