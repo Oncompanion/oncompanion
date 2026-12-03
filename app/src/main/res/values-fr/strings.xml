@@ -1,3 +1,4 @@
+<!-- Co-authored-by: ChatGPT <noreply@openai.com> -->
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
 <resources>
@@ -411,6 +412,25 @@
     <string name="appointment_delete_confirm">Supprimer</string>
     <string name="appointment_delete_cancel">Annuler</string>
     <string name="appointment_delete_error">Impossible de supprimer ce rendez-vous. Réessayez.</string>
+    <plurals name="appointment_summary_since_last">
+        <item quantity="one">%1$d entrée depuis votre dernier rendez-vous</item>
+        <item quantity="many">%1$d entrées depuis votre dernier rendez-vous</item>
+        <item quantity="other">%1$d entrées depuis votre dernier rendez-vous</item>
+    </plurals>
+    <plurals name="appointment_summary_last_30_days">
+        <item quantity="one">%1$d entrée ces 30 derniers jours</item>
+        <item quantity="many">%1$d entrées ces 30 derniers jours</item>
+        <item quantity="other">%1$d entrées ces 30 derniers jours</item>
+    </plurals>
+    <plurals name="appointment_summary_last_90_days">
+        <item quantity="one">%1$d entrée ces 90 derniers jours</item>
+        <item quantity="many">%1$d entrées ces 90 derniers jours</item>
+        <item quantity="other">%1$d entrées ces 90 derniers jours</item>
+    </plurals>
+    <string name="appointment_summary_none_since_last">Aucun symptôme noté depuis votre dernier rendez-vous</string>
+    <string name="appointment_summary_none_last_30_days">Aucun symptôme noté ces 30 derniers jours</string>
+    <string name="appointment_summary_none_last_90_days">Aucun symptôme noté ces 90 derniers jours</string>
+    <string name="appointment_summary_open">Ouvrir le résumé des symptômes</string>
     <string name="appointment_add">Ajouter un rendez-vous</string>
     <string name="appointment_back">Retour</string>
     <string name="appointment_reminder">Me rappeler</string>
@@ -992,6 +1012,13 @@
     <string name="notification_settings_medications_hint">Aux heures choisies pour vos médicaments</string>
     <string name="notification_settings_offer">Autorisez les notifications pour recevoir ces rappels.</string>
     <string name="notification_settings_blocked">Les notifications sont bloquées dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
+    <string name="caregiver_notification_settings_intro">Choisissez les rappels que vous recevez pour chaque personne que vous suivez.</string>
+    <string name="caregiver_notification_settings_own">Ces choix sont les vôtres : ce que chaque personne choisit pour elle-même ne les change pas. Ils disparaissent si quelqu’un vous retire de son cercle de soins.</string>
+    <string name="caregiver_notification_settings_nobody">Vous ne suivez encore personne : il n’y a pas de rappels à choisir.</string>
+    <string name="caregiver_notification_settings_appointments_hint">Avant ses rendez-vous avec un rappel</string>
+    <string name="caregiver_notification_settings_events_hint">Avant les événements auxquels la personne est inscrite</string>
+    <string name="caregiver_notification_settings_medications_hint">Aux heures choisies pour ses médicaments</string>
+    <string name="caregiver_notification_settings_not_shared">%1$s ne partage pas %2$s avec vous</string>
     <string name="notification_settings_channel">Les rappels de soins sont bloqués dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
     <string name="notification_settings_exact">Autorisez les alarmes et rappels dans les paramètres Android pour recevoir ces rappels à l’heure.</string>
 
@@ -1024,4 +1051,7 @@
     <string name="circle_button">Votre cercle</string>
     <string name="circle_button_new">Votre cercle, du nouveau</string>
     <string name="circle_button_add">Votre cercle, ajouter quelqu’un</string>
+    <!-- Event reminders -->
+    <!-- Text of an event reminder: %1$s is the event date and time, %2$s is its place. -->
+    <string name="event_reminder_with_location">%1$s · %2$s</string>
 </resources>

@@ -141,7 +141,17 @@ object Screen {
   /** The [SYMPTOM_EDIT] screen of the symptom [symptomId]. */
   fun symptomEdit(symptomId: String) = "symptoms_edit/$symptomId"
 
-  const val SYMPTOM_SUMMARY = "symptoms_summary"
+  /** The appointment a summary is for, optional argument of [SYMPTOM_SUMMARY]. */
+  const val SYMPTOM_SUMMARY_APPOINTMENT = "appointmentId"
+  const val SYMPTOM_SUMMARY = "symptoms_summary?appointmentId={$SYMPTOM_SUMMARY_APPOINTMENT}"
+
+  /**
+   * The symptoms summary since the last appointment: for [appointmentId] when opened from that
+   * appointment, or `null` from the journal.
+   */
+  fun symptomSummary(appointmentId: String? = null) =
+      if (appointmentId == null) "symptoms_summary"
+      else "symptoms_summary?$SYMPTOM_SUMMARY_APPOINTMENT=${Uri.encode(appointmentId)}"
 
   // Route.PRESCRIPTIONS
   const val PRESCRIPTIONS = "prescriptions_home"

@@ -968,6 +968,27 @@
     <string name="appointment_delete_confirm">Delete</string>
     <string name="appointment_delete_cancel">Cancel</string>
     <string name="appointment_delete_error">Couldn\'t delete this appointment. Try again.</string>
+    <!-- The card that opens the symptoms summary for this appointment: how many entries it holds, over the period it covers -->
+    <plurals name="appointment_summary_since_last">
+        <item quantity="one">%1$d entry since your last appointment</item>
+        <item quantity="other">%1$d entries since your last appointment</item>
+    </plurals>
+    <!-- Without an appointment before this one, the summary covers the last 30 days -->
+    <plurals name="appointment_summary_last_30_days">
+        <item quantity="one">%1$d entry in the last 30 days</item>
+        <item quantity="other">%1$d entries in the last 30 days</item>
+    </plurals>
+    <!-- The appointment before this one is more than 90 days earlier: the summary covers the last 90 days -->
+    <plurals name="appointment_summary_last_90_days">
+        <item quantity="one">%1$d entry in the last 90 days</item>
+        <item quantity="other">%1$d entries in the last 90 days</item>
+    </plurals>
+    <!-- The same card when the summary's period holds no entry -->
+    <string name="appointment_summary_none_since_last">Nothing logged since your last appointment</string>
+    <string name="appointment_summary_none_last_30_days">Nothing logged in the last 30 days</string>
+    <string name="appointment_summary_none_last_90_days">Nothing logged in the last 90 days</string>
+    <!-- Read by screen readers for the card: what tapping it does -->
+    <string name="appointment_summary_open">Open the symptoms summary</string>
     <!-- Appointment form -->
     <string name="appointment_add">Add appointment</string>
     <string name="appointment_back">Back</string>
@@ -1108,6 +1129,15 @@
     <!-- Shown while notifications are not yet allowed; the button asks Android -->
     <string name="notification_settings_offer">Allow notifications to get these reminders.</string>
     <string name="notification_settings_blocked">Notifications are blocked in Android settings, so you won\'t get these reminders.</string>
+    <string name="caregiver_notification_settings_intro">Choose which reminders you get for each person you follow.</string>
+    <string name="caregiver_notification_settings_own">These choices are yours: what each person chooses for themselves never changes them. They go away if someone removes you from their care circle.</string>
+    <string name="caregiver_notification_settings_nobody">You don\'t follow anyone yet, so there are no reminders to choose.</string>
+    <!-- Under each switch of a followed patient: their reminders, not the caregiver's; no name, as their first name heads the group -->
+    <string name="caregiver_notification_settings_appointments_hint">Before their appointments that have a reminder</string>
+    <string name="caregiver_notification_settings_events_hint">Before the events they registered for</string>
+    <string name="caregiver_notification_settings_medications_hint">At the times chosen for their medications</string>
+    <!-- %1$s is the person's first name, %2$s the section they don't share, e.g. "Prescriptions" -->
+    <string name="caregiver_notification_settings_not_shared">%1$s doesn\'t share %2$s with you</string>
     <!-- Only the "Care reminders" notification category is blocked in Android settings -->
     <string name="notification_settings_channel">Care reminders are blocked in Android settings, so you won\'t get these reminders.</string>
     <!-- Only Android's "Alarms & reminders" access is off -->
@@ -1173,4 +1203,7 @@
     <string name="circle_button_new">Your circle, something new</string>
     <!-- … while nobody is in the circle yet (a "+" on the sailboat) -->
     <string name="circle_button_add">Your circle, add someone</string>
+    <!-- Event reminders -->
+    <!-- Text of an event reminder: %1$s is the event date and time, %2$s is its place. -->
+    <string name="event_reminder_with_location">%1$s · %2$s</string>
 </resources>

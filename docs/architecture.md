@@ -310,8 +310,11 @@ nothing. The Events switch has no reminders to stop. A caregiver has their own c
 document of that joined circle (`observeFollowed`, `setFollowed`): the patient's choices never
 change them, and the patient removing the caregiver deletes them with the document. An update, not
 a set, so a choice made offline after that removal is rejected instead of bringing it back. A patient changes them in Settings →
-Notifications (`NotificationSettingsScreen`), one switch per kind; a caregiver doesn't see that
-row. Turning one on asks Android for the notification permission the first time; once refused,
+Notifications (`NotificationSettingsScreen`), one switch per kind. In caregiver mode the same row
+opens `CaregiverNotificationSettingsScreen`: one group of switches per patient who still has the
+caregiver in their circle (`CaregiverNotificationSettingsViewModel` follows the joined circles and
+each one's `observeMembership`, like "Whose care?"), and a kind whose section the patient doesn't
+share (Planning for appointments, Events, Prescriptions for medications) is disabled and says so. Turning one on asks Android for the notification permission the first time; once refused,
 the screen says notifications are blocked and opens Android's settings. Layouts reuse Planning, without its unrelated Figma restyle.
 
 Scheduling from appointment saves, the saved reminder choices and notification-tap navigation are
@@ -898,3 +901,44 @@ the auth observers, not by a receiver. This restores alarms after reboot, not ro
 renewal while the app stays unopened beyond its three-day window. A force-stop clears the alarms,
 and Android sends the app no broadcast until the user opens it again, so they come back then.
 `PreferencesCleanupJournal.from(context)` opens the same persisted sign-out fence in all three paths.
+
+### Event reminder policy
+
+`ReconcileEventReminders` supplies the one-hour policy for a complete successful snapshot of
+confirmed events. It is collected by the Activity-owned reminder model alongside appointments and
+medications. The start is interpreted in the phone zone, as provided by `EventRepository`; the
+offset is an elapsed hour. An event already started is excluded; a future event inside the hour
+gets one immediate reminder. Stable account/feature/event keys prevent duplicates. Title/place
+changes replace pending content without replaying a reminder whose time passed. Changing the
+start creates a new timing. Removing a confirmation or event cancels its pending alarm. When an
+event starts, its receipt is removed without dismissing a notification already shown; an
+undelivered alarm is cancelled instead. The saved due time plus one hour identifies a started
+event even when the upcoming-event read omits it, provided its ID is still confirmed. An
+explicitly removed confirmation cancels the reminder instead.
+
+Unchanged events do not rewrite scheduling receipts, and notification text is formatted once per pass.
+
+Event receipts reuse the single-occurrence `AppointmentReminderPlan` format and checked preference
+adapter in their own `event_reminder_plans` namespace. Only due times and timing/content hashes
+are retained. `EventReminderPlansProvider` preserves injected stores. A disabled Events category
+keeps pause receipts, and re-enabling skips a reminder whose time passed while disabled. This also
+applies when an event moved while the device was not observing it. Read failures never represent
+empty snapshots. Sign-out cancels account alarms before clearing its receipts; interrupted cleanup
+is retryable. Event confirmation requests a one-hour reminder, subject to category and Android
+access. There is no per-event reminder offset or opt-out independent of registration.
+
+### Event reminder activation
+
+A patient profile is required before event data is observed. The coordinator watches the Events
+preference independently of the upcoming-event and registration streams. Disabling the category
+pauses saved alarms immediately, even before data arrives or after a data listener fails. Data
+failures report FAILED without stopping preference observation; a category change, app resume or
+account change retries the data reads. Rejected offline confirmations emit their rollback and
+cancel the alarm. `RemindersViewModel` collects all three categories independently and repairs
+undelivered plans on resume. `EventRemindersProvider` installs the formatter and event receipts
+before that model starts. Event reminders are not restored from cache after a device restart.
+
+A notification's event identity maps to the existing event detail route. The shared saved request
+retains only owner/kind/id through sign-in and rotation, rejects another account or caregiver role,
+and consumes once before navigating. A deleted event uses the existing unavailable detail state.
+Notification taps reuse the existing event detail screen.

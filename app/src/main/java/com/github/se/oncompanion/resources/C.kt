@@ -23,6 +23,7 @@ object C {
     const val appointment_delete_confirm = "appointment_delete_confirm"
     const val appointment_delete_cancel = "appointment_delete_cancel"
     const val appointment_delete_error = "appointment_delete_error"
+    const val appointment_summary_card = "appointment_summary_card"
     // Appointment form
     const val appointment_screen = "appointment_screen"
     const val appointment_back = "appointment_back"
@@ -341,7 +342,10 @@ object C {
     /** Identifies a date-format option by its stable preference name. */
     fun settingsDateChoice(name: String) = "settings_date_choice_$name"
 
-    /** Identifies a Notifications settings switch by its reminder category's name. */
+    /**
+     * Identifies a Notifications settings switch by its reminder category's name, preceded on a
+     * caregiver's screen by the patient's uid and `_`.
+     */
     fun notificationSettingsSwitch(name: String) = "notification_settings_switch_$name"
 
     // Profile
