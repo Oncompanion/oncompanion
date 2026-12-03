@@ -7,6 +7,7 @@ package com.github.se.oncompanion.ui.appointment
 import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.model.appointment.*
 import com.github.se.oncompanion.model.carecircle.CarePermission.PLANNING
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.SavePhase
@@ -61,6 +62,7 @@ class AppointmentEditViewModelTest {
   private val dispatcher = StandardTestDispatcher()
   private val repository = FakeAppointmentRepository()
   private val auth = FakeAuthRepository()
+  private val notifications = FakeNotificationRepository()
   private val zone = ZoneId.of("Europe/Zurich")
   private val appointment =
       Appointment(
@@ -360,6 +362,7 @@ class AppointmentEditViewModelTest {
           patientUid = "patient",
           profileRepository = patient.profiles,
           resolveSection = patient.sectionAccess,
+          notificationRepository = notifications,
       )
 
   /** A failed read can be retried, and a later membership removal clears the loaded record. */
@@ -440,6 +443,21 @@ class AppointmentEditViewModelTest {
         advanceUntilIdle()
         assertEquals(appointment.title, vm.uiState.value.title)
         assertTrue(vm.uiState.value.editable)
+      }
+
+  @Test
+  fun caregiver_editingThePatientsAppointment_notifiesNobody() =
+      runTest(dispatcher) {
+        repository.seed("patient", appointment)
+        val vm = caregiverForm()
+        advanceUntilIdle()
+
+        vm.onNotesChange("Fasting")
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(SavePhase.SAVED, vm.uiState.value.save)
+        assertEquals(0, notifications.notifyCalls)
       }
 
   @Test

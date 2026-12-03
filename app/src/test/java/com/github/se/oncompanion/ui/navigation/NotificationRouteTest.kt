@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.ui.navigation
 
+import com.github.se.oncompanion.domain.notification.CircleItem
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.notification.CircleNotification
@@ -50,7 +51,11 @@ class NotificationRouteTest {
             null to Screen.prescriptionDetail("presc-1"),
         )
     for ((current, expected) in cases) {
-      assertEquals("${current?.confirmation}", expected, added.route(current))
+      assertEquals(
+          "${current?.confirmation}",
+          expected,
+          added.route(current?.let(CircleItem::OfPrescription)),
+      )
     }
   }
 

@@ -10,6 +10,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.map
  * scheduled in the coming days so the list is never empty. The support group has no website link,
  * so both cases are covered.
  *
+ * @param events the events it holds
  * @param now the current time, to leave out past events
  * @param zone the time zone of the events' local times, to compare them with instants
  */
@@ -47,6 +49,9 @@ class FakeEventRepository(
   }
 
   override suspend fun getEvent(id: String): Event? = entries.value.find { it.id == id }
+
+  override fun observeEvent(id: String): Flow<EventLookup> =
+      flowOf(events.find { it.id == id }?.let(EventLookup::Found) ?: EventLookup.Gone)
 
   companion object {
     /** A few sample events, in the days following [today]. */

@@ -56,19 +56,29 @@ class ReconcileEventReminders(
                       if (profile?.role != Role.PATIENT) flowOf(EventReminderSync.IDLE)
                       else {
                         var repair = repairUndelivered
-                        combine(
-                            events.getUpcomingEvents(),
-                            registrations.observeRegisteredEventIds(user.uid),
-                            preferences.observe(user.uid),
-                        ) { entries, confirmed, settings ->
-                          reconcile(
-                                  user.uid,
-                                  entries.filter { it.id in confirmed },
-                                  settings.events,
-                                  repair,
-                              )
-                              .also { repair = false }
-                        }
+                        preferences
+                            .observe(user.uid)
+                            .map { it.events }
+                            .distinctUntilChanged()
+                            .flatMapLatest { enabled ->
+                              val updates =
+                                  combine(
+                                      events.getUpcomingEvents(),
+                                      registrations.observeRegisteredEventIds(user.uid),
+                                  ) { entries, confirmed ->
+                                    reconcile(
+                                            user.uid,
+                                            entries.filter { it.id in confirmed },
+                                            enabled,
+                                            repair,
+                                        )
+                                        .also { repair = false }
+                                  }
+                              // Off must cancel saved alarms even when event data cannot be read.
+                              (if (enabled) updates
+                                  else updates.onStart { emit(pauseSaved(user.uid)) })
+                                  .failuresAsState()
+                            }
                       }
                     }
                     .failuresAsState()
@@ -83,8 +93,12 @@ class ReconcileEventReminders(
   /**
    * Reconciles a complete successful snapshot of confirmed events. Read errors must never call this
    * with an empty list. A disabled category preserves pause receipts so re-enabling cannot ring
-   * late. [knownIds] restricts removal to confirmations found by a cache-only read; null means the
-   * snapshot is complete.
+   * late. [enabled] controls the Events category: disabling cancels pending alarms and preserves
+   * pause receipts. [repair] reschedules an unchanged plan if its alarm has not been delivered, for
+   * example after Android loses an alarm. Returns IDLE for another account, SYNCHRONIZED when all
+   * eligible plans are accepted or deliberately paused/skipped, and BLOCKED when Android refuses at
+   * least one schedule. [knownIds] restricts cache-only removal to confirmed cached identities;
+   * null denotes a complete live snapshot. Storage and scheduling exceptions propagate to the caller.
    */
   fun reconcile(
       owner: String,
@@ -100,7 +114,7 @@ class ReconcileEventReminders(
             .filter { it.id.isNotBlank() && it.title.isNotBlank() && start(it) > now }
             .associateBy { it.id }
     val saved = plans.read(owner).toMutableMap()
-    removeObsolete(owner, saved, eligible.keys, knownIds)
+    removeObsolete(owner, saved, eligible.keys, knownIds, now)
     var blocked = false
     for ((id, event) in eligible) {
       if (reconcileEntry(owner, id, event, enabled, repair, now, saved)) blocked = true
@@ -108,22 +122,37 @@ class ReconcileEventReminders(
     if (blocked) EventReminderSync.BLOCKED else EventReminderSync.SYNCHRONIZED
   }
 
-  // A cache snapshot can only invalidate confirmations whose identities it actually contains.
+  // An incomplete cache may invalidate only event identities it actually confirmed.
   private fun removeObsolete(
       owner: String,
       saved: MutableMap<String, AppointmentReminderPlan>,
       eligible: Set<String>,
       knownIds: Set<String>?,
+      now: Instant,
   ) {
     for (id in saved.keys.toList() - eligible) {
       if (knownIds != null && id !in knownIds) continue
-      scheduler.cancel(key(owner, id))
+      val ended = saved.getValue(id).due.plusSeconds(3600) <= now
+      if (!ended || !scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
       saved.remove(id)
       plans.write(owner, saved)
     }
   }
 
-  // Each event keeps its own pause/delivery receipt even when another alarm is blocked.
+  // A preference change cannot depend on a successful events/confirmations read.
+  private fun pauseSaved(owner: String): EventReminderSync = SessionAccess.immediate {
+    if (auth.currentUser?.uid != owner) return@immediate EventReminderSync.IDLE
+    val saved = plans.read(owner).toMutableMap()
+    for ((id, plan) in saved.toMap()) {
+      if (plan.timing.startsWith("paused:")) continue
+      if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
+      saved[id] = plan.copy(timing = "paused:${plan.timing.removePrefix("skipped:")}")
+      plans.write(owner, saved)
+    }
+    EventReminderSync.SYNCHRONIZED
+  }
+
+  // An event keeps its own pause/delivery receipt even if another alarm is blocked.
   private fun reconcileEntry(
       owner: String,
       id: String,
@@ -136,16 +165,17 @@ class ReconcileEventReminders(
     val next = plan(event)
     val previous = saved[id]
     var blocked = false
-    if (!enabled) {
-      // Turning a category off leaves already displayed notifications in place.
-      if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
-      saved[id] = next.copy(timing = "paused:${next.timing}")
-    } else if (previous?.timing == "paused:${next.timing}" && next.due <= now) {
-      saved[id] = next.copy(timing = "skipped:${next.timing}")
-    } else if (previous?.timing == "skipped:${next.timing}") {
-      return false
-    } else if (needsUpdate(previous, next, now, repair, key(owner, id))) {
-      blocked = !schedule(owner, id, event, next, now, saved)
+    when {
+      !enabled -> {
+        // Disabling reminders must keep notifications that were already displayed.
+        if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
+        saved[id] = next.copy(timing = "paused:${next.timing}")
+      }
+      previous?.timing?.startsWith("paused:") == true && next.due <= now ->
+          saved[id] = next.copy(timing = "skipped:${next.timing}")
+      previous?.timing == "skipped:${next.timing}" -> return false
+      needsUpdate(previous, next, now, repair, key(owner, id)) ->
+          blocked = !schedule(owner, id, event, next, now, saved)
     }
     // Only accepted schedules or explicit pauses suppress subsequent attempts.
     plans.write(owner, saved)
