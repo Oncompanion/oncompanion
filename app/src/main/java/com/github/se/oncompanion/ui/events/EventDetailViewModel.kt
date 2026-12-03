@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.oncompanion.domain.carecircle.CareSection
+import com.github.se.oncompanion.domain.carecircle.CaregiverEditSession
 import com.github.se.oncompanion.domain.carecircle.CaregiverName
 import com.github.se.oncompanion.domain.carecircle.ObserveCareSection
 import com.github.se.oncompanion.domain.carecircle.ResolveSectionAccess
@@ -15,6 +16,7 @@ import com.github.se.oncompanion.domain.notification.markSeenWhileShown
 import com.github.se.oncompanion.domain.notification.unseenListedIn
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.auth.signedInUid
 import com.github.se.oncompanion.model.carecircle.CareCircleRepository
 import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.CarePermission
@@ -137,7 +139,9 @@ class EventDetailViewModel(
   private var lastRegistration: Pair<Event, Boolean>? = null
 
   /** Whose registration the current viewer may remove. */
-  private var editableOwner: String? = null
+  private var editableOwner: RemovalOwner? = null
+
+  private data class RemovalOwner(val ownerUid: String, val caregiverUid: String?)
 
   /**
    * Whose registration may be confirmed, once known: the user's own, or the followed patient's when
@@ -147,6 +151,7 @@ class EventDetailViewModel(
 
   /** A caregiver's confirmation being signed, so repeated taps save only one. */
   private var signing: Job? = null
+  private val confirmationAccess = CaregiverEditSession()
 
   init {
     loadEvent()
@@ -155,6 +160,8 @@ class EventDetailViewModel(
   /** Loads (or, after an error, reloads) the event, then observes the patient's registration. */
   fun loadEvent() {
     registrationObservation?.cancel()
+    confirmationAccess.invalidate()
+    signing?.cancel()
     lastRegistration = null
     editableOwner = null
     confirmableOwner = null
@@ -191,24 +198,25 @@ class EventDetailViewModel(
     }
     // A caregiver signs it with their first name, read once per confirmation
     if (signing?.isActive == true) return
+    val caregiverUid = authRepository.signedInUid(TAG) ?: return
+    val attempt = confirmationAccess.generation
     signing = viewModelScope.launch {
-      val signer = authRepository.currentUser?.uid?.let { it to caregiverName(it) }
+      if (!confirmationAccess.permits(caregiverUid, attempt)) return@launch
+      val name = caregiverName(caregiverUid)
+      val by = EventRegistration(caregiverUid, name)
+      if (
+          !confirmationAccess.permitsCurrent(authRepository.signedInUid(TAG), caregiverUid, attempt)
+      )
+          return@launch
       // The patient may have taken the permission away, or confirmed it, while the name was read
       refreshStatus()
       if (
           confirmableOwner != owner || _uiState.value.registration != RegistrationStatus.CAN_CONFIRM
       )
           return@launch
-      // Nobody is signed in to sign it
-      val (caregiverUid, name) =
-          signer
-              ?: run {
-                showError()
-                return@launch
-              }
       val confirmed =
           changeRegistration("confirm", owner) { uid ->
-            registrationRepository.confirm(uid, eventId, EventRegistration(caregiverUid, name))
+            registrationRepository.confirm(uid, eventId, by)
           }
       // Once it is saved on the device, as for an added item: the rules check it exists
       if (confirmed) {
@@ -269,10 +277,14 @@ class EventDetailViewModel(
   fun removeRegistration() {
     refreshStatus()
     val owner = editableOwner ?: return
+    // Authentication can change before the registration observer clears the previous owner.
+    if (patientUid != null && authRepository.signedInUid(TAG) != owner.caregiverUid) return
     val state = _uiState.value
     if (!state.isConfirmingRemoval || state.registration != RegistrationStatus.CONFIRMED) return
     _uiState.update { it.copy(isConfirmingRemoval = false) }
-    changeRegistration("remove", owner) { uid -> registrationRepository.remove(uid, eventId) }
+    changeRegistration("remove", owner.ownerUid) { uid ->
+      registrationRepository.remove(uid, eventId)
+    }
   }
 
   /**
@@ -306,6 +318,13 @@ class EventDetailViewModel(
       event: Event,
       section: CareSection<ShownRegistration>,
   ): RegistrationStatus {
+    val actor = if (patientUid == null) null else authRepository.signedInUid(TAG)
+    if (actor != null && section is CareSection.Shown && section.canAdd) {
+      confirmationAccess.grant(actor)
+    } else {
+      confirmationAccess.invalidate()
+      signing?.cancel()
+    }
     if (section !is CareSection.Shown) {
       // Another person's registration never shows, and nothing can be changed, until it is read
       lastRegistration = null
@@ -327,7 +346,10 @@ class EventDetailViewModel(
         val isRegistered = registration != null
         lastRegistration = event to isRegistered
         // Each action follows the corresponding Events permission.
-        editableOwner = ownerUid.takeIf { section.canEditEntries }
+        editableOwner =
+            RemovalOwner(ownerUid, actor).takeIf {
+              section.canEditEntries && (patientUid == null || actor != null)
+            }
         confirmableOwner = ownerUid.takeIf { section.canAdd }
         _uiState.update {
           it.copy(

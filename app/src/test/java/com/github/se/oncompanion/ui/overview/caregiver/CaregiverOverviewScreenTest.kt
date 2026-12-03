@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.overview.caregiver
@@ -10,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -284,11 +286,11 @@ class CaregiverOverviewScreenTest {
     compose.setContent { CaregiverOverviewContent(state, "Alex", CaregiverOverviewActions()) }
     val cases =
         listOf(
-            latest() to listOf("Yesterday at 18:10", "Nausea\u00A07/10 · Fatigue\u00A06/10"),
-            latest(morning.withHour(8).withMinute(30)) to listOf("Today at 08:30"),
+            latest() to listOf("Yesterday at 6:10 PM", "Nausea\u00A07/10 · Fatigue\u00A06/10"),
+            latest(morning.withHour(8).withMinute(30)) to listOf("Today at 8:30 AM"),
             latest(morning.minusDays(17).withHour(18).withMinute(10)) to
-                listOf("Wed 16 Sep at 18:10"),
-            latest(morning.minusYears(1)) to listOf("Fri 3 Oct 2025 at 09:00"),
+                listOf("Sep 16, 2026 at 6:10 PM"),
+            latest(morning.minusYears(1)) to listOf("Oct 3, 2025 at 9:00 AM"),
             // Saved before a strength per symptom: the entry's one intensity, once
             latest(symptoms = listOf(NAUSEA to null, FATIGUE to null), overall = 6) to
                 listOf("Nausea, Fatigue\u00A0·\u00A06/10"),
@@ -869,6 +871,50 @@ class CaregiverOverviewScreenTest {
       compose.onAllNodesWithTag(C.Tag.whose_care_sheet).fetchSemanticsNodes().isNotEmpty()
     }
     assertEquals(emptyList<String>(), whoseCareCalls)
+  }
+
+  @Test
+  fun lake_alexInFront_annesBoatBehind_showsHerDay() {
+    showAlexsOverview()
+    compose.waitUntil(5_000) {
+      compose
+          .onAllNodesWithTag(C.Tag.caregiverLakeSwitch("p-anne"))
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+    }
+
+    compose
+        .onNodeWithTag(C.Tag.caregiver_lake_shown, useUnmergedTree = true)
+        .assertContentDescriptionEquals("Alex, day shown")
+    compose.onNodeWithTag(C.Tag.caregiverLakeSwitch("p-anne")).performClick()
+
+    assertEquals(listOf("choose Anne"), whoseCareCalls)
+    // The lifted lake, with room for the boats (design: M3, "Paper lake header (lifted)")
+    compose.onNodeWithTag(C.Tag.overview_header).assertHeightIsAtLeast(315.dp)
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun lake_phoneHeldSideways_hasNoBoats_theButtonStillSwitches() = assertBandWithoutBoats()
+
+  @Test
+  @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
+  fun lake_atLargeFont_hasNoBoats_theButtonStillSwitches() = assertBandWithoutBoats()
+
+  /** The header is the thin band: no boats, and the "Whose care?" button whole, to switch. */
+  private fun assertBandWithoutBoats() {
+    showAlexsOverview()
+    compose.waitUntil(5_000) { !whoseCareViewModel.uiState.value.isLoading }
+    compose.waitForIdle()
+
+    compose
+        .onNodeWithTag(C.Tag.caregiverLakeBoat("patient"), useUnmergedTree = true)
+        .assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.caregiverLakeSwitch("p-anne")).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.overview_whose_care).assertIsFullyVisible()
+    openWhoseCare()
+    // Nor does the sheet speak of boats
+    compose.onNodeWithTag(C.Tag.whose_care_lake_hint).assertDoesNotExist()
   }
 
   @Test

@@ -24,6 +24,7 @@ import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 
 /** Collects the live medication detail and exposes navigation through callbacks only. */
@@ -127,6 +128,7 @@ fun MedicationDetailContent(
 
 @Composable
 private fun MedicationFields(state: MedicationDetailUiState.Loaded) {
+  val formats = displayDateTimeFormats()
   val medication = state.medication
   val prescription = state.prescription
   Column(
@@ -150,7 +152,7 @@ private fun MedicationFields(state: MedicationDetailUiState.Loaded) {
       ?.takeIf { it.isNotBlank() }
       ?.let { MedicationField(it, R.string.prescription_form_frequency) }
   MedicationField(
-      medication.startDate.format(prescriptionDateFormatter),
+      formats.date(medication.startDate),
       R.string.prescription_form_start_date,
   )
   medication.durationDays?.let {
@@ -162,7 +164,7 @@ private fun MedicationFields(state: MedicationDetailUiState.Loaded) {
   // The times the patient chose to be reminded at, as in the form
   if (medication.reminderTimes.isNotEmpty()) {
     MedicationField(
-        medication.reminderTimes.joinToString(" · ") { it.format(reminderTimeFormatter) },
+        medication.reminderTimes.joinToString(" · ") { formats.time(it) },
         R.string.medication_reminders_section,
     )
   }
@@ -170,7 +172,7 @@ private fun MedicationFields(state: MedicationDetailUiState.Loaded) {
       ?.takeIf { it.isNotBlank() }
       ?.let { MedicationField(it, R.string.prescription_detail_prescribed_by) }
   MedicationField(
-      prescription.prescribedOn.format(prescriptionDateFormatter),
+      formats.date(prescription.prescribedOn),
       R.string.medication_detail_prescription_date,
   )
 }

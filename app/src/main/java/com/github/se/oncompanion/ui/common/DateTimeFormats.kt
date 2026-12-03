@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -27,7 +28,7 @@ internal class DateTimeFormats(
     private val locale: Locale,
     private val deviceDatePattern: String,
     private val deviceUses24Hours: Boolean,
-    private val dateChoice: DateFormatPreference = DateFormatPreference.FOLLOW_DEVICE,
+    val dateChoice: DateFormatPreference = DateFormatPreference.FOLLOW_DEVICE,
     private val timeChoice: TimeFormatPreference = TimeFormatPreference.FOLLOW_DEVICE,
 ) {
   private val dates =
@@ -55,6 +56,13 @@ internal class DateTimeFormats(
   /** Displays a time of day using the saved format or an explicit Settings preview choice. */
   fun time(value: LocalTime, choice: TimeFormatPreference = timeChoice): String =
       value.format(if (uses24Hours(choice)) clock24 else clock12)
+
+  /** Formats an already-local date and time for an on-screen label. */
+  fun dateTime(value: LocalDateTime): String =
+      "${date(value.toLocalDate())} · ${time(value.toLocalTime())}"
+
+  /** Uses the same clock pattern for components that format temporal values directly. */
+  fun clockFormatter(): DateTimeFormatter = if (is24Hour) clock24 else clock12
 
   private fun uses24Hours(choice: TimeFormatPreference): Boolean =
       when (choice) {
@@ -99,3 +107,8 @@ private val hour24Pattern = Regex("[Hk]")
 
 /** The resolved date and time preferences supplied by the app root. */
 internal val LocalDateTimeFormats = compositionLocalOf<DateTimeFormats?> { null }
+
+/** Reads the active formats, using the device defaults for standalone screen content. */
+@Composable
+internal fun displayDateTimeFormats(): DateTimeFormats =
+    LocalDateTimeFormats.current ?: rememberDateTimeFormats()

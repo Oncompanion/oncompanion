@@ -6,8 +6,6 @@ package com.github.se.oncompanion.ui.appointment
 
 import androidx.lifecycle.ViewModelStore
 import com.github.se.oncompanion.model.appointment.*
-import com.github.se.oncompanion.model.appointment.Appointment
-import com.github.se.oncompanion.model.appointment.AppointmentRepository
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
@@ -21,7 +19,6 @@ import com.github.se.oncompanion.ui.common.SavePhase
 import java.io.IOException
 import java.time.*
 import kotlinx.coroutines.*
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.*
