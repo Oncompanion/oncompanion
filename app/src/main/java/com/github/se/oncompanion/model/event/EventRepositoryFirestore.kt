@@ -75,12 +75,18 @@ class EventRepositoryFirestore(
     awaitClose { registration.remove() }
   }
 
+  /**
+   * Reads cached [ids] without inferring deletion from unreadable content.
+   *
+   * @throws IllegalStateException if an existing document cannot be decoded.
+   */
   override suspend fun getCachedEvents(ids: Set<String>): List<Event> = SessionAccess.operation {
     // Unknown cache entries fail the whole pass: absence must not silently cancel a known alarm.
     ids.mapNotNull { id ->
       require(id.isNotBlank() && '/' !in id) { "Invalid event id" }
       val doc = db.collection(COLLECTION).document(id).get(Source.CACHE).await()
-      if (doc.exists()) fromDocument(doc) else null
+      if (doc.exists()) checkNotNull(fromDocument(doc)) { "Cached event data is unreadable" }
+      else null
     }
   }
 

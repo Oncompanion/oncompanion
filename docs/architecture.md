@@ -942,8 +942,14 @@ Notification taps reuse the existing event detail screen.
 `RestoreReminders` attempts appointments, medications and events independently. It reads cached
 confirmations, their event documents and notification preferences through `SessionAccess`, without
 waiting for a server or starting listeners. Unavailable cache data requests retry without treating
-it as deletion. Missing cached confirmations preserve their scheduling records; explicit cached
-changes still apply. Android permission blocks remain distinct from retryable read failures.
+it as deletion. An existing cached event with missing or invalid required fields also requests
+retry and preserves its receipts; only a confirmed missing document represents deletion. Missing
+cached confirmations preserve their scheduling records; explicit cached changes still apply. Android permission blocks remain distinct from retryable read failures.
 Sign-in and resume restore events through the live patient observations. Sign-out cancels the
 account's alarms before clearing event scheduling receipts. The boot recovery job installs the
 event adapters before its bounded pass.
+
+Default category choices are usable offline after normal foreground observation caches the absence
+of a preferences document. No settings change is required. An unknown preference cache still
+requests retry rather than assuming that reminders are enabled. Signing back into the same account
+restores events through live observers without calling the bounded recovery helper.

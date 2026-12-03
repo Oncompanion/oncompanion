@@ -2,14 +2,24 @@
 
 package com.github.se.oncompanion.model.reminder
 
+import android.Manifest
+import android.content.Context
+import android.os.Build
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.github.se.oncompanion.domain.reminder.ReminderRestoration
+import com.github.se.oncompanion.domain.reminder.RestoreReminders
+import com.github.se.oncompanion.domain.reminder.installReminderRuntime
 import com.github.se.oncompanion.model.event.*
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.assertReturnsWithoutServer
+import com.github.se.oncompanion.utils.hasRegisteredAlarm
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
+import java.io.FileInputStream
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.flow.first
@@ -83,6 +93,81 @@ class EventCacheRestorationFirestoreTest {
           FirebaseEmulator.auth.signOut()
         }
       }
+
+  @Test
+  fun malformedExistingCachedEventsRequestRetry_withoutCancellingKnownReminders() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    if (Build.VERSION.SDK_INT >= 33)
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    if (Build.VERSION.SDK_INT >= 31)
+        instrumentation.uiAutomation
+            .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+            .use { FileInputStream(it.fileDescriptor).readBytes() }
+    val db = FirebaseEmulator.firestore
+    val owner = EmulatorTestData.createUser("malformed-event-cache")
+    EmulatorTestData.createProfile("PATIENT")
+    installReminderRuntime(context)
+    val id = "malformed-cache-${UUID.randomUUID()}"
+    val key = ReminderKey(owner, "event", id)
+    val starts = Instant.now().plusSeconds(10800)
+    fun fields(description: String) =
+        """{"title":{"stringValue":"Fictional workshop"},"place":{"stringValue":"Community room"},
+        "summary":{"stringValue":"Summary"},"startAt":{"timestampValue":"$starts"}$description}"""
+    val events = EventRepositoryProvider.repository
+    val restorer = RestoreReminders()
+    try {
+      EmulatorTestData.createRawDocument(
+          "events",
+          id,
+          fields(",\"description\":{\"stringValue\":\"Description\"}"),
+      )
+      events.getEvent(id)
+      EventRegistrationRepositoryProvider.repository.confirm(owner, id)
+      NotificationPreferencesRepositoryProvider.repository.set(
+          owner,
+          NotificationCategory.EVENTS,
+          true,
+      )
+      db.waitForPendingWrites().await()
+      assertEquals(
+          ReminderRestoration.COMPLETE,
+          restorer(),
+      )
+      val receipt = EventReminderPlansProvider.repository.read(owner)
+      assertTrue(hasRegisteredAlarm(key))
+      for (invalid in listOf("", ",\"description\":{\"integerValue\":\"17\"}")) {
+        EmulatorTestData.deleteRawDocument("events/$id")
+        EmulatorTestData.createRawDocument("events", id, fields(invalid))
+        assertTrue(db.collection("events").document(id).get(Source.SERVER).await().exists())
+        db.disableNetwork().await()
+        try {
+          assertReturnsWithoutServer("Malformed cached event recovery") {
+            try {
+              events.getCachedEvents(setOf(id))
+              fail("Existing malformed data is not deletion")
+            } catch (_: IllegalStateException) {}
+            assertEquals(
+                ReminderRestoration.RETRY,
+                restorer(),
+            )
+            assertEquals(receipt, EventReminderPlansProvider.repository.read(owner))
+            assertTrue(hasRegisteredAlarm(key))
+          }
+        } finally {
+          db.enableNetwork().await()
+        }
+      }
+    } finally {
+      ReminderSchedulerProvider.scheduler.cancel(key)
+      db.enableNetwork().await()
+      EmulatorTestData.deleteRawDocument("events/$id")
+      FirebaseEmulator.auth.signOut()
+    }
+  }
 
   @Test
   fun cachedDeletionIsOmitted_butAnUnknownEventNeverLooksDeleted() = runBlocking {

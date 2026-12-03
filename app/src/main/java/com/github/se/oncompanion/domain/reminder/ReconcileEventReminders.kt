@@ -98,7 +98,8 @@ class ReconcileEventReminders(
    * example after Android loses an alarm. Returns IDLE for another account, SYNCHRONIZED when all
    * eligible plans are accepted or deliberately paused/skipped, and BLOCKED when Android refuses at
    * least one schedule. [knownIds] restricts cache-only removal to confirmed cached identities;
-   * null denotes a complete live snapshot. Storage and scheduling exceptions propagate to the caller.
+   * null denotes a complete live snapshot. Storage and scheduling exceptions propagate to the
+   * caller.
    */
   fun reconcile(
       owner: String,
