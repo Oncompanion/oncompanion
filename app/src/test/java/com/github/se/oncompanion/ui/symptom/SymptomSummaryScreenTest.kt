@@ -500,15 +500,54 @@ class SymptomSummaryScreenTest {
   }
 
   @Test
-  fun cancellingThePicker_choosesNothing() {
-    setContent(shown())
+  fun cancellingEitherPicker_choosesNothing() {
+    // How many days are picked before cancelling: none (the start picker), or the start day (the
+    // end picker)
+    for (picked in 0..1) {
+      showOnActivity(shown())
+      openSheet()
+      composeTestRule.onNodeWithTag(C.Tag.symptomSummaryChoice("Dates")).performClick()
+      repeat(picked) {
+        composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker_confirm).performClick()
+      }
+
+      composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker_cancel).performClick()
+
+      composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker).assertDoesNotExist()
+      composeTestRule.onNodeWithTag(C.Tag.symptom_summary_sheet).assertDoesNotExist()
+      composeTestRule.runOnIdle { assertTrue(chosenDates.isEmpty()) }
+    }
+  }
+
+  @Test
+  fun rotatingWithTheSheetOpen_keepsItOpen() {
+    showOnActivity(shown())
+    openSheet()
+
+    composeTestRule.activityRule.scenario.recreate()
+    showOnActivity(shown())
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_sheet).assertIsDisplayed()
+  }
+
+  @Test
+  fun rotatingBetweenThePickers_keepsTheStartDay() {
+    val state =
+        shown(period = SummaryPeriod.Dates(LocalDate.of(2026, 11, 3), LocalDate.of(2026, 11, 5)))
+    showOnActivity(state)
     openSheet()
     composeTestRule.onNodeWithTag(C.Tag.symptomSummaryChoice("Dates")).performClick()
+    composeTestRule.onNode(hasText("November 2, 2026", substring = true)).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker_confirm).performClick()
 
-    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker_cancel).performClick()
+    composeTestRule.activityRule.scenario.recreate()
+    showOnActivity(state)
 
-    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker).assertDoesNotExist()
-    composeTestRule.runOnIdle { assertTrue(chosenDates.isEmpty()) }
+    composeTestRule.onNodeWithText("End day").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker_confirm).performClick()
+    composeTestRule.runOnIdle {
+      assertEquals(listOf(LocalDate.of(2026, 11, 2) to LocalDate.of(2026, 11, 5)), chosenDates)
+    }
   }
 
   @Test
