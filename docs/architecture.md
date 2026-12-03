@@ -305,7 +305,10 @@ passed that Android hasn't rung yet (it can ring late); one that rang keeps its 
 An appointment reminder keeps a paused plan while off, and still after it is on again while its time
 has passed, so it never rings late, also after the app restarts and checks the undelivered
 reminders. A failed read of the preferences cancels
-nothing. The Events switch has no reminders to stop. A patient changes them in Settings →
+nothing. The Events switch has no reminders to stop. A caregiver has their own choices for each patient they follow, saved in the
+document of that joined circle (`observeFollowed`, `setFollowed`): the patient's choices never
+change them, and the patient removing the caregiver deletes them with the document. An update, not
+a set, so a choice made offline after that removal is rejected instead of bringing it back. A patient changes them in Settings →
 Notifications (`NotificationSettingsScreen`), one switch per kind; a caregiver doesn't see that
 row. Turning one on asks Android for the notification permission the first time; once refused,
 the screen says notifications are blocked and opens Android's settings. Layouts reuse Planning, without its unrelated Figma restyle.
@@ -643,7 +646,8 @@ See the [Firebase Android lifecycle reference](https://firebase.google.com/docs/
                                       day; only the patient writes
 /users/{uid}/appointments/{id}
 /users/{uid}/circle/{memberUid}       permissions granted to a care-circle member
-/users/{uid}/patients/{patientUid}    circles this caregiver joined
+/users/{uid}/patients/{patientUid}    circles this caregiver joined, with their reminder choices for
+                                      that patient (remindAppointments, remindEvents, remindMedications)
 /users/{uid}/lastOpened/{patientUid}  when this caregiver last had that person's day open (the
                                       server's time of the newest entry seen); only they read and
                                       write it, and a time only moves forward
@@ -905,8 +909,11 @@ Event receipts reuse the single-occurrence `AppointmentReminderPlan` format and 
 adapter in their own `event_reminder_plans` namespace. Only due times and timing/content hashes
 are retained. `EventReminderPlansProvider` preserves injected stores. A disabled Events category
 keeps pause receipts, and re-enabling skips a reminder whose time passed while disabled. Failed
-source reads must not be represented as empty snapshots. Restoration and sign-out integration
-will add this namespace in the final slice, before the feature is declared complete.
+source reads must not be represented as empty snapshots. Sign-out cleanup includes this namespace
+now: account alarms are cancelled before event receipts are cleared, and interrupted cleanup remains
+retryable. Cache-only event restoration is supplied by the final slice. A paused event moved while
+the app was closed follows the same no-catch-up rule when its category is enabled again, even if
+this device did not observe the new start while the category was disabled.
 
 The approved scope follows US-31: confirmation automatically requests a one-hour reminder, subject
 to category and Android access. A future enhancement may offer appointment-style per-event choices
