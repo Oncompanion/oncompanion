@@ -1229,6 +1229,9 @@
     <string name="circle_button_new">Your circle, something new</string>
     <!-- … while nobody is in the circle yet (a "+" on the sailboat) -->
     <string name="circle_button_add">Your circle, add someone</string>
+    <!-- Caregiver appointment reminders -->
+    <string name="caregiver_appointment_reminder_title">%1$s · %2$s</string>
+
     <!-- Event reminders -->
     <!-- Text of an event reminder: %1$s is the event date and time, %2$s is its place. -->
     <string name="event_reminder_with_location">%1$s · %2$s</string>

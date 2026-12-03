@@ -959,3 +959,26 @@ Default category choices are usable offline after normal foreground observation 
 of a preferences document. No settings change is required. An unknown preference cache still
 requests retry rather than assuming that reminders are enabled. Signing back into the same account
 restores events through live observers without calling the bounded recovery helper.
+
+## Caregiver appointment reminder policy
+
+`ReconcileCaregiverAppointmentReminders` is not collected by the app. When collected, it follows
+joined patients and reads appointments through `ObserveCareSection`, requiring confirmed Planning
+access. Patient names come from joined-circle links rather than private patient profiles. The
+caregiver's per-patient appointment preference controls only that patient's alarms.
+
+`AppointmentReminderReconciliation` shares timing, deduplication, pause and delivery-receipt rules
+with the patient coordinator. Complete live snapshots remove obsolete plans; cache repair preserves
+records absent from cache while applying explicit cached changes. Ended appointments keep already
+shown notifications. Confirmed Planning access with data still loading preserves existing alarms
+and receipts, including when observation restarts or another patient is followed. Unknown access
+or failed reads suspend that patient's delivery; explicit revocation cancels it. Other patients
+continue updating. Turning a patient's reminders off also pauses pending alarms while data loads,
+without dismissing shown notifications or replaying a missed time when enabled again.
+Caregiver keys contain the caregiver account, a separate feature namespace and slash-separated
+patient/appointment IDs. Firestore document IDs cannot contain a slash, so patient prefixes cannot
+overlap and matching appointment IDs from two patients remain distinct.
+
+Caregiver delivery, authenticated notification-tap navigation, sign-out receipt-store installation
+and reboot recovery are not active. Android appointment formatting supplies localized time and
+optional location, with the patient's name prefixed and notes excluded.
