@@ -8,7 +8,7 @@
       "type": "rectangle",
       "x": 20,
       "y": -2,
-      "width": 2074,
+      "width": 3400,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -37,7 +37,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 178,
-      "width": 2074,
+      "width": 3400,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -66,7 +66,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 358,
-      "width": 2074,
+      "width": 3400,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -95,7 +95,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 538,
-      "width": 2074,
+      "width": 3400,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -894,7 +894,7 @@
       "type": "rectangle",
       "x": 480,
       "y": 560,
-      "width": 780,
+      "width": 2940,
       "height": 100,
       "angle": 0,
       "strokeColor": "#495057",
@@ -921,6 +921,26 @@
         {
           "type": "arrow",
           "id": "last_opened_fs"
+        },
+        {
+          "type": "arrow",
+          "id": "items_medications_fs"
+        },
+        {
+          "type": "arrow",
+          "id": "items_symptoms_fs"
+        },
+        {
+          "type": "arrow",
+          "id": "items_appointments_fs"
+        },
+        {
+          "type": "arrow",
+          "id": "items_events_fs"
+        },
+        {
+          "type": "arrow",
+          "id": "items_notifications_fs"
         }
       ],
       "updated": 1794000000000,
@@ -930,9 +950,9 @@
     {
       "id": "firestore_t",
       "type": "text",
-      "x": 587.8499999999999,
+      "x": 490,
       "y": 576.25,
-      "width": 564.3000000000001,
+      "width": 2920,
       "height": 67.5,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -953,8 +973,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "Cloud Firestore\n/users/{uid} · /users/{uid}/circle · /patients · /invites\n/users/{uid}/lastOpened",
-      "originalText": "Cloud Firestore\n/users/{uid} · /users/{uid}/circle · /patients · /invites\n/users/{uid}/lastOpened",
+      "text": "Cloud Firestore\n/users/{uid} · /users/{uid}/circle · /patients · /invites · /users/{uid}/lastOpened\n/users/{uid}/notifications · /users/{uid}/prescriptions, symptoms, appointments · /events",
+      "originalText": "Cloud Firestore\n/users/{uid} · /users/{uid}/circle · /patients · /invites · /users/{uid}/lastOpened\n/users/{uid}/notifications · /users/{uid}/prescriptions, symptoms, appointments · /events",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "center",
@@ -2100,8 +2120,8 @@
       "type": "text",
       "x": 20,
       "y": 700,
-      "width": 2074,
-      "height": 135.0,
+      "width": 3400,
+      "height": 225.0,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -2121,8 +2141,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.",
-      "originalText": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.",
+      "text": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.\nThe \"Your circle\" sheet reads the patient's notifications, then each card's item through ObserveCircleItems: the patient's\nown collections as a whole, so an item arrives with its notification, and an event of the shared catalogue on its own, said to be\ngone only once the server says so.\nThe screens and use cases that save a caregiver's item for the patient (ManageMedicationSchedule, the symptom and appointment forms, the event's page) then tell them through NotifyThePatient.",
+      "originalText": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.\nThe \"Your circle\" sheet reads the patient's notifications, then each card's item through ObserveCircleItems: the patient's\nown collections as a whole, so an item arrives with its notification, and an event of the shared catalogue on its own, said to be\ngone only once the server says so.\nThe screens and use cases that save a caregiver's item for the patient (ManageMedicationSchedule, the symptom and appointment forms, the event's page) then tell them through NotifyThePatient.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -2134,10 +2154,10 @@
     {
       "id": "last_opened_fs",
       "type": "arrow",
-      "x": 1410.0,
+      "x": 1410,
       "y": 480,
-      "width": 150,
-      "height": 130,
+      "width": 0,
+      "height": 80,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -2164,11 +2184,7 @@
         ],
         [
           0,
-          130
-        ],
-        [
-          -150,
-          130
+          80
         ]
       ],
       "lastCommittedPoint": null,
@@ -2181,6 +2197,1266 @@
       },
       "endBinding": {
         "elementId": "firestore",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "circle_sheet",
+      "type": "rectangle",
+      "x": 2100,
+      "y": 20,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#7048e8",
+      "backgroundColor": "#e5dbff",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 818576391,
+      "version": 1,
+      "versionNonce": 380044722,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "circle_sheet_t"
+        },
+        {
+          "type": "arrow",
+          "id": "sheet_items"
+        },
+        {
+          "type": "arrow",
+          "id": "sheet_notifications"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "circle_sheet_t",
+      "type": "text",
+      "x": 2110,
+      "y": 38.125,
+      "width": 220,
+      "height": 63.75,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1947957040,
+      "version": 1,
+      "versionNonce": 1667929779,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "CircleSheet (+ ViewModel)\nthe \"Your circle\" sheet,\nfrom the Overview's sailboat",
+      "originalText": "CircleSheet (+ ViewModel)\nthe \"Your circle\" sheet,\nfrom the Overview's sailboat",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "circle_sheet",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "circle_items",
+      "type": "rectangle",
+      "x": 2100,
+      "y": 200,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#f08c00",
+      "backgroundColor": "#fff3bf",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 971107300,
+      "version": 1,
+      "versionNonce": 1808259120,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "circle_items_t"
+        },
+        {
+          "type": "arrow",
+          "id": "sheet_items"
+        },
+        {
+          "type": "arrow",
+          "id": "circle_items_medications"
+        },
+        {
+          "type": "arrow",
+          "id": "circle_items_symptoms"
+        },
+        {
+          "type": "arrow",
+          "id": "circle_items_appointments"
+        },
+        {
+          "type": "arrow",
+          "id": "circle_items_events"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "circle_items_t",
+      "type": "text",
+      "x": 2110,
+      "y": 218.125,
+      "width": 220,
+      "height": 63.75,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1899754441,
+      "version": 1,
+      "versionNonce": 1661133590,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "ObserveCircleItems\neach card's item,\nas it is now",
+      "originalText": "ObserveCircleItems\neach card's item,\nas it is now",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "circle_items",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "items_medications",
+      "type": "rectangle",
+      "x": 2100,
+      "y": 380,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "#d3f9d8",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 268493436,
+      "version": 1,
+      "versionNonce": 1587541507,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "items_medications_t"
+        },
+        {
+          "type": "arrow",
+          "id": "circle_items_medications"
+        },
+        {
+          "type": "arrow",
+          "id": "items_medications_fs"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "items_medications_t",
+      "type": "text",
+      "x": 2110,
+      "y": 407.5,
+      "width": 220,
+      "height": 45.0,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 75189123,
+      "version": 1,
+      "versionNonce": 1767208138,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "Medication\nRepository",
+      "originalText": "Medication\nRepository",
+      "fontSize": 18,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "items_medications",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "items_symptoms",
+      "type": "rectangle",
+      "x": 2370,
+      "y": 380,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "#d3f9d8",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 705335157,
+      "version": 1,
+      "versionNonce": 99558483,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "items_symptoms_t"
+        },
+        {
+          "type": "arrow",
+          "id": "circle_items_symptoms"
+        },
+        {
+          "type": "arrow",
+          "id": "items_symptoms_fs"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "items_symptoms_t",
+      "type": "text",
+      "x": 2380,
+      "y": 407.5,
+      "width": 220,
+      "height": 45.0,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1264631493,
+      "version": 1,
+      "versionNonce": 1129658200,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "Symptom\nRepository",
+      "originalText": "Symptom\nRepository",
+      "fontSize": 18,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "items_symptoms",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "items_appointments",
+      "type": "rectangle",
+      "x": 2640,
+      "y": 380,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "#d3f9d8",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 1859379824,
+      "version": 1,
+      "versionNonce": 1744350590,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "items_appointments_t"
+        },
+        {
+          "type": "arrow",
+          "id": "circle_items_appointments"
+        },
+        {
+          "type": "arrow",
+          "id": "items_appointments_fs"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "items_appointments_t",
+      "type": "text",
+      "x": 2650,
+      "y": 407.5,
+      "width": 220,
+      "height": 45.0,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1405936913,
+      "version": 1,
+      "versionNonce": 1478650292,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "Appointment\nRepository",
+      "originalText": "Appointment\nRepository",
+      "fontSize": 18,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "items_appointments",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "items_events",
+      "type": "rectangle",
+      "x": 2910,
+      "y": 380,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "#d3f9d8",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 1480307472,
+      "version": 1,
+      "versionNonce": 1550034280,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "items_events_t"
+        },
+        {
+          "type": "arrow",
+          "id": "circle_items_events"
+        },
+        {
+          "type": "arrow",
+          "id": "items_events_fs"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "items_events_t",
+      "type": "text",
+      "x": 2920,
+      "y": 407.5,
+      "width": 220,
+      "height": 45.0,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1920084516,
+      "version": 1,
+      "versionNonce": 1853249099,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "Event\nRepository",
+      "originalText": "Event\nRepository",
+      "fontSize": 18,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "items_events",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "items_notifications",
+      "type": "rectangle",
+      "x": 3180,
+      "y": 380,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "#d3f9d8",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 462678821,
+      "version": 1,
+      "versionNonce": 867308183,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "items_notifications_t"
+        },
+        {
+          "type": "arrow",
+          "id": "sheet_notifications"
+        },
+        {
+          "type": "arrow",
+          "id": "items_notifications_fs"
+        },
+        {
+          "type": "arrow",
+          "id": "notify_notifications"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "items_notifications_t",
+      "type": "text",
+      "x": 3190,
+      "y": 407.5,
+      "width": 220,
+      "height": 45.0,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 893750242,
+      "version": 1,
+      "versionNonce": 1601787419,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "Notification\nRepository",
+      "originalText": "Notification\nRepository",
+      "fontSize": 18,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "items_notifications",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "sheet_items",
+      "type": "arrow",
+      "x": 2220,
+      "y": 120,
+      "width": 0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1585172641,
+      "version": 1,
+      "versionNonce": 1208559148,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "circle_sheet",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "circle_items",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "sheet_notifications",
+      "type": "arrow",
+      "x": 2300,
+      "y": 120,
+      "width": 1000,
+      "height": 260,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 758166110,
+      "version": 1,
+      "versionNonce": 812217202,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          1000,
+          260
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "circle_sheet",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "items_notifications",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "circle_items_medications",
+      "type": "arrow",
+      "x": 2220,
+      "y": 300,
+      "width": 0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1291301674,
+      "version": 1,
+      "versionNonce": 548367597,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "circle_items",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "items_medications",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "circle_items_symptoms",
+      "type": "arrow",
+      "x": 2280,
+      "y": 300,
+      "width": 210,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1601768187,
+      "version": 1,
+      "versionNonce": 1772125331,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          210,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "circle_items",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "items_symptoms",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "circle_items_appointments",
+      "type": "arrow",
+      "x": 2310,
+      "y": 300,
+      "width": 450,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 2002473293,
+      "version": 1,
+      "versionNonce": 1943740014,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          450,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "circle_items",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "items_appointments",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "circle_items_events",
+      "type": "arrow",
+      "x": 2330,
+      "y": 300,
+      "width": 700,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1702133617,
+      "version": 1,
+      "versionNonce": 305749057,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          700,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "circle_items",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "items_events",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "items_medications_fs",
+      "type": "arrow",
+      "x": 2220,
+      "y": 480,
+      "width": 0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1393440314,
+      "version": 1,
+      "versionNonce": 1639957984,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "items_medications",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "firestore",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "items_symptoms_fs",
+      "type": "arrow",
+      "x": 2490,
+      "y": 480,
+      "width": 0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1835904431,
+      "version": 1,
+      "versionNonce": 1171549444,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "items_symptoms",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "firestore",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "items_appointments_fs",
+      "type": "arrow",
+      "x": 2760,
+      "y": 480,
+      "width": 0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 50472742,
+      "version": 1,
+      "versionNonce": 1618140090,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "items_appointments",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "firestore",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "items_events_fs",
+      "type": "arrow",
+      "x": 3030,
+      "y": 480,
+      "width": 0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1653517374,
+      "version": 1,
+      "versionNonce": 1940893494,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "items_events",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "firestore",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "items_notifications_fs",
+      "type": "arrow",
+      "x": 3300,
+      "y": 480,
+      "width": 0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 67713493,
+      "version": 1,
+      "versionNonce": 1065520447,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "items_notifications",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "firestore",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "notify_patient",
+      "type": "rectangle",
+      "x": 3180,
+      "y": 200,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#f08c00",
+      "backgroundColor": "#fff3bf",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 224474419,
+      "version": 1,
+      "versionNonce": 1895135294,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "notify_patient_t"
+        },
+        {
+          "type": "arrow",
+          "id": "notify_notifications"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "notify_patient_t",
+      "type": "text",
+      "x": 3190,
+      "y": 218.125,
+      "width": 220,
+      "height": 63.75,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1775290161,
+      "version": 1,
+      "versionNonce": 2074787414,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "NotifyThePatient\ntells the patient what\na caregiver did",
+      "originalText": "NotifyThePatient\ntells the patient what\na caregiver did",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "notify_patient",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "notify_notifications",
+      "type": "arrow",
+      "x": 3360,
+      "y": 300,
+      "width": 0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1191014412,
+      "version": 1,
+      "versionNonce": 708800725,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "notify_patient",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "items_notifications",
         "focus": 0,
         "gap": 4
       }

@@ -1134,6 +1134,18 @@
     <string name="circle_sheet_confirmed">Confirmed</string>
     <string name="circle_sheet_rejected">Rejected</string>
     <string name="circle_sheet_see_prescription">See prescription</string>
+    <!-- Who added an appointment and when, e.g. "Sophie · 18:30 · added" -->
+    <string name="circle_sheet_added_appointment">%1$s · %2$s · added</string>
+    <!-- Who logged a symptom for the patient and when, e.g. "Sophie · 07:50 · logged for you" -->
+    <string name="circle_sheet_logged_for_you">%1$s · %2$s · logged for you</string>
+    <!-- Who confirmed the patient's registration to an event and when, e.g. "Marc · 09:40 · confirmed for you" -->
+    <string name="circle_sheet_confirmed_for_you">%1$s · %2$s · confirmed for you</string>
+    <string name="circle_sheet_see_appointment">See appointment</string>
+    <string name="circle_sheet_see_event">See event</string>
+    <string name="circle_sheet_appointment_gone">This appointment no longer exists</string>
+    <string name="circle_sheet_event_gone">This event no longer exists</string>
+    <!-- An event confirmed for the patient whose details haven't reached the phone yet, offline -->
+    <string name="circle_sheet_event_pending">Event details will show once you\'re back online</string>
     <string name="circle_sheet_title">Your circle</string>
     <string name="circle_sheet_manage">Manage</string>
     <!-- What screen readers say for "Manage" -->

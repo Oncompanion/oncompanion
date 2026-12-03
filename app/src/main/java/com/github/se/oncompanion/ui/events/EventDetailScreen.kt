@@ -75,10 +75,12 @@ fun EventDetailScreen(
     caregiverOf: String? = null,
 ) {
   val uiState by viewModel.uiState.collectAsState()
-  // The event may have started while the patient was away: recompute what can be confirmed
+  // The event may have started while the patient was away: recompute what can be confirmed. While
+  // shown, the patient's confirmed registration marks its news from their circle seen
   LifecycleResumeEffect(viewModel) {
     viewModel.refreshStatus()
-    onPauseOrDispose {}
+    val marking = viewModel.markSeenWhileShown()
+    onPauseOrDispose { marking.cancel() }
   }
   EventDetailContent(
       uiState = uiState,
