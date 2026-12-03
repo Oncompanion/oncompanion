@@ -1,8 +1,10 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.reminder
 
 import android.util.Log
+import com.github.se.oncompanion.model.carecircle.CareCircleInviteRepositoryFirestore
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.RejectedWritesProvider
 import com.github.se.oncompanion.model.session.SessionAccess
@@ -10,9 +12,11 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.tasks.await
 
 /**
  * [NotificationPreferencesRepository] backed by Cloud Firestore: one document at
@@ -31,6 +35,10 @@ class NotificationPreferencesRepositoryFirestore(
   // where Firebase isn't initialized, like unit tests
   private val db: FirebaseFirestore
     get() = dbProvider()
+
+  override suspend fun getCached(uid: String): NotificationPreferences = SessionAccess.operation {
+    preferencesIn(document(uid).get(Source.CACHE).await())
+  }
 
   override fun observe(uid: String): Flow<NotificationPreferences> =
       SessionAccess.snapshots {
@@ -69,10 +77,54 @@ class NotificationPreferencesRepositoryFirestore(
         Unit
       }
 
+  override fun observeFollowed(caregiverUid: String): Flow<Map<String, NotificationPreferences>> =
+      SessionAccess.snapshots {
+            val registration =
+                followed(caregiverUid).addSnapshotListener { snapshot, error ->
+                  if (snapshot != null)
+                      trySend(
+                          snapshot.documents.associate {
+                            it.id to preferencesIn(it, ::followedFieldOf)
+                          }
+                      )
+                  else close(error)
+                }
+            awaitClose { registration.remove() }
+          }
+          .distinctUntilChanged()
+
+  override suspend fun setFollowed(
+      caregiverUid: String,
+      patientUid: String,
+      category: NotificationCategory,
+      enabled: Boolean,
+  ) = SessionAccess.operation {
+    // An update, not a set: it never brings back the document of a patient who removed the
+    // caregiver, and the server rejects it then. Not awaited, as offline it never completes
+    followed(caregiverUid)
+        .document(patientUid)
+        .update(followedFieldOf(category), enabled)
+        .addOnFailureListener { e ->
+          // The path names the patient: the exception's type only
+          Log.e(
+              TAG,
+              "A followed patient's notification choice was rejected: ${e.javaClass.simpleName}",
+          )
+          rejectedWrites.report()
+        }
+    Unit
+  }
+
+  // The circles the caregiver joined: their choices live in each one's document, so they go when
+  // the patient removes the caregiver
+  private fun followed(caregiverUid: String) =
+      db.collection(USERS_COLLECTION)
+          .document(caregiverUid)
+          .collection(CareCircleInviteRepositoryFirestore.PATIENTS_COLLECTION)
+
   private fun document(uid: String) =
       db.collection(USERS_COLLECTION).document(uid).collection(COLLECTION).document(DOCUMENT)
 
-  /** The preferences in [doc]; a missing or malformed field keeps its default, so it stays on. */
   private fun fieldOf(category: NotificationCategory) =
       when (category) {
         NotificationCategory.APPOINTMENTS -> FIELD_APPOINTMENTS
@@ -80,12 +132,28 @@ class NotificationPreferencesRepositoryFirestore(
         NotificationCategory.MEDICATIONS -> FIELD_MEDICATIONS
       }
 
-  private fun preferencesIn(doc: DocumentSnapshot): NotificationPreferences {
+  private fun followedFieldOf(category: NotificationCategory) =
+      when (category) {
+        NotificationCategory.APPOINTMENTS -> FIELD_FOLLOWED_APPOINTMENTS
+        NotificationCategory.EVENTS -> FIELD_FOLLOWED_EVENTS
+        NotificationCategory.MEDICATIONS -> FIELD_FOLLOWED_MEDICATIONS
+      }
+
+  /**
+   * The choices in [doc], each in the [field] of its category; a missing or malformed field keeps
+   * its default, so it stays on.
+   */
+  private fun preferencesIn(
+      doc: DocumentSnapshot,
+      field: (NotificationCategory) -> String = ::fieldOf,
+  ): NotificationPreferences {
     val defaults = NotificationPreferences()
+    fun choice(category: NotificationCategory, default: Boolean) =
+        (doc.get(field(category)) as? Boolean) ?: default
     return NotificationPreferences(
-        appointments = (doc.get(FIELD_APPOINTMENTS) as? Boolean) ?: defaults.appointments,
-        events = (doc.get(FIELD_EVENTS) as? Boolean) ?: defaults.events,
-        medications = (doc.get(FIELD_MEDICATIONS) as? Boolean) ?: defaults.medications,
+        appointments = choice(NotificationCategory.APPOINTMENTS, defaults.appointments),
+        events = choice(NotificationCategory.EVENTS, defaults.events),
+        medications = choice(NotificationCategory.MEDICATIONS, defaults.medications),
     )
   }
 
@@ -97,6 +165,10 @@ class NotificationPreferencesRepositoryFirestore(
     const val FIELD_EVENTS = "events"
     const val FIELD_MEDICATIONS = "medications"
     const val FIELD_UPDATED_AT = "updatedAt"
+    // A caregiver's choices for one patient, in the document of the circle they joined
+    const val FIELD_FOLLOWED_APPOINTMENTS = "remindAppointments"
+    const val FIELD_FOLLOWED_EVENTS = "remindEvents"
+    const val FIELD_FOLLOWED_MEDICATIONS = "remindMedications"
     private const val TAG = "NotificationPreferences"
   }
 }

@@ -6,15 +6,21 @@ package com.github.se.oncompanion.ui.planning
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.se.oncompanion.domain.notification.markSeenWhileShown
+import com.github.se.oncompanion.domain.notification.unseenListedIn
 import com.github.se.oncompanion.domain.planning.CarePlanning
 import com.github.se.oncompanion.domain.planning.ObserveCarePlanning
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.signedInUid
+import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.medication.TakenDosesRepository
 import com.github.se.oncompanion.model.medication.TakenDosesRepositoryProvider
+import com.github.se.oncompanion.model.notification.NotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningRange
+import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.ui.common.DoseTicks
 import com.github.se.oncompanion.ui.common.DosesSheet
@@ -33,6 +39,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -141,8 +148,10 @@ data class PlanningListJump(val date: LocalDate, val keys: Set<String>)
  * @property zoneId the time zone the days are shown in
  * @param patientUid in caregiver mode, the patient whose planning is shown; null for the user's own
  * @param clock the current time, which the rows' status follows ([now])
- * @param authRepository who ticks today's doses: the signed-in patient
+ * @property authRepository the signed-in patient, who ticks today's doses and whose news about the
+ *   appointments listed is marked seen ([markSeenWhileShown])
  * @param takenDosesRepository the doses ticked each day, shared with the Overview
+ * @property notificationRepository the patient's news from their circle
  */
 class PlanningViewModel(
     private val observePlanning: ObserveCarePlanning = ObserveCarePlanning(),
@@ -152,6 +161,8 @@ class PlanningViewModel(
     private val patientUid: String? = null,
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
     takenDosesRepository: TakenDosesRepository = TakenDosesRepositoryProvider.repository,
+    private val notificationRepository: NotificationRepository =
+        NotificationRepositoryProvider.repository,
 ) : ViewModel() {
   private val today = LocalDate.now(clock.withZone(zoneId))
   private val initialSelection = restoreSelection()
@@ -286,6 +297,30 @@ class PlanningViewModel(
 
   /** Closes the sheet without saving. */
   fun closeDoses() = doseTicks.closeSheet()
+
+  /**
+   * While the patient's Planning is on screen, marks as seen their news about the appointments it
+   * lists (a caregiver added them), until the returned job is cancelled: those listed now, then
+   * each one listed later. One that isn't listed stays unseen until it is: not on the phone, or
+   * outside the days loaded (the List's window, or the grid's period). The screen runs it while it
+   * is shown. Does nothing for a caregiver, whose news is never about the patient's planning.
+   */
+  fun markSeenWhileShown(): Job = viewModelScope.launch {
+    if (patientUid == null) {
+      notificationRepository.markSeenWhileShown(
+          notificationRepository.unseenListedIn(
+              CarePermission.PLANNING,
+              authRepository,
+              mutableState.map { state ->
+                state.itemsByDay.values
+                    .flatten()
+                    .mapNotNull { (it.source as? PlanningSource.Appointment)?.appointmentId }
+                    .toSet()
+              },
+          )
+      )
+    }
+  }
 
   /** Selects the current day, including after the screen has crossed midnight. */
   fun goToToday() {

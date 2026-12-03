@@ -13,6 +13,7 @@ import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.domain.auth.SignOutState
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.medication.scan.ScanPhotoStore
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.ui.prescription.scan.FakeScanTipSettings
@@ -52,7 +53,10 @@ class SessionBoundaryTest {
   fun setUp() {
     runBlocking { auth.signInWithGoogle("one") }
     AuthRepositoryProvider.repository = auth
-    signOut = SignOut(auth, local).apply { initialize(FakeCleanupJournal()) }
+    signOut =
+        SignOut(auth, local, reminders = FakeReminderCleanup()).apply {
+          initialize(FakeCleanupJournal())
+        }
     SignOutProvider.signOut = signOut
   }
 

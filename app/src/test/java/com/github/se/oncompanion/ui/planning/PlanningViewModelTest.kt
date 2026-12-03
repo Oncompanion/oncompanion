@@ -19,6 +19,9 @@ import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.medication.FakeTakenDosesRepository
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
@@ -1638,5 +1641,84 @@ class PlanningViewModelTest {
         )
         assertEquals(1, vm.uiState.value.todayMedications.single().taken)
         following.cancel()
+      }
+
+  // ----- The tab marks the news about the appointments it lists -----
+
+  /** Sophie's news about [itemId], of [kind], arrived a minute ago. */
+  private fun news(kind: NotificationKind, itemId: String) =
+      CircleNotification(
+          kind = kind,
+          itemId = itemId,
+          actorUid = "sophie",
+          actorFirstName = "Sophie",
+          createdAt = clock.instant().minusSeconds(60),
+      )
+
+  @Test
+  fun theTab_marksSeenTheNewsAboutTheAppointmentsItLists_onlyThose() =
+      runTest(dispatcher) {
+        val auth = FakeAuthRepository { AuthUser(it) }
+        auth.signInWithGoogle("alex")
+        val notifications = FakeNotificationRepository { clock.instant() }
+        val listed = news(NotificationKind.APPOINTMENT_ADDED, "blood-test")
+        val notListed = news(NotificationKind.APPOINTMENT_ADDED, "scan")
+        val otherSection = news(NotificationKind.SYMPTOM_LOGGED, "blood-test")
+        for (n in listOf(listed, notListed, otherSection)) notifications.deliver("alex", n)
+        val repository = FakePlanningRepository()
+        repository.items.value = listOf(item("blood-test", "2026-10-02T08:00:00Z"))
+        val vm =
+            PlanningViewModel(
+                ownPlanning(repository, auth),
+                clock,
+                zone,
+                SavedStateHandle(),
+                authRepository = auth,
+                notificationRepository = notifications,
+            )
+        drain()
+
+        val marking = vm.markSeenWhileShown()
+        try {
+          drain()
+          val seen = notifications.notificationsOf("alex").associate { it.id to it.seen }
+          assertEquals(
+              mapOf(listed.id to true, notListed.id to false, otherSection.id to false),
+              seen,
+          )
+        } finally {
+          marking.cancel()
+        }
+      }
+
+  @Test
+  fun aCaregiversView_marksNothing() =
+      runTest(dispatcher) {
+        val auth = FakeAuthRepository { AuthUser(it) }
+        auth.signInWithGoogle("sam")
+        val notifications = FakeNotificationRepository { clock.instant() }
+        // The caregiver's own news, about an ID that happens to be listed
+        notifications.deliver("sam", news(NotificationKind.APPOINTMENT_ADDED, "chemo"))
+        val repository = FakePlanningRepository()
+        repository.items.value = listOf(item("chemo", "2026-10-02T09:00:00Z"))
+        val vm =
+            PlanningViewModel(
+                followedPlanning(repository, setOf(CarePermission.PLANNING)),
+                clock,
+                zone,
+                SavedStateHandle(),
+                patientUid = "patient",
+                authRepository = auth,
+                notificationRepository = notifications,
+            )
+        drain()
+
+        val marking = vm.markSeenWhileShown()
+        try {
+          drain()
+          assertFalse(notifications.notificationsOf("sam").single().seen)
+        } finally {
+          marking.cancel()
+        }
       }
 }
