@@ -10,6 +10,7 @@ import com.github.se.oncompanion.model.event.*
 import com.github.se.oncompanion.model.reminder.*
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.user.*
+import com.github.se.oncompanion.ui.VirtualClock
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.*
 import kotlinx.coroutines.CancellationException
@@ -55,13 +56,14 @@ class ObserveEventRemindersTest {
       source: EventRepository = events,
       account: AuthRepository = auth,
       confirmed: EventRegistrationRepository = registrations,
+      clock: Clock = Clock.fixed(now, ZoneOffset.UTC),
   ) =
       ReconcileEventReminders(
           EventReminderText { ReminderText(it.title, it.place) },
           account,
           alarms,
           plans,
-          Clock.fixed(now, ZoneOffset.UTC),
+          clock,
           ZoneOffset.UTC,
           source,
           confirmed,
@@ -88,6 +90,52 @@ class ObserveEventRemindersTest {
 
   private fun TestScope.watch(c: ReconcileEventReminders = coordinator()) =
       backgroundScope.launch { c.observe(true).collect { states += it } }.also { runCurrent() }
+
+  @Test
+  fun resumingAfterStartDistinguishesQueryOmissionFromAnUnconfirmedEvent() = runTest {
+    signIn()
+    val clock = VirtualClock(testScheduler, now, ZoneOffset.UTC)
+    for (stillConfirmed in listOf(true, false)) {
+      val near =
+          event.copy(
+              startDateTime =
+                  LocalDateTime.ofInstant(
+                      clock.instant().plusSeconds(1800),
+                      ZoneOffset.UTC,
+                  )
+          )
+      val source =
+          FakeEventRepository(
+              listOf(near),
+              now = { LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC) },
+          )
+      registrations.confirm("patient", "yoga")
+      var job = watch(coordinator(source = source, clock = clock))
+      val scheduled = alarms.scheduled.size
+      alarms.delivered += key
+      val cancellations = alarms.cancelled.size
+      job.cancel()
+      runCurrent()
+      advanceTimeBy(1800_001)
+      assertTrue(source.getUpcomingEvents().first().isEmpty())
+      if (!stillConfirmed) registrations.remove("patient", "yoga")
+      // Resume rebuilds the query at the new time, just like the foreground model.
+      job = watch(coordinator(source = source, clock = clock))
+      val expected = cancellations + if (stillConfirmed) 0 else 1
+      assertEquals(expected, alarms.cancelled.size)
+      assertEquals(stillConfirmed, alarms.wasDelivered(key))
+      assertTrue(plans.read("patient").isEmpty())
+      assertEquals(scheduled, alarms.scheduled.size)
+      job.cancel()
+      runCurrent()
+      job = watch(coordinator(source = source, clock = clock))
+      assertEquals(expected, alarms.cancelled.size)
+      assertEquals(scheduled, alarms.scheduled.size)
+      job.cancel()
+      runCurrent()
+      alarms.cancel(key)
+    }
+  }
 
   @Test
   fun onlyConfirmedEventsSchedule_andLiveEditsRemovalAndReconfirmationStayInStep() = runTest {
