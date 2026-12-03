@@ -110,7 +110,7 @@ class PlanningMedicationsTest {
     compose.onNodeWithText("Frequency: Mondays and Thursdays").assertIsDisplayed()
     compose.onNodeWithText("Frequency not specified").assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_no_set_time).assertIsDisplayed()
-    compose.onNodeWithTag(C.Tag.planning_scheduled).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_scheduled).performScrollTo().assertIsDisplayed()
     screenshot("planning-medications-mixed.png")
     compose.onNodeWithTag(C.Tag.planning_next).performClick()
     awaitMedication(today.plusWeeks(1), a.name)
