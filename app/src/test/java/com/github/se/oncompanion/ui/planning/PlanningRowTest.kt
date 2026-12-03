@@ -12,7 +12,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -271,6 +274,24 @@ class PlanningRowTest {
     dose(ondansetron).performClick()
     assertEquals(listOf("ondansetron"), corrected)
     assertTrue(ticked.isEmpty())
+  }
+
+  @Test
+  fun today_aLongPressOnTheButton_opensTheSheet_toUndoAMistakenTick() {
+    // 1 of 3 ticked by mistake: a long press opens the sheet without ticking another dose
+    render(listOf(ondansetron, vitaminD), taken = mapOf("ondansetron" to 1))
+    dose(ondansetron)
+        .assert(
+            SemanticsMatcher("its long press says it corrects the doses") {
+              it.config.getOrNull(SemanticsActions.OnLongClick)?.label ==
+                  context.getString(R.string.overview_doses_correct, "Ondansetron")
+            }
+        )
+        .performTouchInput { longClick() }
+    assertEquals(listOf("ondansetron"), corrected)
+    assertTrue(ticked.isEmpty())
+    // Once a day, a tap already unticks it: no long press
+    dose(vitaminD).assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick))
   }
 
   @Test
