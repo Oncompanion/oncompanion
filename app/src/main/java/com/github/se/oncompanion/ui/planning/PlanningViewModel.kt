@@ -250,9 +250,9 @@ class PlanningViewModel(
   /**
    * While the patient's Planning is on screen, marks as seen their news about the appointments it
    * lists (a caregiver added them), until the returned job is cancelled: those listed now, then
-   * each one listed later. One not listed yet (not on the phone yet) stays unseen. The screen runs
-   * it while it is shown. Does nothing for a caregiver, whose news is never about the patient's
-   * planning.
+   * each one listed later. One that isn't listed stays unseen until it is: not on the phone, or
+   * outside the days loaded (the List's window, or the grid's period). The screen runs it while it
+   * is shown. Does nothing for a caregiver, whose news is never about the patient's planning.
    */
   fun markSeenWhileShown(): Job = viewModelScope.launch {
     if (patientUid == null) {
