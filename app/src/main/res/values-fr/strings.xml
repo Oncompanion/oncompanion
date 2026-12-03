@@ -397,6 +397,25 @@
     <string name="appointment_delete_confirm">Supprimer</string>
     <string name="appointment_delete_cancel">Annuler</string>
     <string name="appointment_delete_error">Impossible de supprimer ce rendez-vous. Réessayez.</string>
+    <plurals name="appointment_summary_since_last">
+        <item quantity="one">%1$d entrée depuis votre dernier rendez-vous</item>
+        <item quantity="many">%1$d entrées depuis votre dernier rendez-vous</item>
+        <item quantity="other">%1$d entrées depuis votre dernier rendez-vous</item>
+    </plurals>
+    <plurals name="appointment_summary_last_30_days">
+        <item quantity="one">%1$d entrée ces 30 derniers jours</item>
+        <item quantity="many">%1$d entrées ces 30 derniers jours</item>
+        <item quantity="other">%1$d entrées ces 30 derniers jours</item>
+    </plurals>
+    <plurals name="appointment_summary_last_90_days">
+        <item quantity="one">%1$d entrée ces 90 derniers jours</item>
+        <item quantity="many">%1$d entrées ces 90 derniers jours</item>
+        <item quantity="other">%1$d entrées ces 90 derniers jours</item>
+    </plurals>
+    <string name="appointment_summary_none_since_last">Aucun symptôme noté depuis votre dernier rendez-vous</string>
+    <string name="appointment_summary_none_last_30_days">Aucun symptôme noté ces 30 derniers jours</string>
+    <string name="appointment_summary_none_last_90_days">Aucun symptôme noté ces 90 derniers jours</string>
+    <string name="appointment_summary_open">Ouvrir le résumé des symptômes</string>
     <string name="appointment_add">Ajouter un rendez-vous</string>
     <string name="appointment_back">Retour</string>
     <string name="appointment_reminder">Me rappeler</string>

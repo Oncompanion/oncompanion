@@ -2500,16 +2500,112 @@ class AppNavHostTest {
               ),
           )
         }
+    // The summary also reads the appointments, which the default repository can't here
+    AppointmentRepositoryProvider.repository = FakeAppointmentRepository()
     setNavHost(Route.SYMPTOMS, authRepository = signedInPatient(), symptomRepository = symptoms)
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_summary).performClick()
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_summary_screen).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_period).assertIsDisplayed()
     composeTestRule.runOnIdle {
       assertEquals(Screen.SYMPTOM_SUMMARY, NavigationActions(navController).currentRoute())
+      // From the journal, the summary isn't for an appointment
+      assertNull(
+          navController.currentBackStackEntry
+              ?.arguments
+              ?.getString(Screen.SYMPTOM_SUMMARY_APPOINTMENT)
+      )
     }
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_back_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.symptoms_screen).assertIsDisplayed()
+  }
+
+  @Test
+  fun symptomSummaryRoute_withAnAppointment_startsWithIt() {
+    AppointmentRepositoryProvider.repository =
+        FakeAppointmentRepository().apply {
+          seed(
+              "patient",
+              Appointment(
+                  id = "next",
+                  title = "Oncology check-up",
+                  scheduledAt = Instant.now().plus(1, ChronoUnit.DAYS),
+                  type = AppointmentType.CONSULTATION,
+              ),
+          )
+        }
+    setNavHost(Route.SYMPTOMS, authRepository = signedInPatient())
+
+    composeTestRule.runOnIdle { navController.navigate(Screen.symptomSummary("next")) }
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_appointment).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Oncology check-up").assertIsDisplayed()
+  }
+
+  @Test
+  fun appointmentSummaryCard_opensItsSummary_andBackReturns() {
+    AppointmentRepositoryProvider.repository =
+        FakeAppointmentRepository().apply {
+          seed(
+              "patient",
+              Appointment(
+                  id = "next",
+                  title = "Oncology check-up",
+                  scheduledAt = Instant.now().plus(1, ChronoUnit.DAYS),
+                  type = AppointmentType.CONSULTATION,
+              ),
+          )
+        }
+    setNavHost(Route.PLANNING, authRepository = signedInPatient())
+    composeTestRule.runOnIdle { navController.navigate(Screen.appointmentDetail("next")) }
+
+    composeTestRule.onNodeWithTag(C.Tag.appointment_summary_card).performScrollTo().performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_appointment).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(
+          "next",
+          navController.currentBackStackEntry
+              ?.arguments
+              ?.getString(Screen.SYMPTOM_SUMMARY_APPOINTMENT),
+      )
+    }
+    composeTestRule.onNodeWithTag(C.Tag.symptom_back_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.appointment_detail_screen).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.APPOINTMENT_DETAIL, NavigationActions(navController).currentRoute())
+    }
+  }
+
+  @Test
+  fun caregiverMode_thePatientsAppointment_hasNoSummaryCard() {
+    val (auth, invites, circles) =
+        followingCaregiver("p-anne" to "Anne", shared = setOf(CarePermission.PLANNING))
+    AppointmentRepositoryProvider.repository =
+        FakeAppointmentRepository().apply {
+          seed(
+              "p-anne",
+              Appointment(
+                  id = "chemo",
+                  title = "Anne's chemotherapy",
+                  scheduledAt = Instant.now().plus(1, ChronoUnit.DAYS),
+                  type = AppointmentType.TREATMENT,
+              ),
+          )
+        }
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+    )
+    openThePatientsPlanning()
+    composeTestRule.runOnIdle { navController.navigate(Screen.appointmentDetail("chemo")) }
+
+    waitForTag(C.Tag.appointment_detail_content)
+    composeTestRule.onNodeWithText("Anne's chemotherapy").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.appointment_summary_card).assertDoesNotExist()
   }
 
   @Test

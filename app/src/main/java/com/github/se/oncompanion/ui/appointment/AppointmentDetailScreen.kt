@@ -48,6 +48,7 @@ fun AppointmentDetailScreen(
     onEdit: (() -> Unit)? = null,
     onDeleted: () -> Unit = onBack,
     caregiverOf: String? = null,
+    onOpenSummary: (() -> Unit)? = null,
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -69,6 +70,7 @@ fun AppointmentDetailScreen(
       onConfirmDelete = viewModel::confirmDelete,
       onCancelDelete = viewModel::cancelDelete,
       caregiverOf = caregiverOf,
+      onOpenSummary = onOpenSummary,
   )
 }
 
@@ -76,6 +78,8 @@ fun AppointmentDetailScreen(
  * The appointment's recorded fields, with the saved reminder choice, without inferring an end time.
  *
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
+ * @param onOpenSummary opens the symptoms summary for this appointment, from a card shown only on
+ *   the patient's own appointment
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,6 +93,7 @@ fun AppointmentDetailContent(
     onConfirmDelete: () -> Unit = {},
     onCancelDelete: () -> Unit = {},
     caregiverOf: String? = null,
+    onOpenSummary: (() -> Unit)? = null,
 ) {
   Scaffold(
       modifier = Modifier.testTag(C.Tag.appointment_detail_screen),
@@ -126,7 +131,20 @@ fun AppointmentDetailContent(
                 )
               },
           ) {
-            AppointmentFields(state.appointment, zoneId, state.addedByName, state.editedByName)
+            // The summary is the patient's own: a caregiver has none to open here
+            val summary =
+                onOpenSummary
+                    ?.takeIf { state.isOwn }
+                    ?.let { open ->
+                      @Composable { AppointmentSummaryItem(state.summaryCount, open) }
+                    }
+            AppointmentFields(
+                state.appointment,
+                zoneId,
+                state.addedByName,
+                state.editedByName,
+                summary,
+            )
           }
       else ->
           Column(Modifier.fillMaxSize().padding(padding)) {
@@ -191,6 +209,7 @@ private fun AppointmentFields(
     zoneId: ZoneId,
     addedByName: String?,
     editedByName: String?,
+    summary: (@Composable () -> Unit)?,
 ) {
   val type =
       when (appointment.type) {
@@ -236,6 +255,9 @@ private fun AppointmentFields(
             leadingContent = { Icon(painterResource(R.drawable.ic_location), null) },
         )
       }
+  // Between where the appointment is and its notes (design: M3, "Symptoms · Summary · Appointment
+  // detail")
+  summary?.invoke()
   appointment.notes
       ?.takeIf { it.isNotBlank() }
       ?.let { notes ->

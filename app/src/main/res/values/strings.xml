@@ -950,6 +950,27 @@
     <string name="appointment_delete_confirm">Delete</string>
     <string name="appointment_delete_cancel">Cancel</string>
     <string name="appointment_delete_error">Couldn\'t delete this appointment. Try again.</string>
+    <!-- The card that opens the symptoms summary for this appointment: how many entries it holds, over the period it covers -->
+    <plurals name="appointment_summary_since_last">
+        <item quantity="one">%1$d entry since your last appointment</item>
+        <item quantity="other">%1$d entries since your last appointment</item>
+    </plurals>
+    <!-- Without an appointment before this one, the summary covers the last 30 days -->
+    <plurals name="appointment_summary_last_30_days">
+        <item quantity="one">%1$d entry in the last 30 days</item>
+        <item quantity="other">%1$d entries in the last 30 days</item>
+    </plurals>
+    <!-- The appointment before this one is more than 90 days earlier: the summary covers the last 90 days -->
+    <plurals name="appointment_summary_last_90_days">
+        <item quantity="one">%1$d entry in the last 90 days</item>
+        <item quantity="other">%1$d entries in the last 90 days</item>
+    </plurals>
+    <!-- The same card when the summary's period holds no entry -->
+    <string name="appointment_summary_none_since_last">Nothing logged since your last appointment</string>
+    <string name="appointment_summary_none_last_30_days">Nothing logged in the last 30 days</string>
+    <string name="appointment_summary_none_last_90_days">Nothing logged in the last 90 days</string>
+    <!-- Read by screen readers for the card: what tapping it does -->
+    <string name="appointment_summary_open">Open the symptoms summary</string>
     <!-- Appointment form -->
     <string name="appointment_add">Add appointment</string>
     <string name="appointment_back">Back</string>
