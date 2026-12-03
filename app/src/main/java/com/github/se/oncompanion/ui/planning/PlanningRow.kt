@@ -47,8 +47,12 @@ import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.AddedBy
+import com.github.se.oncompanion.ui.common.DoseActions
+import com.github.se.oncompanion.ui.common.DoseTickButton
+import com.github.se.oncompanion.ui.common.DosesLine
 import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.StoneCard
+import com.github.se.oncompanion.ui.common.TodayMedication
 import com.github.se.oncompanion.ui.common.rememberDayFormatter
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.cardItem
@@ -60,7 +64,9 @@ import java.time.format.DateTimeFormatter
 /**
  * One entry of the Planning list: its time on the left, then a card with the kind's disc, the title
  * and a line saying where it stands. An appointment or event says "In 2 h", "Happening now · until
- * 15:00" or nothing, and is muted once over; a medication says its recorded frequency.
+ * 15:00" or nothing, and is muted once over; a medication says its recorded frequency. Today, a
+ * medication whose doses the patient ticks has the Overview's line instead (its frequency in words,
+ * the bar and "1 of 3") and ends with its round dose button.
  *
  * At a large font the time goes above the card, as on the Overview, so the title keeps its width.
  * The time is part of the row: a screen reader reads it with the card, and a tap on it opens the
@@ -70,6 +76,9 @@ import java.time.format.DateTimeFormatter
  * @param isToday the agenda shows today: a medication's time says "Today"
  * @param timeColumnWidth the list's column of times, from [rememberTimeColumnWidth]
  * @param onClick opens the entry's page, or `null` when it has none
+ * @param medication this entry's doses today, or `null` on another day or for another kind
+ * @param doseActions ticks and the doses sheet; `null` shows no dose button. A caregiver's rows
+ *   never have a [medication] to tick
  */
 @Composable
 internal fun PlanningRow(
@@ -80,6 +89,8 @@ internal fun PlanningRow(
     isToday: Boolean,
     timeColumnWidth: Dp,
     onClick: (() -> Unit)?,
+    medication: TodayMedication? = null,
+    doseActions: DoseActions? = null,
 ) {
   val timed = item.timing as? PlanningTiming.Timed
   val status = timed?.rowStatus(now, zoneId)
@@ -104,7 +115,17 @@ internal fun PlanningRow(
           )
   val card =
       @Composable { modifier: Modifier ->
-        RowCard(item, status, timeFormatter, zoneId, onClick != null, interaction, modifier)
+        RowCard(
+            item,
+            status,
+            timeFormatter,
+            zoneId,
+            onClick != null,
+            interaction,
+            modifier,
+            medication,
+            doseActions,
+        )
       }
   // At a large font the time goes above the card, so a long title isn't squeezed
   if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
@@ -125,8 +146,8 @@ internal fun PlanningRow(
 }
 
 /**
- * The card: disc, title, status line, who added it, then a chevron when it opens a page.
- * [interaction] is the row's: a tap anywhere on the row ripples here.
+ * The card: disc, title, status line, who added it, then the dose button, or a chevron when it
+ * opens a page. [interaction] is the row's: a tap anywhere on the row ripples here.
  */
 @Composable
 private fun RowCard(
@@ -137,8 +158,12 @@ private fun RowCard(
     showChevron: Boolean,
     interaction: MutableInteractionSource,
     modifier: Modifier,
+    medication: TodayMedication?,
+    doseActions: DoseActions?,
 ) {
   val past = status == PlanningRowStatus.Past
+  // Today's doses, when the patient can tick them here
+  val doses = medication?.takeIf { it.dosesPerDay != null && doseActions != null }
   StoneCard(modifier) {
     Row(
         Modifier.indication(interaction, ripple())
@@ -155,13 +180,18 @@ private fun RowCard(
                 if (past) MaterialTheme.colorScheme.onSurfaceVariant
                 else MaterialTheme.colorScheme.onSurface,
         )
-        if (item.source is PlanningSource.Medication) MedicationLine(item.frequency)
-        else StatusLine(status, item.subtitle, timeFormatter, zoneId)
+        when {
+          doses != null -> DosesLine(doses, readOnly = false)
+          item.source is PlanningSource.Medication -> MedicationLine(item.frequency)
+          else -> StatusLine(status, item.subtitle, timeFormatter, zoneId)
+        }
         // An entry a caregiver added says who did, and a prescription whether the patient
         // confirmed it
         item.addedByName?.let { AddedBy(it, isConfirmed = item.isConfirmed) }
       }
-      if (showChevron) {
+      if (doses != null && doseActions != null) {
+        DoseTickButton(doses, doseActions)
+      } else if (showChevron) {
         Icon(
             painterResource(R.drawable.ic_chevron_right),
             contentDescription = null,
