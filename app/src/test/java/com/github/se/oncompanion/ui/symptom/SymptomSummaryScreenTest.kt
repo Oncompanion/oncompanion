@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -369,6 +371,10 @@ class SymptomSummaryScreenTest {
   fun periodSheet_offersEachPeriodWithItsDays_andMarksTheCurrentOne() {
     setContent(shown())
     openSheet()
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptom_summary_sheet)
+        .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
 
     composeTestRule
         .onNodeWithTag(C.Tag.symptomSummaryChoice("SinceLastAppointment"))

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,9 +58,11 @@ internal fun SummaryPeriodSheet(
     onDismiss: () -> Unit,
 ) {
   ActionSheet(onDismiss = onDismiss) { leaveThen ->
-    // Scrolls on a phone held sideways, where the sheet is taller than the window
+    // Scrolls on a phone held sideways, where the sheet is taller than the window. One group, so
+    // screen readers count the choices ("1 of 4")
     Column(
         Modifier.verticalScroll(rememberScrollState())
+            .selectableGroup()
             .padding(bottom = Spacing.lg)
             .testTag(C.Tag.symptom_summary_sheet)
     ) {
