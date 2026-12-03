@@ -4,6 +4,7 @@
 package com.github.se.oncompanion.domain.medication
 
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
+import com.github.se.oncompanion.model.medication.MedicationRepository
 import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
@@ -14,8 +15,11 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -659,6 +663,31 @@ class ManageMedicationScheduleTest {
     }
 
     assertEquals(cancelled, result.exceptionOrNull())
+  }
+
+  @Test
+  fun closingTheFormWhileThePrescriptionIsSaved_stillNotifiesThePatient() = runTest {
+    // The prescription is written, but saving takes a moment to return: the form closes meanwhile
+    val returning = CompletableDeferred<Unit>()
+    val slow =
+        object : MedicationRepository by repository {
+          override suspend fun addPrescription(uid: String, prescription: Prescription) {
+            repository.addPrescription(uid, prescription)
+            returning.await()
+          }
+        }
+    val form = launch {
+      ManageMedicationSchedule(slow, notifications)
+          .add(uid, draft, addedBy = "caregiver", addedByName = "Sam")
+    }
+    runCurrent()
+
+    form.cancel()
+    returning.complete(Unit)
+    form.join()
+
+    val saved = repository.prescriptionsOf(uid).single()
+    assertEquals(saved.id, notifications.notificationsOf(uid).single().itemId)
   }
 
   @Test

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -34,6 +35,7 @@ import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.MedicationRepositoryFirestore
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.auth.GoogleCredentialProvider
 import com.github.se.oncompanion.ui.navigation.Route
@@ -176,6 +178,7 @@ class M2EndToEndTest {
     signOutThroughProfile()
 
     signIn(patient, patientGreeting())
+    assertTheCaregiversSymptomIsNews()
     openSymptoms(asPatient = true)
     assertSymptom("FATIGUE", patientNotes)
     val addedBy = compose.activity.getString(R.string.symptom_added_by, circleName)
@@ -290,6 +293,45 @@ class M2EndToEndTest {
     assertSymptom("FATIGUE", editedNotes)
     ui.tag(C.Tag.symptom_journal_add).assertIsDisplayed().assertIsEnabled()
     assertReadOnly(editedNotes)
+  }
+
+  /**
+   * The caregiver adds an appointment for the patient from "+ Help": the patient finds it as news
+   * in the "Your circle" sheet, and its card opens the appointment.
+   */
+  @Test
+  fun caregiversAppointment_isNewsThePatientCanOpen() {
+    ui.startApp(credentials)
+    signInAndOnboard(patient, C.Tag.onboarding_role_patient, patientGreeting())
+    inviteCaregiver(addPlanning = true)
+    ui.open(C.Tag.care_circle_back_button, patientGreeting())
+    signOutThroughProfile()
+    credentials.select(caregiver)
+    signInAndOnboard(
+        caregiver,
+        C.Tag.onboarding_role_caregiver,
+        hasTestTag(C.Tag.join_circle_screen),
+    )
+    joinCareCircle()
+
+    val title = "Blood test $run"
+    val addAppointment = C.Tag.caregiverHelpAction("ADD_APPOINTMENT")
+    ui.open(C.Tag.caregiver_overview_help, hasTestTag(addAppointment))
+    ui.open(addAppointment, hasTestTag(C.Tag.appointment_title)).replaceText(title)
+    ui.tag(C.Tag.appointment_time).performClick()
+    ui.tag(C.Tag.appointment_confirm).performClick()
+    ui.open(C.Tag.appointment_save, caregiverTitle())
+    signOutThroughProfile()
+
+    signIn(patient, patientGreeting())
+    val opensIt = opensNewsOf(NotificationKind.APPOINTMENT_ADDED)
+    ui.open(C.Tag.circle_button, opensIt)
+    ui.waitFor(hasText(title) and hasAnyAncestor(cardOf(NotificationKind.APPOINTMENT_ADDED)))
+        .assertIsDisplayed()
+    ui.open(opensIt, hasTestTag(C.Tag.appointment_detail_content))
+    ui.waitFor(hasText(title)).assertIsDisplayed()
+    // Back to the Overview, as the other journeys end
+    ui.open(C.Tag.appointment_back, patientGreeting())
   }
 
   /**
@@ -565,6 +607,37 @@ class M2EndToEndTest {
           hasTestTag(C.Tag.symptom_journal_add),
       )
 
+  /**
+   * The patient's "Your circle" sheet shows the caregiver's entry as news ("… logged for you",
+   * "Nausea"), and its row opens that entry.
+   */
+  private fun assertTheCaregiversSymptomIsNews() {
+    val loggedForYou = hasText("logged for you", substring = true)
+    ui.open(C.Tag.circle_button, loggedForYou)
+    val opensTheEntry = opensNewsOf(NotificationKind.SYMPTOM_LOGGED)
+    ui.waitFor(
+        opensTheEntry and
+            hasText(compose.activity.getString(R.string.symptom_type_nausea), substring = true)
+    )
+    ui.open(opensTheEntry, hasTestTag(C.Tag.symptom_detail_content))
+    ui.waitFor(hasText(caregiverNotes)).reveal().assertIsDisplayed()
+    ui.open(C.Tag.symptom_back_button, patientGreeting())
+  }
+
+  /**
+   * The link of a "Your circle" card about news of [kind]. Its notification's ID holds the item's,
+   * which the test doesn't know: the card is found by its kind.
+   */
+  private fun opensNewsOf(kind: NotificationKind) = taggedFor(kind, C.Tag::circleSheetOpen)
+
+  /** A "Your circle" card about news of [kind], found by its kind as [opensNewsOf] is. */
+  private fun cardOf(kind: NotificationKind) = taggedFor(kind, C.Tag::circleSheetCard)
+
+  private fun taggedFor(kind: NotificationKind, tag: (String) -> String) =
+      SemanticsMatcher("$kind news") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(tag("${kind}_")) == true
+      }
+
   private fun logSymptom(type: String, notes: String) {
     ui.open(C.Tag.symptom_journal_add, hasTestTag(C.Tag.symptomAddType(type))).performClick()
     ui.tag(C.Tag.symptom_add_notes).reveal().replaceText(notes)
@@ -616,7 +689,7 @@ class M2EndToEndTest {
     )
   }
 
-  private fun inviteCaregiver(addPrescriptions: Boolean = false) {
+  private fun inviteCaregiver(addPrescriptions: Boolean = false, addPlanning: Boolean = false) {
     ui.open(C.Tag.circle_button, hasTestTag(C.Tag.circle_sheet_add_someone))
     ui.open(C.Tag.circle_sheet_add_someone, hasTestTag(C.Tag.care_circle_form_first_name))
         .replaceText(circleName)
@@ -638,6 +711,16 @@ class M2EndToEndTest {
     if (addPrescriptions) {
       ui.tag(C.Tag.careCircleFormCanAdd("PRESCRIPTIONS")).reveal().assertIsOff().performClick()
       ui.tag(C.Tag.careCircleFormCanAdd("PRESCRIPTIONS")).assertIsOn()
+    }
+    if (addPlanning) {
+      for (tag in
+          listOf(
+              C.Tag.careCircleFormPermission("PLANNING"),
+              C.Tag.careCircleFormCanAdd("PLANNING"),
+          )) {
+        ui.tag(tag).reveal().assertIsOff().performClick()
+        ui.tag(tag).assertIsOn()
+      }
     }
     ui.open(C.Tag.care_circle_form_save_button, hasTestTag(C.Tag.care_circle_invite_code))
     val displayed =
