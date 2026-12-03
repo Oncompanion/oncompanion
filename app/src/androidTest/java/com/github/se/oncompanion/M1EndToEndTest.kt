@@ -42,6 +42,9 @@ import com.github.se.oncompanion.domain.reminder.AppointmentReminderSync
 import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
+import com.github.se.oncompanion.domain.reminder.ReminderRestoration
+import com.github.se.oncompanion.domain.reminder.RestoreReminders
+import com.github.se.oncompanion.domain.reminder.installReminderRuntime
 import com.github.se.oncompanion.model.appointment.*
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
@@ -62,6 +65,8 @@ import com.github.se.oncompanion.utils.EndToEndTestDriver
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.ScriptedSpeechRecognizer
 import com.github.se.oncompanion.utils.hasRegisteredAlarm
+import com.github.se.oncompanion.utils.registeredAlarmCount
+import com.google.firebase.firestore.Source
 import java.io.File
 import java.time.Clock
 import java.time.Duration
@@ -76,6 +81,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -469,7 +475,6 @@ class M1EndToEndTest {
     MedicationReminderPlansProvider.install(context)
     com.github.se.oncompanion.domain.reminder.EventRemindersProvider.install(context)
     ReminderCleanupProvider.install(context)
-    com.github.se.oncompanion.domain.reminder.EventRemindersProvider.install(context)
     // AppHostActivity hosts navigation only; start the same observer MainActivity owns.
     compose.runOnUiThread { ViewModelProvider(compose.activity)[RemindersViewModel::class.java] }
     ui.startApp(signIn)
@@ -528,6 +533,92 @@ class M1EndToEndTest {
       signInAgain(firstName = "Sam", nextAppointment = "Fictional recovery visit")
       compose.waitUntil(15_000) { hasRegisteredAlarm(key) }
       assertTrue(AppointmentReminderPlansProvider.repository.read(owner).containsKey(id))
+    } finally {
+      ReminderSchedulerProvider.scheduler.cancel(key)
+    }
+  }
+
+  @Test
+  fun eventReminder_restoresWithDefaultSettingsOffline_andAutomaticallyAfterSignIn() {
+    val context = compose.activity.applicationContext
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    if (Build.VERSION.SDK_INT >= 33)
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    if (Build.VERSION.SDK_INT >= 31)
+        instrumentation.uiAutomation
+            .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+            .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+    installReminderRuntime(context)
+    // The test host needs the same auth observers MainActivity owns, before the user signs in.
+    compose.runOnUiThread { ViewModelProvider(compose.activity)[RemindersViewModel::class.java] }
+    ui.startApp(signIn)
+    signInAndOnboard(firstName = "Sam")
+    val owner = checkNotNull(FirebaseEmulator.auth.currentUser).uid
+    val starts = Instant.now().plusSeconds(10800)
+    runBlocking {
+      EmulatorTestData.createRawDocument(
+          "events",
+          ligueEvent,
+          """{"title":{"stringValue":"Fictional recovery workshop"},"place":{"stringValue":"Community room"},
+          "summary":{"stringValue":"Summary"},"description":{"stringValue":"Description"},
+          "startAt":{"timestampValue":"$starts"}}""",
+      )
+    }
+    val key = ReminderKey(owner, "event", ligueEvent)
+    try {
+      confirmRegistrationForLigueEvent("Fictional recovery workshop", "Community room")
+      compose.waitUntil(15_000) { registeredAlarmCount(key) == 1 }
+      runBlocking {
+        val db = FirebaseEmulator.firestore
+        db.waitForPendingWrites().await()
+        // Normal foreground observation must cache defaults without a settings write.
+        assertEquals(
+            NotificationPreferences(),
+            NotificationPreferencesRepositoryProvider.repository.getCached(owner),
+        )
+        assertTrue(
+            !db.collection("users")
+                .document(owner)
+                .collection("preferences")
+                .document("notifications")
+                .get(Source.CACHE)
+                .await()
+                .exists()
+        )
+        db.disableNetwork().await()
+        try {
+          ReminderSchedulerProvider.scheduler.cancel(key)
+          assertEquals(0, registeredAlarmCount(key))
+          // Only this offline reboot simulation invokes the bounded restoration pass.
+          assertEquals(
+              ReminderRestoration.COMPLETE,
+              RestoreReminders()(),
+          )
+          assertEquals(1, registeredAlarmCount(key))
+        } finally {
+          db.enableNetwork().await()
+        }
+      }
+      ui.open(C.Tag.bottom_navigation_tab_overview, hasTestTag(C.Tag.overview_greeting))
+      ui.open(C.Tag.overview_shortcut_profile, hasTestTag(C.Tag.profile_screen))
+      signOut()
+      assertEquals(0, registeredAlarmCount(key))
+      assertTrue(EventReminderPlansProvider.repository.read(owner).isEmpty())
+      // No restore helper or manual refresh: returning through sign-in must restart live
+      // collection.
+      ui.open(
+          C.Tag.google_sign_in_button,
+          hasTestTag(C.Tag.overview_greeting) and hasText("Sam", substring = true),
+      )
+      compose.waitUntil(15_000) { registeredAlarmCount(key) == 1 }
+      assertEquals(
+          setOf(ligueEvent),
+          EventReminderPlansProvider.repository.read(owner).keys,
+      )
+      assertEquals(1, registeredAlarmCount(key))
     } finally {
       ReminderSchedulerProvider.scheduler.cancel(key)
     }
