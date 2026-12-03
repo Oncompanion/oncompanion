@@ -127,6 +127,7 @@ class SignOutReminderTest {
         listOf(
             ReminderKey("alex", "appointment", "visit"),
             ReminderKey("other", "medication", "pill"),
+            ReminderKey("events-only", "event", "workshop"),
         )
     for (key in keys) {
       assertEquals(
@@ -135,7 +136,12 @@ class SignOutReminderTest {
               Reminder(key, Instant.parse("2030-01-01T12:00:00Z"), "Fictional visit", "Date")
           ),
       )
-      for (name in listOf("appointment_reminder_plans", "medication_reminder_plans")) {
+      for (name in
+          listOf(
+              "appointment_reminder_plans",
+              "medication_reminder_plans",
+              EventReminderPlansProvider.PREFERENCES_NAME,
+          )) {
         context
             .getSharedPreferences(name, Context.MODE_PRIVATE)
             .edit()
@@ -175,6 +181,7 @@ class SignOutReminderTest {
             "reminder_deliveries",
             "appointment_reminder_plans",
             "medication_reminder_plans",
+            EventReminderPlansProvider.PREFERENCES_NAME,
         )) {
       assertTrue(name, context.getSharedPreferences(name, Context.MODE_PRIVATE).all.isEmpty())
     }

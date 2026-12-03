@@ -9,6 +9,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
@@ -72,6 +73,21 @@ class EventRepositoryFirestore(
           else close(error)
         }
     awaitClose { registration.remove() }
+  }
+
+  /**
+   * Reads cached [ids] without inferring deletion from unreadable content.
+   *
+   * @throws IllegalStateException if an existing document cannot be decoded.
+   */
+  override suspend fun getCachedEvents(ids: Set<String>): List<Event> = SessionAccess.operation {
+    // Unknown cache entries fail the whole pass: absence must not silently cancel a known alarm.
+    ids.mapNotNull { id ->
+      require(id.isNotBlank() && '/' !in id) { "Invalid event id" }
+      val doc = db.collection(COLLECTION).document(id).get(Source.CACHE).await()
+      if (doc.exists()) checkNotNull(fromDocument(doc)) { "Cached event data is unreadable" }
+      else null
+    }
   }
 
   override suspend fun getEvent(id: String): Event? = SessionAccess.operation {

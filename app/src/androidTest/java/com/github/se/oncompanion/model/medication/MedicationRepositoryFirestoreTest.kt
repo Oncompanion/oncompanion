@@ -374,7 +374,9 @@ class MedicationRepositoryFirestoreTest {
             .document(aliceUid)
             .collection("prescriptions")
             .document(saved.id)
-            .update("confirmation", "CONFIRMED")
+            .update(
+                mapOf("confirmation" to "CONFIRMED", "answeredAt" to FieldValue.serverTimestamp())
+            )
             .await()
       } finally {
         db.enableNetwork().await()
@@ -438,16 +440,23 @@ class MedicationRepositoryFirestoreTest {
     // Not confirmed yet: none of its medications may be reminded
     assertEquals(emptyList<Medication>(), repository.observeMedications(aliceUid).awaitFirst())
 
-    // Alice checks it and confirms it: who added it stays
-    repository.updatePrescription(
+    assertNull(carols.answeredAt)
+
+    // Alice checks it and confirms it: who added it stays, and when she answered is the server's
+    val before = Instant.now().minusSeconds(60)
+    repository.confirmPrescription(
         aliceUid,
         carols.copy(prescribedBy = "Dr. Rossi", confirmation = PrescriptionConfirmation.CONFIRMED),
     )
     awaitServerAck()
     assertEquals(0, rejectedWrites.unseen.value)
     val confirmed =
-        repository.observePrescription(aliceUid, "presc-1").awaitFirst { it?.isConfirmed == true }
-    assertEquals("Carol", confirmed!!.addedByName)
+        repository.observePrescription(aliceUid, "presc-1").awaitFirst {
+          it?.isConfirmed == true && it.answeredAt != null
+        }
+    val answeredAt = confirmed!!.answeredAt!!
+    assertTrue("$answeredAt is the server's time of the answer", answeredAt.isAfter(before))
+    assertEquals("Carol", confirmed.addedByName)
     assertEquals(carolUid, confirmed.addedBy)
     assertEquals("Dr. Rossi", confirmed.prescribedBy)
     assertEquals(
@@ -458,6 +467,16 @@ class MedicationRepositoryFirestoreTest {
             .map { it.id }
             .toSet(),
     )
+
+    // Her later edits keep when she answered
+    repository.updatePrescription(aliceUid, confirmed.copy(prescribedBy = "Dr. Martin"))
+    awaitServerAck()
+    assertEquals(0, rejectedWrites.unseen.value)
+    val edited =
+        repository.observePrescription(aliceUid, "presc-1").awaitFirst {
+          it?.prescribedBy == "Dr. Martin"
+        }
+    assertEquals(answeredAt, edited!!.answeredAt)
   }
 
   @Test
@@ -481,6 +500,7 @@ class MedicationRepositoryFirestoreTest {
             }
         assertEquals(PrescriptionConfirmation.REJECTED, seen.single().confirmation)
         assertEquals("Carol", seen.single().addedByName)
+        assertNotNull("rejected at the server's time", seen.single().answeredAt)
         repository.deleteRejectedPrescription(aliceUid, "presc-1")
         awaitServerAck()
         assertEquals(0, rejectedWrites.unseen.value)
@@ -567,6 +587,7 @@ class MedicationRepositoryFirestoreTest {
     val old = repository.observePrescription(aliceUid, "presc-old").awaitFirst { it != null }!!
     assertTrue(old.isConfirmed)
     assertEquals(null, old.addedBy)
+    assertNull("answered before it was recorded", old.answeredAt)
   }
 
   @Test
