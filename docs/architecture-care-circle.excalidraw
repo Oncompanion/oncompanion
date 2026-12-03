@@ -2121,7 +2121,7 @@
       "x": 20,
       "y": 700,
       "width": 3400,
-      "height": 202.5,
+      "height": 225.0,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -2141,8 +2141,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.\nThe \"Your circle\" sheet reads the patient's notifications, then each card's item through ObserveCircleItems: the patient's\nown collections as a whole, so an item arrives with its notification, and an event of the shared catalogue on its own, said to be\ngone only once the server says so.",
-      "originalText": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.\nThe \"Your circle\" sheet reads the patient's notifications, then each card's item through ObserveCircleItems: the patient's\nown collections as a whole, so an item arrives with its notification, and an event of the shared catalogue on its own, said to be\ngone only once the server says so.",
+      "text": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.\nThe \"Your circle\" sheet reads the patient's notifications, then each card's item through ObserveCircleItems: the patient's\nown collections as a whole, so an item arrives with its notification, and an event of the shared catalogue on its own, said to be\ngone only once the server says so.\nThe screens and use cases that save a caregiver's item for the patient (ManageMedicationSchedule, the symptom form) then tell them through NotifyThePatient.",
+      "originalText": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.\nThe \"Your circle\" sheet reads the patient's notifications, then each card's item through ObserveCircleItems: the patient's\nown collections as a whole, so an item arrives with its notification, and an event of the shared catalogue on its own, said to be\ngone only once the server says so.\nThe screens and use cases that save a caregiver's item for the patient (ManageMedicationSchedule, the symptom form) then tell them through NotifyThePatient.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -2717,6 +2717,10 @@
         {
           "type": "arrow",
           "id": "items_notifications_fs"
+        },
+        {
+          "type": "arrow",
+          "id": "notify_notifications"
         }
       ],
       "updated": 1794000000000,
@@ -3327,6 +3331,132 @@
       },
       "endBinding": {
         "elementId": "firestore",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "notify_patient",
+      "type": "rectangle",
+      "x": 3180,
+      "y": 200,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#f08c00",
+      "backgroundColor": "#fff3bf",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 224474419,
+      "version": 1,
+      "versionNonce": 1895135294,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "notify_patient_t"
+        },
+        {
+          "type": "arrow",
+          "id": "notify_notifications"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "notify_patient_t",
+      "type": "text",
+      "x": 3190,
+      "y": 218.125,
+      "width": 220,
+      "height": 63.75,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1775290161,
+      "version": 1,
+      "versionNonce": 2074787414,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "NotifyThePatient\ntells the patient what\na caregiver did",
+      "originalText": "NotifyThePatient\ntells the patient what\na caregiver did",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "notify_patient",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "notify_notifications",
+      "type": "arrow",
+      "x": 3360,
+      "y": 300,
+      "width": 0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1191014412,
+      "version": 1,
+      "versionNonce": 708800725,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "notify_patient",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "items_notifications",
         "focus": 0,
         "gap": 4
       }
