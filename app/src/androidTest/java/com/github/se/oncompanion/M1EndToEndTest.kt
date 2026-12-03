@@ -237,18 +237,14 @@ class M1EndToEndTest {
       opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
       assertTrue("Notification tap opens MainActivity", opened != null)
       compose.waitForIdle()
-      // The Compose rule runs the app's coroutines on a test dispatcher: only its own waits let
-      // the appointment finish loading, UiAutomator's would watch the spinner until they time out
-      val shown = runCatching {
-        compose.waitUntil(timeoutMillis = 15_000) {
-          device.hasObject(By.text(context.getString(R.string.appointment_detail))) &&
-              device.hasObject(By.textContains("Fictional reminder visit"))
-        }
-      }
-          .isSuccess
-      val hierarchy = java.io.ByteArrayOutputStream()
-      if (!shown) device.dumpWindowHierarchy(hierarchy)
-      assertTrue("Appointment details are shown: $hierarchy", shown)
+      // Through Compose's wait, which lets the app's coroutines run: the toolbar can render before
+      // the repository answers, so wait for the loaded appointment
+      ui.waitFor(
+              hasTestTag(C.Tag.appointment_detail_content) and
+                  hasAnyDescendant(hasText("Fictional reminder visit")),
+              failure = "The notification must open the matching appointment.",
+          )
+          .assertIsDisplayed()
       device.executeShellCommand("screencap -p /sdcard/Download/oncompanion-reminder-detail.png")
     } finally {
       scheduler.cancel(key)
