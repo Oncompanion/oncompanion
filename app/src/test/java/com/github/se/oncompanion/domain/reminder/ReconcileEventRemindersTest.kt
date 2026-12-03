@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Behavioral boundaries of the fixed one-hour policy, before Android activation. */
+/** Tests the timing, persistence and cancellation boundaries of [ReconcileEventReminders]. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ReconcileEventRemindersTest {
@@ -29,8 +29,12 @@ class ReconcileEventRemindersTest {
   private val plans = FakeAppointmentReminderPlans()
   private val text = EventReminderText { ReminderText(it.title, "${it.startDateTime} ${it.place}") }
 
-  private fun coordinator(store: AppointmentReminderPlans = plans, zone: ZoneId? = ZoneOffset.UTC) =
-      ReconcileEventReminders(text, auth, scheduler, store, Clock.fixed(now, ZoneOffset.UTC), zone)
+  private fun coordinator(
+      store: AppointmentReminderPlans = plans,
+      zone: ZoneId? = ZoneOffset.UTC,
+      clock: Clock = Clock.fixed(now, ZoneOffset.UTC),
+      formatter: EventReminderText = text,
+  ) = ReconcileEventReminders(formatter, auth, scheduler, store, clock, zone)
 
   private fun event(id: String = "yoga", seconds: Long = 7200) =
       Event(
@@ -52,6 +56,76 @@ class ReconcileEventRemindersTest {
   @After
   fun after() {
     SessionAccess.reopen()
+  }
+
+  @Test
+  fun startingAnEventKeepsItsShownNotification_butRemovalStillCancels() = runTest {
+    auth.signInWithGoogle("patient")
+    for ((delivered, stillConfirmed) in listOf(true to true, false to true, true to false)) {
+      val e = event(seconds = 1800)
+      coordinator().reconcile("patient", listOf(e), true)
+      if (delivered) scheduler.delivered += key()
+      val cancellations = scheduler.cancelled.size
+      val started = coordinator(clock = Clock.fixed(now.plusSeconds(1800), ZoneOffset.UTC))
+      val entries = if (stillConfirmed) listOf(e) else emptyList()
+      started.reconcile("patient", entries, true)
+      val expected = cancellations + if (delivered && stillConfirmed) 0 else 1
+      assertEquals(
+          "delivered=$delivered, confirmed=$stillConfirmed",
+          expected,
+          scheduler.cancelled.size,
+      )
+      assertTrue(plans.read("patient").isEmpty())
+      started.reconcile("patient", entries, true)
+      assertEquals(expected, scheduler.cancelled.size)
+      scheduler.cancel(key())
+    }
+  }
+
+  @Test
+  fun blockedFirstEventIsNotOverwrittenByAnUnchangedOrSkippedSecondEvent() = runTest {
+    auth.signInWithGoogle("patient")
+    for (skipped in listOf(false, true)) {
+      val c = coordinator()
+      val second = event("second", if (skipped) 1800 else 7200)
+      c.reconcile("patient", listOf(second), true)
+      if (skipped) {
+        c.reconcile("patient", listOf(second), false)
+        c.reconcile("patient", listOf(second), true)
+      }
+      scheduler.result = ReminderScheduleResult.EXACT_ALARMS_BLOCKED
+      assertEquals(
+          EventReminderSync.BLOCKED,
+          c.reconcile("patient", listOf(event("first"), second), true),
+      )
+      assertFalse(plans.read("patient").containsKey("first"))
+      assertTrue(plans.read("patient").containsKey("second"))
+      scheduler.result = ReminderScheduleResult.SCHEDULED
+      c.reconcile("patient", emptyList(), true)
+    }
+  }
+
+  @Test
+  fun unchangedEntriesDoNotWriteReceipts_andEachPassFormatsOnce() = runTest {
+    auth.signInWithGoogle("patient")
+    var formatted = 0
+    val c =
+        coordinator(
+            formatter =
+                EventReminderText {
+                  formatted++
+                  text.format(it)
+                }
+        )
+    c.reconcile("patient", listOf(event()), true)
+    assertEquals(1, formatted)
+    val writes = plans.writeCount
+    c.reconcile("patient", listOf(event()), true)
+    assertEquals(2, formatted)
+    assertEquals(writes, plans.writeCount)
+    c.reconcile("patient", listOf(event().copy(place = "New room")), true)
+    assertEquals(3, formatted)
+    assertEquals(writes + 1, plans.writeCount)
   }
 
   @Test

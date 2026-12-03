@@ -20,8 +20,14 @@ enum class EventReminderSync {
 }
 
 /**
- * Schedules one reminder an elapsed hour before each confirmed event. This slice only supplies the
- * policy: no observations or Android installation start until the activation integration.
+ * Schedules one reminder an elapsed hour before each confirmed event from supplied snapshots.
+ *
+ * @property text formats the recorded event content for Android notifications
+ * @property auth identifies the account allowed to schedule
+ * @property scheduler registers alarms and checks delivered reminders
+ * @property plans persists account-scoped scheduling receipts
+ * @property clock supplies the instant used for timing decisions
+ * @property zone interprets event local times; null uses the device zone
  */
 class ReconcileEventReminders(
     private val text: EventReminderText,
@@ -32,13 +38,14 @@ class ReconcileEventReminders(
     private val zone: ZoneId? = null,
 ) {
   /**
-   * Reconciles a complete successful snapshot of confirmed events. Read errors must never call this
-   * with an empty list. A disabled category preserves pause receipts so re-enabling cannot ring
-   * late. [enabled] controls the Events category: disabling cancels pending alarms and preserves
-   * pause receipts. [repair] reschedules an unchanged plan if its alarm has not been delivered, for
-   * example after Android loses an alarm. Returns IDLE for another account, SYNCHRONIZED when all
-   * eligible plans are accepted or deliberately paused/skipped, and BLOCKED when Android refuses at
-   * least one schedule. Storage and scheduling exceptions propagate to the caller.
+   * Reconciles a complete successful snapshot [entries] for [owner]. Read errors must never call
+   * this with an empty list. A disabled category preserves pause receipts so re-enabling cannot
+   * ring late. [enabled] controls the Events category: disabling cancels pending alarms and
+   * preserves pause receipts. [repair] reschedules an unchanged plan if its alarm has not been
+   * delivered, for example after Android loses an alarm. Returns IDLE for another account,
+   * SYNCHRONIZED when all eligible plans are accepted or deliberately paused/skipped, and BLOCKED
+   * when Android refuses at least one schedule. Storage and scheduling exceptions propagate to the
+   * caller.
    */
   fun reconcile(
       owner: String,
@@ -52,10 +59,16 @@ class ReconcileEventReminders(
         entries
             .filter { it.id.isNotBlank() && it.title.isNotBlank() && start(it) > now }
             .associateBy { it.id }
+    val ended =
+        entries
+            .filter { it.id.isNotBlank() && it.title.isNotBlank() && start(it) <= now }
+            .map { it.id }
+            .toSet()
     val saved = plans.read(owner).toMutableMap()
     // Only a successful source read may remove obsolete confirmations or deleted events.
     for (id in saved.keys.toList() - eligible.keys) {
-      scheduler.cancel(key(owner, id))
+      // Starting an event must not dismiss its notification; removal still cancels it.
+      if (id !in ended || !scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
       saved.remove(id)
       plans.write(owner, saved)
     }
@@ -76,7 +89,8 @@ class ReconcileEventReminders(
       now: Instant,
       saved: MutableMap<String, AppointmentReminderPlan>,
   ): Boolean {
-    val next = plan(event)
+    val content = text.format(event)
+    val next = plan(event, content)
     val previous = saved[id]
     var blocked = false
     when {
@@ -89,7 +103,8 @@ class ReconcileEventReminders(
           saved[id] = next.copy(timing = "skipped:${next.timing}")
       previous?.timing == "skipped:${next.timing}" -> return false
       needsUpdate(previous, next, now, repair, key(owner, id)) ->
-          blocked = !schedule(owner, id, event, next, now, saved)
+          blocked = !schedule(owner, id, content, next, now, saved)
+      else -> return false
     }
     // Only accepted schedules or explicit pauses suppress subsequent attempts.
     plans.write(owner, saved)
@@ -99,12 +114,11 @@ class ReconcileEventReminders(
   private fun schedule(
       owner: String,
       id: String,
-      event: Event,
+      content: ReminderText,
       next: AppointmentReminderPlan,
       now: Instant,
       saved: MutableMap<String, AppointmentReminderPlan>,
   ): Boolean {
-    val content = text.format(event)
     val result =
         scheduler.schedule(
             Reminder(key(owner, id), maxOf(next.due, now), content.title, content.text)
@@ -116,8 +130,7 @@ class ReconcileEventReminders(
   private fun start(event: Event): Instant =
       event.startDateTime.atZone(zone ?: ZoneId.systemDefault()).toInstant()
 
-  private fun plan(event: Event): AppointmentReminderPlan {
-    val content = text.format(event)
+  private fun plan(event: Event, content: ReminderText): AppointmentReminderPlan {
     return AppointmentReminderPlan(
         start(event).minusSeconds(3600),
         hash(start(event).toString()),
