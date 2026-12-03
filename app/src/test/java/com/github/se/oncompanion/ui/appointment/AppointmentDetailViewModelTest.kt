@@ -288,6 +288,19 @@ class AppointmentDetailViewModelTest {
       }
 
   @Test
+  fun symptomsNotReadYet_showTheAppointment_withoutWaitingForTheCount() =
+      runTest(dispatcher) {
+        auth.signInWithGoogle("patient")
+        repository.seed("uid-patient", appointment)
+        symptoms.symptomsNeverAnswer = true
+
+        val vm = ownViewModel()
+        advanceUntilIdle()
+
+        assertEquals(AppointmentDetailUiState.Loaded(appointment), vm.uiState.value)
+      }
+
+  @Test
   fun symptomReadError_keepsTheAppointment_withoutACount() =
       runTest(dispatcher) {
         auth.signInWithGoogle("patient")
