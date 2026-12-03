@@ -33,38 +33,22 @@ internal class AppointmentReminderReconciliation(
     }
   }
 
-  /** Pauses [owner]'s saved alarms without waiting for a fresh appointment snapshot. */
-  fun pauseSaved(owner: String): AppointmentReminderSync = SessionAccess.immediate {
-    val saved = plans.read(owner).toMutableMap()
-    for ((id, plan) in saved.toMap()) {
-      if (plan.timing == PAUSED) continue
-      // Android may ring late; only a consumed delivery is safe to leave displayed.
-      if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
-      saved[id] = plan.copy(timing = PAUSED, content = "")
-    }
-    plans.write(owner, saved)
-    AppointmentReminderSync.SYNCHRONIZED
-  }
-
-  /** Replaces only this feature's plans; disabled entries retain missed-reminder suppression. */
-  fun reconcile(
-      owner: String,
-      entries: List<Appointment>,
-      enabled: Boolean,
-      repairUndelivered: Boolean,
-      text: AppointmentReminderText,
-      disabled: Set<String> = emptySet(),
-      suspended: Set<String> = emptySet(),
-  ): AppointmentReminderSync =
-      reconcileSnapshot(
-          owner,
-          Snapshot(entries, complete = true),
-          enabled,
-          repairUndelivered,
-          text,
-          disabled,
-          suspended,
-      )
+  /**
+   * Pauses [owner]'s saved alarms without a fresh snapshot, limited to [ids] when supplied.
+   * Delivered notifications remain visible.
+   */
+  fun pauseSaved(owner: String, ids: Set<String>? = null): AppointmentReminderSync =
+      SessionAccess.immediate {
+        val saved = plans.read(owner).toMutableMap()
+        for ((id, plan) in saved.toMap()) {
+          if ((ids != null && id !in ids) || plan.timing == PAUSED) continue
+          // Android may ring late; only a consumed delivery is safe to leave displayed.
+          if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
+          saved[id] = plan.copy(timing = PAUSED, content = "")
+        }
+        plans.write(owner, saved)
+        AppointmentReminderSync.SYNCHRONIZED
+      }
 
   /** Repairs cached entries without treating absent records as deletions. */
   fun restore(
@@ -74,7 +58,7 @@ internal class AppointmentReminderReconciliation(
       text: AppointmentReminderText,
   ): AppointmentReminderSync = SessionAccess.immediate {
     if (!enabled) pauseSaved(owner)
-    reconcileSnapshot(
+    reconcile(
         owner,
         Snapshot(entries, complete = false),
         enabled,
@@ -85,26 +69,62 @@ internal class AppointmentReminderReconciliation(
     )
   }
 
-  private data class Snapshot(val entries: List<Appointment>, val complete: Boolean)
+  /**
+   * An appointment read whose unresolved identities must not be mistaken for deletions.
+   *
+   * @property entries appointments supplied by the current successful reads
+   * @property complete whether absent identities may be treated as deleted
+   * @property retained identities whose access is confirmed but whose data is still loading
+   */
+  data class Snapshot(
+      val entries: List<Appointment>,
+      val complete: Boolean,
+      val retained: Set<String> = emptySet(),
+  )
 
-  private fun reconcileSnapshot(
+  /**
+   * Reconciles [snapshot] for [owner] using [text]. [enabled] controls the feature; [disabled]
+   * pauses individual choices and [suspended] preserves suppression after uncertain access.
+   * [repairUndelivered] rebuilds unchanged alarms that Android may have lost. Returns BLOCKED when
+   * any eligible alarm is refused, otherwise SYNCHRONIZED.
+   */
+  fun reconcile(
       owner: String,
       snapshot: Snapshot,
       enabled: Boolean,
       repairUndelivered: Boolean,
       text: AppointmentReminderText,
-      disabled: Set<String>,
-      suspended: Set<String>,
+      disabled: Set<String> = emptySet(),
+      suspended: Set<String> = emptySet(),
   ): AppointmentReminderSync = SessionAccess.immediate {
     val entries = snapshot.entries
     val now = clock.instant()
     val saved = plans.read(owner).toMutableMap()
     val eligible = eligibleAppointments(entries, now)
+    removeObsolete(owner, snapshot, eligible.keys, saved, suspended, now)
+    if (!enabled) {
+      pause(owner, eligible, saved)
+      return@immediate AppointmentReminderSync.SYNCHRONIZED
+    }
+    val blocked = scheduleEligible(owner, eligible, saved, now, repairUndelivered, text, disabled)
+    if (blocked) AppointmentReminderSync.BLOCKED else AppointmentReminderSync.SYNCHRONIZED
+  }
+
+  // A successful access check followed by data loading must not remove an existing alarm.
+  private fun removeObsolete(
+      owner: String,
+      snapshot: Snapshot,
+      eligible: Set<String>,
+      saved: MutableMap<String, AppointmentReminderPlan>,
+      suspended: Set<String>,
+      now: Instant,
+  ) {
+    val entries = snapshot.entries
     val known = entries.map { it.id }.toSet()
     val ended = entries.filter { it.scheduledAt <= now }.map { it.id }.toSet()
-    for (id in saved.keys.toList() - eligible.keys) {
+    for (id in saved.keys.toList() - eligible) {
       // Missing cached entries are unknown; explicit cached edits still update their alarms.
-      if (!snapshot.complete && id !in known) continue
+      if (id in snapshot.retained || (!snapshot.complete && id !in known)) continue
       // Keep a shown notification when its appointment ends, but still cancel revoked access.
       if (id !in ended || !scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
       // Unknown access cancels delivery but keeps missed-time suppression for a later answer.
@@ -112,12 +132,6 @@ internal class AppointmentReminderReconciliation(
       else saved.remove(id)
       plans.write(owner, saved)
     }
-    if (!enabled) {
-      pause(owner, eligible, saved)
-      return@immediate AppointmentReminderSync.SYNCHRONIZED
-    }
-    val blocked = scheduleEligible(owner, eligible, saved, now, repairUndelivered, text, disabled)
-    if (blocked) AppointmentReminderSync.BLOCKED else AppointmentReminderSync.SYNCHRONIZED
   }
 
   /**

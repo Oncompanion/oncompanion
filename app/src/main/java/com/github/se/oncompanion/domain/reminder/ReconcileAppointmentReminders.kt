@@ -124,7 +124,14 @@ class ReconcileAppointmentReminders(
       repairUndelivered: Boolean,
   ): AppointmentReminderSync = SessionAccess.immediate {
     if (auth.currentUser?.uid != owner) AppointmentReminderSync.IDLE
-    else reconciliation.reconcile(owner, entries, enabled, repairUndelivered, text)
+    else
+        reconciliation.reconcile(
+            owner,
+            AppointmentReminderReconciliation.Snapshot(entries, complete = true),
+            enabled,
+            repairUndelivered,
+            text,
+        )
   }
 
   // Turning a category off must cancel saved alarms even when appointment data cannot load.

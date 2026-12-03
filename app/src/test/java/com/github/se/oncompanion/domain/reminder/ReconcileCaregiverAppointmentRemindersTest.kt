@@ -15,7 +15,10 @@ import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -288,17 +291,127 @@ class ReconcileCaregiverAppointmentRemindersTest {
   }
 
   @Test
-  fun existingReceiptsSuppressReplayAfterCoordinatorRecreation() = runTest {
+  fun reopeningOrJoiningAnotherPatientKeepsShownNotificationsAndFutureAlarms() = runTest {
     signIn()
     follow()
-    appointments.seed("patient", appointment(at = now.plusSeconds(60)))
-    val job = backgroundScope.launch { coordinator().observe().collect {} }
+    for (delivered in listOf(true, false)) {
+      val source = appointments
+      val e = appointment(at = if (delivered) now.plusSeconds(1800) else now.plusSeconds(172800))
+      source.seed("patient", e)
+      var job = backgroundScope.launch { coordinator().observe().collect {} }
+      runCurrent()
+      val key = scheduler.reminders.keys.single { it.itemId.endsWith("visit") }
+      if (delivered) scheduler.delivered += key
+      val scheduled = scheduler.scheduled.size
+      val cancelled = scheduler.cancelled.size
+      val receipts = plans.read("caregiver")
+      job.cancel()
+      runCurrent()
+      job = backgroundScope.launch { coordinator().observe().collect {} }
+      runCurrent()
+      assertEquals("Reopen, delivered=$delivered", cancelled, scheduler.cancelled.size)
+      assertEquals(scheduled, scheduler.scheduled.size)
+      assertEquals(receipts, plans.read("caregiver"))
+      follow(patient = "other")
+      runCurrent()
+      assertEquals("New patient, delivered=$delivered", cancelled, scheduler.cancelled.size)
+      assertEquals(scheduled, scheduler.scheduled.size)
+      assertEquals(receipts, plans.read("caregiver"))
+      assertEquals(delivered, scheduler.wasDelivered(key))
+      assertTrue(scheduler.reminders.containsKey(key))
+      job.cancel()
+      runCurrent()
+      circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("patient", "Alex")))
+      scheduler.cancel(key)
+      plans.write("caregiver", emptyMap())
+    }
+  }
+
+  @Test
+  fun confirmedAccessWithLoadingDataPreservesAlarms_butOffAndRevocationStillApply() = runTest {
+    signIn()
+    follow()
+    follow("other")
+    appointments.seed(
+        "patient",
+        appointment("shown", at = now.plusSeconds(1800)),
+        appointment("future"),
+    )
+    appointments.seed("other", appointment())
+    var job = backgroundScope.launch { coordinator().observe().collect {} }
     runCurrent()
-    assertEquals(1, scheduler.scheduled.size)
+    val shown = scheduler.reminders.keys.single { it.itemId.endsWith("shown") }
+    val future = scheduler.reminders.keys.single { it.itemId.endsWith("future") }
+    val other = scheduler.reminders.keys.single { it.itemId.contains("other") }
+    scheduler.delivered += shown
+    val scheduled = scheduler.scheduled.size
+    val cancelled = scheduler.cancelled.size
+    val receipts = plans.read("caregiver")
     job.cancel()
     runCurrent()
+    val ready = MutableStateFlow(false)
+    val source =
+        object : AppointmentRepository by appointments {
+          override fun observeAppointments(uid: String) =
+              if (uid == "patient") {
+                ready.flatMapLatest {
+                  if (it) appointments.observeAppointments(uid) else emptyFlow()
+                }
+              } else appointments.observeAppointments(uid)
+        }
+    job = backgroundScope.launch { coordinator(source = source).observe().collect {} }
+    runCurrent()
+    assertEquals(cancelled, scheduler.cancelled.size)
+    assertEquals(scheduled, scheduler.scheduled.size)
+    assertEquals(receipts, plans.read("caregiver"))
+    appointments.seed("other", appointment().copy(location = "New clinic"))
+    runCurrent()
+    assertEquals(scheduled + 1, scheduler.scheduled.size)
+    assertTrue(scheduler.reminders.getValue(other).text.contains("New clinic"))
+    preferences.setFollowed("caregiver", "patient", NotificationCategory.APPOINTMENTS, false)
+    runCurrent()
+    assertTrue(scheduler.wasDelivered(shown))
+    assertFalse(scheduler.reminders.containsKey(future))
+    assertTrue(plans.read("caregiver").getValue(future.itemId).timing == "paused")
+    ready.value = true
+    runCurrent()
+    preferences.setFollowed("caregiver", "patient", NotificationCategory.APPOINTMENTS, true)
+    runCurrent()
+    assertTrue(scheduler.reminders.containsKey(future))
+    assertTrue(scheduler.wasDelivered(shown))
+    assertEquals(1, scheduler.scheduled.count { it.key == shown })
+    members.setMembers("patient", emptyList())
+    runCurrent()
+    assertEquals(setOf(other), scheduler.reminders.keys)
+    assertTrue(plans.read("caregiver").keys.none { it.startsWith("patient/") })
+    job.cancel()
+  }
+
+  @Test
+  fun overlappingPatientIdsCannotCancelEachOthersReminders() = runTest {
+    signIn()
+    for (patient in listOf("ann", "anna")) {
+      follow(patient)
+      appointments.seed(patient, appointment(if (patient == "ann") "avisit" else "visit"))
+    }
     watch()
-    assertEquals(1, scheduler.scheduled.size)
+    assertEquals(2, scheduler.reminders.size)
+    val annaKey = scheduler.reminders.keys.single { it.itemId.contains("anna") }
+    val annaReceipt = plans.read("caregiver").getValue(annaKey.itemId)
+    val cancelled = scheduler.cancelled.count { it == annaKey }
+    members.unconfirmedMembers = setOf("ann" to "caregiver")
+    runCurrent()
+    assertTrue(scheduler.reminders.containsKey(annaKey))
+    assertEquals(cancelled, scheduler.cancelled.count { it == annaKey })
+    assertEquals(annaReceipt, plans.read("caregiver").getValue(annaKey.itemId))
+    assertEquals(1, scheduler.reminders.size)
+    members.unconfirmedMembers = emptySet()
+    runCurrent()
+    assertEquals(2, scheduler.reminders.size)
+    members.setMembers("ann", emptyList())
+    runCurrent()
+    assertEquals(setOf(annaKey), scheduler.reminders.keys)
+    assertEquals(cancelled, scheduler.cancelled.count { it == annaKey })
   }
 
   @Test

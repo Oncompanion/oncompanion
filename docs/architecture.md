@@ -912,9 +912,14 @@ caregiver's per-patient appointment preference controls only that patient's alar
 `AppointmentReminderReconciliation` shares timing, deduplication, pause and delivery-receipt rules
 with the patient coordinator. Complete live snapshots remove obsolete plans; cache repair preserves
 records absent from cache while applying explicit cached changes. Ended appointments keep already
-shown notifications. Unknown or revoked caregiver access still suspends or cancels delivery.
-Caregiver keys contain the caregiver account, a separate feature namespace and length-prefixed
-patient/appointment identities, so matching appointment IDs from two patients cannot collide.
+shown notifications. Confirmed Planning access with data still loading preserves existing alarms
+and receipts, including when observation restarts or another patient is followed. Unknown access
+or failed reads suspend that patient's delivery; explicit revocation cancels it. Other patients
+continue updating. Turning a patient's reminders off also pauses pending alarms while data loads,
+without dismissing shown notifications or replaying a missed time when enabled again.
+Caregiver keys contain the caregiver account, a separate feature namespace and slash-separated
+patient/appointment IDs. Firestore document IDs cannot contain a slash, so patient prefixes cannot
+overlap and matching appointment IDs from two patients remain distinct.
 
 Caregiver delivery, authenticated notification-tap navigation, sign-out receipt-store installation
 and reboot recovery are not active. Android appointment formatting supplies localized time and

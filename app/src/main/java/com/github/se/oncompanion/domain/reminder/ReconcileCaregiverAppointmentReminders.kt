@@ -16,9 +16,20 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 
 /**
- * Prepares caregiver alarms only when collected. Activation must supply an isolated receipt store
- * and validate live access again at delivery; this policy does not install a receiver or open
- * screens.
+ * Reconciles the signed-in caregiver's alarms with appointments of patients who share Planning,
+ * following per-patient choices. Nothing starts until [observe] is collected.
+ *
+ * @property text formats appointment notifications with the patient's recorded name
+ * @param scheduler registers caregiver alarms on this device
+ * @property plans a receipt store used only by caregiver reminders
+ * @property auth identifies the signed-in caregiver
+ * @property profiles supplies the caregiver role
+ * @property circles observes the patients whose circles the caregiver joined
+ * @property appointments observes patient appointments after access is confirmed
+ * @property preferences supplies the caregiver's per-patient choices
+ * @param circle checks membership and Planning sharing
+ * @param clock supplies the current time for reminder decisions
+ * @param zoneId the display zone, or null for the device zone
  */
 class ReconcileCaregiverAppointmentReminders(
     private val text: CaregiverAppointmentReminderText,
@@ -103,10 +114,18 @@ class ReconcileCaregiverAppointmentReminders(
     // Unconfirmed access/read failures suspend only this patient's alarms, never other patients.
     val uncertain =
         snapshots
-            .filter { it.section is CareSection.Loading || it.section is CareSection.Failed }
+            .filter {
+              (it.section as? CareSection.Loading)?.accessKnown == false ||
+                  it.section is CareSection.Failed
+            }
             .map { prefix(it.patient.patientUid) }
-    val suspended =
-        plans.read(caregiver).keys.filter { id -> uncertain.any { id.startsWith(it) } }.toSet()
+    val savedIds = plans.read(caregiver).keys
+    val loading =
+        snapshots
+            .filter { (it.section as? CareSection.Loading)?.accessKnown == true }
+            .map { prefix(it.patient.patientUid) }
+    val retained = savedIds.filter { id -> loading.any { id.startsWith(it) } }.toSet()
+    val suspended = savedIds.filter { id -> uncertain.any { id.startsWith(it) } }.toSet()
     val sources = snapshots.flatMap { snapshot ->
       val shown = snapshot.section as? CareSection.Shown ?: return@flatMap emptyList()
       shown.data
@@ -121,11 +140,15 @@ class ReconcileCaregiverAppointmentReminders(
           }
     }
     val byId = sources.associateBy { it.id }
-    val disabled =
-        sources
+    val disabledPrefixes =
+        snapshots
             .filter { choices[it.patient.patientUid]?.appointments == false }
-            .map { it.id }
-            .toSet()
+            .map { prefix(it.patient.patientUid) }
+    val disabled =
+        (byId.keys + retained).filter { id -> disabledPrefixes.any { id.startsWith(it) } }.toSet()
+    // An explicit off choice must apply even while this patient's data is loading.
+    if (disabled.any { it in retained })
+        reconciliation.pauseSaved(caregiver, disabled intersect retained)
     val formatted = AppointmentReminderText { appointment, zone ->
       val source = byId.getValue(appointment.id)
       text.format(source.patient.patientFirstName, source.appointment, zone)
@@ -133,7 +156,11 @@ class ReconcileCaregiverAppointmentReminders(
     val result =
         reconciliation.reconcile(
             caregiver,
-            sources.map { it.appointment.copy(id = it.id) },
+            AppointmentReminderReconciliation.Snapshot(
+                sources.map { it.appointment.copy(id = it.id) },
+                complete = true,
+                retained = retained,
+            ),
             true,
             false,
             formatted,
@@ -144,8 +171,8 @@ class ReconcileCaregiverAppointmentReminders(
     else result
   }
 
-  // Length prefix separates patient and appointment even when either ID contains punctuation.
-  private fun prefix(patient: String) = "${patient.length}:$patient"
+  // Firestore document IDs cannot contain a slash, so patient prefixes never overlap.
+  private fun prefix(patient: String) = "$patient/"
 
   private data class PatientAppointments(
       val patient: JoinedCareCircle,
