@@ -10,8 +10,8 @@ import com.github.se.oncompanion.domain.carecircle.ObserveCareSection
 import com.github.se.oncompanion.domain.carecircle.ResolveCareCircleAccess
 import com.github.se.oncompanion.domain.carecircle.ResolveSectionAccess
 import com.github.se.oncompanion.domain.medication.ManageMedicationSchedule
-import com.github.se.oncompanion.domain.notification.UnseenOnScreen
 import com.github.se.oncompanion.domain.notification.markSeenWhileShown
+import com.github.se.oncompanion.domain.notification.unseenListedIn
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.CareCircleRepository
@@ -31,7 +31,6 @@ import com.github.se.oncompanion.ui.common.currentDay
 import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,8 +38,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -276,38 +273,17 @@ class PrescriptionsViewModel(
    * nothing for a caregiver, whose notifications are never about the patient's list.
    */
   fun markSeenWhileShown(): Job = viewModelScope.launch {
-    if (patientUid == null) notificationRepository.markSeenWhileShown(unseenOnScreen())
+    if (patientUid == null) {
+      notificationRepository.markSeenWhileShown(
+          notificationRepository.unseenListedIn(
+              CarePermission.PRESCRIPTIONS,
+              authRepository,
+              // Empty while the list loads or can't be read
+              uiState.map { state -> state.prescriptions.map { it.id }.toSet() },
+          )
+      )
+    }
   }
-
-  /**
-   * The signed-in patient's unseen notifications about the prescriptions listed. Only those of the
-   * Prescriptions section: another kind's item could have the same ID as a listed prescription.
-   */
-  @OptIn(ExperimentalCoroutinesApi::class)
-  private fun unseenOnScreen(): Flow<UnseenOnScreen?> =
-      authRepository
-          .observeCurrentUser()
-          .map { it?.uid }
-          .distinctUntilChanged()
-          .flatMapLatest { uid ->
-            if (uid == null) flowOf(null)
-            else
-                notificationRepository.observeRecent(uid).combine(uiState) { notifications, state ->
-                  // Empty while the list loads or can't be read
-                  val listed = state.prescriptions.map { it.id }.toSet()
-                  UnseenOnScreen(
-                      uid,
-                      notifications
-                          .filter {
-                            it.section == CarePermission.PRESCRIPTIONS &&
-                                !it.seen &&
-                                it.itemId in listed
-                          }
-                          .map { it.id }
-                          .toSet(),
-                  )
-                }
-          }
 
   private companion object {
     const val TAG = "PrescriptionsViewModel"

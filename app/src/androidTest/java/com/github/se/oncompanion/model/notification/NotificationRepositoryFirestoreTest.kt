@@ -7,6 +7,9 @@ import com.github.se.oncompanion.domain.medication.ManageMedicationSchedule
 import com.github.se.oncompanion.domain.medication.MedicationDraft
 import com.github.se.oncompanion.domain.medication.PrescriptionDraft
 import com.github.se.oncompanion.domain.notification.NotifyThePatient
+import com.github.se.oncompanion.model.appointment.Appointment
+import com.github.se.oncompanion.model.appointment.AppointmentRepositoryFirestore
+import com.github.se.oncompanion.model.appointment.AppointmentType
 import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryFirestore
 import com.github.se.oncompanion.model.medication.MedicationRepositoryFirestore
 import com.github.se.oncompanion.model.symptom.SymptomEntry
@@ -405,6 +408,45 @@ class NotificationRepositoryFirestoreTest {
     assertEquals(carolUid to "Carol", received.actorUid to received.actorFirstName)
     assertFalse(received.seen)
   }
+
+  @Test
+  fun caregiversAppointmentSavedOffline_reachesThePatient_withItsNotification(): Unit =
+      runBlocking {
+        val carolUid = carolMayAddTo("PLANNING")
+        val appointments = AppointmentRepositoryFirestore(dbProvider = { db })
+        val appointment =
+            Appointment(
+                title = "Blood test",
+                scheduledAt = Instant.now().plusSeconds(86_400),
+                type = AppointmentType.CONSULTATION,
+                addedBy = carolUid,
+                addedByName = "Carol",
+            )
+        db.disableNetwork().await()
+
+        // What carol's appointment form does when she saves
+        var appointmentId = ""
+        assertReturnsWithoutServer("Saving the appointment and its notification") {
+          appointmentId =
+              NotifyThePatient(repository).saveThenNotify(
+                  aliceUid,
+                  NotificationKind.APPOINTMENT_ADDED,
+                  carolUid,
+                  "Carol",
+              ) {
+                appointments.addAppointment(aliceUid, appointment)
+              }
+        }
+
+        // Back online, the server applies the appointment, then accepts its notification
+        db.enableNetwork().await()
+        awaitServerAck()
+        EmulatorTestData.signIn("alice")
+        val received = repository.observeRecent(aliceUid).awaitFirst { it.isNotEmpty() }.single()
+        assertEquals(NotificationKind.APPOINTMENT_ADDED, received.kind)
+        assertEquals(appointmentId, received.itemId)
+        assertEquals(carolUid to "Carol", received.actorUid to received.actorFirstName)
+      }
 
   @Test
   fun notify_again_isRefusedQuietly_andCantMakeItUnseen(): Unit = runBlocking {
