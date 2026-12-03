@@ -912,7 +912,9 @@ are retained. `EventReminderPlansProvider` preserves injected stores. A disabled
 keeps pause receipts, and re-enabling skips a reminder whose time passed while disabled. Failed
 source reads must not be represented as empty snapshots. Sign-out cleanup includes this namespace
 now: account alarms are cancelled before event receipts are cleared, and interrupted cleanup remains
-retryable. Cache-only event restoration is supplied by the final slice.
+retryable. Cache-only event restoration is supplied by the final slice. A paused event moved while
+the app was closed follows the same no-catch-up rule when its category is enabled again, even if
+this device did not observe the new start while the category was disabled.
 
 The approved scope follows US-31: confirmation automatically requests a one-hour reminder, subject
 to category and Android access. A future enhancement may offer appointment-style per-event choices

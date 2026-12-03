@@ -17,7 +17,6 @@ enum class EventReminderSync {
   IDLE,
   SYNCHRONIZED,
   BLOCKED,
-  FAILED,
 }
 
 /**
@@ -35,7 +34,11 @@ class ReconcileEventReminders(
   /**
    * Reconciles a complete successful snapshot of confirmed events. Read errors must never call this
    * with an empty list. A disabled category preserves pause receipts so re-enabling cannot ring
-   * late.
+   * late. [enabled] controls the Events category: disabling cancels pending alarms and preserves
+   * pause receipts. [repair] reschedules an unchanged plan if its alarm has not been delivered, for
+   * example after Android loses an alarm. Returns IDLE for another account, SYNCHRONIZED when all
+   * eligible plans are accepted or deliberately paused/skipped, and BLOCKED when Android refuses at
+   * least one schedule. Storage and scheduling exceptions propagate to the caller.
    */
   fun reconcile(
       owner: String,
@@ -58,32 +61,56 @@ class ReconcileEventReminders(
     }
     var blocked = false
     for ((id, event) in eligible) {
-      val next = plan(event)
-      val previous = saved[id]
-      if (!enabled) {
-        // Turning a category off leaves already displayed notifications in place.
-        if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
-        saved[id] = next.copy(timing = "paused:${next.timing}")
-      } else if (previous?.timing == "paused:${next.timing}" && next.due <= now) {
-        saved[id] = next.copy(timing = "skipped:${next.timing}")
-      } else if (previous?.timing == "skipped:${next.timing}") {
-        continue
-      } else if (needsUpdate(previous, next, now, repair, key(owner, id))) {
-        val content = text.format(event)
-        val result =
-            scheduler.schedule(
-                Reminder(key(owner, id), maxOf(next.due, now), content.title, content.text)
-            )
-        if (result == ReminderScheduleResult.SCHEDULED) saved[id] = next
-        else {
-          saved.remove(id)
-          blocked = true
-        }
-      }
-      // Only accepted schedules or explicit pauses suppress subsequent attempts.
-      plans.write(owner, saved)
+      if (reconcileEntry(owner, id, event, enabled, repair, now, saved)) blocked = true
     }
     if (blocked) EventReminderSync.BLOCKED else EventReminderSync.SYNCHRONIZED
+  }
+
+  // An event keeps its own pause/delivery receipt even if another alarm is blocked.
+  private fun reconcileEntry(
+      owner: String,
+      id: String,
+      event: Event,
+      enabled: Boolean,
+      repair: Boolean,
+      now: Instant,
+      saved: MutableMap<String, AppointmentReminderPlan>,
+  ): Boolean {
+    val next = plan(event)
+    val previous = saved[id]
+    var blocked = false
+    when {
+      !enabled -> {
+        // Disabling reminders must keep notifications that were already displayed.
+        if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
+        saved[id] = next.copy(timing = "paused:${next.timing}")
+      }
+      previous?.timing?.startsWith("paused:") == true && next.due <= now ->
+          saved[id] = next.copy(timing = "skipped:${next.timing}")
+      previous?.timing == "skipped:${next.timing}" -> return false
+      needsUpdate(previous, next, now, repair, key(owner, id)) ->
+          blocked = !schedule(owner, id, event, next, now, saved)
+    }
+    // Only accepted schedules or explicit pauses suppress subsequent attempts.
+    plans.write(owner, saved)
+    return blocked
+  }
+
+  private fun schedule(
+      owner: String,
+      id: String,
+      event: Event,
+      next: AppointmentReminderPlan,
+      now: Instant,
+      saved: MutableMap<String, AppointmentReminderPlan>,
+  ): Boolean {
+    val content = text.format(event)
+    val result =
+        scheduler.schedule(
+            Reminder(key(owner, id), maxOf(next.due, now), content.title, content.text)
+        )
+    if (result == ReminderScheduleResult.SCHEDULED) saved[id] = next else saved.remove(id)
+    return result == ReminderScheduleResult.SCHEDULED
   }
 
   private fun start(event: Event): Instant =

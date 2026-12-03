@@ -90,6 +90,20 @@ class ReconcileEventRemindersTest {
     val c = coordinator()
     val original = event()
     c.reconcile("patient", listOf(original), true)
+    for (edited in
+        listOf(
+            original.copy(place = "Different room"),
+            original.copy(title = "Updated workshop"),
+        )) {
+      val before = scheduler.scheduled.size
+      c.reconcile("patient", listOf(edited), true)
+      assertEquals(before + 1, scheduler.scheduled.size)
+      assertEquals(edited.title, scheduler.reminders.getValue(key()).title)
+      assertEquals(
+          "${edited.startDateTime} ${edited.place}",
+          scheduler.reminders.getValue(key()).text,
+      )
+    }
     val edited = original.copy(title = "Updated workshop", place = "Different room")
     c.reconcile("patient", listOf(edited), true)
     assertEquals("Updated workshop", scheduler.reminders.getValue(key()).title)
@@ -162,8 +176,53 @@ class ReconcileEventRemindersTest {
     val e = event(seconds = 60)
     coordinator().reconcile("patient", listOf(e), true)
     scheduler.delivered += key()
+    val cancelled = scheduler.cancelled.count { it == key() }
     coordinator().reconcile("patient", listOf(e), false)
-    assertTrue(scheduler.delivered.contains(key()))
+    assertEquals(
+        "Disabling reminders must keep an already shown notification",
+        cancelled,
+        scheduler.cancelled.count { it == key() },
+    )
+  }
+
+  @Test
+  fun reenablingInTheLastHourSkipsWhetherOrNotTheMoveWasSeenWhileOff() = runTest {
+    auth.signInWithGoogle("patient")
+    for (seenWhileOff in listOf(true, false)) {
+      plans.write("patient", emptyMap())
+      val c = coordinator()
+      c.reconcile("patient", listOf(event(seconds = 7200)), true)
+      c.reconcile("patient", listOf(event(seconds = 7200)), false)
+      if (seenWhileOff) c.reconcile("patient", listOf(event(seconds = 1800)), false)
+      val before = scheduler.scheduled.size
+      c.reconcile("patient", listOf(event(seconds = 1800)), true)
+      assertEquals("seen while off: $seenWhileOff", before, scheduler.scheduled.size)
+      assertFalse(scheduler.reminders.containsKey(key()))
+    }
+  }
+
+  @Test
+  fun blockedMoveThenMoveBackStillSchedules() = runTest {
+    auth.signInWithGoogle("patient")
+    for (result in
+        listOf(
+            ReminderScheduleResult.EXACT_ALARMS_BLOCKED,
+            ReminderScheduleResult.NOTIFICATIONS_BLOCKED,
+        )) {
+      val c = coordinator()
+      c.reconcile("patient", listOf(event(seconds = 7200)), true)
+      scheduler.result = result
+      assertEquals(
+          EventReminderSync.BLOCKED,
+          c.reconcile("patient", listOf(event(seconds = 10800)), true),
+      )
+      assertFalse(scheduler.reminders.containsKey(key()))
+      assertTrue(plans.read("patient").isEmpty())
+      scheduler.result = ReminderScheduleResult.SCHEDULED
+      c.reconcile("patient", listOf(event(seconds = 7200)), true)
+      assertEquals(now.plusSeconds(3600), scheduler.reminders[key()]?.at)
+      c.reconcile("patient", emptyList(), true)
+    }
   }
 
   @Test
