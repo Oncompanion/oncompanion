@@ -65,8 +65,8 @@ class WhoseCareSwitch(
 /**
  * "Whose care?" as a sheet over the caregiver's Overview, opened from the three-people button in
  * its header (design: M3, "Overview · Caregiver · Whose care? · Whose care? sheet"): the people the
- * caregiver follows, each with what they logged last ("New ·" and a dot when the caregiver hasn't
- * seen it), the one shown now ticked, then "Follow someone new".
+ * caregiver follows, each with what they did last, an entry or a prescription answer ("New ·" and a
+ * dot when the caregiver hasn't seen it), the one shown now ticked, then "Follow someone new".
  *
  * @param viewModel the people the caregiver follows
  * @param currentUid the patient whose day the Overview shows
@@ -190,8 +190,8 @@ internal fun WhoseCareSheetContent(
 }
 
 /**
- * One person: their initial, first name and what they logged last, then a tick if shown now, a
- * chevron otherwise. Someone who shares nothing, or hasn't logged anything, has only their name.
+ * One person: their initial, first name and what they did last, then a tick if shown now, a chevron
+ * otherwise. Someone who shares nothing, or has no news yet, has only their name.
  */
 @Composable
 private fun PersonRow(

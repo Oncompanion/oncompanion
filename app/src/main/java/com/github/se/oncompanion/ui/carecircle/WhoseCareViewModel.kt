@@ -69,7 +69,11 @@ sealed interface LatestNews {
   /** When it was done, by the server's clock, in the caregiver's time zone. */
   val at: LocalDateTime
 
-  /** A journal entry they logged that the caregiver didn't write, [LatestEntry.at] when logged. */
+  /**
+   * A journal entry they logged that the caregiver didn't write.
+   *
+   * @property entry the entry, its [LatestEntry.at] when it was logged
+   */
   data class Logged(val entry: LatestEntry) : LatestNews {
     override val id: String
       get() = "entry/${entry.entry.id}"
@@ -78,7 +82,12 @@ sealed interface LatestNews {
       get() = entry.at
   }
 
-  /** Their answer to a prescription the caregiver added: [accepted] it, or rejected it. */
+  /**
+   * Their answer to a prescription the caregiver added.
+   *
+   * @property prescriptionId the prescription answered
+   * @property accepted whether they accepted it; rejected it otherwise
+   */
   data class Answered(
       val prescriptionId: String,
       val accepted: Boolean,

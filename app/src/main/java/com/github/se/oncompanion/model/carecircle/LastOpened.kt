@@ -6,9 +6,10 @@ import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 /**
- * When a caregiver last had each person's day open, as the server's time of the newest entry they
- * saw there: what the person logged since is "new" in "Whose care?". The app keeps it on Firestore
- * ([LastOpenedFirestore]), under the caregiver's own account, so it is the same on every phone.
+ * When a caregiver last had each person's day open, as the server's time of the newest entry or
+ * prescription answer they saw there: what the person logged or answered since is "new" in "Whose
+ * care?". The app keeps it on Firestore ([LastOpenedFirestore]), under the caregiver's own account,
+ * so it is the same on every phone.
  */
 interface LastOpened {
 
