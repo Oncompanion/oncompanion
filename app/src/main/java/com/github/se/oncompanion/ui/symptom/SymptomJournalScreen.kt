@@ -88,7 +88,7 @@ fun SymptomJournalScreen(
       onEntryClick = { id -> navigationActions.navigateTo(Screen.symptomDetail(id)) },
       onAddClick = { navigationActions.navigateTo(Screen.symptomAdd()) },
       onRetry = viewModel::load,
-      onSummaryClick = { navigationActions.navigateTo(Screen.SYMPTOM_SUMMARY) },
+      onSummaryClick = { navigationActions.navigateTo(Screen.symptomSummary()) },
       modifier = modifier,
       caregiverOf = caregiverOf,
       bottomBar = bottomBar,

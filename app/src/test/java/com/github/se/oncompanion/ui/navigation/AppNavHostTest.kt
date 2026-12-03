@@ -2463,16 +2463,47 @@ class AppNavHostTest {
               ),
           )
         }
+    // The summary also reads the appointments, which the default repository can't here
+    AppointmentRepositoryProvider.repository = FakeAppointmentRepository()
     setNavHost(Route.SYMPTOMS, authRepository = signedInPatient(), symptomRepository = symptoms)
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_summary).performClick()
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_summary_screen).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_period).assertIsDisplayed()
     composeTestRule.runOnIdle {
       assertEquals(Screen.SYMPTOM_SUMMARY, NavigationActions(navController).currentRoute())
+      // From the journal, the summary isn't for an appointment
+      assertNull(
+          navController.currentBackStackEntry
+              ?.arguments
+              ?.getString(Screen.SYMPTOM_SUMMARY_APPOINTMENT)
+      )
     }
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_back_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.symptoms_screen).assertIsDisplayed()
+  }
+
+  @Test
+  fun symptomSummaryRoute_withAnAppointment_startsWithIt() {
+    AppointmentRepositoryProvider.repository =
+        FakeAppointmentRepository().apply {
+          seed(
+              "patient",
+              Appointment(
+                  id = "next",
+                  title = "Oncology check-up",
+                  scheduledAt = Instant.now().plus(1, ChronoUnit.DAYS),
+                  type = AppointmentType.CONSULTATION,
+              ),
+          )
+        }
+    setNavHost(Route.SYMPTOMS, authRepository = signedInPatient())
+
+    composeTestRule.runOnIdle { navController.navigate(Screen.symptomSummary("next")) }
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_appointment).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Oncology check-up").assertIsDisplayed()
   }
 
   @Test

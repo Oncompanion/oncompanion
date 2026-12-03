@@ -107,6 +107,7 @@ import com.github.se.oncompanion.ui.symptom.SymptomDetailViewModel
 import com.github.se.oncompanion.ui.symptom.SymptomJournalScreen
 import com.github.se.oncompanion.ui.symptom.SymptomJournalViewModel
 import com.github.se.oncompanion.ui.symptom.SymptomSummaryScreen
+import com.github.se.oncompanion.ui.symptom.SymptomSummaryViewModel
 import com.github.se.oncompanion.ui.symptom.label
 import java.time.Clock
 import java.time.LocalDate
@@ -592,8 +593,22 @@ private fun SessionNavHost(
         )
       }
       // The patient's own summary: the journal offers it only to them
-      composable(Screen.SYMPTOM_SUMMARY) {
-        SymptomSummaryScreen(onBack = navigationActions::goBack)
+      composable(
+          Screen.SYMPTOM_SUMMARY,
+          arguments =
+              listOf(
+                  navArgument(Screen.SYMPTOM_SUMMARY_APPOINTMENT) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                  }
+              ),
+      ) { entry ->
+        val appointmentId = entry.arguments?.getString(Screen.SYMPTOM_SUMMARY_APPOINTMENT)
+        SymptomSummaryScreen(
+            onBack = navigationActions::goBack,
+            viewModel = viewModel { SymptomSummaryViewModel(appointmentId) },
+        )
       }
     }
     navigation(startDestination = Screen.PRESCRIPTIONS, route = Route.PRESCRIPTIONS) {
