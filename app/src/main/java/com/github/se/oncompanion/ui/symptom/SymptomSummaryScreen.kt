@@ -12,14 +12,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -27,8 +33,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.domain.symptom.SummaryPeriod
 import com.github.se.oncompanion.domain.symptom.SummaryRange
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.common.ClickableReadOnlyField
+import com.github.se.oncompanion.ui.common.LakeButton
+import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.MessageArea
@@ -51,22 +61,31 @@ fun SymptomSummaryScreen(
       uiState = uiState,
       onBack = onBack,
       onRetry = viewModel::load,
+      onChoose = viewModel::choose,
+      onChooseDates = viewModel::chooseDates,
       modifier = modifier,
   )
 }
 
 /**
- * Stateless content of the summary, so each state can be tested without a ViewModel.
+ * Stateless content of the summary, so each state can be tested without a ViewModel. It keeps only
+ * whether the period sheet or the day pickers are open, across a rotation too.
  *
  * @param onRetry reloads the summary after an error
+ * @param onChoose shows the summary over the period chosen in the sheet
+ * @param onChooseDates shows it over the days picked with "Choose dates…"
  */
 @Composable
 fun SymptomSummaryContent(
     uiState: SymptomSummaryUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    onChoose: (SummaryPeriod) -> Unit,
+    onChooseDates: (LocalDate, LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+  var isChoosing by rememberSaveable { mutableStateOf(false) }
+  var isPickingDates by rememberSaveable { mutableStateOf(false) }
   Scaffold(
       modifier = modifier.testTag(C.Tag.symptom_summary_screen),
       topBar = {
@@ -92,8 +111,38 @@ fun SymptomSummaryContent(
                   actionTestTag = C.Tag.symptom_summary_retry,
               )
             }
-        is SymptomSummaryUiState.Shown -> SummaryList(uiState)
+        is SymptomSummaryUiState.Shown ->
+            SummaryList(uiState, onChangePeriod = { isChoosing = true })
       }
+    }
+  }
+  if (uiState is SymptomSummaryUiState.Shown) {
+    val range = uiState.summary.range
+    if (isChoosing) {
+      SummaryPeriodSheet(
+          current = range,
+          choices = uiState.summary.choices,
+          onChoose = {
+            isChoosing = false
+            onChoose(it)
+          },
+          onChooseDates = {
+            isChoosing = false
+            isPickingDates = true
+          },
+          onDismiss = { isChoosing = false },
+      )
+    }
+    if (isPickingDates) {
+      SummaryDatesPicker(
+          current = range,
+          today = uiState.today,
+          onChosen = { start, end ->
+            isPickingDates = false
+            onChooseDates(start, end)
+          },
+          onDismiss = { isPickingDates = false },
+      )
     }
   }
 }
@@ -104,7 +153,7 @@ fun SymptomSummaryContent(
  * screen.
  */
 @Composable
-private fun SummaryList(state: SymptomSummaryUiState.Shown) {
+private fun SummaryList(state: SymptomSummaryUiState.Shown, onChangePeriod: () -> Unit) {
   val summary = state.summary
   LazyColumn(
       modifier = Modifier.fillMaxSize().testTag(C.Tag.symptom_summary_list),
@@ -113,9 +162,9 @@ private fun SummaryList(state: SymptomSummaryUiState.Shown) {
       contentPadding = PaddingValues(Spacing.lg),
   ) {
     state.appointment?.let { item(key = "appointment") { AppointmentHeader(it, state.today) } }
-    item(key = "period") { PeriodLine(summary.range) }
+    item(key = "period") { PeriodField(summary.range, onChangePeriod) }
     if (summary.entries.isEmpty()) {
-      item(key = "empty") { EmptyPeriod(summary.range) }
+      item(key = "empty") { EmptyPeriod(summary.range, onChangePeriod) }
     } else {
       item(key = "headline") {
         Text(
@@ -177,38 +226,43 @@ private fun AppointmentHeader(appointment: SummaryAppointment, today: LocalDate)
 }
 
 /**
- * The period shown, "Period · since your last appointment" over "12 Oct – 7 Nov". It says so when
- * the period was cut to its last days.
+ * The period shown, "Period · since your last appointment" over "12 Oct – 7 Nov": tapping it opens
+ * the period sheet. It says so when the period was cut to its last days.
  */
 @Composable
-private fun PeriodLine(range: SummaryRange) {
-  Column(Modifier.testTag(C.Tag.symptom_summary_period)) {
-    Text(
-        text =
-            stringResource(
-                R.string.symptom_summary_period_label,
-                stringResource(range.period.fieldName),
-            ),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Text(
-        text = daysBetween(range.firstDay, range.lastDay),
-        style = MaterialTheme.typography.titleMedium,
-    )
-    if (range.isLimited) {
-      Text(
-          text = stringResource(R.string.symptom_summary_period_limited),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
-  }
+private fun PeriodField(range: SummaryRange, onClick: () -> Unit) {
+  ClickableReadOnlyField(
+      value = daysBetween(range.firstDay, range.lastDay),
+      label =
+          stringResource(
+              R.string.symptom_summary_period_label,
+              stringResource(range.period.fieldName),
+          ),
+      onClick = onClick,
+      onClickLabel = stringResource(R.string.symptom_summary_period_click_label),
+      trailingIcon = {
+        // A chevron pointing down: the field opens a sheet below. Decorative, as the field is a
+        // button for screen readers
+        Icon(
+            painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            modifier = Modifier.rotate(DOWN),
+        )
+      },
+      supportingText =
+          if (range.isLimited) {
+            { Text(stringResource(R.string.symptom_summary_period_limited)) }
+          } else null,
+      modifier = Modifier.testTag(C.Tag.symptom_summary_period),
+  )
 }
 
-/** Nothing logged in the period (design: M3, "Symptoms · Summary · Nothing in this period"). */
+/**
+ * Nothing logged in the period (design: M3, "Symptoms · Summary · Nothing in this period"): which
+ * days, and a button to choose another period.
+ */
 @Composable
-private fun EmptyPeriod(range: SummaryRange) {
+private fun EmptyPeriod(range: SummaryRange, onChangePeriod: () -> Unit) {
   val days =
       if (range.firstDay == range.lastDay) {
         stringResource(
@@ -232,5 +286,17 @@ private fun EmptyPeriod(range: SummaryRange) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    LakeButton(
+        text = stringResource(R.string.symptom_summary_change_period),
+        onClick = onChangePeriod,
+        style = LakeButtonStyle.Outlined,
+        modifier =
+            Modifier.fillMaxWidth()
+                .padding(top = Spacing.lg)
+                .testTag(C.Tag.symptom_summary_change_period),
+    )
   }
 }
+
+// The period field's chevron, turned to point down
+private const val DOWN = 90f

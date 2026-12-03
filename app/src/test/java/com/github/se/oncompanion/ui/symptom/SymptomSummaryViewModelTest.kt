@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.ui.symptom
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.domain.symptom.SummaryPeriod
 import com.github.se.oncompanion.model.appointment.Appointment
 import com.github.se.oncompanion.model.appointment.AppointmentType
 import com.github.se.oncompanion.model.appointment.FakeAppointmentRepository
@@ -121,6 +122,35 @@ class SymptomSummaryViewModelTest {
         viewModel("check-up").shown().appointment,
     )
     assertNull(viewModel().shown().appointment)
+  }
+
+  @Test
+  fun choosingAPeriod_updatesTheSummaryRightAway() {
+    appointments.seed("alice", blood)
+    symptoms.seed(
+        "alice",
+        entry("week", "2026-11-05T08:00:00Z"),
+        entry("month", "2026-10-20T08:00:00Z"),
+    )
+    val vm = viewModel()
+
+    vm.choose(SummaryPeriod.LastSevenDays)
+
+    val summary = vm.shown().summary
+    assertEquals(SummaryPeriod.LastSevenDays, summary.range.period)
+    assertEquals(listOf("week"), summary.entries.map { it.id })
+  }
+
+  @Test
+  fun chosenDates_showTheSummaryFromTheStartToTheEndDay() {
+    val vm = viewModel()
+
+    vm.chooseDates(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 3))
+
+    assertEquals(
+        SummaryPeriod.Dates(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 3)),
+        vm.shown().summary.range.period,
+    )
   }
 
   @Test

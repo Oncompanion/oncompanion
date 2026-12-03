@@ -298,6 +298,11 @@ object C {
     const val symptom_summary_headline = "symptom_summary_headline"
     const val symptom_summary_empty = "symptom_summary_empty"
     const val symptom_journal_summary = "symptom_journal_summary"
+    const val symptom_summary_change_period = "symptom_summary_change_period"
+    const val symptom_summary_sheet = "symptom_summary_sheet"
+    const val symptom_summary_picker = "symptom_summary_picker"
+    const val symptom_summary_picker_confirm = "symptom_summary_picker_confirm"
+    const val symptom_summary_picker_cancel = "symptom_summary_picker_cancel"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"
     // Settings
@@ -431,6 +436,12 @@ object C {
      * [com.github.se.oncompanion.model.symptom.SymptomType] name.
      */
     fun symptomDetailStrengthBar(type: String) = "symptom_detail_strength_bar_$type"
+
+    /**
+     * A choice of the summary's period sheet, by
+     * [com.github.se.oncompanion.domain.symptom.SummaryPeriod] name, e.g. `LastSevenDays`.
+     */
+    fun symptomSummaryChoice(period: String) = "symptom_summary_choice_$period"
 
     /** The header of a day of the summary's entries; [date] is ISO. */
     fun symptomSummaryDay(date: String) = "symptom_summary_day_$date"

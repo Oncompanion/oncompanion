@@ -386,16 +386,33 @@
     <string name="symptom_summary_error_title">Couldn\'t load your symptoms summary</string>
     <!-- The appointment the summary is for: its day, time and place, e.g. "Today · 09:30 · HUG, Oncology day unit" -->
     <string name="symptom_summary_appointment_place">%1$s · %2$s · %3$s</string>
-    <!-- Over the days of the period, e.g. "Period · since your last appointment" -->
+    <!-- Over the period field, e.g. "Period · since your last appointment" -->
     <string name="symptom_summary_period_label">Period · %1$s</string>
     <string name="symptom_summary_period_since_last">since your last appointment</string>
     <string name="symptom_summary_period_last_7">last 7 days</string>
     <string name="symptom_summary_period_last_30">last 30 days</string>
     <string name="symptom_summary_period_dates">your dates</string>
-    <!-- Under the days of the period when the period was cut to its last 90 days -->
+    <!-- Under the period field when the period was cut to its last 90 days -->
     <string name="symptom_summary_period_limited">Only the last 90 days are shown</string>
+    <!-- What tapping the period field does, read by screen readers -->
+    <string name="symptom_summary_period_click_label">Change the period</string>
     <!-- A range of days, e.g. "12 Oct – 7 Nov" or "29 – 30 Oct" -->
     <string name="symptom_summary_days">%1$s – %2$s</string>
+    <!-- The sheet to choose the period (design: M3, "Symptoms · Summary · Choose period") -->
+    <string name="symptom_summary_sheet_title">Period</string>
+    <string name="symptom_summary_choice_since_last">Since your last appointment</string>
+    <!-- Under "Since your last appointment": its days and that appointment, e.g. "12 Oct – 7 Nov · Blood test" -->
+    <string name="symptom_summary_choice_since_last_hint">%1$s · %2$s</string>
+    <string name="symptom_summary_choice_last_7">Last 7 days</string>
+    <string name="symptom_summary_choice_last_30">Last 30 days</string>
+    <string name="symptom_summary_choice_dates">Choose dates…</string>
+    <string name="symptom_summary_choice_dates_hint">Pick a start day and an end day</string>
+    <!-- The two day pickers of "Choose dates…": first the start day, then the end day -->
+    <string name="symptom_summary_pick_start">Start day</string>
+    <string name="symptom_summary_pick_end">End day</string>
+    <string name="symptom_summary_pick_next">Next</string>
+    <string name="symptom_summary_pick_done">Show</string>
+    <string name="symptom_summary_pick_cancel">Cancel</string>
     <!-- The headline, e.g. "14 entries · 4 symptoms" -->
     <string name="symptom_summary_headline">%1$s · %2$s</string>
     <plurals name="symptom_summary_entries">
@@ -409,9 +426,10 @@
     <string name="symptom_summary_entries_title">Entries</string>
     <!-- No symptom in the period (design: M3, "Symptoms · Summary · Nothing in this period"), e.g. "You didn't log anything from 29 to 30 Oct." -->
     <string name="symptom_summary_empty_title">No symptoms logged in this period</string>
-    <string name="symptom_summary_empty_message">You didn\'t log anything %1$s.</string>
+    <string name="symptom_summary_empty_message">You didn\'t log anything %1$s. Choose another period to see your symptoms.</string>
     <string name="symptom_summary_empty_from">from %1$s to %2$s</string>
     <string name="symptom_summary_empty_on">on %1$s</string>
+    <string name="symptom_summary_change_period">Change period</string>
 
     <!-- Sign-in -->
     <string name="sign_in_welcome">Welcome to oncompanion</string>
