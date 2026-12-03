@@ -888,6 +888,24 @@ class PrescriptionsViewModelTest {
   }
 
   @Test
+  fun theTab_marksOnlyItsOwnSectionsNotifications() = runMarkingTest {
+    repository.seed(uid, added("p1", PrescriptionConfirmation.PENDING, by = "marc"))
+    // About an appointment that happens to have the same ID as a listed prescription
+    notifications.deliver(
+        uid,
+        addedNotification("p1").copy(kind = NotificationKind.APPOINTMENT_ADDED),
+    )
+    val viewModel = patientList()
+    advanceUntilIdle()
+
+    val open = viewModel.markSeenWhileShown()
+    runCurrent()
+
+    assertEquals(mapOf("p1" to false), seenOf())
+    open.cancel()
+  }
+
+  @Test
   fun afterLeavingTheTab_aNewOneStaysUnseen() = runMarkingTest {
     repository.seed(uid, added("p1", PrescriptionConfirmation.PENDING, by = "marc"))
     val viewModel = patientList()

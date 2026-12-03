@@ -765,7 +765,7 @@ object C {
     /** The card of the "Your circle" notification with this ID. */
     fun circleSheetCard(notificationId: String) = "circle_sheet_card_$notificationId"
 
-    /** The "See prescription" link of the notification with this ID. */
+    /** What opens the item of the notification with this ID: its link, or a symptom's row. */
     fun circleSheetOpen(notificationId: String) = "circle_sheet_open_$notificationId"
 
     // Medication reminders in the prescription form
