@@ -29,8 +29,12 @@ import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.event.Event
+import com.github.se.oncompanion.model.event.EventRegistration
 import com.github.se.oncompanion.model.event.FakeEventRegistrationRepository
 import com.github.se.oncompanion.model.event.FakeEventRepository
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.resources.C
@@ -470,6 +474,44 @@ class EventDetailScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.event_detail_confirm).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.event_detail_remove).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.event_detail_registration_error).assertDoesNotExist()
+  }
+
+  @Test
+  fun screen_showingAConfirmationForThePatient_marksItsNewsSeen() {
+    val registrations = FakeEventRegistrationRepository()
+    registrations.confirm("alice", "yoga", EventRegistration("sam", "Sam"))
+    val auth =
+        FakeAuthRepository(onSignIn = { AuthUser(uid = "alice") }).also {
+          runBlocking { it.signInWithGoogle("token") }
+        }
+    val zone = ZoneId.of("Europe/Zurich")
+    val clock = Clock.fixed(yoga.startDateTime.minusDays(1).atZone(zone).toInstant(), zone)
+    val notifications = FakeNotificationRepository { clock.instant() }
+    notifications.deliver(
+        "alice",
+        CircleNotification(
+            kind = NotificationKind.EVENT_CONFIRMED,
+            itemId = "yoga",
+            actorUid = "sam",
+            actorFirstName = "Sam",
+            createdAt = clock.instant().minusSeconds(60),
+        ),
+    )
+    val viewModel =
+        EventDetailViewModel(
+            "yoga",
+            FakeEventRepository(listOf(yoga)),
+            registrations,
+            auth,
+            clock,
+            notifications = notifications,
+        )
+    composeTestRule.setContent {
+      EventDetailScreen(eventId = "yoga", onBack = {}, viewModel = viewModel)
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.event_detail_registration_confirmed).assertIsDisplayed()
+    composeTestRule.waitUntil { notifications.notificationsOf("alice").single().seen }
   }
 
   @Test

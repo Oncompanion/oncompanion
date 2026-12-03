@@ -11,6 +11,7 @@ import com.github.se.oncompanion.domain.carecircle.CaregiverEditSession
 import com.github.se.oncompanion.domain.carecircle.CaregiverName
 import com.github.se.oncompanion.domain.carecircle.ObserveCareSection
 import com.github.se.oncompanion.domain.carecircle.ResolveSectionAccess
+import com.github.se.oncompanion.domain.notification.NotifyThePatient
 import com.github.se.oncompanion.model.appointment.Appointment
 import com.github.se.oncompanion.model.appointment.AppointmentReminder
 import com.github.se.oncompanion.model.appointment.AppointmentRepository
@@ -20,6 +21,9 @@ import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.signedInUid
 import com.github.se.oncompanion.model.carecircle.CarePermission
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.notification.NotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import com.github.se.oncompanion.ui.common.SavePhase
@@ -132,13 +136,16 @@ data class AppointmentFormUiState(
  * In caregiver mode, it adds the appointment to the planning of [patientUid], signed with the
  * caregiver's uid and first name; the rules only accept it if the patient lets them add
  * appointments. It edits one of the patient's the same way, signed as its last editor, if the
- * patient lets them edit and delete in Planning.
+ * patient lets them edit and delete in Planning. A new appointment a caregiver adds also tells the
+ * patient, in their "Your circle" sheet; an edit doesn't.
  *
  * @property zoneId the time zone the form's days and times are in
  * @param patientUid in caregiver mode, the patient whose planning gets the new or edited
  *   appointment; null for the user's own
  * @param profileRepository the caregiver's profile, for the first name the appointment is signed
  *   with
+ * @param notificationRepository where the patient is told of an appointment a caregiver added for
+ *   them
  */
 class AppointmentFormViewModel(
     private val initialDate: LocalDate,
@@ -148,10 +155,13 @@ class AppointmentFormViewModel(
     private val appointmentId: String? = null,
     private val patientUid: String? = null,
     profileRepository: UserProfileRepository = UserProfileRepositoryProvider.repository,
+    notificationRepository: NotificationRepository = NotificationRepositoryProvider.repository,
     resolveSection: ResolveSectionAccess = ResolveSectionAccess(),
 ) : ViewModel() {
   /** The first name a caregiver's appointment is signed with. */
   private val caregiverName = CaregiverName(profileRepository, authRepository)
+
+  private val notifyThePatient = NotifyThePatient(notificationRepository)
 
   private val state = MutableStateFlow(emptyState(initialDate))
   /** Draft and load/save feedback, shared by creation and editing. */
@@ -434,7 +444,15 @@ class AppointmentFormViewModel(
           else appointment.copy(addedBy = uid, addedByName = name)
         }
     if (appointmentId != null) repository.updateAppointment(owner, signed)
-    else repository.addAppointment(owner, signed)
+    else {
+      // Only a caregiver's new appointment is signed as added: the patient's own is news to nobody
+      val name = signed.addedByName
+      if (name == null) repository.addAppointment(owner, signed)
+      else
+          notifyThePatient.saveThenNotify(owner, NotificationKind.APPOINTMENT_ADDED, uid, name) {
+            repository.addAppointment(owner, signed)
+          }
+    }
     return true
   }
 
