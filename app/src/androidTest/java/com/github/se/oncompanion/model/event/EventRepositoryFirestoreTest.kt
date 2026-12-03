@@ -33,7 +33,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -356,8 +355,10 @@ class EventRepositoryFirestoreTest {
     try {
       val answer = withTimeout(10_000) { seen.receive() }
       assertEquals(id("choir"), (answer as EventLookup.Found).event.id)
-      // The server confirming the same event changes nothing to say
-      assertEquals(null, withTimeoutOrNull(2_000) { seen.receive() })
+      // The server confirming the copy changes nothing: the next answer is the next edit
+      addEvent("choir", title = "Evening choir", replace = true)
+      val next = withTimeout(10_000) { seen.receive() }
+      assertEquals("Evening choir", (next as EventLookup.Found).event.title)
     } finally {
       job.cancel()
     }
@@ -400,7 +401,6 @@ class EventRepositoryFirestoreTest {
     try {
       // Not on the phone: neither the event nor "it doesn't exist"
       assertEquals(EventLookup.NotOnPhone, withTimeout(10_000) { seen.receive() })
-      assertEquals(null, withTimeoutOrNull(2_000) { seen.receive() })
       db.enableNetwork().await()
       val answer = withTimeout(10_000) { seen.receive() }
       assertEquals(id("concert"), (answer as EventLookup.Found).event.id)

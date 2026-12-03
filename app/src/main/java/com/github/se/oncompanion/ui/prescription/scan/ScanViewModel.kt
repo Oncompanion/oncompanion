@@ -94,9 +94,10 @@ data class ScanUiState(
  * permission and drives the camera, and reports here.
  *
  * The photo of a prescription is a medical document: there is at most one, in [photoStore], shown
- * for the user to check, and it is deleted on Retake and when the screen is closed or destroyed.
- * Photos left by an earlier scan (e.g. the app was killed) are deleted when the screen opens. Once
- * a prescription is read on it, the photo goes with it to the form (see [ScanUiState.read]).
+ * for the user to check, and it is deleted on Retake and when the screen is closed or destroyed,
+ * once nothing reads it any more. Photos left by an earlier scan (e.g. the app was killed) are
+ * deleted when the screen opens. Once a prescription is read on it, the photo goes with it to the
+ * form (see [ScanUiState.read]).
  *
  * @param tipSettings whether to show the tip to hold the phone upright before the camera opens
  * @param draftFromScan reads the prescription on the photo
@@ -213,9 +214,13 @@ class ScanViewModel(
           try {
             draftFromScan(photo)
           } catch (e: CancellationException) {
-            // Only the screen's own cancellation stops here: the scanner cancelling its task is a
-            // failure like any other, or the spinner would never stop
-            if (!isActive) throw e
+            if (!isActive) {
+              // The screen is gone: the reading has let go of the photo, which is deleted now
+              photoStore.delete(photo)
+              throw e
+            }
+            // The scanner cancelling its task is a failure like any other, or the spinner would
+            // never stop
             Log.w(TAG, "The scanner cancelled its reading", e)
             ScanOutcome.NoText
           } catch (e: Exception) {
@@ -259,17 +264,18 @@ class ScanViewModel(
 
   /**
    * The user closes the scan screen: the photo is deleted, and so is a photo still being taken once
-   * it's finished.
+   * it's finished. A photo being read is deleted once the reading has let go of it.
    */
   fun onClose() {
     closed = true
-    deletePhoto()
+    if (!_uiState.value.isReading) deletePhoto()
   }
 
   // The screen is gone for good (e.g. Back, or Android cleared it): no photo must stay behind,
-  // including one read but not opened yet
+  // including one read but not opened yet. A photo being read is deleted by its reading, which is
+  // cancelled with the screen, once it has let go of the photo
   override fun onCleared() {
-    deletePhoto()
+    if (!_uiState.value.isReading) deletePhoto()
     _uiState.value.read?.let { photoStore.delete(it.photo) }
   }
 

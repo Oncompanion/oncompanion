@@ -22,9 +22,10 @@ interface EventRepository {
   suspend fun getEvent(id: String): Event?
 
   /**
-   * Emits what the phone knows of the event with [id] now and every time it changes. It is only
-   * [EventLookup.Gone] once the server says so: offline, an event never read on this phone is
-   * [EventLookup.NotOnPhone], since it may well exist.
+   * Emits what the phone knows of the event with [id] now and every time it changes. A missing
+   * event is only [EventLookup.Gone] once the server says so: offline, an event never read on this
+   * phone is [EventLookup.NotOnPhone], since it may well exist. Never emits the same value twice in
+   * a row. The flow fails if the event can't be read (e.g. the security rules deny it).
    */
   fun observeEvent(id: String): Flow<EventLookup>
 }
@@ -38,7 +39,10 @@ sealed interface EventLookup {
    */
   data class Found(val event: Event) : EventLookup
 
-  /** The server says it doesn't exist (or it can't be read). */
+  /**
+   * It doesn't exist on the server, or it is stored without a field an event needs, or with one of
+   * the wrong type.
+   */
   data object Gone : EventLookup
 
   /** Not on this phone, and the server not reached yet: offline, it may well exist. */
