@@ -5,6 +5,7 @@
 package com.github.se.oncompanion.ui.planning
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -14,12 +15,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -28,7 +28,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Dp
@@ -42,12 +41,13 @@ import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
-import com.github.se.oncompanion.ui.common.LakeTopAppBar
+import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.StoneCard
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
-import com.github.se.oncompanion.ui.common.formatDateHeading
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
@@ -59,9 +59,9 @@ import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /**
  * Calendar and agenda events supplied by the screen or preview.
@@ -200,20 +200,67 @@ fun PlanningContent(
   val locale = LocalConfiguration.current.locales[0]
   val compact = isCompactHeight()
   val showAdd = state.canAdd && actions.onAddAppointment != null
+  val density = LocalDensity.current
+  val largeFont = !compact && density.fontScale >= LARGE_FONT_SCALE
+  // At a large font the Add button joins the bar, so it never floats over the rows
+  val addInBar = showAdd && largeFont
+  val floatingAdd = showAdd && !addInBar
   // The Add button grows with the font: the list ends that far below it, so its last row can scroll
   // clear of the button (a floating action never covers another one)
-  val density = LocalDensity.current
   var addHeight by remember { mutableStateOf(0.dp) }
-  val listEnd = if (showAdd) addHeight + Spacing.lg * 2 else Spacing.lg
+  val listEnd = if (floatingAdd) addHeight + Spacing.lg * 2 else Spacing.lg
+  // Only List is built: the other views say they're coming and the list stays
+  val snackbar = remember { SnackbarHostState() }
+  val scope = rememberCoroutineScope()
+  val comingSoon = stringResource(R.string.planning_view_coming_soon)
+  val onSelectView: (PlanningView) -> Unit = { view ->
+    if (view != PlanningView.LIST) {
+      scope.launch {
+        snackbar.currentSnackbarData?.dismiss()
+        snackbar.showSnackbar(comingSoon)
+      }
+    }
+  }
+  // At a large font only the calendar stays put: the rest scrolls with the rows, so they keep room
+  val header =
+      @Composable {
+        PlanningHeader(
+            state,
+            today,
+            locale,
+            actions,
+            caregiverOf,
+            showSwitcher = !compact,
+            onSelectView = onSelectView,
+            withCalendar = !largeFont,
+        )
+      }
   Scaffold(
       modifier = modifier.fillMaxSize().testTag(C.Tag.planning_screen),
-      topBar = { if (onBack != null) PlanningPageTopBar(caregiverOf, onBack) },
+      topBar = {
+        PlanningTopBar(
+            caregiverOf,
+            state.view,
+            onSelectView,
+            switcherInBar = compact,
+            onBack = onBack,
+            onAdd =
+                actions.onAddAppointment?.takeIf { addInBar }?.let { { it(state.selectedDate) } },
+        )
+      },
       bottomBar = bottomBar,
+      // Above the floating Add button, never over it
+      snackbarHost = {
+        LakeSnackbarHost(
+            snackbar,
+            Modifier.padding(bottom = if (floatingAdd) addHeight + Spacing.lg * 2 else 0.dp),
+        )
+      },
   ) { innerPadding ->
     Box(Modifier.fillMaxSize().padding(innerPadding)) {
       // On short screens, keep the floating action clear of the scrolling calendar and agenda.
-      Column(Modifier.padding(end = if (compact && showAdd) 88.dp else 0.dp)) {
-        if (!compact) PlanningHeader(state, today, locale, actions, withTitle = onBack == null)
+      Column(Modifier.padding(end = if (compact && floatingAdd) FLOATING_ADD_ROOM else 0.dp)) {
+        if (largeFont) PlanningCalendar(state, today, locale, actions) else if (!compact) header()
         PlanningAgenda(
             state,
             zoneId,
@@ -224,11 +271,9 @@ fun PlanningContent(
             listEnd = listEnd,
             canOpenItem = actions.canOpenItem,
             header =
-                if (compact || reminderNotice != null) {
+                if (compact || largeFont || reminderNotice != null) {
                   {
-                    if (compact) {
-                      PlanningHeader(state, today, locale, actions, withTitle = onBack == null)
-                    }
+                    if (compact || largeFont) header()
                     reminderNotice?.invoke()
                   }
                 } else null,
@@ -237,13 +282,13 @@ fun PlanningContent(
       }
       actions.onAddAppointment?.let { onAdd ->
         // A caregiver only gets "+" when the patient lets them add appointments
-        if (!showAdd) return@let
+        if (!floatingAdd) return@let
         val addLabel = stringResource(R.string.planning_add)
         FloatingActionButton(
             onClick = { onAdd(state.selectedDate) },
             modifier =
                 Modifier.align(Alignment.BottomEnd)
-                    .padding(16.dp)
+                    .padding(Spacing.lg)
                     .onSizeChanged { addHeight = with(density) { it.height.toDp() } }
                     .testTag(C.Tag.planning_add)
                     .semantics { contentDescription = addLabel },
@@ -252,99 +297,6 @@ fun PlanningContent(
         }
       }
     }
-  }
-}
-
-/**
- * "← Alex's planning" on the paper lake band, when Planning opens as a page of the patient's day.
- */
-@Composable
-private fun PlanningPageTopBar(caregiverOf: String?, onBack: () -> Unit) {
-  LakeTopAppBar(
-      title =
-          caregiverOf?.let { stringResource(R.string.planning_title_for, it) }
-              ?: stringResource(R.string.planning_title),
-      navigationIcon = {
-        IconButton(onClick = onBack, modifier = Modifier.testTag(C.Tag.planning_back)) {
-          Icon(
-              painterResource(R.drawable.ic_arrow_back),
-              contentDescription = stringResource(R.string.planning_back),
-          )
-        }
-      },
-  )
-}
-
-/**
- * Shared calendar controls stay fixed in portrait and join the agenda on short windows. Without
- * [withTitle], the page's top bar already says whose planning it is.
- */
-@Composable
-private fun PlanningHeader(
-    state: PlanningUiState,
-    today: LocalDate,
-    locale: Locale,
-    actions: PlanningActions,
-    withTitle: Boolean = true,
-) {
-  val fullDate = displayDateTimeFormats().date(state.selectedDate)
-  Column {
-    if (withTitle) {
-      Text(
-          stringResource(R.string.planning_title),
-          Modifier.padding(start = 16.dp, top = 24.dp, bottom = 12.dp),
-          style = MaterialTheme.typography.headlineMedium,
-      )
-    }
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Text(
-          DateTimeFormatter.ofPattern("MMMM yyyy", locale).formatDateHeading(state.selectedDate),
-          Modifier.weight(1f),
-          style = MaterialTheme.typography.titleMedium,
-      )
-      val previousLabel = stringResource(R.string.planning_previous_week)
-      TextButton(
-          actions.onPreviousPeriod,
-          Modifier.testTag(C.Tag.planning_previous).semantics {
-            contentDescription = previousLabel
-          },
-          enabled = state.canGoToPreviousPeriod,
-      ) {
-        Text("‹")
-      }
-      val todayLabel = stringResource(R.string.planning_go_today)
-      TextButton(
-          actions.onToday,
-          Modifier.testTag(C.Tag.planning_today).semantics { contentDescription = todayLabel },
-      ) {
-        Text(stringResource(R.string.planning_today))
-      }
-      val nextLabel = stringResource(R.string.planning_next_week)
-      TextButton(
-          actions.onNextPeriod,
-          Modifier.testTag(C.Tag.planning_next).semantics { contentDescription = nextLabel },
-          enabled = state.canGoToNextPeriod,
-      ) {
-        Text("›")
-      }
-    }
-    WeekStrip(
-        state.weekStart,
-        state.selectedDate,
-        today,
-        locale,
-        actions.onDateSelected,
-    )
-    Text(
-        if (state.selectedDate == today) stringResource(R.string.planning_today_date, fullDate)
-        else fullDate,
-        Modifier.padding(16.dp).testTag(C.Tag.planning_heading),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
   }
 }
 
@@ -480,37 +432,24 @@ internal fun PlanningAgenda(
             onItemClick.takeIf { canOpenItem(item) }?.let { open -> { open(item) } },
         )
       }
+  val hasItems = state.untimedItems.isNotEmpty() || state.scheduledItems.isNotEmpty()
+  val errorTitle =
+      caregiverOf?.let { stringResource(R.string.planning_error_for, it) }
+          ?: stringResource(R.string.planning_error)
   Column(modifier.fillMaxWidth()) {
-    if (state.isLoading) {
-      val label = stringResource(R.string.planning_loading)
-      LinearProgressIndicator(
-          Modifier.fillMaxWidth().testTag(C.Tag.planning_loading).semantics {
-            contentDescription = label
-          }
-      )
-    }
-    if (state.hasError) {
-      Column(Modifier.padding(16.dp).testTag(C.Tag.planning_error)) {
-        Text(stringResource(R.string.planning_error))
-        LakeButton(
-            text = stringResource(R.string.planning_retry),
-            onClick = onRetry,
-            style = LakeButtonStyle.Text,
-            modifier = Modifier.testTag(C.Tag.planning_retry),
-        )
-      }
-    }
     if (state.isNotShared && caregiverOf != null) {
       // Keep calendar navigation available without showing the patient's unshared entries.
       Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         header?.invoke()
         NotSharedMessage(caregiverOf, CarePermission.PLANNING)
       }
-    } else if (
-        (state.untimedItems.isEmpty() && state.scheduledItems.isEmpty()) &&
-            !state.isLoading &&
-            !state.hasError
-    ) {
+    } else if (!hasItems && (state.isLoading || state.hasError)) {
+      // Nothing to show yet: placeholder rows while reading, or the error and its Retry
+      Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        header?.invoke()
+        if (state.hasError) PlanningErrorCard(errorTitle, onRetry) else PlanningSkeleton()
+      }
+    } else if (!hasItems) {
       Column(
           Modifier.fillMaxSize()
               .then(
@@ -535,6 +474,16 @@ internal fun PlanningAgenda(
         }
       }
     } else {
+      // Cached entries stay readable while they refresh or after a failed read
+      if (state.isLoading) {
+        val label = stringResource(R.string.planning_loading)
+        LinearProgressIndicator(
+            Modifier.fillMaxWidth().testTag(C.Tag.planning_loading).semantics {
+              contentDescription = label
+            }
+        )
+      }
+      if (state.hasError) PlanningErrorCard(errorTitle, onRetry)
       LazyColumn(
           Modifier.testTag(C.Tag.planning_list),
           state = listState,
@@ -583,5 +532,68 @@ private fun RowSpacing(content: @Composable () -> Unit) {
   }
 }
 
+/**
+ * Three gray rows in the shape of the agenda's cards while nothing is known yet, so the list
+ * doesn't jump when the entries arrive. Read out as loading.
+ */
+@Composable
+private fun PlanningSkeleton() {
+  val label = stringResource(R.string.planning_loading)
+  Column(
+      Modifier.fillMaxWidth().testTag(C.Tag.planning_loading).semantics {
+        contentDescription = label
+      }
+  ) {
+    repeat(SKELETON_ROWS) {
+      RowSpacing {
+        Box(
+            Modifier.fillMaxWidth()
+                .height(SKELETON_ROW_HEIGHT)
+                .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large)
+                .testTag(C.Tag.planning_skeleton)
+        )
+      }
+    }
+  }
+}
+
+/**
+ * Why the planning couldn't be read, with a Retry. A caregiver reads the patient's name in it, so
+ * they know whose planning failed.
+ */
+@Composable
+private fun PlanningErrorCard(title: String, onRetry: () -> Unit) {
+  RowSpacing {
+    StoneCard(Modifier.testTag(C.Tag.planning_error)) {
+      Column(
+          Modifier.padding(Spacing.lg),
+          verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+      ) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.planning_error_hint),
+            Modifier.testTag(C.Tag.planning_error_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LakeButton(
+            text = stringResource(R.string.planning_retry),
+            onClick = onRetry,
+            style = LakeButtonStyle.Outlined,
+            modifier = Modifier.testTag(C.Tag.planning_retry),
+        )
+      }
+    }
+  }
+}
+
+private const val SKELETON_ROWS = 3
+
+/** About one row: a title and a detail line in their card. */
+private val SKELETON_ROW_HEIGHT = 72.dp
+
 /** Rows stop at 512 dp, on the left, in a wide window. */
 private val ROW_MAX_WIDTH = 512.dp
+
+/** Room kept at the end of a compact row for the floating Add button beside it. */
+private val FLOATING_ADD_ROOM = 88.dp

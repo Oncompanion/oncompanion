@@ -47,6 +47,14 @@
     <string name="planning_until">jusqu’à\u00A0%1$s</string>
     <string name="planning_status_detail">%1$s · %2$s</string>
     <string name="planning_day_time">%1$s\u00A0%2$s</string>
+    <!-- The Planning band, view switcher and error state -->
+    <string name="planning_view_list">Liste</string>
+    <string name="planning_view_three_days">3 jours</string>
+    <string name="planning_view_week">Semaine</string>
+    <string name="planning_view_month">Mois</string>
+    <string name="planning_view_coming_soon">Cette vue arrive bientôt.</string>
+    <string name="planning_error_for">Impossible de charger le planning de %1$s.</string>
+    <string name="planning_error_hint">Veuillez réessayer.</string>
     <string name="planning_title">Planning</string>
     <string name="planning_today_chip">Aujourd’hui · %1$s</string>
     <plurals name="planning_day_doses">
