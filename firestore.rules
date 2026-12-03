@@ -516,7 +516,7 @@ service cloud.firestore {
 
       // ---------- Care circles joined ----------
       // /users/{uid}/patients/{patientUid}: the circles this caregiver joined, created with the
-      // member doc when redeeming an invite. The patient deletes it when removing the caregiver:
+      // member doc when redeeming an invite, then holding the caregiver's reminder choices. The patient deletes it when removing the caregiver:
       // the only write a patient makes into another user's data, so no link to a circle the
       // caregiver can no longer read is left behind.
       match /patients/{patientUid} {
@@ -529,6 +529,17 @@ service cloud.firestore {
                       && redeemsInvite(request.resource.data.inviteCode, patientUid)
                       && request.resource.data.patientFirstName
                              == get(invitePath(request.resource.data.inviteCode)).data.ownerFirstName;
+        // The caregiver's reminder choices for this patient, one Boolean per kind; nothing else
+        // changes, so the patient's removal still deletes them with the document
+        allow update: if isOwner(uid)
+                      && request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['remindAppointments', 'remindEvents', 'remindMedications'])
+                      && (!('remindAppointments' in request.resource.data)
+                          || request.resource.data.remindAppointments is bool)
+                      && (!('remindEvents' in request.resource.data)
+                          || request.resource.data.remindEvents is bool)
+                      && (!('remindMedications' in request.resource.data)
+                          || request.resource.data.remindMedications is bool);
         allow delete: if isOwner(patientUid);
       }
 
@@ -551,8 +562,9 @@ service cloud.firestore {
       // e.g. a caregiver added a prescription for them to review, logged a symptom, added an
       // appointment or confirmed an event registration. The caregiver's phone creates
       // it right after the item, about their own item only, signed with their uid; it
-      // never holds the item's content. Its ID is the kind and the item, so it is sent once: only
-      // the owner changes it afterwards, to mark it seen. Nobody deletes it: Firestore does,
+      // never holds the item's content. Its ID is the kind and the item, so it is sent once, except
+      // a registration confirmed again, whose news replaces it; otherwise only the owner changes it,
+      // to mark it seen. Nobody deletes it: Firestore does,
       // through a TTL policy on `expiresAt` (firestore.indexes.json). Keep in sync with
       // CircleNotification (MAX_ACTOR_NAME_LENGTH, KEPT_FOR).
       match /notifications/{notificationId} {
@@ -588,40 +600,71 @@ service cloud.firestore {
         // The item is the caregiver's own, in the collection of the notification's kind; a
         // prescription must still wait for the patient. The phone saves the item first, and the
         // server applies its writes in that order.
+        function itemOf(data) {
+          return /databases/$(database)/documents/users/$(uid)/$(kinds()[data.kind][1])/$(data.itemId);
+        }
         function isAboutOwnItem(data) {
-          let path = /databases/$(database)/documents/users/$(uid)/$(kinds()[data.kind][1])/$(data.itemId);
+          let path = itemOf(data);
           return exists(path)
               && get(path).data.get('addedBy', null) == request.auth.uid
               && (data.kind != 'PRESCRIPTION_ADDED' || confirmationOf(get(path).data) == 'PENDING');
         }
         // Sent once, ever: its marker in notificationsSent doesn't exist yet, and is written in
-        // the same batch. The marker outlives the TTL, so a resend after it is refused too.
-        function isFirstSending() {
+        // the same batch. The marker outlives the TTL, so a resend after it is refused too. A
+        // registration can be confirmed again: its marker keeps when it was last sent (the
+        // server's time), and a confirmation newer than that is sent again; a retry isn't. A marker
+        // from before it kept that time counts as the oldest. Only a registration has a
+        // confirmedAt: for the other kinds, the comparison fails and the resend is refused.
+        function isNewSending(data) {
           let marker = /databases/$(database)/documents/users/$(uid)/notificationsSent/$(notificationId);
-          return !exists(marker) && existsAfter(marker);
+          return existsAfter(marker)
+              && (!exists(marker)
+                  || get(marker).data.get('sentAt', timestamp.value(0))
+                         < get(itemOf(data)).data.confirmedAt);
+        }
+        function isCaregiversNews(data) {
+          return signedIn()
+              && !isOwner(uid)
+              && isValidNotification(data)
+              && canAddTo(uid, kinds()[data.kind][0])
+              && isAboutOwnItem(data)
+              && isNewSending(data);
         }
         allow read: if isOwner(uid);
-        allow create: if signedIn()
-                      && !isOwner(uid)
-                      && isValidNotification(request.resource.data)
-                      && canAddTo(uid, kinds()[request.resource.data.kind][0])
-                      && isAboutOwnItem(request.resource.data)
-                      && isFirstSending();
-        allow update: if isOwner(uid)
-                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen'])
-                      && request.resource.data.seen == true;
+        allow create: if isCaregiversNews(request.resource.data);
+        // The owner marks it seen; a registration confirmed again replaces it, unseen again
+        allow update: if (isOwner(uid)
+                          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen'])
+                          && request.resource.data.seen == true)
+                      || isCaregiversNews(request.resource.data);
       }
 
       // ---------- Notifications sent ----------
-      // /users/{uid}/notificationsSent/{kind}_{itemId}: an empty marker that the notification with
-      // the same ID was sent, so it is never sent twice, even after the TTL deleted it. Written
-      // only with that notification, by the caregiver who sends it; then nobody reads, changes or
-      // deletes it.
+      // /users/{uid}/notificationsSent/{kind}_{itemId}: a marker that the notification with the
+      // same ID was sent, so it is never sent twice, even after the TTL deleted it. Written only
+      // with that notification, by the caregiver who sends it, so it changes only when the
+      // notification may be sent again (a newer confirmation). It is empty, except a
+      // registration's, which keeps when it was last sent (the server's time); nobody reads or
+      // deletes a marker.
       match /notificationsSent/{notificationId} {
-        allow create: if signedIn()
-                      && request.resource.data.keys().size() == 0
-                      && getAfter(/databases/$(database)/documents/users/$(uid)/notifications/$(notificationId))
-                             .data.actorUid == request.auth.uid;
+        // The kinds that can be sent again. Keep in sync with NotificationKind.canBeSentAgain.
+        function isRegistrations() {
+          return notificationId.matches('EVENT_CONFIRMED_.*');
+        }
+        function isValidMarker(data) {
+          return isRegistrations()
+              ? data.keys().hasOnly(['sentAt']) && data.keys().hasAll(['sentAt'])
+                  && data.sentAt == request.time
+              : data.keys().size() == 0;
+        }
+        // Its notification is written in the same batch, by the same caregiver
+        function isWrittenWithItsNotification() {
+          let sent = getAfter(/databases/$(database)/documents/users/$(uid)/notifications/$(notificationId)).data;
+          return sent.actorUid == request.auth.uid && sent.createdAt == request.time;
+        }
+        allow create, update: if signedIn()
+                              && isValidMarker(request.resource.data)
+                              && isWrittenWithItsNotification();
       }
 
       // Everything personal (entries, records, reminders...) goes under the user, in a collection

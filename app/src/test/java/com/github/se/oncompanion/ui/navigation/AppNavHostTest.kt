@@ -201,6 +201,11 @@ class AppNavHostTest {
     AuthRepositoryProvider.repository = authRepository
     MedicationRepositoryProvider.repository = medicationRepository
     SymptomRepositoryProvider.repository = symptomRepository
+    // The "Your circle" sheet reads the patient's appointments for its cards: a test that sets none
+    // gets an empty fake rather than Firestore, which never answers here
+    if (AppointmentRepositoryProvider.repository === appAppointmentRepository) {
+      AppointmentRepositoryProvider.repository = FakeAppointmentRepository()
+    }
     // The patient's Overview reads the care circle's notifications for its sailboat
     NotificationRepositoryProvider.repository = notificationRepository
     // "Whose care?" remembers which days the caregiver opened: each test starts with none
@@ -784,6 +789,21 @@ class AppNavHostTest {
     composeTestRule.onNodeWithTag(C.Tag.overview_screen).assertDoesNotExist()
     composeTestRule.onNodeWithText(removedMessage("Anne")).assertIsDisplayed()
     composeTestRule.runOnIdle { assertNull(navController.previousBackStackEntry) }
+  }
+
+  @Test
+  fun caregiverMode_settings_haveNoNotificationsRow() {
+    val (auth, invites, circles) = followingCaregiver("p-anne" to "Anne")
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+    )
+    waitForTag(C.Tag.overview_whose_care)
+    composeTestRule.runOnUiThread { navController.navigate(Route.SETTINGS) }
+    waitForTag(C.Tag.settings_screen)
+    composeTestRule.onNodeWithTag(C.Tag.settings_notifications).assertDoesNotExist()
   }
 
   private fun removedMessage(firstName: String) =

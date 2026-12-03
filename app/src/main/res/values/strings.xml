@@ -99,6 +99,7 @@
     <string name="overview_greeting_afternoon_name">Good afternoon, %1$s</string>
     <string name="overview_greeting_evening">Good evening</string>
     <string name="overview_greeting_evening_name">Good evening, %1$s</string>
+    <string name="overview_date_heading">%1$s, %2$s</string>
     <string name="overview_next_appointment">NEXT APPOINTMENT</string>
     <string name="overview_today_at">Today, %1$s</string>
     <string name="overview_tomorrow_at">Tomorrow, %1$s</string>
@@ -1094,6 +1095,23 @@
     <string name="settings_text_size">Text size</string>
     <string name="settings_text_size_percent">%1$d%% · Phone setting</string>
     <string name="settings_text_size_unavailable">Couldn\'t open your phone\'s text size settings.</string>
+    <!-- The Notifications settings: one switch per kind of reminder the patient gets -->
+    <string name="notification_settings_title">Notifications</string>
+    <string name="notification_settings_summary">Choose which reminders you get</string>
+    <string name="notification_settings_intro">Choose which reminders oncompanion sends you. Your choices are saved with your account.</string>
+    <string name="notification_settings_appointments">Appointments</string>
+    <string name="notification_settings_appointments_hint">Before the appointments you set a reminder for</string>
+    <string name="notification_settings_events">Events</string>
+    <string name="notification_settings_events_hint">Before the events you registered for</string>
+    <string name="notification_settings_medications">Medications</string>
+    <string name="notification_settings_medications_hint">At the times you chose for your medications</string>
+    <!-- Shown while notifications are not yet allowed; the button asks Android -->
+    <string name="notification_settings_offer">Allow notifications to get these reminders.</string>
+    <string name="notification_settings_blocked">Notifications are blocked in Android settings, so you won\'t get these reminders.</string>
+    <!-- Only the "Care reminders" notification category is blocked in Android settings -->
+    <string name="notification_settings_channel">Care reminders are blocked in Android settings, so you won\'t get these reminders.</string>
+    <!-- Only Android's "Alarms & reminders" access is off -->
+    <string name="notification_settings_exact">Allow alarms and reminders in Android settings so these reminders arrive on time.</string>
 
     <!-- Medication reminders in the prescription form -->
     <string name="medication_reminders_section">Reminders</string>
@@ -1125,6 +1143,18 @@
     <string name="circle_sheet_confirmed">Confirmed</string>
     <string name="circle_sheet_rejected">Rejected</string>
     <string name="circle_sheet_see_prescription">See prescription</string>
+    <!-- Who added an appointment and when, e.g. "Sophie · 18:30 · added" -->
+    <string name="circle_sheet_added_appointment">%1$s · %2$s · added</string>
+    <!-- Who logged a symptom for the patient and when, e.g. "Sophie · 07:50 · logged for you" -->
+    <string name="circle_sheet_logged_for_you">%1$s · %2$s · logged for you</string>
+    <!-- Who confirmed the patient's registration to an event and when, e.g. "Marc · 09:40 · confirmed for you" -->
+    <string name="circle_sheet_confirmed_for_you">%1$s · %2$s · confirmed for you</string>
+    <string name="circle_sheet_see_appointment">See appointment</string>
+    <string name="circle_sheet_see_event">See event</string>
+    <string name="circle_sheet_appointment_gone">This appointment no longer exists</string>
+    <string name="circle_sheet_event_gone">This event no longer exists</string>
+    <!-- An event confirmed for the patient whose details haven't reached the phone yet, offline -->
+    <string name="circle_sheet_event_pending">Event details will show once you\'re back online</string>
     <string name="circle_sheet_title">Your circle</string>
     <string name="circle_sheet_manage">Manage</string>
     <!-- What screen readers say for "Manage" -->
