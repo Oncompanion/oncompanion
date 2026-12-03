@@ -398,23 +398,29 @@ class WhoseCareViewModel(
 
   /**
    * [patientUid]'s newest answer to a prescription [caregiverUid] added, accepted or rejected,
-   * live; none if unreadable, or answered before answers were timed.
+   * live; none if unreadable, or answered before answers were timed. The kept and the rejected
+   * prescriptions are read apart, so one that can't be read leaves the other's answers.
    */
   private fun answeredBy(patientUid: String, caregiverUid: String): Flow<NewsItem?> =
       combine(
-              medicationRepository.observePrescriptions(patientUid),
-              medicationRepository.observeRejectedPrescriptions(patientUid, caregiverUid),
-          ) { kept, rejected ->
-            (kept + rejected)
-                .filter { it.addedBy == caregiverUid }
-                .mapNotNull(::answerTo)
-                .maxByOrNull { it.at }
-          }
-          .catch { e ->
-            if (e is CancellationException) throw e
-            Log.w(TAG, "Couldn't read the prescriptions of $patientUid; no answer", e)
-            emit(null)
-          }
+          medicationRepository.observePrescriptions(patientUid).orNoneIfUnreadable(),
+          medicationRepository
+              .observeRejectedPrescriptions(patientUid, caregiverUid)
+              .orNoneIfUnreadable(),
+      ) { kept, rejected ->
+        (kept + rejected)
+            .filter { it.addedBy == caregiverUid }
+            .mapNotNull(::answerTo)
+            .maxByOrNull { it.at }
+      }
+
+  /** These prescriptions, or none once they can't be read. */
+  private fun Flow<List<Prescription>>.orNoneIfUnreadable(): Flow<List<Prescription>> = catch { e ->
+    if (e is CancellationException) throw e
+    // The type only: a Firestore error's message can name the document path (AGENTS.md)
+    Log.w(TAG, "Couldn't read some prescriptions; no answer from them: ${e.javaClass.simpleName}")
+    emit(emptyList())
+  }
 
   /** What each circle's patient answers about [caregiverUid], live. */
   private fun followed(circles: List<JoinedCareCircle>, caregiverUid: String): Flow<List<Answer>> =

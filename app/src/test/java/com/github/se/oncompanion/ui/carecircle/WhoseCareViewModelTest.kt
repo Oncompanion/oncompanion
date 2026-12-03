@@ -805,6 +805,35 @@ class WhoseCareViewModelTest {
   }
 
   @Test
+  fun keptOrRejectedPrescriptionsThatCantBeRead_leaveTheOthersAnswers() = runTest {
+    val denied = IllegalStateException("permission denied")
+    // Anne's kept prescriptions can't be read, Léa's rejected ones can't
+    val partlyUnreadable =
+        object : MedicationRepository by prescriptions {
+          override fun observePrescriptions(uid: String) =
+              if (uid == "p-anne") flow { throw denied }
+              else prescriptions.observePrescriptions(uid)
+
+          override fun observeRejectedPrescriptions(uid: String, addedBy: String) =
+              if (uid == "p-lea") flow { throw denied }
+              else prescriptions.observeRejectedPrescriptions(uid, addedBy)
+        }
+    for (uid in listOf("p-anne", "p-lea")) {
+      follow(uid, uid, CarePermission.PRESCRIPTIONS)
+      answers(uid, "$uid-rejected", answeredAt = at(8, 10), accepted = false)
+      answers(uid, "$uid-accepted", answeredAt = at(8, 20))
+    }
+
+    val vm = viewModel(medicationRepository = partlyUnreadable)
+    advanceUntilIdle()
+
+    // Each keeps the answer from the prescriptions still readable
+    val news = vm.state.news.mapValues { it.value.latest }
+    assertEquals(answered("p-anne-rejected", accepted = false, 8, 10), news["p-anne"])
+    assertEquals(answered("p-lea-accepted", accepted = true, 8, 20), news["p-lea"])
+  }
+
+  @Test
   fun lakeBoats_theNextPersonBehind_thenTheFarBoatForTheRest_newsFirst() {
     fun person(name: String) = FollowedPatient("p-$name", name, setOf(CarePermission.PLANNING))
     val (alex, anne, jean, lea, marc) = listOf("Alex", "Anne", "Jean", "Léa", "Marc").map(::person)
