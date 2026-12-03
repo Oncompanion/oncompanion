@@ -1,9 +1,11 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.appointment
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /**
  * Reads and writes a patient's appointments, independently of Firebase. Callers resolve the patient
@@ -14,6 +16,11 @@ import kotlinx.coroutines.flow.Flow
  * [com.github.se.oncompanion.model.session.RejectedWrites], which tells the user.
  */
 interface AppointmentRepository {
+
+  /** Reads only device-cached appointments, without waiting for the network. */
+  suspend fun getCachedAppointments(uid: String): List<Appointment> =
+      observeAppointments(uid).first()
+
   /**
    * Emits locally available appointments for [uid], then each change, ordered by scheduled time
    * ascending and by ID for equal times. An empty cache can initially emit an empty list. Read

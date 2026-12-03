@@ -106,20 +106,37 @@ class ReconcileAppointmentReminders(
         emit(AppointmentReminderSync.FAILED)
       }
 
+  /**
+   * Rebuilds [owner]'s cached reminders using the same timing and deduplication rules as live
+   * updates.
+   */
+  internal fun restore(
+      owner: String,
+      entries: List<Appointment>,
+      enabled: Boolean = true,
+  ): AppointmentReminderSync {
+    if (!enabled) pauseSaved(owner)
+    return reconcile(owner, entries, enabled, true, removeMissing = false)
+  }
+
   private fun reconcile(
       owner: String,
       entries: List<Appointment>,
       enabled: Boolean,
       repairUndelivered: Boolean,
+      removeMissing: Boolean = true,
   ): AppointmentReminderSync = SessionAccess.immediate {
     // A late snapshot cannot schedule for an account whose auth callback has not arrived yet.
     if (auth.currentUser?.uid != owner) return@immediate AppointmentReminderSync.IDLE
     val now = clock.instant()
     val saved = plans.read(owner).toMutableMap()
     val eligible = eligibleAppointments(entries, now)
+    // A cache miss is not proof of deletion; explicit cached changes still apply.
+    val known = entries.map { it.id }.toSet()
     val ended = entries.filter { it.scheduledAt <= now }.map { it.id }.toSet()
     for (id in saved.keys.toList() - eligible.keys) {
-      // An appointment that ended keeps the notification it already showed
+      if (!removeMissing && id !in known) continue
+      // An appointment that ended keeps the notification it already showed.
       if (id !in ended || !scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
       saved.remove(id)
       plans.write(owner, saved)
