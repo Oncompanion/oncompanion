@@ -4,10 +4,12 @@ package com.github.se.oncompanion.ui.symptom
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -531,6 +533,25 @@ class SymptomSummaryScreenTest {
     labels.map(::boundsOfText).zipWithNext().forEachIndexed { index, (above, below) ->
       assertTrue(labels[index + 1], above.bottom <= below.top + 0.5.dp)
     }
+  }
+
+  @Test
+  fun aLongPeriodOnANarrowChart_keepsConsecutiveDotsApart() {
+    // 3 and 4 November, both logged without an intensity, among the last 90 days
+    val noIntensity =
+        listOf("2026-11-03", "2026-11-04").map {
+          evening.copy(id = it, occurredAt = Instant.parse("${it}T08:00:00Z"))
+        }
+    val days =
+        shown(
+                noIntensity,
+                period = SummaryPeriod.Dates(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 11, 6)),
+            )
+            .summary
+            .days
+    composeTestRule.setContent { SummaryChart(days, today, Modifier.width(280.dp)) }
+
+    assertTrue(boundsOfBar("2026-11-03").right < boundsOfBar("2026-11-04").left)
   }
 
   @Test

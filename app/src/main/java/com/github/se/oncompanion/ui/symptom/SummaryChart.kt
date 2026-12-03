@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -156,8 +155,10 @@ private fun LevelLabels(plotHeight: Dp) {
 @Composable
 private fun Bars(days: List<SummaryDay>, plotHeight: Dp) {
   BoxWithConstraints(Modifier.fillMaxWidth().height(plotHeight)) {
-    // Bars thin out as the period grows, up to a narrow bar for a short one
-    val barWidth = minOf(maxWidth / days.size * BAR_FRACTION, MAX_BAR_WIDTH)
+    // Bars and dots thin out as the period grows, so two days in a row never touch
+    val slot = maxWidth / days.size
+    val barWidth = minOf(slot * BAR_FRACTION, MAX_BAR_WIDTH)
+    val dotSize = minOf(slot * DOT_FRACTION, DOT_SIZE)
     val lineColor = MaterialTheme.colorScheme.outlineVariant
     LEVELS.forEach { (level, _) ->
       Box(
@@ -175,14 +176,20 @@ private fun Bars(days: List<SummaryDay>, plotHeight: Dp) {
             .background(lineColor)
     )
     Row(Modifier.fillMaxWidth().fillMaxHeight()) {
-      days.forEach { day -> DayMark(day, barWidth, plotHeight, Modifier.weight(1f)) }
+      days.forEach { day -> DayMark(day, barWidth, dotSize, plotHeight, Modifier.weight(1f)) }
     }
   }
 }
 
 /** One day: a bar as high as its strongest strength, an open dot, or nothing. */
 @Composable
-private fun DayMark(day: SummaryDay, barWidth: Dp, plotHeight: Dp, modifier: Modifier = Modifier) {
+private fun DayMark(
+    day: SummaryDay,
+    barWidth: Dp,
+    dotSize: Dp,
+    plotHeight: Dp,
+    modifier: Modifier = Modifier,
+) {
   Box(modifier.fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
     val color = MaterialTheme.colorScheme.primary
     val tag = Modifier.testTag(C.Tag.symptomSummaryBar(day.date.toString()))
@@ -194,11 +201,10 @@ private fun DayMark(day: SummaryDay, barWidth: Dp, plotHeight: Dp, modifier: Mod
                   .clip(MaterialTheme.shapes.small)
                   .background(color)
           )
-      // Wider than a day's slot in a long period: it may spread over its empty neighbors
       day.hasEntries ->
           Box(
               tag.padding(bottom = Spacing.xxs)
-                  .requiredSize(DOT_SIZE)
+                  .size(dotSize)
                   .border(DOT_BORDER, color, MaterialTheme.shapes.full)
           )
     }
@@ -297,5 +303,6 @@ private const val BAR_FRACTION = 0.55f
 private val MAX_BAR_WIDTH = 10.dp
 private val LINE_WIDTH = 1.dp
 private val DOT_SIZE = 8.dp
+private const val DOT_FRACTION = 0.8f
 private val DOT_BORDER = 1.5.dp
 private const val DAYS_PER_LABEL = 7
