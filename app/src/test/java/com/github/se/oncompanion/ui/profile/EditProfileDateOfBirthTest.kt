@@ -1,3 +1,5 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.profile
@@ -5,6 +7,7 @@ package com.github.se.oncompanion.ui.profile
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,8 +28,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
+import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
@@ -37,6 +42,8 @@ import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.auth.FakeGoogleCredentialProvider
+import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.showKeyboard
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
@@ -44,11 +51,13 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /** The date of birth of Edit profile, typed or picked. In British English: DD/MM/YYYY. */
@@ -92,6 +101,116 @@ class EditProfileDateOfBirthTest {
   }
 
   private fun node(tag: String) = compose.onNodeWithTag(tag)
+
+  @Test
+  fun numericDatePreferencesChangeTheInputOrderAndKeepTheSelectedDay() {
+    val cases =
+        listOf(
+            Triple(DateFormatPreference.YEAR_MONTH_DAY, "19680312", "1968-03-12"),
+            Triple(DateFormatPreference.DAY_MONTH_YEAR, "12031968", "12/03/1968"),
+        )
+    var selected by mutableStateOf<LocalDate?>(null)
+    var typed by mutableStateOf<String?>(null)
+    var choice by mutableStateOf(cases.first().first)
+    compose.setContent {
+      OncompanionTheme {
+        val formats = DateTimeFormats(Locale.UK, "d MMM y", true, dateChoice = choice)
+        CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+          DateOfBirthField(
+              date = selected,
+              typed = typed,
+              enabled = true,
+              today = today,
+              onDateChange = { selected = it },
+              onTyped = { digits, date ->
+                typed = digits
+                selected = date
+              },
+          )
+        }
+      }
+    }
+
+    for ((dateChoice, digits, display) in cases) {
+      compose.runOnIdle {
+        selected = null
+        typed = null
+        choice = dateChoice
+      }
+      node(C.Tag.edit_profile_date_of_birth).performTextInput(digits)
+      node(C.Tag.edit_profile_date_of_birth).assertTextContains(display)
+      assertEquals(born, selected)
+    }
+  }
+
+  @Test
+  fun deviceRegionChange_reformatsACompleteDraftAndPreservesItsDay() {
+    val (vm, _) = model()
+    val screen = @Composable { EditProfileScreen(onBack = {}, onSaved = {}, viewModel = vm) }
+    compose.setContent(screen)
+    compose.waitUntil(5000) { vm.uiState.value.status == EditProfileStatus.READY }
+    field().performTextInput("04051968")
+    field().assertTextContains("04/05/1968")
+
+    compose.runOnIdle { RuntimeEnvironment.setQualifiers("en-rUS") }
+    compose.activityRule.scenario.recreate()
+    compose.activity.setContent(content = screen)
+
+    field().assertTextContains("05/04/1968")
+    compose.runOnIdle { assertEquals(LocalDate.of(1968, 5, 4), vm.uiState.value.dateOfBirth) }
+  }
+
+  @Test
+  fun deviceRegionChange_keepsTheOrderOfAnUnfinishedDraftUntilItParses() {
+    val (vm, _) = model()
+    val screen = @Composable { EditProfileScreen(onBack = {}, onSaved = {}, viewModel = vm) }
+    compose.setContent(screen)
+    compose.waitUntil(5000) { vm.uiState.value.status == EditProfileStatus.READY }
+    field().performTextInput("0405")
+
+    compose.runOnIdle { RuntimeEnvironment.setQualifiers("en-rUS") }
+    compose.activityRule.scenario.recreate()
+    compose.activity.setContent(content = screen)
+
+    field().assertTextContains("04/05")
+    field().requestFocus().assertTextContains("DD/MM/YYYY")
+    node(C.Tag.edit_profile_save).performScrollTo().assertIsNotEnabled()
+    field().performTextReplacement("04051968")
+    field().assertTextContains("05/04/1968")
+    compose.runOnIdle { assertEquals(LocalDate.of(1968, 5, 4), vm.uiState.value.dateOfBirth) }
+  }
+
+  @Test
+  fun formatChange_clearingAnInvalidDraftUsesTheNewOrder() {
+    val (vm, _) = model()
+    val screen = @Composable { EditProfileScreen(onBack = {}, onSaved = {}, viewModel = vm) }
+    compose.setContent(screen)
+    compose.waitUntil(5000) { vm.uiState.value.status == EditProfileStatus.READY }
+    field().performTextInput("31021968")
+    compose.runOnIdle { RuntimeEnvironment.setQualifiers("en-rUS") }
+    compose.activityRule.scenario.recreate()
+    compose.activity.setContent(content = screen)
+    field().assertTextContains("31/02/1968")
+    field().performTextClearance()
+    field().assertTextContains("MM/DD/YYYY")
+    field().performTextInput("05041968")
+    compose.runOnIdle { assertEquals(LocalDate.of(1968, 5, 4), vm.uiState.value.dateOfBirth) }
+  }
+
+  @Test
+  fun formatChange_aPickedDateReplacesAnUnfinishedDraft() {
+    val (vm, _) = model()
+    val screen = @Composable { EditProfileScreen(onBack = {}, onSaved = {}, viewModel = vm) }
+    compose.setContent(screen)
+    compose.waitUntil(5000) { vm.uiState.value.status == EditProfileStatus.READY }
+    field().performTextInput("0405")
+    node(C.Tag.edit_profile_date_of_birth_pick).performScrollTo().performClick()
+    node(C.Tag.edit_profile_date_of_birth_confirm).performClick()
+    compose.runOnIdle { assertEquals(vm.uiState.value.today, vm.uiState.value.dateOfBirth) }
+    field().performTextClearance()
+    field().performTextInput("12031968")
+    compose.runOnIdle { assertEquals(born, vm.uiState.value.dateOfBirth) }
+  }
 
   private fun field() = node(C.Tag.edit_profile_date_of_birth).performScrollTo()
 
@@ -289,11 +408,11 @@ class EditProfileDateOfBirthTest {
   }
 
   /**
-   * A day tapped in the picker but not confirmed yet survives the phone being turned and the user
+   * A day tapped in the picker but not confirmed yet survives a device region change and the user
    * switching to another app and back: OK then sets that day.
    */
   @Test
-  fun unconfirmedPickedDay_survivesRotationAndAppSwitch() {
+  fun unconfirmedPickedDay_survivesRegionChangeAndAppSwitch() {
     val (vm, profiles) = model()
     profiles.seed(UserProfile("uid-1", Role.PATIENT, "Alex", dateOfBirth = born))
     val screen = @Composable { EditProfileScreen(onBack = {}, onSaved = {}, viewModel = vm) }
@@ -309,6 +428,7 @@ class EditProfileDateOfBirthTest {
                 },
             LocalDate.of(1968, 3, 20) to
                 {
+                  compose.runOnIdle { RuntimeEnvironment.setQualifiers("en-rUS") }
                   compose.activityRule.scenario.recreate()
                   compose.activity.setContent(content = screen)
                 },
@@ -323,7 +443,8 @@ class EditProfileDateOfBirthTest {
       // The tapped day is selected: the headline shows it
       compose.onNodeWithText("${day.dayOfMonth} Mar 1968", substring = true).assertExists()
       interrupt()
-      compose.onNodeWithText("${day.dayOfMonth} Mar 1968", substring = true).assertExists()
+      val updatedDate = if (day.dayOfMonth == 20) "Mar 20, 1968" else "14 Mar 1968"
+      compose.onNodeWithText(updatedDate, substring = true).assertExists()
       node(C.Tag.edit_profile_date_of_birth_picker).assertExists()
       node(C.Tag.edit_profile_date_of_birth_confirm).performClick()
       compose.runOnIdle { assertEquals(day, vm.uiState.value.dateOfBirth) }
@@ -343,7 +464,9 @@ class EditProfileDateOfBirthTest {
         FakeUserProfileRepository().apply { seed(UserProfile("uid-1", Role.PATIENT, "Alex")) }
     val clock = Clock.fixed(Instant.parse("2026-11-01T10:00:00Z"), ZoneId.of("Europe/Zurich"))
     val signOut =
-        SignOut(auth, FakeLocalSessionRepository()).apply { initialize(FakeCleanupJournal()) }
+        SignOut(auth, FakeLocalSessionRepository(), reminders = FakeReminderCleanup()).apply {
+          initialize(FakeCleanupJournal())
+        }
     // Edit profile, then Profile, then Edit profile again, each with its own ViewModel (built
     // outside the composition, as the screens' own viewModel { } factory would)
     val firstEdit = EditProfileViewModel(auth, profiles, clock)

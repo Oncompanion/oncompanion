@@ -21,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.reminder.ReminderCleanupProvider
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.settings.AppearancePreference
 import com.github.se.oncompanion.model.settings.FakeSettingsRepository
@@ -67,6 +68,7 @@ class MainActivityTest {
           AuthRepositoryProvider.repository = auth
           SignOutProvider.signOut = SignOut(auth, FakeLocalSessionRepository())
           SpeechRecognizerProvider.reset()
+          ReminderCleanupProvider.reset()
         }
 
         override fun after() {
@@ -74,6 +76,7 @@ class MainActivityTest {
           AuthRepositoryProvider.repository = originalAuth
           SignOutProvider.signOut = originalSignOut
           SpeechRecognizerProvider.reset()
+          ReminderCleanupProvider.reset()
         }
       }
 
@@ -323,5 +326,17 @@ class MainActivityTest {
           .appearance == AppearancePreference.DARK
     }
     composeTestRule.onNodeWithTag(C.Tag.main_screen_container).assertIsDisplayed()
+  }
+
+  @Test
+  fun startupInstallsReminderCleanupBeforeSignOutCanRun() {
+    val receipts =
+        composeTestRule.activity.getSharedPreferences(
+            "appointment_reminder_plans",
+            android.content.Context.MODE_PRIVATE,
+        )
+    receipts.edit().putString("bootstrap-owner", "receipt").commit()
+    ReminderCleanupProvider.cleanup.clear("bootstrap-owner")
+    assertFalse(receipts.contains("bootstrap-owner"))
   }
 }

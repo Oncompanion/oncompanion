@@ -72,6 +72,7 @@ import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
+import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.model.speech.FakeSpeechRecognizer
 import com.github.se.oncompanion.model.speech.SpeechRecognizer
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
@@ -83,7 +84,9 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.colorAt
+import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LakeButtonDefaults
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.common.TodayMedication
 import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -117,6 +120,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -136,7 +140,7 @@ class OverviewScreenTest {
 
   private val context: Context = ApplicationProvider.getApplicationContext()
 
-  /** Saturday 3 October 2026, 9:00. */
+  /** Oct 3, 2026 2026, 9:00. */
   private val morning = LocalDateTime.of(2026, 10, 3, 9, 0)
 
   private val appointment =
@@ -301,14 +305,37 @@ class OverviewScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.overview_greeting)
         .assertTextEquals(context.getString(R.string.overview_greeting_evening))
-    composeTestRule.onNodeWithTag(C.Tag.overview_date).assertTextEquals("Saturday 3 October")
+    composeTestRule.onNodeWithTag(C.Tag.overview_date).assertTextEquals("Saturday, Oct 3, 2026")
   }
 
   @Test
   @Config(qualifiers = "fr-rCH")
-  fun dateHeadingStartsWithACapitalInFrench() {
+  fun dateHeadingUsesFrenchWeekdayAndMonthNames() {
     setContent(loaded.copy(now = morning))
-    composeTestRule.onNodeWithTag(C.Tag.overview_date).assertTextEquals("Samedi 3 octobre")
+    composeTestRule.onNodeWithTag(C.Tag.overview_date).assertTextEquals("samedi 3 oct. 2026")
+  }
+
+  @Test
+  @Config(qualifiers = "en-rUS")
+  fun dateHeadingKeepsTheWeekdayWhenTheSelectedFormatChanges() {
+    var choice by mutableStateOf(DateFormatPreference.DAY_MONTH_YEAR)
+    composeTestRule.setContent {
+      val formats = DateTimeFormats(Locale.US, "MMM d, y", true, dateChoice = choice)
+      CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+        OverviewContent(
+            uiState = loaded,
+            onShortcutClick = {},
+            onOpenPlanning = {},
+            onOpenAppointment = {},
+            onRetry = {},
+        )
+      }
+    }
+
+    val heading = composeTestRule.onNodeWithTag(C.Tag.overview_date)
+    heading.assertTextEquals("Saturday, 03/10/2026")
+    composeTestRule.runOnIdle { choice = DateFormatPreference.YEAR_MONTH_DAY }
+    heading.assertTextEquals("Saturday, 2026-10-03")
   }
 
   // ----- Each state -----
@@ -380,7 +407,7 @@ class OverviewScreenTest {
     val card = C.Tag.overview_next_appointment
     composeTestRule.onNodeWithTag(card).assertIsDisplayed()
     assertTextInside("Oncology check-up", card)
-    assertTextInside("Tomorrow, Sun 4 Oct · 09:30", card)
+    assertTextInside("Tomorrow, Oct 4, 2026 · 9:30 AM", card)
     assertTextInside("HUG, Oncology day unit", card)
   }
 
@@ -389,8 +416,8 @@ class OverviewScreenTest {
     var state by mutableStateOf(loaded)
     composeTestRule.setContent { OverviewContent(state, {}, {}, {}, {}, caregiverOf = "Anne") }
     listOf(
-            morning.withHour(15) to "Today, Sat 3 Oct · 15:00",
-            morning.plusDays(5) to "Thu 8 Oct · 09:00",
+            morning.withHour(15) to "Today, Oct 3, 2026 · 3:00 PM",
+            morning.plusDays(5) to "Oct 8, 2026 · 9:00 AM",
         )
         .forEach { (time, shown) ->
           state = loaded.copy(nextAppointment = appointment.copy(dateTime = time, place = null))
@@ -416,7 +443,7 @@ class OverviewScreenTest {
       assertTextInside(entry.title, row)
       assertTextInside(entry.subtitle!!, row)
     }
-    assertTextInside("08:00", C.Tag.overviewTodayItem("med"))
+    assertTextInside("8:00 AM", C.Tag.overviewTodayItem("med"))
     composeTestRule
         .onNode(
             hasContentDescription(context.getString(R.string.overview_done)) and
@@ -459,7 +486,7 @@ class OverviewScreenTest {
         )
 
     assertTextInside("Gentle yoga for patients", C.Tag.overview_next_up)
-    assertTextInside("10:00 · Wellness center", C.Tag.overview_next_up)
+    assertTextInside("10:00 AM · Wellness center", C.Tag.overview_next_up)
     val medication = C.Tag.overviewMedication(ondansetron.key)
     assertTextInside("Ondansetron 8 mg", medication)
     assertTextInside("Twice a day", medication)
@@ -496,11 +523,11 @@ class OverviewScreenTest {
     }
     val checkUp = NextUp(TodayItemKind.APPOINTMENT, "check-up", "Check-up", morning.withHour(15))
     listOf(
-            checkUp.copy(place = "HUG") to "15:00 · HUG",
-            checkUp.copy(dateTime = appointment.dateTime) to "Tomorrow, Sun 4 Oct · 09:30",
+            checkUp.copy(place = "HUG") to "3:00 PM · HUG",
+            checkUp.copy(dateTime = appointment.dateTime) to "Tomorrow, Oct 4, 2026 · 9:30 AM",
             checkUp.copy(dateTime = morning.plusDays(5), place = "HUG") to
-                "Thu 8 Oct · 09:00 · HUG",
-            checkUp.copy(kind = TodayItemKind.EVENT, id = "yoga", place = " ") to "15:00",
+                "Oct 8, 2026 · 9:00 AM · HUG",
+            checkUp.copy(kind = TodayItemKind.EVENT, id = "yoga", place = " ") to "3:00 PM",
         )
         .forEach { (nextUp, shown) ->
           state = loaded.copy(nextUp = nextUp)
@@ -999,7 +1026,7 @@ class OverviewScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.overview_whose_care)
         .assertTextContains(context.getString(R.string.overview_care_of, "Anne"))
-        .assertTextContains("Saturday 3 October")
+        .assertTextContains("Saturday, Oct 3, 2026")
         .performClick()
     composeTestRule.runOnIdle { assertEquals(1, switches) }
   }
@@ -1491,7 +1518,7 @@ class OverviewScreenTest {
         composeTestRule
             .onNode(hasText(text) and hasAnyAncestor(hasTestTag(row)), useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
-    assertTrue("08:00 above its title", textIn("08:00").bottom <= textIn(med.title).top)
+    assertTrue("08:00 above its title", textIn("8:00 AM").bottom <= textIn(med.title).top)
     listOf(
             C.Tag.overview_whose_care,
             C.Tag.overview_next_appointment,
@@ -1535,7 +1562,7 @@ class OverviewScreenTest {
         composeTestRule
             .onNode(hasText(text) and hasAnyAncestor(hasTestTag(row)), useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
-    val time = textIn("08:00")
+    val time = textIn("8:00 AM")
     val title = textIn("Title med")
     assertTrue("same line", time.top < title.bottom && title.top < time.bottom)
     assertTrue("the time first", time.right <= title.left)
@@ -1589,7 +1616,7 @@ class OverviewScreenTest {
           val date =
               composeTestRule
                   .onNode(
-                      hasText("Tomorrow, Sun 4 Oct · 09:30") and
+                      hasText("Tomorrow, Oct 4, 2026 · 9:30 AM") and
                           hasAnyAncestor(hasTestTag(C.Tag.overview_next_appointment)),
                       useUnmergedTree = true,
                   )

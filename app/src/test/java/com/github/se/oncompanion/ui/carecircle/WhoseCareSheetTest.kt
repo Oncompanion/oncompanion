@@ -1,7 +1,9 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,15 +23,20 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.model.carecircle.CarePermission
+import com.github.se.oncompanion.model.settings.DateFormatPreference
+import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.overview.LatestEntry
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -92,16 +99,21 @@ class WhoseCareSheetTest {
   /** What the sheet was asked to do, in order. */
   private val calls = mutableListOf<String>()
 
-  private fun show(state: WhoseCareUiState = fourPeople) {
+  private fun show(
+      state: WhoseCareUiState = fourPeople,
+      formats: DateTimeFormats = DateTimeFormats(Locale.US, "MMM d, y", true),
+  ) {
     compose.setContent {
-      WhoseCareSheetContent(
-          uiState = state,
-          currentUid = alex.uid,
-          onChoose = { calls += "choose ${it.firstName}" },
-          onDismiss = { calls += "dismiss" },
-          onFollowSomeoneNew = { calls += "follow" },
-          onRetry = { calls += "retry" },
-      )
+      CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+        WhoseCareSheetContent(
+            uiState = state,
+            currentUid = alex.uid,
+            onChoose = { calls += "choose ${it.firstName}" },
+            onDismiss = { calls += "dismiss" },
+            onFollowSomeoneNew = { calls += "follow" },
+            onRetry = { calls += "retry" },
+        )
+      }
     }
   }
 
@@ -177,6 +189,14 @@ class WhoseCareSheetTest {
   }
 
   @Test
+  fun newsUsesTheSelectedTwelveHourClock() {
+    show(formats = DateTimeFormats(Locale.US, "MMM d, y", false))
+    compose
+        .onNodeWithTag(C.Tag.whoseCareNews(anne.uid), useUnmergedTree = true)
+        .assertTextEquals("New · Nausea\u00A03/10 · 9:15 AM")
+  }
+
+  @Test
   fun eachLine_saysWhatThePersonLoggedLast_andWhen_newInBoldWithADot() {
     val cases =
         listOf(
@@ -190,7 +210,7 @@ class WhoseCareSheetTest {
             Triple(
                 "p-lea",
                 news(SymptomType.PAIN, 6, LocalTime.of(7, 5), daysAgo = 3),
-                "Pain\u00A06/10 · Wed 25 Nov at 07:05",
+                "Pain\u00A06/10 · Nov 25, 2026 at 07:05",
             ),
         )
     show(fourPeople.copy(news = cases.associate { (uid, news, _) -> uid to news }))
@@ -215,6 +235,24 @@ class WhoseCareSheetTest {
     compose
         .onNodeWithTag(C.Tag.whoseCareNews(anne.uid), useUnmergedTree = true)
         .assertTextEquals("Nouveau · Nausées 3/10 · 09:15")
+  }
+
+  @Test
+  fun olderActivityUsesTheSelectedDateAndTimeFormats() {
+    val oldActivity = news(SymptomType.FATIGUE, 4, LocalTime.of(20, 15), daysAgo = 3)
+    show(
+        fourPeople.copy(news = mapOf("p-jean" to oldActivity)),
+        DateTimeFormats(
+            Locale.US,
+            "MMM d, y",
+            true,
+            DateFormatPreference.YEAR_MONTH_DAY,
+            TimeFormatPreference.TWELVE_HOUR,
+        ),
+    )
+    compose
+        .onNodeWithTag(C.Tag.whoseCareNews("p-jean"), useUnmergedTree = true)
+        .assertTextEquals("Fatigue\u00A04/10 · 2026-11-25 at 8:15 PM")
   }
 
   @Test
@@ -262,5 +300,34 @@ class WhoseCareSheetTest {
     val layouts = mutableListOf<TextLayoutResult>()
     node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
     return layouts.single()
+  }
+
+  @Test
+  fun theLakeHint_onlyWhenTheLakeHasAnotherBoatToTap() {
+    var state by mutableStateOf(fourPeople)
+    var hasBoats by mutableStateOf(true)
+    compose.setContent {
+      WhoseCareSheetContent(state, alex.uid, {}, {}, {}, {}, showsLakeHint = hasBoats)
+    }
+    val hint = compose.onNodeWithTag(C.Tag.whose_care_lake_hint)
+    hint.assertTextEquals("You can also tap a boat on the lake.")
+
+    val cases =
+        listOf(
+            // Alone: no other boat; loading or an error: no boat behind yet
+            fourPeople.copy(patients = listOf(alex)) to true,
+            WhoseCareUiState() to true,
+            fourPeople.copy(hasError = true) to true,
+            // Sideways or a large font: the header is a band, without boats
+            fourPeople to false,
+        )
+    for ((shown, boats) in cases) {
+      state = shown
+      hasBoats = boats
+      hint.assertDoesNotExist()
+    }
+    state = fourPeople.copy(patients = listOf(alex, anne))
+    hasBoats = true
+    hint.assertExists()
   }
 }

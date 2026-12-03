@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.symptom
@@ -5,13 +6,18 @@ package com.github.se.oncompanion.ui.symptom
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.se.oncompanion.domain.carecircle.CareSection
+import com.github.se.oncompanion.domain.carecircle.CaregiverEditSession
 import com.github.se.oncompanion.domain.carecircle.CaregiverName
+import com.github.se.oncompanion.domain.carecircle.ObserveCareSection
+import com.github.se.oncompanion.domain.carecircle.ResolveSectionAccess
 import com.github.se.oncompanion.domain.notification.NotifyThePatient
 import com.github.se.oncompanion.domain.symptom.SymptomDraft
 import com.github.se.oncompanion.domain.symptom.parseSpokenSymptom
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.signedInUid
+import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
@@ -27,6 +33,7 @@ import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomRepositoryProvider
 import com.github.se.oncompanion.model.symptom.SymptomType
+import com.github.se.oncompanion.model.symptom.sameName
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import com.github.se.oncompanion.ui.common.SavePhase
@@ -98,6 +105,7 @@ data class EditedSymptom(val entry: SymptomEntry, val date: LocalDate, val time:
  * @property edited the symptom being edited, once it is loaded
  * @property isLoading the symptom to edit is loading
  * @property hasLoadError the symptom to edit couldn't be loaded (or nobody is signed in)
+ * @property isEditUnavailable the caregiver cannot currently edit this symptom
  * @property isNotFound the symptom to edit doesn't exist (e.g. deleted on another device)
  * @property canDictate the phone has a speech recognizer, so the symptom can be dictated
  * @property voice where dictating is, shown instead of the form; `null` while the form shows
@@ -125,6 +133,7 @@ data class AddSymptomUiState(
     val isLoading: Boolean = false,
     val hasLoadError: Boolean = false,
     val isNotFound: Boolean = false,
+    val isEditUnavailable: Boolean = false,
     val canDictate: Boolean = false,
     val voice: VoiceUiState? = null,
     val isDrafted: Boolean = false,
@@ -220,13 +229,14 @@ data class AddSymptomUiState(
  *   otherwise
  * @param symptomName the name of each symptom of the list, as the form shows it, so "Other" isn't
  *   named after one of them
- * @param picked a symptom already ticked when logging a new one (a check-in tile on the Overview);
- *   the user can still untick it. Ignored when editing
+ * @param picked what is already filled in when logging a new one: what was chosen in the Overview's
+ *   check-in sheet before Speak instead (the symptoms and their strengths, when, the note and the
+ *   name of "Other"); the user can still change it. Ignored when editing
  * @param declinedDownloads the languages the patient said Not now to downloading for offline
  *   dictation, so they aren't offered again in the next forms
- * @param speakOnOpen the form is opened to speak ("Speak how you feel" on the Overview): it shows
- *   the voice screen at once and starts dictating in [onOpened]. Ignored when editing or when the
- *   phone can't listen
+ * @param speakOnOpen the form is opened to speak ("Speak how you feel" on the Overview, or Speak
+ *   instead in its check-in sheet): it shows the voice screen at once and starts dictating in
+ *   [onOpened]. Ignored when editing or when the phone can't listen
  * @param notificationRepository where the patient is told of a symptom a caregiver logged for them
  */
 class AddSymptomViewModel(
@@ -238,35 +248,58 @@ class AddSymptomViewModel(
     private val profileRepository: UserProfileRepository = UserProfileRepositoryProvider.repository,
     private val speechRecognizer: SpeechRecognizer = SpeechRecognizerProvider.recognizer,
     private val locale: Locale = Locale.getDefault(),
-    picked: SymptomType? = null,
+    picked: PickedSymptoms = PickedSymptoms(),
     private val symptomName: (SymptomType) -> String,
     private val declinedDownloads: DeclinedDownloads = DeclinedDownloadsProvider.declined,
     speakOnOpen: Boolean = false,
     notificationRepository: NotificationRepository = NotificationRepositoryProvider.repository,
+    resolveSection: ResolveSectionAccess = ResolveSectionAccess(auth = authRepository),
 ) : ViewModel() {
 
   /** The first name a caregiver's symptom is signed with. */
   private val caregiverName = CaregiverName(profileRepository, authRepository)
 
   private val notifyThePatient = NotifyThePatient(notificationRepository)
+  private val caregiverEdit = patientUid != null && symptomId != null
+  private val editingActor = if (caregiverEdit) authRepository.signedInUid(TAG) else null
+  private val editAccess = CaregiverEditSession()
+  private val observeSection = ObserveCareSection(resolveSection)
+  private var editObservation: Job? = null
 
   private val canDictate = speechRecognizer.isAvailable()
 
   /** Opened to speak, and dictating hasn't started yet: [onOpened] starts it. */
   private var speakPending = speakOnOpen && symptomId == null && canDictate
 
+  /** What is ticked when the form opens: [picked] when logging a new symptom, nothing to edit. */
+  private val startPicks = picked.takeIf { symptomId == null } ?: PickedSymptoms()
+
   private val _uiState =
       MutableStateFlow(
           AddSymptomUiState(
-              now = LocalDateTime.now(clock),
-              types = listOfNotNull(picked.takeIf { symptomId == null }),
-              strengthOf = picked.takeIf { symptomId == null },
-              isEditing = symptomId != null,
-              canDictate = canDictate,
-              // The voice screen from the start, so the empty form never flashes before it
-              voice = VoiceUiState.Preparing.takeIf { speakPending },
-              leavesOnClose = speakPending,
-          )
+                  now = LocalDateTime.now(clock),
+                  types = startPicks.types,
+                  // Only the picked symptoms' strengths, within what can be saved
+                  strengths =
+                      startPicks.strengths.filter { (type, strength) ->
+                        type in startPicks.types &&
+                            strength in SymptomEntry.MIN_INTENSITY..SymptomEntry.MAX_INTENSITY
+                      },
+                  // The slider on the last one picked, as after tapping it
+                  strengthOf = startPicks.types.lastOrNull(),
+                  date = startPicks.date,
+                  time = startPicks.time,
+                  otherName = startPicks.otherName,
+                  otherNameListedAs = listedAs(startPicks.otherName),
+                  notes = startPicks.notes,
+                  isEditing = symptomId != null,
+                  canDictate = canDictate,
+                  // The voice screen from the start, so the empty form never flashes before it
+                  voice = VoiceUiState.Preparing.takeIf { speakPending },
+                  leavesOnClose = speakPending,
+              )
+              // A time chosen in the sheet that is later than now is flagged here too
+              .withFutureCheck()
       )
   val uiState: StateFlow<AddSymptomUiState> = _uiState.asStateFlow()
 
@@ -281,6 +314,10 @@ class AddSymptomViewModel(
    */
   fun load() {
     val id = symptomId ?: return
+    if (caregiverEdit) {
+      observeCaregiverEdit(id)
+      return
+    }
     _uiState.update { it.copy(isLoading = true, hasLoadError = false, isNotFound = false) }
     val uid = authRepository.signedInUid(TAG)
     if (uid == null) {
@@ -306,6 +343,62 @@ class AddSymptomViewModel(
       }
     }
   }
+
+  private fun observeCaregiverEdit(id: String) {
+    editObservation?.cancel()
+    clearCaregiverDraft(EditFeedback.LOADING)
+    editObservation = viewModelScope.launch {
+      observeSection(CarePermission.SYMPTOMS, patientUid) { owner ->
+            symptomRepository.observeSymptom(owner, id)
+          }
+          .collect { section ->
+            val actor = editingActor
+            when {
+              actor == null || authRepository.currentUser?.uid != actor ->
+                  clearCaregiverDraft(EditFeedback.FAILED)
+              section is CareSection.Shown && section.canEditEntries -> {
+                if (!editAccess.permits(actor)) {
+                  val entry = section.data
+                  if (entry == null) clearCaregiverDraft(EditFeedback.NOT_FOUND)
+                  else {
+                    editAccess.grant(actor)
+                    _uiState.update { it.filledWith(entry).withFutureCheck() }
+                  }
+                }
+              }
+              section is CareSection.Loading -> clearCaregiverDraft(EditFeedback.LOADING)
+              section is CareSection.Failed -> clearCaregiverDraft(EditFeedback.FAILED)
+              else -> clearCaregiverDraft(EditFeedback.UNAVAILABLE)
+            }
+          }
+    }
+  }
+
+  private enum class EditFeedback {
+    LOADING,
+    FAILED,
+    NOT_FOUND,
+    UNAVAILABLE,
+  }
+
+  // Permission loss clears typed and dictated details and invalidates pending saves.
+  private fun clearCaregiverDraft(feedback: EditFeedback) {
+    editAccess.invalidate()
+    cancelVoice()
+    _uiState.value =
+        AddSymptomUiState(
+            now = LocalDateTime.now(clock),
+            isEditing = true,
+            canDictate = canDictate,
+            isLoading = feedback == EditFeedback.LOADING,
+            hasLoadError = feedback == EditFeedback.FAILED,
+            isNotFound = feedback == EditFeedback.NOT_FOUND,
+            isEditUnavailable = feedback == EditFeedback.UNAVAILABLE,
+        )
+  }
+
+  private fun canFinishEdit(uid: String, attempt: Int): Boolean =
+      !caregiverEdit || editAccess.permitsCurrent(authRepository.signedInUid(TAG), uid, attempt)
 
   /** The form showing [entry], the symptom being edited. */
   private fun AddSymptomUiState.filledWith(entry: SymptomEntry): AddSymptomUiState {
@@ -471,6 +564,7 @@ class AddSymptomViewModel(
       _uiState.update { it.copy(error = AddSymptomError.NOT_SIGNED_IN) }
       return
     }
+    val attempt = editAccess.generation
     val entry =
         SymptomEntry(
             id = symptomId.orEmpty(),
@@ -484,7 +578,10 @@ class AddSymptomViewModel(
     _uiState.update { it.copy(save = SavePhase.SAVING, error = null) }
     viewModelScope.launch {
       try {
-        if (!store(uid, entry)) {
+        if (!canFinishEdit(uid, attempt)) return@launch
+        val stored = store(uid, entry, attempt)
+        if (!canFinishEdit(uid, attempt)) return@launch
+        if (!stored) {
           _uiState.update {
             it.copy(save = SavePhase.EDITING, error = AddSymptomError.NOT_SIGNED_IN)
           }
@@ -494,6 +591,7 @@ class AddSymptomViewModel(
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
+        if (!canFinishEdit(uid, attempt)) return@launch
         Log.e(TAG, "Failed to save the symptom", e)
         _uiState.update { it.copy(save = SavePhase.EDITING, error = AddSymptomError.SAVE_FAILED) }
       }
@@ -786,7 +884,7 @@ class AddSymptomViewModel(
    * journal, signed with who added or edited it. Returns false, saving nothing, if the account
    * changed while the caregiver's name was read.
    */
-  private suspend fun store(uid: String, entry: SymptomEntry): Boolean {
+  private suspend fun store(uid: String, entry: SymptomEntry, attempt: Int): Boolean {
     val owner = patientUid ?: uid
     val signed =
         if (patientUid == null) entry
@@ -794,7 +892,11 @@ class AddSymptomViewModel(
           val name = caregiverName(uid)
           // Reading the name can take a while: the account may have changed meanwhile
           currentCoroutineContext().ensureActive()
-          if (authRepository.signedInUid(TAG) != uid) return false
+          val currentUid = authRepository.signedInUid(TAG)
+          val canWrite =
+              if (caregiverEdit) editAccess.permitsCurrent(currentUid, uid, attempt)
+              else currentUid == uid
+          if (!canWrite) return false
           if (symptomId != null) entry.copy(editedBy = uid, editedByName = name)
           else entry.copy(addedBy = uid, addedByName = name)
         }

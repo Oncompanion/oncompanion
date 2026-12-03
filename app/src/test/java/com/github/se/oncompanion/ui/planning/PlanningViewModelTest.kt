@@ -34,6 +34,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -487,6 +488,38 @@ class PlanningViewModelTest {
 
         assertEquals(LocalDate.of(2026, 10, 4), vm.uiState.value.today)
         following.cancel()
+      }
+
+  @Test
+  fun nowMovesOnAtEachNewMinuteWhileWatched() =
+      runTest(dispatcher) {
+        // 12:00:30 in Zurich: the first tick is now, the next at 12:01:00, not a minute later
+        val start = Instant.parse("2026-10-02T10:00:30Z")
+        val clock = VirtualClock(testScheduler, start, zone)
+        val vm =
+            PlanningViewModel(
+                ownPlanning(FakePlanningRepository()),
+                clock,
+                zone,
+                SavedStateHandle(),
+            )
+        val seen = mutableListOf<Instant>()
+        val watching = backgroundScope.launch { vm.now.collect { seen += it } }
+        runCurrent()
+        advanceTimeBy(30.seconds)
+        runCurrent()
+        advanceTimeBy(1.minutes)
+        runCurrent()
+
+        assertEquals(
+            listOf(
+                start,
+                Instant.parse("2026-10-02T10:01:00Z"),
+                Instant.parse("2026-10-02T10:02:00Z"),
+            ),
+            seen,
+        )
+        watching.cancel()
       }
 
   @Test
