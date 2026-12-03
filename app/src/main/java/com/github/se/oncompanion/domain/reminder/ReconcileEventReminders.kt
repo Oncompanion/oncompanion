@@ -111,6 +111,8 @@ class ReconcileEventReminders(
    * when Android refuses at least one schedule. Storage and scheduling exceptions propagate to the
    * caller. [confirmedIds] can include IDs omitted by an upcoming-only query: a delivered
    * notification is preserved once its saved start has passed, without creating a new alarm.
+   * [knownIds] restricts cache-only removal to confirmed cached identities; null denotes a complete
+   * live snapshot.
    */
   fun reconcile(
       owner: String,
@@ -118,6 +120,7 @@ class ReconcileEventReminders(
       enabled: Boolean,
       repair: Boolean = false,
       confirmedIds: Set<String> = entries.map { it.id }.toSet(),
+      knownIds: Set<String>? = null,
   ): EventReminderSync = SessionAccess.immediate {
     if (auth.currentUser?.uid != owner) return@immediate EventReminderSync.IDLE
     val now = clock.instant()
@@ -131,20 +134,32 @@ class ReconcileEventReminders(
             .map { it.id }
             .toSet()
     val saved = plans.read(owner).toMutableMap()
-    // Only a successful source read may remove obsolete confirmations or deleted events.
-    for (id in saved.keys.toList() - eligible.keys) {
-      // Upcoming queries omit started events; their confirmed IDs and saved starts still apply.
+    removeObsolete(owner, saved, eligible.keys, knownIds, now, ended, confirmedIds)
+    var blocked = false
+    for ((id, event) in eligible) {
+      if (reconcileEntry(owner, id, event, enabled, repair, now, saved)) blocked = true
+    }
+    if (blocked) EventReminderSync.BLOCKED else EventReminderSync.SYNCHRONIZED
+  }
+
+  // An incomplete cache may invalidate only event identities it actually confirmed.
+  private fun removeObsolete(
+      owner: String,
+      saved: MutableMap<String, AppointmentReminderPlan>,
+      eligible: Set<String>,
+      knownIds: Set<String>?,
+      now: Instant,
+      ended: Set<String>,
+      confirmedIds: Set<String>,
+  ) {
+    for (id in saved.keys.toList() - eligible) {
+      if (knownIds != null && id !in knownIds) continue
       val started =
           id in ended || (id in confirmedIds && saved.getValue(id).due.plusSeconds(3600) <= now)
       if (!started || !scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
       saved.remove(id)
       plans.write(owner, saved)
     }
-    var blocked = false
-    for ((id, event) in eligible) {
-      if (reconcileEntry(owner, id, event, enabled, repair, now, saved)) blocked = true
-    }
-    if (blocked) EventReminderSync.BLOCKED else EventReminderSync.SYNCHRONIZED
   }
 
   // A preference change cannot depend on a successful events/confirmations read.

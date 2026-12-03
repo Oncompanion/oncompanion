@@ -936,9 +936,26 @@ failures report FAILED without stopping preference observation; a category chang
 account change retries the data reads. Rejected offline confirmations emit their rollback and
 cancel the alarm. `RemindersViewModel` collects all three categories independently and repairs
 undelivered plans on resume. `EventRemindersProvider` installs the formatter and event receipts
-before that model starts. Event reminders are not restored from cache after a device restart.
+before that model starts. Event reminders also participate in cache-only reboot recovery.
 
 A notification's event identity maps to the existing event detail route. The shared saved request
 retains only owner/kind/id through sign-in and rotation, rejects another account or caregiver role,
 and consumes once before navigating. A deleted event uses the existing unavailable detail state.
 Notification taps reuse the existing event detail screen.
+
+### Cached event recovery
+
+`RestoreReminders` attempts appointments, medications and events independently. It reads cached
+confirmations, their event documents and notification preferences through `SessionAccess`, without
+waiting for a server or starting listeners. Unavailable cache data requests retry without treating
+it as deletion. An existing cached event with missing or invalid required fields also requests
+retry and preserves its receipts; only a confirmed missing document represents deletion. Missing
+cached confirmations preserve their scheduling records; explicit cached changes still apply. Android permission blocks remain distinct from retryable read failures.
+Sign-in and resume restore events through the live patient observations. Sign-out cancels the
+account's alarms before clearing event scheduling receipts. The boot recovery job installs the
+event adapters before its bounded pass.
+
+Default category choices are usable offline after normal foreground observation caches the absence
+of a preferences document. No settings change is required. An unknown preference cache still
+requests retry rather than assuming that reminders are enabled. Signing back into the same account
+restores events through live observers without calling the bounded recovery helper.
