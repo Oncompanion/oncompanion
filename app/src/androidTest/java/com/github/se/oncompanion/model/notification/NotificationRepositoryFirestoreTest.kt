@@ -425,18 +425,18 @@ class NotificationRepositoryFirestoreTest {
         db.disableNetwork().await()
 
         // What carol's appointment form does when she saves
-        val appointmentId =
-            withTimeout(2.seconds) {
-              appointments.addAppointment(aliceUid, appointment).also {
-                NotifyThePatient(repository)(
-                    aliceUid,
-                    NotificationKind.APPOINTMENT_ADDED,
-                    it,
-                    carolUid,
-                    "Carol",
-                )
+        var appointmentId = ""
+        assertReturnsWithoutServer("Saving the appointment and its notification") {
+          appointmentId =
+              NotifyThePatient(repository).saveThenNotify(
+                  aliceUid,
+                  NotificationKind.APPOINTMENT_ADDED,
+                  carolUid,
+                  "Carol",
+              ) {
+                appointments.addAppointment(aliceUid, appointment)
               }
-            }
+        }
 
         // Back online, the server applies the appointment, then accepts its notification
         db.enableNetwork().await()
