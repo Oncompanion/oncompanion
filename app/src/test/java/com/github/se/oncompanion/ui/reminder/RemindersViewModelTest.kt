@@ -8,6 +8,8 @@ import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.github.se.oncompanion.domain.auth.SignOut
+import com.github.se.oncompanion.domain.reminder.AppointmentReminderSync
+import com.github.se.oncompanion.domain.reminder.EventReminderSync
 import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileEventReminders
@@ -174,11 +176,11 @@ class RemindersViewModelTest {
         val vm = model()
         runCurrent()
         assertEquals(
-            com.github.se.oncompanion.domain.reminder.EventReminderSync.FAILED,
+            EventReminderSync.FAILED,
             vm.uiState.value.eventSync,
         )
         assertEquals(
-            com.github.se.oncompanion.domain.reminder.AppointmentReminderSync.SYNCHRONIZED,
+            AppointmentReminderSync.SYNCHRONIZED,
             vm.uiState.value.appointmentSync,
         )
         assertEquals(MedicationReminderSync.SYNCHRONIZED, vm.uiState.value.medicationSync)
@@ -187,7 +189,7 @@ class RemindersViewModelTest {
         vm.refresh()
         runCurrent()
         assertEquals(
-            com.github.se.oncompanion.domain.reminder.EventReminderSync.SYNCHRONIZED,
+            EventReminderSync.SYNCHRONIZED,
             vm.uiState.value.eventSync,
         )
       }
@@ -439,7 +441,7 @@ class RemindersViewModelTest {
         vm.open("patient", appointment("visit"))
         runCurrent()
         assertEquals(
-            com.github.se.oncompanion.domain.reminder.AppointmentReminderSync.FAILED,
+            AppointmentReminderSync.FAILED,
             vm.uiState.value.appointmentSync,
         )
         assertNull(vm.uiState.value.target)
@@ -449,7 +451,7 @@ class RemindersViewModelTest {
         assertEquals(appointment("visit"), vm.uiState.value.target)
         assertTrue(vm.consume())
         assertEquals(
-            com.github.se.oncompanion.domain.reminder.AppointmentReminderSync.SYNCHRONIZED,
+            AppointmentReminderSync.SYNCHRONIZED,
             vm.uiState.value.appointmentSync,
         )
       }

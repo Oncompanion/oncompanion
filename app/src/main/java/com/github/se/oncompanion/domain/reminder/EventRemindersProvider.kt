@@ -11,7 +11,7 @@ import com.github.se.oncompanion.model.reminder.EventReminderPlansProvider
 object EventRemindersProvider {
   @Volatile private var current: ReconcileEventReminders? = null
 
-  /** Event coordinator shared by live observation and bounded reboot recovery. */
+  /** Event coordinator shared by live patient observations. */
   var coordinator: ReconcileEventReminders
     get() = checkNotNull(current) { "Event reminders were not installed" }
     set(value) {
