@@ -18,6 +18,7 @@ import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.reminder.*
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.*
 import com.github.se.oncompanion.model.user.*
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
@@ -43,6 +44,7 @@ class RemindersViewModelTest {
   private val receipts = FakeAppointmentReminderPlans()
   private val medications = FakeMedicationRepository()
   private val medicationPlans = FakeMedicationReminderPlans()
+  private val preferences = FakeNotificationPreferencesRepository()
   private val store = ViewModelStore()
   private val now = Instant.parse("2030-01-01T12:00:00Z")
   private val key = ReminderKey("patient", "appointment", "visit")
@@ -66,7 +68,7 @@ class RemindersViewModelTest {
         SessionAccess.reopen()
         profiles.seed(UserProfile("patient", Role.PATIENT, "Alex"))
         auth.signInWithGoogle("patient")
-        signOut = SignOut(auth, local, signOutScope)
+        signOut = SignOut(auth, local, signOutScope, reminders = FakeReminderCleanup())
         signOut.initialize(FakeCleanupJournal())
       }
 
@@ -94,6 +96,7 @@ class RemindersViewModelTest {
             alarms,
             receipts,
             clock,
+            preferences = preferences,
         )
     val medicationReminders =
         ReconcileMedicationReminders(
@@ -103,6 +106,7 @@ class RemindersViewModelTest {
             medicationPlans,
             clock,
             ZoneOffset.UTC,
+            preferences,
         )
     return RemindersViewModel(saved, coordinator, account, profiles, signOut, medicationReminders)
         .also { store.put("reminders", it) }

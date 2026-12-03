@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.overview.caregiver
@@ -286,11 +287,11 @@ class CaregiverOverviewScreenTest {
     compose.setContent { CaregiverOverviewContent(state, "Alex", CaregiverOverviewActions()) }
     val cases =
         listOf(
-            latest() to listOf("Yesterday at 18:10", "Nausea\u00A07/10 · Fatigue\u00A06/10"),
-            latest(morning.withHour(8).withMinute(30)) to listOf("Today at 08:30"),
+            latest() to listOf("Yesterday at 6:10 PM", "Nausea\u00A07/10 · Fatigue\u00A06/10"),
+            latest(morning.withHour(8).withMinute(30)) to listOf("Today at 8:30 AM"),
             latest(morning.minusDays(17).withHour(18).withMinute(10)) to
-                listOf("Wed 16 Sep at 18:10"),
-            latest(morning.minusYears(1)) to listOf("Fri 3 Oct 2025 at 09:00"),
+                listOf("Sep 16, 2026 at 6:10 PM"),
+            latest(morning.minusYears(1)) to listOf("Oct 3, 2025 at 9:00 AM"),
             // Saved before a strength per symptom: the entry's one intensity, once
             latest(symptoms = listOf(NAUSEA to null, FATIGUE to null), overall = 6) to
                 listOf("Nausea, Fatigue\u00A0·\u00A06/10"),

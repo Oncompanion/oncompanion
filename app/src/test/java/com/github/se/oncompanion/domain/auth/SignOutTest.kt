@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.domain.auth
 
+import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.session.SessionAccess
@@ -30,7 +31,10 @@ class SignOutTest {
   @Test
   fun acknowledgedChangesAreClearedOnlyAfterSyncAndCredentials() = runTest {
     auth.signInWithGoogle("one")
-    val signOut = SignOut(auth, local, backgroundScope).apply { initialize(journal) }
+    val signOut =
+        SignOut(auth, local, backgroundScope, reminders = FakeReminderCleanup()).apply {
+          initialize(journal)
+        }
     var clears = 0
     signOut.begin {
       assertNull(auth.currentUser)
@@ -51,7 +55,10 @@ class SignOutTest {
     auth.signInWithGoogle("one")
     val acknowledgement = CompletableDeferred<Unit>()
     local.synchronizeAction = { acknowledgement.await() }
-    val signOut = SignOut(auth, local, backgroundScope).apply { initialize(journal) }
+    val signOut =
+        SignOut(auth, local, backgroundScope, reminders = FakeReminderCleanup()).apply {
+          initialize(journal)
+        }
     signOut.begin {}
     runCurrent()
     assertEquals(SignOutState.SYNCHRONIZING, signOut.state.value)
@@ -67,7 +74,10 @@ class SignOutTest {
   fun offlineTimeoutNeedsConsentAndStayPreservesSessionAndMutations() = runTest {
     auth.signInWithGoogle("one")
     local.synchronizeAction = { CompletableDeferred<Unit>().await() }
-    val signOut = SignOut(auth, local, backgroundScope, 100).apply { initialize(journal) }
+    val signOut =
+        SignOut(auth, local, backgroundScope, 100, reminders = FakeReminderCleanup()).apply {
+          initialize(journal)
+        }
     signOut.begin { fail("Credentials must remain") }
     runCurrent()
     advanceTimeBy(100)
@@ -87,7 +97,10 @@ class SignOutTest {
   fun synchronizationErrorAlsoNeedsExplicitDiscard() = runTest {
     auth.signInWithGoogle("one")
     local.synchronizeAction = { error("unavailable") }
-    val signOut = SignOut(auth, local, backgroundScope).apply { initialize(journal) }
+    val signOut =
+        SignOut(auth, local, backgroundScope, reminders = FakeReminderCleanup()).apply {
+          initialize(journal)
+        }
     signOut.discard { fail("No consent requested") }
     signOut.begin {}
     runCurrent()
@@ -108,7 +121,10 @@ class SignOutTest {
       auth.signInWithGoogle(stage)
       val local = FakeLocalSessionRepository()
       val journal = FakeCleanupJournal()
-      val signOut = SignOut(auth, local, backgroundScope).apply { initialize(journal) }
+      val signOut =
+          SignOut(auth, local, backgroundScope, reminders = FakeReminderCleanup()).apply {
+            initialize(journal)
+          }
       val failure = IllegalStateException(stage)
       auth.signOutError = if (stage == "auth") failure else null
       local.clearError = if (stage == "clear") failure else null
@@ -133,7 +149,10 @@ class SignOutTest {
   fun duplicateRequestsAndCancelDuringCleanupCannotReopenTheSession() = runTest {
     auth.signInWithGoogle("one")
     val credentials = CompletableDeferred<Unit>()
-    val signOut = SignOut(auth, local, backgroundScope).apply { initialize(journal) }
+    val signOut =
+        SignOut(auth, local, backgroundScope, reminders = FakeReminderCleanup()).apply {
+          initialize(journal)
+        }
     signOut.begin { credentials.await() }
     signOut.begin { fail("Duplicate") }
     runCurrent()
@@ -151,7 +170,10 @@ class SignOutTest {
   @Test
   fun credentialTimeoutFailsClosedAndStillAttemptsCacheClearing() = runTest {
     auth.signInWithGoogle("one")
-    val signOut = SignOut(auth, local, backgroundScope, 100).apply { initialize(journal) }
+    val signOut =
+        SignOut(auth, local, backgroundScope, 100, reminders = FakeReminderCleanup()).apply {
+          initialize(journal)
+        }
     signOut.begin { CompletableDeferred<Unit>().await() }
     runCurrent()
     advanceTimeBy(100)
@@ -166,7 +188,10 @@ class SignOutTest {
   fun changedAuthenticationDoesNotTreatOldAcknowledgementAsSuccess() = runTest {
     auth.signInWithGoogle("one")
     local.synchronizeAction = { auth.signInWithGoogle("two") }
-    val signOut = SignOut(auth, local, backgroundScope).apply { initialize(journal) }
+    val signOut =
+        SignOut(auth, local, backgroundScope, reminders = FakeReminderCleanup()).apply {
+          initialize(journal)
+        }
     signOut.begin { fail("Authentication changed") }
     runCurrent()
     assertEquals(SignOutState.NEEDS_DISCARD_CONFIRMATION, signOut.state.value)
@@ -176,7 +201,10 @@ class SignOutTest {
   @Test
   fun interruptedCleanupIsBlockedOnRestartAndInitializationIsIdempotent() = runTest {
     journal.setPending(true)
-    val signOut = SignOut(auth, local, backgroundScope).apply { initialize(journal) }
+    val signOut =
+        SignOut(auth, local, backgroundScope, reminders = FakeReminderCleanup()).apply {
+          initialize(journal)
+        }
     assertEquals(SignOutState.FAILED, signOut.state.value)
     signOut.retry {}
     runCurrent()
@@ -192,7 +220,10 @@ class SignOutTest {
     auth.signInWithGoogle("one")
     val acknowledgement = CompletableDeferred<Unit>()
     local.synchronizeAction = { acknowledgement.await() }
-    val signOut = SignOut(auth, local, backgroundScope, 100).apply { initialize(journal) }
+    val signOut =
+        SignOut(auth, local, backgroundScope, 100, reminders = FakeReminderCleanup()).apply {
+          initialize(journal)
+        }
     signOut.begin { fail("Offline writes must be preserved") }
     runCurrent()
     advanceTimeBy(100)
@@ -214,7 +245,10 @@ class SignOutTest {
   fun repeatedSynchronizationFailuresStillRequireExplicitConsent() = runTest {
     auth.signInWithGoogle("one")
     local.synchronizeAction = { error("Synchronization failed") }
-    val signOut = SignOut(auth, local, backgroundScope).apply { initialize(journal) }
+    val signOut =
+        SignOut(auth, local, backgroundScope, reminders = FakeReminderCleanup()).apply {
+          initialize(journal)
+        }
     repeat(2) {
       signOut.begin { fail("No cleanup without acknowledgement or consent") }
       runCurrent()
@@ -231,7 +265,10 @@ class SignOutTest {
   @Test
   fun registeredMemoryIsClearedBeforeAuthenticationAndCredentials() = runTest {
     auth.signInWithGoogle("one")
-    val signOut = SignOut(auth, local, backgroundScope).apply { initialize(journal) }
+    val signOut =
+        SignOut(auth, local, backgroundScope, reminders = FakeReminderCleanup()).apply {
+          initialize(journal)
+        }
     var cleared = false
     val owner =
         object : SessionMemory {
@@ -259,7 +296,10 @@ class SignOutTest {
   @Test
   fun startingNextSessionResetsCompletionButCannotBypassFailedCleanup() = runTest {
     auth.signInWithGoogle("one")
-    val signOut = SignOut(auth, local, backgroundScope).apply { initialize(journal) }
+    val signOut =
+        SignOut(auth, local, backgroundScope, reminders = FakeReminderCleanup()).apply {
+          initialize(journal)
+        }
     signOut.begin { error("credentials") }
     runCurrent()
     signOut.sessionStarted()

@@ -80,6 +80,16 @@ class MedicationRepositoryFirestore(
         awaitClose { registration.remove() }
       }
 
+  override suspend fun getCachedMedications(uid: String): List<Medication> =
+      SessionAccess.operation {
+        prescriptions(uid)
+            .get(Source.CACHE)
+            .await()
+            .documents
+            .mapNotNull(::toPrescription)
+            .confirmedMedications()
+      }
+
   override fun observeMedications(uid: String): Flow<List<Medication>> =
       snapshots(uid).map { documents ->
         documents.mapNotNull(::toPrescription).confirmedMedications()

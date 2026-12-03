@@ -115,7 +115,7 @@ class BottomNavigationBarTest {
   }
 
   @Test
-  fun caregiverMode_hasNoPrescriptionsTab() {
+  fun caregiverMode_hasOnlyOverviewAndEvents() {
     composeTestRule.setContent {
       BottomNavigationBar(
           selectedTab = Tab.OVERVIEW,
@@ -124,10 +124,13 @@ class BottomNavigationBarTest {
       )
     }
 
-    listOf(Tab.OVERVIEW, Tab.PLANNING, Tab.EVENTS).forEach {
+    listOf(Tab.OVERVIEW, Tab.EVENTS).forEach {
       composeTestRule.onNodeWithTag(it.testTag).assertIsDisplayed()
     }
-    composeTestRule.onNodeWithTag(Tab.PRESCRIPTIONS.testTag).assertDoesNotExist()
+    // The patient's planning and prescriptions open from their day
+    listOf(Tab.PLANNING, Tab.PRESCRIPTIONS).forEach {
+      composeTestRule.onNodeWithTag(it.testTag).assertDoesNotExist()
+    }
     composeTestRule
         .onNodeWithTag(C.Tag.bottom_navigation_prescriptions_badge, useUnmergedTree = true)
         .assertDoesNotExist()

@@ -86,7 +86,7 @@ enum class Tab(
       R.drawable.ic_tab_planning_selected,
       C.Tag.bottom_navigation_tab_planning,
   ),
-  /** The patient's only: a caregiver opens the prescriptions shared with them from the Overview. */
+  /** The patient's only, as Planning: a caregiver opens them from the patient's day. */
   PRESCRIPTIONS(
       Route.PRESCRIPTIONS,
       R.string.prescriptions_title,
@@ -106,7 +106,8 @@ enum class Tab(
 /**
  * What the bar shows besides the selected tab, the same on every tab.
  *
- * @property caregiverMode a caregiver follows a patient: no Prescriptions tab
+ * @property caregiverMode a caregiver follows a patient: only Overview and Events, as the patient's
+ *   planning, journal and prescriptions open from their day (design: M3, "Alex's pages")
  * @property prescriptionsToReview how many prescriptions a caregiver added wait for the patient,
  *   shown as a badge on the Prescriptions tab
  */
@@ -116,7 +117,7 @@ data class BottomBarUiState(
 ) {
   /** The tabs shown, in display order. */
   val tabs: List<Tab>
-    get() = if (caregiverMode) Tab.entries - Tab.PRESCRIPTIONS else Tab.entries
+    get() = if (caregiverMode) listOf(Tab.OVERVIEW, Tab.EVENTS) else Tab.entries
 
   /** The count on [tab]'s badge, or `null` for no badge. */
   fun badge(tab: Tab): Int? = prescriptionsToReview.takeIf {

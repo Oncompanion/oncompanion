@@ -94,6 +94,20 @@ class AppointmentRepositoryFirestoreTest {
     )
   }
 
+  @Test
+  fun cachedAppointmentsReturnWithoutServer() = runBlocking {
+    val id = repository.addAppointment(uid, appointment())
+    acknowledgeWrites()
+    db.disableNetwork().await()
+    try {
+      assertReturnsWithoutServer("cached appointments") {
+        assertTrue(repository.getCachedAppointments(uid).any { it.id == id })
+      }
+    } finally {
+      db.enableNetwork().await()
+    }
+  }
+
   private lateinit var repository: AppointmentRepositoryFirestore
   private lateinit var rejectedWrites: RejectedWrites
   private lateinit var uid: String

@@ -527,7 +527,7 @@ service cloud.firestore {
 
       // ---------- Care circles joined ----------
       // /users/{uid}/patients/{patientUid}: the circles this caregiver joined, created with the
-      // member doc when redeeming an invite. The patient deletes it when removing the caregiver:
+      // member doc when redeeming an invite, then holding the caregiver's reminder choices. The patient deletes it when removing the caregiver:
       // the only write a patient makes into another user's data, so no link to a circle the
       // caregiver can no longer read is left behind.
       match /patients/{patientUid} {
@@ -540,6 +540,17 @@ service cloud.firestore {
                       && redeemsInvite(request.resource.data.inviteCode, patientUid)
                       && request.resource.data.patientFirstName
                              == get(invitePath(request.resource.data.inviteCode)).data.ownerFirstName;
+        // The caregiver's reminder choices for this patient, one Boolean per kind; nothing else
+        // changes, so the patient's removal still deletes them with the document
+        allow update: if isOwner(uid)
+                      && request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['remindAppointments', 'remindEvents', 'remindMedications'])
+                      && (!('remindAppointments' in request.resource.data)
+                          || request.resource.data.remindAppointments is bool)
+                      && (!('remindEvents' in request.resource.data)
+                          || request.resource.data.remindEvents is bool)
+                      && (!('remindMedications' in request.resource.data)
+                          || request.resource.data.remindMedications is bool);
         allow delete: if isOwner(patientUid);
       }
 
@@ -559,7 +570,8 @@ service cloud.firestore {
 
       // ---------- Notifications ----------
       // /users/{uid}/notifications/{kind}_{itemId}: what the user's care circle did for them,
-      // e.g. a caregiver added a prescription for them to review. The caregiver's phone creates
+      // e.g. a caregiver added a prescription for them to review, logged a symptom, added an
+      // appointment or confirmed an event registration. The caregiver's phone creates
       // it right after the item, about their own item only, signed with their uid; it
       // never holds the item's content. Its ID is the kind and the item, so it is sent once: only
       // the owner changes it afterwards, to mark it seen. Nobody deletes it: Firestore does,
@@ -571,7 +583,7 @@ service cloud.firestore {
                                       'expiresAt', 'seen'])
               && data.keys().hasAll(['kind', 'itemId', 'actorUid', 'actorFirstName', 'createdAt',
                                      'expiresAt', 'seen'])
-              && data.kind == 'PRESCRIPTION_ADDED'
+              && data.kind in kinds()
               && data.itemId is string
               && notificationId == data.kind + '_' + data.itemId
               && data.actorUid == request.auth.uid
@@ -585,13 +597,24 @@ service cloud.firestore {
               && data.expiresAt <= request.time + duration.value(8, 'd')
               && data.seen == false;
         }
-        // The item is the caregiver's own prescription, still waiting for the patient. The phone
-        // saves the prescription first, and the server applies its writes in that order.
-        function isAboutOwnPendingPrescription(data) {
-          let path = /databases/$(database)/documents/users/$(uid)/prescriptions/$(data.itemId);
+        // Each kind: the section the caregiver must be allowed to add to, and the collection of
+        // its item. Keep in sync with NotificationKind.
+        function kinds() {
+          return {
+            'PRESCRIPTION_ADDED': ['PRESCRIPTIONS', 'prescriptions'],
+            'SYMPTOM_LOGGED': ['SYMPTOMS', 'symptoms'],
+            'APPOINTMENT_ADDED': ['PLANNING', 'appointments'],
+            'EVENT_CONFIRMED': ['EVENTS', 'eventRegistrations']
+          };
+        }
+        // The item is the caregiver's own, in the collection of the notification's kind; a
+        // prescription must still wait for the patient. The phone saves the item first, and the
+        // server applies its writes in that order.
+        function isAboutOwnItem(data) {
+          let path = /databases/$(database)/documents/users/$(uid)/$(kinds()[data.kind][1])/$(data.itemId);
           return exists(path)
-              && confirmationOf(get(path).data) == 'PENDING'
-              && get(path).data.get('addedBy', null) == request.auth.uid;
+              && get(path).data.get('addedBy', null) == request.auth.uid
+              && (data.kind != 'PRESCRIPTION_ADDED' || confirmationOf(get(path).data) == 'PENDING');
         }
         // Sent once, ever: its marker in notificationsSent doesn't exist yet, and is written in
         // the same batch. The marker outlives the TTL, so a resend after it is refused too.
@@ -602,9 +625,9 @@ service cloud.firestore {
         allow read: if isOwner(uid);
         allow create: if signedIn()
                       && !isOwner(uid)
-                      && canAddTo(uid, 'PRESCRIPTIONS')
                       && isValidNotification(request.resource.data)
-                      && isAboutOwnPendingPrescription(request.resource.data)
+                      && canAddTo(uid, kinds()[request.resource.data.kind][0])
+                      && isAboutOwnItem(request.resource.data)
                       && isFirstSending();
         allow update: if isOwner(uid)
                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen'])

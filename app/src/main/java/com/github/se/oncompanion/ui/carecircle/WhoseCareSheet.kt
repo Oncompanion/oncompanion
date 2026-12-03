@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -39,10 +40,9 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.ActionSheet
 import com.github.se.oncompanion.ui.common.ActionSheetRow
 import com.github.se.oncompanion.ui.common.LakeMessageState
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isPaperLakeHeaderBand
 import com.github.se.oncompanion.ui.overview.entrySummary
-import com.github.se.oncompanion.ui.symptom.dayLabel
-import com.github.se.oncompanion.ui.symptom.symptomTimeFormatter
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
 import java.time.LocalDate
@@ -249,13 +249,16 @@ private fun PersonRow(
 @Composable
 private fun NewsLine(news: PatientNews, today: LocalDate, uid: String) {
   val at = news.latest.at
-  val time = at.format(symptomTimeFormatter)
+  val formats = displayDateTimeFormats()
+  val date = at.toLocalDate()
+  val time = formats.time(at.toLocalTime())
   val whenLogged =
-      if (at.toLocalDate() == today) time
+      if (date == today) time
       else
           stringResource(
               R.string.caregiver_overview_journal_at,
-              dayLabel(at.toLocalDate(), today),
+              if (date == today.minusDays(1)) stringResource(R.string.symptom_journal_yesterday)
+              else formats.date(date),
               time,
           )
   val summary =

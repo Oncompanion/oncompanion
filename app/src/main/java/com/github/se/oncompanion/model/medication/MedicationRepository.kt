@@ -4,6 +4,7 @@
 package com.github.se.oncompanion.model.medication
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /**
  * Reads and writes the prescriptions of a user and their medications. A prescription and its
@@ -16,6 +17,9 @@ import kotlinx.coroutines.flow.Flow
  * tells the user.
  */
 interface MedicationRepository {
+
+  /** Reads only device-cached medications, without waiting for the network. */
+  suspend fun getCachedMedications(uid: String): List<Medication> = observeMedications(uid).first()
 
   /** A new unique ID for a [Prescription] or a [Medication]. Works offline. */
   fun newId(): String

@@ -48,6 +48,20 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MedicationRepositoryFirestoreTest {
 
+  @Test
+  fun cachedConfirmedMedicationsReturnWithoutServer() = runBlocking {
+    repository.addPrescription(aliceUid, prescription())
+    db.waitForPendingWrites().await()
+    db.disableNetwork().await()
+    try {
+      assertReturnsWithoutServer("cached medications") {
+        assertEquals(2, repository.getCachedMedications(aliceUid).size)
+      }
+    } finally {
+      db.enableNetwork().await()
+    }
+  }
+
   private lateinit var repository: MedicationRepositoryFirestore
   private lateinit var rejectedWrites: RejectedWrites
   private lateinit var aliceUid: String
