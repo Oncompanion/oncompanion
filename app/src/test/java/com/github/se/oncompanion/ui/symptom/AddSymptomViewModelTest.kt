@@ -19,6 +19,7 @@ import com.github.se.oncompanion.model.speech.SpeechLanguage
 import com.github.se.oncompanion.model.speech.SpeechRecognizerProvider
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomEntry
+import com.github.se.oncompanion.model.symptom.SymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomRepositoryProvider
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
@@ -1380,6 +1381,44 @@ class AddSymptomViewModelTest {
         assertEquals("Sam", sent.actorFirstName)
         assertEquals(1, notifications.notifyCalls)
         assertEquals(1, entriesWhenNotified)
+      }
+
+  @Test
+  fun caregiver_closingTheFormWhileTheSymptomIsSaved_stillNotifiesThePatient() =
+      runTest(dispatcher) {
+        // The entry is written, but saving takes a moment to return: the form closes meanwhile
+        val returning = CompletableDeferred<Unit>()
+        val slow =
+            object : SymptomRepository by repository {
+              override suspend fun addSymptom(uid: String, entry: SymptomEntry): String {
+                val id = repository.addSymptom(uid, entry)
+                returning.await()
+                return id
+              }
+            }
+        val store = ViewModelStore()
+        val viewModel =
+            AddSymptomViewModel(
+                    auth,
+                    slow,
+                    clock,
+                    patientUid = "patient",
+                    profileRepository = sam(),
+                    speechRecognizer = speech,
+                    symptomName = ::listedName,
+                    notificationRepository = notifications,
+                )
+                .also { store.put("form", it) }
+        viewModel.toggleType(SymptomType.NAUSEA)
+        viewModel.save()
+        advanceUntilIdle()
+
+        store.clear()
+        returning.complete(Unit)
+        advanceUntilIdle()
+
+        val entry = repository.symptoms("patient").single()
+        assertEquals(entry.id, notifications.notificationsOf("patient").single().itemId)
       }
 
   @Test

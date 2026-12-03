@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.domain.notification
 
+import android.util.Log
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
@@ -16,12 +17,17 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLog
 
 /** Tests of [NotifyThePatient]. */
+@RunWith(RobolectricTestRunner::class)
 class NotifyThePatientTest {
   private val sentAt = Instant.parse("2026-10-05T12:00:00Z")
   private val notifications = FakeNotificationRepository(clock = { sentAt })
@@ -49,6 +55,107 @@ class NotifyThePatientTest {
 
     assertEquals(1, notifications.notifyCalls)
     assertTrue(notifications.notificationsOf("patient").isEmpty())
+  }
+
+  @Test
+  fun aNotificationThatCantBeWritten_logsOnlyTheFailuresType() = runTest {
+    ShadowLog.clear()
+    // The message can hold the document path, which names the patient
+    notifications.notifyError = IllegalStateException("users/alice-uid/notifications denied")
+
+    notifyThePatient("alice-uid", NotificationKind.SYMPTOM_LOGGED, "entry-1", "sam-uid", "Sam")
+
+    val warning = ShadowLog.getLogsForTag("NotifyThePatient").single()
+    assertEquals(Log.WARN, warning.type)
+    assertTrue(warning.msg.contains("IllegalStateException"))
+    assertFalse(warning.msg.contains("alice-uid"))
+    assertFalse(warning.msg.contains("Sam"))
+    // Logging the exception itself would print its message too
+    assertNull(warning.throwable)
+  }
+
+  @Test
+  fun saveThenNotify_notifiesAboutTheSavedItem_andReturnsItsId() = runTest {
+    val saved = mutableListOf<String>()
+
+    val id =
+        notifyThePatient.saveThenNotify(
+            "patient",
+            NotificationKind.SYMPTOM_LOGGED,
+            "sam-uid",
+            "Sam",
+        ) {
+          saved += "entry-1"
+          "entry-1"
+        }
+
+    assertEquals("entry-1", id)
+    assertEquals(listOf("entry-1"), saved)
+    assertEquals("entry-1", notifications.notificationsOf("patient").single().itemId)
+  }
+
+  @Test
+  fun saveThenNotify_closingTheScreenWhileItSaves_stillNotifies_thenStops() = runTest {
+    // The item is written, but the save takes a moment to return: the form is closed meanwhile
+    val returning = CompletableDeferred<Unit>()
+    val form = launch {
+      notifyThePatient.saveThenNotify(
+          "patient",
+          NotificationKind.SYMPTOM_LOGGED,
+          "sam-uid",
+          "Sam",
+      ) {
+        returning.await()
+        "entry-1"
+      }
+    }
+    runCurrent()
+
+    form.cancel()
+    returning.complete(Unit)
+    form.join()
+
+    assertEquals("entry-1", notifications.notificationsOf("patient").single().itemId)
+    assertTrue(form.isCancelled)
+  }
+
+  @Test
+  fun saveThenNotify_aSaveThatFails_notifiesNobody() = runTest {
+    val failure = IOException("disk full")
+
+    val thrown = runCatching {
+      notifyThePatient.saveThenNotify(
+          "patient",
+          NotificationKind.SYMPTOM_LOGGED,
+          "sam-uid",
+          "Sam",
+      ) {
+        throw failure
+      }
+    }
+
+    assertSame(failure, thrown.exceptionOrNull())
+    assertEquals(0, notifications.notifyCalls)
+  }
+
+  @Test
+  fun saveThenNotify_aSaveThatSigningOutStops_notifiesNobody() = runTest {
+    // Signing out cancels the save itself, not the form
+    val signedOut = CancellationException("signed out")
+
+    val thrown = runCatching {
+      notifyThePatient.saveThenNotify(
+          "patient",
+          NotificationKind.SYMPTOM_LOGGED,
+          "sam-uid",
+          "Sam",
+      ) {
+        throw signedOut
+      }
+    }
+
+    assertSame(signedOut, thrown.exceptionOrNull())
+    assertEquals(0, notifications.notifyCalls)
   }
 
   @Test

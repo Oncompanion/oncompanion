@@ -800,11 +800,13 @@ class AddSymptomViewModel(
         }
     if (symptomId != null) symptomRepository.updateSymptom(owner, signed)
     else {
-      val id = symptomRepository.addSymptom(owner, signed)
       // Only a caregiver's new entry is signed as added: the patient's own is news to nobody
-      signed.addedByName?.let { name ->
-        notifyThePatient(owner, NotificationKind.SYMPTOM_LOGGED, id, uid, name)
-      }
+      val name = signed.addedByName
+      if (name == null) symptomRepository.addSymptom(owner, signed)
+      else
+          notifyThePatient.saveThenNotify(owner, NotificationKind.SYMPTOM_LOGGED, uid, name) {
+            symptomRepository.addSymptom(owner, signed)
+          }
     }
     return true
   }

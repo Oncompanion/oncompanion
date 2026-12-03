@@ -393,11 +393,13 @@ class AppointmentFormViewModel(
         }
     if (appointmentId != null) repository.updateAppointment(owner, signed)
     else {
-      val id = repository.addAppointment(owner, signed)
       // Only a caregiver's new appointment is signed as added: the patient's own is news to nobody
-      signed.addedByName?.let { name ->
-        notifyThePatient(owner, NotificationKind.APPOINTMENT_ADDED, id, uid, name)
-      }
+      val name = signed.addedByName
+      if (name == null) repository.addAppointment(owner, signed)
+      else
+          notifyThePatient.saveThenNotify(owner, NotificationKind.APPOINTMENT_ADDED, uid, name) {
+            repository.addAppointment(owner, signed)
+          }
     }
     return true
   }
