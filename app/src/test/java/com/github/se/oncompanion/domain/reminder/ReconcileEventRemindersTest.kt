@@ -29,8 +29,11 @@ class ReconcileEventRemindersTest {
   private val plans = FakeAppointmentReminderPlans()
   private val text = EventReminderText { ReminderText(it.title, "${it.startDateTime} ${it.place}") }
 
-  private fun coordinator(store: AppointmentReminderPlans = plans, zone: ZoneId? = ZoneOffset.UTC) =
-      ReconcileEventReminders(text, auth, scheduler, store, Clock.fixed(now, ZoneOffset.UTC), zone)
+  private fun coordinator(
+      store: AppointmentReminderPlans = plans,
+      zone: ZoneId? = ZoneOffset.UTC,
+      clock: Clock = Clock.fixed(now, ZoneOffset.UTC),
+  ) = ReconcileEventReminders(text, auth, scheduler, store, clock, zone)
 
   private fun event(id: String = "yoga", seconds: Long = 7200) =
       Event(
@@ -52,6 +55,31 @@ class ReconcileEventRemindersTest {
   @After
   fun after() {
     SessionAccess.reopen()
+  }
+
+  @Test
+  fun startedEventsKeepShownNotifications_butPendingAndRemovedEventsAreCancelled() = runTest {
+    auth.signInWithGoogle("patient")
+    for ((secondsLater, delivered, shouldCancel) in
+        listOf(
+            Triple(2100L, true, false),
+            Triple(2100L, false, true),
+            Triple(900L, true, true),
+        )) {
+      coordinator().reconcile("patient", listOf(event(seconds = 1800)), true)
+      if (delivered) scheduler.delivered += key()
+      val cancellations = scheduler.cancelled.size
+      val resumed = coordinator(clock = Clock.fixed(now.plusSeconds(secondsLater), ZoneOffset.UTC))
+      resumed.reconcile("patient", emptyList(), true)
+      assertEquals(
+          "elapsed=$secondsLater, delivered=$delivered",
+          cancellations + if (shouldCancel) 1 else 0,
+          scheduler.cancelled.size,
+      )
+      assertTrue(plans.read("patient").isEmpty())
+      resumed.reconcile("patient", emptyList(), true)
+      assertEquals(cancellations + if (shouldCancel) 1 else 0, scheduler.cancelled.size)
+    }
   }
 
   @Test

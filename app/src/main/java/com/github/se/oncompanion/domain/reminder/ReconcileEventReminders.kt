@@ -104,7 +104,9 @@ class ReconcileEventReminders(
     val saved = plans.read(owner).toMutableMap()
     // Only a successful source read may remove obsolete confirmations or deleted events.
     for (id in saved.keys.toList() - eligible.keys) {
-      scheduler.cancel(key(owner, id))
+      // An ended event keeps its shown notification even when upcoming reads omit it.
+      val ended = saved.getValue(id).due.plusSeconds(3600) <= now
+      if (!ended || !scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
       saved.remove(id)
       plans.write(owner, saved)
     }
