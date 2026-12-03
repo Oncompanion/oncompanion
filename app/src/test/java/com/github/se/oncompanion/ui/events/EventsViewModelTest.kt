@@ -4,6 +4,7 @@ package com.github.se.oncompanion.ui.events
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.model.event.Event
+import com.github.se.oncompanion.model.event.EventLookup
 import com.github.se.oncompanion.model.event.EventRepository
 import com.github.se.oncompanion.model.event.FakeEventRepository
 import java.time.Instant
@@ -11,6 +12,7 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
@@ -45,6 +47,8 @@ class EventsViewModelTest {
         flowOf(emptyList())
 
     override suspend fun getEvent(id: String): Event? = null
+
+    override fun observeEvent(id: String): Flow<EventLookup> = emptyFlow()
   }
 
   /** Emits its events only once [release] is completed, to observe the loading state. */
@@ -60,6 +64,8 @@ class EventsViewModelTest {
         flowOf(emptyList())
 
     override suspend fun getEvent(id: String): Event? = null
+
+    override fun observeEvent(id: String): Flow<EventLookup> = emptyFlow()
   }
 
   /** Fails the first time it is observed, then emits [events]. */
@@ -75,6 +81,8 @@ class EventsViewModelTest {
         flowOf(emptyList())
 
     override suspend fun getEvent(id: String): Event? = null
+
+    override fun observeEvent(id: String): Flow<EventLookup> = emptyFlow()
   }
 
   @Test
@@ -148,6 +156,8 @@ class EventsViewModelTest {
               flowOf(emptyList())
 
           override suspend fun getEvent(id: String): Event? = null
+
+          override fun observeEvent(id: String): Flow<EventLookup> = emptyFlow()
         }
 
     val state = EventsViewModel(failingLater).uiState.value

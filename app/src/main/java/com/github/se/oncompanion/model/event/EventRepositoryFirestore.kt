@@ -7,6 +7,7 @@ import com.github.se.oncompanion.model.session.SessionAccess
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import java.time.Clock
 import java.time.Instant
@@ -14,6 +15,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -76,6 +78,31 @@ class EventRepositoryFirestore(
     val doc = db.collection(COLLECTION).document(id).get().await()
     return@operation if (doc.exists()) fromDocument(doc) else null
   }
+
+  override fun observeEvent(id: String): Flow<EventLookup> =
+      SessionAccess.snapshots {
+            // INCLUDE: the server confirming a missing document changes no document, only the
+            // metadata, and would otherwise never be delivered
+            val registration =
+                db.collection(COLLECTION).document(id).addSnapshotListener(
+                    MetadataChanges.INCLUDE
+                ) { snapshot, error ->
+                  // Firestore gives either a snapshot or an error
+                  if (snapshot != null) trySend(lookupOf(snapshot)) else close(error)
+                }
+            awaitClose { registration.remove() }
+          }
+          // INCLUDE also fires on metadata-only changes that don't change the answer
+          .distinctUntilChanged()
+
+  /** What [snapshot] says of its event: only the server can say it is gone. */
+  private fun lookupOf(snapshot: DocumentSnapshot): EventLookup =
+      when {
+        snapshot.exists() -> fromDocument(snapshot)?.let(EventLookup::Found) ?: EventLookup.Gone
+        // Missing from the cache alone isn't missing: offline, the event may well exist
+        snapshot.metadata.isFromCache -> EventLookup.NotOnPhone
+        else -> EventLookup.Gone
+      }
 
   /** The event in [doc], or null (logged) if a required field is missing or has the wrong type. */
   private fun fromDocument(doc: DocumentSnapshot): Event? =

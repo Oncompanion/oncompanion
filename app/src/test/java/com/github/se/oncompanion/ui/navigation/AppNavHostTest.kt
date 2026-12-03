@@ -201,6 +201,11 @@ class AppNavHostTest {
     AuthRepositoryProvider.repository = authRepository
     MedicationRepositoryProvider.repository = medicationRepository
     SymptomRepositoryProvider.repository = symptomRepository
+    // The "Your circle" sheet reads the patient's appointments for its cards: a test that sets none
+    // gets an empty fake rather than Firestore, which never answers here
+    if (AppointmentRepositoryProvider.repository === appAppointmentRepository) {
+      AppointmentRepositoryProvider.repository = FakeAppointmentRepository()
+    }
     // The patient's Overview reads the care circle's notifications for its sailboat
     NotificationRepositoryProvider.repository = notificationRepository
     // "Whose care?" remembers which days the caregiver opened: each test starts with none
