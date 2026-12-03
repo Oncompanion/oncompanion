@@ -76,7 +76,8 @@ import java.util.Locale
  * @property onAddAppointment opens the appointment form on a day; `null` when adding isn't offered
  * @property onItemClick opens an entry; `null` when entries can't be opened
  * @property canOpenItem whether an entry can be opened
- * @property doseActions ticks today's doses and opens their sheet; `null` where nothing is ticked
+ * @property doseActions ticks today's doses and opens their sheet; `null` shows no dose button. A
+ *   caregiver's planning gets them too, but lists no medication to tick, so it shows none
  */
 data class PlanningActions(
     val onDateSelected: (LocalDate) -> Unit,

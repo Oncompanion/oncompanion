@@ -77,7 +77,8 @@ import java.time.format.DateTimeFormatter
  * @param timeColumnWidth the list's column of times, from [rememberTimeColumnWidth]
  * @param onClick opens the entry's page, or `null` when it has none
  * @param medication this entry's doses today, or `null` on another day or for another kind
- * @param doseActions ticks and the doses sheet; `null` where nothing is ticked (a caregiver)
+ * @param doseActions ticks and the doses sheet; `null` shows no dose button. A caregiver's rows
+ *   never have a [medication] to tick
  */
 @Composable
 internal fun PlanningRow(
