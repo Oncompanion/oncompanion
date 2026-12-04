@@ -111,7 +111,7 @@ Logging a symptom has no use case: the add symptom form, and the Overview's chec
 
 Firestore's local cache is the offline store: writes are applied locally right away and synced when the connection returns, and repositories expose `Flow`s from snapshot listeners so the UI updates either way. No separate Room database is needed. Text recognition, reminders and on-device speech work without a network.
 
-**Rejected writes.** Because writes return once saved on the device, the server can still reject one later (security rules, revoked access). Firestore then undoes it on the device: a deleted item comes back, an edit is reverted. Every repository that writes this way (symptoms, medications, the doses taken, appointments, the user profile, the care circle, its invites and event registrations) reports each rejection to `RejectedWrites` (`model/session/`, held by `RejectedWritesProvider`), a count of rejections the user hasn't been told about. Redeeming an invite (`CareCircleInviteRepository.redeem()`) doesn't report: it is a transaction that only runs on the server, so nothing was saved on the device to undo, and its failure is shown directly on the join screen. `RejectedWriteSnackbar` (`ui/common/`), placed once over the navigation graph in `AppNavHost`, shows "A change couldn't be saved and was undone" while that count is above zero, then acknowledges what it showed. A count rather than an event stream means a rejection that arrives while the app is in the background, or while the message is showing, isn't lost. The count is cleared at sign-out, so the next account never sees it.
+**Rejected writes.** Because writes return once saved on the device, the server can still reject one later (security rules, revoked access). Firestore then undoes it on the device: a deleted item comes back, an edit is reverted. Every repository that writes this way (symptoms, medications, the doses taken, appointments, the user profile, the care circle, its invites, event registrations, notification preferences and gentle notes) reports each rejection to `RejectedWrites` (`model/session/`, held by `RejectedWritesProvider`), a count of rejections the user hasn't been told about. Redeeming an invite (`CareCircleInviteRepository.redeem()`) doesn't report: it is a transaction that only runs on the server, so nothing was saved on the device to undo, and its failure is shown directly on the join screen. `RejectedWriteSnackbar` (`ui/common/`), placed once over the navigation graph in `AppNavHost`, shows "A change couldn't be saved and was undone" while that count is above zero, then acknowledges what it showed. A count rather than an event stream means a rejection that arrives while the app is in the background, or while the message is showing, isn't lost. The count is cleared at sign-out, so the next account never sees it.
 
 ## Sign-out
 
@@ -675,8 +675,8 @@ and a hash of its text (never the medication's name). After a change, an unchang
 scheduled again, a removed one is cancelled, and one that already rang keeps its notification.
 Unreadable entries are forgotten: scheduling again replaces the alarm with the same key.
 
-`RemindersViewModel` collects it next to the appointment one, each on its own, so a failure of one
-never stops the other. On each resume it collects again with `repairUndelivered`: every reminder
+`RemindersViewModel` collects appointments, medications and events independently, so a failure
+of one never stops the other categories. On each resume it collects again with `repairUndelivered`: every reminder
 still to come is scheduled again, as Android removes the app's alarms when it loses the exact alarm
 access and the plans can't tell. A reminder's ID starts with its prescription's
 (`rx/med@2030-01-01T18:00`), so a tap opens that prescription's detail, after the same account
@@ -871,14 +871,14 @@ access is separate from notification permission; there is no inexact fallback.
 
 `SignOut` persists the owner with the cleanup flag before clearing authentication.
 `ReminderCleanupPreferences` snapshots that owner’s delivery identities into a durable cancellation
-queue, cancels pending alarms and displayed notifications, then removes appointment and medication
-receipts. It bypasses the already closed session gate only for cleanup. The queue survives partial
+queue, cancels pending alarms and displayed notifications, then removes appointment, medication
+and event receipts. It bypasses the already closed session gate only for cleanup. The queue survives partial
 cancellation and is removed last; retry after process death uses the journal’s owner even when Auth
 is empty. With a known owner, other accounts’ alarms and receipts are untouched. Staying signed in
 never invokes cleanup.
 
 A pending cleanup record without an owner recovers only while authentication is empty: it gathers
-owner IDs from delivery records, cancellation queues and appointment/medication receipts, then runs
+owner IDs from delivery records, cancellation queues and appointment, medication and event receipts, then runs
 the durable cancellation for each. It rechecks authentication before each account, and leaves the
 recovery flag pending on failure. A queue still identifies an alarm if a failed cancellation already
 invalidated its delivery record. A cleanup service that was not installed throws rather than silently
