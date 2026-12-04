@@ -30,8 +30,8 @@ class NoteRepositoryFirestore(
   /** Uses the given [FirebaseFirestore] instance, e.g. one connected to the emulator. */
   constructor(
       db: FirebaseFirestore,
-      rejectedWrites: RejectedWrites = RejectedWritesProvider.rejectedWrites,
-      clock: () -> Instant = Instant::now,
+      rejectedWrites: RejectedWrites,
+      clock: () -> Instant,
   ) : this({ db }, rejectedWrites, clock)
 
   // Firestore is only accessed when first used, so screens can create this repository (e.g. as a
