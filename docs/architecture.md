@@ -73,6 +73,11 @@ through the authenticated hospital proxy, while manual entry stays available.
 permissions and the caregiver's followed-patient links. Joining redeems an invitation atomically.
 `LastOpened` records which activity a caregiver has seen. Shared access operations provide the same
 permission decisions to journals, prescriptions, appointments and caregiver Overview.
+The patient's "Your circle" sheet lists care-circle activity. Symptom, appointment, event
+and prescription writers record it through `NotifyThePatient` and `NotificationRepository`.
+`ObserveCircleItems` loads each card's item from its owning repository. `NoteRepository` provides
+gentle-note storage. Note notifications currently show an unavailable-item state.
+The caregiver Overview's Help sheet opens the forms allowed by the patient's add permissions.
 
 ### Symptoms
 
