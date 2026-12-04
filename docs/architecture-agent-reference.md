@@ -507,8 +507,7 @@ interpreting treatment. The form reuses shared date/Save components and keyboard
 
 Location is an ordinary optional text field. The form makes no hospital requests. Blank location
 is saved as null; entered text is trimmed and respects the existing 200-character limit. The
-reusable HospitalField remains available for later integration, with no endpoint placeholder or
-search dependency added to this form.
+form does not use the reusable `HospitalField`, so it has no hospital-search dependency.
 
 AppointmentFormViewModel takes appointment/auth repositories from their providers by default;
 tests can still inject fakes directly. PlanningViewModel follows the same provider convention,

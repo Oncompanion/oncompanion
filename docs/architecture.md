@@ -117,8 +117,9 @@ A failed optional event source leaves the essential agenda available.
 
 Appointment forms and details use `AppointmentRepository`. Planning and Overview open the same
 saved appointment, and live observations reflect edits and deletion. Appointment times represent
-instants displayed in the phone's time zone. The journal and eligible appointment detail cards open the symptom summary. It combines appointment
-dates and logged symptoms to summarize a period without medical interpretation.
+instants displayed in the phone's time zone. The journal and eligible appointment detail cards
+open the symptom summary. It combines appointment dates and logged symptoms to summarize a period
+without medical interpretation.
 
 ### Ligue events and directory
 
@@ -126,7 +127,8 @@ dates and logged symptoms to summarize a period without medical interpretation.
 
 `EventRepository` supplies public event information. `EventRegistrationRepository` records the
 patient's confirmation that they registered with the organizer; the app links out for registration.
-Confirmed events feed Planning and event reminders. The diagram also identifies the directory and its repository as planned components. The app has no production directory repository.
+Confirmed events feed Planning and event reminders. The diagram also identifies the directory and
+its repository as planned components. The app has no production directory repository.
 
 ### Reminders
 
