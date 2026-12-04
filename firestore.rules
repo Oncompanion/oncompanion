@@ -575,7 +575,7 @@ service cloud.firestore {
       // ---------- Notes ----------
       // /users/{uid}/notes/{noteId}: a gentle note a member of the user's circle sent them, e.g.
       // "Thinking of you today". Any member may send one, whatever they see, signed with their uid
-      // and the server's time; its ID is made on their phone, so one sending is one note. Only
+      // and the server's time; its ID is made on their phone, one per note. Only
       // the user reads their notes, and nobody changes or deletes one: Firestore does, through a TTL
       // policy on `expiresAt` (firestore.indexes.json). Keep in sync with Note (MAX_LENGTH, KEPT_FOR).
       match /notes/{noteId} {

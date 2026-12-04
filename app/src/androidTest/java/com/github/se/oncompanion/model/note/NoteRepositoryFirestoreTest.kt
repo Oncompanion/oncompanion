@@ -17,7 +17,6 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -66,7 +65,7 @@ class NoteRepositoryFirestoreTest {
   @After fun tearDown(): Unit = runBlocking { EmulatorTestData.signOut() }
 
   private fun note(id: String, by: String = carolUid, text: String = "Thinking of you today") =
-      Note(id = id, text = text, senderUid = by, sentAt = Instant.EPOCH)
+      Note(id = id, text = text, senderUid = by)
 
   @Test
   fun aMembersNote_isStoredUnderItsId_withTheServersTime(): Unit = runBlocking {
@@ -84,8 +83,9 @@ class NoteRepositoryFirestoreTest {
             .await()
     assertEquals("Thinking of you today", stored.getString("text"))
     assertEquals(carolUid, stored.getString("addedBy"))
-    // The server's time, not the one given
-    assertNotEquals(Instant.EPOCH, stored.getTimestamp("sentAt")?.toInstant())
+    // The server's time, as the note gives none
+    val sentAt = checkNotNull(stored.getTimestamp("sentAt")).toInstant()
+    assertTrue(Duration.between(now, sentAt).abs() < Duration.ofMinutes(1))
     assertEquals(now.plus(Duration.ofDays(7)), stored.getTimestamp("expiresAt")?.toInstant())
     assertEquals(setOf("text", "addedBy", "sentAt", "expiresAt"), stored.data?.keys)
     assertEquals(0, rejectedWrites.unseen.value)
@@ -106,6 +106,27 @@ class NoteRepositoryFirestoreTest {
             .await()
     assertEquals(listOf(id), stored.documents.map { it.id })
     assertEquals(0, rejectedWrites.unseen.value)
+  }
+
+  @Test
+  fun aSecondSendOfTheSameNote_isRefused_andReported(): Unit = runBlocking {
+    val note = note(repository.newId(aliceUid))
+    repository.send(aliceUid, note)
+    db.waitForPendingWrites().await()
+
+    // The screen sends a note once: a second send is an update, which the rules refuse
+    repository.send(aliceUid, note.copy(text = "Proud of you"))
+    withTimeout(10_000) { rejectedWrites.unseen.first { it == 1 } }
+
+    EmulatorTestData.signIn("note-repo-alice")
+    val stored =
+        db.collection("users")
+            .document(aliceUid)
+            .collection(NoteRepositoryFirestore.COLLECTION)
+            .document(note.id)
+            .get(Source.SERVER)
+            .await()
+    assertEquals("Thinking of you today", stored.getString("text"))
   }
 
   @Test
