@@ -107,7 +107,7 @@ class ObserveCircleItems(
                   // An event not answered for yet (just named) is pending; a null answer is gone
                   NotificationKind.EVENT_CONFIRMED ->
                       if (id in confirmed) confirmed[id] else CircleItem.EventPending
-                  // Read once the sheet shows notes; until then, nobody can send one
+                  // A note's item isn't read: its card shows it as no longer available
                   NotificationKind.NOTE_SENT -> null
                 }
           }
