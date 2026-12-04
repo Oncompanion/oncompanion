@@ -889,12 +889,13 @@ again; Firestore cache deletion still means sign-in needs data to synchronize fi
 ### Cached reminder restoration
 
 `RestoreReminders` reads the signed-in patient's profile and data exclusively from the device cache.
-Appointment and medication repositories expose bounded cached reads using `Source.CACHE`, sharing
-their existing decoders and confirmed-prescription filtering. No network response or live listener
-is required. The use case invokes the same reconciliation rules with repair enabled, preserves
-consumed appointment deliveries, skips elapsed medication times and rechecks the live account
+Appointment, medication, event-registration and event repositories expose bounded cached reads
+using `Source.CACHE`, sharing their existing decoders and confirmed-prescription filtering.
+No network response or live listener is required. The use case attempts appointment, medication
+and event restoration independently using their reconciliation rules with repair enabled. It
+preserves consumed deliveries, skips elapsed medication times and rechecks the live account
 before scheduling. A read failure never stands for deletion and does not prevent restoration of
-the other reminder kind. Missing profiles, caregivers and signed-out sessions schedule nothing.
+the other reminder categories. Missing profiles, caregivers and signed-out sessions schedule nothing.
 
 Cache-only passes preserve scheduling and delivery records for entries missing from the cache: absence
 is not proof of deletion. Entries actually read still apply explicit reminder changes, while live
@@ -902,10 +903,12 @@ reconciliation removes records for deleted entries. Restoration distinguishes co
 permission blocks, unavailable sessions and retryable failures. Permission blocks wait for the user to
 restore access and return to the app; transient failures request a background retry.
 
-Cached restoration reads the account's notification-category choices before scheduling either kind.
-A disabled category cancels or pauses its saved alarms without requiring the appointments or
-medications to be readable. Missing preference data fails safely; it never means enabling reminders.
-Re-enabling appointments preserves pause receipts so missed times are not replayed.
+Cached restoration applies the account's notification-category choices to appointments, medications
+and events. Disabled appointment and medication categories cancel or pause their saved alarms
+without requiring those records to be readable. Event restoration reads cached confirmations and
+event documents before applying the Events choice, as described in [Cached event recovery](#cached-event-recovery).
+Missing required preference data requests retry rather than enabling reminders. Re-enabling
+appointments preserves pause receipts so missed times are not replayed.
 
 ### Android reboot integration
 
