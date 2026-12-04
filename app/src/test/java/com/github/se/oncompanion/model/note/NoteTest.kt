@@ -2,15 +2,13 @@
 
 package com.github.se.oncompanion.model.note
 
-import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** Tests that the app refuses a note the rules would. */
 class NoteTest {
 
-  private val note =
-      Note(id = "n1", text = "Thinking of you today", senderUid = "carol", sentAt = Instant.EPOCH)
+  private val note = Note(id = "n1", text = "Thinking of you today", senderUid = "carol")
 
   @Test
   fun isValid_mirrorsTheRules() {

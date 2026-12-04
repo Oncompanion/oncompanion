@@ -14,13 +14,13 @@ import java.time.Instant
  *   again writes the same note rather than a second one
  * @property text what the note says
  * @property senderUid who sent it
- * @property sentAt when the server received it
+ * @property sentAt when the server received it; `null` in a note being sent, as the server sets it
  */
 data class Note(
     val id: String,
     val text: String,
     val senderUid: String,
-    val sentAt: Instant,
+    val sentAt: Instant? = null,
 ) {
   /**
    * Whether firestore.rules accept it: an ID, a sender, and text of 1 to [MAX_LENGTH] characters.
