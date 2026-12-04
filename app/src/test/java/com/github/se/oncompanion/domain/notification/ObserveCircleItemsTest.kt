@@ -115,10 +115,12 @@ class ObserveCircleItemsTest {
 
   @Test
   fun anItemThatNoLongerExists_isNull_forEachKind() = runTest {
-    // Nothing seeded: every item was deleted, and the server says the event doesn't exist
-    val gone = all.map {
-      if (it.kind == NotificationKind.EVENT_CONFIRMED) it.copy(itemId = "x") else it
-    }
+    // Nothing seeded: every item was deleted, and the server says the event doesn't exist; a
+    // note's item isn't read
+    val gone =
+        (all + notification(NotificationKind.NOTE_SENT, "note-1")).map {
+          if (it.kind == NotificationKind.EVENT_CONFIRMED) it.copy(itemId = "x") else it
+        }
 
     val (_, items) = observe(MutableStateFlow(gone)).first()
 

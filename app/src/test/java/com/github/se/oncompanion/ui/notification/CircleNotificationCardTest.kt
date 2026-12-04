@@ -293,6 +293,14 @@ class CircleNotificationCardTest {
     assertEquals(listOf(Screen.eventDetail("yoga")), opened)
   }
 
+  /** A note says only who sent it and when, without a verb. */
+  @Test
+  fun aNote_saysWhoAndWhen() {
+    showItem(NotificationKind.NOTE_SENT, "note-1", null, LocalTime.of(9, 12), by = "Marc")
+
+    compose.onNodeWithText("Marc · 09:12").assertIsDisplayed()
+  }
+
   @Test
   fun anEventNotOnThePhoneYet_saysItWillShow_andStillOpensItsPage() {
     showItem(
@@ -318,6 +326,7 @@ class CircleNotificationCardTest {
             NotificationKind.SYMPTOM_LOGGED to R.string.symptom_detail_not_found_title,
             NotificationKind.APPOINTMENT_ADDED to R.string.circle_sheet_appointment_gone,
             NotificationKind.EVENT_CONFIRMED to R.string.circle_sheet_event_gone,
+            NotificationKind.NOTE_SENT to R.string.circle_sheet_note_gone,
         )
     compose.setContent {
       OncompanionTheme {

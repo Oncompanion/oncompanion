@@ -299,10 +299,10 @@ class UserProfileSecurityRulesTest {
   @Test
   fun ownerCannotWriteOrReadAnUnmatchedSubcollection(): Unit = runBlocking {
     // No catch-all rule: a collection under the user without its own `match` is denied
-    val doc = userDoc(aliceUid).collection("notes").document("s1")
+    val doc = userDoc(aliceUid).collection("drafts").document("s1")
     denied(doc.set(mapOf("text" to "Ask about fatigue")))
     denied(doc.get(Source.SERVER))
-    denied(userDoc(aliceUid).collection("notes").get(Source.SERVER))
+    denied(userDoc(aliceUid).collection("drafts").get(Source.SERVER))
   }
 
   @Test
