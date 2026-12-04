@@ -7,9 +7,13 @@ import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.RejectedWritesProvider
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import java.time.Instant
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
 
 /**
  * [NoteRepository] backed by Cloud Firestore: a note is one document at
@@ -64,6 +68,34 @@ class NoteRepositoryFirestore(
           Log.w(TAG, "The server refused note ${note.id}: ${e.javaClass.simpleName}")
           rejectedWrites.report()
         }
+  }
+
+  override fun observeNotes(patientUid: String): Flow<List<Note>> = SessionAccess.snapshots {
+    requirePathSegment(patientUid)
+    val registration =
+        notes(patientUid).addSnapshotListener { snapshot, error ->
+          // Firestore gives a snapshot whenever there is no error
+          if (error != null || snapshot == null) {
+            close(error)
+          } else {
+            trySend(snapshot.documents.mapNotNull(::fromDocument))
+          }
+        }
+    awaitClose { registration.remove() }
+  }
+
+  /** The note in [doc], or `null` if it doesn't match what the rules let a member write. */
+  private fun fromDocument(doc: DocumentSnapshot): Note? {
+    val note =
+        Note(
+            id = doc.id,
+            text = doc.getString(FIELD_TEXT).orEmpty(),
+            senderUid = doc.getString(FIELD_ADDED_BY).orEmpty(),
+            sentAt = doc.getTimestamp(FIELD_SENT_AT, ESTIMATE)?.toInstant(),
+        )
+    if (note.isValid()) return note
+    Log.w(TAG, "Malformed note ${doc.id}")
+    return null
   }
 
   private fun notes(uid: String) = db.collection(USERS).document(uid).collection(COLLECTION)
