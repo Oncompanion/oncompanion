@@ -1055,6 +1055,8 @@
     <string name="circle_sheet_see_event">Voir l’événement</string>
     <string name="circle_sheet_appointment_gone">Ce rendez-vous n’existe plus</string>
     <string name="circle_sheet_event_gone">Cet événement n’existe plus</string>
+    <string name="circle_sheet_note_from">%1$s · %2$s</string>
+    <string name="circle_sheet_note_gone">Ce mot n’est plus disponible</string>
     <string name="circle_sheet_event_pending">Les détails de l’événement s’afficheront une fois de retour en ligne</string>
     <string name="circle_sheet_title">Votre cercle</string>
     <string name="circle_sheet_manage">Gérer</string>

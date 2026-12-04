@@ -84,7 +84,7 @@ fun CircleNotificationCard(
   val waiting =
       (item as? CircleItem.OfPrescription)?.prescription?.confirmation ==
           PrescriptionConfirmation.PENDING
-  val open = { onOpen(notification.route(item)) }
+  val open: () -> Unit = { notification.route(item)?.let(onOpen) }
   val openTag = C.Tag.circleSheetOpen(notification.id)
   Surface(
       shape = MaterialTheme.shapes.large,
@@ -175,6 +175,7 @@ private val NotificationKind.icon: Int
         NotificationKind.SYMPTOM_LOGGED -> R.drawable.ic_pen
         NotificationKind.APPOINTMENT_ADDED -> R.drawable.ic_calendar
         NotificationKind.EVENT_CONFIRMED -> R.drawable.ic_tab_events
+        NotificationKind.NOTE_SENT -> R.drawable.ic_heart
       }
 
 /** Who did it and when: "Marc · 08:05 · added", "Sophie · 07:50 · logged for you"... */
@@ -186,6 +187,7 @@ private val NotificationKind.who: Int
         NotificationKind.SYMPTOM_LOGGED -> R.string.circle_sheet_logged_for_you
         NotificationKind.APPOINTMENT_ADDED -> R.string.circle_sheet_added_appointment
         NotificationKind.EVENT_CONFIRMED -> R.string.circle_sheet_confirmed_for_you
+        NotificationKind.NOTE_SENT -> R.string.circle_sheet_note_from
       }
 
 /** What the card says once its item is gone, as its page would. */
@@ -197,6 +199,7 @@ private val NotificationKind.gone: Int
         NotificationKind.SYMPTOM_LOGGED -> R.string.symptom_detail_not_found_title
         NotificationKind.APPOINTMENT_ADDED -> R.string.circle_sheet_appointment_gone
         NotificationKind.EVENT_CONFIRMED -> R.string.circle_sheet_event_gone
+        NotificationKind.NOTE_SENT -> R.string.circle_sheet_note_gone
       }
 
 /**

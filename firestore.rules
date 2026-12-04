@@ -314,6 +314,10 @@ service cloud.firestore {
     function canAddTo(ownerUid, section) {
       return isOwner(ownerUid) || (signedIn() && memberAdds(get(memberDoc(ownerUid)), section));
     }
+    // The signed-in user is in ownerUid's circle, whatever they see: enough to send a note.
+    function isMemberOf(ownerUid) {
+      return signedIn() && exists(memberDoc(ownerUid));
+    }
     function memberAdds(member, section) {
       return memberShares(member, section)
           && member.data.get('canAdd', null) is list
@@ -571,7 +575,7 @@ service cloud.firestore {
       // ---------- Notifications ----------
       // /users/{uid}/notifications/{kind}_{itemId}: what the user's care circle did for them,
       // e.g. a caregiver added a prescription for them to review, logged a symptom, added an
-      // appointment or confirmed an event registration. The caregiver's phone creates
+      // appointment, confirmed an event registration or sent a note. The caregiver's phone creates
       // it right after the item, about their own item only, signed with their uid; it
       // never holds the item's content. Its ID is the kind and the item, so it is sent once, except
       // a registration confirmed again, whose news replaces it; otherwise only the owner changes it,
@@ -598,14 +602,15 @@ service cloud.firestore {
               && data.expiresAt <= request.time + duration.value(8, 'd')
               && data.seen == false;
         }
-        // Each kind: the section the caregiver must be allowed to add to, and the collection of
-        // its item. Keep in sync with NotificationKind.
+        // Each kind: the section the caregiver must be allowed to add to (none for a note, which
+        // any member may send), and the collection of its item. Keep in sync with NotificationKind.
         function kinds() {
           return {
             'PRESCRIPTION_ADDED': ['PRESCRIPTIONS', 'prescriptions'],
             'SYMPTOM_LOGGED': ['SYMPTOMS', 'symptoms'],
             'APPOINTMENT_ADDED': ['PLANNING', 'appointments'],
-            'EVENT_CONFIRMED': ['EVENTS', 'eventRegistrations']
+            'EVENT_CONFIRMED': ['EVENTS', 'eventRegistrations'],
+            'NOTE_SENT': [null, 'notes']
           };
         }
         // The item is the caregiver's own, in the collection of the notification's kind; a
@@ -633,11 +638,15 @@ service cloud.firestore {
                   || get(marker).data.get('sentAt', timestamp.value(0))
                          < get(itemOf(data)).data.confirmedAt);
         }
+        // The caregiver may add to `section`, or is in the circle for a kind without one (a note)
+        function mayDo(section) {
+          return section == null ? isMemberOf(uid) : canAddTo(uid, section);
+        }
         function isCaregiversNews(data) {
           return signedIn()
               && !isOwner(uid)
               && isValidNotification(data)
-              && canAddTo(uid, kinds()[data.kind][0])
+              && mayDo(kinds()[data.kind][0])
               && isAboutOwnItem(data)
               && isNewSending(data);
         }

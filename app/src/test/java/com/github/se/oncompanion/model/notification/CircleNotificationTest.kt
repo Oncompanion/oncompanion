@@ -25,15 +25,19 @@ class CircleNotificationTest {
     assertEquals("PRESCRIPTION_ADDED_presc-1", added("presc-1").id)
   }
 
-  /** The section isn't stored: it follows from the kind, so the two never disagree. */
+  /**
+   * The section isn't stored: it follows from the kind, so the two never disagree. A note belongs
+   * to none: any member may send one, and no tab lists it.
+   */
   @Test
   fun eachKindBelongsToTheSectionOfItsItem() {
     val cases =
-        mapOf(
+        mapOf<NotificationKind, CarePermission?>(
             NotificationKind.PRESCRIPTION_ADDED to CarePermission.PRESCRIPTIONS,
             NotificationKind.SYMPTOM_LOGGED to CarePermission.SYMPTOMS,
             NotificationKind.APPOINTMENT_ADDED to CarePermission.PLANNING,
             NotificationKind.EVENT_CONFIRMED to CarePermission.EVENTS,
+            NotificationKind.NOTE_SENT to null,
         )
     assertEquals(NotificationKind.entries.toSet(), cases.keys)
     for ((kind, section) in cases) {
