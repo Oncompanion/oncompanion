@@ -149,8 +149,10 @@ class NoteRepositoryFirestoreTest {
         runBlocking { repository.send(aliceUid, invalid) }
       }
     }
-    assertThrows(IllegalArgumentException::class.java) {
-      runBlocking { repository.send("a/b", note("n")) }
+    for (path in listOf("a/b", " ")) {
+      assertThrows(path, IllegalArgumentException::class.java) {
+        runBlocking { repository.send(path, note("n")) }
+      }
     }
   }
 
