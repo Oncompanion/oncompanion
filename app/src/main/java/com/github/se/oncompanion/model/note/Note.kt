@@ -10,8 +10,7 @@ import java.time.Instant
  * A gentle note a member of the care circle sent the patient, e.g. "Thinking of you today". It is
  * one-way: the patient reads it in their "Your circle" sheet and can't reply.
  *
- * @property id its document ID, made on the sender's phone before the first write, so sending it
- *   again writes the same note rather than a second one
+ * @property id its document ID, made on the sender's phone before the first write, one per note
  * @property text what the note says
  * @property senderUid who sent it
  * @property sentAt when the server received it; `null` in a note being sent, as the server sets it
