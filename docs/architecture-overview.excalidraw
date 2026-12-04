@@ -4981,6 +4981,10 @@
         {
           "id": "notification_cache",
           "type": "arrow"
+        },
+        {
+          "id": "flow2_cache_read",
+          "type": "arrow"
         }
       ],
       "updated": 1796389200000,
@@ -5058,10 +5062,6 @@
         },
         {
           "id": "flow1_refusal",
-          "type": "arrow"
-        },
-        {
-          "id": "flow2_server_rules",
           "type": "arrow"
         }
       ],
@@ -5961,7 +5961,7 @@
           "type": "arrow"
         },
         {
-          "id": "flow2_server_rules",
+          "id": "flow2_cache_read",
           "type": "arrow"
         }
       ],
@@ -6095,70 +6095,9 @@
       "autoResize": false
     },
     {
-      "id": "flow2_server_rules",
-      "type": "arrow",
-      "x": 2825,
-      "y": 1702.5,
-      "width": 515,
-      "height": 702.5,
-      "angle": 0,
-      "strokeColor": "#495057",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 0,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": null,
-      "seed": 80049071,
-      "version": 1,
-      "versionNonce": 1,
-      "isDeleted": false,
-      "boundElements": [],
-      "updated": 1796389200000,
-      "link": null,
-      "locked": false,
-      "points": [
-        [
-          0,
-          0.0
-        ],
-        [
-          515,
-          0.0
-        ],
-        [
-          515,
-          -702.5
-        ],
-        [
-          480,
-          -702.5
-        ]
-      ],
-      "lastCommittedPoint": null,
-      "startArrowhead": null,
-      "endArrowhead": "arrow",
-      "startBinding": {
-        "elementId": "permitted_section_read",
-        "focus": 0.0,
-        "gap": 5
-      },
-      "endBinding": {
-        "elementId": "cloud_firestore",
-        "focus": 0.0,
-        "gap": 5
-      },
-      "customData": {
-        "flow": "2"
-      }
-    },
-    {
       "id": "flow2_server_label",
       "type": "text",
-      "x": 2860,
+      "x": 1550,
       "y": 1725,
       "width": 400,
       "height": 25,
@@ -6181,8 +6120,8 @@
       "updated": 1796389200000,
       "link": null,
       "locked": false,
-      "text": "2 guarded read",
-      "originalText": "2 guarded read",
+      "text": "2 guarded cache read",
+      "originalText": "2 guarded cache read",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -7272,6 +7211,71 @@
       "containerId": null,
       "lineHeight": 1.25,
       "autoResize": false
+    },
+    {
+      "id": "flow2_cache_read",
+      "type": "arrow",
+      "x": 1915,
+      "y": 1702.5,
+      "width": 1895,
+      "height": 857.5,
+      "angle": 0,
+      "strokeColor": "#495057",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 188418460,
+      "version": 1,
+      "versionNonce": 1,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796389200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0.0
+        ],
+        [
+          -1895,
+          0.0
+        ],
+        [
+          -1895,
+          -782.5
+        ],
+        [
+          -1315,
+          -782.5
+        ],
+        [
+          -1315,
+          -857.5
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "permitted_section_read",
+        "focus": 0.0,
+        "gap": 5
+      },
+      "endBinding": {
+        "elementId": "phone_cache",
+        "focus": -0.9224137931034483,
+        "gap": 5
+      },
+      "customData": {
+        "flow": "2"
+      }
     }
   ],
   "appState": {
