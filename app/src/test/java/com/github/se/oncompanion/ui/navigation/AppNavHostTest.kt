@@ -77,6 +77,8 @@ import com.github.se.oncompanion.model.medication.MedicationRepository
 import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.note.FakeNoteRepository
+import com.github.se.oncompanion.model.note.NoteRepositoryProvider
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
@@ -159,6 +161,7 @@ class AppNavHostTest {
   private val appSymptomRepository = SymptomRepositoryProvider.repository
   private val appUserProfileRepository = UserProfileRepositoryProvider.repository
   private val appNotificationRepository = NotificationRepositoryProvider.repository
+  private val appNoteRepository = NoteRepositoryProvider.repository
   private val appNotificationPreferences = NotificationPreferencesRepositoryProvider.repository
   private val appLastOpened = LastOpenedProvider.store
 
@@ -174,6 +177,7 @@ class AppNavHostTest {
     SymptomRepositoryProvider.repository = appSymptomRepository
     UserProfileRepositoryProvider.repository = appUserProfileRepository
     NotificationRepositoryProvider.repository = appNotificationRepository
+    NoteRepositoryProvider.repository = appNoteRepository
     NotificationPreferencesRepositoryProvider.repository = appNotificationPreferences
     LastOpenedProvider.store = appLastOpened
     SpeechRecognizerProvider.reset()
@@ -215,6 +219,7 @@ class AppNavHostTest {
     }
     // The patient's Overview reads the care circle's notifications for its sailboat
     NotificationRepositoryProvider.repository = notificationRepository
+    NoteRepositoryProvider.repository = FakeNoteRepository()
     // "Whose care?" remembers which days the caregiver opened: each test starts with none
     LastOpenedProvider.store = FakeLastOpened()
     // MainActivity installs the phone's recognizer, which this test doesn't start

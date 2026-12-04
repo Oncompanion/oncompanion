@@ -63,9 +63,10 @@ import java.time.ZoneId
  * One thing a member of the care circle did for the patient, in the "Your circle" sheet: who and
  * when, the item as it is now, and the way to open it (design: M3, "Overview · Patient · Care
  * circle · Note and prescription"), (design: M3, "Overview · Patient · Care circle · Prescription
- * states"), (design: M3, "Overview · Patient · Care circle · Event states"). A prescription still
- * waiting for the patient is outlined in dawn, like the app's other "look at this" content
- * (DESIGN.md: check).
+ * states"), (design: M3, "Overview · Patient · Care circle · Event states"), (design: M3, "Overview
+ * · Patient · Care circle · Note only"). A note shows all its text and opens nothing. A
+ * prescription still waiting for the patient is outlined in dawn, like the app's other "look at
+ * this" content (DESIGN.md: check).
  *
  * @param onOpen opens this route, picked when the card is tapped by
  *   [com.github.se.oncompanion.ui.navigation.route]: for a prescription, the review form while it
@@ -85,6 +86,8 @@ fun CircleNotificationCard(
       (item as? CircleItem.OfPrescription)?.prescription?.confirmation ==
           PrescriptionConfirmation.PENDING
   val open: () -> Unit = { notification.route(item)?.let(onOpen) }
+  // A note is a kind word, not a task: its badge is warm, as the design draws it
+  val note = notification.kind == NotificationKind.NOTE_SENT
   val openTag = C.Tag.circleSheetOpen(notification.id)
   Surface(
       shape = MaterialTheme.shapes.large,
@@ -97,13 +100,17 @@ fun CircleNotificationCard(
   ) {
     Row(Modifier.padding(Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
       Box(
-          Modifier.size(BADGE).background(stone.badge, MaterialTheme.shapes.full),
+          Modifier.size(BADGE)
+              .background(
+                  if (note) colors.secondaryContainer else stone.badge,
+                  MaterialTheme.shapes.full,
+              ),
           contentAlignment = Alignment.Center,
       ) {
         Icon(
             painterResource(notification.kind.icon),
             contentDescription = null,
-            tint = stone.onBadge,
+            tint = if (note) colors.onSecondaryContainer else stone.onBadge,
         )
       }
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -147,6 +154,9 @@ fun CircleNotificationCard(
                 openTag = openTag,
             )
           }
+          // All of it, however long: there is no page with the note
+          is CircleItem.OfNote ->
+              Text(text = item.note.text, style = MaterialTheme.typography.bodyLarge)
           is CircleItem.OfEvent ->
               ItemLines(
                   title = item.event.title,
