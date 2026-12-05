@@ -518,8 +518,9 @@ private fun formatDay(instant: Instant, formats: DateTimeFormats): String =
     formats.date(instant.atZone(ZoneId.systemDefault()).toLocalDate())
 
 /**
- * The invite code only works on another phone once the server has it (architecture.md). Waiting for
- * the server also happens online, so this doesn't say the phone is offline.
+ * The invite code only works on another phone once the server has it
+ * (docs/architecture-agent-reference.md#care-circle-invitations). Waiting for the server also
+ * happens online, so this doesn't say the phone is offline.
  */
 @Composable
 private fun SyncWarning() {

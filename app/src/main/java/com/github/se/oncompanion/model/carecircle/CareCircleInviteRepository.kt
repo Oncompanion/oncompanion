@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.carecircle
@@ -70,7 +71,8 @@ interface CareCircleInviteRepository {
    * [caregiverUid], sharing [caregiverEmail] (their account email) with the patient, and deletes
    * the invitation so its invite code can't be used again. Unlike the other writes, it needs a
    * connection and is never saved on the device first: only the server knows whether the invite
-   * code is still valid (see architecture.md). Only a caregiver account can join.
+   * code is still valid (see docs/architecture-agent-reference.md#care-circle-invitations). Only a
+   * caregiver account can join.
    */
   suspend fun redeem(
       inviteCode: String,

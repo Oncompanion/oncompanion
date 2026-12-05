@@ -1210,7 +1210,7 @@
     <string name="circle_sheet_appointment_gone">This appointment no longer exists</string>
     <string name="circle_sheet_event_gone">This event no longer exists</string>
     <string name="circle_sheet_note_from">%1$s · %2$s</string>
-    <string name="circle_sheet_note_gone">This note is no longer available</string>
+    <string name="circle_sheet_note_pending">This note is on its way</string>
     <!-- An event confirmed for the patient whose details haven't reached the phone yet, offline -->
     <string name="circle_sheet_event_pending">Event details will show once you\'re back online</string>
     <string name="circle_sheet_title">Your circle</string>

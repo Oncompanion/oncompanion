@@ -184,14 +184,16 @@ fun EditProfileContent(
               onDateChange = onDateOfBirthChange,
               onTyped = onDateOfBirthTyped,
           )
-          CancerTypeField(
-              value = state.cancerType,
-              onValueChange = onCancerTypeChange,
-              enabled = state.canEdit,
-              modifier = Modifier.fillMaxWidth(),
-          )
-          // The provider enables explicit search only after a trusted proxy endpoint is configured.
+          // A caregiver is asked neither the cancer type nor the hospital, as in onboarding
           if (state.isPatient) {
+            CancerTypeField(
+                value = state.cancerType,
+                onValueChange = onCancerTypeChange,
+                enabled = state.canEdit,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            // The provider enables explicit search only after a trusted proxy endpoint is
+            // configured.
             hospitalField()
           }
           if (state.saveFailed) {

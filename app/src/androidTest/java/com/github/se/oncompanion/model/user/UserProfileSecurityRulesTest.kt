@@ -238,7 +238,15 @@ class UserProfileSecurityRulesTest {
 
   @Test
   fun ownerUpdateChangingRoleFromCaregiverToPatientIsDenied(): Unit = runBlocking {
-    allowed(userDoc(aliceUid).set(validProfile().apply { put("role", "CAREGIVER") }))
+    allowed(
+        userDoc(aliceUid)
+            .set(
+                validProfile().apply {
+                  put("role", "CAREGIVER")
+                  remove("cancerType")
+                }
+            )
+    )
     denied(userDoc(aliceUid).update("role", "PATIENT"))
     assertEquals("CAREGIVER", allowed(userDoc(aliceUid).get(Source.SERVER)).getString("role"))
   }
@@ -262,6 +270,37 @@ class UserProfileSecurityRulesTest {
                 }
             )
     )
+  }
+
+  // ---- a caregiver's cancer type ----
+
+  @Test
+  fun caregiverCannotSetACancerType(): Unit = runBlocking {
+    val caregiver = validProfile().apply { put("role", "CAREGIVER") }
+    denied(userDoc(aliceUid).set(caregiver))
+    allowed(userDoc(aliceUid).set(caregiver.apply { put("cancerType", null) }))
+    for (cancerType in listOf("Lymphoma", "")) {
+      denied(userDoc(aliceUid).update("cancerType", cancerType))
+    }
+    allowed(userDoc(aliceUid).update(mapOf("firstName" to "Alicia", "cancerType" to null)))
+    assertEquals(null, allowed(userDoc(aliceUid).get(Source.SERVER)).getString("cancerType"))
+  }
+
+  @Test
+  fun caregiverKeepsACancerTypeAlreadyStoredButCannotChangeIt(): Unit = runBlocking {
+    EmulatorTestData.createRawDocument(
+        "users",
+        aliceUid,
+        """{"role":{"stringValue":"CAREGIVER"},"firstName":{"stringValue":"Alice"},
+        "cancerType":{"stringValue":"Stored"},"createdAt":{"timestampValue":"2026-01-01T00:00:00Z"}}""",
+    )
+    allowed(userDoc(aliceUid).update(mapOf("firstName" to "Alicia", "cancerType" to "Stored")))
+    for (cancerType in listOf("Lymphoma", null)) {
+      denied(userDoc(aliceUid).update("cancerType", cancerType))
+    }
+    val stored = allowed(userDoc(aliceUid).get(Source.SERVER))
+    assertEquals("Alicia", stored.getString("firstName"))
+    assertEquals("Stored", stored.getString("cancerType"))
   }
 
   @Test

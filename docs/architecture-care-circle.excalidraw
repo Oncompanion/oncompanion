@@ -941,6 +941,10 @@
         {
           "type": "arrow",
           "id": "items_notifications_fs"
+        },
+        {
+          "id": "items_notes_fs",
+          "type": "arrow"
         }
       ],
       "updated": 1794000000000,
@@ -2141,8 +2145,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry) and MedicationRepository (their last answer to a\nprescription the caregiver added); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.\nThe \"Your circle\" sheet reads the patient's notifications, then each card's item through ObserveCircleItems: the patient's\nown collections as a whole, so an item arrives with its notification, and an event of the shared catalogue on its own, said to be\ngone only once the server says so.\nThe screens and use cases that save a caregiver's item for the patient (ManageMedicationSchedule, the symptom and appointment forms, the event's page) then tell them through NotifyThePatient.\nA member's gentle note is saved through NoteRepository (any member may send one), then told through NotifyThePatient too.",
-      "originalText": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry) and MedicationRepository (their last answer to a\nprescription the caregiver added); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.\nThe \"Your circle\" sheet reads the patient's notifications, then each card's item through ObserveCircleItems: the patient's\nown collections as a whole, so an item arrives with its notification, and an event of the shared catalogue on its own, said to be\ngone only once the server says so.\nThe screens and use cases that save a caregiver's item for the patient (ManageMedicationSchedule, the symptom and appointment forms, the event's page) then tell them through NotifyThePatient.\nA member's gentle note is saved through NoteRepository (any member may send one), then told through NotifyThePatient too.",
+      "text": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry) and MedicationRepository (their last answer to a\nprescription the caregiver added); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.\nThe \"Your circle\" sheet reads the patient's notifications, then each card's item through ObserveCircleItems: the patient's\nown collections (notes included) as a whole, so an item arrives with its notification, and an event of the shared catalogue on its own, said to be\ngone only once the server says so.\nThe screens and use cases that save a caregiver's item for the patient (ManageMedicationSchedule, the symptom and appointment forms, the event's page) then tell them through NotifyThePatient.\nA member's gentle note is saved through NoteRepository (any member may send one), then told through NotifyThePatient too.",
+      "originalText": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry) and MedicationRepository (their last answer to a\nprescription the caregiver added); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.\nThe \"Your circle\" sheet reads the patient's notifications, then each card's item through ObserveCircleItems: the patient's\nown collections (notes included) as a whole, so an item arrives with its notification, and an event of the shared catalogue on its own, said to be\ngone only once the server says so.\nThe screens and use cases that save a caregiver's item for the patient (ManageMedicationSchedule, the symptom and appointment forms, the event's page) then tell them through NotifyThePatient.\nA member's gentle note is saved through NoteRepository (any member may send one), then told through NotifyThePatient too.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -2327,6 +2331,10 @@
         {
           "type": "arrow",
           "id": "circle_items_events"
+        },
+        {
+          "id": "circle_items_notes",
+          "type": "arrow"
         }
       ],
       "updated": 1794000000000,
@@ -3274,6 +3282,188 @@
       "endArrowhead": "arrow",
       "startBinding": {
         "elementId": "items_events",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "firestore",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "items_notes",
+      "type": "rectangle",
+      "x": 1830,
+      "y": 380,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "#d3f9d8",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 1702200001,
+      "version": 1,
+      "versionNonce": 1550034280,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "items_notes_t",
+          "type": "text"
+        },
+        {
+          "id": "circle_items_notes",
+          "type": "arrow"
+        },
+        {
+          "id": "items_notes_fs",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "items_notes_t",
+      "type": "text",
+      "x": 1840,
+      "y": 407.5,
+      "width": 220,
+      "height": 45.0,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1702200002,
+      "version": 1,
+      "versionNonce": 1853249099,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "Note\nRepository",
+      "originalText": "Note\nRepository",
+      "fontSize": 18,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "items_notes",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "circle_items_notes",
+      "type": "arrow",
+      "x": 2130,
+      "y": 300,
+      "width": 180,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1702200003,
+      "version": 1,
+      "versionNonce": 305749057,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          -180,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "circle_items",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "items_notes",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "items_notes_fs",
+      "type": "arrow",
+      "x": 1950,
+      "y": 480,
+      "width": 0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 1702200004,
+      "version": 1,
+      "versionNonce": 1940893494,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "items_notes",
         "focus": 0,
         "gap": 4
       },

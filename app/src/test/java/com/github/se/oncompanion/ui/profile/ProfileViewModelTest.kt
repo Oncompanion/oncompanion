@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -100,7 +101,7 @@ class ProfileViewModelTest {
     profiles.seed(
         UserProfile(
             uid = user.uid,
-            role = Role.CAREGIVER,
+            role = Role.PATIENT,
             firstName = "Alex",
             familyName = "Moreau",
             cancerType = "Breast cancer",
@@ -130,6 +131,25 @@ class ProfileViewModelTest {
         ),
         vm.uiState.value,
     )
+  }
+
+  @Test
+  fun caregiver_doesNotSeeACancerTypeStoredOnTheirProfile() = runTest {
+    profiles.seed(
+        UserProfile(
+            uid = user.uid,
+            role = Role.CAREGIVER,
+            firstName = "Alex",
+            cancerType = "Breast cancer",
+            createdAt = memberSince,
+        )
+    )
+    val vm = viewModel()
+    advanceUntilIdle()
+
+    val details = (vm.uiState.value as ProfileUiState.Loaded).details
+    assertNull(details.cancerType)
+    assertEquals("Alex", details.firstName)
   }
 
   @Test
