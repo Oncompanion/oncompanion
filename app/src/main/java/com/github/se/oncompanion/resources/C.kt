@@ -662,6 +662,7 @@ object C {
     const val prescriptions_list = "prescriptions_list"
     const val prescriptions_this_month_header = "prescriptions_this_month_header"
     const val prescriptions_earlier_header = "prescriptions_earlier_header"
+    const val prescriptions_add_dock = "prescriptions_add_dock"
     const val prescriptions_enter_manually_button = "prescriptions_enter_manually_button"
     const val prescriptions_scan_button = "prescriptions_scan_button"
     const val prescriptions_waiting_header = "prescriptions_waiting_header"

@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -67,6 +66,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [PrescriptionsScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -199,34 +199,54 @@ class PrescriptionsScreenTest {
       composeTestRule
           .onNodeWithTag(C.Tag.prescriptions_enter_manually_button)
           .assertIsDisplayed()
-          // Material hides the button's text from screen readers: its icon carries the label
-          .assertContentDescriptionEquals(context.getString(R.string.prescriptions_enter_manually))
+          .assertTextEquals(context.getString(R.string.prescriptions_enter_manually))
           .performClick()
       composeTestRule.runOnIdle { assertEquals(index + 1 to index, adds to scans) }
       composeTestRule
           .onNodeWithTag(C.Tag.prescriptions_scan_button)
           .assertIsDisplayed()
-          .assertContentDescriptionEquals(context.getString(R.string.prescriptions_scan))
+          .assertTextEquals(context.getString(R.string.prescriptions_scan))
           .performClick()
       composeTestRule.runOnIdle { assertEquals(index + 1 to index + 1, adds to scans) }
     }
   }
 
   @Test
-  fun buttons_areSideBySide_enterManuallyFirst_sharingTheWidth() {
+  fun buttons_areSideBySide_scanFirst_onTheDock() {
     setContent(filled)
 
-    val enter = boundsOf(C.Tag.prescriptions_enter_manually_button)
     val scan = boundsOf(C.Tag.prescriptions_scan_button)
+    val enter = boundsOf(C.Tag.prescriptions_enter_manually_button)
+    val dock = boundsOf(C.Tag.prescriptions_add_dock)
     val screen = boundsOf(C.Tag.prescriptions_screen)
 
-    assertEquals(enter.top, scan.top)
-    assertEquals(enter.height, scan.height)
-    assertEquals(enter.width, scan.width, 1f)
-    assertTrue("Enter manually is on the left of Scan", enter.right < scan.left)
-    // Same margin on both sides; the two buttons take the rest of the width but their gap
-    assertEquals(enter.left - screen.left, screen.right - scan.right, 1f)
-    assertTrue(enter.width + scan.width > 0.8f * screen.width)
+    assertEquals(scan.top, enter.top)
+    assertEquals(scan.height, enter.height)
+    assertTrue("Scan is on the left of Enter manually", scan.right < enter.left)
+    // Same margin on both sides; Scan, the main action, takes the room Enter manually leaves
+    assertEquals(scan.left - screen.left, screen.right - enter.right, 1f)
+    assertTrue(scan.width >= enter.width)
+    // Both on the dock, across the screen's width at its bottom
+    assertTrue(dock.top < scan.top && enter.bottom < dock.bottom)
+    assertEquals(screen.width, dock.width, 1f)
+    assertEquals(screen.bottom, dock.bottom, 1f)
+  }
+
+  @Test
+  @Config(fontScale = 2f)
+  // Measures text as a device does, so the labels take their real width
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun buttons_atTheLargestFont_stackScanFirst_eachTheDocksWidth() {
+    setContent(filled)
+
+    val scan = boundsOf(C.Tag.prescriptions_scan_button)
+    val enter = boundsOf(C.Tag.prescriptions_enter_manually_button)
+    assertTrue("Scan above Enter manually", scan.bottom <= enter.top)
+    assertEquals(scan.left, enter.left)
+    assertEquals(scan.width, enter.width, 1f)
+    // Same margin on both sides
+    val screen = boundsOf(C.Tag.prescriptions_screen)
+    assertEquals(scan.left - screen.left, screen.right - scan.right, 1f)
   }
 
   @Test
@@ -559,12 +579,11 @@ class PrescriptionsScreenTest {
   }
 
   @Test
-  fun headline_takesAtMostTwoLines_thenAnEllipsis() {
+  fun headline_showsEveryName_onAsManyLinesAsItTakes() {
     val names = (1..20).map { "Medication with a long name $it" }
     val long = prescription("long", "2026-09-29", *names.toTypedArray())
     setContent(loaded.copy(prescriptions = listOf(long)))
 
-    // The whole text stays in the semantics (screen readers); only what is drawn is cut
     val layout = mutableListOf<TextLayoutResult>()
     composeTestRule
         .onNode(
@@ -579,8 +598,8 @@ class PrescriptionsScreenTest {
         ?.invoke(layout)
 
     // Robolectric doesn't measure text like a device, so check how the text is laid out
-    assertEquals(2, layout.single().layoutInput.maxLines)
-    assertEquals(TextOverflow.Ellipsis, layout.single().layoutInput.overflow)
+    assertEquals(Int.MAX_VALUE, layout.single().layoutInput.maxLines)
+    assertEquals(TextOverflow.Clip, layout.single().layoutInput.overflow)
   }
 
   @Test
