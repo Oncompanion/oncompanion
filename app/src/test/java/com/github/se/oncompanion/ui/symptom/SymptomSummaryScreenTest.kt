@@ -996,6 +996,28 @@ class SymptomSummaryScreenTest {
   }
 
   @Test
+  fun aSummaryThatFailsWhileTheDoctorViewIsOpen_closesIt_andDoesNotReopenItOnceShownAgain() {
+    var state: SymptomSummaryUiState by mutableStateOf(shown())
+    composeTestRule.setContent {
+      SymptomSummaryContent(
+          uiState = state,
+          onBack = {},
+          onRetry = {},
+          onChoose = {},
+          onChooseDates = { _, _ -> },
+      )
+    }
+    openDoctorView()
+
+    state = SymptomSummaryUiState.Error
+    composeTestRule.waitForIdle()
+    state = shown()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_screen).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor).assertDoesNotExist()
+  }
+
+  @Test
   fun loadingOrError_offerNoDoctorView() {
     for (state in listOf(SymptomSummaryUiState.Loading, SymptomSummaryUiState.Error)) {
       showOnActivity(state)

@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -92,6 +93,9 @@ fun SymptomSummaryContent(
   var isPickingDates by rememberSaveable { mutableStateOf(false) }
   // The doctor's view is a mode of this screen, so it shows the period chosen here
   var isShowingDoctor by rememberSaveable { mutableStateOf(false) }
+  // A summary that fails or reloads closes it, rather than reopen it by itself once shown again
+  val isShown = uiState is SymptomSummaryUiState.Shown
+  LaunchedEffect(isShown) { if (!isShown) isShowingDoctor = false }
   val compact = isCompactHeight()
   if (isShowingDoctor && uiState is SymptomSummaryUiState.Shown) {
     // Back closes it like ✕, back to the summary rather than out of it
