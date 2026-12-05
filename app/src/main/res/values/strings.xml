@@ -810,8 +810,14 @@
         <item quantity="one">%1$d prescription</item>
         <item quantity="other">%1$d prescriptions</item>
     </plurals>
-    <!-- Who prescribed it · when, e.g. "Dr. Martin · 29 Sep 2026" -->
-    <string name="prescriptions_item_supporting">%1$s · %2$s</string>
+    <!-- Where a medication is today, with its last day, e.g. "Active · until Oct 3" -->
+    <string name="prescriptions_status_active">Active · until %1$s</string>
+    <!-- A medication taken with no end -->
+    <string name="prescriptions_status_ongoing">Ongoing</string>
+    <!-- A medication whose last day is past, with that day -->
+    <string name="prescriptions_status_completed">Completed · %1$s</string>
+    <!-- A medication that starts on a later day -->
+    <string name="prescriptions_status_upcoming">Starts %1$s</string>
     <string name="prescriptions_empty_title">No prescriptions yet</string>
     <string name="prescriptions_empty_hint">Scan a prescription or enter it manually to keep it here.</string>
     <string name="prescriptions_error_title">Couldn\'t load your prescriptions</string>

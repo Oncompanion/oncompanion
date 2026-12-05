@@ -673,6 +673,10 @@ object C {
     /** The close button of a prescription the caregiver added, once decided. */
     fun prescriptionsDismiss(prescriptionId: String) = "prescriptions_dismiss_$prescriptionId"
 
+    /** Where a medication of the list is today, e.g. "Active · until Oct 3". */
+    fun prescriptionsMedicationStatus(medicationId: String) =
+        "prescriptions_medication_status_$medicationId"
+
     const val prescription_detail_screen = "prescription_detail_screen"
     const val prescription_detail_back_button = "prescription_detail_back_button"
     const val prescription_detail_loading = "prescription_detail_loading"
