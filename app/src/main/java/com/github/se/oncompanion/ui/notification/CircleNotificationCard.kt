@@ -86,7 +86,7 @@ fun CircleNotificationCard(
       (item as? CircleItem.OfPrescription)?.prescription?.confirmation ==
           PrescriptionConfirmation.PENDING
   val open: () -> Unit = { notification.route(item)?.let(onOpen) }
-  // A note is a kind word, not a task: its badge is warm, as the design draws it
+  // A note's badge sits on a Dawn disc, as Figma draws it (DESIGN.md, the patient's Overview)
   val note = notification.kind == NotificationKind.NOTE_SENT
   val openTag = C.Tag.circleSheetOpen(notification.id)
   Surface(
