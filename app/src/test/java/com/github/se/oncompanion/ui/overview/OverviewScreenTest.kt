@@ -83,6 +83,7 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
 import com.github.se.oncompanion.ui.colorAt
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LakeButtonDefaults
@@ -94,7 +95,6 @@ import com.github.se.oncompanion.ui.navigation.Route
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.notification.CircleSheetViewModel
-import com.github.se.oncompanion.ui.notification.SailboatBadge
 import com.github.se.oncompanion.ui.notification.circleSheetViewModel
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
 import com.github.se.oncompanion.ui.symptom.label
@@ -824,7 +824,7 @@ class OverviewScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.overview_journal_link).performScrollTo().performClick()
     // Prescriptions is a tab of the patient's bottom bar instead
     composeTestRule.onNodeWithTag(OverviewShortcut.PRESCRIPTIONS.testTag).assertDoesNotExist()
-    // The sailboat in the header opens the care circle: the patient has no tiles left
+    // The care circle button in the header opens the care circle: the patient has no tiles left
     composeTestRule.onNodeWithTag(C.Tag.overview_shortcuts).assertDoesNotExist()
     composeTestRule
         .onNodeWithText(context.getString(R.string.care_circle_title))
@@ -1812,7 +1812,7 @@ class OverviewScreenTest {
         }
   }
 
-  // ----- "Your circle" sailboat -----
+  // ----- "Your circle" button -----
 
   private val waitingPrescription =
       Prescription(
@@ -1832,7 +1832,7 @@ class OverviewScreenTest {
       )
 
   @Test
-  fun theSailboat_showsTheCirclesBadge_andAsksToOpenTheSheet_forThePatientOnly() {
+  fun theCircleButton_showsTheCirclesBadge_andAsksToOpenTheSheet_forThePatientOnly() {
     var opened = 0
     var caregiverOf by mutableStateOf<String?>(null)
     composeTestRule.setContent {
@@ -1843,7 +1843,7 @@ class OverviewScreenTest {
           onOpenAppointment = {},
           onRetry = {},
           caregiverOf = caregiverOf,
-          sailboatBadge = SailboatBadge.NEW,
+          circleButton = CareCircleButtonState(newsKey = "n1"),
           onOpenCircle = { opened++ },
       )
     }
@@ -1853,13 +1853,13 @@ class OverviewScreenTest {
         .performClick()
     assertEquals(1, opened)
 
-    // A caregiver's Overview has no sailboat (it would open something else for them)
+    // A caregiver's Overview has no "Your circle" button (it would open something else for them)
     caregiverOf = "Anne"
     composeTestRule.onNodeWithTag(C.Tag.circle_button).assertDoesNotExist()
   }
 
   @Test
-  fun tappingTheSailboat_opensTheSheet_whoseLinksOpenTheirScreens_andCloseIt() {
+  fun tappingTheCircleButton_opensTheSheet_whoseLinksOpenTheirScreens_andCloseIt() {
     val navigation = setOverviewScreen(circle = circle(added = listOf(waitingPrescription)))
     // Marc's prescription isn't seen yet: the dot
     composeTestRule
@@ -1879,7 +1879,7 @@ class OverviewScreenTest {
   }
 
   @Test
-  fun nobodyInTheCircle_theSailboatOffersToAdd_andAddSomeoneOpensTheFormOverTheCircle() {
+  fun nobodyInTheCircle_theButtonOffersToAdd_andAddSomeoneOpensTheFormOverTheCircle() {
     val navigation = setOverviewScreen(circle = circle(members = emptyList()))
     composeTestRule
         .onNodeWithTag(C.Tag.circle_button)

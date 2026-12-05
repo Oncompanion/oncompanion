@@ -342,8 +342,8 @@ class M2EndToEndTest {
 
   /**
    * The caregiver confirms the patient's registration to a Ligue event: the patient's page of the
-   * event, showing it confirmed, clears the news from the sailboat, and its card in the "Your
-   * circle" sheet opens the event.
+   * event, showing it confirmed, clears the news from the care circle button, and its card in the
+   * "Your circle" sheet opens the event.
    */
   @Test
   fun caregiversConfirmation_isNewsThePatientCanOpen() {

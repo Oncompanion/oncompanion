@@ -35,6 +35,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.carecircle.CareCircleButton
+import com.github.se.oncompanion.ui.carecircle.CareCircleButtonSide
+import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
 import com.github.se.oncompanion.ui.carecircle.ChosenPatient
 import com.github.se.oncompanion.ui.carecircle.FollowedPatient
 import com.github.se.oncompanion.ui.carecircle.LakeBoats
@@ -257,7 +260,11 @@ private fun CaregiverHeader(
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
       Box(Modifier.weight(1f)) { Greeting(uiState.firstName, uiState.now, titleStyle) }
-      WhoseCareButton(newsKey, onClick = actions.onSwitchPatient)
+      CareCircleButton(
+          CareCircleButtonSide.CAREGIVER,
+          CareCircleButtonState(newsKey),
+          onClick = actions.onSwitchPatient,
+      )
       val profile = OverviewShortcut.PROFILE
       IconButton(onClick = actions.onOpenProfile, modifier = Modifier.testTag(profile.testTag)) {
         Icon(painterResource(profile.icon), contentDescription = stringResource(profile.label))
