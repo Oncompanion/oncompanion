@@ -24,10 +24,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.symptom.SummarySymptom
 import com.github.se.oncompanion.model.symptom.Severity
@@ -197,43 +200,33 @@ private fun DoctorChart(state: SymptomSummaryUiState.Shown, modifier: Modifier =
  */
 @Composable
 private fun SymptomTable(symptoms: List<SummarySymptom>, modifier: Modifier = Modifier) {
+  val header =
+      listOf(
+              R.string.symptom_summary_doctor_symptom,
+              R.string.symptom_summary_doctor_times,
+              R.string.symptom_summary_doctor_highest,
+              R.string.symptom_summary_doctor_latest,
+          )
+          .map { stringResource(it) }
+  val rows = symptoms.map { tableRow(it) }
   Surface(
       modifier = modifier.fillMaxWidth().testTag(C.Tag.symptom_summary_doctor_table),
       shape = MaterialTheme.shapes.large,
       color = MaterialTheme.colorScheme.surfaceContainerLowest,
   ) {
     Column(Modifier.padding(vertical = Spacing.sm)) {
-      TableRow(
-          cells =
-              listOf(
-                      R.string.symptom_summary_doctor_symptom,
-                      R.string.symptom_summary_doctor_times,
-                      R.string.symptom_summary_doctor_highest,
-                      R.string.symptom_summary_doctor_latest,
-                  )
-                  .map { Cell(stringResource(it)) },
-          isHeader = true,
-      )
-      val noStrength = stringResource(R.string.symptom_summary_symptom_no_strength)
-      symptoms.forEach { symptom ->
+      // The header is for the eyes: each row says its columns' names to screen readers
+      TableRow(header, isHeader = true, Modifier.semantics { hideFromAccessibility() })
+      rows.forEach { row ->
         HorizontalDivider(
             modifier = Modifier.padding(horizontal = Spacing.lg),
             color = MaterialTheme.colorScheme.outlineVariant,
         )
-        val strengths =
-            symptom.strengths
-                ?.let { listOf(it.highest, it.latest) }
-                ?.map { Cell(stringResource(Severity.of(it).label)) }
-                ?: List(2) {
-                  Cell(stringResource(R.string.symptom_summary_doctor_no_strength), noStrength)
-                }
         TableRow(
-            cells =
-                listOf(
-                    Cell(symptomName(symptom.type, symptom.otherName)),
-                    Cell(symptom.count.toString()),
-                ) + strengths,
+            row.cells,
             isHeader = false,
+            // One item, read as the sentence rather than its cells
+            Modifier.semantics(mergeDescendants = true) { contentDescription = row.description },
         )
       }
     }
@@ -241,46 +234,70 @@ private fun SymptomTable(symptoms: List<SummarySymptom>, modifier: Modifier = Mo
 }
 
 /**
- * One cell of the table.
+ * A symptom as a row of the table.
  *
- * @property text what it shows
- * @property description what screen readers say instead, e.g. for the "–" of a missing strength
+ * @property cells what its columns show
+ * @property description what screen readers say for the whole row, with the columns' names
  */
-private data class Cell(val text: String, val description: String? = null)
+private data class SymptomTableRow(val cells: List<String>, val description: String)
 
-/**
- * A row of the table: the symptom, the count in teal, then the two strengths. Screen readers read
- * the row as one item.
- */
+/** [symptom]'s row: its name, its count, then its strengths in words, or "–" without one. */
 @Composable
-private fun TableRow(cells: List<Cell>, isHeader: Boolean) {
+private fun tableRow(symptom: SummarySymptom): SymptomTableRow {
+  val name = symptomName(symptom.type, symptom.otherName)
+  val count =
+      pluralStringResource(
+          R.plurals.symptom_summary_symptom_count_description,
+          symptom.count,
+          symptom.count,
+      )
+  val words =
+      symptom.strengths
+          ?.let { listOf(it.highest, it.latest) }
+          ?.map { stringResource(Severity.of(it).label) }
+  return SymptomTableRow(
+      cells =
+          listOf(name, symptom.count.toString()) +
+              (words ?: List(2) { stringResource(R.string.symptom_summary_doctor_no_strength) }),
+      description =
+          if (words == null)
+              stringResource(R.string.symptom_summary_doctor_row_no_strength, name, count)
+          else stringResource(R.string.symptom_summary_doctor_row, name, count, words[0], words[1]),
+  )
+}
+
+/** The style of the cell in column [index]: the header's labels, or a row's text. */
+@Composable
+private fun cellStyle(isHeader: Boolean, index: Int): TextStyle {
   val typography = MaterialTheme.typography
+  return when {
+    isHeader -> typography.labelLarge
+    index < 2 -> typography.titleMedium
+    else -> typography.bodyLarge
+  }
+}
+
+/** A row of the table: the symptom, the count in teal, then the two strengths. */
+@Composable
+private fun TableRow(cells: List<String>, isHeader: Boolean, modifier: Modifier = Modifier) {
   Row(
       modifier =
-          Modifier.fillMaxWidth()
-              .padding(horizontal = Spacing.lg, vertical = if (isHeader) Spacing.sm else Spacing.md)
-              .semantics(mergeDescendants = true) {},
+          modifier
+              .fillMaxWidth()
+              .padding(
+                  horizontal = Spacing.lg,
+                  vertical = if (isHeader) Spacing.sm else Spacing.md,
+              ),
       horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    cells.forEachIndexed { index, cell ->
-      val style =
-          when {
-            isHeader -> typography.labelLarge
-            index < 2 -> typography.titleMedium
-            else -> typography.bodyLarge
-          }
+    cells.forEachIndexed { index, text ->
       Text(
-          text = cell.text,
-          style = style,
+          text = text,
+          style = cellStyle(isHeader, index),
           color =
               if (!isHeader && index == 1) MaterialTheme.colorScheme.primary else Color.Unspecified,
-          modifier =
-              Modifier.weight(COLUMN_WEIGHTS[index])
-                  .then(
-                      cell.description?.let { Modifier.semantics { contentDescription = it } }
-                          ?: Modifier
-                  ),
+          modifier = Modifier.weight(COLUMN_WEIGHTS[index]),
       )
     }
   }

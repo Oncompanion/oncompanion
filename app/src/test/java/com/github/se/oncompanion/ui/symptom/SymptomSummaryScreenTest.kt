@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -29,7 +30,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -127,6 +127,12 @@ class SymptomSummaryScreenTest {
           id = "evening",
           types = listOf(SymptomType.FATIGUE),
           occurredAt = Instant.parse("2026-11-05T18:00:00Z"),
+      )
+  private val pain =
+      SymptomEntry(
+          id = "pain",
+          types = listOf(SymptomType.PAIN),
+          occurredAt = Instant.parse("2026-11-04T08:00:00Z"),
       )
 
   /** What the ViewModel shows for [symptoms] over [period], seen on Saturday 7 November. */
@@ -871,6 +877,36 @@ class SymptomSummaryScreenTest {
               hasAnyAncestor(hasTestTag(C.Tag.symptom_summary_doctor_table))
       )
 
+  /**
+   * Shows [state] in the app's theme, with text [fontScale] times its size, by setting the
+   * activity's content.
+   */
+  private fun showThemed(state: SymptomSummaryUiState, fontScale: Float = 1f) =
+      composeTestRule.runOnUiThread {
+        composeTestRule.activity.setContent {
+          val density = LocalDensity.current
+          CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+            OncompanionTheme(darkTheme = false) {
+              SymptomSummaryContent(
+                  uiState = state,
+                  onBack = {},
+                  onRetry = {},
+                  onChoose = {},
+                  onChooseDates = { _, _ -> },
+              )
+            }
+          }
+        }
+      }
+
+  /** Each text drawn in the doctor's table, header included, as the unmerged tree has them. */
+  private fun tableTexts() =
+      composeTestRule.onAllNodes(
+          SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and
+              hasAnyAncestor(hasTestTag(C.Tag.symptom_summary_doctor_table)),
+          useUnmergedTree = true,
+      )
+
   @Test
   fun doctorView_showsWhoLoggedTheChartTheTableAndTheEntries_readOnly() {
     setContent(shown())
@@ -884,7 +920,9 @@ class SymptomSummaryScreenTest {
     scrollDoctorTo(C.Tag.symptom_summary_chart)
         .assertContains("Highest intensity the patient logged each day")
     scrollDoctorTo(C.Tag.symptom_summary_doctor_table)
-    tableRow("Symptom", "Times", "Highest", "Latest").assertIsDisplayed()
+    for (column in listOf("Symptom", "Times", "Highest", "Latest")) {
+      composeTestRule.onNodeWithText(column).assertIsDisplayed()
+    }
     tableRow("Fatigue", "2", "Severe").assertIsDisplayed()
     tableRow("Nausea", "1", "Mild").assertIsDisplayed()
     // Read-only: the entries open nothing
@@ -911,15 +949,24 @@ class SymptomSummaryScreenTest {
   }
 
   @Test
-  fun doctorView_aSymptomWithoutAStrength_showsADash_thatScreenReadersSayInWords() {
-    setContent(shown(symptoms = listOf(evening)))
+  fun doctorView_screenReadersReadEachRowAsASentence_andSkipTheHeader() {
+    setContent(shown(symptoms = listOf(tired, nausea, evening, pain)))
     openDoctorView()
 
     scrollDoctorTo(C.Tag.symptom_summary_doctor_table)
-    tableRow("Fatigue", "1", "–").assertIsDisplayed()
+    tableRow("Fatigue", "2", "Severe")
+        .assertContentDescriptionEquals("Fatigue: Logged 2 times, highest Severe, latest Severe")
+    tableRow("Pain", "1", "–")
+        .assertContentDescriptionEquals("Pain: Logged 1 time, no intensity given")
     composeTestRule
-        .onAllNodesWithContentDescription("No intensity given", useUnmergedTree = true)
-        .assertCountEquals(2)
+        .onNode(
+            hasText("Times") and
+                hasAnyAncestor(
+                    SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility)
+                ),
+            useUnmergedTree = true,
+        )
+        .assertExists()
   }
 
   @Test
@@ -927,29 +974,13 @@ class SymptomSummaryScreenTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun doctorView_theTablesWords_areNeverCutInTwo() {
     // In the app's font, wider than the default theme's, as the patient sees it
-    composeTestRule.setContent {
-      OncompanionTheme(darkTheme = false) {
-        SymptomSummaryContent(
-            uiState = shown(),
-            onBack = {},
-            onRetry = {},
-            onChoose = {},
-            onChooseDates = { _, _ -> },
-        )
-      }
-    }
+    showThemed(shown())
     openDoctorView()
 
     scrollDoctorTo(C.Tag.symptom_summary_doctor_table)
-    val cells =
-        composeTestRule.onAllNodes(
-            SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and
-                hasAnyAncestor(hasTestTag(C.Tag.symptom_summary_doctor_table)),
-            useUnmergedTree = true,
-        )
     // The header and two rows of four cells
-    cells.assertCountEquals(12)
-    for (index in 0 until 12) cells[index].assertNoWordIsCut()
+    tableTexts().assertCountEquals(12)
+    for (index in 0 until 12) tableTexts()[index].assertNoWordIsCut()
   }
 
   @Test

@@ -311,6 +311,8 @@
     <string name="symptom_summary_doctor_latest">Dernière</string>
     <string name="symptom_summary_doctor_no_strength">–</string>
     <string name="symptom_summary_doctor_entries_title">Entrées par jour</string>
+    <string name="symptom_summary_doctor_row">%1$s : %2$s, plus forte %3$s, dernière %4$s</string>
+    <string name="symptom_summary_doctor_row_no_strength">%1$s : %2$s, aucune intensité donnée</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>

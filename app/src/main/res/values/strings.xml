@@ -457,6 +457,7 @@
     <string name="symptom_summary_show_doctor">Show to my doctor</string>
     <!-- The doctor's view (design: M3, "Symptoms · Summary · Show to my doctor"), closed with ✕ -->
     <string name="symptom_summary_doctor_title">For your doctor</string>
+    <!-- What screen readers say for the ✕ that closes the doctor's view -->
     <string name="symptom_summary_doctor_close">Close</string>
     <!-- Its heading, with the period's first day, e.g. "Symptoms since 12 Oct" -->
     <string name="symptom_summary_doctor_heading">Symptoms since %1$s</string>
@@ -465,6 +466,7 @@
     <!-- Joins the last two names: "Alex and Marc"; the others are joined by the separator: "Alex, Marc and Sophie" -->
     <string name="symptom_summary_doctor_names_and">%1$s and %2$s</string>
     <string name="symptom_summary_doctor_names_separator">", "</string>
+    <!-- Under the chart's title in the doctor's view: the doctor reads it, so it names the patient rather than "you" -->
     <string name="symptom_summary_doctor_chart_hint">Highest intensity the patient logged each day</string>
     <!-- The table's columns: each symptom, how many entries name it, its highest and latest strength -->
     <string name="symptom_summary_doctor_symptom">Symptom</string>
@@ -473,7 +475,12 @@
     <string name="symptom_summary_doctor_latest">Latest</string>
     <!-- In the table, for a symptom logged without a strength; screen readers say symptom_summary_symptom_no_strength instead -->
     <string name="symptom_summary_doctor_no_strength">–</string>
+    <!-- Heading of the doctor's view's entries, grouped under their day -->
     <string name="symptom_summary_doctor_entries_title">Entries by day</string>
+    <!-- What screen readers say for a row of the table: the symptom, symptom_summary_symptom_count_description, then its strengths, e.g. "Fatigue: Logged 2 times, highest Severe, latest Mild" -->
+    <string name="symptom_summary_doctor_row">%1$s: %2$s, highest %3$s, latest %4$s</string>
+    <!-- The same, for a symptom logged without a strength: "Fatigue: Logged 1 time, no intensity given" -->
+    <string name="symptom_summary_doctor_row_no_strength">%1$s: %2$s, no intensity given</string>
 
     <!-- Sign-in -->
     <string name="sign_in_welcome">Welcome to oncompanion</string>
