@@ -787,7 +787,9 @@ class ScanContentTest {
     assertEquals(true, dismissed)
   }
 
-  @Test fun tip_staysWhole_atTwiceTheFontSize() = tip_staysWhole(fontScale = 2f)
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun tip_staysWhole_atTwiceTheFontSize() = tip_staysWhole(fontScale = 2f)
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
