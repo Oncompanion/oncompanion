@@ -510,18 +510,22 @@ class PrescriptionsScreenTest {
           context.getString(R.string.prescriptions_no_access_hint_for, patient)
 
   @Test
-  fun filled_showsEachPrescription_withItsMedicationNamesPrescriberAndDate() {
+  fun filled_showsEachPrescription_withItsDatePrescriberAndMedications() {
     setContent(filled)
 
     val chemoTag = C.Tag.prescriptionsItem("chemo")
     composeTestRule.onNodeWithTag(chemoTag).assertIsDisplayed()
-    // Every medication of the prescription is named, in the order it was saved
-    assertTextInside("Ondansetron, Dexamethasone", chemoTag)
-    assertTextInside("Dr. Martin · Sep 29, 2026", chemoTag)
+    assertTextInside("Sep 29, 2026", chemoTag)
+    assertTextInside("Dr. Martin", chemoTag)
+    // Every medication on its own row, in the order it was saved
+    assertTextInside("Ondansetron", chemoTag)
+    assertTextInside("Dexamethasone", chemoTag)
+    assertTrue(yOfText("Ondansetron") < yOfText("Dexamethasone"))
 
     val nauseaTag = C.Tag.prescriptionsItem("nausea")
     assertTextInside("Metoclopramide 10 mg", nauseaTag)
-    assertTextInside("Dr. Dubois · Aug 20, 2026", nauseaTag)
+    assertTextInside("Dr. Dubois", nauseaTag)
+    assertTextInside("Aug 20, 2026", nauseaTag)
 
     composeTestRule.onAllNodesWithTag(chemoTag).assertCountEquals(1)
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_empty).assertDoesNotExist()
@@ -530,31 +534,28 @@ class PrescriptionsScreenTest {
   }
 
   @Test
-  fun headline_showsEveryName_onAsManyLinesAsItTakes() {
-    val names = (1..20).map { "Medication with a long name $it" }
-    val long = prescription("long", "2026-09-29", *names.toTypedArray())
-    setContent(loaded.copy(prescriptions = listOf(long)))
+  fun eachMedication_saysWhereItIsToday() {
+    val later = prescription("later", "2026-10-05", "Filgrastim").lasting(3)
+    setContent(filled.copy(prescriptions = filled.prescriptions + later))
 
-    val layout = mutableListOf<TextLayoutResult>()
-    composeTestRule
-        .onNode(
-            hasText(names.joinToString(", ")) and
-                hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("long"))),
-            useUnmergedTree = true,
+    // Today is 30 September
+    val statuses =
+        mapOf(
+            "chemo-0" to "Active · until Oct 3",
+            "chemo-1" to "Completed · Sep 29",
+            "fever-0" to "Ongoing",
+            "nausea-0" to "Completed · Aug 24",
+            "later-0" to "Starts Oct 5",
         )
-        .fetchSemanticsNode()
-        .config
-        .getOrNull(SemanticsActions.GetTextLayoutResult)
-        ?.action
-        ?.invoke(layout)
-
-    // Robolectric doesn't measure text like a device, so check how the text is laid out
-    assertEquals(Int.MAX_VALUE, layout.single().layoutInput.maxLines)
-    assertEquals(TextOverflow.Clip, layout.single().layoutInput.overflow)
+    for ((medication, status) in statuses) {
+      composeTestRule
+          .onNodeWithTag(C.Tag.prescriptionsMedicationStatus(medication), useUnmergedTree = true)
+          .assertTextEquals(status)
+    }
   }
 
   @Test
-  fun withoutPrescriber_theDateIsShownAlone() {
+  fun withoutPrescriber_onlyTheDateIsShown() {
     setContent(filled)
 
     val feverTag = C.Tag.prescriptionsItem("fever")
@@ -562,7 +563,7 @@ class PrescriptionsScreenTest {
     assertTextInside("Sep 1, 2026", feverTag)
     composeTestRule
         .onNode(
-            hasText("·", substring = true) and hasAnyAncestor(hasTestTag(feverTag)),
+            hasText("Dr.", substring = true) and hasAnyAncestor(hasTestTag(feverTag)),
             useUnmergedTree = true,
         )
         .assertDoesNotExist()
@@ -573,6 +574,12 @@ class PrescriptionsScreenTest {
     setContent(loaded.copy(prescriptions = listOf(fever.copy(prescribedBy = "  "))))
 
     assertTextInside("Sep 1, 2026", C.Tag.prescriptionsItem("fever"))
+    composeTestRule
+        .onNode(
+            hasText("  ") and hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("fever"))),
+            useUnmergedTree = true,
+        )
+        .assertDoesNotExist()
   }
 
   @Test
@@ -618,6 +625,32 @@ class PrescriptionsScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_completed_header).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_active_header).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("nausea")).assertIsDisplayed()
+  }
+
+  @Test
+  @Config(fontScale = 2f)
+  fun longMedicationName_wrapsAtTheLargestFont_insteadOfBeingCut() {
+    val long = prescription("long", "2026-09-29", "Medication with a very long name to read")
+    setContent(loaded.copy(prescriptions = listOf(long.lasting(5))))
+
+    val layout = mutableListOf<TextLayoutResult>()
+    composeTestRule
+        .onNode(
+            hasText("Medication with a very long name to read") and
+                hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("long"))),
+            useUnmergedTree = true,
+        )
+        .fetchSemanticsNode()
+        .config
+        .getOrNull(SemanticsActions.GetTextLayoutResult)
+        ?.action
+        ?.invoke(layout)
+    // Robolectric doesn't measure text like a device: check nothing limits its lines or cuts it
+    assertEquals(Int.MAX_VALUE, layout.single().layoutInput.maxLines)
+    assertEquals(TextOverflow.Clip, layout.single().layoutInput.overflow)
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescriptionsMedicationStatus("long-0"), useUnmergedTree = true)
+        .assertIsDisplayed()
   }
 
   @Test
@@ -943,6 +976,34 @@ class PrescriptionsScreenTest {
     )
   }
 
+  @Test
+  fun addedByYou_saysWhereItIsUnderThePrescriber_soALongNameKeepsTheCardsWidth() {
+    val accepted =
+        nausea.copy(
+            addedBy = "caregiver",
+            addedByName = "Sam",
+            confirmation = PrescriptionConfirmation.CONFIRMED,
+        )
+    setCaregiverContent(filled.copy(prescriptions = listOf(accepted), caregiverUid = "caregiver"))
+
+    val prescriber =
+        composeTestRule
+            .onNode(
+                hasText("Dr. Dubois") and
+                    hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("nausea"))),
+                useUnmergedTree = true,
+            )
+            .getBoundsInRoot()
+    val state =
+        composeTestRule
+            .onNodeWithText(
+                context.getString(R.string.prescriptions_accepted_by, "Anne"),
+                useUnmergedTree = true,
+            )
+            .getBoundsInRoot()
+    assertTrue("state under the prescriber", state.top >= prescriber.bottom)
+  }
+
   // ----- Caregiver mode -----
 
   private fun setCaregiverContent(state: PrescriptionsUiState) {
@@ -1037,6 +1098,29 @@ class PrescriptionsScreenTest {
     val last = composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("p30")).getBoundsInRoot()
     val gap = list.bottom - last.bottom
     assertTrue("gap $gap", gap < 24.dp)
+  }
+
+  @Test
+  @Config(fontScale = 2f)
+  // Measures text as a device does, so the name takes its real width
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun longMedicationName_atTheLargestFont_putsItsStatusUnderIt() {
+    val long = prescription("long", "2026-09-29", "Medication with a very long name to read")
+    setContent(loaded.copy(prescriptions = listOf(long.lasting(5))))
+
+    val name =
+        composeTestRule
+            .onNode(
+                hasText("Medication with a very long name to read") and
+                    hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("long"))),
+                useUnmergedTree = true,
+            )
+            .getBoundsInRoot()
+    val status =
+        composeTestRule
+            .onNodeWithTag(C.Tag.prescriptionsMedicationStatus("long-0"), useUnmergedTree = true)
+            .getBoundsInRoot()
+    assertTrue("status under the name", status.top >= name.bottom)
   }
 
   // ---- a prescription a caregiver added ----
