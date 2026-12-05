@@ -1018,6 +1018,17 @@ class SymptomSummaryScreenTest {
   }
 
   @Test
+  fun closingTheDoctorView_returnsToWhereTheSummaryWasScrolled() {
+    setContent(shown())
+    scrollTo(C.Tag.symptomSummaryEntry("evening")).assertIsDisplayed()
+
+    openDoctorView()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_close).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptomSummaryEntry("evening")).assertIsDisplayed()
+  }
+
+  @Test
   fun loadingOrError_offerNoDoctorView() {
     for (state in listOf(SymptomSummaryUiState.Loading, SymptomSummaryUiState.Error)) {
       showOnActivity(state)

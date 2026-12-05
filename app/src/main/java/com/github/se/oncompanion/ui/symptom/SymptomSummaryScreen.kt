@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +98,8 @@ fun SymptomSummaryContent(
   // A summary that fails or reloads closes it, rather than reopen it by itself once shown again
   val isShown = uiState is SymptomSummaryUiState.Shown
   LaunchedEffect(isShown) { if (!isShown) isShowingDoctor = false }
+  // Here rather than in the list, so closing the doctor's view returns to where the patient was
+  val listState = rememberLazyListState()
   val compact = isCompactHeight()
   if (isShowingDoctor && uiState is SymptomSummaryUiState.Shown) {
     // Back closes it like ✕, back to the summary rather than out of it
@@ -141,6 +145,7 @@ fun SymptomSummaryContent(
         is SymptomSummaryUiState.Shown ->
             SummaryList(
                 uiState,
+                listState = listState,
                 onChangePeriod = { isChoosing = true },
                 onShowDoctor = { isShowingDoctor = true }.takeIf { compact },
             )
@@ -186,11 +191,13 @@ fun SymptomSummaryContent(
 @Composable
 private fun SummaryList(
     state: SymptomSummaryUiState.Shown,
+    listState: LazyListState,
     onChangePeriod: () -> Unit,
     onShowDoctor: (() -> Unit)?,
 ) {
   val summary = state.summary
   LazyColumn(
+      state = listState,
       modifier = Modifier.fillMaxSize().testTag(C.Tag.symptom_summary_list),
       // No spacing between items: the rows of a day touch, to form its card. Each other item
       // spaces itself
