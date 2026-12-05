@@ -398,6 +398,11 @@
     <string name="caregiver_help_prescription_hint">La scanner ou la saisir · %1$s confirme</string>
     <string name="caregiver_help_appointment">Ajouter un rendez-vous pour %1$s</string>
     <string name="caregiver_help_note">Les actions n’apparaissent que si %1$s les autorise.</string>
+    <string name="gentle_note_thinking_of_you">Je pense à toi aujourd’hui</string>
+    <string name="gentle_note_proud_of_you">Fier·ère de toi</string>
+    <string name="gentle_note_here_if_you_need_me">Je suis là si tu as besoin</string>
+    <string name="gentle_note_rest_well">Repose-toi bien ce soir</string>
+    <string name="gentle_note_call_me_anytime">Appelle-moi quand tu veux</string>
     <string name="tab_overview">Aperçu</string>
     <string name="overview_check_in_sheet_title">Comment vous sentez-vous\u202F?</string>
     <string name="overview_check_in_sheet_close">Fermer sans enregistrer</string>
