@@ -42,6 +42,12 @@ service cloud.firestore {
                   && data.dateOfBirth <= request.time + duration.value(14, 'h')))
           && data.createdAt is timestamp;
     }
+    // Only a patient gives a cancer type: a caregiver can't set or change one. One already stored
+    // on a caregiver's profile may stay as it is, so they can still save their other fields.
+    function keepsCaregiverCancerType(data, previous) {
+      return data.role == 'PATIENT'
+          || data.get('cancerType', null) == previous.get('cancerType', null);
+    }
     // Who added an entry: nothing when the patient did, or the signed-in caregiver's uid and first
     // name when a caregiver did, so nobody can add one in someone else's name.
     // Keep in sync with SymptomEntry and Appointment (MAX_ADDED_BY_NAME_LENGTH).
@@ -338,9 +344,11 @@ service cloud.firestore {
       allow read, delete: if isOwner(uid);
       allow create: if isOwner(uid)
                     && isValidProfile(request.resource.data)
+                    && keepsCaregiverCancerType(request.resource.data, {})
                     && request.resource.data.createdAt == request.time;
       allow update: if isOwner(uid)
                     && isValidProfile(request.resource.data)
+                    && keepsCaregiverCancerType(request.resource.data, resource.data)
                     && request.resource.data.createdAt == resource.data.createdAt
                     // The role is chosen during onboarding and can't change afterwards (care-circle
                     // access will depend on it)
