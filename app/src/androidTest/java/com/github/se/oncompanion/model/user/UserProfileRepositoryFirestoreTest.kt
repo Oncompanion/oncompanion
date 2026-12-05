@@ -270,9 +270,12 @@ class UserProfileRepositoryFirestoreTest {
 
   @Test
   fun updateIgnoresRoleForCaregiverToo(): Unit = runBlocking {
-    repository.createProfile(alice().copy(role = Role.CAREGIVER))
+    // A caregiver has no cancer type (firestore.rules)
+    repository.createProfile(alice().copy(role = Role.CAREGIVER, cancerType = null))
 
-    repository.updateProfile(alice().copy(role = Role.PATIENT, firstName = "Alicia"))
+    repository.updateProfile(
+        alice().copy(role = Role.PATIENT, firstName = "Alicia", cancerType = null)
+    )
     awaitServerAck()
 
     val server = serverSnapshot(aliceUid)

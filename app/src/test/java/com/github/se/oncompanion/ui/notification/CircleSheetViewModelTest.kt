@@ -20,6 +20,8 @@ import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.note.FakeNoteRepository
+import com.github.se.oncompanion.model.note.Note
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
@@ -71,6 +73,8 @@ class CircleSheetViewModelTest {
   private val medications = FakeMedicationRepository()
   private val symptoms = FakeSymptomRepository(clock = { now })
   private val appointments = FakeAppointmentRepository()
+  private val notes = FakeNoteRepository()
+  private val note = Note(id = "note-1", text = "Thinking of you today", senderUid = "marc")
   private val yoga =
       Event(
           id = "yoga",
@@ -141,6 +145,7 @@ class CircleSheetViewModelTest {
                       symptoms,
                       appointments,
                       FakeEventRepository(events = listOf(yoga)),
+                      notes,
                   ),
               authRepository = auth,
               clock = clock,
@@ -366,6 +371,28 @@ class CircleSheetViewModelTest {
   }
 
   @Test
+  fun aNotesReadFailure_isAnError_untilARetryReadsThem() = runViewModelTest {
+    notes.seed(uid, note)
+    notifications.deliver(
+        uid,
+        added(note.id, at(today, 7, 0)).copy(kind = NotificationKind.NOTE_SENT),
+    )
+    notes.observeError = IOException("refused")
+    val vm = viewModel()
+    runCurrent()
+    assertEquals(CircleSheetUiState.Error, vm.uiState.value)
+    // Still refused: the error again, not a loading that never ends
+    vm.retry()
+    runCurrent()
+    assertEquals(CircleSheetUiState.Error, vm.uiState.value)
+
+    notes.observeError = null
+    vm.retry()
+    runCurrent()
+    assertEquals(CircleItem.OfNote(note), vm.circleState.days.single().cards.single().item)
+  }
+
+  @Test
   fun aReadFailure_stillFollowsTheAccount_soTheNextOneSeesItsCircle() = runViewModelTest {
     notifications.deliver(uid, added("p1", at(today, 8, 5)))
     medications.readError = IOException("refused")
@@ -522,6 +549,8 @@ class CircleSheetViewModelTest {
     notifications.deliver(uid, of(NotificationKind.APPOINTMENT_ADDED, "appt-1", at(today, 8, 0)))
     notifications.deliver(uid, of(NotificationKind.EVENT_CONFIRMED, "yoga", at(today, 7, 0)))
     notifications.deliver(uid, of(NotificationKind.EVENT_CONFIRMED, "gone", at(today, 6, 0)))
+    notes.seed(uid, note)
+    notifications.deliver(uid, of(NotificationKind.NOTE_SENT, note.id, at(today, 5, 0)))
     val vm = viewModel()
     runCurrent()
 
@@ -531,6 +560,7 @@ class CircleSheetViewModelTest {
     assertEquals(CircleItem.OfEvent(yoga), items[2])
     // An event no longer in the catalogue shows as gone
     assertNull(items[3])
+    assertEquals(CircleItem.OfNote(note), items[4])
 
     // Deleted elsewhere: its card follows
     symptoms.deleteSymptom(uid, "sym-1")
@@ -559,13 +589,19 @@ class CircleSheetViewModelTest {
   fun theOpenSheet_marksEverythingInItSeen_soTheDotGoes() = runViewModelTest {
     notifications.deliver(uid, added("p1", at(today, 8, 5)))
     notifications.deliver(uid, added("p2", at(today.minusDays(1), 18, 30), by = "Sophie"))
+    // A note too, though no tab lists it: only the sheet marks it seen
+    notes.seed(uid, note)
+    notifications.deliver(
+        uid,
+        added(note.id, at(today, 7, 0)).copy(kind = NotificationKind.NOTE_SENT),
+    )
     val vm = viewModel()
     runCurrent()
 
     val open = vm.markSeenWhileShown()
     runCurrent()
 
-    assertEquals(mapOf("p1" to true, "p2" to true), seenOf())
+    assertEquals(mapOf("p1" to true, "p2" to true, note.id to true), seenOf())
     assertFalse(vm.uiState.value.hasUnseen)
     assertEquals(SailboatBadge.NONE, vm.uiState.value.sailboatBadge)
     open.cancel()
