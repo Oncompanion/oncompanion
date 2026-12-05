@@ -76,8 +76,8 @@ permission decisions to journals, prescriptions, appointments and caregiver Over
 The patient's "Your circle" sheet lists care-circle activity. Symptom, appointment, event
 and prescription writers record it through `NotifyThePatient` and `NotificationRepository`.
 `ObserveCircleItems` loads each card's item from its owning repository. `NoteRepository` provides
-gentle-note storage. The sheet does not load note text, so its card shows an unavailable item.
-No screen sends notes.
+gentle-note storage and observation. The sheet shows each note's full text, or a pending message
+while it arrives. No screen sends notes.
 The caregiver Overview's Help sheet opens the forms allowed by the patient's add permissions.
 
 ### Symptoms
