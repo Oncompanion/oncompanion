@@ -773,6 +773,8 @@ object C {
     const val circle_button = "circle_button"
     const val circle_button_dot = "circle_button_dot"
     const val circle_button_glow = "circle_button_glow"
+    // The patient's boat on their lake, a hint of their care circle
+    const val overview_lake_boat = "overview_lake_boat"
     const val circle_button_add = "circle_button_add"
     const val circle_sheet = "circle_sheet"
     const val circle_sheet_loading = "circle_sheet_loading"
