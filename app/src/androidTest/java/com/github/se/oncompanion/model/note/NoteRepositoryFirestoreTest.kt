@@ -8,6 +8,7 @@ import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.assertReturnsOffline
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
 import java.time.Duration
 import java.time.Instant
@@ -25,8 +26,9 @@ import org.junit.runner.RunWith
 
 /**
  * Tests of [NoteRepositoryFirestore] against the emulator: a member's note is stored as the rules
- * expect, with the server's time and a 7-day expiry, and a note the server refuses is reported.
- * alice is the patient, carol a member, dave someone outside the circle.
+ * expect, with the server's time and a 7-day expiry, a note the server refuses is reported, and
+ * only the patient reads their notes, also offline. alice is the patient, carol a member, dave
+ * someone outside the circle.
  */
 @RunWith(AndroidJUnit4::class)
 class NoteRepositoryFirestoreTest {
@@ -163,5 +165,78 @@ class NoteRepositoryFirestoreTest {
     repository.send(aliceUid, note(repository.newId(aliceUid), by = daveUid))
 
     withTimeout(10_000) { rejectedWrites.unseen.first { it == 1 } }
+  }
+
+  @Test
+  fun thePatient_readsTheirNotes_live_andSkipsAMalformedOne(): Unit = runBlocking {
+    val first = note(repository.newId(aliceUid))
+    repository.send(aliceUid, first)
+    db.waitForPendingWrites().await()
+    // Not as a member writes it (no text, no sender): the sheet must not show it
+    EmulatorTestData.replaceRawDocument(
+        "users/$aliceUid/${NoteRepositoryFirestore.COLLECTION}",
+        "malformed",
+        """{"mood": {"stringValue": "tired"}}""",
+    )
+
+    EmulatorTestData.signIn("note-repo-alice")
+    // On the phone first, so the first read already has it: else it could end before it came
+    val stored =
+        db.collection("users/$aliceUid/${NoteRepositoryFirestore.COLLECTION}")
+            .get(Source.SERVER)
+            .await()
+    assertEquals(setOf(first.id, "malformed"), stored.documents.map { it.id }.toSet())
+    val read = withTimeout(10_000) { repository.observeNotes(aliceUid).first { it.isNotEmpty() } }
+    assertEquals(listOf(first.id to first.text), read.map { it.id to it.text })
+    assertEquals(carolUid, read.single().senderUid)
+    val sentAt = checkNotNull(read.single().sentAt)
+    assertTrue(Duration.between(now, sentAt).abs() < Duration.ofMinutes(1))
+
+    // A note sent while the sheet is open shows up
+    EmulatorTestData.signIn("note-repo-carol")
+    val second = note(repository.newId(aliceUid), text = "Proud of you")
+    repository.send(aliceUid, second)
+    db.waitForPendingWrites().await()
+    EmulatorTestData.signIn("note-repo-alice")
+    val both = withTimeout(10_000) { repository.observeNotes(aliceUid).first { it.size == 2 } }
+    assertEquals(setOf(first.id, second.id), both.map { it.id }.toSet())
+  }
+
+  @Test
+  fun thePatientsNotes_showOffline_fromThePhone(): Unit = runBlocking {
+    val sent = note(repository.newId(aliceUid))
+    repository.send(aliceUid, sent)
+    db.waitForPendingWrites().await()
+    EmulatorTestData.signIn("note-repo-alice")
+    withTimeout(10_000) { repository.observeNotes(aliceUid).first { it.isNotEmpty() } }
+
+    db.disableNetwork().await()
+    try {
+      val offline = withTimeout(10_000) { repository.observeNotes(aliceUid).first() }
+      assertEquals(listOf(sent.id), offline.map { it.id })
+    } finally {
+      db.enableNetwork().await()
+    }
+  }
+
+  @Test
+  fun aMember_cannotReadThePatientsNotes(): Unit = runBlocking {
+    repository.send(aliceUid, note(repository.newId(aliceUid)))
+    db.waitForPendingWrites().await()
+
+    // carol, who sent it, is signed in; the phone may first show its own copy, then the server
+    // refuses the read
+    val error =
+        assertThrows(FirebaseFirestoreException::class.java) {
+          runBlocking { withTimeout(10_000) { repository.observeNotes(aliceUid).collect {} } }
+        }
+    assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, error.code)
+  }
+
+  @Test
+  fun anInvalidPatientUid_failsTheRead() {
+    assertThrows(IllegalArgumentException::class.java) {
+      runBlocking { repository.observeNotes("a/b").first() }
+    }
   }
 }
