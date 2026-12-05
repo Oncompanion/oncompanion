@@ -243,10 +243,10 @@ private val RIPPLES =
     )
 
 /** The ripples' line on a boat 103 dp high, as on the caregiver's lake. */
-val RIPPLE_STROKE = 1.5.dp
+internal val RIPPLE_STROKE = 1.5.dp
 
 /** How faint the ripples are on the water, as in the Figma. */
-const val RIPPLE_ALPHA = 0.65f
+internal const val RIPPLE_ALPHA = 0.65f
 
 // The boat's frame, where its initial sits on the sail, and the initial's size
 private const val BOAT_WIDTH = 35f
