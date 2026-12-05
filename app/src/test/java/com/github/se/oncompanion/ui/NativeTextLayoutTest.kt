@@ -22,9 +22,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 
-/** Ensures the default graphics mode exposes layout problems caused by real text widths. */
+/** Ensures native graphics exposes layout problems caused by real text widths. */
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NativeTextLayoutTest {
   @get:Rule val compose = createComposeRule()
 

@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.symptom
@@ -520,6 +521,7 @@ class SymptomSummaryScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun largeText_spreadsTheChartsBands_ratherThanOverlapTheirLabels() {
     val days = shown().summary.days
     composeTestRule.setContent {
@@ -843,6 +845,7 @@ class SymptomSummaryScreenTest {
   // ----- Landscape -----
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_theChartAndEachSymptomAreFullyVisible() {
     setContent(shown())
@@ -852,6 +855,7 @@ class SymptomSummaryScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_thePeriodAndEveryEntryCanBeReached() {
     setContent(shown())
@@ -861,6 +865,7 @@ class SymptomSummaryScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_theSheetsLastChoiceCanBeReached() {
     setContent(shown())
@@ -873,6 +878,7 @@ class SymptomSummaryScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallLandscape_theSheetsLastChoiceCanBeReached() {
     setContent(shown())

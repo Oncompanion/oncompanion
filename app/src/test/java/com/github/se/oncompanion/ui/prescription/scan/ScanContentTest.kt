@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -736,6 +737,7 @@ class ScanContentTest {
   fun atTwiceTheFontSize_eachStateStaysWhole_inPortrait() = eachState_staysWholeAtTwiceTheFontSize()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun atTwiceTheFontSize_eachStateStaysWhole_inLandscape() =
       eachState_staysWholeAtTwiceTheFontSize()
@@ -787,13 +789,18 @@ class ScanContentTest {
 
   @Test fun tip_staysWhole_atTwiceTheFontSize() = tip_staysWhole(fontScale = 2f)
 
-  @Test @Config(qualifiers = LANDSCAPE_PHONE) fun tip_staysWhole_inLandscape() = tip_staysWhole()
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun tip_staysWhole_inLandscape() = tip_staysWhole()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun tip_staysWhole_onASmallPhoneInLandscape() = tip_staysWhole()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun tip_staysWhole_onASmallPhoneInLandscape_atTwiceTheFontSize() = tip_staysWhole(fontScale = 2f)
 

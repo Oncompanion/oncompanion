@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -42,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [JoinCareCircleScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -197,6 +199,7 @@ class JoinCareCircleScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun content_landscapeKeyboardOpen_keepsTheCodeFieldVisible() {
     setContent(JoinCareCircleUiState())
@@ -211,6 +214,7 @@ class JoinCareCircleScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun content_removedFromACircle_saysSo_withoutCoveringJoin_thenGoesAway() {
     setContent(JoinCareCircleUiState(code = "ABCDEFGHJK"), removedFrom = "Anne")

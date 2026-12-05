@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -361,6 +362,7 @@ class OverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun errorState_retryIsFullyVisibleInLandscape_aboveTheBottomBar() {
     composeTestRule.setContent {
@@ -728,6 +730,7 @@ class OverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun inLandscape_theDoseButtonIsFullyVisible() {
     setContent(
@@ -743,6 +746,7 @@ class OverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
   fun at200PercentText_eachDoseButtonAndCount_stayOnScreen() {
     setContent(
@@ -1119,6 +1123,7 @@ class OverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_planningNotShared_isFullyVisibleInLandscape() {
     setCaregiverContent(loaded.copy(isNotShared = true))
@@ -1475,6 +1480,7 @@ class OverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_headerIsTheBand_andTheCardIsBelowIt() {
     setContent(loaded.copy(nextUp = nextUp))
@@ -1501,6 +1507,7 @@ class OverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
   fun caregiverAt200Percent_aRowsTimeGoesAboveItsTitle_andEverythingCanBeScrolledToWhole() {
     val med = entry("med", 8, TodayItemStatus.DONE, TodayItemKind.MEDICATION)
@@ -1530,6 +1537,7 @@ class OverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
   fun patientAt200Percent_everyCardAndLinkCanBeScrolledToWhole() {
     setContent(

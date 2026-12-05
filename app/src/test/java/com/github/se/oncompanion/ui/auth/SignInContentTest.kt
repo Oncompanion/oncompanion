@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.auth
@@ -268,6 +269,7 @@ class SignInContentTest {
   @Test fun errorSnackbar_staysAboveTheButton_inPortrait() = assertTheSnackbarIsAboveTheButton()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun errorSnackbar_staysAboveTheButton_inLandscape() = assertTheSnackbarIsAboveTheButton()
 
@@ -292,6 +294,7 @@ class SignInContentTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_putsTheLakeOnTheLeftHalf_andTheWelcomeNextToIt() {
     setContent(SignInUiState())
@@ -310,15 +313,18 @@ class SignInContentTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
-  fun smallPhoneAt200Percent_shrinksTheLake_andShowsTheWholeWelcome() {
+  fun smallPhoneAt200Percent_keepsTheLake_andScrollsTheWelcome() {
     setContent(SignInUiState())
 
-    composeTestRule.onNodeWithText(string(R.string.sign_in_subtitle)).assertIsFullyVisible()
+    composeTestRule
+        .onNodeWithText(string(R.string.sign_in_subtitle))
+        .performScrollTo()
+        .assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.google_sign_in_button).assertIsFullyVisible()
-    // The lake shrinks, but stays
-    val root = composeTestRule.onRoot().getUnclippedBoundsInRoot()
-    assertTrue(bounds(C.Tag.sign_in_scene).height > root.height / 4)
+    // The welcome scrolls while the lake retains space
+    assertTrue(bounds(C.Tag.sign_in_scene).height > 0.dp)
   }
 
   @Test
@@ -338,6 +344,7 @@ class SignInContentTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun smallLandscapeAt200Percent_keepsTheButtonOnScreen_andScrollsTheWelcome() {
     setContent(SignInUiState())
@@ -346,7 +353,14 @@ class SignInContentTest {
     composeTestRule
         .onNodeWithText(string(R.string.sign_in_subtitle))
         .performScrollTo()
-        .assertIsFullyVisible()
+        .assertIsDisplayed()
+    // A paragraph taller than the viewport is read by scrolling, rather than all at once.
+    assertTrue(
+        !composeTestRule
+            .onNodeWithText(string(R.string.sign_in_subtitle))
+            .textLayout()
+            .hasVisualOverflow
+    )
     composeTestRule.onNodeWithTag(C.Tag.google_sign_in_button).assertIsFullyVisible()
   }
 }

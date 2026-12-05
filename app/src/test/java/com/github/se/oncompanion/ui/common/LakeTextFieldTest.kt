@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.common
@@ -248,6 +249,7 @@ class LakeTextFieldTest {
 
   // Material counts the label inside an empty field as large; at 200% that used to differ by 5 dp
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(fontScale = 2f)
   fun at200PercentFont_everyBoxIsAsTall() {
     setForm()
@@ -258,6 +260,7 @@ class LakeTextFieldTest {
 
   // "Family name" in the member form's name row (160 dp) wraps at 200%: the box grows for it
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(fontScale = 2f)
   fun at200PercentFont_aLabelThatWraps_staysInTheBox_aboveTheValue() {
     composeTestRule.setContent {

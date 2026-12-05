@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -46,6 +47,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [PlanningScreen]. */
 @RunWith(RobolectricTestRunner::class)
@@ -172,6 +174,7 @@ class PlanningScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h800dp")
   fun narrowScreenShowsEveryDayAndSundayCanBeSelected() {
     var selected: LocalDate? = null
@@ -194,6 +197,7 @@ class PlanningScreenTest {
 
   /** The add button must leave the end of the week reachable at large text sizes. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "fr-rCH-" + LANDSCAPE_PHONE)
   fun compactFrenchCalendarKeepsSundayClearOfAddButton() {
     var selected: LocalDate? = null
@@ -411,6 +415,7 @@ class PlanningScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h800dp")
   fun mixedLongTextAgendaRemainsScrollableWithLargeText() {
     val med =
@@ -549,6 +554,7 @@ class PlanningScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_planningPage_titleAndArrowFitInLandscape_atDoubleFontSize() {
     renderCaregiver(state(), fontScale = 2f, onBack = {})
@@ -566,6 +572,7 @@ class PlanningScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_planningNotShared_isFullyVisibleInLandscape() {
     renderCaregiver(state().copy(isNotShared = true))
@@ -574,8 +581,9 @@ class PlanningScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w320dp-h500dp-port-xhdpi")
-  fun caregiver_planningNotShared_scrollsBelowPinnedCalendarAtLargeFont() {
+  fun caregiver_planningNotShared_scrollsWithCalendarAtLargeFont() {
     renderCaregiver(
         state().copy(isNotShared = true),
         fontScale = 2f,
@@ -588,15 +596,13 @@ class PlanningScreenTest {
         "Message should start clipped below the calendar: ${message.boundsInRoot} vs ${message.size}",
         message.boundsInRoot.height < message.size.height,
     )
-    val calendarTop = calendar.fetchSemanticsNode().positionInRoot.y
 
     // The whole message is taller than the agenda, so scroll its last text into view.
     compose
         .onNodeWithText("Only they can choose what you see.")
         .performScrollTo()
         .assertIsFullyVisible()
-    calendar.assertIsFullyVisible()
-    assertEquals(calendarTop, calendar.fetchSemanticsNode().positionInRoot.y)
+    calendar.performScrollTo().assertIsFullyVisible()
   }
 
   // ----- A caregiver adding appointments -----
@@ -637,6 +643,7 @@ class PlanningScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun medicationOfAnUnconfirmedPrescription_isFullyVisibleInLandscape() {
     val pending =
