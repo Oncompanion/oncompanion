@@ -47,7 +47,7 @@ import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
 
 /**
- * The "Your circle" sheet over the Overview, opened from the sailboat in its header.
+ * The "Your circle" sheet over the Overview, opened from the care circle button in its header.
  *
  * @param onManage opens the Care circle page
  * @param onAddSomeone invites someone, when nobody is in the circle yet

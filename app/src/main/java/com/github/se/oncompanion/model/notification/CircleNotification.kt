@@ -47,7 +47,8 @@ enum class NotificationKind(
  * @property actorUid who did it
  * @property actorFirstName their first name when they did it, kept if they later leave the circle
  * @property createdAt when the server received it
- * @property seen whether the user has seen it: the sailboat shows a dot while one is unseen
+ * @property seen whether the user has seen it: the care circle button shows a dot while one is
+ *   unseen
  */
 data class CircleNotification(
     val kind: NotificationKind,

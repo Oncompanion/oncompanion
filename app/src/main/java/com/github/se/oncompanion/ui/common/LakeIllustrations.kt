@@ -14,7 +14,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -144,6 +146,25 @@ fun CircleOnTheLake(members: List<CircleBoat>, modifier: Modifier = Modifier) {
   }
 }
 
+/**
+ * Draws the two ripples around a [MemberBoat] whose height is this box's size, behind it: the
+ * Figma's around the caregiver's front boat (103 dp from (144, 182): (125, 281.8) 140 × 16 and
+ * (150, 287.8) 90 × 10), scaled with the box. Decorative.
+ *
+ * @param color the ripples' color, e.g. `MaterialTheme.lakeColors.ripple` with some transparency
+ * @param stroke how thick their line is
+ */
+fun Modifier.boatRipples(color: Color, stroke: Dp = RIPPLE_STROKE): Modifier = drawBehind {
+  RIPPLES.forEach { (x, y, width, height) ->
+    drawOval(
+        color,
+        topLeft = Offset(x * size.width, y * size.height),
+        size = Size(width * size.width, height * size.height),
+        style = Stroke(stroke.toPx()),
+    )
+  }
+}
+
 /** The letter on a boat's sail: the first letter of [name], in capitals, or none if it is blank. */
 internal fun boatInitial(name: String): String = name.trim().take(1).uppercase()
 
@@ -211,6 +232,21 @@ private fun DrawScope.drawBoat(colors: BoatColors, scale: Float) {
   }
   drawPath(path(0f to 30.42f, 35f to 30.42f, 29.17f to 37.5f, 5.83f to 37.5f), colors.hull)
 }
+
+// The two ripples around a boat, as parts of its box, and their line
+private data class Ripple(val x: Float, val y: Float, val width: Float, val height: Float)
+
+private val RIPPLES =
+    listOf(
+        Ripple(-19f / 103, 99.8f / 103, 140f / 103, 16f / 103),
+        Ripple(6f / 103, 105.8f / 103, 90f / 103, 10f / 103),
+    )
+
+/** The ripples' line on a boat 103 dp high, as on the caregiver's lake. */
+internal val RIPPLE_STROKE = 1.5.dp
+
+/** How faint the ripples are on the water, as in the Figma. */
+internal const val RIPPLE_ALPHA = 0.65f
 
 // The boat's frame, where its initial sits on the sail, and the initial's size
 private const val BOAT_WIDTH = 35f
