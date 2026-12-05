@@ -1009,7 +1009,10 @@ class CaregiverOverviewScreenTest {
     showAlexsOverview(annesSections = setOf(PLANNING, SYMPTOMS))
 
     compose.waitUntil(5_000) {
-      compose.onAllNodesWithTag(C.Tag.overview_whose_care_dot).fetchSemanticsNodes().isNotEmpty()
+      compose
+          .onAllNodesWithTag(C.Tag.overview_whose_care_dot, useUnmergedTree = true)
+          .fetchSemanticsNodes()
+          .isNotEmpty()
     }
     compose
         .onNodeWithTag(C.Tag.overview_whose_care)
@@ -1037,7 +1040,9 @@ class CaregiverOverviewScreenTest {
         morningInstant.minusSeconds(30 * 60),
         runBlocking { lastOpened.observe("caregiver").first() }["patient"],
     )
-    compose.onNodeWithTag(C.Tag.overview_whose_care_dot).assertDoesNotExist()
+    compose
+        .onNodeWithTag(C.Tag.overview_whose_care_dot, useUnmergedTree = true)
+        .assertDoesNotExist()
 
     compose.runOnUiThread { compose.activity.setContent {} }
     compose.waitForIdle()

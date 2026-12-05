@@ -769,9 +769,10 @@ object C {
     // Shared message state: its round info tile
     const val message_state_icon = "message_state_icon"
 
-    // The "Your circle" sheet and the sailboat that opens it
+    // The "Your circle" sheet and the care circle button that opens it
     const val circle_button = "circle_button"
     const val circle_button_dot = "circle_button_dot"
+    const val circle_button_glow = "circle_button_glow"
     const val circle_button_add = "circle_button_add"
     const val circle_sheet = "circle_sheet"
     const val circle_sheet_loading = "circle_sheet_loading"

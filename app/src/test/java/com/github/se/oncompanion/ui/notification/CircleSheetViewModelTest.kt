@@ -29,6 +29,7 @@ import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
 import java.io.IOException
 import java.time.Clock
 import java.time.Duration
@@ -50,6 +51,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -308,26 +310,33 @@ class CircleSheetViewModelTest {
   }
 
   @Test
-  fun theSailboat_offersToAddSomeone_untilSomethingArrives_thenSaysWhenItIsNew() =
+  fun theCircleButton_offersToAddSomeone_untilSomethingArrives_thenNamesWhatIsNew() =
       runViewModelTest {
         circle.setMembers(uid, emptyList())
         val vm = viewModel()
         runCurrent()
-        assertEquals(SailboatBadge.ADD, vm.uiState.value.sailboatBadge)
+        assertEquals(CareCircleButtonState(nobodyYet = true), vm.uiState.value.circleButton)
 
+        val first = CircleNotification.idOf(NotificationKind.PRESCRIPTION_ADDED, "p1")
+        val second = CircleNotification.idOf(NotificationKind.PRESCRIPTION_ADDED, "p2")
         notifications.deliver(uid, added("p1", at(today, 8, 5)))
         runCurrent()
-        assertEquals(SailboatBadge.NEW, vm.uiState.value.sailboatBadge)
+        assertEquals(CareCircleButtonState(newsKey = first), vm.uiState.value.circleButton)
 
-        notifications.markSeen(
-            uid,
-            listOf(CircleNotification.idOf(NotificationKind.PRESCRIPTION_ADDED, "p1")),
-        )
+        // Sorted, not newest first like the sheet: the key changes only when the news does
+        notifications.deliver(uid, added("p2", at(today, 9, 0)))
         runCurrent()
-        assertEquals(SailboatBadge.NONE, vm.uiState.value.sailboatBadge)
+        assertEquals(
+            CareCircleButtonState(newsKey = "$first $second"),
+            vm.uiState.value.circleButton,
+        )
+
+        notifications.markSeen(uid, listOf(first, second))
+        runCurrent()
+        assertEquals(CareCircleButtonState(), vm.uiState.value.circleButton)
         // Nothing to point out while loading or after an error
-        assertEquals(SailboatBadge.NONE, CircleSheetUiState.Loading.sailboatBadge)
-        assertEquals(SailboatBadge.NONE, CircleSheetUiState.Error.sailboatBadge)
+        assertEquals(CareCircleButtonState(), CircleSheetUiState.Loading.circleButton)
+        assertEquals(CareCircleButtonState(), CircleSheetUiState.Error.circleButton)
       }
 
   @Test
@@ -576,13 +585,13 @@ class CircleSheetViewModelTest {
 
   @Test
   fun justReadingTheCircle_marksNothingSeen() = runViewModelTest {
-    // The Overview reads the circle for the sailboat, with the sheet closed
+    // The Overview reads the circle for its button, with the sheet closed
     notifications.deliver(uid, added("p1", at(today, 8, 5)))
     val vm = viewModel()
     runCurrent()
 
     assertEquals(mapOf("p1" to false), seenOf())
-    assertEquals(SailboatBadge.NEW, vm.uiState.value.sailboatBadge)
+    assertNotNull(vm.uiState.value.circleButton.newsKey)
   }
 
   @Test
@@ -603,7 +612,7 @@ class CircleSheetViewModelTest {
 
     assertEquals(mapOf("p1" to true, "p2" to true, note.id to true), seenOf())
     assertFalse(vm.uiState.value.hasUnseen)
-    assertEquals(SailboatBadge.NONE, vm.uiState.value.sailboatBadge)
+    assertNull(vm.uiState.value.circleButton.newsKey)
     open.cancel()
   }
 
@@ -625,7 +634,7 @@ class CircleSheetViewModelTest {
     notifications.deliver(uid, added("p3", at(today, 9, 10)))
     runCurrent()
     assertEquals(false, seenOf()["p3"])
-    assertEquals(SailboatBadge.NEW, vm.uiState.value.sailboatBadge)
+    assertNotNull(vm.uiState.value.circleButton.newsKey)
   }
 
   @Test
