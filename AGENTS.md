@@ -1,9 +1,11 @@
+<!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
 # AGENTS.md
 
 Rules for coding agents (Claude Code, Codex, Copilot, etc.) working on Oncompanion.
 Humans on the team follow the same rules. See [README.md](README.md) for what the app does and
-[docs/architecture.md](docs/architecture.md) for the architecture and the Firestore layout.
+[docs/architecture.md](docs/architecture.md) for the architecture overview and
+[the agent reference](docs/architecture-agent-reference.md) for implementation contracts and the Firestore layout.
 
 ## Project context
 
@@ -15,7 +17,8 @@ Humans on the team follow the same rules. See [README.md](README.md) for what th
 ## Before you start a task
 
 1. Read the issue and its definition of done. If you will do something different, say so in the PR.
-2. Read [docs/architecture.md](docs/architecture.md) before adding a feature, a collection or a use case.
+2. Read [docs/architecture.md](docs/architecture.md) and the relevant sections of
+   [the agent reference](docs/architecture-agent-reference.md) before adding a feature, a collection or a use case.
 3. Look for what already exists before writing something new: fakes in `app/src/test`, test helpers in `app/src/androidTest/.../utils`, shared composables in `ui/common`, repositories in `model/`. In particular:
    - rules tests: `allowed()` / `denied()` in `utils/SecurityRulesAssertions.kt`, and the care circle paths (`circle()`, `member()`, `joined()`) in `model/carecircle/CareCirclePaths.kt`;
    - the scan: what ML Kit read on the fictional test prescriptions (`ScannedSheets.sheet(n)`, `app/src/test`).
@@ -98,7 +101,7 @@ Comments and docs describe the code as it is, for someone who has never seen our
 
 ## Firebase and data
 
-- **Sign-out**: a new Firestore repository or local cache goes through `SessionAccess` (`operation`, `snapshots`, the shared instance accessor), as described in the "Sign-out" section of [docs/architecture.md](docs/architecture.md): otherwise its listeners and writes survive sign-out, and the next account can see them.
+- **Sign-out**: a new Firestore repository or local cache goes through `SessionAccess` (`operation`, `snapshots`, the shared instance accessor), as described in the [Sign-out section of the agent reference](docs/architecture-agent-reference.md#sign-out): otherwise its listeners and writes survive sign-out, and the next account can see them.
 - Personal data lives under `/users/{uid}/...`. Every collection needs its own `match` in [firestore.rules](firestore.rules) with validation that matches the Kotlin class (fields, types, length limits); anything not matched is denied. Never add a catch-all or loosen a rule to make something "just work".
 - Rules changes come with rule tests on the Firestore emulator (allowed and denied cases).
 - Offline mode is a requirement:
@@ -186,7 +189,7 @@ Run these before every push and make sure they pass:
   - A PR over these limits says why in its description: a mechanical refactor, a rename, code moved without change, a dependency update.
 - Keep at most 2 to 3 of your own PRs waiting for review; get them merged before opening more.
 - Before opening a PR: merge the latest `main`, run the checks above, tick the definition of done.
-- If your PR adds or changes a screen, use case or repository, or builds something drawn as planned, update its feature diagram in `docs/` in the same PR (see "To edit a diagram" in [docs/architecture.md](docs/architecture.md)). Update the overview only when a core flow changes.
+- If your PR adds or changes a screen, use case or repository, or builds something drawn as planned, update its feature diagram in `docs/` in the same PR (see [Editing diagrams](docs/architecture-agent-reference.md#editing-diagrams)). Update the overview only when a core flow changes.
   - The overview shows how the layers call each other and two numbered core flows (offline writes, what a caregiver may see), so someone new understands the app from it alone. Details stay in the feature diagrams, and a box appears once per diagram.
   - **Stay ahead of the code**: draw a new feature as planned in its diagram, and in Figma, before implementing it.
   - Agents update the diagrams themselves by editing the `.excalidraw` JSON:
