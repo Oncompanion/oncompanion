@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 
 package com.github.se.oncompanion.model.reminder
@@ -37,6 +38,7 @@ class ReminderCleanupTest {
             "reminder_deliveries",
             "appointment_reminder_plans",
             "medication_reminder_plans",
+            "caregiver_medication_reminder_plans",
             "event_reminder_plans",
             "cleanup-test",
         )) prefs(name).edit().clear().commit()
@@ -48,6 +50,7 @@ class ReminderCleanupTest {
         listOf(
             "appointment_reminder_plans",
             "medication_reminder_plans",
+            "caregiver_medication_reminder_plans",
             "event_reminder_plans",
         )) prefs(name)
         .edit()
@@ -71,7 +74,12 @@ class ReminderCleanupTest {
     cleanup.clear("one")
     assertEquals(setOf(one, tablet), scheduler.cancelled.toSet())
     for (name in
-        listOf("appointment_reminder_plans", "medication_reminder_plans", "event_reminder_plans")) {
+        listOf(
+            "appointment_reminder_plans",
+            "medication_reminder_plans",
+            "caregiver_medication_reminder_plans",
+            "event_reminder_plans",
+        )) {
       assertFalse(prefs(name).contains("one"))
       assertEquals("other receipts", prefs(name).getString("two", null))
     }
