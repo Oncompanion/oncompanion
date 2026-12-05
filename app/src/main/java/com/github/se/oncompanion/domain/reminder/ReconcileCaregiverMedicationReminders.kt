@@ -124,27 +124,9 @@ class ReconcileCaregiverMedicationReminders(
     val zone = zoneId ?: ZoneId.systemDefault()
     val saved = plans.read(caregiver).toMutableMap()
     var blocked = false
-    for ((patient, section) in snapshots) {
-      val prefix = prefix(patient.patientUid)
-      val ofPatient = saved.keys.filter { it.startsWith(prefix) }
-      if (choices[patient.patientUid]?.medications == false) {
-        // Off, no reminder is wanted: they are cancelled without waiting for the medications
-        cancelAll(caregiver, ofPatient, saved)
-        continue
-      }
-      val shown = section as? CareSection.Shown ?: continue
-      val wanted =
-          shown.data
-              .flatMap { upcoming(caregiver, patient, it, now, zone) }
-              .associateBy { it.key.itemId }
-      for (id in ofPatient) {
-        if (id in wanted) continue
-        // One that already rang keeps its notification
-        if (saved.getValue(id).due > now) scheduler.cancel(key(caregiver, id))
-        saved.remove(id)
-      }
-      val repair = repaired?.add(patient.patientUid) == true
-      if (scheduler.scheduleWanted(wanted, saved, repair)) blocked = true
+    for (snapshot in snapshots) {
+      val enabled = choices[snapshot.patient.patientUid]?.medications != false
+      if (reconcilePatient(caregiver, snapshot, enabled, saved, repaired, now, zone)) blocked = true
     }
     plans.write(caregiver, saved)
     when {
@@ -152,6 +134,40 @@ class ReconcileCaregiverMedicationReminders(
       blocked -> MedicationReminderSync.BLOCKED
       else -> MedicationReminderSync.SYNCHRONIZED
     }
+  }
+
+  /**
+   * Brings the reminders of [snapshot]'s patient in [saved] up to date, all cancelled unless the
+   * caregiver [enabled] them; whether Android blocked any.
+   */
+  private fun reconcilePatient(
+      caregiver: String,
+      snapshot: PatientMedications,
+      enabled: Boolean,
+      saved: MutableMap<String, MedicationReminderPlan>,
+      repaired: MutableSet<String>?,
+      now: Instant,
+      zone: ZoneId,
+  ): Boolean {
+    val (patient, section) = snapshot
+    val ofPatient = saved.keys.filter { it.startsWith(prefix(patient.patientUid)) }
+    if (!enabled) {
+      // Off, no reminder is wanted: they are cancelled without waiting for the medications
+      cancelAll(caregiver, ofPatient, saved)
+      return false
+    }
+    val shown = section as? CareSection.Shown ?: return false
+    val wanted =
+        shown.data
+            .flatMap { upcoming(caregiver, patient, it, now, zone) }
+            .associateBy { it.key.itemId }
+    for (id in ofPatient.filter { it !in wanted }) {
+      // One that already rang keeps its notification
+      if (saved.getValue(id).due > now) scheduler.cancel(key(caregiver, id))
+      saved.remove(id)
+    }
+    val repair = repaired?.add(patient.patientUid) == true
+    return scheduler.scheduleWanted(wanted, saved, repair)
   }
 
   /** Cancels the reminders [ids]; one that already rang keeps its notification. */
