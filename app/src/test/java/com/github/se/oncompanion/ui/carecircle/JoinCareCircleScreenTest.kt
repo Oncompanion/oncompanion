@@ -91,6 +91,32 @@ class JoinCareCircleScreenTest {
   }
 
   @Test
+  fun content_header_showsTheSharedBandAndProfile() {
+    setContent(JoinCareCircleUiState())
+    node(C.Tag.join_circle_header).assertIsDisplayed()
+    node(C.Tag.join_circle_profile).performClick()
+    composeTestRule.runOnIdle { assertEquals(listOf("profile"), events) }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun content_largeTextKeyboard_keepsJoinReachable() {
+    setContent(JoinCareCircleUiState(code = "ABCDEFGHJK"))
+    node(C.Tag.join_circle_code_field).performScrollTo().requestFocus()
+    composeTestRule.showKeyboard(500)
+    node(C.Tag.join_circle_join_button).performScrollTo().assertIsAboveKeyboard(500)
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun content_joinedWithLargeText_keepsContinueAndProfileReachable() {
+    setContent(JoinCareCircleUiState(joinedPatientFirstName = "Marie"))
+    node(C.Tag.join_circle_continue).performScrollTo().assertIsFullyVisible()
+    node(C.Tag.join_circle_profile).performScrollTo().assertIsFullyVisible()
+    node(C.Tag.join_circle_header).assertExists()
+  }
+
+  @Test
   fun content_empty_showsTheForm_withJoinDisabled() {
     setContent(JoinCareCircleUiState())
     node(C.Tag.join_circle_screen).assertIsDisplayed()

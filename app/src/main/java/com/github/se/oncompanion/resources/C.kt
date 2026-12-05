@@ -541,6 +541,7 @@ object C {
     const val care_circle_form_open_invite = "care_circle_form_open_invite"
 
     // Join a care circle
+    const val join_circle_header = "join_circle_header"
     const val join_circle_screen = "join_circle_screen"
     const val join_circle_code_field = "join_circle_code_field"
     const val join_circle_join_button = "join_circle_join_button"

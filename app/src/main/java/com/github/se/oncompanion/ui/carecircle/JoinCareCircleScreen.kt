@@ -5,6 +5,7 @@ package com.github.se.oncompanion.ui.carecircle
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,7 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -35,6 +36,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeButton
+import com.github.se.oncompanion.ui.common.LakeTopAppBar
+import java.time.LocalTime
 
 /**
  * "Join a care circle": a caregiver enters the invite code the patient shared, then sees whose
@@ -98,38 +101,42 @@ fun JoinCareCircleContent(
                 // The margins scroll with the content, so a phone held sideways keeps the field
                 // visible above the keyboard
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp)
     ) {
-      // The profile, so a caregiver waiting for a code can still sign out. It scrolls with the
-      // content instead of a fixed top bar, which would take the room left above the keyboard
-      IconButton(
-          onClick = onOpenProfile,
-          modifier = Modifier.align(Alignment.End).testTag(C.Tag.join_circle_profile),
-      ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_profile),
-            contentDescription = stringResource(R.string.profile_title),
-        )
+      // The shared band scrolls away with the form when the keyboard leaves little height.
+      LakeTopAppBar(
+          title = stringResource(R.string.join_circle_title),
+          navigationIcon = {},
+          modifier = Modifier.testTag(C.Tag.join_circle_header),
+          time = remember { LocalTime.now() },
+          windowInsets = WindowInsets(0, 0, 0, 0),
+          actions = {
+            IconButton(
+                onClick = onOpenProfile,
+                modifier = Modifier.testTag(C.Tag.join_circle_profile),
+            ) {
+              Icon(
+                  painter = painterResource(R.drawable.ic_profile),
+                  contentDescription = stringResource(R.string.profile_title),
+              )
+            }
+          },
+      )
+      Column(Modifier.padding(24.dp)) {
+        val joinedName = uiState.joinedPatientFirstName
+        if (joinedName != null) Joined(joinedName, uiState.wasAlreadyMember, onDone)
+        else CodeForm(uiState, onCodeChange, onJoin)
       }
-      val joinedName = uiState.joinedPatientFirstName
-      if (joinedName != null) Joined(joinedName, uiState.wasAlreadyMember, onDone)
-      else CodeForm(uiState, onCodeChange, onJoin)
     }
   }
 }
 
-/** The title, the invite code field, Join, and what to do without a code yet. */
+/** The invite code field, Join, and what to do without a code yet. */
 @Composable
 private fun CodeForm(
     uiState: JoinCareCircleUiState,
     onCodeChange: (String) -> Unit,
     onJoin: () -> Unit,
 ) {
-  Text(
-      text = stringResource(R.string.join_circle_title),
-      style = MaterialTheme.typography.headlineMedium,
-  )
-  Spacer(Modifier.height(8.dp))
   Text(
       text = stringResource(R.string.join_circle_subtitle),
       style = MaterialTheme.typography.bodyLarge,
