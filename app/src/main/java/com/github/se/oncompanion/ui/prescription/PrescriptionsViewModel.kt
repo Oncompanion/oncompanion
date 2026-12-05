@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 /**
  * What the prescriptions list shows.
  *
- * @property today the current date, which decides what counts as "This month"
+ * @property today the current date, which decides which prescriptions are still active
  * @property prescriptions the saved prescriptions, most recently prescribed first
  * @property load where reading them is at: [prescriptions] only counts once they are shown
  * @property canAdd whether a prescription can be added: to the user's own list, or to the patient's
@@ -79,15 +79,15 @@ data class PrescriptionsUiState(
             }
 
   /**
-   * The other prescriptions prescribed on or after the first day of the current month, in the order
-   * of [prescriptions].
+   * The other prescriptions with a medication still taken or still to start on [today], in the
+   * order of [prescriptions].
    */
-  val thisMonth: List<Prescription>
-    get() = others.filterNot { it.prescribedOn.isBefore(today.withDayOfMonth(1)) }
+  val active: List<Prescription>
+    get() = others.filterNot { it.isCompletedOn(today) }
 
-  /** The other prescriptions prescribed before the current month, in the same order. */
-  val earlier: List<Prescription>
-    get() = others.filter { it.prescribedOn.isBefore(today.withDayOfMonth(1)) }
+  /** The other prescriptions whose medications have all ended, in the same order. */
+  val completed: List<Prescription>
+    get() = others.filter { it.isCompletedOn(today) }
 
   /** The prescriptions not in [waiting]. */
   private val others: List<Prescription>
@@ -102,7 +102,7 @@ data class PrescriptionsUiState(
  * In caregiver mode, the prescriptions are the followed patient's, shown when the patient shares
  * them. The caregiver can add one when the patient lets them.
  *
- * @param clock the current date, which decides what counts as "This month"
+ * @param clock the current date, which decides which prescriptions are still active
  * @param patientUid in caregiver mode, the patient whose prescriptions are shown; null for the
  *   user's own
  * @param notificationRepository the patient's notifications, marked seen while their list is on
@@ -257,7 +257,7 @@ class PrescriptionsViewModel(
       copy(prescriptions = emptyList(), load = load, canAdd = false)
 
   /**
-   * Keeps the current date right, so "This month" stays right while the list is open: updates it
+   * Keeps the current date right, so what is active stays right while the list is open: updates it
    * now, then at each midnight, until the returned job is cancelled. The screen runs it while it is
    * shown.
    */
