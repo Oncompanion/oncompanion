@@ -29,6 +29,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -115,7 +116,18 @@ class SummaryCardTest {
   @Test
   fun anAppointmentLateYesterday_keepsItsCardAfterMidnight() {
     val lateEvening = start.withHour(23).withMinute(30)
-    val vm = viewModel(planning(appointment("a", lateEvening)), TestClock(lateEvening.plusHours(1)))
+    val item = appointment("a", lateEvening)
+    // Like Firestore, only what the Overview asks for: the appointment must be in its range
+    val planning =
+        FakePlanningRepository().apply {
+          observation = { range ->
+            val at = (item.timing as PlanningTiming.Timed).instant
+            flowOf(
+                listOfNotNull(item.takeIf { at >= range.startInclusive && at < range.endExclusive })
+            )
+          }
+        }
+    val vm = viewModel(planning, TestClock(lateEvening.plusHours(1)))
     ShadowLooper.idleMainLooper()
 
     assertEquals("a", vm.card())
