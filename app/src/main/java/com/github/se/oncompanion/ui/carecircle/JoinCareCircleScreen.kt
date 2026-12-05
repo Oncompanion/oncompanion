@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -34,7 +35,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeButton
-import com.github.se.oncompanion.ui.common.LakeTextField
 
 /**
  * "Join a care circle": a caregiver enters the invite code the patient shared, then sees whose
@@ -138,16 +138,12 @@ private fun CodeForm(
   Spacer(Modifier.height(32.dp))
   // The invite code: an example below it, or why the last try failed
   val error = uiState.error
-  LakeTextField(
+  InviteCodeField(
       value = uiState.code,
       onValueChange = onCodeChange,
-      label = { Text(stringResource(R.string.join_circle_code)) },
-      supportingText = {
-        Text(stringResource(error?.messageRes() ?: R.string.join_circle_code_hint))
-      },
+      supportingText = stringResource(error?.messageRes() ?: R.string.join_circle_code_hint),
       isError = error != null,
       enabled = !uiState.isJoining,
-      singleLine = true,
       keyboardOptions =
           KeyboardOptions(
               capitalization = KeyboardCapitalization.Characters,
@@ -155,7 +151,7 @@ private fun CodeForm(
               keyboardType = KeyboardType.Ascii,
               imeAction = ImeAction.Done,
           ),
-      keyboardActions = KeyboardActions(onDone = { onJoin() }),
+      keyboardActions = KeyboardActions(onDone = { if (uiState.canJoin) onJoin() }),
       modifier = Modifier.fillMaxWidth().testTag(C.Tag.join_circle_code_field),
   )
   Spacer(Modifier.height(24.dp))
