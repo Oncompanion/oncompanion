@@ -362,13 +362,13 @@ class CircleNotificationCardTest {
   }
 
   @Test
-  fun eachGoneItem_saysSo_withNothingToOpen() {
+  fun eachGoneItem_saysSo_withNothingToOpen_butAMissingNoteIsOnItsWay() {
     val cases =
         mapOf(
             NotificationKind.SYMPTOM_LOGGED to R.string.symptom_detail_not_found_title,
             NotificationKind.APPOINTMENT_ADDED to R.string.circle_sheet_appointment_gone,
             NotificationKind.EVENT_CONFIRMED to R.string.circle_sheet_event_gone,
-            NotificationKind.NOTE_SENT to R.string.circle_sheet_note_gone,
+            NotificationKind.NOTE_SENT to R.string.circle_sheet_note_pending,
         )
     compose.setContent {
       OncompanionTheme {

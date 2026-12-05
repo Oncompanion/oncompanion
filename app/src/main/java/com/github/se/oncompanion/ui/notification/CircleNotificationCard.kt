@@ -200,7 +200,10 @@ private val NotificationKind.who: Int
         NotificationKind.NOTE_SENT -> R.string.circle_sheet_note_from
       }
 
-/** What the card says once its item is gone, as its page would. */
+/**
+ * What the card says while its item isn't on the phone: gone, as its page would say. A note can't
+ * be gone while its card shows, since both expire together, so a missing note is still on its way.
+ */
 private val NotificationKind.gone: Int
   @StringRes
   get() =
@@ -209,7 +212,7 @@ private val NotificationKind.gone: Int
         NotificationKind.SYMPTOM_LOGGED -> R.string.symptom_detail_not_found_title
         NotificationKind.APPOINTMENT_ADDED -> R.string.circle_sheet_appointment_gone
         NotificationKind.EVENT_CONFIRMED -> R.string.circle_sheet_event_gone
-        NotificationKind.NOTE_SENT -> R.string.circle_sheet_note_gone
+        NotificationKind.NOTE_SENT -> R.string.circle_sheet_note_pending
       }
 
 /**
