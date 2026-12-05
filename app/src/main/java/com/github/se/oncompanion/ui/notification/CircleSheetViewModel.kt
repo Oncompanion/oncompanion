@@ -21,6 +21,7 @@ import com.github.se.oncompanion.model.common.keepUntilExpired
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
+import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
 import com.github.se.oncompanion.ui.common.currentDay
 import java.time.Clock
 import java.time.LocalDate
@@ -102,35 +103,30 @@ sealed interface CircleSheetUiState {
   }
 }
 
-/** Whether something in the sheet is unseen: the sailboat then shows its dot. */
+/** Whether something in the sheet is unseen: the care circle button then shows its dot. */
 val CircleSheetUiState.hasUnseen: Boolean
   get() = this is CircleSheetUiState.Circle && unseenIds.isNotEmpty()
 
-/** What the sailboat in the Overview header points out (design: M3, "Boat button"). */
-enum class SailboatBadge {
-  /** Nothing: the sailboat in its ring. */
-  NONE,
-  /** Something in the sheet is unseen: a dot on the ring. */
-  NEW,
-  /** Nobody is in the circle yet: a "+", without the ring. */
-  ADD,
-}
-
-/** What the sailboat points out in this state; nothing while loading or after an error. */
-val CircleSheetUiState.sailboatBadge: SailboatBadge
+/**
+ * What the care circle button in the Overview header points out in this state: the unseen
+ * notifications' IDs as its news, so it glows when one arrives, or a "+" while nobody is in the
+ * circle. Nothing while loading or after an error.
+ */
+val CircleSheetUiState.circleButton: CareCircleButtonState
   get() =
       when {
-        this is CircleSheetUiState.NobodyYet -> SailboatBadge.ADD
-        hasUnseen -> SailboatBadge.NEW
-        else -> SailboatBadge.NONE
+        this is CircleSheetUiState.NobodyYet -> CareCircleButtonState(nobodyYet = true)
+        this is CircleSheetUiState.Circle && hasUnseen ->
+            CareCircleButtonState(newsKey = unseenIds.sorted().joinToString(" "))
+        else -> CareCircleButtonState()
       }
 
 /**
  * Tells the patient what their care circle did for them: the "Your circle" sheet and the dot on the
- * sailboat button that opens it. It follows the signed-in account, so another account never sees
+ * care circle button that opens it. It follows the signed-in account, so another account never sees
  * the previous one's circle.
  *
- * Reading the circle marks nothing seen: the Overview reads it for the sailboat while the sheet is
+ * Reading the circle marks nothing seen: the Overview reads it for the button while the sheet is
  * closed. The open sheet marks what it shows seen with [markSeenWhileShown].
  *
  * @param clock the time zone the days and times are shown in, and the day the sheet calls "Today"
