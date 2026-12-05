@@ -111,11 +111,11 @@ class PrescriptionsViewModelTest {
   private val PrescriptionsViewModel.ids
     get() = uiState.value.prescriptions.map { it.id }
 
-  private val PrescriptionsViewModel.thisMonthIds
-    get() = uiState.value.thisMonth.map { it.id }
+  private val PrescriptionsViewModel.activeIds
+    get() = uiState.value.active.map { it.id }
 
-  private val PrescriptionsViewModel.earlierIds
-    get() = uiState.value.earlier.map { it.id }
+  private val PrescriptionsViewModel.completedIds
+    get() = uiState.value.completed.map { it.id }
 
   @Test
   fun startsLoading_untilThePrescriptionsArrive() =
@@ -146,8 +146,8 @@ class PrescriptionsViewModelTest {
             ),
             viewModel.uiState.value,
         )
-        assertEquals(emptyList<Prescription>(), viewModel.uiState.value.thisMonth)
-        assertEquals(emptyList<Prescription>(), viewModel.uiState.value.earlier)
+        assertEquals(emptyList<Prescription>(), viewModel.uiState.value.active)
+        assertEquals(emptyList<Prescription>(), viewModel.uiState.value.completed)
       }
 
   @Test
@@ -252,16 +252,24 @@ class PrescriptionsViewModelTest {
         assertEquals(PrescriptionsLoad.SHOWN, viewModel.uiState.value.load)
       }
 
-  // ----- This month / Earlier -----
+  // ----- Active / Completed -----
+
+  /** [prescription], each of its medications taken for [days] from its date. */
+  private fun lasting(days: Int?, id: String, prescribedOn: String) =
+      prescription(id, prescribedOn, "A").let { p ->
+        p.copy(medications = p.medications.map { it.copy(durationDays = days) })
+      }
 
   @Test
-  fun thisMonth_startsOnTheFirstDayOfTheCurrentMonth() =
+  fun prescriptionWithAMedicationStillTaken_isActive_untilItsLastDayIsPast() =
       runTest(dispatcher) {
+        // Today is 12 October
         listOf(
-                prescription("today", "2026-10-12", "A"),
-                prescription("first", "2026-10-01", "B"),
-                prescription("dayBefore", "2026-09-30", "C"),
-                prescription("lastYear", "2025-10-20", "D"),
+                lasting(5, "endsToday", "2026-10-08"),
+                lasting(null, "noEnd", "2025-01-01"),
+                lasting(3, "startsLater", "2026-10-20"),
+                lasting(3, "endedYesterday", "2026-10-09"),
+                lasting(30, "endedLastYear", "2025-10-20"),
             )
             .forEach { repository.seed(uid, it) }
 
@@ -269,45 +277,25 @@ class PrescriptionsViewModelTest {
         advanceUntilIdle()
 
         // Both keep the order of the list, most recently prescribed first
-        assertEquals(listOf("today", "first"), viewModel.thisMonthIds)
-        assertEquals(listOf("dayBefore", "lastYear"), viewModel.earlierIds)
+        assertEquals(listOf("startsLater", "endsToday", "noEnd"), viewModel.activeIds)
+        assertEquals(listOf("endedYesterday", "endedLastYear"), viewModel.completedIds)
       }
 
   @Test
-  fun prescriptionDatedLaterThisMonthOrAfter_countsAsThisMonth() =
+  fun prescriptionWithOneMedicationLeft_staysActive() =
       runTest(dispatcher) {
-        repository.seed(uid, prescription("endOfMonth", "2026-10-31", "A"))
-        repository.seed(uid, prescription("nextMonth", "2026-11-02", "B"))
+        val ended = lasting(1, "mixed", "2026-10-01").medications.single()
+        val mixed =
+            prescription("mixed", "2026-10-01", "A", "B").let { p ->
+              p.copy(medications = listOf(ended, p.medications[1].copy(durationDays = 30)))
+            }
+        repository.seed(uid, mixed)
 
         val viewModel = viewModel()
         advanceUntilIdle()
 
-        assertEquals(listOf("nextMonth", "endOfMonth"), viewModel.thisMonthIds)
-        assertEquals(emptyList<String>(), viewModel.earlierIds)
-      }
-
-  @Test
-  fun nothingThisMonth_leavesThatGroupEmpty() =
-      runTest(dispatcher) {
-        repository.seed(uid, prescription("old", "2026-08-20", "A"))
-
-        val viewModel = viewModel()
-        advanceUntilIdle()
-
-        assertEquals(emptyList<String>(), viewModel.thisMonthIds)
-        assertEquals(listOf("old"), viewModel.earlierIds)
-      }
-
-  @Test
-  fun nothingEarlier_leavesThatGroupEmpty() =
-      runTest(dispatcher) {
-        repository.seed(uid, prescription("recent", "2026-10-06", "A"))
-
-        val viewModel = viewModel()
-        advanceUntilIdle()
-
-        assertEquals(listOf("recent"), viewModel.thisMonthIds)
-        assertEquals(emptyList<String>(), viewModel.earlierIds)
+        assertEquals(listOf("mixed"), viewModel.activeIds)
+        assertEquals(emptyList<String>(), viewModel.completedIds)
       }
 
   @Test
@@ -315,13 +303,13 @@ class PrescriptionsViewModelTest {
       runTest(dispatcher) {
         // 23:30 UTC on 30 September is already 1 October in Zurich
         current = Clock.fixed(Instant.parse("2026-09-30T23:30:00Z"), ZoneId.of("Europe/Zurich"))
-        repository.seed(uid, prescription("september", "2026-09-29", "A"))
+        repository.seed(uid, lasting(1, "september", "2026-09-30"))
 
         val viewModel = viewModel()
         advanceUntilIdle()
 
         assertEquals(LocalDate.of(2026, 10, 1), viewModel.uiState.value.today)
-        assertEquals(listOf("september"), viewModel.earlierIds)
+        assertEquals(listOf("september"), viewModel.completedIds)
       }
 
   @Test
@@ -340,24 +328,29 @@ class PrescriptionsViewModelTest {
       }
 
   @Test
-  fun followToday_movesLastMonthToEarlierAtMidnight() =
+  fun followToday_movesAnEndedPrescriptionToCompletedAtMidnight() =
       runTest(dispatcher) {
-        repository.seed(uid, prescription("october", "2026-10-06", "A"))
+        repository.seed(uid, lasting(1, "october", "2026-10-31"))
         val clock =
             VirtualClock(testScheduler, Instant.parse("2026-10-31T23:59:00Z"), ZoneOffset.UTC)
         val viewModel = PrescriptionsViewModel(signedIn(), repository, clock)
         advanceUntilIdle()
         val following = viewModel.followToday()
-        runCurrent()
-        assertEquals(listOf("october"), viewModel.thisMonthIds)
+        // Stopped even when a check fails, so the test fails instead of waiting for midnight
+        // forever
+        try {
+          runCurrent()
+          assertEquals(listOf("october"), viewModel.activeIds)
 
-        advanceTimeBy(1.minutes)
-        runCurrent()
+          advanceTimeBy(1.minutes)
+          runCurrent()
 
-        assertEquals(LocalDate.of(2026, 11, 1), viewModel.uiState.value.today)
-        assertEquals(emptyList<String>(), viewModel.thisMonthIds)
-        assertEquals(listOf("october"), viewModel.earlierIds)
-        following.cancel()
+          assertEquals(LocalDate.of(2026, 11, 1), viewModel.uiState.value.today)
+          assertEquals(emptyList<String>(), viewModel.activeIds)
+          assertEquals(listOf("october"), viewModel.completedIds)
+        } finally {
+          following.cancel()
+        }
       }
 
   @Test
@@ -585,19 +578,19 @@ class PrescriptionsViewModelTest {
             )
         advanceUntilIdle()
 
-        // Waiting first, then this month and earlier, without the waiting ones
+        // Waiting first, then the active ones (none ends), without the waiting ones
         val cases =
             listOf(
                 patient to Triple(listOf("sams", "leas"), listOf("confirmed"), emptyList()),
                 // Their accepted one stays under "Added by you" until they close it
                 caregiver to
-                    Triple(listOf("sams", "confirmed"), emptyList<String>(), listOf("leas")),
+                    Triple(listOf("sams", "confirmed"), listOf("leas"), emptyList<String>()),
             )
         for ((viewModel, expected) in cases) {
           val state = viewModel.uiState.value
           assertEquals(expected.first, state.waiting.map { it.id })
-          assertEquals(expected.second, viewModel.thisMonthIds)
-          assertEquals(expected.third, viewModel.earlierIds)
+          assertEquals(expected.second, viewModel.activeIds)
+          assertEquals(expected.third, viewModel.completedIds)
         }
       }
 
@@ -674,7 +667,7 @@ class PrescriptionsViewModelTest {
             ),
             waiting().toSet(),
         )
-        assertEquals(listOf("leas"), viewModel.thisMonthIds)
+        assertEquals(listOf("leas"), viewModel.activeIds)
 
         // Closing: nothing for one still waiting, the accepted one joins the others, the rejected
         // one is deleted
@@ -682,7 +675,7 @@ class PrescriptionsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("waiting" to PrescriptionConfirmation.PENDING), waiting())
-        assertEquals(setOf("accepted", "leas"), viewModel.thisMonthIds.toSet())
+        assertEquals(setOf("accepted", "leas"), viewModel.activeIds.toSet())
         assertEquals(listOf("leasRejected"), repository.rejectedOf("patient").map { it.id })
       }
 
@@ -708,7 +701,7 @@ class PrescriptionsViewModelTest {
 
         assertEquals(PrescriptionsLoad.SHOWN, reopened.uiState.value.load)
         assertTrue(reopened.uiState.value.waiting.isEmpty())
-        assertEquals(listOf("accepted"), reopened.thisMonthIds)
+        assertEquals(listOf("accepted"), reopened.activeIds)
       }
 
   @Test

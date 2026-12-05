@@ -544,8 +544,13 @@
     <string name="prescriptions_list_title">Mes ordonnances</string>
     <string name="prescriptions_back">Retour</string>
     <string name="prescriptions_enter_manually">Saisir manuellement</string>
-    <string name="prescriptions_this_month">Ce mois-ci</string>
-    <string name="prescriptions_earlier">Plus anciennes</string>
+    <string name="prescriptions_active">En cours</string>
+    <string name="prescriptions_completed">Terminées</string>
+    <plurals name="prescriptions_count">
+        <item quantity="one">%1$d ordonnance</item>
+        <item quantity="many">%1$d ordonnances</item>
+        <item quantity="other">%1$d ordonnances</item>
+    </plurals>
     <string name="prescriptions_item_supporting">%1$s · %2$s</string>
     <string name="prescriptions_empty_title">Aucune ordonnance pour le moment</string>
     <string name="prescriptions_empty_hint">Scannez une ordonnance ou saisissez-la manuellement pour la conserver ici.</string>
