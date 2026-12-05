@@ -208,9 +208,10 @@ class M2EndToEndTest {
 
     signIn(caregiver, caregiverTitle())
     // The shortcut and the journal card use the same shared-sections snapshot; Planning's spinner
-    // is independent. The journal is private now, so its card says so and has no "Full journal"
-    ui.tag(C.Tag.overview_shortcut_prescriptions).assertIsDisplayed()
+    // is independent. The journal is private now, so its card says so and has no "Full journal".
+    // The shortcut is last in the day, below the fold on a small screen
     ui.tag(C.Tag.caregiverOverviewPrivate(CarePermission.SYMPTOMS.name)).assertIsDisplayed()
+    ui.tag(C.Tag.overview_shortcut_prescriptions).reveal().assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.caregiver_overview_full_journal).assertDoesNotExist()
     // Recompose without recreating the activity: its SessionStores retains the session's
     // CaregiverModeViewModel and chosen patient. Inject only now: retaining an external controller

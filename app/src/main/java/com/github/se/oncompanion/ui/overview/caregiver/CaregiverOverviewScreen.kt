@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.ui.overview.caregiver
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,10 +24,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -34,6 +37,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.carecircle.CareCircleButton
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonSide
@@ -54,6 +58,7 @@ import com.github.se.oncompanion.ui.overview.Greeting
 import com.github.se.oncompanion.ui.overview.OverviewShortcut
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
+import java.time.LocalTime
 
 /**
  * The caregiver's own Overview (design: M3, "Overview · Caregiver · Alex's day"): "Good morning,
@@ -65,6 +70,7 @@ import com.github.se.oncompanion.ui.theme.lakeColors
  * @param whoseCare what the three-people button in the header opens: "Whose care?", as a sheet; its
  *   ViewModel also says whether someone logged something new, for the button's dot
  * @param bottomBar what the bottom bar shows: a caregiver's has no Prescriptions tab
+ * @param note the gentle note the caregiver writes to the patient, and the last one sent
  */
 @Composable
 fun CaregiverOverviewScreen(
@@ -76,8 +82,16 @@ fun CaregiverOverviewScreen(
     whoseCare: WhoseCareSwitch,
     modifier: Modifier = Modifier,
     bottomBar: BottomBarUiState = BottomBarUiState(caregiverMode = true),
+    note: GentleNoteViewModel =
+        viewModel(key = "note-${patient.uid}") { GentleNoteViewModel(patient.uid) },
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val noteState by note.uiState.collectAsStateWithLifecycle()
+  // "Note sent" stays while the caregiver is on the Overview, rotation included, not once they left
+  val activity = LocalActivity.current
+  DisposableEffect(note) {
+    onDispose { if (activity?.isChangingConfigurations != true) note.forgetSent() }
+  }
   val whoseCareState by whoseCare.viewModel.uiState.collectAsStateWithLifecycle()
   // Kept open across a rotation, as the patient's sheets
   var isWhoseCareOpen by rememberSaveable { mutableStateOf(false) }
@@ -111,8 +125,10 @@ fun CaregiverOverviewScreen(
               onOpenProfile = { navigationActions.navigateTo(OverviewShortcut.PROFILE.route) },
               onOpenShortcut = { navigationActions.navigateTo(it.route) },
               onOpenHelp = { isHelpOpen = true },
+              onWriteNote = note::open,
           ),
       modifier = modifier,
+      noteSentAt = noteState.sentAt,
       bottomBar = {
         BottomNavigationBar(
             selectedTab = Tab.OVERVIEW,
@@ -146,8 +162,18 @@ fun CaregiverOverviewScreen(
         // Closed first, so Back from the form comes back to the Overview without it
         onHelp = { action ->
           isHelpOpen = false
-          navigationActions.navigateTo(action.route(uiState.now.toLocalDate()))
+          action.route(uiState.now.toLocalDate())?.let(navigationActions::navigateTo) ?: note.open()
         },
+    )
+  }
+  if (noteState.isWriting) {
+    GentleNoteSheet(
+        uiState = noteState,
+        patientName = patient.firstName,
+        onClose = note::close,
+        onPick = note::pick,
+        onEdit = note::edit,
+        onSend = note::send,
     )
   }
 }
@@ -164,6 +190,7 @@ fun CaregiverOverviewScreen(
  * @property onOpenProfile opens the caregiver's profile
  * @property onOpenShortcut opens the section of a shortcut tile
  * @property onOpenHelp opens "Help Alex", what the caregiver may add for the patient
+ * @property onWriteNote opens "A note for Alex", a new gentle note for the patient
  */
 data class CaregiverOverviewActions(
     val onOpenPlanning: () -> Unit = {},
@@ -176,6 +203,7 @@ data class CaregiverOverviewActions(
     val onOpenProfile: () -> Unit = {},
     val onOpenShortcut: (OverviewShortcut) -> Unit = {},
     val onOpenHelp: () -> Unit = {},
+    val onWriteNote: () -> Unit = {},
 )
 
 /**
@@ -185,6 +213,8 @@ data class CaregiverOverviewActions(
  * @param newsKey which entries of the people followed are new, for the header button's dot and
  *   glow; `null` when none is
  * @param lake the person shown and who sails behind them, on the header's lake; none without it
+ * @param noteSentAt when the caregiver last sent the patient a note, for "Note sent to Alex at
+ *   09:12 · Send another" at the bottom; `null` hides it
  */
 @Composable
 fun CaregiverOverviewContent(
@@ -195,6 +225,7 @@ fun CaregiverOverviewContent(
     newsKey: String? = null,
     lake: Pair<ChosenPatient, LakeBoats>? = null,
     bottomBar: @Composable () -> Unit = {},
+    noteSentAt: LocalTime? = null,
 ) {
   Scaffold(
       modifier = modifier.testTag(C.Tag.caregiver_overview_screen),
@@ -230,6 +261,14 @@ fun CaregiverOverviewContent(
           CaregiverHeader(uiState, newsKey, actions)
         }
         CaregiverDay(uiState, patientName, actions)
+      }
+      if (noteSentAt != null) {
+        NoteSent(
+            patientName,
+            noteSentAt,
+            actions.onWriteNote,
+            Modifier.align(Alignment.BottomCenter),
+        )
       }
       // Drawn last, so scrolled content passes under it rather than under the clock and icons
       PaperLakeStatusBar(uiState.now.toLocalTime(), Modifier.testTag(C.Tag.overview_status_bar))

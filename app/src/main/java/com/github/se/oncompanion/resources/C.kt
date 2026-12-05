@@ -178,6 +178,14 @@ object C {
     const val caregiver_overview_prescriptions_link = "caregiver_overview_prescriptions_link"
     const val caregiver_overview_help = "caregiver_overview_help"
     const val caregiver_help_sheet = "caregiver_help_sheet"
+    const val caregiver_overview_note = "caregiver_overview_note"
+    const val gentle_note_sheet = "gentle_note_sheet"
+    const val gentle_note_close = "gentle_note_close"
+    const val gentle_note_own = "gentle_note_own"
+    const val gentle_note_send = "gentle_note_send"
+    const val gentle_note_failed = "gentle_note_failed"
+    const val gentle_note_sent = "gentle_note_sent"
+    const val gentle_note_send_another = "gentle_note_send_another"
 
     const val bottom_navigation_bar = "bottom_navigation_bar"
     const val bottom_navigation_tab_overview = "bottom_navigation_tab_overview"
@@ -416,6 +424,9 @@ object C {
 
     /** A row of "Help Alex", by its [HelpAction] name. */
     fun caregiverHelpAction(action: String) = "caregiver_help_action_$action"
+
+    /** A ready-made note in "A note for Alex", by its `NotePhrase` name. */
+    fun gentleNotePhrase(phrase: String) = "gentle_note_phrase_$phrase"
 
     fun symptomJournalItem(symptomId: String) = "symptom_journal_item_$symptomId"
 

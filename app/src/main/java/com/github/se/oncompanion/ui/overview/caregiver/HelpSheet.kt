@@ -4,20 +4,26 @@ package com.github.se.oncompanion.ui.overview.caregiver
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -37,30 +44,51 @@ import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDate
 
-/** "+ Help Alex", right of "Alex's day": opens what the caregiver may add for the patient. */
+/**
+ * "♡ | + Help Alex", right of "Alex's day" (design: M3, "Help Alex sheet"): the heart writes the
+ * patient a gentle note, the rest opens what the caregiver may do for them. Each half is a 48 dp
+ * target.
+ */
 @Composable
-internal fun HelpPill(patientName: String, onClick: () -> Unit) {
+internal fun HelpPill(patientName: String, onWriteNote: () -> Unit, onClick: () -> Unit) {
   Surface(
-      onClick = onClick,
       shape = CircleShape,
       color = MaterialTheme.colorScheme.primaryContainer,
       contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-      // 36 dp drawn, 48 dp to touch
-      modifier =
-          Modifier.minimumInteractiveComponentSize()
-              .heightIn(min = PILL_HEIGHT)
-              .testTag(C.Tag.caregiver_overview_help),
+      modifier = Modifier.minimumInteractiveComponentSize().heightIn(min = PILL_HEIGHT),
   ) {
-    Row(
-        Modifier.padding(horizontal = Spacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-    ) {
-      Icon(painterResource(R.drawable.ic_add), null, Modifier.size(PILL_ICON_SIZE))
-      Text(
-          stringResource(R.string.caregiver_help_title, patientName),
-          style = MaterialTheme.typography.labelLarge,
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Box(
+          contentAlignment = Alignment.Center,
+          modifier =
+              Modifier.sizeIn(minWidth = TARGET, minHeight = TARGET)
+                  .clickable(role = Role.Button, onClick = onWriteNote)
+                  .testTag(C.Tag.caregiver_overview_note),
+      ) {
+        Icon(
+            painterResource(R.drawable.ic_heart),
+            stringResource(R.string.caregiver_help_note_pill, patientName),
+            Modifier.size(PILL_ICON_SIZE),
+        )
+      }
+      VerticalDivider(
+          Modifier.height(PILL_ICON_SIZE),
+          color = LocalContentColor.current.copy(alpha = DIVIDER_ALPHA),
       )
+      Row(
+          Modifier.heightIn(min = TARGET)
+              .clickable(role = Role.Button, onClick = onClick)
+              .padding(horizontal = Spacing.md)
+              .testTag(C.Tag.caregiver_overview_help),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+      ) {
+        Icon(painterResource(R.drawable.ic_add), null, Modifier.size(PILL_ICON_SIZE))
+        Text(
+            stringResource(R.string.caregiver_help_title, patientName),
+            style = MaterialTheme.typography.labelLarge,
+        )
+      }
     }
   }
 }
@@ -127,9 +155,13 @@ internal fun HelpSheetContent(
   }
 }
 
-/** The form an action opens; an appointment is added on [today]. */
-internal fun HelpAction.route(today: LocalDate): String =
+/**
+ * The form an action opens; an appointment is added on [today]. `null` for a note, written in its
+ * own sheet over the Overview.
+ */
+internal fun HelpAction.route(today: LocalDate): String? =
     when (this) {
+      HelpAction.SEND_NOTE -> null
       HelpAction.LOG_SYMPTOM -> Screen.symptomAdd()
       // The scan screen offers to type it in instead
       HelpAction.ADD_PRESCRIPTION -> Screen.PRESCRIPTION_SCAN
@@ -140,6 +172,7 @@ internal fun HelpAction.route(today: LocalDate): String =
 private val HelpAction.icon: Int
   get() =
       when (this) {
+        HelpAction.SEND_NOTE -> R.drawable.ic_heart
         HelpAction.LOG_SYMPTOM -> R.drawable.ic_symptoms
         HelpAction.ADD_PRESCRIPTION -> R.drawable.ic_document_scanner
         HelpAction.ADD_APPOINTMENT -> R.drawable.ic_calendar_month
@@ -149,6 +182,7 @@ private val HelpAction.icon: Int
 private val HelpAction.title: Int
   get() =
       when (this) {
+        HelpAction.SEND_NOTE -> R.string.caregiver_help_send_note
         HelpAction.LOG_SYMPTOM -> R.string.caregiver_help_symptom
         HelpAction.ADD_PRESCRIPTION -> R.string.caregiver_help_prescription
         HelpAction.ADD_APPOINTMENT -> R.string.caregiver_help_appointment
@@ -162,3 +196,5 @@ private val HelpAction.hint: Int?
 
 private val PILL_HEIGHT = 36.dp
 private val PILL_ICON_SIZE = 18.dp
+private val TARGET = 48.dp
+private const val DIVIDER_ALPHA = 0.4f
