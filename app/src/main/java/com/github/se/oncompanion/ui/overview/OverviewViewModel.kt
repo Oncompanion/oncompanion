@@ -21,6 +21,8 @@ import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.model.speech.SpeechRecognizer
 import com.github.se.oncompanion.model.speech.SpeechRecognizerProvider
+import com.github.se.oncompanion.model.symptom.DismissedSummaryCards
+import com.github.se.oncompanion.model.symptom.DismissedSummaryCardsProvider
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomRepositoryProvider
@@ -141,6 +143,8 @@ data class NextUp(
  *   instead of its tiles until the day ends; `null` when there is none
  * @property undoFailed undoing [savedToday] failed: the screen says so once, then calls
  *   [OverviewViewModel.undoFailureShown]
+ * @property summaryCard the patient's appointment whose symptoms summary is offered around its
+ *   start, see [summaryCardOf]; `null` when there is none, and always in caregiver mode
  */
 data class OverviewUiState(
     val now: LocalDateTime,
@@ -157,6 +161,7 @@ data class OverviewUiState(
     val canSpeak: Boolean = false,
     val savedToday: LatestEntry? = null,
     val undoFailed: Boolean = false,
+    val summaryCard: SummaryCard? = null,
 )
 
 /**
@@ -174,6 +179,7 @@ data class OverviewUiState(
  * @param speechRecognizer the phone's recognizer, for whether the patient can speak a symptom;
  *   `null` before the app installed it, so the check-in doesn't offer to speak
  * @param symptomRepository the patient's journal, for the entry they saved today and its Undo
+ * @param dismissedSummaryCards the appointments whose symptoms summary card the patient dismissed
  */
 class OverviewViewModel(
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
@@ -188,6 +194,7 @@ class OverviewViewModel(
         TakenDosesRepositoryProvider.repository,
     speechRecognizer: SpeechRecognizer? = SpeechRecognizerProvider.installed,
     private val symptomRepository: SymptomRepository = SymptomRepositoryProvider.repository,
+    private val dismissedSummaryCards: DismissedSummaryCards = DismissedSummaryCardsProvider.store,
 ) : ViewModel() {
 
   private val _uiState =
@@ -216,6 +223,12 @@ class OverviewViewModel(
    * forgotten, so one the server puts back shows again).
    */
   private val undone = mutableSetOf<String>()
+
+  /** Follows the summary cards the patient dismissed, in patient mode. */
+  private var dismissedObservation: Job? = null
+
+  /** The appointments whose summary card the patient dismissed; empty until read. */
+  private var dismissed: Set<String> = emptySet()
 
   /** Follows which sections the patient shares, in caregiver mode. */
   private var sharedObservation: Job? = null
@@ -266,10 +279,13 @@ class OverviewViewModel(
     } else {
       doseTicks.follow(authRepository.signedInUid(TAG), today)
       followJournal()
+      followDismissed()
     }
     // Following the day closes the sheet: a draft was for the day it was opened on
     _uiState.update { it.copy(now = now, isLoading = true, hasError = false) }
-    val range = overviewRange(today, zoneId)
+    // The patient's from yesterday, for the summary card of an appointment late that evening
+    val range =
+        overviewRange(today, zoneId, from = if (patientUid == null) today.minusDays(1) else today)
     dayObservation = viewModelScope.launch {
       observePlanning(patientUid, range)
           .catch { e ->
@@ -319,6 +335,10 @@ class OverviewViewModel(
               nextAppointment = nextAppointmentOf(planned, now),
               nextUp = nextUpOf(planned, now, zoneId),
               todayEntries = entriesOf(planned, now),
+              // The patient's own: a caregiver doesn't bring the summary to the appointment
+              summaryCard =
+                  if (patientUid == null) summaryCardOf(planned, clock.instant(), dismissed)
+                  else null,
           )
           .withMedications(todayMedicationsOf(planned, now, zoneId, doseTicks.taken))
 
@@ -442,6 +462,31 @@ class OverviewViewModel(
         _uiState.update { it.copy(undoFailed = true) }
       }
     }
+  }
+
+  /**
+   * Follows the summary cards the patient dismissed, so one dismissed never comes back, even after
+   * the app is reopened. They are kept on the phone, so reading them doesn't fail.
+   */
+  private fun followDismissed() {
+    dismissedObservation?.cancel()
+    dismissed = emptySet()
+    val uid = authRepository.signedInUid(TAG) ?: return
+    dismissedObservation = viewModelScope.launch {
+      dismissedSummaryCards.observe(uid).collect { ids ->
+        dismissed = ids
+        _uiState.update { it.withItems(items.value, it.now) }
+      }
+    }
+  }
+
+  /**
+   * The patient dismissed the symptoms summary card of [appointmentId]: it doesn't show again for
+   * that appointment. The summary stays reachable from the appointment's page.
+   */
+  fun dismissSummaryCard(appointmentId: String) {
+    val uid = authRepository.signedInUid(TAG) ?: return
+    dismissedSummaryCards.dismiss(uid, appointmentId)
   }
 
   /** The screen said that Undo failed. */

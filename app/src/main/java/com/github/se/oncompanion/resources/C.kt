@@ -163,6 +163,9 @@ object C {
     const val overview_saved_undo = "overview_saved_undo"
     const val overview_saved_edit = "overview_saved_edit"
     const val overview_saved_log_another = "overview_saved_log_another"
+    // The symptoms summary card around an appointment
+    const val overview_summary_card = "overview_summary_card"
+    const val overview_summary_card_dismiss = "overview_summary_card_dismiss"
 
     // Caregiver Overview
     const val caregiver_overview_screen = "caregiver_overview_screen"
