@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -20,8 +21,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.text.TextRange
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
@@ -42,8 +47,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [JoinCareCircleScreen]. */
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @RunWith(AndroidJUnit4::class)
 class JoinCareCircleScreenTest {
 
@@ -102,9 +109,57 @@ class JoinCareCircleScreenTest {
   fun content_typingAFullCode_enablesJoin_andJoinCallsOnJoin() {
     setContent(JoinCareCircleUiState())
     node(C.Tag.join_circle_code_field).performTextInput("abcde-fghjk")
-    node(C.Tag.join_circle_code_field).assertTextContains("abcde-fghjk")
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCDEFGHJK")
     node(C.Tag.join_circle_join_button).assertIsEnabled().performScrollTo().performClick()
     composeTestRule.runOnIdle { assertEquals(listOf("join"), events) }
+  }
+
+  @Test
+  fun content_pastingFormattedCode_limitsToTenCharacters_withoutSubmitting() {
+    setContent(JoinCareCircleUiState())
+    node(C.Tag.join_circle_code_field).performTextInput(" abcde-fghjk EXTRA ")
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCDEFGHJK")
+    composeTestRule.runOnIdle {
+      assertEquals("ABCDEFGHJK", uiState.code)
+      assertTrue(events.isEmpty())
+    }
+    node(C.Tag.join_circle_join_button).assertIsEnabled()
+  }
+
+  @Test
+  @Config(fontScale = 2f, qualifiers = LANDSCAPE_PHONE)
+  fun content_largeText_keepsEditorAndJoinReachable() {
+    setContent(JoinCareCircleUiState(code = "ABCDEFGHJK"))
+    node(C.Tag.join_circle_code_field).performScrollTo().assertIsFullyVisible()
+    node(C.Tag.join_circle_join_button).performScrollTo().assertIsFullyVisible()
+  }
+
+  @Test
+  fun content_codeCanBeCorrectedAndCleared() {
+    setContent(JoinCareCircleUiState(code = "ABCDEFGHJK"))
+    node(C.Tag.join_circle_code_field).performTextReplacement("abcde-fghjm")
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCDEFGHJM")
+    node(C.Tag.join_circle_code_field).performTextClearance()
+    composeTestRule.runOnIdle { assertEquals("", uiState.code) }
+    node(C.Tag.join_circle_join_button).assertIsNotEnabled()
+  }
+
+  @Test
+  @Config(fontScale = 2f)
+  fun content_largeText_canCorrectTheLastCharacter() {
+    setContent(JoinCareCircleUiState(code = "ABCDEFGHJK"))
+    node(C.Tag.join_circle_code_field).performScrollTo().requestFocus()
+    node(C.Tag.join_circle_code_field).performTextInputSelection(TextRange(9, 10))
+    node(C.Tag.join_circle_code_field).performTextInput("m")
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCDEFGHJM")
+    node(C.Tag.join_circle_join_button).performScrollTo().assertIsFullyVisible()
+  }
+
+  @Test
+  fun content_keyboardDone_doesNotSubmitAnIncompleteCode() {
+    setContent(JoinCareCircleUiState(code = "ABC"))
+    node(C.Tag.join_circle_code_field).performImeAction()
+    composeTestRule.runOnIdle { assertTrue(events.isEmpty()) }
   }
 
   @Test
