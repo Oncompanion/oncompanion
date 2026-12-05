@@ -313,6 +313,105 @@ class ReconcileCaregiverMedicationRemindersTest {
   }
 
   @Test
+  fun removingTheCaregiver_orNoLongerSharingPrescriptions_cancelsOnlyThatPatientsReminders() =
+      runTest {
+        signIn()
+        val cases =
+            listOf<Pair<String, () -> Unit>>(
+                "removed from the circle" to { members.setMembers("first", emptyList()) },
+                "Prescriptions no longer shared" to
+                    {
+                      members.setMembers(
+                          "first",
+                          listOf(
+                              CareCircleMember(
+                                  "caregiver",
+                                  "Sam",
+                                  permissions = setOf(CarePermission.PLANNING),
+                              )
+                          ),
+                      )
+                    },
+                "no longer in the joined circles" to
+                    {
+                      circles.setJoinedCircles(
+                          "caregiver",
+                          circles.joinedCircles("caregiver").filter { it.patientUid != "first" },
+                      )
+                    },
+            )
+        for ((change, apply) in cases) {
+          circles.setJoinedCircles("caregiver", emptyList())
+          for (patient in listOf("first", "second")) {
+            follow(patient)
+            save(medication(times = listOf("18:00"), days = 1), patient = patient)
+          }
+          val job = backgroundScope.launch { coordinator().observe().collect { states += it } }
+          runCurrent()
+          assertEquals(change, 2, scheduler.reminders.size)
+
+          apply()
+          runCurrent()
+
+          assertEquals(
+              change,
+              setOf(key("med@2030-01-01T18:00", "second")),
+              scheduler.reminders.keys,
+          )
+          assertTrue(change, plans.read("caregiver").keys.none { it.startsWith("first/") })
+          job.cancel()
+          runCurrent()
+          plans.write("caregiver", emptyMap())
+          scheduler.reminders.clear()
+        }
+      }
+
+  @Test
+  fun sharingAgain_schedulesTheRemindersOnce() = runTest {
+    signIn()
+    follow(permissions = setOf(CarePermission.PLANNING))
+    save(medication(times = listOf("18:00"), days = 1))
+    watch()
+    assertTrue(scheduler.scheduled.isEmpty())
+
+    follow()
+    runCurrent()
+    follow()
+    runCurrent()
+
+    assertEquals(1, scheduler.scheduled.size)
+    assertEquals(1, scheduler.reminders.size)
+  }
+
+  @Test
+  fun accessNotKnownYet_orACircleListFromTheCache_keepsTheReminders() = runTest {
+    signIn()
+    follow()
+    save(medication(times = listOf("18:00"), days = 1))
+    watch()
+    assertEquals(1, scheduler.reminders.size)
+
+    // The server hasn't confirmed the membership yet
+    members.unconfirmedMembers = setOf("patient" to "caregiver")
+    runCurrent()
+    assertEquals(1, scheduler.reminders.size)
+    members.unconfirmedMembers = emptySet()
+    runCurrent()
+
+    // Offline, the cache may not list a circle joined on another phone
+    circles.joinedCirclesFromCache = true
+    circles.setJoinedCircles("caregiver", emptyList())
+    runCurrent()
+    assertEquals(1, scheduler.reminders.size)
+    assertTrue(scheduler.cancelled.isEmpty())
+
+    // Once the server says the patient is gone, their reminders are
+    circles.joinedCirclesFromCache = false
+    runCurrent()
+    assertTrue(scheduler.reminders.isEmpty())
+  }
+
+  @Test
   fun blockedAlarms_areReported_andTriedAgainNextTime() = runTest {
     signIn()
     follow()
