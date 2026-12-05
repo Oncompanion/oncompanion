@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -85,6 +87,7 @@ import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
 import com.github.se.oncompanion.ui.colorAt
+import com.github.se.oncompanion.ui.common.BoatTone
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LakeButtonDefaults
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
@@ -1891,6 +1894,88 @@ class OverviewScreenTest {
     assertEquals(listOf(Screen.CARE_CIRCLE, Screen.CARE_CIRCLE_ADD), navigation.openedRoutes)
     composeTestRule.onNodeWithTag(C.Tag.circle_sheet).assertDoesNotExist()
   }
+
+  // ----- The patient's boat on the lake -----
+
+  private fun lakeBoat() =
+      composeTestRule.onNodeWithTag(C.Tag.overview_lake_boat, useUnmergedTree = true)
+
+  /** A point well inside the boat's sail. These tests use the default color scheme. */
+  private fun sailColor() = lakeBoat().colorAt(15.dp, 24.dp)
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w390dp-h874dp")
+  fun theLakeBoat_isGreyWhileNobodyJoined_onTheWaterClearOfTheButtons_andIsOnlyDecoration() {
+    setOverviewScreen(circle = circle(members = emptyList()))
+
+    assertSameColor(
+        "grey while nobody joined",
+        lightColorScheme().surfaceContainerLowest,
+        sailColor(),
+    )
+    lakeBoat()
+        .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+        .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+    val boat = lakeBoat().getBoundsInRoot()
+    val button = composeTestRule.onNodeWithTag(C.Tag.circle_button).getBoundsInRoot()
+    val header = composeTestRule.onNodeWithTag(C.Tag.overview_header).getBoundsInRoot()
+    assertTrue("below the buttons", boat.top >= button.bottom)
+    assertTrue("on the right", boat.left > button.left)
+    // The first card reaches 42 dp up over the header
+    assertTrue("above the card", boat.bottom <= header.bottom - 42.dp)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w390dp-h874dp")
+  fun theLakeBoat_isWarmOnceSomeoneJoined() {
+    setOverviewScreen(circle = circle(members = listOf(CareCircleMember("marc", "Marc"))))
+
+    assertSameColor(
+        "warm once Marc joined",
+        lightColorScheme().secondaryContainer,
+        sailColor(),
+    )
+  }
+
+  @Test
+  fun theLakeBoat_isThePatientsOnly_andNoneWhileTheCircleIsUnknown() {
+    var caregiverOf by mutableStateOf<String?>(null)
+    var boat by mutableStateOf<BoatTone?>(BoatTone.DAWN)
+    composeTestRule.setContent {
+      OverviewContent(
+          uiState = loaded,
+          onShortcutClick = {},
+          onOpenPlanning = {},
+          onOpenAppointment = {},
+          onRetry = {},
+          caregiverOf = caregiverOf,
+          lakeBoat = boat,
+      )
+    }
+    lakeBoat().assertExists()
+
+    caregiverOf = "Anne"
+    lakeBoat().assertDoesNotExist()
+
+    caregiverOf = null
+    boat = null
+    lakeBoat().assertDoesNotExist()
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun theLakeBoat_isNotOnTheBand() {
+    setOverviewScreen()
+
+    composeTestRule.onNodeWithTag(C.Tag.circle_button).assertExists()
+    lakeBoat().assertDoesNotExist()
+  }
+
+  @Test
+  @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
+  fun theLakeBoat_isNotOnTheBand_withLargeFont() = theLakeBoat_isNotOnTheBand()
 
   @Test
   fun anOpenSheet_staysOpen_whenTheScreenIsRecreated() {

@@ -163,6 +163,8 @@ object C {
     const val overview_saved_undo = "overview_saved_undo"
     const val overview_saved_edit = "overview_saved_edit"
     const val overview_saved_log_another = "overview_saved_log_another"
+    // The patient's boat on their lake, a hint of their care circle
+    const val overview_lake_boat = "overview_lake_boat"
 
     // Caregiver Overview
     const val caregiver_overview_screen = "caregiver_overview_screen"

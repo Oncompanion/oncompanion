@@ -25,10 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -47,7 +43,10 @@ import com.github.se.oncompanion.ui.carecircle.FollowedPatient
 import com.github.se.oncompanion.ui.carecircle.LakeBoats
 import com.github.se.oncompanion.ui.common.BoatTone
 import com.github.se.oncompanion.ui.common.MemberBoat
+import com.github.se.oncompanion.ui.common.RIPPLE_ALPHA
+import com.github.se.oncompanion.ui.common.RIPPLE_STROKE
 import com.github.se.oncompanion.ui.common.animationsEnabled
+import com.github.se.oncompanion.ui.common.boatRipples
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.full
 import com.github.se.oncompanion.ui.theme.lakeColors
@@ -168,18 +167,9 @@ private fun SailingBoat(boat: Sailing, lake: LakeFrame, animate: Boolean) {
   val rippleColor = MaterialTheme.lakeColors.ripple
   // Under the boat, and scaled with it, so they sail along
   Box(
-      Modifier.placedAt(lake.x(boatX), lake.y(boatY)).size(lake.size(size)).drawBehind {
-        if (ripples > 0f) {
-          RIPPLES.forEach { (x, y, width, height) ->
-            drawOval(
-                rippleColor.copy(alpha = ripples),
-                topLeft = Offset(x * this.size.width, y * this.size.height),
-                size = Size(width * this.size.width, height * this.size.height),
-                style = Stroke(RIPPLE_STROKE.toPx() * lake.scale),
-            )
-          }
-        }
-      }
+      Modifier.placedAt(lake.x(boatX), lake.y(boatY))
+          .size(lake.size(size))
+          .boatRipples(rippleColor.copy(alpha = ripples), RIPPLE_STROKE * lake.scale)
   )
   // Decorative: the label or the target says whose boat it is
   MemberBoat(
@@ -308,17 +298,6 @@ private enum class Slot(
   FAR(44f, 164f, 40f, 64.5f, 208f, FigmaRect(32f, 160f, 65f, 74f), rippleAlpha = 0f),
 }
 
-/**
- * The two ripples around a boat, as parts of its box: the Figma's around the front boat (103 dp
- * from (144, 182): (125, 281.8) 140 × 16 and (150, 287.8) 90 × 10).
- */
-private val RIPPLES =
-    listOf(
-        FigmaRect(-19f / 103, 99.8f / 103, 140f / 103, 16f / 103),
-        FigmaRect(6f / 103, 105.8f / 103, 90f / 103, 10f / 103),
-    )
-private val RIPPLE_STROKE = 1.5.dp
-
 private val LAKE_WIDTH = 390.dp
 private val LAKE_HEIGHT = 315.dp
 /** How long a boat sails to its new place. */
@@ -326,8 +305,6 @@ internal const val SAIL_MILLIS = 700
 
 /** How long a label takes to come back once its boat is in place. */
 private const val LABEL_FADE_MILLIS = 200
-// The Figma's ripples, faint on the water
-private const val RIPPLE_ALPHA = 0.65f
 private val MIN_TARGET = 48.dp
 private const val NOTCH_WIDTH = 36f
 private const val NOTCH_HEIGHT = 14f
