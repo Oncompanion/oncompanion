@@ -92,11 +92,16 @@ class ReconcileCaregiverMedicationReminders(
   ): Flow<MedicationReminderSync> {
     // The patients already repaired in this collection, each once
     val repaired = if (repairUndelivered) mutableSetOf<String>() else null
+    // The latest list and whether the server sent it; the same list from the server after the
+    // cache only updates it, without reading each patient again
+    val latest = MutableStateFlow<Pair<List<JoinedCareCircle>, Boolean>?>(null)
     return circles
         .observeJoinedCircles(caregiver)
-        .map { joined -> joined.circles.distinctBy { it.patientUid } to joined.isFromCache }
+        .map { joined -> joined.circles.distinctBy { it.patientUid } to !joined.isFromCache }
+        .onEach { latest.value = it }
+        .map { (patients, _) -> patients }
         .distinctUntilChanged()
-        .flatMapLatest { (patients, fromCache) ->
+        .flatMapLatest { patients ->
           val sources = patients.map { patient ->
             sections(
                     CarePermission.PRESCRIPTIONS,
@@ -107,8 +112,14 @@ class ReconcileCaregiverMedicationReminders(
           }
           val snapshots =
               if (sources.isEmpty()) flowOf(emptyList()) else combine(sources) { it.toList() }
-          combine(snapshots, preferences.observeFollowed(caregiver)) { shown, choices ->
-            reconcile(caregiver, shown, choices, repaired, complete = !fromCache)
+          // Only the server's copy of this same list is complete
+          val complete =
+              latest.map { it != null && it.first == patients && it.second }.distinctUntilChanged()
+          combine(snapshots, preferences.observeFollowed(caregiver), complete) {
+              shown,
+              choices,
+              fromServer ->
+            reconcile(caregiver, shown, choices, repaired, fromServer)
           }
         }
   }

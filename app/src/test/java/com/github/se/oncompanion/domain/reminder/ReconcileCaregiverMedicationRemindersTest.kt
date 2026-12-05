@@ -13,6 +13,7 @@ import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
+import com.github.se.oncompanion.model.medication.MedicationRepository
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.reminder.AndroidCaregiverMedicationReminderText
@@ -37,6 +38,7 @@ import java.time.LocalTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -81,7 +83,10 @@ class ReconcileCaregiverMedicationRemindersTest {
     ReminderSchedulerProvider.reset()
   }
 
-  private fun coordinator(account: AuthRepository = auth) =
+  private fun coordinator(
+      account: AuthRepository = auth,
+      medicines: MedicationRepository = medications,
+  ) =
       ReconcileCaregiverMedicationReminders(
           AndroidCaregiverMedicationReminderText(context),
           scheduler,
@@ -89,7 +94,7 @@ class ReconcileCaregiverMedicationRemindersTest {
           account,
           profiles,
           circles,
-          medications,
+          medicines,
           preferences,
           members,
           Clock.fixed(noon, ZoneOffset.UTC),
@@ -409,6 +414,29 @@ class ReconcileCaregiverMedicationRemindersTest {
     circles.joinedCirclesFromCache = false
     runCurrent()
     assertTrue(scheduler.reminders.isEmpty())
+  }
+
+  @Test
+  fun theSameListFromTheServer_afterTheCache_readsEachPatientOnce() = runTest {
+    var reads = 0
+    val counted =
+        object : MedicationRepository by medications {
+          override fun observeMedications(uid: String) =
+              medications.observeMedications(uid).onStart { reads++ }
+        }
+    signIn()
+    follow()
+    save(medication(times = listOf("18:00"), days = 1))
+    circles.joinedCirclesFromCache = true
+    backgroundScope.launch { coordinator(medicines = counted).observe().collect { states += it } }
+    runCurrent()
+    assertEquals(1, reads)
+
+    circles.joinedCirclesFromCache = false
+    runCurrent()
+    assertEquals(1, reads)
+    assertEquals(1, scheduler.reminders.size)
+    assertTrue(scheduler.cancelled.isEmpty())
   }
 
   @Test
