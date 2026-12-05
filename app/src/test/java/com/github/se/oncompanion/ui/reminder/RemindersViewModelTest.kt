@@ -12,11 +12,17 @@ import com.github.se.oncompanion.domain.reminder.AppointmentReminderSync
 import com.github.se.oncompanion.domain.reminder.EventReminderSync
 import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
+import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverMedicationReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileEventReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
 import com.github.se.oncompanion.model.appointment.*
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.carecircle.CareCircleMember
+import com.github.se.oncompanion.model.carecircle.CarePermission
+import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
+import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
 import com.github.se.oncompanion.model.event.FakeEventRegistrationRepository
 import com.github.se.oncompanion.model.event.FakeEventRepository
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
@@ -53,6 +59,8 @@ class RemindersViewModelTest {
   private val registrations = FakeEventRegistrationRepository()
   private val eventPreferences = FakeNotificationPreferencesRepository()
   private val preferences = FakeNotificationPreferencesRepository()
+  private val circles = FakeCareCircleInviteRepository()
+  private val members = FakeCareCircleRepository()
   private val store = ViewModelStore()
   private val now = Instant.parse("2030-01-01T12:00:00Z")
   private val key = ReminderKey("patient", "appointment", "visit")
@@ -128,6 +136,22 @@ class RemindersViewModelTest {
             preferences = eventPreferences,
             profiles = profiles,
         )
+    val caregiverMedicationReminders =
+        ReconcileCaregiverMedicationReminders(
+            CaregiverMedicationReminderText { name, medication ->
+              ReminderText("$name · ${medication.name}", "")
+            },
+            alarms,
+            FakeMedicationReminderPlans(),
+            account,
+            profiles,
+            circles,
+            medications,
+            preferences,
+            members,
+            clock,
+            ZoneOffset.UTC,
+        )
     return RemindersViewModel(
             saved,
             coordinator,
@@ -136,6 +160,7 @@ class RemindersViewModelTest {
             signOut,
             medicationReminders,
             eventReminders,
+            caregiverMedicationReminders,
         )
         .also { store.put("reminders", it) }
   }
@@ -270,6 +295,32 @@ class RemindersViewModelTest {
         vm.refresh()
         runCurrent()
         assertEquals(now.plusSeconds(6 * 3600), alarms.reminders[medicationKey]?.at)
+      }
+
+  @Test
+  fun aCaregiver_isRemindedOfTheMedicationsOfThePatientTheyFollow() =
+      runTest(dispatcher) {
+        seedMedication()
+        profiles.seed(UserProfile("caregiver", Role.CAREGIVER, "Sam"))
+        circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("patient", "Alex")))
+        members.setMembers(
+            "patient",
+            listOf(
+                CareCircleMember(
+                    "caregiver",
+                    "Sam",
+                    permissions = setOf(CarePermission.PRESCRIPTIONS),
+                )
+            ),
+        )
+        auth.signInWithGoogle("caregiver")
+        val vm = model()
+        runCurrent()
+
+        assertEquals(MedicationReminderSync.SYNCHRONIZED, vm.uiState.value.caregiverMedicationSync)
+        val key =
+            ReminderKey("caregiver", "caregiver-medication", "patient/rx/med@2030-01-01T18:00")
+        assertEquals("Alex · Fictional tablet", alarms.reminders[key]?.title)
       }
 
   @Test
