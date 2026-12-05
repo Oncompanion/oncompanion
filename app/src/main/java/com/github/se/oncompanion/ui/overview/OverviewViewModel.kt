@@ -46,6 +46,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -472,12 +474,14 @@ class OverviewViewModel(
     dismissedObservation?.cancel()
     dismissed = emptySet()
     val uid = authRepository.signedInUid(TAG) ?: return
-    dismissedObservation = viewModelScope.launch {
-      dismissedSummaryCards.observe(uid).collect { ids ->
-        dismissed = ids
-        _uiState.update { it.withItems(items.value, it.now) }
-      }
-    }
+    dismissedObservation =
+        dismissedSummaryCards
+            .observe(uid)
+            .onEach { ids ->
+              dismissed = ids
+              _uiState.update { it.withItems(items.value, it.now) }
+            }
+            .launchIn(viewModelScope)
   }
 
   /**

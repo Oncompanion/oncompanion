@@ -34,7 +34,7 @@ internal fun SummaryCardView(
     card: SummaryCard,
     onOpen: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
 ) {
   DayCard(modifier.testTag(C.Tag.overview_summary_card), onClick = onOpen) {
     Row(

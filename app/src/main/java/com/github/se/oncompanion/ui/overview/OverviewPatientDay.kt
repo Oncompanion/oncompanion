@@ -73,8 +73,8 @@ internal fun PatientDay(
     modifier: Modifier = Modifier,
     onTickDose: (String) -> Unit = {},
     onOpenDoses: (String) -> Unit = {},
-    onOpenSummary: (String) -> Unit = {},
-    onDismissSummary: (String) -> Unit = {},
+    onOpenSummary: (String) -> Unit,
+    onDismissSummary: (String) -> Unit,
 ) {
   val nextUp = uiState.nextUp
   val medications = uiState.todayMedications

@@ -34,15 +34,12 @@ internal fun summaryCardOf(
     now: Instant,
     dismissed: Set<String>,
 ): SummaryCard? {
-  val inWindow = planned.mapNotNull { item ->
-    val source = item.source as? PlanningSource.Appointment ?: return@mapNotNull null
-    val start = (item.timing as? PlanningTiming.Timed)?.instant ?: return@mapNotNull null
-    val shown =
-        !now.isBefore(start - SUMMARY_CARD_BEFORE) && now.isBefore(start + SUMMARY_CARD_AFTER)
-    if (shown && source.appointmentId !in dismissed) {
-      Triple(source.appointmentId, item.title, start)
-    } else null
-  }
+  val inWindow =
+      appointmentsOf(planned).filter { (id, _, start) ->
+        !now.isBefore(start - SUMMARY_CARD_BEFORE) &&
+            now.isBefore(start + SUMMARY_CARD_AFTER) &&
+            id !in dismissed
+      }
   val (upcoming, started) = inWindow.partition { (_, _, start) -> start.isAfter(now) }
   val chosen = upcoming.minByOrNull { it.third } ?: started.maxByOrNull { it.third }
   return chosen?.let { (id, title) -> SummaryCard(id, title) }
@@ -50,7 +47,14 @@ internal fun summaryCardOf(
 
 /** The moments [planned]'s summary cards appear and disappear, so the Overview refreshes then. */
 internal fun summaryCardChanges(planned: List<PlanningItem>): List<Instant> =
-    planned
-        .filter { it.source is PlanningSource.Appointment }
-        .mapNotNull { (it.timing as? PlanningTiming.Timed)?.instant }
-        .flatMap { listOf(it - SUMMARY_CARD_BEFORE, it + SUMMARY_CARD_AFTER) }
+    appointmentsOf(planned).flatMap { (_, _, start) ->
+      listOf(start - SUMMARY_CARD_BEFORE, start + SUMMARY_CARD_AFTER)
+    }
+
+/** The appointments of [planned], with their ID, title and start: the only entries with a card. */
+private fun appointmentsOf(planned: List<PlanningItem>): List<Triple<String, String, Instant>> =
+    planned.mapNotNull { item ->
+      val timing = item.timing as? PlanningTiming.Timed ?: return@mapNotNull null
+      val source = item.source as? PlanningSource.Appointment ?: return@mapNotNull null
+      Triple(source.appointmentId, item.title, timing.instant)
+    }

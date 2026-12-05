@@ -181,6 +181,31 @@ class SummaryCardTest {
     val reopened = viewModel(planning(a, appointment("b", start.plusHours(2))), clock, dismissed)
     ShadowLooper.idleMainLooper()
     assertEquals("b", reopened.card())
+
+    // Dismissing that one too leaves no card: both stay dismissed
+    reopened.dismissSummaryCard("b")
+    ShadowLooper.idleMainLooper()
+    assertNull(reopened.card())
+  }
+
+  @Test
+  fun onlyAnAppointment_hasACard_notAnEventOrAMedicationOfTheDay() {
+    val event =
+        PlanningItem(
+            PlanningSource.Event("walk"),
+            PlanningTiming.Timed(start.toInstant(zone)),
+            "Morning walk",
+        )
+    val medication =
+        PlanningItem(
+            PlanningSource.Medication("prescription", "m"),
+            PlanningTiming.DateOnly(start.toLocalDate()),
+            "Ondansetron",
+        )
+    val vm = viewModel(planning(event, medication), TestClock(start))
+    ShadowLooper.idleMainLooper()
+
+    assertNull(vm.card())
   }
 
   @Test
