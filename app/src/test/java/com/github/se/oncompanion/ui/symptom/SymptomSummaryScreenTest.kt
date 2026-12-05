@@ -16,17 +16,20 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -49,6 +52,9 @@ import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
+import com.github.se.oncompanion.model.user.FakeUserProfileRepository
+import com.github.se.oncompanion.model.user.Role
+import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
@@ -127,6 +133,7 @@ class SymptomSummaryScreenTest {
       appointments: List<Appointment> = listOf(blood, checkUp),
       appointmentId: String? = "check-up",
       period: SummaryPeriod = SummaryPeriod.SinceLastAppointment,
+      loggedBy: List<String> = listOf("Alex", "Sam"),
   ): SymptomSummaryUiState.Shown {
     val summary = summaryOf(symptoms, appointments, appointmentId, period, now, zurich)
     return SymptomSummaryUiState.Shown(
@@ -149,6 +156,7 @@ class SymptomSummaryScreenTest {
                   it.location,
               )
             },
+        loggedBy = loggedBy,
     )
   }
 
@@ -840,6 +848,148 @@ class SymptomSummaryScreenTest {
     assertEquals(1, backs)
   }
 
+  // ----- Show to my doctor -----
+
+  private fun openDoctorView() {
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_show_doctor).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor).assertIsDisplayed()
+  }
+
+  /** Scrolls the doctor's view to the node tagged [tag], then returns it. */
+  private fun scrollDoctorTo(tag: String) =
+      composeTestRule
+          .onNodeWithTag(C.Tag.symptom_summary_doctor_list)
+          .performScrollToNode(hasTestTag(tag))
+          .let { composeTestRule.onNodeWithTag(tag) }
+
+  /** The table's row that shows each of [cells]. */
+  private fun tableRow(vararg cells: String) =
+      composeTestRule.onNode(
+          cells.map { hasText(it) }.reduce { all, cell -> all and cell } and
+              hasAnyAncestor(hasTestTag(C.Tag.symptom_summary_doctor_table))
+      )
+
+  @Test
+  fun doctorView_showsWhoLoggedTheChartTheTableAndTheEntries_readOnly() {
+    setContent(shown())
+    openDoctorView()
+
+    composeTestRule.onNodeWithText("For your doctor").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_heading).run {
+      assertContains("Symptoms since 12 Oct")
+      assertContains("Logged by Alex and Sam · 12 Oct – 7 Nov")
+    }
+    scrollDoctorTo(C.Tag.symptom_summary_chart)
+        .assertContains("Highest intensity the patient logged each day")
+    scrollDoctorTo(C.Tag.symptom_summary_doctor_table)
+    tableRow("Symptom", "Times", "Highest", "Latest").assertIsDisplayed()
+    tableRow("Fatigue", "2", "Severe").assertIsDisplayed()
+    tableRow("Nausea", "1", "Mild").assertIsDisplayed()
+    // Read-only: the entries open nothing
+    scrollDoctorTo(C.Tag.symptomSummaryEntry("evening")).assertHasNoClickAction()
+    composeTestRule.onNodeWithText("Entries by day").assertIsDisplayed()
+  }
+
+  @Test
+  fun doctorView_namesEveryoneWhoLogged() {
+    val cases =
+        listOf(
+            listOf("Alex") to "Logged by Alex · 12 Oct – 7 Nov",
+            listOf("Alex", "Marc", "Sam") to "Logged by Alex, Marc and Sam · 12 Oct – 7 Nov",
+            emptyList<String>() to "12 Oct – 7 Nov",
+        )
+    for ((names, expected) in cases) {
+      showOnActivity(shown(loggedBy = names))
+      openDoctorView()
+
+      composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_heading).assertContains(expected)
+      // Setting the content again keeps the view open, so the next case closes it first
+      composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_close).performClick()
+    }
+  }
+
+  @Test
+  fun doctorView_aSymptomWithoutAStrength_showsADash_thatScreenReadersSayInWords() {
+    setContent(shown(symptoms = listOf(evening)))
+    openDoctorView()
+
+    scrollDoctorTo(C.Tag.symptom_summary_doctor_table)
+    tableRow("Fatigue", "1", "–").assertIsDisplayed()
+    composeTestRule
+        .onAllNodesWithContentDescription("No intensity given", useUnmergedTree = true)
+        .assertCountEquals(2)
+  }
+
+  @Test
+  fun doctorView_ofAnEmptyPeriod_saysNothingWasLogged() {
+    setContent(shown(symptoms = emptyList(), loggedBy = emptyList()))
+    openDoctorView()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_heading).run {
+      assertContains("Symptoms since 12 Oct")
+      assertContains("12 Oct – 7 Nov")
+    }
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_empty).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_table).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_chart).assertDoesNotExist()
+  }
+
+  @Test
+  fun closingTheDoctorView_withXOrBack_returnsToTheSummary_ratherThanLeavingIt() {
+    var backs = 0
+    setContent(shown(), onBack = { backs++ })
+
+    openDoctorView()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_close).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_screen).assertIsDisplayed()
+
+    openDoctorView()
+    composeTestRule.runOnUiThread {
+      composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_screen).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor).assertDoesNotExist()
+    assertEquals(0, backs)
+  }
+
+  @Test
+  fun rotatingWithTheDoctorViewOpen_keepsItOpen() {
+    showOnActivity(shown())
+    openDoctorView()
+
+    composeTestRule.activityRule.scenario.recreate()
+    showOnActivity(shown())
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor).assertIsDisplayed()
+  }
+
+  @Test
+  fun loadingOrError_offerNoDoctorView() {
+    for (state in listOf(SymptomSummaryUiState.Loading, SymptomSummaryUiState.Error)) {
+      showOnActivity(state)
+
+      composeTestRule.onNodeWithTag(C.Tag.symptom_summary_show_doctor).assertDoesNotExist()
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscape_theDoctorViewPutsTheChartBesideTheTable_andEveryEntryCanBeReached() {
+    setContent(shown())
+    // Sideways, the button scrolls with the summary, after the last entry
+    scrollTo(C.Tag.symptom_summary_show_doctor).assertIsFullyVisible()
+    openDoctorView()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_close).assertIsFullyVisible()
+    val chart =
+        composeTestRule.onNodeWithTag(C.Tag.symptom_summary_chart).getUnclippedBoundsInRoot()
+    val table =
+        composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_table).getUnclippedBoundsInRoot()
+    assertTrue("the chart is left of the table", chart.right <= table.left)
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_heading).assertIsFullyVisible()
+    scrollDoctorTo(C.Tag.symptomSummaryEntry("evening")).assertIsFullyVisible()
+  }
+
   // ----- Landscape -----
 
   @Test
@@ -900,7 +1050,28 @@ class SymptomSummaryScreenTest {
         appointmentRepository = appointments,
         clock = Clock.fixed(now, zurich),
         careCircleRepository = FakeCareCircleRepository(),
+        profileRepository =
+            FakeUserProfileRepository().apply {
+              seed(UserProfile(uid = "alice", role = Role.PATIENT, firstName = "Alex"))
+            },
     )
+  }
+
+  @Test
+  fun screen_theDoctorViewShowsTheChosenPeriod_andClosesBackToIt() {
+    val viewModel = viewModel()
+    composeTestRule.setContent { SymptomSummaryScreen(onBack = {}, viewModel = viewModel) }
+    openSheet()
+    composeTestRule.onNodeWithTag(C.Tag.symptomSummaryChoice("LastSevenDays")).performClick()
+
+    openDoctorView()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_heading).run {
+      assertContains("Symptoms since 1 Nov")
+      assertContains("Logged by Alex and Sam · 1 – 7 Nov")
+    }
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_close).performClick()
+
+    composeTestRule.onNodeWithText("Period · last 7 days").assertIsDisplayed()
   }
 
   @Test
