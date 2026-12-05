@@ -59,7 +59,9 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -918,6 +920,36 @@ class SymptomSummaryScreenTest {
     composeTestRule
         .onAllNodesWithContentDescription("No intensity given", useUnmergedTree = true)
         .assertCountEquals(2)
+  }
+
+  @Test
+  // Native graphics measure the text as a phone does; Robolectric's default doesn't
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun doctorView_theTablesWords_areNeverCutInTwo() {
+    // In the app's font, wider than the default theme's, as the patient sees it
+    composeTestRule.setContent {
+      OncompanionTheme(darkTheme = false) {
+        SymptomSummaryContent(
+            uiState = shown(),
+            onBack = {},
+            onRetry = {},
+            onChoose = {},
+            onChooseDates = { _, _ -> },
+        )
+      }
+    }
+    openDoctorView()
+
+    scrollDoctorTo(C.Tag.symptom_summary_doctor_table)
+    val cells =
+        composeTestRule.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and
+                hasAnyAncestor(hasTestTag(C.Tag.symptom_summary_doctor_table)),
+            useUnmergedTree = true,
+        )
+    // The header and two rows of four cells
+    cells.assertCountEquals(12)
+    for (index in 0 until 12) cells[index].assertNoWordIsCut()
   }
 
   @Test

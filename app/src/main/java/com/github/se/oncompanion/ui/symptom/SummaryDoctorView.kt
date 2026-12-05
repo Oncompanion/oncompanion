@@ -286,5 +286,6 @@ private fun TableRow(cells: List<Cell>, isHeader: Boolean) {
   }
 }
 
-// The share of the width each column takes: the symptom's name, the count, then the two strengths
-private val COLUMN_WEIGHTS = listOf(1.3f, 0.5f, 1f, 1f)
+// The share of the width each column takes: the symptom's name, the count, then the two strengths.
+// The count's column stays wide enough for its header ("Times") on one line on a phone held upright
+private val COLUMN_WEIGHTS = listOf(1.2f, 0.75f, 1f, 1f)
