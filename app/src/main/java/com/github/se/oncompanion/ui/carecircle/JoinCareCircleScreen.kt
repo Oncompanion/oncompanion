@@ -3,9 +3,12 @@
 
 package com.github.se.oncompanion.ui.carecircle
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -37,6 +41,7 @@ import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
+import com.github.se.oncompanion.ui.common.PaperLakeStatusBar
 import java.time.LocalTime
 
 /**
@@ -88,44 +93,55 @@ fun JoinCareCircleContent(
     removedFrom: String? = null,
     onRemovalShown: () -> Unit = {},
 ) {
+  val openedAt = remember { LocalTime.now() }
+  val direction = LocalLayoutDirection.current
   Scaffold(
       // Ends the screen at the keyboard (the activity is adjustResize): Join can be scrolled to
       modifier = modifier.testTag(C.Tag.join_circle_screen).imePadding(),
       // Why the caregiver is here after a removal; as the bottom bar, it never covers Join
       bottomBar = { RemovedFromCircleSnackbar(removedFrom, onRemovalShown) },
   ) { innerPadding ->
-    Column(
-        modifier =
-            Modifier.fillMaxSize()
-                .padding(innerPadding)
-                // The margins scroll with the content, so a phone held sideways keeps the field
-                // visible above the keyboard
-                .verticalScroll(rememberScrollState())
-    ) {
-      // The shared band scrolls away with the form when the keyboard leaves little height.
-      LakeTopAppBar(
-          title = stringResource(R.string.join_circle_title),
-          navigationIcon = {},
-          modifier = Modifier.testTag(C.Tag.join_circle_header),
-          time = remember { LocalTime.now() },
-          windowInsets = WindowInsets(0, 0, 0, 0),
-          actions = {
-            IconButton(
-                onClick = onOpenProfile,
-                modifier = Modifier.testTag(C.Tag.join_circle_profile),
-            ) {
-              Icon(
-                  painter = painterResource(R.drawable.ic_profile),
-                  contentDescription = stringResource(R.string.profile_title),
-              )
-            }
-          },
-      )
-      Column(Modifier.padding(24.dp)) {
-        val joinedName = uiState.joinedPatientFirstName
-        if (joinedName != null) Joined(joinedName, uiState.wasAlreadyMember, onDone)
-        else CodeForm(uiState, onCodeChange, onJoin)
+    Box(Modifier.fillMaxSize()) {
+      Column(
+          modifier =
+              Modifier.fillMaxSize()
+                  .padding(
+                      start = innerPadding.calculateStartPadding(direction),
+                      end = innerPadding.calculateEndPadding(direction),
+                      bottom = innerPadding.calculateBottomPadding(),
+                      top = innerPadding.calculateTopPadding(),
+                  )
+                  // The margins scroll with the content, so a phone held sideways keeps the field
+                  // visible above the keyboard
+                  .verticalScroll(rememberScrollState())
+      ) {
+        // The shared band scrolls away with the form when the keyboard leaves little height.
+        LakeTopAppBar(
+            title = stringResource(R.string.join_circle_title),
+            navigationIcon = {},
+            modifier = Modifier.testTag(C.Tag.join_circle_header),
+            time = openedAt,
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            actions = {
+              IconButton(
+                  onClick = onOpenProfile,
+                  modifier = Modifier.testTag(C.Tag.join_circle_profile),
+              ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_profile),
+                    contentDescription = stringResource(R.string.profile_title),
+                )
+              }
+            },
+        )
+        Column(Modifier.padding(24.dp)) {
+          val joinedName = uiState.joinedPatientFirstName
+          if (joinedName != null) Joined(joinedName, uiState.wasAlreadyMember, onDone)
+          else CodeForm(uiState, onCodeChange, onJoin)
+        }
       }
+      // Keep scrolling content beneath a sky-colored status bar.
+      PaperLakeStatusBar(openedAt)
     }
   }
 }
