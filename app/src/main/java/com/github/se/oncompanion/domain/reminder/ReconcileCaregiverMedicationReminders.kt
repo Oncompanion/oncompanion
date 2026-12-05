@@ -19,8 +19,9 @@ import kotlinx.coroutines.flow.*
  * Keeps the signed-in caregiver's alarms in step with the medications of each patient who shares
  * their Prescriptions with them, at the times the patient chose, with the timing of the patient's
  * own reminders ([ReconcileMedicationReminders]). The caregiver turns them off for each patient
- * ([NotificationPreferencesRepository.observeFollowed]). A patient whose prescriptions can't be
- * read now (access not known yet, a failed read, no longer shared) keeps the reminders as they are.
+ * ([NotificationPreferencesRepository.observeFollowed]). Removing the caregiver from the circle, or
+ * no longer sharing Prescriptions, cancels that patient's reminders; a patient whose access isn't
+ * known yet, or whose read failed, keeps them as they are.
  *
  * @property text the words of each reminder: the patient's name, then the medication
  * @property scheduler registers the caregiver's alarms on this phone
@@ -91,9 +92,14 @@ class ReconcileCaregiverMedicationReminders(
   ): Flow<MedicationReminderSync> {
     // The patients already repaired in this collection, each once
     val repaired = if (repairUndelivered) mutableSetOf<String>() else null
+    // The latest list and whether the server sent it; the same list from the server after the
+    // cache only updates it, without reading each patient again
+    val latest = MutableStateFlow<Pair<List<JoinedCareCircle>, Boolean>?>(null)
     return circles
         .observeJoinedCircles(caregiver)
-        .map { joined -> joined.circles.distinctBy { it.patientUid } }
+        .map { joined -> joined.circles.distinctBy { it.patientUid } to !joined.isFromCache }
+        .onEach { latest.value = it }
+        .map { (patients, _) -> patients }
         .distinctUntilChanged()
         .flatMapLatest { patients ->
           val sources = patients.map { patient ->
@@ -106,8 +112,14 @@ class ReconcileCaregiverMedicationReminders(
           }
           val snapshots =
               if (sources.isEmpty()) flowOf(emptyList()) else combine(sources) { it.toList() }
-          combine(snapshots, preferences.observeFollowed(caregiver)) { shown, choices ->
-            reconcile(caregiver, shown, choices, repaired)
+          // Only the server's copy of this same list is complete
+          val complete =
+              latest.map { it != null && it.first == patients && it.second }.distinctUntilChanged()
+          combine(snapshots, preferences.observeFollowed(caregiver), complete) {
+              shown,
+              choices,
+              fromServer ->
+            reconcile(caregiver, shown, choices, repaired, fromServer)
           }
         }
   }
@@ -117,6 +129,7 @@ class ReconcileCaregiverMedicationReminders(
       snapshots: List<PatientMedications>,
       choices: Map<String, NotificationPreferences>,
       repaired: MutableSet<String>?,
+      complete: Boolean,
   ): MedicationReminderSync = SessionAccess.immediate {
     // A late snapshot can't schedule for an account that signed out in the meantime
     if (auth.currentUser?.uid != caregiver) return@immediate MedicationReminderSync.IDLE
@@ -124,6 +137,8 @@ class ReconcileCaregiverMedicationReminders(
     val zone = zoneId ?: ZoneId.systemDefault()
     val saved = plans.read(caregiver).toMutableMap()
     var blocked = false
+    // A patient no longer in the list removed the caregiver; a list from the cache may miss some
+    if (complete) cancelUnfollowed(caregiver, snapshots, saved)
     for (snapshot in snapshots) {
       val enabled = choices[snapshot.patient.patientUid]?.medications != false
       if (reconcilePatient(caregiver, snapshot, enabled, saved, repaired, now, zone)) blocked = true
@@ -137,8 +152,8 @@ class ReconcileCaregiverMedicationReminders(
   }
 
   /**
-   * Brings the reminders of [snapshot]'s patient in [saved] up to date, all cancelled unless the
-   * caregiver [enabled] them; whether Android blocked any.
+   * Brings the reminders of [snapshot]'s patient in [saved] up to date, all cancelled unless they
+   * share their medications and the caregiver [enabled] them; whether Android blocked any.
    */
   private fun reconcilePatient(
       caregiver: String,
@@ -151,11 +166,12 @@ class ReconcileCaregiverMedicationReminders(
   ): Boolean {
     val (patient, section) = snapshot
     val ofPatient = saved.keys.filter { it.startsWith(prefix(patient.patientUid)) }
-    if (!enabled) {
-      // Off, no reminder is wanted: they are cancelled without waiting for the medications
+    if (!enabled || section == CareSection.NotShared || section == CareSection.NoAccess) {
+      // No reminder is wanted: they are cancelled without waiting for the medications
       cancelAll(caregiver, ofPatient, saved)
       return false
     }
+    // Access not known yet or a failed read: the reminders stay as they are
     val shown = section as? CareSection.Shown ?: return false
     val wanted =
         shown.data
@@ -168,6 +184,16 @@ class ReconcileCaregiverMedicationReminders(
     }
     val repair = repaired?.add(patient.patientUid) == true
     return scheduler.scheduleWanted(wanted, saved, repair)
+  }
+
+  /** Cancels the reminders of the patients no longer in [snapshots]: they removed the caregiver. */
+  private fun cancelUnfollowed(
+      caregiver: String,
+      snapshots: List<PatientMedications>,
+      saved: MutableMap<String, MedicationReminderPlan>,
+  ) {
+    val followed = snapshots.map { prefix(it.patient.patientUid) }
+    cancelAll(caregiver, saved.keys.filter { id -> followed.none(id::startsWith) }, saved)
   }
 
   /** Cancels the reminders [ids]; one that already rang keeps its notification. */
