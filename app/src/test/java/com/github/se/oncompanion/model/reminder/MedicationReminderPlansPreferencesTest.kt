@@ -35,6 +35,14 @@ class MedicationReminderPlansPreferencesTest {
   @After
   fun tearDown() {
     raw.edit().clear().commit()
+    context
+        .getSharedPreferences(
+            MedicationReminderPlansPreferences.CAREGIVER_STORE,
+            Context.MODE_PRIVATE,
+        )
+        .edit()
+        .clear()
+        .commit()
     MedicationReminderPlansProvider.reset()
     SessionAccess.reopen()
   }
@@ -76,6 +84,18 @@ class MedicationReminderPlansPreferencesTest {
   }
 
   @Test
+  fun theCaregiversStore_isApartFromThePatients() {
+    MedicationReminderPlansProvider.install(context)
+    MedicationReminderPlansProvider.caregiver.write("caregiver", mapOf("patient/rx/med" to plan))
+    MedicationReminderPlansProvider.repository.write("caregiver", emptyMap())
+    assertEquals(
+        mapOf("patient/rx/med" to plan),
+        MedicationReminderPlansProvider.caregiver.read("caregiver"),
+    )
+    assertFalse(raw.contains("caregiver"))
+  }
+
+  @Test
   fun install_keepsTheStoreATestAlreadySet() {
     val fake = FakeMedicationReminderPlans()
     MedicationReminderPlansProvider.repository = fake
@@ -85,5 +105,11 @@ class MedicationReminderPlansPreferencesTest {
     assertTrue(runCatching { MedicationReminderPlansProvider.repository }.isFailure)
     MedicationReminderPlansProvider.install(context)
     assertTrue(MedicationReminderPlansProvider.repository is MedicationReminderPlansPreferences)
+    val caregiverFake = FakeMedicationReminderPlans()
+    MedicationReminderPlansProvider.reset()
+    assertTrue(runCatching { MedicationReminderPlansProvider.caregiver }.isFailure)
+    MedicationReminderPlansProvider.caregiver = caregiverFake
+    MedicationReminderPlansProvider.install(context)
+    assertSame(caregiverFake, MedicationReminderPlansProvider.caregiver)
   }
 }
