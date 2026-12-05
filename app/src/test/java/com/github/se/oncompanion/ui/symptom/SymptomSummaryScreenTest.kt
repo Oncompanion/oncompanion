@@ -134,6 +134,14 @@ class SymptomSummaryScreenTest {
           types = listOf(SymptomType.PAIN),
           occurredAt = Instant.parse("2026-11-04T08:00:00Z"),
       )
+  /** Moderate nausea the day before [nausea]'s mild one. */
+  private val moderate =
+      SymptomEntry(
+          id = "moderate",
+          types = listOf(SymptomType.NAUSEA),
+          strengths = mapOf(SymptomType.NAUSEA to 5),
+          occurredAt = Instant.parse("2026-11-04T09:00:00Z"),
+      )
 
   /** What the ViewModel shows for [symptoms] over [period], seen on Saturday 7 November. */
   private fun shown(
@@ -981,6 +989,28 @@ class SymptomSummaryScreenTest {
     // The header and two rows of four cells
     tableTexts().assertCountEquals(12)
     for (index in 0 until 12) tableTexts()[index].assertNoWordIsCut()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun doctorView_withLargeText_listsTheSymptoms_ratherThanCutTheirWords() {
+    for (fontScale in listOf(1.3f, 2f)) {
+      showThemed(shown(symptoms = listOf(tired, nausea, evening, moderate)), fontScale)
+      openDoctorView()
+
+      scrollDoctorTo(C.Tag.symptom_summary_doctor_table)
+      // The summary's list of symptoms, without the table's header
+      composeTestRule.onNodeWithText("Times").assertDoesNotExist()
+      composeTestRule
+          .onNode(
+              hasTestTag(C.Tag.symptomSummarySymptom("NAUSEA")) and
+                  hasAnyAncestor(hasTestTag(C.Tag.symptom_summary_doctor_table))
+          )
+          .assertContains("Highest: Moderate · Latest: Mild")
+      val texts = tableTexts().fetchSemanticsNodes().size
+      for (index in 0 until texts) tableTexts()[index].assertNoWordIsCut()
+      composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_close).performClick()
+    }
   }
 
   @Test

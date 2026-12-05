@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.ui.symptom
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -31,6 +33,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.symptom.SummarySymptom
 import com.github.se.oncompanion.model.symptom.Severity
@@ -196,7 +200,9 @@ private fun DoctorChart(state: SymptomSummaryUiState.Shown, modifier: Modifier =
 
 /**
  * Each of [symptoms] as a row of one white card, under the names of its columns: the symptom, how
- * many entries name it, and its highest and latest strength in words.
+ * many entries name it, and its highest and latest strength in words. When a word wouldn't fit its
+ * column (large text, a narrow phone, a long name), it shows the summary's own list of symptoms
+ * instead, which gives each symptom the whole width rather than cut a word in two.
  */
 @Composable
 private fun SymptomTable(symptoms: List<SummarySymptom>, modifier: Modifier = Modifier) {
@@ -209,25 +215,30 @@ private fun SymptomTable(symptoms: List<SummarySymptom>, modifier: Modifier = Mo
           )
           .map { stringResource(it) }
   val rows = symptoms.map { tableRow(it) }
-  Surface(
-      modifier = modifier.fillMaxWidth().testTag(C.Tag.symptom_summary_doctor_table),
-      shape = MaterialTheme.shapes.large,
-      color = MaterialTheme.colorScheme.surfaceContainerLowest,
-  ) {
-    Column(Modifier.padding(vertical = Spacing.sm)) {
-      // The header is for the eyes: each row says its columns' names to screen readers
-      TableRow(header, isHeader = true, Modifier.semantics { hideFromAccessibility() })
-      rows.forEach { row ->
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = Spacing.lg),
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
-        TableRow(
-            row.cells,
-            isHeader = false,
-            // One item, read as the sentence rather than its cells
-            Modifier.semantics(mergeDescendants = true) { contentDescription = row.description },
-        )
+  BoxWithConstraints(modifier.fillMaxWidth().testTag(C.Tag.symptom_summary_doctor_table)) {
+    if (!fitsColumns(listOf(header) + rows.map { it.cells }, maxWidth)) {
+      SummarySymptoms(symptoms)
+      return@BoxWithConstraints
+    }
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    ) {
+      Column(Modifier.padding(vertical = Spacing.sm)) {
+        // The header is for the eyes: each row says its columns' names to screen readers
+        TableRow(header, isHeader = true, Modifier.semantics { hideFromAccessibility() })
+        rows.forEach { row ->
+          HorizontalDivider(
+              modifier = Modifier.padding(horizontal = Spacing.lg),
+              color = MaterialTheme.colorScheme.outlineVariant,
+          )
+          TableRow(
+              row.cells,
+              isHeader = false,
+              // One item, read as the sentence rather than its cells
+              Modifier.semantics(mergeDescendants = true) { contentDescription = row.description },
+          )
+        }
       }
     }
   }
@@ -264,6 +275,26 @@ private fun tableRow(symptom: SummarySymptom): SymptomTableRow {
               stringResource(R.string.symptom_summary_doctor_row_no_strength, name, count)
           else stringResource(R.string.symptom_summary_doctor_row, name, count, words[0], words[1]),
   )
+}
+
+/**
+ * Whether every word of [rows] (the header first) fits its column in a table [width] wide, in the
+ * style each cell is drawn in: a longer word would be cut in two.
+ */
+@Composable
+private fun fitsColumns(rows: List<List<String>>, width: Dp): Boolean {
+  val measurer = rememberTextMeasurer()
+  val styles = COLUMN_WEIGHTS.indices.map { cellStyle(isHeader = false, it) }
+  val headerStyle = cellStyle(isHeader = true, index = 0)
+  val gaps = Spacing.lg * 2 + Spacing.xs * (COLUMN_WEIGHTS.size - 1)
+  val columns = with(LocalDensity.current) { (width - gaps).toPx() }
+  return rows.withIndex().all { (rowIndex, cells) ->
+    cells.withIndex().all { (index, text) ->
+      val room = columns * COLUMN_WEIGHTS[index] / COLUMN_WEIGHTS.sum()
+      val style = if (rowIndex == 0) headerStyle else styles[index]
+      text.split(" ").all { word -> measurer.measure(word, style).size.width <= room }
+    }
+  }
 }
 
 /** The style of the cell in column [index]: the header's labels, or a row's text. */
