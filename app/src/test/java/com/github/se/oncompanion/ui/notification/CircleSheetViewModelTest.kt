@@ -30,6 +30,7 @@ import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
+import com.github.se.oncompanion.ui.common.BoatTone
 import java.io.IOException
 import java.time.Clock
 import java.time.Duration
@@ -338,6 +339,30 @@ class CircleSheetViewModelTest {
         assertEquals(CareCircleButtonState(), CircleSheetUiState.Loading.circleButton)
         assertEquals(CareCircleButtonState(), CircleSheetUiState.Error.circleButton)
       }
+
+  @Test
+  fun theLakeBoat_isGreyUntilSomeoneJoins_andGreyAgainWhenTheLastOneLeaves() = runViewModelTest {
+    circle.setMembers(uid, emptyList())
+    val vm = viewModel()
+    runCurrent()
+    assertEquals(BoatTone.PENDING, vm.uiState.value.lakeBoat)
+
+    // Invited is not joined yet
+    invites.setInvites(listOf(invite("JULIEJULIE", "Julie", now)))
+    runCurrent()
+    assertEquals(BoatTone.PENDING, vm.uiState.value.lakeBoat)
+
+    circle.setMembers(uid, listOf(member("julie", "Julie")))
+    runCurrent()
+    assertEquals(BoatTone.DAWN, vm.uiState.value.lakeBoat)
+
+    circle.setMembers(uid, emptyList())
+    runCurrent()
+    assertEquals(BoatTone.PENDING, vm.uiState.value.lakeBoat)
+    // No boat while the circle isn't known
+    assertNull(CircleSheetUiState.Loading.lakeBoat)
+    assertNull(CircleSheetUiState.Error.lakeBoat)
+  }
 
   @Test
   fun hasUnseen_whileOneNotificationIsUnseen() = runViewModelTest {

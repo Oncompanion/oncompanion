@@ -22,6 +22,7 @@ import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
+import com.github.se.oncompanion.ui.common.BoatTone
 import com.github.se.oncompanion.ui.common.currentDay
 import java.time.Clock
 import java.time.LocalDate
@@ -119,6 +120,20 @@ val CircleSheetUiState.circleButton: CareCircleButtonState
         this is CircleSheetUiState.Circle && hasUnseen ->
             CareCircleButtonState(newsKey = unseenIds.sorted().joinToString(" "))
         else -> CareCircleButtonState()
+      }
+
+/**
+ * The patient's boat on their lake, a hint of their care circle: warm once someone joined it, grey
+ * and dashed while nobody has (people invited but not joined don't count). None while loading or
+ * after an error, so it doesn't change color once the circle is read.
+ */
+val CircleSheetUiState.lakeBoat: BoatTone?
+  get() =
+      when (this) {
+        is CircleSheetUiState.Circle -> if (joined.isEmpty()) BoatTone.PENDING else BoatTone.DAWN
+        CircleSheetUiState.NobodyYet -> BoatTone.PENDING
+        CircleSheetUiState.Loading,
+        CircleSheetUiState.Error -> null
       }
 
 /**

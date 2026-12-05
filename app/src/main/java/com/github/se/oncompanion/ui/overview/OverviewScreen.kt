@@ -69,6 +69,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.carecircle.CareCircleButton
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonSide
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
+import com.github.se.oncompanion.ui.common.BoatTone
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.MedicationDosesSheet
@@ -87,6 +88,7 @@ import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.notification.CircleSheet
 import com.github.se.oncompanion.ui.notification.CircleSheetViewModel
 import com.github.se.oncompanion.ui.notification.circleButton
+import com.github.se.oncompanion.ui.notification.lakeBoat
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
 import com.github.se.oncompanion.ui.symptom.label
 import com.github.se.oncompanion.ui.theme.Shapes
@@ -224,6 +226,7 @@ fun OverviewScreen(
         )
       },
       circleButton = circleState.circleButton,
+      lakeBoat = circleState.lakeBoat,
       onOpenCircle = { isCircleOpen = true },
   )
   uiState.dosesSheet?.let { sheet ->
@@ -316,6 +319,7 @@ private const val CHECK_IN_KEY = "check_in"
  * @param bottomBar the bottom navigation bar, empty by default
  * @param circleButton what the patient's care circle button points out; `null` shows no button
  * @param onOpenCircle opens the "Your circle" sheet from the care circle button
+ * @param lakeBoat the patient's boat on their lake, from their care circle; `null` shows none
  */
 @Composable
 fun OverviewContent(
@@ -338,6 +342,7 @@ fun OverviewContent(
     bottomBar: @Composable () -> Unit = {},
     circleButton: CareCircleButtonState? = null,
     onOpenCircle: () -> Unit = {},
+    lakeBoat: BoatTone? = null,
 ) {
   Scaffold(
       modifier = modifier.testTag(C.Tag.overview_screen),
@@ -361,6 +366,16 @@ fun OverviewContent(
       Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         val band = isPaperLakeHeaderBand()
         PaperLakeHeader(uiState.now.toLocalTime(), Modifier.testTag(C.Tag.overview_header)) {
+          // On the water, above the card over the header's edge; none on the band, no room
+          if (!band && caregiverOf == null) {
+            lakeBoat?.let { tone ->
+              PatientLakeBoat(
+                  tone,
+                  Modifier.align(Alignment.BottomEnd)
+                      .padding(end = BOAT_END, bottom = HEADER_OVERLAP + BOAT_ABOVE_CARD),
+              )
+            }
+          }
           OverviewHeader(
               uiState,
               caregiverOf,
@@ -439,6 +454,10 @@ fun OverviewContent(
 
 /** How far the first card reaches up over the header (header 210, card at 168). */
 private val HEADER_OVERLAP = 42.dp
+
+// The patient's boat: from the header's right edge, and above the card, its ripples on the water
+private val BOAT_END = 12.dp
+private val BOAT_ABOVE_CARD = 10.dp
 
 /**
  * Moves the card up over the header's lower edge without leaving a gap under it, and raises it with
