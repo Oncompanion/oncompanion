@@ -297,6 +297,15 @@
     <string name="symptom_summary_empty_from">du %1$s au %2$s</string>
     <string name="symptom_summary_empty_on">le %1$s</string>
     <string name="symptom_summary_change_period">Changer la période</string>
+    <string name="symptom_add_types_for">Que ressent %1$s\u202F?</string>
+    <string name="symptom_add_when_for">Quand ces symptômes sont-ils apparus chez %1$s\u202F?</string>
+    <string name="symptom_add_date_time_hint_for">Réglé sur maintenant. Modifiez la date ou l’heure si les symptômes de %1$s sont apparus plus tôt.</string>
+    <string name="symptom_add_notes_title_for">Décrivez comment se sent %1$s</string>
+    <string name="symptom_add_error_not_signed_in_for">Vous êtes déconnecté. Reconnectez-vous pour enregistrer les symptômes de %1$s.</string>
+    <string name="symptom_add_error_save_failed_for">Impossible d’enregistrer les symptômes de %1$s. Veuillez réessayer.</string>
+    <string name="symptom_add_strength_question_for">Quelle est l’intensité de ce symptôme chez %1$s (%2$s)\u202F? (facultatif)</string>
+    <string name="symptom_add_strength_question_plural_for">Quelle est l’intensité de ces symptômes chez %1$s (%2$s)\u202F? (facultatif)</string>
+    <string name="symptom_week_hint_for">La hauteur de la barre représente la gêne ressentie par %1$s ce jour-là.</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>
