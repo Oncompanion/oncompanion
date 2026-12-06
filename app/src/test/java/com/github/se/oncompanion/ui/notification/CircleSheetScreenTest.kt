@@ -31,14 +31,21 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.domain.notification.CircleItem
+import com.github.se.oncompanion.model.appointment.Appointment
+import com.github.se.oncompanion.model.appointment.AppointmentType
+import com.github.se.oncompanion.model.event.Event
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.symptom.SymptomEntry
+import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.textLayout
@@ -53,6 +60,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -103,7 +111,7 @@ class CircleSheetScreenTest {
               createdAt = Instant.EPOCH,
           ),
           time,
-          prescription,
+          prescription?.let(CircleItem::OfPrescription),
       )
 
   private fun id(itemId: String) =
@@ -310,14 +318,131 @@ class CircleSheetScreenTest {
         .assertIsDisplayed()
   }
 
+  /** One card of each kind, the appointment with a long place, as their open actions are tested. */
+  private val everyKind =
+      circle.copy(
+          days =
+              listOf(
+                  CircleDay(
+                      today,
+                      listOf(
+                          card("p1", LocalTime.of(8, 5), prescription("p1")),
+                          itemCard(
+                              NotificationKind.SYMPTOM_LOGGED,
+                              "sym-1",
+                              CircleItem.OfSymptom(
+                                  SymptomEntry(
+                                      id = "sym-1",
+                                      types = listOf(SymptomType.NAUSEA, SymptomType.FATIGUE),
+                                      occurredAt = Instant.EPOCH,
+                                      strengths = mapOf(SymptomType.NAUSEA to 3),
+                                  )
+                              ),
+                          ),
+                          itemCard(
+                              NotificationKind.APPOINTMENT_ADDED,
+                              "appt-1",
+                              CircleItem.OfAppointment(
+                                  Appointment(
+                                      id = "appt-1",
+                                      title = "Blood test before the second chemotherapy cycle",
+                                      scheduledAt = Instant.EPOCH,
+                                      type = AppointmentType.CONSULTATION,
+                                      location =
+                                          "Geneva University Hospitals, oncology day unit, " +
+                                              "building C, ground floor",
+                                  )
+                              ),
+                          ),
+                          itemCard(
+                              NotificationKind.EVENT_CONFIRMED,
+                              "yoga",
+                              CircleItem.OfEvent(
+                                  Event(
+                                      id = "yoga",
+                                      title = "Gentle yoga for patients",
+                                      place = "Wellness center",
+                                      startDateTime = today.plusDays(7).atTime(10, 0),
+                                      summary = "Yoga",
+                                      description = "Gentle yoga",
+                                  )
+                              ),
+                          ),
+                      ),
+                  )
+              )
+      )
+
+  /** Sophie's card of [kind] about [itemId], showing [item]. */
+  private fun itemCard(kind: NotificationKind, itemId: String, item: CircleItem) =
+      CircleCard(
+          CircleNotification(
+              kind = kind,
+              itemId = itemId,
+              actorUid = "sophie",
+              actorFirstName = "Sophie",
+              createdAt = Instant.EPOCH,
+          ),
+          LocalTime.of(9, 30),
+          item,
+      )
+
+  /** The open action of every card in [everyKind]. */
+  private val everyOpenAction =
+      listOf(
+          NotificationKind.PRESCRIPTION_ADDED to "p1",
+          NotificationKind.SYMPTOM_LOGGED to "sym-1",
+          NotificationKind.APPOINTMENT_ADDED to "appt-1",
+          NotificationKind.EVENT_CONFIRMED to "yoga",
+      )
+
+  /** Text of each kind's item in [everyKind], which must wrap rather than be cut. */
+  private val everyItemLine =
+      listOf(
+          "Fatigue",
+          "Blood test before the second chemotherapy cycle",
+          "building C, ground floor",
+          "Gentle yoga for patients",
+      )
+
+  /** Every kind's open action, and the text of its item, can be reached and are whole. */
+  private fun assertEveryKindIsWhole() {
+    for ((kind, itemId) in everyOpenAction) {
+      compose
+          .onNodeWithTag(C.Tag.circleSheetOpen(CircleNotification.idOf(kind, itemId)))
+          .performScrollTo()
+          .assertIsFullyVisible()
+    }
+    for (line in everyItemLine) {
+      val text = compose.onNodeWithText(line, substring = true, useUnmergedTree = true)
+      text.performScrollTo().assertIsFullyVisible()
+      // Wrapped, never cut: no line ends in an ellipsis, and the text isn't taller than its room
+      val layout = text.textLayout()
+      val cut = layout.didOverflowHeight || (0 until layout.lineCount).any(layout::isLineEllipsized)
+      assertFalse("\"$line\" is cut", cut)
+    }
+  }
+
   @Test
   // Real text widths: the default graphics mode measures text as almost 0 wide
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_everyActionCanBeReachedWhole() {
-    show(circle)
+    show(everyKind)
     compose.onNodeWithTag(C.Tag.circle_sheet_manage).assertIsFullyVisible()
-    compose.onNodeWithTag(C.Tag.circleSheetOpen(id("p1"))).performScrollTo().assertIsFullyVisible()
+    assertEveryKindIsWhole()
+    show(CircleSheetUiState.NobodyYet)
+    compose.onNodeWithTag(C.Tag.circle_sheet_add_someone).performScrollTo().assertIsFullyVisible()
+  }
+
+  @Test
+  // The sheet is a dialog: also on the smallest phone held sideways
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun smallLandscape_everyActionCanBeReachedWhole() {
+    show(everyKind)
+    compose.onNodeWithTag(C.Tag.circle_sheet_manage).performScrollTo().assertIsFullyVisible()
+    assertEveryKindIsWhole()
     show(CircleSheetUiState.NobodyYet)
     compose.onNodeWithTag(C.Tag.circle_sheet_add_someone).performScrollTo().assertIsFullyVisible()
   }
@@ -326,9 +451,9 @@ class CircleSheetScreenTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
   fun largestFont_onASmallPhone_keepsEveryActionReachable() {
-    show(circle)
+    show(everyKind)
     compose.onNodeWithTag(C.Tag.circle_sheet_manage).performScrollTo().assertIsFullyVisible()
-    compose.onNodeWithTag(C.Tag.circleSheetOpen(id("p1"))).performScrollTo().assertIsFullyVisible()
+    assertEveryKindIsWhole()
   }
 
   /**
@@ -425,7 +550,19 @@ class CircleSheetScreenTest {
 
   @Test
   fun screen_readsTheViewModelAgain_afterRotation() {
-    val vm = seededViewModel()
+    val nausea =
+        SymptomEntry(
+            id = "sym-1",
+            types = listOf(SymptomType.NAUSEA),
+            occurredAt = Instant.EPOCH,
+            strengths = mapOf(SymptomType.NAUSEA to 3),
+        )
+    val vm =
+        circleSheetViewModel(
+            today.atTime(9, 30).atZone(ZoneId.systemDefault()).toInstant(),
+            added = listOf(prescription("p1")),
+            logged = listOf(nausea),
+        )
     val content = {
       compose.activity.setContent {
         OncompanionTheme { CircleSheetScreen(vm, onManage = {}, onAddSomeone = {}, onOpen = {}) }
@@ -438,5 +575,12 @@ class CircleSheetScreenTest {
     content()
     compose.onNodeWithText("Marc").assertIsDisplayed()
     compose.onNodeWithText("Dr. Martin").assertIsDisplayed()
+    // A symptom's card too, with the row that opens it
+    compose.onNodeWithText("Nausea", substring = true).performScrollTo().assertIsDisplayed()
+    compose
+        .onNodeWithTag(
+            C.Tag.circleSheetOpen(CircleNotification.idOf(NotificationKind.SYMPTOM_LOGGED, "sym-1"))
+        )
+        .assertExists()
   }
 }

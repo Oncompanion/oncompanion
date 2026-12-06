@@ -1003,6 +1003,14 @@
     <string name="circle_sheet_confirmed">Confirmée</string>
     <string name="circle_sheet_rejected">Refusée</string>
     <string name="circle_sheet_see_prescription">Voir l’ordonnance</string>
+    <string name="circle_sheet_added_appointment">%1$s · %2$s · ajouté</string>
+    <string name="circle_sheet_logged_for_you">%1$s · %2$s · noté pour vous</string>
+    <string name="circle_sheet_confirmed_for_you">%1$s · %2$s · inscription confirmée</string>
+    <string name="circle_sheet_see_appointment">Voir le rendez-vous</string>
+    <string name="circle_sheet_see_event">Voir l’événement</string>
+    <string name="circle_sheet_appointment_gone">Ce rendez-vous n’existe plus</string>
+    <string name="circle_sheet_event_gone">Cet événement n’existe plus</string>
+    <string name="circle_sheet_event_pending">Les détails de l’événement s’afficheront une fois de retour en ligne</string>
     <string name="circle_sheet_title">Votre cercle</string>
     <string name="circle_sheet_manage">Gérer</string>
     <string name="circle_sheet_manage_description">Gérer votre cercle</string>

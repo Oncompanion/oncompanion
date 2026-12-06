@@ -3,13 +3,20 @@
 package com.github.se.oncompanion.domain.notification
 
 import android.util.Log
+import com.github.se.oncompanion.model.auth.AuthRepository
+import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /**
  * The notifications a screen shows that are still unseen.
@@ -48,5 +55,35 @@ suspend fun NotificationRepository.markSeenWhileShown(unseenOnScreen: Flow<Unsee
         }
       }
 }
+
+/**
+ * The unseen notifications of [section] about an item a tab lists, for the account signed in to
+ * [auth]: what the tab passes to [markSeenWhileShown]. [listed] gives the IDs of the items listed
+ * now, empty while the list loads or can't be read. Only [section]'s notifications count: another
+ * kind's item could have the same ID as one listed. `null` while nobody is signed in.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun NotificationRepository.unseenListedIn(
+    section: CarePermission,
+    auth: AuthRepository,
+    listed: Flow<Set<String>>,
+): Flow<UnseenOnScreen?> =
+    auth
+        .observeCurrentUser()
+        .map { it?.uid }
+        .distinctUntilChanged()
+        .flatMapLatest { uid ->
+          if (uid == null) flowOf(null)
+          else
+              observeRecent(uid).combine(listed) { notifications, ids ->
+                UnseenOnScreen(
+                    uid,
+                    notifications
+                        .filter { it.section == section && !it.seen && it.itemId in ids }
+                        .map { it.id }
+                        .toSet(),
+                )
+              }
+        }
 
 private const val TAG = "MarkSeenWhileShown"

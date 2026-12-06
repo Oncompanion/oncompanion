@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.reminder
@@ -11,9 +12,11 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.tasks.await
 
 /**
  * [NotificationPreferencesRepository] backed by Cloud Firestore: one document at
@@ -32,6 +35,10 @@ class NotificationPreferencesRepositoryFirestore(
   // where Firebase isn't initialized, like unit tests
   private val db: FirebaseFirestore
     get() = dbProvider()
+
+  override suspend fun getCached(uid: String): NotificationPreferences = SessionAccess.operation {
+    preferencesIn(document(uid).get(Source.CACHE).await())
+  }
 
   override fun observe(uid: String): Flow<NotificationPreferences> =
       SessionAccess.snapshots {
