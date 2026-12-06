@@ -1,16 +1,20 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.profile
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.compose.NavHost
@@ -37,6 +41,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [EditProfileScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -48,21 +53,25 @@ class EditProfileScreenTest {
   private var retries = 0
   private var saves = 0
 
-  private fun content(initial: EditProfileUiState = state) {
+  private fun content(initial: EditProfileUiState = state, fontScale: Float = 1f) {
     state = initial
     compose.setContent {
-      EditProfileContent(
-          state,
-          onBack = { backs++ },
-          onRetry = { retries++ },
-          onFirstNameChange = { state = state.copy(firstName = it) },
-          onFamilyNameChange = { state = state.copy(familyName = it) },
-          onDateOfBirthChange = { state = state.copy(dateOfBirth = it) },
-          onDateOfBirthTyped = { _, _ -> },
-          onCancerTypeChange = { state = state.copy(cancerType = it) },
-          onHospitalChange = { state = state.copy(hospital = it) },
-          onSave = { saves++ },
-      )
+      CompositionLocalProvider(
+          LocalDensity provides Density(LocalDensity.current.density, fontScale)
+      ) {
+        EditProfileContent(
+            state,
+            onBack = { backs++ },
+            onRetry = { retries++ },
+            onFirstNameChange = { state = state.copy(firstName = it) },
+            onFamilyNameChange = { state = state.copy(familyName = it) },
+            onDateOfBirthChange = { state = state.copy(dateOfBirth = it) },
+            onDateOfBirthTyped = { _, _ -> },
+            onCancerTypeChange = { state = state.copy(cancerType = it) },
+            onHospitalChange = { state = state.copy(hospital = it) },
+            onSave = { saves++ },
+        )
+      }
     }
   }
 
@@ -203,6 +212,63 @@ class EditProfileScreenTest {
 
     node(C.Tag.edit_profile_back).assertIsDisplayed().performClick()
     assertEquals(1, backs)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun largeTextFormKeepsFieldsAndActionsReachable() {
+    content(fontScale = 2f)
+    for (patient in listOf(true, false)) {
+      compose.runOnIdle { state = state.copy(isPatient = patient, saveFailed = true) }
+      val fields =
+          listOf(
+              C.Tag.edit_profile_first_name,
+              C.Tag.edit_profile_family_name,
+              C.Tag.edit_profile_date_of_birth,
+              C.Tag.edit_profile_save_error,
+              C.Tag.edit_profile_save,
+              C.Tag.edit_profile_cancel,
+              C.Tag.edit_profile_back,
+          ) + if (patient) listOf(C.Tag.cancer_type_field, C.Tag.hospital_field) else emptyList()
+      for (tag in fields) node(tag).performScrollTo().assertIsFullyVisible()
+      if (!patient) {
+        node(C.Tag.cancer_type_field).assertDoesNotExist()
+        node(C.Tag.hospital_field).assertDoesNotExist()
+      }
+      node(C.Tag.edit_profile_save).performScrollTo().performClick()
+      node(C.Tag.edit_profile_cancel).performScrollTo().performClick()
+    }
+    assertEquals(2, saves)
+    assertEquals(2, backs)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun largeTextLandscapeKeyboardKeepsActionsReachable() = checkLargeTextKeyboard(500)
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun largeTextPortraitKeyboardKeepsActionsReachable() =
+      checkLargeTextKeyboard(600, scrollsBack = false)
+
+  private fun checkLargeTextKeyboard(keyboardHeight: Int, scrollsBack: Boolean = true) {
+    content(fontScale = 2f)
+    node(C.Tag.edit_profile_family_name).performScrollTo().requestFocus()
+    compose.showKeyboard(keyboardHeight)
+    for (tag in
+        listOf(
+            C.Tag.edit_profile_family_name,
+            C.Tag.edit_profile_save,
+            C.Tag.edit_profile_cancel,
+        )) {
+      node(tag).performScrollTo().assertIsFullyVisible()
+      node(tag).assertIsAboveKeyboard(keyboardHeight)
+    }
+    if (scrollsBack) node(C.Tag.edit_profile_back).performScrollTo()
+    node(C.Tag.edit_profile_back).assertIsFullyVisible()
+    node(C.Tag.edit_profile_back).assertIsAboveKeyboard(keyboardHeight)
   }
 
   private fun model(): Pair<EditProfileViewModel, FakeUserProfileRepository> {
