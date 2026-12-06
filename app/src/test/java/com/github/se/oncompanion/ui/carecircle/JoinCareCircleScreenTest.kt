@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -31,10 +32,12 @@ import com.github.se.oncompanion.model.carecircle.CareCircleMemberDetails
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.showKeyboard
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,6 +45,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [JoinCareCircleScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -289,5 +293,55 @@ class JoinCareCircleScreenTest {
 
     composeTestRule.waitUntil(timeoutMillis = 5_000) { signedOutCalls > 0 }
     composeTestRule.runOnIdle { assertEquals(1, signedOutCalls) }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-rFR-" + SMALL_PHONE, fontScale = 2f)
+  fun largestTextFrenchPortrait_keepsJoinAndSuccessActionsReadable() = largeTextJoin()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun largestTextLandscape_keepsJoinAndSuccessActionsReadable() = largeTextJoin()
+
+  private fun largeTextJoin() {
+    var state by
+        mutableStateOf(
+            JoinCareCircleUiState(code = "K7M2PQ9XRT", error = JoinCareCircleError.INVALID_CODE)
+        )
+    var clicks = 0
+    composeTestRule.setContent {
+      OncompanionTheme {
+        JoinCareCircleContent(
+            state,
+            { state = state.copy(code = it) },
+            { clicks++ },
+            { clicks++ },
+            { clicks++ },
+        )
+      }
+    }
+    node(C.Tag.join_circle_code_field).revealForLargeText().requestFocus()
+    composeTestRule.showKeyboard(180)
+    for (tag in
+        listOf(
+            C.Tag.join_circle_code_field,
+            C.Tag.join_circle_join_button,
+            C.Tag.join_circle_profile,
+        )) {
+      node(tag).revealForLargeText()
+      composeTestRule.assertReadable(tag)
+      node(tag).assertIsAboveKeyboard(180)
+    }
+    node(C.Tag.join_circle_join_button).revealForLargeText().performClick()
+    composeTestRule.showKeyboard(0)
+    composeTestRule.runOnIdle {
+      state = JoinCareCircleUiState(joinedPatientFirstName = "Anne-Marie")
+    }
+    node(C.Tag.join_circle_continue).revealForLargeText()
+    composeTestRule.assertReadable(C.Tag.join_circle_continue)
+    node(C.Tag.join_circle_continue).performClick()
+    composeTestRule.runOnIdle { assertEquals(2, clicks) }
   }
 }
