@@ -36,6 +36,7 @@ import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.navigation.Route
 import com.github.se.oncompanion.ui.navigation.StartViewModel
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -109,12 +110,14 @@ class AccountCheckScreenTest {
     var retries = 0
     var switches = 0
     composeTestRule.setContent {
-      CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
-        AccountCheckContent(
-            isChecking = false,
-            onRetry = { retries++ },
-            onUseAnotherAccount = { switches++ },
-        )
+      OncompanionTheme {
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+          AccountCheckContent(
+              isChecking = false,
+              onRetry = { retries++ },
+              onUseAnotherAccount = { switches++ },
+          )
+        }
       }
     }
     for (tag in listOf(C.Tag.account_check_retry, C.Tag.account_check_use_another_account)) {
@@ -174,16 +177,18 @@ class AccountCheckScreenTest {
       BackHandler { backsLeft += Unit }
       backDispatcher =
           checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
-      CompositionLocalProvider(
-          LocalDensity provides Density(LocalDensity.current.density, fontScale)
-      ) {
-        AccountCheckScreen(
-            viewModel = viewModel,
-            switchViewModel = switchViewModel,
-            credentialProvider = FakeGoogleCredentialProvider(),
-            onChecked = { started += it },
-            onSignedOut = { signedOut += Unit },
-        )
+      OncompanionTheme {
+        CompositionLocalProvider(
+            LocalDensity provides Density(LocalDensity.current.density, fontScale)
+        ) {
+          AccountCheckScreen(
+              viewModel = viewModel,
+              switchViewModel = switchViewModel,
+              credentialProvider = FakeGoogleCredentialProvider(),
+              onChecked = { started += it },
+              onSignedOut = { signedOut += Unit },
+          )
+        }
       }
     }
   }

@@ -35,6 +35,7 @@ import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.showKeyboard
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -56,21 +57,23 @@ class EditProfileScreenTest {
   private fun content(initial: EditProfileUiState = state, fontScale: Float = 1f) {
     state = initial
     compose.setContent {
-      CompositionLocalProvider(
-          LocalDensity provides Density(LocalDensity.current.density, fontScale)
-      ) {
-        EditProfileContent(
-            state,
-            onBack = { backs++ },
-            onRetry = { retries++ },
-            onFirstNameChange = { state = state.copy(firstName = it) },
-            onFamilyNameChange = { state = state.copy(familyName = it) },
-            onDateOfBirthChange = { state = state.copy(dateOfBirth = it) },
-            onDateOfBirthTyped = { _, _ -> },
-            onCancerTypeChange = { state = state.copy(cancerType = it) },
-            onHospitalChange = { state = state.copy(hospital = it) },
-            onSave = { saves++ },
-        )
+      OncompanionTheme {
+        CompositionLocalProvider(
+            LocalDensity provides Density(LocalDensity.current.density, fontScale)
+        ) {
+          EditProfileContent(
+              state,
+              onBack = { backs++ },
+              onRetry = { retries++ },
+              onFirstNameChange = { state = state.copy(firstName = it) },
+              onFamilyNameChange = { state = state.copy(familyName = it) },
+              onDateOfBirthChange = { state = state.copy(dateOfBirth = it) },
+              onDateOfBirthTyped = { _, _ -> },
+              onCancerTypeChange = { state = state.copy(cancerType = it) },
+              onHospitalChange = { state = state.copy(hospital = it) },
+              onSave = { saves++ },
+          )
+        }
       }
     }
   }
