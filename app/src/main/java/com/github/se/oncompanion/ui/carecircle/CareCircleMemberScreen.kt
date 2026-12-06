@@ -23,9 +23,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -40,8 +41,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -61,6 +60,7 @@ import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.Instant
 import java.time.ZoneId
 
@@ -261,15 +261,7 @@ private fun MemberDetails(
             )
           }
 
-      // What the member can see, every section in display order
-      Subheader(stringResource(R.string.care_circle_member_can_see))
-      CarePermission.entries.forEach { permission ->
-        PermissionItem(permission = permission, granted = permission in member.permissions)
-        if (permission in CareCircleMemberDetails.ADDABLE_SECTIONS) {
-          CanAddItem(section = permission, allowed = permission in member.canAdd)
-          CanEditAndDeleteItem(permission, allowed = permission in member.canEditAndDelete)
-        }
-      }
+      PermissionSummary(member.details)
     }
 
     // The member is still in the circle: say so above the button to try again
@@ -342,52 +334,75 @@ internal fun Subheader(text: String) {
   )
 }
 
-/**
- * Whether the member can see [permission]. The row exposes the switch's on/off state, so screen
- * readers announce it even though the switch itself can't be toggled.
- */
+/** Granted access as plain text; changes belong in the separate member form. */
 @Composable
-internal fun PermissionItem(permission: CarePermission, granted: Boolean) {
+internal fun PermissionSummary(details: CareCircleMemberDetails) {
+  Subheader(stringResource(R.string.care_circle_member_can_see))
+  Surface(
+      shape = MaterialTheme.shapes.large,
+      color = MaterialTheme.colorScheme.surfaceContainerLowest,
+      modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
+  ) {
+    Column {
+      if (details.permissions.isEmpty()) {
+        Text(
+            text = stringResource(R.string.care_circle_member_no_permissions),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier =
+                Modifier.padding(Spacing.lg).testTag(C.Tag.care_circle_member_no_permissions),
+        )
+      }
+      // Keep section order stable and show only rights the person actually has.
+      CarePermission.entries
+          .filter { it in details.permissions }
+          .forEach { section ->
+            PermissionItem(section)
+            if (section in details.canAdd) CanAddItem(section)
+            if (section in details.canEditAndDelete) CanEditAndDeleteItem(section)
+          }
+    }
+  }
+}
+
+/** A section the person can see, without a switch or toggle accessibility state. */
+@Composable
+private fun PermissionItem(permission: CarePermission) {
   ListItem(
       headlineContent = { Text(stringResource(permission.label)) },
       supportingContent = { Text(stringResource(permission.description)) },
-      // Access changes in the member form: onCheckedChange = null makes this switch read-only
-      trailingContent = { Switch(checked = granted, onCheckedChange = null) },
+      colors = ListItemDefaults.colors(containerColor = Color.Transparent),
       modifier =
-          Modifier.semantics(mergeDescendants = true) { toggleableState = ToggleableState(granted) }
+          Modifier.semantics(mergeDescendants = true) {}
               .testTag(C.Tag.careCircleMemberPermission(permission.name)),
   )
 }
 
-/**
- * Whether the member can also add to [section], read-only, indented under the section's row.
- * Nothing for a section nobody can add to.
- */
+/** Granted permission to add entries, indented under the section it applies to. */
 @Composable
-internal fun CanAddItem(section: CarePermission, allowed: Boolean) {
+private fun CanAddItem(section: CarePermission) {
   val label = section.addLabel ?: return
   val description = section.addDescription ?: return
   ListItem(
       headlineContent = { Text(stringResource(label)) },
       supportingContent = { Text(stringResource(description)) },
-      trailingContent = { Switch(checked = allowed, onCheckedChange = null) },
+      colors = ListItemDefaults.colors(containerColor = Color.Transparent),
       modifier =
-          Modifier.padding(start = 24.dp)
-              .semantics(mergeDescendants = true) { toggleableState = ToggleableState(allowed) }
+          Modifier.padding(start = Spacing.xl)
+              .semantics(mergeDescendants = true) {}
               .testTag(C.Tag.careCircleMemberCanAdd(section.name)),
   )
 }
 
-/** Whether the member can also edit and delete in [section], read-only, like [CanAddItem]. */
+/** Granted permission to edit and delete entries, grouped with its section. */
 @Composable
-private fun CanEditAndDeleteItem(section: CarePermission, allowed: Boolean) {
+private fun CanEditAndDeleteItem(section: CarePermission) {
   ListItem(
       headlineContent = { Text(stringResource(section.editDeleteLabel)) },
       supportingContent = { Text(stringResource(section.editDeleteDescription)) },
-      trailingContent = { Switch(checked = allowed, onCheckedChange = null) },
+      colors = ListItemDefaults.colors(containerColor = Color.Transparent),
       modifier =
-          Modifier.padding(start = 24.dp)
-              .semantics(mergeDescendants = true) { toggleableState = ToggleableState(allowed) }
+          Modifier.padding(start = Spacing.xl)
+              .semantics(mergeDescendants = true) {}
               .testTag(C.Tag.careCircleMemberCanEditAndDelete(section.name)),
   )
 }

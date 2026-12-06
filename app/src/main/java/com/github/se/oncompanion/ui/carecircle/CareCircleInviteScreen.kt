@@ -438,14 +438,7 @@ private fun InviteDetails(
       }
     }
 
-    // What the person will see once they join
-    Subheader(stringResource(R.string.care_circle_member_can_see))
-    CarePermission.entries.forEach { permission ->
-      PermissionItem(permission = permission, granted = permission in invite.details.permissions)
-      if (permission in CareCircleMemberDetails.ADDABLE_SECTIONS) {
-        CanAddItem(section = permission, allowed = permission in invite.details.canAdd)
-      }
-    }
+    PermissionSummary(invite.details)
 
     LakeButton(
         text = stringResource(R.string.care_circle_invite_cancel),

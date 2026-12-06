@@ -502,6 +502,7 @@ object C {
     const val care_circle_member_not_found = "care_circle_member_not_found"
     const val care_circle_member_error = "care_circle_member_error"
     const val care_circle_member_retry_button = "care_circle_member_retry_button"
+    const val care_circle_member_no_permissions = "care_circle_member_no_permissions"
     const val care_circle_member_details = "care_circle_member_details"
     const val care_circle_member_initial = "care_circle_member_initial"
     const val care_circle_member_name = "care_circle_member_name"
