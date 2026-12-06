@@ -65,9 +65,12 @@ enum class SectionVisibility {
 /**
  * What a caregiver may add for the patient from "Help Alex", in the sheet's order.
  *
- * @property section the section the patient must let the caregiver add to
+ * @property section the section the patient must let the caregiver add to; `null` for a gentle
+ *   note, which any member of the circle may send
  */
-enum class HelpAction(val section: CarePermission) {
+enum class HelpAction(val section: CarePermission?) {
+  /** Send the patient a gentle note. */
+  SEND_NOTE(null),
   /** Log a symptom in the patient's journal. */
   LOG_SYMPTOM(CarePermission.SYMPTOMS),
   /** Add a prescription, scanned or typed in, which the patient confirms. */
@@ -121,8 +124,8 @@ data class CaregiverOverviewUiState(
             sections[CarePermission.PRESCRIPTIONS] == SectionVisibility.SHOWN
 
   /**
-   * Whether "Help Alex" shows: once the day is loaded without an error, and only if the patient
-   * lets the caregiver add something, so it never opens on nothing to do.
+   * Whether "Help Alex" shows: once the day is loaded without an error, and only while the
+   * caregiver is in the patient's circle, so it never opens on nothing to do.
    */
   val showsHelp: Boolean
     get() = !isLoading && !hasError && helpActions.isNotEmpty()
@@ -266,10 +269,13 @@ class CaregiverOverviewViewModel(
     items.value =
         if (readsPlanning) (planning as? CarePlanning.Shown)?.items.orEmpty() else emptyList()
     val shown = { section: CarePermission -> sections[section] == SectionVisibility.SHOWN }
-    // The same test as the rules' canAddTo: shared, and listed in what the member may add
+    // The same test as the rules' canAddTo: shared, and listed in what the member may add; a note
+    // only needs to be in the circle
     val helpActions =
         (access as? CareAccess.Granted)
-            ?.let { granted -> HelpAction.entries.filter { it.section in granted.addable } }
+            ?.let { granted ->
+              HelpAction.entries.filter { it.section == null || it.section in granted.addable }
+            }
             .orEmpty()
     _uiState.update {
       it.copy(

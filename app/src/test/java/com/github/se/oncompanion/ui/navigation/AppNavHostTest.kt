@@ -78,6 +78,8 @@ import com.github.se.oncompanion.model.medication.MedicationRepository
 import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.note.FakeNoteRepository
+import com.github.se.oncompanion.model.note.NoteRepositoryProvider
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
@@ -160,6 +162,7 @@ class AppNavHostTest {
   private val appSymptomRepository = SymptomRepositoryProvider.repository
   private val appUserProfileRepository = UserProfileRepositoryProvider.repository
   private val appNotificationRepository = NotificationRepositoryProvider.repository
+  private val appNoteRepository = NoteRepositoryProvider.repository
   private val appNotificationPreferences = NotificationPreferencesRepositoryProvider.repository
   private val appLastOpened = LastOpenedProvider.store
 
@@ -175,6 +178,7 @@ class AppNavHostTest {
     SymptomRepositoryProvider.repository = appSymptomRepository
     UserProfileRepositoryProvider.repository = appUserProfileRepository
     NotificationRepositoryProvider.repository = appNotificationRepository
+    NoteRepositoryProvider.repository = appNoteRepository
     NotificationPreferencesRepositoryProvider.repository = appNotificationPreferences
     LastOpenedProvider.store = appLastOpened
     SpeechRecognizerProvider.reset()
@@ -214,8 +218,9 @@ class AppNavHostTest {
     if (AppointmentRepositoryProvider.repository === appAppointmentRepository) {
       AppointmentRepositoryProvider.repository = FakeAppointmentRepository()
     }
-    // The patient's Overview reads the care circle's notifications for its sailboat
+    // The patient's Overview reads the care circle's notifications for its button
     NotificationRepositoryProvider.repository = notificationRepository
+    NoteRepositoryProvider.repository = FakeNoteRepository()
     // "Whose care?" remembers which days the caregiver opened: each test starts with none
     LastOpenedProvider.store = FakeLastOpened()
     // MainActivity installs the phone's recognizer, which this test doesn't start
@@ -407,7 +412,7 @@ class AppNavHostTest {
   }
 
   @Test
-  fun theSailboat_opensYourCircle_whoseManageOpensTheCareCircle_andBackReturnsToTheOverview() {
+  fun theCircleButton_opensYourCircle_whoseManageOpensTheCareCircle_andBackReturnsToTheOverview() {
     val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = "patient") })
     runBlocking { auth.signInWithGoogle("token") }
     val circle = FakeCareCircleRepository()
@@ -1833,7 +1838,7 @@ class AppNavHostTest {
         }
     setNavHost(Route.OVERVIEW, careCircleInviteRepository = invites, authRepository = auth)
 
-    // Two taps from Overview: the sailboat, then "Add someone you trust" in the empty circle
+    // Two taps from Overview: the circle button, then "Add someone you trust" in the empty circle
     composeTestRule.onNodeWithTag(C.Tag.circle_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.circle_sheet_nobody_yet).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.circle_sheet_add_someone).performScrollTo().performClick()
@@ -2600,6 +2605,52 @@ class AppNavHostTest {
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_summary_appointment).assertIsDisplayed()
     composeTestRule.onNodeWithText("Oncology check-up").assertIsDisplayed()
+  }
+
+  @Test
+  fun reminderSummaryAction_opensTheAppointmentsSummaryOnce_andBackReturnsToOverview() {
+    AppointmentRepositoryProvider.repository =
+        FakeAppointmentRepository().apply {
+          seed(
+              "patient",
+              Appointment(
+                  id = "next",
+                  title = "Oncology check-up",
+                  scheduledAt = Instant.now().plus(1, ChronoUnit.HOURS),
+                  type = AppointmentType.CONSULTATION,
+              ),
+          )
+        }
+    var opened = false
+    setNavHost(
+        Route.OVERVIEW,
+        authRepository = signedInPatient(),
+        reminder = ReminderTarget(ReminderTarget.Kind.SYMPTOM_SUMMARY, "next"),
+        onReminderHandled = { !opened.also { opened = true } },
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_appointment).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Oncology check-up").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_back_button).performClick()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.OVERVIEW, navController.currentDestination?.route)
+    }
+  }
+
+  @Test
+  fun reminderSummaryAction_ofADeletedAppointment_opensTheDefaultSummary() {
+    AppointmentRepositoryProvider.repository = FakeAppointmentRepository()
+    var opened = false
+    setNavHost(
+        Route.OVERVIEW,
+        authRepository = signedInPatient(),
+        reminder = ReminderTarget(ReminderTarget.Kind.SYMPTOM_SUMMARY, "deleted-visit"),
+        onReminderHandled = { !opened.also { opened = true } },
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_period).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_appointment).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_error).assertDoesNotExist()
   }
 
   @Test

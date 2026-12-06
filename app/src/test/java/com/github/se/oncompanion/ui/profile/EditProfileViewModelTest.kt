@@ -590,6 +590,39 @@ class EditProfileViewModelTest {
     assertEquals(caregiver.copy(firstName = "Updated"), profiles.profiles[original.uid])
   }
 
+  @Test
+  fun caregiverCannotSetACancerTypeAndKeepsOneAlreadyStored() = runTest {
+    signIn()
+    for (stored in listOf(null, "Stored")) {
+      val caregiver = original.copy(role = Role.CAREGIVER, cancerType = stored)
+      profiles.seed(caregiver)
+      val model = vm()
+      advanceUntilIdle()
+      model.onCancerTypeChange("Must be ignored")
+      model.onFirstNameChange("Updated $stored")
+      model.saveProfile()
+      advanceUntilIdle()
+      assertEquals(
+          caregiver.copy(firstName = "Updated $stored"),
+          profiles.profiles[original.uid],
+      )
+    }
+  }
+
+  @Test
+  fun patientCanStillSetChangeAndClearTheCancerType() = runTest {
+    signIn()
+    val model = vm()
+    advanceUntilIdle()
+    for ((typed, saved) in listOf("  Breast cancer  " to "Breast cancer", "   " to null)) {
+      model.onCancerTypeChange(typed)
+      model.saveProfile()
+      advanceUntilIdle()
+      assertEquals(saved, profiles.profiles[original.uid]!!.cancerType)
+      model.consumeSaved()
+    }
+  }
+
   // ---- date of birth ----
 
   /** The saved date of birth prefills the draft; a profile saved before it existed has none. */

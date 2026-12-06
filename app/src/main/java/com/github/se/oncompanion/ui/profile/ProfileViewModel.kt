@@ -12,6 +12,7 @@ import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.domain.auth.SignOutState
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
@@ -199,7 +200,8 @@ class ProfileViewModel(
         ProfileDetails(
             firstName = profile.firstName,
             familyName = profile.familyName,
-            cancerType = profile.cancerType,
+            // Only a patient has a cancer type: one stored on a caregiver's profile isn't shown
+            cancerType = profile.cancerType.takeIf { profile.role == Role.PATIENT },
             hospital = profile.hospital,
             email = email,
             memberSince = profile.createdAt,
