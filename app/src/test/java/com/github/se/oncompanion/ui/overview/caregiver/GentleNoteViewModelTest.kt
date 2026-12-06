@@ -24,6 +24,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneOffset
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -192,6 +193,34 @@ class GentleNoteViewModelTest {
     vm.close()
     assertFalse(vm.uiState.value.isWriting)
     assertFalse(vm.uiState.value.failed)
+  }
+
+  @Test
+  fun aSendStoppedBySignOut_canBeSentAgain() {
+    // Sign-out cancels only the repository's call; the caregiver may then stay signed in
+    var stopped = false
+    val stoppedOnce =
+        object : NoteRepository by notes {
+          override suspend fun send(patientUid: String, note: Note) {
+            if (!stopped) {
+              stopped = true
+              throw CancellationException("sign-out started")
+            }
+            notes.send(patientUid, note)
+          }
+        }
+    val vm = viewModel(stoppedOnce)
+    vm.open()
+    vm.send(words)
+    idle()
+
+    val failed = vm.uiState.value
+    assertTrue(failed.isWriting && failed.failed && failed.canSend)
+
+    vm.send(words)
+    idle()
+    assertEquals(1, sent().size)
+    assertEquals(LocalTime.of(9, 12), vm.uiState.value.sentAt)
   }
 
   @Test
