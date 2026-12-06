@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui
@@ -65,4 +66,25 @@ fun assertSameColor(message: String, expected: Color, actual: Color) {
   val channels = listOf(expected.red to actual.red, expected.green to actual.green)
   val close = (channels + (expected.blue to actual.blue)).all { (e, a) -> abs(e - a) <= 3 / 255f }
   assertTrue("$message: expected $expected, was $actual", close)
+}
+
+/** Checks the actual line bounds, including truncation, within the text node's drawable size. */
+fun SemanticsNodeInteraction.assertTextIsNotClipped() {
+  val layout = textLayout()
+  assertTrue(
+      "Text loses lines: ${layout.layoutInput.text}",
+      !layout.multiParagraph.didExceedMaxLines,
+  )
+  for (line in 0 until layout.lineCount) {
+    assertTrue("Text is ellipsized: ${layout.layoutInput.text}", !layout.isLineEllipsized(line))
+    // Paragraph width can include unused row space; line bounds describe the drawn glyphs.
+    assertTrue(
+        "Text exceeds its width: ${layout.layoutInput.text}",
+        layout.getLineLeft(line) >= -1f && layout.getLineRight(line) <= layout.size.width + 1f,
+    )
+    assertTrue(
+        "Text exceeds its height: ${layout.layoutInput.text}",
+        layout.getLineBottom(line) <= layout.size.height + 1f,
+    )
+  }
 }
