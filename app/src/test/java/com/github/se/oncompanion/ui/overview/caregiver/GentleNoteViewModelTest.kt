@@ -93,7 +93,13 @@ class GentleNoteViewModelTest {
     assertEquals(NotificationKind.NOTE_SENT, told.kind)
     assertEquals(note.id, told.itemId)
     assertEquals("Sam", told.actorFirstName)
-    // Closed, and the Overview says when it went
+    // Sent: the sheet slides down with the note locked, then closes; the Overview says when
+    assertEquals(
+        GentleNoteUiState(isWriting = true, save = SavePhase.SAVED, sentAt = LocalTime.of(9, 12)),
+        vm.uiState.value,
+    )
+    assertFalse(vm.uiState.value.canSend)
+    vm.close()
     assertEquals(
         GentleNoteUiState(save = SavePhase.SAVED, sentAt = LocalTime.of(9, 12)),
         vm.uiState.value,
@@ -162,10 +168,8 @@ class GentleNoteViewModelTest {
     vm.send(words)
     idle()
     assertEquals(listOf("note-1"), sent().keys.toList())
-    assertEquals(
-        GentleNoteUiState(save = SavePhase.SAVED, sentAt = LocalTime.of(9, 12)),
-        vm.uiState.value,
-    )
+    assertEquals(SavePhase.SAVED, vm.uiState.value.save)
+    assertFalse(vm.uiState.value.failed)
   }
 
   @Test
@@ -220,6 +224,22 @@ class GentleNoteViewModelTest {
     vm.send(words)
     idle()
     assertEquals(1, sent().size)
+    assertEquals(LocalTime.of(9, 12), vm.uiState.value.sentAt)
+  }
+
+  @Test
+  fun aSendThatSucceedsAfterTheSheetWasClosed_leavesItClosed() {
+    val gate = CompletableDeferred<Unit>()
+    val vm = viewModel(slow(gate))
+    vm.open()
+    vm.send(words)
+    idle()
+    vm.close()
+
+    gate.complete(Unit)
+    idle()
+
+    assertFalse(vm.uiState.value.isWriting)
     assertEquals(LocalTime.of(9, 12), vm.uiState.value.sentAt)
   }
 

@@ -44,7 +44,8 @@ enum class NotePhrase(@StringRes val text: Int) {
  * @property isWriting the sheet "A note for Alex" is open
  * @property phrase the ready-made note ticked, `null` once the caregiver writes their own
  * @property ownText what the caregiver wrote; sent instead of [phrase] when not blank
- * @property save where sending the note is; [SavePhase.SAVED] once sent, until a new note is opened
+ * @property save where sending the note is; once [SavePhase.SAVED], the sheet slides down and
+ *   closes
  * @property failed the last send failed: nothing was sent, and the note is still there to retry
  * @property sentAt when the last note was sent, for "Note sent to Alex at 09:12"; `null` until then
  */
@@ -143,7 +144,9 @@ class GentleNoteViewModel(
           }
       if (sent) noteId = null
       _uiState.update {
-        if (sent) GentleNoteUiState(save = SavePhase.SAVED, sentAt = LocalTime.now(clock))
+        // The note stays, locked, while the sheet slides down; a sheet closed meanwhile stays
+        // closed
+        if (sent) it.copy(save = SavePhase.SAVED, sentAt = LocalTime.now(clock))
         // Back in the sheet with the note, also when it was closed meanwhile
         else it.copy(isWriting = true, save = SavePhase.EDITING, failed = true)
       }
