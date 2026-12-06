@@ -2575,6 +2575,52 @@ class AppNavHostTest {
   }
 
   @Test
+  fun reminderSummaryAction_opensTheAppointmentsSummaryOnce_andBackReturnsToOverview() {
+    AppointmentRepositoryProvider.repository =
+        FakeAppointmentRepository().apply {
+          seed(
+              "patient",
+              Appointment(
+                  id = "next",
+                  title = "Oncology check-up",
+                  scheduledAt = Instant.now().plus(1, ChronoUnit.HOURS),
+                  type = AppointmentType.CONSULTATION,
+              ),
+          )
+        }
+    var opened = false
+    setNavHost(
+        Route.OVERVIEW,
+        authRepository = signedInPatient(),
+        reminder = ReminderTarget(ReminderTarget.Kind.SYMPTOM_SUMMARY, "next"),
+        onReminderHandled = { !opened.also { opened = true } },
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_appointment).assertIsDisplayed()
+    composeTestRule.onNodeWithText("Oncology check-up").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_back_button).performClick()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.OVERVIEW, navController.currentDestination?.route)
+    }
+  }
+
+  @Test
+  fun reminderSummaryAction_ofADeletedAppointment_opensTheDefaultSummary() {
+    AppointmentRepositoryProvider.repository = FakeAppointmentRepository()
+    var opened = false
+    setNavHost(
+        Route.OVERVIEW,
+        authRepository = signedInPatient(),
+        reminder = ReminderTarget(ReminderTarget.Kind.SYMPTOM_SUMMARY, "deleted-visit"),
+        onReminderHandled = { !opened.also { opened = true } },
+    )
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_period).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_appointment).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_error).assertDoesNotExist()
+  }
+
+  @Test
   fun appointmentSummaryCard_opensItsSummary_andBackReturns() {
     AppointmentRepositoryProvider.repository =
         FakeAppointmentRepository().apply {

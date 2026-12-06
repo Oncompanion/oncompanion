@@ -64,6 +64,14 @@ class ReminderReceiver : BroadcastReceiver() {
   }
 }
 
+/**
+ * The query parameter a reminder notification's action adds to the reminder's URI, and its value
+ * for the appointment reminder's "Open symptoms summary": the URI then differs from the tap's, so
+ * Android keeps both intents apart.
+ */
+internal const val REMINDER_OPEN = "open"
+internal const val REMINDER_OPEN_SYMPTOM_SUMMARY = "symptoms-summary"
+
 /** Shared channel and posting boundary, independent of the alarm implementation. */
 internal class ReminderNotifications(private val context: Context) {
   private val manager = context.getSystemService(NotificationManager::class.java)
