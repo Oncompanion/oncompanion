@@ -248,7 +248,9 @@ See the [Firebase Android lifecycle reference](https://firebase.google.com/docs/
 /users/{uid}/notificationsSent/{kind}_{itemId}  empty marker that this notification was sent, kept
                                       after it expires so it is never sent again
 /users/{uid}/preferences/notifications  which kinds of reminders the patient wants (appointments,
-                                      events, medications), all on until changed; owner only
+                                      events, medications) and whether the Overview offers the
+                                      symptoms summary card (summaryCard), all on until changed;
+                                      owner only
 /invites/{inviteCode}                 pending care-circle members (invitations), deleted when redeemed
 /events/{id}                          Ligue events, read: signed in, write: nobody from the app
 /directory/{contacts|programs}/items/{id}   read: signed in, write: staff
