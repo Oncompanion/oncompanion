@@ -1,9 +1,14 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -17,7 +22,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.navigation.NavHostController
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.core.app.ApplicationProvider
@@ -33,6 +40,7 @@ import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.carecircle.Relationship
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.LakeButtonDefaults
@@ -41,10 +49,12 @@ import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [CareCircleScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -510,5 +520,69 @@ class CareCircleScreenTest {
     composeTestRule.runOnIdle {
       assertEquals(listOf(Screen.CARE_CIRCLE_ADD), navigationActions.navigatedTo)
     }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-rFR-" + SMALL_PHONE, fontScale = 2f)
+  fun largestTextFrenchPortrait_keepsCircleActionsReadable() = largeTextCircle()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun largestTextLandscape_keepsCircleActionsReadable() = largeTextCircle()
+
+  private fun largeTextCircle() {
+    var state by mutableStateOf<CareCircleUiState>(CareCircleUiState.Loading)
+    var clicks = 0
+    composeTestRule.setContent {
+      OncompanionTheme {
+        CareCircleContent(state, {}, { clicks++ }, { clicks++ }, { clicks++ }, { clicks++ })
+      }
+    }
+    composeTestRule.assertReadable(C.Tag.care_circle_back_button)
+    val cases =
+        listOf(
+            CareCircleUiState.Empty to C.Tag.care_circle_empty_add_button,
+            CareCircleUiState.Error to C.Tag.care_circle_retry_button,
+            circle(joined = listOf(sophie), pending = listOf(julie)) to
+                C.Tag.care_circle_add_member_fab,
+        )
+    for ((next, action) in cases) {
+      composeTestRule.runOnIdle { state = next }
+      if (next !is CareCircleUiState.CareCircleMembers)
+          composeTestRule.onNodeWithTag(action).revealForLargeText()
+      composeTestRule.assertReadable(action)
+      composeTestRule.onNodeWithTag(action).performClick()
+    }
+    for (tag in
+        listOf(C.Tag.careCircleMember(sophie.uid), C.Tag.careCircleInvite(julie.inviteCode))) {
+      composeTestRule
+          .onNodeWithTag(C.Tag.care_circle_member_list)
+          .performScrollToNode(hasTestTag(tag))
+      composeTestRule.assertReadable(tag)
+      composeTestRule.onNodeWithTag(tag).performClick()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.care_circle_member_list).performScrollToIndex(4)
+    composeTestRule.onNodeWithTag(C.Tag.care_circle_member_list).performSemanticsAction(
+        SemanticsActions.ScrollBy
+    ) {
+      it(0f, 10000f)
+    }
+    val last =
+        composeTestRule
+            .onNodeWithTag(C.Tag.careCircleInvite(julie.inviteCode))
+            .fetchSemanticsNode()
+            .boundsInRoot
+    val action =
+        composeTestRule
+            .onNodeWithTag(C.Tag.care_circle_add_member_fab)
+            .fetchSemanticsNode()
+            .boundsInRoot
+    assertTrue(
+        "Add covers the last invitation: last=$last action=$action",
+        last.bottom <= action.top,
+    )
+    composeTestRule.runOnIdle { assertEquals(5, clicks) }
   }
 }

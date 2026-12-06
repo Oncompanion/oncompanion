@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -33,13 +34,20 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.oncompanion.R
@@ -55,6 +63,7 @@ import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import com.github.se.oncompanion.ui.theme.Spacing
 
 /**
  * Displays the members of the signed-in user's care circle (design: M2, "Circle members"), as well
@@ -98,6 +107,9 @@ fun CareCircleContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+  val density = LocalDensity.current
+  val actionWidth = LocalConfiguration.current.screenWidthDp.dp - Spacing.lg * 2
+  var actionHeight by remember { mutableStateOf(0.dp) }
   Scaffold(
       modifier = modifier.testTag(C.Tag.care_circle_screen),
       topBar = {
@@ -123,7 +135,10 @@ fun CareCircleContent(
               text = { Text(stringResource(R.string.care_circle_add_member)) },
               icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
               onClick = onAddMember,
-              modifier = Modifier.testTag(C.Tag.care_circle_add_member_fab),
+              modifier =
+                  Modifier.widthIn(max = actionWidth)
+                      .onSizeChanged { actionHeight = with(density) { it.height.toDp() } }
+                      .testTag(C.Tag.care_circle_add_member_fab),
           )
         }
       },
@@ -134,7 +149,13 @@ fun CareCircleContent(
       CareCircleUiState.Empty -> EmptyState(onAddMember, contentModifier)
       CareCircleUiState.Error -> ErrorState(onRetry, contentModifier)
       is CareCircleUiState.CareCircleMembers ->
-          CareCircleMemberList(uiState, onMemberClick, onInviteClick, contentModifier)
+          CareCircleMemberList(
+              uiState,
+              onMemberClick,
+              onInviteClick,
+              contentModifier,
+              actionHeight + Spacing.lg * 2,
+          )
     }
   }
 }
@@ -156,11 +177,12 @@ private fun CareCircleMemberList(
     onMemberClick: (CareCircleMember) -> Unit,
     onInviteClick: (CareCircleInvite) -> Unit,
     modifier: Modifier,
+    actionRoom: Dp,
 ) {
   LazyColumn(
       modifier = modifier.testTag(C.Tag.care_circle_member_list),
-      // Room for the FAB, so it never hides the last member
-      contentPadding = PaddingValues(bottom = 88.dp),
+      // Reserve the measured action height, including labels that wrap at large text sizes.
+      contentPadding = PaddingValues(bottom = actionRoom),
   ) {
     item { Intro() }
     // People who joined

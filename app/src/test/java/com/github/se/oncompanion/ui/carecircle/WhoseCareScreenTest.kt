@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -8,11 +9,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
@@ -26,16 +30,20 @@ import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
 import com.github.se.oncompanion.model.carecircle.LastOpenedProvider
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [WhoseCareScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -370,5 +378,57 @@ class WhoseCareScreenTest {
     composeTestRule.waitUntil(timeoutMillis = 5_000) { events.isNotEmpty() }
     composeTestRule.runOnIdle { assertEquals(listOf("signed out"), events) }
     node(C.Tag.whose_care_error).assertDoesNotExist()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-rFR-" + SMALL_PHONE, fontScale = 2f)
+  fun largestTextFrenchPortrait_keepsPatientChoicesAndRecoveryReadable() = largeTextChoices()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun largestTextLandscape_keepsPatientChoicesAndRecoveryReadable() = largeTextChoices()
+
+  private fun largeTextChoices() {
+    var state by mutableStateOf(WhoseCareUiState())
+    var clicks = 0
+    composeTestRule.setContent {
+      OncompanionTheme { WhoseCareContent(state, {}, { clicks++ }, { clicks++ }, { clicks++ }) }
+    }
+    val cases =
+        listOf(
+            WhoseCareUiState(isLoading = false, isConfirmed = true) to
+                listOf(C.Tag.whose_care_action),
+            WhoseCareUiState(isLoading = false, hasError = true) to listOf(C.Tag.whose_care_action),
+            WhoseCareUiState(isLoading = false, isConfirmed = false) to
+                listOf(C.Tag.whose_care_action, C.Tag.whose_care_secondary_action),
+            WhoseCareUiState(
+                isLoading = false,
+                isConfirmed = true,
+                patients = listOf(anne, paul),
+            ) to
+                listOf(
+                    C.Tag.whoseCarePatient(anne.uid),
+                    C.Tag.whoseCarePatient(paul.uid),
+                    C.Tag.whose_care_join_another,
+                ),
+        )
+    for ((next, actions) in cases) {
+      composeTestRule.runOnIdle { state = next }
+      for (tag in actions) {
+        if (next.patients.isNotEmpty()) {
+          if (tag != C.Tag.whose_care_join_another)
+              composeTestRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag(tag))
+        }
+        composeTestRule.assertReadable(tag)
+        composeTestRule.onNodeWithTag(tag).performClick()
+      }
+    }
+    composeTestRule.onNode(hasScrollToIndexAction()).performScrollToIndex(3)
+    val last = node(C.Tag.whoseCarePatient(paul.uid)).fetchSemanticsNode().boundsInRoot
+    val action = node(C.Tag.whose_care_join_another).fetchSemanticsNode().boundsInRoot
+    assertTrue("Join covers the last patient", last.bottom <= action.top)
+    composeTestRule.runOnIdle { assertEquals(7, clicks) }
   }
 }
