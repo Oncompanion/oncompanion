@@ -8,7 +8,7 @@
       "type": "rectangle",
       "x": 20,
       "y": -2,
-      "width": 3400,
+      "width": 3670,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -37,7 +37,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 178,
-      "width": 3400,
+      "width": 3670,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -66,7 +66,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 358,
-      "width": 3400,
+      "width": 3670,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -95,7 +95,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 538,
-      "width": 3400,
+      "width": 3670,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -894,7 +894,7 @@
       "type": "rectangle",
       "x": 480,
       "y": 560,
-      "width": 2940,
+      "width": 3210,
       "height": 100,
       "angle": 0,
       "strokeColor": "#495057",
@@ -954,7 +954,7 @@
     {
       "id": "firestore_t",
       "type": "text",
-      "x": 490,
+      "x": 625.0,
       "y": 576.25,
       "width": 2920,
       "height": 67.5,
@@ -2380,7 +2380,7 @@
     {
       "id": "items_medications",
       "type": "rectangle",
-      "x": 2100,
+      "x": 2370,
       "y": 380,
       "width": 240,
       "height": 100,
@@ -2422,7 +2422,7 @@
     {
       "id": "items_medications_t",
       "type": "text",
-      "x": 2110,
+      "x": 2380,
       "y": 407.5,
       "width": 220,
       "height": 45.0,
@@ -2458,7 +2458,7 @@
     {
       "id": "items_symptoms",
       "type": "rectangle",
-      "x": 2370,
+      "x": 2640,
       "y": 380,
       "width": 240,
       "height": 100,
@@ -2500,7 +2500,7 @@
     {
       "id": "items_symptoms_t",
       "type": "text",
-      "x": 2380,
+      "x": 2650,
       "y": 407.5,
       "width": 220,
       "height": 45.0,
@@ -2536,7 +2536,7 @@
     {
       "id": "items_appointments",
       "type": "rectangle",
-      "x": 2640,
+      "x": 2910,
       "y": 380,
       "width": 240,
       "height": 100,
@@ -2578,7 +2578,7 @@
     {
       "id": "items_appointments_t",
       "type": "text",
-      "x": 2650,
+      "x": 2920,
       "y": 407.5,
       "width": 220,
       "height": 45.0,
@@ -2614,7 +2614,7 @@
     {
       "id": "items_events",
       "type": "rectangle",
-      "x": 2910,
+      "x": 3180,
       "y": 380,
       "width": 240,
       "height": 100,
@@ -2656,7 +2656,7 @@
     {
       "id": "items_events_t",
       "type": "text",
-      "x": 2920,
+      "x": 3190,
       "y": 407.5,
       "width": 220,
       "height": 45.0,
@@ -2692,7 +2692,7 @@
     {
       "id": "items_notifications",
       "type": "rectangle",
-      "x": 3180,
+      "x": 3450,
       "y": 380,
       "width": 240,
       "height": 100,
@@ -2738,7 +2738,7 @@
     {
       "id": "items_notifications_t",
       "type": "text",
-      "x": 3190,
+      "x": 3460,
       "y": 407.5,
       "width": 220,
       "height": 45.0,
@@ -2828,8 +2828,8 @@
       "type": "arrow",
       "x": 2300,
       "y": 120,
-      "width": 1000,
-      "height": 260,
+      "width": 1210,
+      "height": 256,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -2857,8 +2857,8 @@
           0
         ],
         [
-          1000,
-          260
+          1210,
+          256
         ]
       ],
       "lastCommittedPoint": null,
@@ -2878,10 +2878,10 @@
     {
       "id": "circle_items_medications",
       "type": "arrow",
-      "x": 2220,
+      "x": 2280,
       "y": 300,
-      "width": 0,
-      "height": 80,
+      "width": 210,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -2909,8 +2909,8 @@
           0
         ],
         [
-          0,
-          80
+          210,
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -2930,10 +2930,10 @@
     {
       "id": "circle_items_symptoms",
       "type": "arrow",
-      "x": 2280,
+      "x": 2300,
       "y": 300,
-      "width": 210,
-      "height": 80,
+      "width": 460,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -2961,8 +2961,8 @@
           0
         ],
         [
-          210,
-          80
+          460,
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -2982,10 +2982,10 @@
     {
       "id": "circle_items_appointments",
       "type": "arrow",
-      "x": 2310,
+      "x": 2320,
       "y": 300,
-      "width": 450,
-      "height": 80,
+      "width": 710,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3013,8 +3013,8 @@
           0
         ],
         [
-          450,
-          80
+          710,
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3034,10 +3034,10 @@
     {
       "id": "circle_items_events",
       "type": "arrow",
-      "x": 2330,
+      "x": 2335,
       "y": 300,
-      "width": 700,
-      "height": 80,
+      "width": 965,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3065,8 +3065,8 @@
           0
         ],
         [
-          700,
-          80
+          965,
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3086,10 +3086,10 @@
     {
       "id": "items_medications_fs",
       "type": "arrow",
-      "x": 2220,
+      "x": 2490,
       "y": 480,
       "width": 0,
-      "height": 80,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3118,7 +3118,7 @@
         ],
         [
           0,
-          80
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3138,10 +3138,10 @@
     {
       "id": "items_symptoms_fs",
       "type": "arrow",
-      "x": 2490,
+      "x": 2760,
       "y": 480,
       "width": 0,
-      "height": 80,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3170,7 +3170,7 @@
         ],
         [
           0,
-          80
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3190,10 +3190,10 @@
     {
       "id": "items_appointments_fs",
       "type": "arrow",
-      "x": 2760,
+      "x": 3030,
       "y": 480,
       "width": 0,
-      "height": 80,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3222,7 +3222,7 @@
         ],
         [
           0,
-          80
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3242,10 +3242,10 @@
     {
       "id": "items_events_fs",
       "type": "arrow",
-      "x": 3030,
+      "x": 3300,
       "y": 480,
       "width": 0,
-      "height": 80,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3274,7 +3274,7 @@
         ],
         [
           0,
-          80
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3294,7 +3294,7 @@
     {
       "id": "items_notes",
       "type": "rectangle",
-      "x": 1830,
+      "x": 2100,
       "y": 380,
       "width": 240,
       "height": 100,
@@ -3340,7 +3340,7 @@
     {
       "id": "items_notes_t",
       "type": "text",
-      "x": 1840,
+      "x": 2110,
       "y": 407.5,
       "width": 220,
       "height": 45.0,
@@ -3376,10 +3376,10 @@
     {
       "id": "circle_items_notes",
       "type": "arrow",
-      "x": 2130,
+      "x": 2220,
       "y": 300,
-      "width": 180,
-      "height": 80,
+      "width": 0,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3407,8 +3407,8 @@
           0
         ],
         [
-          -180,
-          80
+          0,
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3428,10 +3428,10 @@
     {
       "id": "items_notes_fs",
       "type": "arrow",
-      "x": 1950,
+      "x": 2220,
       "y": 480,
       "width": 0,
-      "height": 80,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3460,7 +3460,7 @@
         ],
         [
           0,
-          80
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3480,10 +3480,10 @@
     {
       "id": "items_notifications_fs",
       "type": "arrow",
-      "x": 3300,
+      "x": 3570,
       "y": 480,
       "width": 0,
-      "height": 80,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3512,7 +3512,7 @@
         ],
         [
           0,
-          80
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3532,7 +3532,7 @@
     {
       "id": "notify_patient",
       "type": "rectangle",
-      "x": 3180,
+      "x": 3450,
       "y": 200,
       "width": 240,
       "height": 100,
@@ -3574,7 +3574,7 @@
     {
       "id": "notify_patient_t",
       "type": "text",
-      "x": 3190,
+      "x": 3460,
       "y": 218.125,
       "width": 220,
       "height": 63.75,
@@ -3610,10 +3610,10 @@
     {
       "id": "notify_notifications",
       "type": "arrow",
-      "x": 3360,
+      "x": 3630,
       "y": 300,
       "width": 0,
-      "height": 80,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3642,7 +3642,7 @@
         ],
         [
           0,
-          80
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3740,10 +3740,10 @@
     {
       "id": "gentle_note_notes",
       "type": "arrow",
-      "x": 2430,
-      "y": 124,
-      "width": 480,
-      "height": 252,
+      "x": 2490,
+      "y": 16,
+      "width": 405,
+      "height": 422,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3770,15 +3770,19 @@
         ],
         [
           0,
-          216
+          -8
         ],
         [
-          -480,
-          216
+          -405,
+          -8
         ],
         [
-          -480,
-          252
+          -405,
+          414
+        ],
+        [
+          -394,
+          414
         ]
       ],
       "lastCommittedPoint": null,
@@ -3800,7 +3804,7 @@
       "type": "arrow",
       "x": 2614,
       "y": 70,
-      "width": 686,
+      "width": 956,
       "height": 126,
       "angle": 0,
       "strokeColor": "#868e96",
@@ -3827,11 +3831,11 @@
           0
         ],
         [
-          686,
+          956,
           0
         ],
         [
-          686,
+          956,
           126
         ]
       ],
