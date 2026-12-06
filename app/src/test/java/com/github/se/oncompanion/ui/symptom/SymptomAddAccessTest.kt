@@ -181,6 +181,23 @@ class SymptomAddAccessTest {
       }
 
   @Test
+  fun initiallyUnknownAccessBlocksInputUntilTheCachedGrantIsConfirmed() =
+      runTest(dispatcher) {
+        val patient = patient()
+        patient.isUnconfirmed()
+        val form = form(patient, picked = PickedSymptoms(types = listOf(SymptomType.NAUSEA)))
+        advanceUntilIdle()
+        assertTrue(form.uiState.value.isLoading)
+        assertFalse(form.uiState.value.canSave)
+        form.toggleType(SymptomType.PAIN)
+        assertEquals(listOf(SymptomType.NAUSEA), form.uiState.value.types)
+        patient.circle.unconfirmedMembers = emptySet()
+        advanceUntilIdle()
+        assertTrue(form.uiState.value.canSave)
+        assertEquals(listOf(SymptomType.NAUSEA), form.uiState.value.types)
+      }
+
+  @Test
   fun failedAccessCheckCanBeRetried() =
       runTest(dispatcher) {
         val patient = patient()

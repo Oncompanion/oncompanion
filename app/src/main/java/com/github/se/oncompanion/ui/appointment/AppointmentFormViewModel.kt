@@ -261,25 +261,35 @@ class AppointmentFormViewModel(
             if (id == null) flowOf(null) else repository.observeAppointment(owner, id)
           }
           .collect { section ->
-            if (authRepository.signedInUid("AppointmentForm") != uid) return@collect
-            when (section) {
-              is CareSection.Shown ->
-                  if (id == null && section.canAdd) {
-                    editAccess.grant(uid)
-                    state.update { it.copy(load = AppointmentFormLoad.READY) }
-                  } else if (id != null && section.canEditEntries && section.data != null) {
-                    editAccess.grant(uid)
-                    show(section.data)
-                  } else clearCaregiverDraft(AppointmentFormLoad.UNAVAILABLE)
-              is CareSection.Loading ->
-                  if (id != null || !section.accessKnown || !section.canAdd)
-                      clearCaregiverDraft(AppointmentFormLoad.LOADING)
-              is CareSection.Failed -> clearCaregiverDraft(AppointmentFormLoad.FAILED)
-              CareSection.NoAccess,
-              CareSection.NotShared -> clearCaregiverDraft(AppointmentFormLoad.UNAVAILABLE)
-            }
+            if (authRepository.signedInUid("AppointmentForm") == uid)
+                applyCaregiverAccess(uid, id, section)
           }
     }
+  }
+
+  private fun applyCaregiverAccess(uid: String, id: String?, section: CareSection<Appointment?>) {
+    when (section) {
+      is CareSection.Shown -> showCaregiverDraft(uid, id, section)
+      is CareSection.Loading ->
+          if (id != null || !section.accessKnown || !section.canAdd)
+              clearCaregiverDraft(AppointmentFormLoad.LOADING)
+      is CareSection.Failed -> clearCaregiverDraft(AppointmentFormLoad.FAILED)
+      else -> clearCaregiverDraft(AppointmentFormLoad.UNAVAILABLE)
+    }
+  }
+
+  private fun showCaregiverDraft(
+      uid: String,
+      id: String?,
+      section: CareSection.Shown<Appointment?>,
+  ) {
+    if (id == null && section.canAdd) {
+      editAccess.grant(uid)
+      state.update { it.copy(load = AppointmentFormLoad.READY) }
+    } else if (id != null && section.canEditEntries && section.data != null) {
+      editAccess.grant(uid)
+      show(section.data)
+    } else clearCaregiverDraft(AppointmentFormLoad.UNAVAILABLE)
   }
 
   // A new grant must start from the saved appointment instead of the discarded draft.

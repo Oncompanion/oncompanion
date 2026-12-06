@@ -37,6 +37,38 @@ class SymptomAddAccessScreenTest {
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun permissionLossWithTheKeyboardOpenKeepsAnExitInLandscape() = lostAccess()
 
+  @Test
+  fun failedAddAccessCheckExplainsPermissionsAndOffersRetry() {
+    var retries = 0
+    compose.setContent {
+      OncompanionTheme {
+        AddSymptomContent(
+            AddSymptomUiState(
+                now = java.time.LocalDateTime.of(2026, 12, 6, 11, 0),
+                isAddingForPatient = true,
+                hasLoadError = true,
+            ),
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            onRetry = { retries++ },
+        )
+      }
+    }
+    compose
+        .onNodeWithText(compose.activity.getString(R.string.caregiver_add_error_title))
+        .assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.symptom_edit_retry).performClick()
+    compose.runOnIdle { assertEquals(1, retries) }
+  }
+
   private fun lostAccess() {
     val patient = FollowedPatient(SYMPTOMS, canAdd = setOf(SYMPTOMS))
     val form =

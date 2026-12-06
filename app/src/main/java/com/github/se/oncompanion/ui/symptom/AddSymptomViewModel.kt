@@ -362,41 +362,51 @@ class AddSymptomViewModel(
       observeSection(CarePermission.SYMPTOMS, patientUid) { owner ->
             if (id == null) flowOf(null) else symptomRepository.observeSymptom(owner, id)
           }
-          .collect { section ->
-            val actor = editingActor
-            when {
-              actor == null || authRepository.currentUser?.uid != actor ->
-                  clearCaregiverDraft(EditFeedback.FAILED)
-              section is CareSection.Shown &&
-                  (if (id == null) section.canAdd else section.canEditEntries) -> {
-                if (!editAccess.permits(actor)) {
-                  val entry = section.data
-                  if (id != null && entry == null) clearCaregiverDraft(EditFeedback.NOT_FOUND)
-                  else {
-                    editAccess.grant(actor)
-                    addGrantSeen = true
-                    _uiState.update {
-                      if (entry != null) it.filledWith(entry).withFutureCheck()
-                      else
-                          it.copy(
-                              isLoading = false,
-                              hasLoadError = false,
-                              isEditUnavailable = false,
-                              voice = VoiceUiState.Preparing.takeIf { speakPending },
-                          )
-                    }
-                  }
-                }
-              }
-              section is CareSection.Loading ->
-                  if (id == null && section.accessKnown && section.canAdd) Unit
-                  else if (id == null && !addGrantSeen)
-                      _uiState.update { it.copy(isLoading = true) }
-                  else clearCaregiverDraft(EditFeedback.LOADING)
-              section is CareSection.Failed -> clearCaregiverDraft(EditFeedback.FAILED)
-              else -> clearCaregiverDraft(EditFeedback.UNAVAILABLE)
-            }
-          }
+          .collect { section -> applyCaregiverAccess(id, section) }
+    }
+  }
+
+  private fun applyCaregiverAccess(id: String?, section: CareSection<SymptomEntry?>) {
+    val actor = editingActor
+    if (actor == null || authRepository.currentUser?.uid != actor) {
+      clearCaregiverDraft(EditFeedback.FAILED)
+      return
+    }
+    when (section) {
+      is CareSection.Shown ->
+          if (if (id == null) section.canAdd else section.canEditEntries)
+              showCaregiverDraft(actor, id, section.data)
+          else clearCaregiverDraft(EditFeedback.UNAVAILABLE)
+      is CareSection.Loading -> showCaregiverLoading(id, section)
+      is CareSection.Failed -> clearCaregiverDraft(EditFeedback.FAILED)
+      else -> clearCaregiverDraft(EditFeedback.UNAVAILABLE)
+    }
+  }
+
+  private fun showCaregiverLoading(id: String?, section: CareSection.Loading) {
+    // A change in edit rights does not invalidate a still-confirmed add grant.
+    if (id == null && section.accessKnown && section.canAdd) return
+    if (id == null && !addGrantSeen) _uiState.update { it.copy(isLoading = true) }
+    else clearCaregiverDraft(EditFeedback.LOADING)
+  }
+
+  private fun showCaregiverDraft(actor: String, id: String?, entry: SymptomEntry?) {
+    if (editAccess.permits(actor)) return
+    if (id != null && entry == null) {
+      clearCaregiverDraft(EditFeedback.NOT_FOUND)
+      return
+    }
+    editAccess.grant(actor)
+    addGrantSeen = true
+    _uiState.update {
+      if (entry != null) it.filledWith(entry).withFutureCheck()
+      else
+          it.copy(
+              isLoading = false,
+              hasLoadError = false,
+              isEditUnavailable = false,
+              voice = VoiceUiState.Preparing.takeIf { speakPending },
+          )
     }
   }
 

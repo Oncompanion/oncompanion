@@ -70,6 +70,53 @@ class AppointmentAddAccessScreenTest {
     compose.runOnIdle { assertEquals(1, retries) }
   }
 
+  @Test
+  fun oversizedTitleExplainsTheLimitAndCannotSave() {
+    showState(
+        AppointmentFormUiState(
+            LocalDate.of(2026, 12, 6),
+            java.time.ZoneId.systemDefault(),
+            title =
+                "x"
+                    .repeat(
+                        com.github.se.oncompanion.model.appointment.Appointment.MAX_TITLE_LENGTH + 1
+                    ),
+            titleTouched = true,
+            time = java.time.LocalTime.NOON,
+            isAddingForPatient = true,
+        )
+    )
+    val limit = com.github.se.oncompanion.model.appointment.Appointment.MAX_TITLE_LENGTH
+    val message =
+        compose.activity.resources.getQuantityString(R.plurals.appointment_text_limit, limit, limit)
+    compose.onNodeWithText(message).performScrollTo().assertIsFullyVisible()
+    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsNotEnabled()
+  }
+
+  @Test
+  fun savingCannotOpenEitherTimePicker() {
+    showState(
+        AppointmentFormUiState(
+            LocalDate.of(2026, 12, 6),
+            java.time.ZoneId.systemDefault(),
+            title = "Blood test",
+            time = java.time.LocalTime.NOON,
+            isAddingForPatient = true,
+            save = com.github.se.oncompanion.ui.common.SavePhase.SAVING,
+        )
+    )
+    for (tag in listOf(C.Tag.appointment_date, C.Tag.appointment_time)) {
+      compose.onNodeWithTag(tag).performScrollTo().performClick()
+      compose.onNodeWithTag(C.Tag.appointment_confirm).assertDoesNotExist()
+    }
+  }
+
+  private fun showState(state: AppointmentFormUiState) {
+    compose.setContent {
+      OncompanionTheme { AppointmentFormContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
+    }
+  }
+
   private fun lostAccess() {
     val patient = FollowedPatient(PLANNING, canAdd = setOf(PLANNING))
     val form =
