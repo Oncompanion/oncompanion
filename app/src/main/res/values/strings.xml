@@ -197,6 +197,11 @@
     <string name="overview_entry_strength">%1$s\u00A0%2$d/10</string>
     <!-- The symptoms of an entry and its one intensity, e.g. "Nausea, Fatigue · 6/10" -->
     <string name="overview_entry_overall">%1$s\u00A0·\u00A0%2$d/10</string>
+    <!-- The card offering the symptoms summary around an appointment, e.g. "Your symptoms summary for Oncology check-up" (design: M3, "Overview · Patient · Home · Symptoms summary ready") -->
+    <string name="overview_summary_card_title">Your symptoms summary for %1$s</string>
+    <string name="overview_summary_card_open">Open summary</string>
+    <!-- Hides the card for this appointment; the summary stays on the appointment's page -->
+    <string name="overview_summary_card_dismiss">Hide the summary card</string>
 
     <!-- Caregiver Overview: the caregiver's own home, with the day of the patient they follow -->
     <string name="caregiver_overview_day">%1$s\'s day</string>
