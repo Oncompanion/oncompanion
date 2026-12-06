@@ -625,6 +625,7 @@
     <string name="care_circle_member_contact">Contact</string>
     <string name="care_circle_member_email">Email</string>
     <string name="care_circle_member_can_see">Can see</string>
+    <string name="care_circle_member_no_permissions">No sections shared</string>
     <string name="care_circle_member_edit">Edit member</string>
     <string name="care_circle_member_remove">Remove from circle</string>
     <string name="care_circle_member_not_found">This person is no longer in your care circle.</string>

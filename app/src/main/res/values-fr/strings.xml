@@ -867,6 +867,7 @@
     <string name="care_circle_member_contact">Coordonnées</string>
     <string name="care_circle_member_email">Adresse e-mail</string>
     <string name="care_circle_member_can_see">Informations partagées</string>
+    <string name="care_circle_member_no_permissions">Aucune section partagée</string>
     <string name="care_circle_member_edit">Modifier le membre</string>
     <string name="care_circle_member_remove">Retirer du cercle</string>
     <string name="care_circle_member_not_found">Cette personne ne fait plus partie de votre cercle de soins.</string>

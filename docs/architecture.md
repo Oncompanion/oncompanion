@@ -71,6 +71,8 @@ through the authenticated hospital proxy, while manual entry stays available.
 
 `CareCircleInviteRepository` owns invitations, and `CareCircleRepository` owns accepted memberships,
 permissions and the caregiver's followed-patient links. Joining redeems an invitation atomically.
+Member and invitation details share a read-only list of granted permissions; switches belong to
+the member form, which keeps its draft in its ViewModel across rotation.
 `LastOpened` records which activity a caregiver has seen. Shared access operations provide the same
 permission decisions to journals, prescriptions, appointments and caregiver Overview.
 The patient's "Your circle" sheet lists care-circle activity. Symptom, appointment, event
