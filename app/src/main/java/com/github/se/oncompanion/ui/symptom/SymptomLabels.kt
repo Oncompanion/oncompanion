@@ -93,21 +93,25 @@ fun nameInSentence(type: SymptomType, otherName: String?): String =
 /**
  * The question over the slider for [type]: "How strong is your fatigue? (optional)", "How strong
  * are your sleep problems? (optional)", or "How strong is it? (optional)" for "Other" not named yet
- * (design: M3, "Check-in · Other, not named yet"). A name the user gave "Other" takes "is".
+ * (design: M3, "Check-in · Other, not named yet"). A name the user gave "Other" takes "is". When a
+ * caregiver logs for the patient [caregiverOf], it names them: "How strong is Alex's nausea?"
+ * (design: M3, "Log for Alex").
  */
 @Composable
-fun strengthQuestion(type: SymptomType, otherName: String?): String =
-    when {
-      type == SymptomType.OTHER && otherName == null ->
-          stringResource(R.string.symptom_add_strength_question_other)
-      type in PLURAL_LABELS ->
-          stringResource(
-              R.string.symptom_add_strength_question_plural,
-              nameInSentence(type, otherName),
-          )
-      else ->
-          stringResource(R.string.symptom_add_strength_question, nameInSentence(type, otherName))
-    }
+fun strengthQuestion(type: SymptomType, otherName: String?, caregiverOf: String? = null): String {
+  if (type == SymptomType.OTHER && otherName == null) {
+    return stringResource(R.string.symptom_add_strength_question_other)
+  }
+  val name = nameInSentence(type, otherName)
+  val plural = type in PLURAL_LABELS
+  return when {
+    caregiverOf == null && plural ->
+        stringResource(R.string.symptom_add_strength_question_plural, name)
+    caregiverOf == null -> stringResource(R.string.symptom_add_strength_question, name)
+    plural -> stringResource(R.string.symptom_add_strength_question_plural_for, caregiverOf, name)
+    else -> stringResource(R.string.symptom_add_strength_question_for, caregiverOf, name)
+  }
+}
 
 /** The symptoms whose label is a plural ("Sleep problems"), so a sentence says "are" about them. */
 private val PLURAL_LABELS = setOf(SymptomType.SLEEP_PROBLEMS)
