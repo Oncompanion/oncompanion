@@ -54,8 +54,8 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.LakeButtonDefaults
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
-import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Clock
 import java.time.LocalDate
@@ -138,19 +138,26 @@ class PrescriptionsScreenTest {
     }
   }
 
-  /** The patient's list, as their Prescriptions tab: no back arrow, the bottom bar below. */
-  private fun setPatientTab(state: PrescriptionsUiState) =
-      setContent(
-          state,
+  /**
+   * The patient's list, as their Prescriptions tab: no back arrow, the navigation beside or below.
+   */
+  private fun setPatientTab(state: PrescriptionsUiState) = composeTestRule.setContent {
+    TopLevelNavigation(
+        Tab.PRESCRIPTIONS,
+        {},
+        BottomBarUiState(prescriptionsToReview = 1),
+    ) { navigationBar ->
+      PrescriptionsContent(
+          uiState = state,
           onBack = null,
-          bottomBar = {
-            BottomNavigationBar(
-                Tab.PRESCRIPTIONS,
-                {},
-                state = BottomBarUiState(prescriptionsToReview = 1),
-            )
-          },
+          onAdd = {},
+          onScan = {},
+          onRetry = {},
+          onOpen = {},
+          bottomBar = navigationBar,
       )
+    }
+  }
 
   private fun boundsOf(tag: String) =
       composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
@@ -623,16 +630,18 @@ class PrescriptionsScreenTest {
 
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
-  fun patientTab_inLandscape_keepsTheAddButtonsWholeAboveTheBar() {
+  fun patientTab_inLandscape_showsTheRail_andKeepsTheAddButtonsWhole() {
     setPatientTab(filled)
 
-    val barTop = boundsOf(C.Tag.bottom_navigation_bar).top
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
     for (tag in
         listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
       composeTestRule.onNodeWithTag(tag).assertIsFullyVisible()
-      assertTrue("$tag overlaps the bar", boundsOf(tag).bottom <= barTop)
     }
-    Tab.entries.forEach { composeTestRule.onNodeWithTag(it.testTag).assertIsFullyVisible() }
+    Tab.entries.forEach {
+      composeTestRule.onNodeWithTag(it.testTag).performScrollTo().assertIsFullyVisible()
+    }
   }
 
   @Test
