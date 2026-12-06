@@ -18,6 +18,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -37,6 +38,7 @@ import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeFilterChip
 import com.github.se.oncompanion.ui.common.LakeTextField
 import com.github.se.oncompanion.ui.common.LinkAction
+import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
@@ -45,7 +47,7 @@ import java.time.LocalTime
 /**
  * "A note for Alex" as a sheet over the caregiver's Overview (design: M3, "Overview · Caregiver ·
  * Help Alex · Writing a note"): ready-made notes, or the caregiver's own words, then "Send to
- * Alex". Sending closes it; the Overview then says the note was sent.
+ * Alex". Once the note is sent, the sheet slides down; the Overview then says it was sent.
  *
  * @param onSend sends the note, with the words of each ready-made note in the caregiver's language
  */
@@ -59,6 +61,8 @@ internal fun GentleNoteSheet(
     onSend: ((NotePhrase) -> String) -> Unit,
 ) {
   ActionSheet(onDismiss = onClose) { leaveThen ->
+    val sent = uiState.save == SavePhase.SAVED
+    LaunchedEffect(sent) { if (sent) leaveThen(onClose) }
     GentleNoteContent(uiState, patientName, { leaveThen(onClose) }, onPick, onEdit, onSend)
   }
 }
@@ -156,7 +160,7 @@ internal fun GentleNoteContent(
         text = stringResource(R.string.gentle_note_send, patientName),
         onClick = { onSend { resources.getString(it.text) } },
         enabled = uiState.canSend,
-        isWorking = uiState.isSending,
+        isWorking = uiState.save == SavePhase.SAVING,
         icon = painterResource(R.drawable.ic_heart),
         modifier = Modifier.fillMaxWidth().testTag(C.Tag.gentle_note_send),
     )

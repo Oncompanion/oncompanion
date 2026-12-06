@@ -32,6 +32,7 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.showKeyboard
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.LocalTime
@@ -139,7 +140,8 @@ class GentleNoteSheetTest {
     val cases =
         listOf(
             GentleNoteUiState(isWriting = true, phrase = null) to false,
-            GentleNoteUiState(isWriting = true, isSending = true) to false,
+            GentleNoteUiState(isWriting = true, save = SavePhase.SAVING) to false,
+            GentleNoteUiState(isWriting = true, save = SavePhase.SAVED) to false,
             GentleNoteUiState(isWriting = true, failed = true) to true,
         )
     content()

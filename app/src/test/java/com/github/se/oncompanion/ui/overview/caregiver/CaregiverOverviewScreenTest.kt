@@ -1196,6 +1196,23 @@ class CaregiverOverviewScreenTest {
   }
 
   @Test
+  fun aSentNote_slidesTheSheetDown_beforeItGoes() {
+    showAlexsOverview(alexWhoLets())
+    compose.onNodeWithTag(C.Tag.caregiver_overview_note).performScrollTo().performClick()
+    waitForTheNoteSheet()
+    compose.mainClock.autoAdvance = false
+    compose.onNodeWithTag(C.Tag.gentle_note_send).performScrollTo().performClick()
+    compose.mainClock.advanceTimeBy(SLIDING_MILLIS)
+
+    // Sent, and still on screen while it slides down
+    noteSentSays("Note sent to Alex")
+    noteSheet().assertExists()
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+    noteSheet().assertDoesNotExist()
+  }
+
+  @Test
   fun sendANote_inHelpAlex_slidesTheSheetDown_thenOpensTheNote() {
     showAlexsOverview(alexWhoLets(SYMPTOMS))
     openHelp()
