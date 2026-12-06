@@ -26,6 +26,7 @@ import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Form states and confirmed manual appointment creation. */
 @RunWith(AndroidJUnit4::class)
@@ -332,6 +333,7 @@ class AppointmentFormScreenTest {
 
   /** Compact windows keep both header and Save reachable by scrolling. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @org.robolectric.annotation.Config(qualifiers = "w640dp-h360dp")
   fun compactWindowAllowsScrollingBetweenBackAndSave() {
     show(state().copy(title = "Visit", time = LocalTime.NOON))
@@ -373,6 +375,7 @@ class AppointmentFormScreenTest {
 
   /** A small landscape viewport keeps the field and Save fully visible through scrolling. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @org.robolectric.annotation.Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallLandscapeKeyboardKeepsFieldsAndSaveReachable() {
     // A caregiver's form has the longest title

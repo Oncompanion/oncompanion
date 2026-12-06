@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.common
@@ -53,6 +54,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * The doses sheet shared by the screens where the patient ticks doses. The rotation tests open it
@@ -161,6 +163,7 @@ class MedicationDosesSheetTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun inLandscape_doneIsReachable() {
     showSheet(draft = 1)
@@ -169,10 +172,12 @@ class MedicationDosesSheetTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
   fun at200PercentText_theButtonsAndDoneCanBeReachedWhole() = assertButtonsReachableWhole()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun onASmallPhoneHeldSideways_at200PercentText_theButtonsAndDoneCanBeReachedWhole() =
       assertButtonsReachableWhole()

@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 
 package com.github.se.oncompanion.ui.settings
@@ -30,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Verifies date and time choices, previews, and recreation using device-local settings. */
 @RunWith(AndroidJUnit4::class)
@@ -215,6 +217,7 @@ class DateTimeSettingsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun longerDateChoicesRemainReachableAt200Percent() {
     val repo = FakeSettingsRepository()

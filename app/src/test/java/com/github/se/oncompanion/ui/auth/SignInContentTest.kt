@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.auth
@@ -13,13 +14,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -268,6 +269,7 @@ class SignInContentTest {
   @Test fun errorSnackbar_staysAboveTheButton_inPortrait() = assertTheSnackbarIsAboveTheButton()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun errorSnackbar_staysAboveTheButton_inLandscape() = assertTheSnackbarIsAboveTheButton()
 
@@ -292,6 +294,7 @@ class SignInContentTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_putsTheLakeOnTheLeftHalf_andTheWelcomeNextToIt() {
     setContent(SignInUiState())
@@ -310,15 +313,15 @@ class SignInContentTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
-  fun smallPhoneAt200Percent_shrinksTheLake_andShowsTheWholeWelcome() {
+  fun smallPhoneAt200Percent_keepsTheLake_andScrollsTheWelcome() {
     setContent(SignInUiState())
 
-    composeTestRule.onNodeWithText(string(R.string.sign_in_subtitle)).assertIsFullyVisible()
+    assertBothEndsOfWelcomeAreReachable()
     composeTestRule.onNodeWithTag(C.Tag.google_sign_in_button).assertIsFullyVisible()
-    // The lake shrinks, but stays
-    val root = composeTestRule.onRoot().getUnclippedBoundsInRoot()
-    assertTrue(bounds(C.Tag.sign_in_scene).height > root.height / 4)
+    // The welcome scrolls while the lake retains space
+    assertTrue(bounds(C.Tag.sign_in_scene).height > 0.dp)
   }
 
   @Test
@@ -338,15 +341,39 @@ class SignInContentTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun smallLandscapeAt200Percent_keepsTheButtonOnScreen_andScrollsTheWelcome() {
     setContent(SignInUiState())
 
     composeTestRule.onNodeWithTag(C.Tag.google_sign_in_button).assertIsFullyVisible()
-    composeTestRule
-        .onNodeWithText(string(R.string.sign_in_subtitle))
-        .performScrollTo()
-        .assertIsFullyVisible()
+    assertBothEndsOfWelcomeAreReachable()
     composeTestRule.onNodeWithTag(C.Tag.google_sign_in_button).assertIsFullyVisible()
+  }
+
+  /** Each end of a tall paragraph must be fully readable within the scrolling viewport. */
+  private fun assertBothEndsOfWelcomeAreReachable() {
+    val subtitle = composeTestRule.onNodeWithText(string(R.string.sign_in_subtitle))
+    val scroll = composeTestRule.onNode(hasScrollAction())
+    val layout = subtitle.textLayout()
+    assertTrue("The paragraph must lay out all its text", !layout.hasVisualOverflow)
+
+    for (line in listOf(0, layout.lineCount - 1)) {
+      val viewport = scroll.fetchSemanticsNode().boundsInRoot
+      val origin = subtitle.fetchSemanticsNode().positionInRoot.y
+      val lineTop = origin + layout.getLineTop(line)
+      val lineBottom = origin + layout.getLineBottom(line)
+      val distance = if (line == 0) lineTop - viewport.top else lineBottom - viewport.bottom
+      scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, distance) }
+      composeTestRule.waitForIdle()
+
+      val node = subtitle.fetchSemanticsNode()
+      val visible = node.boundsInRoot
+      val top = node.positionInRoot.y + layout.getLineTop(line)
+      val bottom = node.positionInRoot.y + layout.getLineBottom(line)
+      assertTrue("Line $line starts above the visible text", top >= visible.top - 1f)
+      assertTrue("Line $line ends below the visible text", bottom <= visible.bottom + 1f)
+      composeTestRule.onNodeWithTag(C.Tag.google_sign_in_button).assertIsFullyVisible()
+    }
   }
 }

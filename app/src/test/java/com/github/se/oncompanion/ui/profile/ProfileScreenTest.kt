@@ -45,6 +45,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 private class ProfileScreenAuthRepository(private val user: AuthUser) : AuthRepository {
   override val currentUser: AuthUser?
@@ -128,6 +129,7 @@ class ProfileScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun errorState_retryIsFullyVisibleInLandscape() {
     composeTestRule.setContent {

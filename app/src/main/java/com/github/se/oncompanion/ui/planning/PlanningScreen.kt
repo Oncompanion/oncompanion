@@ -214,7 +214,8 @@ fun PlanningContent(
     onBack: (() -> Unit)? = null,
 ) {
   val locale = LocalConfiguration.current.locales[0]
-  val compact = isCompactHeight()
+  // Large text also needs the calendar to scroll so it cannot consume the agenda.
+  val compact = isCompactHeight() || LocalDensity.current.fontScale >= 2f
   val showAdd = state.canAdd && actions.onAddAppointment != null
   // The Add button grows with the font: the list ends that far below it, so its last row can scroll
   // clear of the button (a floating action never covers another one)

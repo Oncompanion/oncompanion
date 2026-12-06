@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -156,6 +157,7 @@ class SymptomDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun error_at200PercentInShortLandscape_canScrollToRetry() {
     var retries = 0
@@ -471,6 +473,7 @@ class SymptomDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun shortWindow_actionsComeAfterLongNotes_soTheEntryKeepsTheWholeHeight() {
     val longNotes = (1..40).joinToString("\n") { "Line $it" }
@@ -787,6 +790,7 @@ class SymptomDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun allowedCaregiver_actionsFitInLandscape() {
     setCaregiverContent(allowed)
@@ -798,6 +802,7 @@ class SymptomDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun caregiverDeleteDialog_fitsASmallLandscapePhone() {
     setCaregiverContent(allowed.copy(delete = DeletePhase.CONFIRMING))

@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.common
@@ -200,6 +201,7 @@ class LakeButtonTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(fontScale = 2f)
   fun at200PercentFont_growsToKeepTheWholeLabel() {
     setContent()
@@ -214,6 +216,7 @@ class LakeButtonTest {
 
   // As a detail's Delete, full width between the screen's margins: the longest label wraps whole
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
   fun at200PercentFont_aLongLabelOnANarrowPhone_staysWhole() {
     composeTestRule.setContent {
