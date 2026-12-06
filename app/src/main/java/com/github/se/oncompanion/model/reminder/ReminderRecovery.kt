@@ -79,32 +79,31 @@ object ReminderRecovery {
   }
 }
 
-/** Runs a finite cache pass; Android interruption cancels reads and requests a later retry. */
+/**
+ * Runs a finite cache pass, for the reboot recovery or the daily renewal; Android interruption
+ * cancels reads and requests a later retry.
+ */
 class ReminderRecoveryJob : JobService() {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-  private var work: Job? = null
+  // Android runs both jobs in one instance of this service: each job keeps its own work
+  private val works = mutableMapOf<Int, Job>()
 
   override fun onStartJob(params: JobParameters): Boolean {
-    work?.cancel()
-    work = scope.launch {
-      val result =
+    val id = params.jobId
+    works.remove(id)?.cancel()
+    works[id] = scope.launch {
+      val retry =
           try {
-            withTimeout(20_000) { recover() }
+            // A permission block needs user action, not repeated background attempts.
+            withTimeout(20_000) { recover() } == ReminderRestoration.RETRY
           } catch (_: TimeoutCancellationException) {
-            ReminderRestoration.RETRY
+            true
           } catch (error: CancellationException) {
             throw error
           } catch (_: Exception) {
-            ReminderRestoration.RETRY
+            true
           }
-      // A permission block needs user action, not repeated background attempts.
-      val retry =
-          when (result) {
-            ReminderRestoration.RETRY -> true
-            ReminderRestoration.BLOCKED,
-            ReminderRestoration.IDLE,
-            ReminderRestoration.COMPLETE -> false
-          }
+      works.remove(id)
       jobFinished(params, retry)
     }
     return true
@@ -119,7 +118,7 @@ class ReminderRecoveryJob : JobService() {
   }
 
   override fun onStopJob(params: JobParameters): Boolean {
-    work?.cancel()
+    works.remove(params.jobId)?.cancel()
     return true
   }
 

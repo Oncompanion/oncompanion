@@ -20,6 +20,7 @@ import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -190,6 +191,41 @@ class ReminderRecoveryTest {
       }
 
   @Test
+  fun rebootRecoveryAndDailyRenewal_runSideBySide_andStoppingOneLeavesTheOther() =
+      runTest(dispatcher) {
+        val gates = mutableListOf<CompletableDeferred<ReminderRestoration>>()
+        val cancelled = mutableListOf<Int>()
+        ReminderRecoveryProvider.restorer = ReminderRestorer {
+          val gate = CompletableDeferred<ReminderRestoration>().also { gates += it }
+          val index = gates.lastIndex
+          try {
+            gate.await()
+          } finally {
+            if (!gate.isCompleted) cancelled += index
+          }
+        }
+        val controller = Robolectric.buildService(ReminderRecoveryJob::class.java).create()
+        val service = controller.get()
+        val reboot = paramsFor(1)
+        val renewal = paramsFor(2)
+        assertTrue(service.onStartJob(reboot))
+        runCurrent()
+        assertTrue(service.onStartJob(renewal))
+        runCurrent()
+        assertEquals(2, gates.size)
+        assertTrue(cancelled.isEmpty())
+        assertTrue(service.onStopJob(renewal))
+        runCurrent()
+        assertEquals(listOf(1), cancelled)
+        assertFalse(shadowOf(service).isJobFinished)
+        gates[0].complete(ReminderRestoration.COMPLETE)
+        runCurrent()
+        assertTrue(shadowOf(service).isJobFinished)
+        assertFalse(shadowOf(service).isRescheduleNeeded)
+        controller.destroy()
+      }
+
+  @Test
   fun installationPreservesFake_andUninstalledAccessFails() {
     val fake = ReminderRecoveryProvider.restorer
     ReminderRecoveryProvider.install(context)
@@ -227,5 +263,10 @@ class ReminderRecoveryTest {
           ReminderSchedulerProvider.reset()
           ReminderCleanupProvider.reset()
         }
+      }
+
+  private fun paramsFor(id: Int): JobParameters =
+      ReflectionHelpers.newInstance(JobParameters::class.java).also {
+        ReflectionHelpers.setField(it, "jobId", id)
       }
 }
