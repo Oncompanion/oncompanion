@@ -219,11 +219,23 @@
     <string name="caregiver_help_prescription_hint">Scan it or type it in · %1$s confirms</string>
     <string name="caregiver_help_appointment">Add an appointment for %1$s</string>
     <string name="caregiver_help_note">Actions show only if %1$s allows them.</string>
+    <string name="caregiver_help_send_note">Send a gentle note</string>
+    <string name="caregiver_help_note_pill">Send a gentle note to %1$s</string>
+    <string name="gentle_note_title">A note for %1$s</string>
+    <string name="gentle_note_close">Close</string>
+    <string name="gentle_note_pick">Pick one, or write your own</string>
     <string name="gentle_note_thinking_of_you">Thinking of you today</string>
     <string name="gentle_note_proud_of_you">Proud of you</string>
     <string name="gentle_note_here_if_you_need_me">Here if you need me</string>
     <string name="gentle_note_rest_well">Rest well tonight</string>
     <string name="gentle_note_call_me_anytime">Call me anytime</string>
+    <string name="gentle_note_own">Or write your own (optional)</string>
+    <string name="gentle_note_count">%1$d / %2$d</string>
+    <string name="gentle_note_hint">%1$s sees it on their Overview. It\'s a note, not a chat.</string>
+    <string name="gentle_note_send">Send to %1$s</string>
+    <string name="gentle_note_failed">Couldn\'t send the note. Try again.</string>
+    <string name="gentle_note_sent">Note sent to %1$s at %2$s</string>
+    <string name="gentle_note_send_another">Send another</string>
 
     <!-- Symptoms -->
     <string name="symptom_type_fatigue">Fatigue</string>
