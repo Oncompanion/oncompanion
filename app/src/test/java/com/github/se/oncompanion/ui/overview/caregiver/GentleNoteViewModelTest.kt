@@ -18,11 +18,13 @@ import com.github.se.oncompanion.model.notification.NotificationRepositoryProvid
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
+import com.github.se.oncompanion.ui.common.SavePhase
 import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneOffset
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -91,8 +93,17 @@ class GentleNoteViewModelTest {
     assertEquals(NotificationKind.NOTE_SENT, told.kind)
     assertEquals(note.id, told.itemId)
     assertEquals("Sam", told.actorFirstName)
-    // Closed, and the Overview says when it went
-    assertEquals(GentleNoteUiState(sentAt = LocalTime.of(9, 12)), vm.uiState.value)
+    // Sent: the sheet slides down with the note locked, then closes; the Overview says when
+    assertEquals(
+        GentleNoteUiState(isWriting = true, save = SavePhase.SAVED, sentAt = LocalTime.of(9, 12)),
+        vm.uiState.value,
+    )
+    assertFalse(vm.uiState.value.canSend)
+    vm.close()
+    assertEquals(
+        GentleNoteUiState(save = SavePhase.SAVED, sentAt = LocalTime.of(9, 12)),
+        vm.uiState.value,
+    )
   }
 
   @Test
@@ -124,7 +135,7 @@ class GentleNoteViewModelTest {
 
     vm.send(words)
     idle()
-    assertTrue(vm.uiState.value.isSending)
+    assertEquals(SavePhase.SAVING, vm.uiState.value.save)
     assertFalse(vm.uiState.value.canSend)
     vm.send(words)
     // "Send another" while it's still sending: the note being sent stays on screen
@@ -147,7 +158,7 @@ class GentleNoteViewModelTest {
     idle()
 
     val failed = vm.uiState.value
-    assertTrue(failed.isWriting && failed.failed && !failed.isSending)
+    assertTrue(failed.isWriting && failed.failed && failed.save == SavePhase.EDITING)
     assertEquals("Thinking of you", failed.ownText)
     assertTrue(sent().isEmpty())
     assertEquals(0, notifications.notifyCalls)
@@ -157,7 +168,8 @@ class GentleNoteViewModelTest {
     vm.send(words)
     idle()
     assertEquals(listOf("note-1"), sent().keys.toList())
-    assertEquals(GentleNoteUiState(sentAt = LocalTime.of(9, 12)), vm.uiState.value)
+    assertEquals(SavePhase.SAVED, vm.uiState.value.save)
+    assertFalse(vm.uiState.value.failed)
   }
 
   @Test
@@ -188,6 +200,75 @@ class GentleNoteViewModelTest {
   }
 
   @Test
+  fun aSendStoppedBySignOut_canBeSentAgain() {
+    // Sign-out cancels only the repository's call; the caregiver may then stay signed in
+    var stopped = false
+    val stoppedOnce =
+        object : NoteRepository by notes {
+          override suspend fun send(patientUid: String, note: Note) {
+            if (!stopped) {
+              stopped = true
+              throw CancellationException("sign-out started")
+            }
+            notes.send(patientUid, note)
+          }
+        }
+    val vm = viewModel(stoppedOnce)
+    vm.open()
+    vm.send(words)
+    idle()
+
+    val failed = vm.uiState.value
+    assertTrue(failed.isWriting && failed.failed && failed.canSend)
+
+    vm.send(words)
+    idle()
+    assertEquals(1, sent().size)
+    assertEquals(LocalTime.of(9, 12), vm.uiState.value.sentAt)
+  }
+
+  @Test
+  fun aSendThatSucceedsAfterTheSheetWasClosed_leavesItClosed() {
+    val gate = CompletableDeferred<Unit>()
+    val vm = viewModel(slow(gate))
+    vm.open()
+    vm.send(words)
+    idle()
+    vm.close()
+
+    gate.complete(Unit)
+    idle()
+
+    assertFalse(vm.uiState.value.isWriting)
+    assertEquals(LocalTime.of(9, 12), vm.uiState.value.sentAt)
+  }
+
+  @Test
+  fun aSendThatFailsAfterTheSheetWasClosed_opensItAgainWithTheNote() {
+    val gate = CompletableDeferred<Unit>()
+    val failing =
+        object : NoteRepository by notes {
+          override suspend fun send(patientUid: String, note: Note) {
+            gate.await()
+            throw IOException("refused")
+          }
+        }
+    val vm = viewModel(failing)
+    vm.open()
+    vm.edit("See you tonight")
+    vm.send(words)
+    idle()
+    vm.close()
+
+    gate.complete(Unit)
+    idle()
+
+    val failed = vm.uiState.value
+    assertTrue(failed.isWriting && failed.failed)
+    assertEquals("See you tonight", failed.ownText)
+  }
+
+  @Test
   fun signedOut_nothingIsSent_andTheSheetSaysItFailed() {
     val vm = viewModel()
     vm.open()
@@ -198,7 +279,7 @@ class GentleNoteViewModelTest {
 
     assertEquals(0, notes.sends)
     assertTrue(vm.uiState.value.failed)
-    assertFalse(vm.uiState.value.isSending)
+    assertEquals(SavePhase.EDITING, vm.uiState.value.save)
   }
 
   @Test

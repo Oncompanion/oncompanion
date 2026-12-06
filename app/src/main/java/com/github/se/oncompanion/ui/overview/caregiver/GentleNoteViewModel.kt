@@ -16,6 +16,7 @@ import com.github.se.oncompanion.model.note.Note
 import com.github.se.oncompanion.model.note.NoteRepository
 import com.github.se.oncompanion.model.note.NoteRepositoryProvider
 import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.ui.common.SavePhase
 import java.time.Clock
 import java.time.LocalTime
 import kotlinx.coroutines.CancellationException
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** A ready-made note, in the order the sheet offers them, sent in the caregiver's language. */
@@ -42,7 +44,8 @@ enum class NotePhrase(@StringRes val text: Int) {
  * @property isWriting the sheet "A note for Alex" is open
  * @property phrase the ready-made note ticked, `null` once the caregiver writes their own
  * @property ownText what the caregiver wrote; sent instead of [phrase] when not blank
- * @property isSending the note is being saved on the phone
+ * @property save where sending the note is; once [SavePhase.SAVED], the sheet slides down and
+ *   closes
  * @property failed the last send failed: nothing was sent, and the note is still there to retry
  * @property sentAt when the last note was sent, for "Note sent to Alex at 09:12"; `null` until then
  */
@@ -50,13 +53,13 @@ data class GentleNoteUiState(
     val isWriting: Boolean = false,
     val phrase: NotePhrase? = NotePhrase.THINKING_OF_YOU,
     val ownText: String = "",
-    val isSending: Boolean = false,
+    val save: SavePhase = SavePhase.EDITING,
     val failed: Boolean = false,
     val sentAt: LocalTime? = null,
 ) {
-  /** Whether "Send" can be tapped: there is something to send and nothing being sent. */
+  /** Whether "Send" can be tapped: the note is being written and there is something to send. */
   val canSend: Boolean
-    get() = !isSending && (ownText.isNotBlank() || phrase != null)
+    get() = save == SavePhase.EDITING && (ownText.isNotBlank() || phrase != null)
 }
 
 /**
@@ -88,12 +91,15 @@ class GentleNoteViewModel(
 
   /** Opens the sheet on a new note, e.g. from "Send another": the default phrase ticked. */
   fun open() {
-    if (_uiState.value.isSending) return
+    if (_uiState.value.save == SavePhase.SAVING) return
     noteId = null
     _uiState.update { GentleNoteUiState(isWriting = true, sentAt = it.sentAt) }
   }
 
-  /** Closes the sheet without sending; a send already started still goes. */
+  /**
+   * Closes the sheet without sending. A send already started still goes; if it fails, the sheet
+   * opens again with the note, so a failure is never silent.
+   */
   fun close() = _uiState.update { it.copy(isWriting = false, failed = false) }
 
   /** Ticks [phrase], in place of anything the caregiver wrote. */
@@ -118,26 +124,31 @@ class GentleNoteViewModel(
    */
   fun send(textOf: (NotePhrase) -> String) {
     val state = _uiState.value
-    if (state.isSending) return
+    if (state.save != SavePhase.EDITING) return
     // Nothing written and nothing ticked: nothing to send
     val text = state.ownText.trim().ifEmpty { state.phrase?.let(textOf) ?: return }
-    _uiState.update { it.copy(isSending = true, failed = false) }
+    _uiState.update { it.copy(save = SavePhase.SAVING, failed = false) }
     viewModelScope.launch {
       val sent =
           try {
             store(text)
           } catch (e: CancellationException) {
-            throw e
+            // Only leaving the Overview ends the send: a sign-out stops just the repository's call,
+            // and if the caregiver stays signed in the note must be sendable again
+            if (!currentCoroutineContext().isActive) throw e
+            false
           } catch (e: Exception) {
             // Not the message: it can hold the document path
             Log.w(TAG, "Couldn't send the note: ${e.javaClass.simpleName}")
             false
           }
+      if (sent) noteId = null
       _uiState.update {
-        if (sent) {
-          noteId = null
-          GentleNoteUiState(sentAt = LocalTime.now(clock))
-        } else it.copy(isSending = false, failed = true)
+        // The note stays, locked, while the sheet slides down; a sheet closed meanwhile stays
+        // closed
+        if (sent) it.copy(save = SavePhase.SAVED, sentAt = LocalTime.now(clock))
+        // Back in the sheet with the note, also when it was closed meanwhile
+        else it.copy(isWriting = true, save = SavePhase.EDITING, failed = true)
       }
     }
   }
