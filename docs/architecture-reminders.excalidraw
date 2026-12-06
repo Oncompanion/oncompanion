@@ -195,7 +195,7 @@
       "x": 480,
       "y": 20,
       "width": 240,
-      "height": 100,
+      "height": 120,
       "angle": 0,
       "strokeColor": "#7048e8",
       "backgroundColor": "#e5dbff",
@@ -221,6 +221,10 @@
         {
           "type": "arrow",
           "id": "permission_android"
+        },
+        {
+          "type": "arrow",
+          "id": "savers_schedule"
         }
       ],
       "updated": 1794000000000,
@@ -231,9 +235,9 @@
       "id": "savers_t",
       "type": "text",
       "x": 490,
-      "y": 32.5,
+      "y": 30,
       "width": 220,
-      "height": 75,
+      "height": 100,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -253,8 +257,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "MainActivity\nRemindersViewModel\nPlanning notice + checked taps",
-      "originalText": "MainActivity\nRemindersViewModel\nPlanning notice + checked taps",
+      "text": "MainActivity\nRemindersViewModel\nPlanning notice + checked taps\nSummary action → summary",
+      "originalText": "MainActivity\nRemindersViewModel\nPlanning notice + checked taps\nSummary action → summary",
       "fontSize": 14,
       "fontFamily": 2,
       "textAlign": "center",
@@ -833,9 +837,9 @@
       "id": "savers_schedule",
       "type": "arrow",
       "x": 600.0,
-      "y": 120,
+      "y": 140,
       "width": 0.0,
-      "height": 80,
+      "height": 60,
       "angle": 0,
       "strokeColor": "#e67700",
       "backgroundColor": "transparent",
@@ -864,7 +868,7 @@
         ],
         [
           0.0,
-          80
+          60
         ]
       ],
       "lastCommittedPoint": null,

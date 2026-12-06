@@ -18,11 +18,13 @@ import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.hospital.HospitalRepositoryProvider
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsPreferences
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsProvider
+import com.github.se.oncompanion.model.reminder.ReminderNotifications
 import com.github.se.oncompanion.model.reminder.ReminderRecovery
 import com.github.se.oncompanion.model.settings.SettingsRepositoryProvider
 import com.github.se.oncompanion.model.speech.SpeechRecognizerProvider
 import com.github.se.oncompanion.ui.navigation.AppNavHost
 import com.github.se.oncompanion.ui.navigation.StartViewModel
+import com.github.se.oncompanion.ui.reminder.ReminderTarget
 import com.github.se.oncompanion.ui.reminder.RemindersViewModel
 import com.github.se.oncompanion.ui.reminder.reminderTarget
 import com.github.se.oncompanion.ui.theme.AppAppearanceRoot
@@ -96,6 +98,11 @@ class MainActivity : AppCompatActivity() {
   private fun acceptReminder(intent: Intent) {
     // Recents may reuse the original notification intent after Back finished the root Activity.
     if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-    intent.reminderTarget()?.let { (owner, target) -> reminders.open(owner, target) }
+    intent.reminderTarget()?.let { (owner, target) ->
+      if (target.kind == ReminderTarget.Kind.SYMPTOM_SUMMARY) {
+        intent.data?.let { ReminderNotifications(applicationContext).closeAfterAction(it) }
+      }
+      reminders.open(owner, target)
+    }
   }
 }
