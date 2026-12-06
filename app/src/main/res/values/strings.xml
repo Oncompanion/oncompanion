@@ -305,6 +305,7 @@
     <string name="symptom_detail_edit">Edit entry</string>
     <string name="symptom_edit_error_hint">Please try again.</string>
     <string name="caregiver_add_error_title">Couldn\'t check permissions</string>
+    <string name="symptom_add_unavailable_hint">You don\'t have permission to add symptoms for this person.</string>
     <string name="symptom_edit_unavailable_title">Editing unavailable</string>
     <string name="symptom_edit_unavailable_hint">You don\'t have permission to edit this entry.</string>
     <!-- Caregiver mode: the journal of the patient they follow, e.g. "Couldn\'t load Anne\'s symptoms" -->

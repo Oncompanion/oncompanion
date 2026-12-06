@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -8,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.AnnotatedString
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -47,6 +50,7 @@ import com.github.se.oncompanion.utils.EmulatorGoogleSignIn
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.EndToEndTestDriver
 import com.github.se.oncompanion.utils.FirebaseEmulator
+import com.github.se.oncompanion.utils.assertReturnsOffline
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.Source
 import java.time.LocalDate
@@ -167,7 +171,7 @@ class M2EndToEndTest {
     assertSymptom("FATIGUE", patientNotes)
     assertReadOnly(patientNotes)
     ui.tag(C.Tag.symptom_journal_add).assertIsDisplayed().assertIsEnabled()
-    logSymptom("NAUSEA", caregiverNotes)
+    logSymptom("NAUSEA", caregiverNotes, offline = true)
     assertCaregiverAttribution()
     assertSymptom("FATIGUE", patientNotes)
     ui.open(C.Tag.symptom_back_button, caregiverTitle())
@@ -327,7 +331,11 @@ class M2EndToEndTest {
     ui.open(addAppointment, hasTestTag(C.Tag.appointment_title)).replaceText(title)
     ui.tag(C.Tag.appointment_time).performClick()
     ui.tag(C.Tag.appointment_confirm).performClick()
-    ui.open(C.Tag.appointment_save, caregiverTitle())
+    runBlocking {
+      assertReturnsOffline(FirebaseEmulator.firestore, "Caregiver appointment save") {
+        ui.open(C.Tag.appointment_save, caregiverTitle())
+      }
+    }
     signOutThroughProfile()
 
     signIn(patient, patientGreeting())
@@ -339,6 +347,68 @@ class M2EndToEndTest {
     ui.waitFor(hasText(title)).assertIsDisplayed()
     // Back to the Overview, as the other journeys end
     ui.open(C.Tag.appointment_back, patientGreeting())
+  }
+
+  @Test
+  fun openCaregiverAddForms_followRevocationAndRegrant() {
+    ui.startApp(credentials)
+    signInAndOnboard(patient, C.Tag.onboarding_role_patient, patientGreeting())
+    inviteCaregiver(addPlanning = true)
+    ui.open(C.Tag.care_circle_back_button, patientGreeting())
+    signOutThroughProfile()
+    credentials.select(caregiver)
+    signInAndOnboard(
+        caregiver,
+        C.Tag.onboarding_role_caregiver,
+        hasTestTag(C.Tag.join_circle_screen),
+    )
+    joinCareCircle()
+    assertAddRevocation(
+        "LOG_SYMPTOM",
+        C.Tag.symptom_add_notes,
+        C.Tag.symptom_add_save,
+        C.Tag.symptom_add_close,
+        R.string.symptom_add_unavailable_hint,
+    )
+    assertAddRevocation(
+        "ADD_APPOINTMENT",
+        C.Tag.appointment_title,
+        C.Tag.appointment_save,
+        C.Tag.appointment_back,
+        R.string.appointment_add_unavailable_hint,
+    )
+  }
+
+  private fun assertAddRevocation(
+      action: String,
+      field: String,
+      save: String,
+      back: String,
+      message: Int,
+  ) {
+    val add = C.Tag.caregiverHelpAction(action)
+    ui.open(C.Tag.caregiver_overview_help, hasTestTag(add))
+    ui.open(add, hasTestTag(field)).reveal().replaceText("Unsaved draft")
+    changeAddAccess(false)
+    ui.waitFor(hasText(compose.activity.getString(message))).reveal().assertIsDisplayed()
+    compose.onNodeWithTag(field).assertDoesNotExist()
+    compose.onNodeWithTag(save).assertDoesNotExist()
+    changeAddAccess(true)
+    ui.waitFor(hasTestTag(field))
+        .reveal()
+        .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+    ui.open(back, caregiverTitle())
+  }
+
+  /** Updates only the member's add rights, as the patient's other device would. */
+  private fun changeAddAccess(granted: Boolean) = runBlocking {
+    val values =
+        if (granted) """[{"stringValue":"SYMPTOMS"},{"stringValue":"PLANNING"}]""" else "[]"
+    EmulatorTestData.replaceRawDocument(
+        "users/${checkNotNull(patient.uid)}/circle",
+        "${checkNotNull(caregiver.uid)}?updateMask.fieldPaths=canAdd",
+        """{"canAdd":{"arrayValue":{"values":$values}}}""",
+    )
   }
 
   /**
@@ -715,10 +785,16 @@ class M2EndToEndTest {
         it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(tag("${kind}_")) == true
       }
 
-  private fun logSymptom(type: String, notes: String) {
+  private fun logSymptom(type: String, notes: String, offline: Boolean = false) {
     ui.open(C.Tag.symptom_journal_add, hasTestTag(C.Tag.symptomAddType(type))).performClick()
     ui.tag(C.Tag.symptom_add_notes).reveal().replaceText(notes)
-    ui.open(C.Tag.symptom_add_save, hasTestTag(C.Tag.symptom_journal_list))
+    if (offline)
+        runBlocking {
+          assertReturnsOffline(FirebaseEmulator.firestore, "Caregiver symptom save") {
+            ui.open(C.Tag.symptom_add_save, hasTestTag(C.Tag.symptom_journal_list))
+          }
+        }
+    else ui.open(C.Tag.symptom_add_save, hasTestTag(C.Tag.symptom_journal_list))
     assertSymptom(type, notes)
   }
 

@@ -1,0 +1,76 @@
+// Co-authored-by: Codex <noreply@openai.com>
+
+package com.github.se.oncompanion.ui.symptom
+
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.R
+import com.github.se.oncompanion.domain.carecircle.FollowedPatient
+import com.github.se.oncompanion.model.carecircle.CarePermission.SYMPTOMS
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
+import com.github.se.oncompanion.model.speech.FakeSpeechRecognizer
+import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
+import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.showKeyboard
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Tests of caregiver permission feedback in [AddSymptomScreen]. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SymptomAddAccessScreenTest {
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+  @Test fun permissionLossReplacesTheFormAndSurvivesRotation() = lostAccess()
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun permissionLossWithTheKeyboardOpenKeepsAnExitInLandscape() = lostAccess()
+
+  private fun lostAccess() {
+    val patient = FollowedPatient(SYMPTOMS, canAdd = setOf(SYMPTOMS))
+    val form =
+        AddSymptomViewModel(
+            patient.auth,
+            FakeSymptomRepository(),
+            patientUid = "patient",
+            profileRepository = patient.profiles,
+            notificationRepository = FakeNotificationRepository(),
+            speechRecognizer = FakeSpeechRecognizer(),
+            symptomName = { it.name },
+            resolveSection = patient.sectionAccess,
+        )
+    var backs = 0
+    val show = {
+      compose.activity.setContent {
+        OncompanionTheme {
+          AddSymptomScreen(form, onBack = { backs++ }, onSaved = {}, caregiverOf = "Alex")
+        }
+      }
+    }
+    compose.runOnUiThread(show)
+    compose.onNodeWithTag(C.Tag.symptom_add_notes).performScrollTo().performTextInput("Draft")
+    compose.showKeyboard(180)
+    compose.runOnIdle { patient.shares(SYMPTOMS) }
+    val message = compose.activity.getString(R.string.symptom_add_unavailable_hint)
+    compose.onNodeWithText(message).performScrollTo().assertIsFullyVisible()
+    compose.onNodeWithTag(C.Tag.symptom_add_save).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.symptom_add_notes).assertDoesNotExist()
+    compose.activityRule.scenario.recreate()
+    compose.runOnUiThread(show)
+    compose.onNodeWithText(message).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.symptom_add_close).assertIsFullyVisible()
+    compose.onNodeWithTag(C.Tag.symptom_add_close).performClick()
+    compose.runOnIdle { assertEquals(1, backs) }
+  }
+}

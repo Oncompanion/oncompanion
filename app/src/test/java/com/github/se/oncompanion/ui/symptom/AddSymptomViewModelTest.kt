@@ -5,6 +5,7 @@ package com.github.se.oncompanion.ui.symptom
 
 import androidx.lifecycle.ViewModelStore
 import com.github.se.oncompanion.domain.carecircle.FollowedPatient
+import com.github.se.oncompanion.domain.carecircle.caregiverAddAccess
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CarePermission.SYMPTOMS
@@ -1275,6 +1276,7 @@ class AddSymptomViewModelTest {
           repository,
           clock,
           patientUid = "patient",
+          resolveSection = caregiverAddAccess(auth, "patient", SYMPTOMS),
           profileRepository = profiles,
           speechRecognizer = speech,
           symptomName = ::listedName,
@@ -1289,6 +1291,7 @@ class AddSymptomViewModelTest {
               seed(UserProfile(uid, Role.CAREGIVER, firstName = "Sam"))
             }
         val viewModel = caregiverViewModel(profiles)
+        advanceUntilIdle()
         viewModel.toggleType(SymptomType.NAUSEA)
 
         viewModel.save()
@@ -1308,6 +1311,7 @@ class AddSymptomViewModelTest {
         auth = FakeAuthRepository(onSignIn = { AuthUser(uid = uid, displayName = "Sam Martin") })
         auth.signInWithGoogle("token")
         val viewModel = caregiverViewModel()
+        advanceUntilIdle()
         viewModel.toggleType(SymptomType.NAUSEA)
 
         viewModel.save()
@@ -1329,6 +1333,7 @@ class AddSymptomViewModelTest {
               }
             }
         val viewModel = caregiverViewModel(profiles)
+        advanceUntilIdle()
         viewModel.toggleType(SymptomType.NAUSEA)
         viewModel.save()
         advanceUntilIdle()
@@ -1341,7 +1346,7 @@ class AddSymptomViewModelTest {
 
         assertTrue(repository.symptoms("patient").isEmpty())
         assertEquals(SavePhase.EDITING, viewModel.state.save)
-        assertEquals(AddSymptomError.NOT_SIGNED_IN, viewModel.state.error)
+        assertTrue(viewModel.state.hasLoadError)
       }
 
   /** A caregiver, Sam, signed in to log for "patient". */
@@ -1367,11 +1372,13 @@ class AddSymptomViewModelTest {
                 repository,
                 clock,
                 patientUid = "patient",
+                resolveSection = caregiverAddAccess(auth, "patient", SYMPTOMS),
                 profileRepository = sam(),
                 speechRecognizer = speech,
                 symptomName = ::listedName,
                 notificationRepository = notifier,
             )
+        advanceUntilIdle()
         viewModel.toggleType(SymptomType.NAUSEA)
 
         viewModel.save()
@@ -1407,12 +1414,14 @@ class AddSymptomViewModelTest {
                     slow,
                     clock,
                     patientUid = "patient",
+                    resolveSection = caregiverAddAccess(auth, "patient", SYMPTOMS),
                     profileRepository = sam(),
                     speechRecognizer = speech,
                     symptomName = ::listedName,
                     notificationRepository = notifications,
                 )
                 .also { store.put("form", it) }
+        advanceUntilIdle()
         viewModel.toggleType(SymptomType.NAUSEA)
         viewModel.save()
         advanceUntilIdle()
@@ -1430,6 +1439,7 @@ class AddSymptomViewModelTest {
       runTest(dispatcher) {
         notifications.notifyError = IllegalStateException("refused")
         val viewModel = caregiverViewModel(sam())
+        advanceUntilIdle()
         viewModel.toggleType(SymptomType.NAUSEA)
 
         viewModel.save()
@@ -1444,6 +1454,7 @@ class AddSymptomViewModelTest {
   fun patient_ownSymptom_notifiesNobody() =
       runTest(dispatcher) {
         val viewModel = viewModel()
+        advanceUntilIdle()
         viewModel.toggleType(SymptomType.NAUSEA)
 
         viewModel.save()
@@ -1457,6 +1468,7 @@ class AddSymptomViewModelTest {
   fun patient_ownSymptom_isNotSigned() =
       runTest(dispatcher) {
         val viewModel = viewModel()
+        advanceUntilIdle()
         viewModel.toggleType(SymptomType.NAUSEA)
 
         viewModel.save()
