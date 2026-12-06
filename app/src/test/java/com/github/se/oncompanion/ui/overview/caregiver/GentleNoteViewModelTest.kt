@@ -224,6 +224,31 @@ class GentleNoteViewModelTest {
   }
 
   @Test
+  fun aSendThatFailsAfterTheSheetWasClosed_opensItAgainWithTheNote() {
+    val gate = CompletableDeferred<Unit>()
+    val failing =
+        object : NoteRepository by notes {
+          override suspend fun send(patientUid: String, note: Note) {
+            gate.await()
+            throw IOException("refused")
+          }
+        }
+    val vm = viewModel(failing)
+    vm.open()
+    vm.edit("See you tonight")
+    vm.send(words)
+    idle()
+    vm.close()
+
+    gate.complete(Unit)
+    idle()
+
+    val failed = vm.uiState.value
+    assertTrue(failed.isWriting && failed.failed)
+    assertEquals("See you tonight", failed.ownText)
+  }
+
+  @Test
   fun signedOut_nothingIsSent_andTheSheetSaysItFailed() {
     val vm = viewModel()
     vm.open()

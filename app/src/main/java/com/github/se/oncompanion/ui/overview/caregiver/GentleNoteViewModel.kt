@@ -95,7 +95,10 @@ class GentleNoteViewModel(
     _uiState.update { GentleNoteUiState(isWriting = true, sentAt = it.sentAt) }
   }
 
-  /** Closes the sheet without sending; a send already started still goes. */
+  /**
+   * Closes the sheet without sending. A send already started still goes; if it fails, the sheet
+   * opens again with the note, so a failure is never silent.
+   */
   fun close() = _uiState.update { it.copy(isWriting = false, failed = false) }
 
   /** Ticks [phrase], in place of anything the caregiver wrote. */
@@ -141,7 +144,8 @@ class GentleNoteViewModel(
       if (sent) noteId = null
       _uiState.update {
         if (sent) GentleNoteUiState(save = SavePhase.SAVED, sentAt = LocalTime.now(clock))
-        else it.copy(save = SavePhase.EDITING, failed = true)
+        // Back in the sheet with the note, also when it was closed meanwhile
+        else it.copy(isWriting = true, save = SavePhase.EDITING, failed = true)
       }
     }
   }
