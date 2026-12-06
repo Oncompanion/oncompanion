@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -521,7 +522,7 @@ private fun EmptyAgenda(header: (@Composable () -> Unit)?, canAdd: Boolean) {
 
 /**
  * The day's entries, untimed ones first. They stay readable while they refresh or after a failed
- * read, with the [errorCard] above them.
+ * read, with the [errorCard] scrolling at the top of the list.
  */
 @Composable
 private fun CachedAgenda(
@@ -532,6 +533,14 @@ private fun CachedAgenda(
     errorCard: @Composable () -> Unit,
     row: @Composable (PlanningItem) -> Unit,
 ) {
+  // The list keeps its first row in place when the card appears above it, which would leave the
+  // card off screen: show it when a read fails, but not again when the screen is recreated
+  val errorIndex = if (header != null) 1 else 0
+  var errorShown by rememberSaveable { mutableStateOf(state.hasError) }
+  LaunchedEffect(state.hasError) {
+    if (state.hasError && !errorShown) listState.animateScrollToItem(errorIndex)
+    errorShown = state.hasError
+  }
   if (state.isLoading) {
     val label = stringResource(R.string.planning_loading)
     LinearProgressIndicator(
@@ -540,7 +549,6 @@ private fun CachedAgenda(
         }
     )
   }
-  if (state.hasError) errorCard()
   LazyColumn(
       Modifier.testTag(C.Tag.planning_list),
       state = listState,
@@ -548,6 +556,8 @@ private fun CachedAgenda(
   ) {
     // Compact windows give the header and agenda one viewport, without nested lazy lists.
     if (header != null) item(key = "calendar-header") { header() }
+    // A pinned card would leave no room for the rows on a short window at a large font.
+    if (state.hasError) item(key = "error") { errorCard() }
     // A single scrolling agenda keeps untimed medications before all timed entries.
     if (state.untimedItems.isNotEmpty()) {
       item(key = "section:no-time") {
