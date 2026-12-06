@@ -218,7 +218,11 @@ fun PlanningContent(
   val compact = isCompactHeight()
   val showAdd = state.canAdd && actions.onAddAppointment != null
   val density = LocalDensity.current
-  val largeFont = !compact && density.fontScale >= LARGE_FONT_SCALE
+  val largeText = density.fontScale >= LARGE_FONT_SCALE
+  val largeFont = !compact && largeText
+  // The bar keeps a fixed height: at a large font the switcher's labels wouldn't fit in it, so on a
+  // short window it scrolls with the calendar instead
+  val switcherInBar = compact && !largeText
   // At a large font the Add button joins the bar, so it never floats over the rows
   val addInBar = showAdd && largeFont
   val floatingAdd = showAdd && !addInBar
@@ -247,7 +251,7 @@ fun PlanningContent(
             locale,
             actions,
             caregiverOf,
-            showSwitcher = !compact,
+            showSwitcher = !switcherInBar,
             onSelectView = onSelectView,
             withCalendar = !largeFont,
         )
@@ -259,7 +263,7 @@ fun PlanningContent(
             caregiverOf,
             state.view,
             onSelectView,
-            switcherInBar = compact,
+            switcherInBar = switcherInBar,
             onBack = onBack,
             onAdd =
                 actions.onAddAppointment?.takeIf { addInBar }?.let { { it(state.selectedDate) } },
