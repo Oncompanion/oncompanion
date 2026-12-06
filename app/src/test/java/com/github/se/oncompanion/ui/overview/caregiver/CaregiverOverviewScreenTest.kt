@@ -19,8 +19,10 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -30,6 +32,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -84,10 +88,12 @@ import com.github.se.oncompanion.ui.theme.StoneCardDark
 import com.github.se.oncompanion.ui.theme.StoneCardLight
 import java.time.Clock
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -524,6 +530,27 @@ class CaregiverOverviewScreenTest {
     compose.runOnIdle {
       assertEquals(listOf(OverviewShortcut.PRESCRIPTIONS, OverviewShortcut.PRESCRIPTIONS), opened)
     }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun noteSent_neverCoversTheEndOfTheDay() {
+    compose.setContent {
+      CaregiverOverviewContent(
+          shared,
+          "Alex",
+          CaregiverOverviewActions(),
+          noteSentAt = LocalTime.of(9, 12),
+      )
+    }
+    // Scrolled to the very end: the last tile sits above the bar, not under its fade
+    compose.onNode(hasScrollAction()).performTouchInput { repeat(4) { swipeUp() } }
+    compose.waitForIdle()
+
+    val lastTile =
+        compose.onNodeWithTag(C.Tag.overview_shortcut_prescriptions).getUnclippedBoundsInRoot()
+    val bar = compose.onNodeWithTag(C.Tag.gentle_note_sent).getUnclippedBoundsInRoot()
+    assertTrue("${lastTile.bottom} over ${bar.top}", lastTile.bottom <= bar.top)
   }
 
   @Test
