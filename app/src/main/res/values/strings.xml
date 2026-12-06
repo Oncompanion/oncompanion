@@ -304,6 +304,7 @@
     <string name="symptom_edit_error_title">Couldn\'t load this entry</string>
     <string name="symptom_detail_edit">Edit entry</string>
     <string name="symptom_edit_error_hint">Please try again.</string>
+    <string name="caregiver_add_error_title">Couldn\'t check permissions</string>
     <string name="symptom_edit_unavailable_title">Editing unavailable</string>
     <string name="symptom_edit_unavailable_hint">You don\'t have permission to edit this entry.</string>
     <!-- Caregiver mode: the journal of the patient they follow, e.g. "Couldn\'t load Anne\'s symptoms" -->
@@ -1028,6 +1029,8 @@
     <string name="appointment_detail_retry">Retry</string>
     <string name="appointment_detail">Entry details</string>
     <string name="appointment_unavailable">This appointment is unavailable.</string>
+    <string name="caregiver_add_unavailable_title">Adding unavailable</string>
+    <string name="appointment_add_unavailable_hint">You don\'t have permission to add appointments for this person.</string>
     <string name="appointment_detail_failed">Couldn\'t load your appointment. Please try again.</string>
     <string name="appointment_date_time">Date &amp; time</string>
     <string name="appointment_detail_location">Location</string>
