@@ -1043,6 +1043,8 @@
     <string name="caregiver_notification_settings_not_shared">%1$s ne partage pas %2$s avec vous</string>
     <string name="notification_settings_channel">Les rappels de soins sont bloqués dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
     <string name="notification_settings_exact">Autorisez les alarmes et rappels dans les paramètres Android pour recevoir ces rappels à l’heure.</string>
+    <string name="notification_settings_summary_card">Résumé des symptômes</string>
+    <string name="notification_settings_summary_card_hint">Sur votre Aperçu, dès 1 heure avant un rendez-vous</string>
 
     <!-- Circle notifications -->
     <string name="circle_sheet_added">%1$s · %2$s · ajoutée</string>
