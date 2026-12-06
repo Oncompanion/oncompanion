@@ -18,6 +18,7 @@ import com.github.se.oncompanion.model.notification.NotificationRepositoryProvid
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
+import com.github.se.oncompanion.ui.common.SavePhase
 import java.io.IOException
 import java.time.Clock
 import java.time.Instant
@@ -92,7 +93,10 @@ class GentleNoteViewModelTest {
     assertEquals(note.id, told.itemId)
     assertEquals("Sam", told.actorFirstName)
     // Closed, and the Overview says when it went
-    assertEquals(GentleNoteUiState(sentAt = LocalTime.of(9, 12)), vm.uiState.value)
+    assertEquals(
+        GentleNoteUiState(save = SavePhase.SAVED, sentAt = LocalTime.of(9, 12)),
+        vm.uiState.value,
+    )
   }
 
   @Test
@@ -124,7 +128,7 @@ class GentleNoteViewModelTest {
 
     vm.send(words)
     idle()
-    assertTrue(vm.uiState.value.isSending)
+    assertEquals(SavePhase.SAVING, vm.uiState.value.save)
     assertFalse(vm.uiState.value.canSend)
     vm.send(words)
     // "Send another" while it's still sending: the note being sent stays on screen
@@ -147,7 +151,7 @@ class GentleNoteViewModelTest {
     idle()
 
     val failed = vm.uiState.value
-    assertTrue(failed.isWriting && failed.failed && !failed.isSending)
+    assertTrue(failed.isWriting && failed.failed && failed.save == SavePhase.EDITING)
     assertEquals("Thinking of you", failed.ownText)
     assertTrue(sent().isEmpty())
     assertEquals(0, notifications.notifyCalls)
@@ -157,7 +161,10 @@ class GentleNoteViewModelTest {
     vm.send(words)
     idle()
     assertEquals(listOf("note-1"), sent().keys.toList())
-    assertEquals(GentleNoteUiState(sentAt = LocalTime.of(9, 12)), vm.uiState.value)
+    assertEquals(
+        GentleNoteUiState(save = SavePhase.SAVED, sentAt = LocalTime.of(9, 12)),
+        vm.uiState.value,
+    )
   }
 
   @Test
@@ -198,7 +205,7 @@ class GentleNoteViewModelTest {
 
     assertEquals(0, notes.sends)
     assertTrue(vm.uiState.value.failed)
-    assertFalse(vm.uiState.value.isSending)
+    assertEquals(SavePhase.EDITING, vm.uiState.value.save)
   }
 
   @Test
