@@ -19,6 +19,8 @@ import com.github.se.oncompanion.model.medication.TakenDosesRepositoryProvider
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
+import com.github.se.oncompanion.model.reminder.NotificationPreferencesRepository
+import com.github.se.oncompanion.model.reminder.NotificationPreferencesRepositoryProvider
 import com.github.se.oncompanion.model.speech.SpeechRecognizer
 import com.github.se.oncompanion.model.speech.SpeechRecognizerProvider
 import com.github.se.oncompanion.model.symptom.DismissedSummaryCards
@@ -182,6 +184,7 @@ data class OverviewUiState(
  *   `null` before the app installed it, so the check-in doesn't offer to speak
  * @param symptomRepository the patient's journal, for the entry they saved today and its Undo
  * @param dismissedSummaryCards the appointments whose symptoms summary card the patient dismissed
+ * @param notificationPreferences whether the patient turned the symptoms summary card off
  */
 class OverviewViewModel(
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
@@ -197,6 +200,8 @@ class OverviewViewModel(
     speechRecognizer: SpeechRecognizer? = SpeechRecognizerProvider.installed,
     private val symptomRepository: SymptomRepository = SymptomRepositoryProvider.repository,
     private val dismissedSummaryCards: DismissedSummaryCards = DismissedSummaryCardsProvider.store,
+    private val notificationPreferences: NotificationPreferencesRepository =
+        NotificationPreferencesRepositoryProvider.repository,
 ) : ViewModel() {
 
   private val _uiState =
@@ -231,6 +236,12 @@ class OverviewViewModel(
 
   /** The appointments whose summary card the patient dismissed; empty until read. */
   private var dismissed: Set<String> = emptySet()
+
+  /** Follows whether the patient wants the summary card, in patient mode. */
+  private var summaryCardChoiceObservation: Job? = null
+
+  /** Whether the patient wants the summary card: on until read, as by default. */
+  private var showsSummaryCard = true
 
   /** Follows which sections the patient shares, in caregiver mode. */
   private var sharedObservation: Job? = null
@@ -282,6 +293,7 @@ class OverviewViewModel(
       doseTicks.follow(authRepository.signedInUid(TAG), today)
       followJournal()
       followDismissed()
+      followSummaryCardChoice()
     }
     // Following the day closes the sheet: a draft was for the day it was opened on
     _uiState.update { it.copy(now = now, isLoading = true, hasError = false) }
@@ -337,9 +349,11 @@ class OverviewViewModel(
               nextAppointment = nextAppointmentOf(planned, now),
               nextUp = nextUpOf(planned, now, zoneId),
               todayEntries = entriesOf(planned, now),
-              // The patient's own: a caregiver doesn't bring the summary to the appointment
+              // The patient's own, unless they turned it off: a caregiver doesn't bring the
+              // summary to the appointment
               summaryCard =
-                  if (patientUid == null) summaryCardOf(planned, clock.instant(), dismissed)
+                  if (patientUid == null && showsSummaryCard)
+                      summaryCardOf(planned, clock.instant(), dismissed)
                   else null,
           )
           .withMedications(todayMedicationsOf(planned, now, zoneId, doseTicks.taken))
@@ -480,6 +494,29 @@ class OverviewViewModel(
             .onEach { ids ->
               dismissed = ids
               _uiState.update { it.withItems(items.value, it.now) }
+            }
+            .launchIn(viewModelScope)
+  }
+
+  /**
+   * Follows whether the patient wants the summary card (Settings, Notifications), so turning it off
+   * hides it at once, and on again brings it back while an appointment is in its window. Choices
+   * that can't be read leave it on, as by default.
+   */
+  private fun followSummaryCardChoice() {
+    summaryCardChoiceObservation?.cancel()
+    showsSummaryCard = true
+    val uid = authRepository.signedInUid(TAG) ?: return
+    summaryCardChoiceObservation =
+        notificationPreferences
+            .observe(uid)
+            .onEach { preferences ->
+              showsSummaryCard = preferences.summaryCard
+              _uiState.update { it.withItems(items.value, it.now) }
+            }
+            .catch { e ->
+              // Not the message: it can hold the document path
+              Log.w(TAG, "Couldn't read the summary card choice: ${e.javaClass.simpleName}")
             }
             .launchIn(viewModelScope)
   }
