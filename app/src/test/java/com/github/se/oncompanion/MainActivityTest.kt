@@ -97,6 +97,8 @@ class MainActivityTest {
     jobs.cancelAll()
     assertTrue(ReminderRecovery.request(context))
     assertEquals(1, jobs.allPendingJobs.size)
+    // Only the activity built here counts: the rule's is put back afterwards
+    while (ReminderRecovery.appOpen) ReminderRecovery.closed()
     val controller = Robolectric.buildActivity(MainActivity::class.java)
     try {
       controller.create()
@@ -105,8 +107,11 @@ class MainActivityTest {
           "onCreate must cancel recovery before live observers can start",
           jobs.allPendingJobs.single().isPeriodic,
       )
+      assertTrue("No cached pass may start while the app is open", ReminderRecovery.appOpen)
     } finally {
       controller.destroy()
+      assertFalse(ReminderRecovery.appOpen)
+      ReminderRecovery.opened()
       jobs.cancelAll()
     }
   }

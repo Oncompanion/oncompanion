@@ -14,9 +14,12 @@ import android.content.Intent
 import com.github.se.oncompanion.domain.reminder.ReminderRecoveryProvider
 import com.github.se.oncompanion.domain.reminder.ReminderRestoration
 import com.github.se.oncompanion.model.session.PreferencesCleanupJournal
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +44,17 @@ object ReminderRecovery {
   private const val JOB_ID = 0x524D
   private const val RENEWAL_JOB_ID = 0x524E
   private val RENEWAL_PERIOD = TimeUnit.DAYS.toMillis(1)
+  // Screens of the app that hold the live collectors: while one is open, they own the alarms
+  private val openScreens = AtomicInteger()
+  // Cached passes running in this process, so opening the app can stop them at once
+  private val passes = ConcurrentHashMap.newKeySet<Job>()
+
+  /**
+   * Whether a screen of the app is open, so its live collectors keep the alarms up to date: a
+   * cached pass would then race them and could schedule again the alarms of a deleted medication.
+   */
+  internal val appOpen: Boolean
+    get() = openScreens.get() > 0
 
   /** Requests cache restoration after boot; Android runs the work outside the receiver lifetime. */
   fun request(context: Context): Boolean =
@@ -71,11 +85,29 @@ object ReminderRecovery {
   }
 
   /**
-   * The foreground's live collectors take ownership instead of racing a stale cached pass. The
-   * daily renewal stays queued: it is what schedules the next days once the app is closed again.
+   * The foreground's live collectors take ownership instead of racing a stale cached pass: the
+   * reboot recovery is cancelled and any cached pass still running stops before it schedules
+   * anything. The daily renewal stays queued: it is what schedules the next days once the app is
+   * closed again.
    */
   fun foreground(context: Context) {
     context.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
+    passes.toList().forEach { it.cancel() }
+  }
+
+  /** Records that a screen holding the live collectors was created, so no cached pass starts. */
+  fun opened() {
+    openScreens.incrementAndGet()
+  }
+
+  /** Records that such a screen was destroyed: with none left, cached passes may run again. */
+  fun closed() {
+    openScreens.updateAndGet { (it - 1).coerceAtLeast(0) }
+  }
+
+  internal fun track(pass: Job) {
+    passes += pass
+    pass.invokeOnCompletion { passes -= pass }
   }
 }
 
@@ -91,21 +123,34 @@ class ReminderRecoveryJob : JobService() {
   override fun onStartJob(params: JobParameters): Boolean {
     val id = params.jobId
     works.remove(id)?.cancel()
-    works[id] = scope.launch {
-      val retry =
-          try {
-            // A permission block needs user action, not repeated background attempts.
-            withTimeout(20_000) { recover() } == ReminderRestoration.RETRY
-          } catch (_: TimeoutCancellationException) {
-            true
-          } catch (error: CancellationException) {
-            throw error
-          } catch (_: Exception) {
-            true
-          }
-      works.remove(id)
-      jobFinished(params, retry)
-    }
+    // While the app is open, its live collectors keep the alarms up to date
+    if (ReminderRecovery.appOpen) return false
+    lateinit var work: Job
+    work =
+        scope.launch(start = CoroutineStart.LAZY) {
+          val retry =
+              try {
+                // A permission block needs user action, not repeated background attempts.
+                withTimeout(20_000) { recover() } == ReminderRestoration.RETRY
+              } catch (_: TimeoutCancellationException) {
+                true
+              } catch (error: CancellationException) {
+                // Opening the app stopped this pass (Android's stop removes it first): it ends
+                // without a retry, as the live collectors took over
+                if (works[id] === work) {
+                  works.remove(id)
+                  jobFinished(params, false)
+                }
+                throw error
+              } catch (_: Exception) {
+                true
+              }
+          works.remove(id)
+          jobFinished(params, retry)
+        }
+    works[id] = work
+    ReminderRecovery.track(work)
+    work.start()
     return true
   }
 

@@ -60,6 +60,7 @@ class ReminderRecoveryTest {
     Dispatchers.setMain(dispatcher)
     SessionAccess.reopen()
     jobs.cancelAll()
+    while (ReminderRecovery.appOpen) ReminderRecovery.closed()
     context.getSharedPreferences("session_cleanup", Context.MODE_PRIVATE).edit().clear().commit()
     ReminderRecoveryProvider.restorer = ReminderRestorer { ReminderRestoration.COMPLETE }
   }
@@ -222,6 +223,38 @@ class ReminderRecoveryTest {
         runCurrent()
         assertTrue(shadowOf(service).isJobFinished)
         assertFalse(shadowOf(service).isRescheduleNeeded)
+        controller.destroy()
+      }
+
+  @Test
+  fun openingTheAppStopsARunningPass_beforeItSchedules_andNoPassStartsWhileItIsOpen() =
+      runTest(dispatcher) {
+        // The pass has read the cache; opening the app's live collectors then cancel the alarms
+        val read = CompletableDeferred<Unit>()
+        var scheduled = 0
+        ReminderRecoveryProvider.restorer = ReminderRestorer {
+          read.await()
+          scheduled++
+          ReminderRestoration.COMPLETE
+        }
+        val controller = Robolectric.buildService(ReminderRecoveryJob::class.java).create()
+        val service = controller.get()
+        assertTrue(service.onStartJob(paramsFor(2)))
+        runCurrent()
+        ReminderRecovery.opened()
+        ReminderRecovery.foreground(context)
+        read.complete(Unit)
+        runCurrent()
+        assertEquals(0, scheduled)
+        assertTrue(shadowOf(service).isJobFinished)
+        assertFalse(shadowOf(service).isRescheduleNeeded)
+        assertFalse(service.onStartJob(paramsFor(2)))
+        runCurrent()
+        assertEquals(0, scheduled)
+        ReminderRecovery.closed()
+        assertTrue(service.onStartJob(paramsFor(2)))
+        runCurrent()
+        assertEquals(1, scheduled)
         controller.destroy()
       }
 

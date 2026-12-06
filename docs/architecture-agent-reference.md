@@ -928,9 +928,14 @@ notification and exact-alarm access are still checked by the scheduler. A blocke
 request repeated background attempts: restoring permission and resuming the app retries through
 the live observers.
 
-Foreground startup and resume cancel pending recovery work before the live observers take over,
-so a delayed cached pass does not compete with current screen-driven observations. Android job
-interruption cancels its coroutine and never reports successful completion. Sign-in is handled by
+Foreground startup and resume cancel pending recovery work and stop any cached pass still
+running in the process before the live observers take over, so a delayed cached pass does not
+compete with current screen-driven observations (it could schedule again the alarms of a
+medication deleted meanwhile). From `MainActivity`'s creation to its destruction, while its live
+observers run, a job that starts does nothing (`ReminderRecovery.opened` / `closed`). Both jobs
+run in one `ReminderRecoveryJob` instance, which keeps the work of each job ID apart, so starting
+or stopping one never cancels the other. Android job interruption cancels its coroutine and never
+reports successful completion. Sign-in is handled by
 the auth observers, not by a receiver.
 
 `ReminderRecovery.renewDaily`, called at Activity startup, also queues a periodic, persisted run of
