@@ -31,6 +31,23 @@ class PreferencesCleanupJournalTest {
   }
 
   @Test
+  fun sharedFactoryKeepsOwnerAndPendingFlagAcrossIndependentReaders() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val journal = PreferencesCleanupJournal.from(context)
+    try {
+      journal.markPending("recovery-owner")
+      val receiver = PreferencesCleanupJournal.from(context)
+      assertTrue(receiver.pending)
+      assertEquals("recovery-owner", receiver.ownerUid)
+      receiver.setPending(false)
+      assertFalse(journal.pending)
+      assertNull(journal.ownerUid)
+    } finally {
+      journal.setPending(false)
+    }
+  }
+
+  @Test
   fun failedDurableCommitThrowsWithoutApplyingTheRecoveryFlag() {
     val actual =
         ApplicationProvider.getApplicationContext<Context>()
@@ -51,6 +68,9 @@ class PreferencesCleanupJournalTest {
         }
     org.junit.Assert.assertThrows(IllegalStateException::class.java) {
       PreferencesCleanupJournal(preferences).setPending(true)
+    }
+    org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+      PreferencesCleanupJournal(preferences).markPending("one")
     }
     assertFalse(applied)
     assertFalse(PreferencesCleanupJournal(actual).pending)

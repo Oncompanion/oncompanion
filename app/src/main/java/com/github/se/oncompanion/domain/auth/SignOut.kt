@@ -4,6 +4,8 @@ package com.github.se.oncompanion.domain.auth
 
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.reminder.ReminderCleanup
+import com.github.se.oncompanion.model.reminder.ReminderCleanupProvider
 import com.github.se.oncompanion.model.session.LocalSessionRepository
 import com.github.se.oncompanion.model.session.LocalSessionRepositoryProvider
 import com.github.se.oncompanion.model.session.SessionAccess
@@ -19,6 +21,12 @@ import kotlinx.coroutines.withTimeout
 interface CleanupJournal {
   /** Whether cleanup must finish before another session can open. */
   val pending: Boolean
+
+  /** Account retained until destructive cleanup finishes, also after authentication is cleared. */
+  val ownerUid: String?
+
+  /** Persists [ownerUid] together with the recovery flag before credentials are removed. */
+  fun markPending(ownerUid: String?)
 
   /** Durably records or clears the recovery requirement; throws if storage fails. */
   fun setPending(pending: Boolean)
@@ -47,6 +55,7 @@ class SignOut(
     private val scope: CoroutineScope =
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val timeoutMillis: Long = 10_000,
+    private val reminders: ReminderCleanup = ReminderCleanupProvider.cleanup,
 ) {
   private val mutableState = MutableStateFlow(SignOutState.IDLE)
   /** Current phase; only COMPLETE represents successful cleanup. */
@@ -146,10 +155,16 @@ class SignOut(
       val recovery = checkNotNull(journal) { "Cleanup journal must be initialized" }
       withTimeout(timeoutMillis) { local.freeze() }
       withTimeout(timeoutMillis) { local.seal() }
-      recovery.setPending(true)
+      val owner = recovery.ownerUid ?: expectedUid ?: auth.currentUser?.uid
+      recovery.markPending(owner)
       clearMemory()
       // Keep trying independent cleanup stages, but never unlock after any failure.
       var failure: Exception? = null
+      try {
+        reminders.clear(owner)
+      } catch (error: Exception) {
+        failure = error
+      }
       try {
         auth.signOut()
       } catch (error: Exception) {

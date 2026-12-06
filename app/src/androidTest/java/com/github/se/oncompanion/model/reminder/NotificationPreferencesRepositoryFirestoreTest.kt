@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.reminder
@@ -64,6 +65,24 @@ class NotificationPreferencesRepositoryFirestoreTest {
 
   private suspend fun current(uid: String = aliceUid) =
       withTimeout(10_000) { repository.observe(uid).first() }
+
+  @Test
+  fun cachedDisabledCategoriesReturnWithoutServer(): Unit = runBlocking {
+    repository.set(aliceUid, NotificationCategory.APPOINTMENTS, false)
+    repository.set(aliceUid, NotificationCategory.MEDICATIONS, false)
+    db.waitForPendingWrites().await()
+    db.disableNetwork().await()
+    try {
+      assertReturnsWithoutServer("cached notification choices") {
+        assertEquals(
+            NotificationPreferences(appointments = false, medications = false),
+            repository.getCached(aliceUid),
+        )
+      }
+    } finally {
+      db.enableNetwork().await()
+    }
+  }
 
   @Test
   fun theAppsRepository_savesInFirestore(): Unit = runBlocking {

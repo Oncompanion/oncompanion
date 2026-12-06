@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: Gemini <noreply@google.com>
 
 package com.github.se.oncompanion.ui.planning
 
@@ -110,6 +111,9 @@ class PlanningMedicationsTest {
     compose.onNodeWithText("Frequency: Mondays and Thursdays").assertIsDisplayed()
     compose.onNodeWithText("Frequency not specified").assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_no_set_time).assertIsDisplayed()
+    compose
+        .onNodeWithTag(C.Tag.planning_list)
+        .performScrollToNode(hasTestTag(C.Tag.planning_scheduled))
     compose.onNodeWithTag(C.Tag.planning_scheduled).assertIsDisplayed()
     screenshot("planning-medications-mixed.png")
     compose.onNodeWithTag(C.Tag.planning_next).performClick()
@@ -236,13 +240,24 @@ class PlanningMedicationsTest {
           compose.onAllNodesWithTag(C.Tag.planning_loading).fetchSemanticsNodes().isEmpty() &&
           compose.onAllNodesWithTag(C.Tag.planning_error).fetchSemanticsNodes().isEmpty()
 
+  // The header leaves the list little room on a phone, so the row can sit below the fold: scroll
+  // to it before checking it is shown once.
   private fun awaitMedication(date: LocalDate, name: String) {
     compose.waitUntil("one visible medication on the expected loaded Planning day", 10_000) {
       planningIsReady(date) &&
+          scrolledTo(name) &&
           compose.onAllNodesWithText(name).fetchSemanticsNodes().size == 1 &&
           compose.onNodeWithText(name).isDisplayed()
     }
   }
+
+  private fun scrolledTo(name: String): Boolean =
+      try {
+        compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasText(name))
+        true
+      } catch (_: AssertionError) {
+        false
+      }
 
   private fun screenshot(name: String) {
     val context = ApplicationProvider.getApplicationContext<Context>()
