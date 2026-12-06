@@ -48,16 +48,16 @@ import com.github.se.oncompanion.ui.common.LakeBanner
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
-import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.theme.Spacing
 
 /**
  * The Events tab (design: M2, "Events"): the Ligue's upcoming events.
  *
- * @param bottomBar what the bottom bar shows on every tab: its tabs and the Prescriptions badge
+ * @param bottomBar what the navigation shows on every tab: its tabs and the Prescriptions badge
  */
 @Composable
 fun EventsScreen(
@@ -67,19 +67,19 @@ fun EventsScreen(
     bottomBar: BottomBarUiState = BottomBarUiState(),
 ) {
   val uiState by viewModel.uiState.collectAsState()
-  EventsContent(
-      uiState = uiState,
-      onRetry = viewModel::loadEvents,
-      onEventClick = { event -> navigationActions.navigateTo(Screen.eventDetail(event.id)) },
-      modifier = modifier,
-      bottomBar = {
-        BottomNavigationBar(
-            selectedTab = Tab.EVENTS,
-            onTabSelected = { tab -> navigationActions.navigateToTab(tab.route) },
-            state = bottomBar,
-        )
-      },
-  )
+  TopLevelNavigation(
+      selectedTab = Tab.EVENTS,
+      onTabSelected = { tab -> navigationActions.navigateToTab(tab.route) },
+      state = bottomBar,
+  ) { navigationBar ->
+    EventsContent(
+        uiState = uiState,
+        onRetry = viewModel::loadEvents,
+        onEventClick = { event -> navigationActions.navigateTo(Screen.eventDetail(event.id)) },
+        modifier = modifier,
+        bottomBar = navigationBar,
+    )
+  }
 }
 
 /**

@@ -3,32 +3,46 @@
 package com.github.se.oncompanion.ui.navigation
 
 import android.content.Context
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.PHONE
+import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.assertSameColor
@@ -45,7 +59,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Tests of [BottomNavigationBar]. */
+/** Tests of [BottomNavigationBar], [NavigationRail] and [TopLevelNavigation]. */
 @RunWith(AndroidJUnit4::class)
 class BottomNavigationBarTest {
 
@@ -175,6 +189,7 @@ class BottomNavigationBarTest {
   private fun setThemedContent(
       state: BottomBarUiState = BottomBarUiState(),
       fontScale: Float = 1f,
+      rail: Boolean = false,
   ) {
     composeTestRule.setContent {
       val density = LocalDensity.current
@@ -182,7 +197,8 @@ class BottomNavigationBarTest {
         OncompanionTheme {
           colors = MaterialTheme.colorScheme
           labelMedium = MaterialTheme.typography.labelMedium
-          BottomNavigationBar(selectedTab = Tab.OVERVIEW, onTabSelected = {}, state = state)
+          if (rail) NavigationRail(selectedTab = Tab.OVERVIEW, onTabSelected = {}, state = state)
+          else BottomNavigationBar(selectedTab = Tab.OVERVIEW, onTabSelected = {}, state = state)
         }
       }
     }
@@ -298,6 +314,160 @@ class BottomNavigationBarTest {
     Tab.entries.forEach { composeTestRule.onNodeWithTag(it.testTag).assertIsFullyVisible() }
     composeTestRule
         .onNodeWithTag(C.Tag.bottom_navigation_prescriptions_badge, useUnmergedTree = true)
+        .assertIsDisplayed()
+  }
+
+  // ----- Rail on a short window -----
+
+  private fun setTopLevelScreen() {
+    composeTestRule.setContent {
+      TopLevelNavigation(selectedTab = Tab.OVERVIEW, onTabSelected = {}) { bottomBar ->
+        Scaffold(bottomBar = bottomBar) { padding -> Text("Screen", Modifier.padding(padding)) }
+      }
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun topLevelScreen_inLandscape_showsTheRail_andNoBar() {
+    setTopLevelScreen()
+
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
+    composeTestRule.onNodeWithText("Screen").assertIsDisplayed()
+  }
+
+  @Test
+  @Config(qualifiers = PHONE)
+  fun topLevelScreen_inPortrait_showsTheBar_andNoRail() {
+    setTopLevelScreen()
+
+    composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertDoesNotExist()
+  }
+
+  /** A window whose height the test changes, as when the phone is turned or split. */
+  private class ResizableWindow(height: Int) : WindowInfo {
+    var height by mutableIntStateOf(height)
+    override val isWindowFocused = true
+    override val containerSize: IntSize
+      get() = IntSize(1000, height)
+  }
+
+  @Test
+  fun topLevelScreen_keepsItsState_whenTheWindowCrossesTheLimit() {
+    val window = ResizableWindow(height = 2000)
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalWindowInfo provides window, LocalDensity provides Density(1f)) {
+        TopLevelNavigation(selectedTab = Tab.OVERVIEW, onTabSelected = {}) { bottomBar ->
+          Scaffold(bottomBar = bottomBar) { padding ->
+            var taps by remember { mutableIntStateOf(0) }
+            Text("Taps: $taps", Modifier.padding(padding).clickable { taps++ })
+          }
+        }
+      }
+    }
+    composeTestRule.onNodeWithText("Taps: 0").performClick()
+
+    // Short, tall, then short again: the screen keeps what the user did through each switch
+    for ((height, isRail) in listOf(400 to true, 2000 to false, 400 to true)) {
+      window.height = height
+      composeTestRule.onNodeWithText("Taps: 1").assertIsDisplayed()
+      composeTestRule
+          .onNodeWithTag(if (isRail) C.Tag.navigation_rail else C.Tag.bottom_navigation_bar)
+          .assertIsDisplayed()
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun rail_showsEveryTab_highlightsOnlyTheSelectedOne_andReportsClicks() {
+    var selectedTab by mutableStateOf(Tab.OVERVIEW)
+    val clicked = mutableListOf<Tab>()
+    composeTestRule.setContent {
+      NavigationRail(selectedTab = selectedTab, onTabSelected = { clicked += it })
+    }
+
+    Tab.entries.forEach { tab ->
+      composeTestRule
+          .onNode(hasTestTag(tab.testTag) and hasText(context.getString(tab.label)))
+          .assertIsDisplayed()
+      composeTestRule.runOnIdle { selectedTab = tab }
+      assertOnlySelected(tab)
+      composeTestRule.onNodeWithTag(tab.testTag).performClick()
+    }
+    composeTestRule.runOnIdle { assertEquals(Tab.entries.toList(), clicked) }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun rail_showsTheBadgeToThePatient_andOnlyTwoTabsToACaregiver() {
+    var caregiverMode by mutableStateOf(false)
+    composeTestRule.setContent {
+      NavigationRail(
+          selectedTab = Tab.OVERVIEW,
+          onTabSelected = {},
+          state = BottomBarUiState(caregiverMode, prescriptionsToReview = 2),
+      )
+    }
+    val badge =
+        composeTestRule.onNodeWithTag(
+            C.Tag.bottom_navigation_prescriptions_badge,
+            useUnmergedTree = true,
+        )
+
+    badge.assertIsDisplayed().assertContentDescriptionEquals("2 prescriptions to confirm")
+    composeTestRule.runOnIdle { caregiverMode = true }
+    listOf(Tab.OVERVIEW, Tab.EVENTS).forEach {
+      composeTestRule.onNodeWithTag(it.testTag).assertIsDisplayed()
+    }
+    listOf(Tab.PLANNING, Tab.PRESCRIPTIONS).forEach {
+      composeTestRule.onNodeWithTag(it.testTag).assertDoesNotExist()
+    }
+    badge.assertDoesNotExist()
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun rail_is96dpWide() {
+    setThemedContent(rail = true)
+
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertWidthIsEqualTo(96.dp)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun rail_selectedTab_hasA56dpWideDawnIndicator() {
+    setThemedContent(rail = true)
+
+    // The first tab's indicator is centered in the 96 dp rail, from x = 20 to 76, y = 20 to 52
+    val rail = composeTestRule.onNodeWithTag(C.Tag.navigation_rail)
+    val cases =
+        listOf(
+            Triple("left of the indicator", 18.dp, colors.surface),
+            Triple("inside its left end", 22.dp, colors.secondaryContainer),
+            Triple("inside its right end", 74.dp, colors.secondaryContainer),
+            Triple("right of the indicator", 78.dp, colors.surface),
+        )
+    for ((name, x, expected) in cases) assertSameColor(name, expected, rail.colorAt(x, 36.dp))
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun rail_atTheLargestFont_onASmallLandscapePhone_keepsEveryLabelWholeAndReachable() {
+    setThemedContent(BottomBarUiState(prescriptionsToReview = 1), fontScale = 2f, rail = true)
+
+    val sizes = labelSizes()
+    assertEquals("labels of different sizes: $sizes", 1, sizes.distinct().size)
+    // The tabs are taller than the window: the rail scrolls to each of them
+    Tab.entries.forEach {
+      composeTestRule.onNodeWithTag(it.testTag).performScrollTo().assertIsFullyVisible()
+    }
+    composeTestRule
+        .onNodeWithTag(C.Tag.bottom_navigation_prescriptions_badge, useUnmergedTree = true)
+        .performScrollTo()
         .assertIsDisplayed()
   }
 }

@@ -14,8 +14,8 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
-import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.LocalDate
 import java.time.ZoneId
@@ -61,21 +61,23 @@ class PlanningLandscapeTest {
     var added: LocalDate? = null
     compose.setContent {
       OncompanionTheme {
-        PlanningContent(
-            state(),
-            day,
-            zone,
-            PlanningActions(
-                { selected = it },
-                { previous++ },
-                { next++ },
-                { today++ },
-                {},
-                { added = it },
-            ),
-            bottomBar = { BottomNavigationBar(Tab.PLANNING, {}) },
-            now = day.atTime(12, 0).atZone(zone).toInstant(),
-        )
+        TopLevelNavigation(Tab.PLANNING, {}) { navigationBar ->
+          PlanningContent(
+              state(),
+              day,
+              zone,
+              PlanningActions(
+                  { selected = it },
+                  { previous++ },
+                  { next++ },
+                  { today++ },
+                  {},
+                  { added = it },
+              ),
+              bottomBar = navigationBar,
+              now = day.atTime(12, 0).atZone(zone).toInstant(),
+          )
+        }
       }
     }
     compose
@@ -84,7 +86,10 @@ class PlanningLandscapeTest {
     compose.onNodeWithTag(C.Tag.planningItem(entries.last().key)).assertIsFullyVisible()
     // Reaching the last row alone would pass with the broken, permanently fixed header.
     compose.onNodeWithTag(C.Tag.planning_week).assertIsNotDisplayed()
-    compose.onNodeWithTag(Tab.PLANNING.testTag).assertIsFullyVisible()
+    // The tabs are on the rail beside the calendar, not on a bar taking its height
+    compose.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
+    compose.onNodeWithTag(Tab.PLANNING.testTag).performScrollTo().assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.planning_add).also { it.assertIsFullyVisible() }.performClick()
     assertEquals(day, added)
     compose.onNodeWithTag(C.Tag.planning_list).performScrollToIndex(0)

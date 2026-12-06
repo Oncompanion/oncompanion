@@ -77,6 +77,8 @@ import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
 import com.github.se.oncompanion.ui.colorAt
 import com.github.se.oncompanion.ui.common.TodayMedication
 import com.github.se.oncompanion.ui.navigation.NavigationActions
+import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.overview.LatestEntry
 import com.github.se.oncompanion.ui.overview.NextUp
 import com.github.se.oncompanion.ui.overview.OverviewShortcut
@@ -579,10 +581,22 @@ class CaregiverOverviewScreenTest {
 
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun landscape_theDayAndItsActionsCanBeReached() {
+  fun landscape_showsTheRail_andTheDayAndItsActionsCanBeReached() {
     var state by
         mutableStateOf(shared.copy(sections = sections(PRESCRIPTIONS), latestEntry = latest()))
-    compose.setContent { CaregiverOverviewContent(state, "Alex", CaregiverOverviewActions()) }
+    compose.setContent {
+      TopLevelNavigation(Tab.OVERVIEW, {}) { navigationBar ->
+        CaregiverOverviewContent(
+            state,
+            "Alex",
+            CaregiverOverviewActions(),
+            bottomBar = navigationBar,
+        )
+      }
+    }
+
+    compose.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
 
     listOf(
             C.Tag.overview_next_up,
