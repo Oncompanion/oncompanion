@@ -126,7 +126,7 @@ class AppointmentReminderScreenTest {
         .performScrollTo()
         .assertTextContains("No reminder")
     compose.runOnIdle { vm.onTimeChange(LocalTime.NOON) }
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.appointment_save).performClick()
     compose.waitUntil { repository.appointments("uid-patient").isNotEmpty() }
     assertEquals(AppointmentReminder.NONE, repository.appointments("uid-patient").single().reminder)
   }
