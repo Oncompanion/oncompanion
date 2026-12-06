@@ -147,6 +147,8 @@ internal fun PlanningTopBar(
  * @param showSwitcher whether the switcher goes here rather than in the bar
  * @param withCalendar whether the date controls go here, `false` when the screen pins them on their
  *   own (at a large font)
+ * @param withDays whether the week's days and the day's heading show, `false` in a grid, which
+ *   shows its days itself
  */
 @Composable
 internal fun PlanningHeader(
@@ -158,6 +160,7 @@ internal fun PlanningHeader(
     showSwitcher: Boolean,
     onSelectView: (PlanningView) -> Unit,
     withCalendar: Boolean = true,
+    withDays: Boolean = true,
 ) {
   val fullDate = displayDateTimeFormats().date(state.selectedDate)
   Column {
@@ -178,7 +181,8 @@ internal fun PlanningHeader(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
-    if (withCalendar) PlanningCalendar(state, today, locale, actions)
+    if (withCalendar) PlanningCalendar(state, today, locale, actions, withDays)
+    if (!withDays) return@Column
     Text(
         if (state.selectedDate == today) stringResource(R.string.planning_today_date, fullDate)
         else fullDate,
@@ -189,13 +193,17 @@ internal fun PlanningHeader(
   }
 }
 
-/** The month with ‹ Today › to move between weeks, then the week's days to pick one. */
+/**
+ * The month with ‹ Today › to move between periods, then, with [withDays], the week's days to pick
+ * one.
+ */
 @Composable
 internal fun PlanningCalendar(
     state: PlanningUiState,
     today: LocalDate,
     locale: Locale,
     actions: PlanningActions,
+    withDays: Boolean = true,
 ) {
   Column {
     Row(
@@ -233,13 +241,15 @@ internal fun PlanningCalendar(
         Text("›")
       }
     }
-    WeekStrip(
-        state.weekStart,
-        state.selectedDate,
-        today,
-        locale,
-        actions.onDateSelected,
-    )
+    if (withDays) {
+      WeekStrip(
+          state.weekStart,
+          state.selectedDate,
+          today,
+          locale,
+          actions.onDateSelected,
+      )
+    }
   }
 }
 

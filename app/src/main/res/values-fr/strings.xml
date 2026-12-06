@@ -55,6 +55,13 @@
     <string name="planning_view_coming_soon">Cette vue arrive bientôt.</string>
     <string name="planning_error_for">Impossible de charger le planning de %1$s.</string>
     <string name="planning_error_hint">Veuillez réessayer.</string>
+    <string name="planning_grid_entry">%1$s, %2$s, %3$s, de %4$s à %5$s</string>
+    <string name="planning_grid_more">+%1$d</string>
+    <plurals name="planning_grid_more_description">
+        <item quantity="one">%2$s, %1$d autre entrée : %3$s</item>
+        <item quantity="many">%2$s, %1$d autres entrées : %3$s</item>
+        <item quantity="other">%2$s, %1$d autres entrées : %3$s</item>
+    </plurals>
     <string name="planning_title">Planning</string>
     <string name="planning_today_chip">Aujourd’hui · %1$s</string>
     <plurals name="planning_day_doses">
