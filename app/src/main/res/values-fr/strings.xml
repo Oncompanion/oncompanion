@@ -1016,6 +1016,7 @@
     <string name="reminder_permission_exact">Autorisez les alarmes et rappels dans les paramètres Android pour recevoir les rappels de rendez-vous à l’heure choisie.</string>
     <string name="reminder_permission_enable">Activer</string>
     <string name="reminder_permission_settings">Ouvrir les paramètres Android</string>
+    <string name="reminder_open_symptoms_summary">Ouvrir le résumé des symptômes</string>
     <string name="settings_accessibility">Accessibilité</string>
     <string name="settings_text_size">Taille du texte</string>
     <string name="settings_text_size_percent">%1$d%% · Réglage du téléphone</string>

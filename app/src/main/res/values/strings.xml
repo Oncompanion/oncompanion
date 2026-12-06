@@ -1138,6 +1138,8 @@
     <string name="reminder_permission_exact">Allow alarms and reminders in Android settings so appointment reminders can arrive at the chosen time.</string>
     <string name="reminder_permission_enable">Enable</string>
     <string name="reminder_permission_settings">Open Android settings</string>
+    <!-- Action button of an appointment reminder notification: opens the patient's symptoms summary for that appointment -->
+    <string name="reminder_open_symptoms_summary">Open symptoms summary</string>
     <string name="settings_accessibility">Accessibility</string>
     <string name="settings_text_size">Text size</string>
     <string name="settings_text_size_percent">%1$d%% · Phone setting</string>
