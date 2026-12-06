@@ -211,12 +211,20 @@ class SymptomSummaryViewModel(
     )
   }
 
-  /** The patient first, if they logged an entry, then each caregiver by their first entry. */
+  /**
+   * The patient first, if they logged an entry, then each caregiver by their first entry. People
+   * are told apart by uid, not name: two caregivers called Marc are both listed, and a removed
+   * caregiver whose entries saved different names is listed once, by their first entry's name.
+   */
   private fun loggedBy(days: List<JournalDay>, patientName: String?): List<String> {
     val entries = days.flatMap { it.entries }
     val patient = patientName?.takeIf { entries.any { it.entry.addedBy == null } }
-    val caregivers = entries.filter { it.entry.addedBy != null }.mapNotNull { it.addedByName }
-    return (listOfNotNull(patient) + caregivers).distinct()
+    val caregivers =
+        entries
+            .filter { it.entry.addedBy != null }
+            .distinctBy { it.entry.addedBy }
+            .mapNotNull { it.addedByName }
+    return listOfNotNull(patient) + caregivers
   }
 
   /** What the summary is built from, as the repositories last gave it. */

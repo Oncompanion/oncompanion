@@ -199,6 +199,24 @@ class SymptomSummaryViewModelTest {
   }
 
   @Test
+  fun loggedBy_listsEachPersonOnce_byUidRatherThanName() {
+    profiles.seed(UserProfile(uid = "alice", role = Role.PATIENT, firstName = "Alex"))
+    symptoms.seed(
+        "alice",
+        entry("own", "2026-11-02T08:00:00Z"),
+        // Two caregivers with the same name, and one with the patient's name
+        entry("marc's", "2026-11-03T08:00:00Z").copy(addedBy = "marc", addedByName = "Marc"),
+        entry("marco's", "2026-11-04T08:00:00Z").copy(addedBy = "marco", addedByName = "Marc"),
+        entry("alexis's", "2026-11-05T08:00:00Z").copy(addedBy = "alexis", addedByName = "Alex"),
+        // A removed caregiver whose name changed between their entries
+        entry("sam's", "2026-11-06T08:00:00Z").copy(addedBy = "sam", addedByName = "Sam"),
+        entry("samuel's", "2026-11-07T08:00:00Z").copy(addedBy = "sam", addedByName = "Samuel"),
+    )
+
+    assertEquals(listOf("Alex", "Marc", "Marc", "Alex", "Sam"), viewModel().shown().loggedBy)
+  }
+
+  @Test
   fun loggedBy_usesTheAccountsName_withoutAProfileName_orWhenTheProfileCantBeRead() {
     symptoms.seed("alice", entry("own", "2026-11-05T08:00:00Z"))
     val alex = signedIn(AuthUser(uid = "alice", displayName = "Alex Martin"))
