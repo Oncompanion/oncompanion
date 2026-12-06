@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.reminder
 
@@ -13,6 +14,7 @@ import android.content.Intent
 import com.github.se.oncompanion.domain.reminder.ReminderRecoveryProvider
 import com.github.se.oncompanion.domain.reminder.ReminderRestoration
 import com.github.se.oncompanion.model.session.PreferencesCleanupJournal
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,9 +32,15 @@ class ReminderBootReceiver : BroadcastReceiver() {
   }
 }
 
-/** Queues and cancels the job that restores reminder alarms from the cache after a reboot. */
+/**
+ * Queues and cancels the job that restores reminder alarms from the cache after a reboot, and keeps
+ * a daily run of the same job so the reminders of the next days are scheduled while the app stays
+ * closed.
+ */
 object ReminderRecovery {
   private const val JOB_ID = 0x524D
+  private const val RENEWAL_JOB_ID = 0x524E
+  private val RENEWAL_PERIOD = TimeUnit.DAYS.toMillis(1)
 
   /** Requests cache restoration after boot; Android runs the work outside the receiver lifetime. */
   fun request(context: Context): Boolean =
@@ -45,7 +53,27 @@ object ReminderRecovery {
                   .build()
           ) == JobScheduler.RESULT_SUCCESS
 
-  /** The foreground's live collectors take ownership instead of racing a stale cached pass. */
+  /**
+   * Makes sure the daily renewal is queued: medication reminders are only scheduled a few days
+   * ahead, and this run schedules the following days from the cache without the app being opened.
+   * Android keeps the job across reboots. One already queued is left as it is, so opening the app
+   * never pushes the next renewal back.
+   */
+  fun renewDaily(context: Context): Boolean {
+    val jobs = context.getSystemService(JobScheduler::class.java)
+    if (jobs.getPendingJob(RENEWAL_JOB_ID) != null) return true
+    return jobs.schedule(
+        JobInfo.Builder(RENEWAL_JOB_ID, ComponentName(context, ReminderRecoveryJob::class.java))
+            .setPeriodic(RENEWAL_PERIOD)
+            .setPersisted(true)
+            .build()
+    ) == JobScheduler.RESULT_SUCCESS
+  }
+
+  /**
+   * The foreground's live collectors take ownership instead of racing a stale cached pass. The
+   * daily renewal stays queued: it is what schedules the next days once the app is closed again.
+   */
   fun foreground(context: Context) {
     context.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
   }

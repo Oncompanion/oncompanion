@@ -667,7 +667,8 @@ pops to the medication and then the original Planning day and scroll position.
 (`observeMedications`: confirmed prescriptions only, so a caregiver's waits for the patient)
 and schedules one reminder per reminder time with the `ReminderScheduler`, every day from the start
 date to the end of the duration. Each alarm rings once, so only the next 3 days are scheduled:
-collecting `observe()` again, when the app opens, adds the following days. A time already passed is
+collecting `observe()` again, when the app opens, or the daily renewal job (see
+[Android reboot integration](#android-reboot-integration)) adds the following days. A time already passed is
 never caught up, and a time rings where the patient is (the phone's time zone). The notification
 says the medication's name, dosage and frequency as recorded. While the patient turns medication
 reminders off in their notification preferences, no reminder is wanted, so the scheduled ones are
@@ -684,8 +685,9 @@ still to come is scheduled again, as Android removes the app's alarms when it lo
 access and the plans can't tell. A reminder's ID starts with its prescription's
 (`rx/med@2030-01-01T18:00`), so a tap opens that prescription's detail, after the same account
 and patient checks as an appointment reminder (`ReminderTarget`). Sign-out cleanup cancels the account's alarms and clears its receipts, and cache-only reboot recovery rebuilds eligible alarms.
-Only the next 3 days are scheduled, so a patient who does not open the app for 3 days gets no
-more medication reminders until they do. Reboot recovery does not provide rolling renewal.
+The same cache-only pass runs once a day, so the medication reminders keep ringing for a whole
+prescription while the app stays closed. A renewal schedules only times still to come, and keeps
+one alarm per reminder key.
 
 ## Device settings
 
@@ -929,8 +931,13 @@ the live observers.
 Foreground startup and resume cancel pending recovery work before the live observers take over,
 so a delayed cached pass does not compete with current screen-driven observations. Android job
 interruption cancels its coroutine and never reports successful completion. Sign-in is handled by
-the auth observers, not by a receiver. This restores alarms after reboot, not rolling medication
-renewal while the app stays unopened beyond its three-day window. A force-stop clears the alarms,
+the auth observers, not by a receiver.
+
+`ReminderRecovery.renewDaily`, called at Activity startup, also queues a periodic, persisted run of
+`ReminderRecoveryJob` once a day, with its own job ID. Foreground startup and resume leave it
+queued, and one already queued is kept, so opening the app never pushes it back. Each run moves
+the medication reminders' three-day window forward while the app stays unopened; for a caregiver
+or a signed-out phone it schedules nothing. A force-stop clears the alarms,
 and Android sends the app no broadcast until the user opens it again, so they come back then.
 `PreferencesCleanupJournal.from(context)` opens the same persisted sign-out fence in all three paths.
 
