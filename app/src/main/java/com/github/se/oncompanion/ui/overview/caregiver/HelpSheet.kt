@@ -46,8 +46,8 @@ import java.time.LocalDate
 
 /**
  * "♡ | + Help Alex", right of "Alex's day" (design: M3, "Help Alex sheet"): the heart writes the
- * patient a gentle note, the rest opens what the caregiver may do for them. Each half is a 48 dp
- * target.
+ * patient a gentle note, the rest opens what the caregiver may do for them. Drawn 36 dp tall, each
+ * half still a 48 dp target.
  */
 @Composable
 internal fun HelpPill(patientName: String, onWriteNote: () -> Unit, onClick: () -> Unit) {
@@ -61,7 +61,8 @@ internal fun HelpPill(patientName: String, onWriteNote: () -> Unit, onClick: () 
       Box(
           contentAlignment = Alignment.Center,
           modifier =
-              Modifier.sizeIn(minWidth = TARGET, minHeight = TARGET)
+              // Touch reaches 48 dp past the drawn height without growing it
+              Modifier.sizeIn(minWidth = TARGET, minHeight = PILL_HEIGHT)
                   .clickable(role = Role.Button, onClick = onWriteNote)
                   .testTag(C.Tag.caregiver_overview_note),
       ) {
@@ -76,7 +77,7 @@ internal fun HelpPill(patientName: String, onWriteNote: () -> Unit, onClick: () 
           color = LocalContentColor.current.copy(alpha = DIVIDER_ALPHA),
       )
       Row(
-          Modifier.heightIn(min = TARGET)
+          Modifier.heightIn(min = PILL_HEIGHT)
               .clickable(role = Role.Button, onClick = onClick)
               .padding(horizontal = Spacing.md)
               .testTag(C.Tag.caregiver_overview_help),

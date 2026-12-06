@@ -12,10 +12,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -1193,6 +1196,19 @@ class CaregiverOverviewScreenTest {
     compose
         .onNodeWithTag(C.Tag.gentleNotePhrase(NotePhrase.THINKING_OF_YOU.name))
         .assertIsSelected()
+  }
+
+  @Test
+  fun thePill_isDrawn36dpTall_withBothHalves48dpToTouch() {
+    showAlexsOverview(alexWhoLets(SYMPTOMS))
+    listOf(C.Tag.caregiver_overview_note, C.Tag.caregiver_overview_help).forEach { half ->
+      compose
+          .onNodeWithTag(half)
+          .performScrollTo()
+          .assertHeightIsEqualTo(36.dp)
+          .assertTouchHeightIsEqualTo(48.dp)
+    }
+    compose.onNodeWithTag(C.Tag.caregiver_overview_note).assertTouchWidthIsEqualTo(48.dp)
   }
 
   @Test
