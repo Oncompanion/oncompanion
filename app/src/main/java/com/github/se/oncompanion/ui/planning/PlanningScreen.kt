@@ -24,6 +24,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -74,6 +78,8 @@ import kotlinx.coroutines.launch
  * @property onAddAppointment opens the appointment form on a day; `null` when adding isn't offered
  * @property onItemClick opens an entry; `null` when entries can't be opened
  * @property canOpenItem whether an entry can be opened
+ * @property onSelectView shows another view: List or Week
+ * @property onOpenInList shows a day of a grid in the List, with the keys of the entries tapped
  */
 data class PlanningActions(
     val onDateSelected: (LocalDate) -> Unit,
@@ -84,6 +90,8 @@ data class PlanningActions(
     val onAddAppointment: ((LocalDate) -> Unit)? = null,
     val onItemClick: ((PlanningItem) -> Unit)? = null,
     val canOpenItem: (PlanningItem) -> Boolean = { true },
+    val onSelectView: (PlanningView) -> Unit = {},
+    val onOpenInList: (LocalDate, Set<String>) -> Unit = { _, _ -> },
 )
 
 /**
@@ -143,6 +151,8 @@ fun PlanningScreen(
               viewModel::retry,
               onAddAppointment = onAddAppointment,
               onItemClick = openItem,
+              onSelectView = viewModel::selectView,
+              onOpenInList = viewModel::openInList,
           ),
       modifier = modifier,
       bottomBar = {
@@ -209,12 +219,18 @@ fun PlanningContent(
   // clear of the button (a floating action never covers another one)
   var addHeight by remember { mutableStateOf(0.dp) }
   val listEnd = if (floatingAdd) addHeight + Spacing.lg * 2 else Spacing.lg
-  // Only List is built: the other views say they're coming and the list stays
+  val isWeek = state.view == PlanningView.WEEK
+  // A grid adds on today when it shows it, else on its first day
+  val addDate =
+      if (isWeek) today.takeIf { it in state.period } ?: state.period.start else state.selectedDate
+  // Only List and Week are built: the other views say they're coming and the current one stays
   val snackbar = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
   val comingSoon = stringResource(R.string.planning_view_coming_soon)
   val onSelectView: (PlanningView) -> Unit = { view ->
-    if (view != PlanningView.LIST) {
+    if (view == PlanningView.LIST || view == PlanningView.WEEK) {
+      actions.onSelectView(view)
+    } else {
       scope.launch {
         snackbar.currentSnackbarData?.dismiss()
         snackbar.showSnackbar(comingSoon)
@@ -244,8 +260,7 @@ fun PlanningContent(
             onSelectView,
             switcherInBar = compact,
             onBack = onBack,
-            onAdd =
-                actions.onAddAppointment?.takeIf { addInBar }?.let { { it(state.selectedDate) } },
+            onAdd = actions.onAddAppointment?.takeIf { addInBar }?.let { { it(addDate) } },
         )
       },
       bottomBar = bottomBar,
@@ -260,6 +275,32 @@ fun PlanningContent(
     Box(Modifier.fillMaxSize().padding(innerPadding)) {
       // On short screens, keep the floating action clear of the scrolling calendar and agenda.
       Column(Modifier.padding(end = if (compact && floatingAdd) FLOATING_ADD_ROOM else 0.dp)) {
+        if (isWeek) {
+          PlanningWeek(
+              state,
+              zoneId,
+              locale,
+              now,
+              actions,
+              caregiverOf,
+              gridEnd = listEnd,
+              scrollsTop = compact || largeFont || reminderNotice != null,
+              modifier = Modifier.weight(1f),
+          ) {
+            PlanningHeader(
+                state,
+                today,
+                locale,
+                actions,
+                caregiverOf,
+                showSwitcher = !compact,
+                onSelectView = onSelectView,
+                withDays = false,
+            )
+            reminderNotice?.invoke()
+          }
+          return@Column
+        }
         if (largeFont) PlanningCalendar(state, today, locale, actions) else if (!compact) header()
         PlanningAgenda(
             state,
@@ -285,7 +326,7 @@ fun PlanningContent(
         if (!floatingAdd) return@let
         val addLabel = stringResource(R.string.planning_add)
         FloatingActionButton(
-            onClick = { onAdd(state.selectedDate) },
+            onClick = { onAdd(addDate) },
             modifier =
                 Modifier.align(Alignment.BottomEnd)
                     .padding(Spacing.lg)
@@ -509,6 +550,96 @@ internal fun PlanningAgenda(
   }
 }
 
+/**
+ * The Week grid of [state]'s period under the controls of [top], or what stands in for it: the
+ * not-shared message for a caregiver, then placeholders while nothing is read yet, or the error and
+ * its Retry.
+ *
+ * @param gridEnd room below the end of the day, for the floating Add button
+ * @param scrollsTop whether [top] scrolls away above the grid, on a short window or at a large
+ *   font, so the hours keep the whole height
+ */
+@Composable
+private fun PlanningWeek(
+    state: PlanningUiState,
+    zoneId: ZoneId,
+    locale: Locale,
+    now: Instant,
+    actions: PlanningActions,
+    caregiverOf: String?,
+    gridEnd: Dp,
+    scrollsTop: Boolean,
+    modifier: Modifier,
+    top: @Composable () -> Unit,
+) {
+  // The last week of year 9999 stops at its last supported day
+  val days =
+      (0 until DAYS_PER_WEEK)
+          .map { state.period.start.plusDays(it.toLong()) }
+          .filter(PlanningDates::isSupported)
+  val hasItems = days.any { !state.itemsByDay[it].isNullOrEmpty() }
+  val notShared = state.isNotShared && caregiverOf != null
+  val showsGrid = !notShared && (hasItems || !(state.isLoading || state.hasError))
+  val errorTitle =
+      caregiverOf?.let { stringResource(R.string.planning_error_for, it) }
+          ?: stringResource(R.string.planning_error)
+  val scrolls = scrollsTop || !showsGrid
+  val outer = rememberScrollState()
+  // Scrolling up first moves the controls out of sight, then the hours
+  val controlsFirst =
+      remember(outer) {
+        object : NestedScrollConnection {
+          override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
+              if (available.y < 0) Offset(0f, -outer.dispatchRawDelta(-available.y))
+              else Offset.Zero
+        }
+      }
+  BoxWithConstraints(modifier.fillMaxWidth()) {
+    val viewport = maxHeight
+    Column(
+        Modifier.fillMaxSize()
+            .then(
+                if (scrolls) Modifier.nestedScroll(controlsFirst).verticalScroll(outer)
+                else Modifier
+            )
+    ) {
+      top()
+      when {
+        notShared -> NotSharedMessage(caregiverOf.orEmpty(), CarePermission.PLANNING)
+        !showsGrid ->
+            if (state.hasError) PlanningErrorCard(errorTitle, actions.onRetry)
+            else PlanningSkeleton()
+        else -> {
+          // Cached entries stay readable while they refresh or after a failed read
+          if (state.isLoading) {
+            val label = stringResource(R.string.planning_loading)
+            LinearProgressIndicator(
+                Modifier.fillMaxWidth().testTag(C.Tag.planning_loading).semantics {
+                  contentDescription = label
+                }
+            )
+          }
+          if (state.hasError) PlanningErrorCard(errorTitle, actions.onRetry)
+          val local = now.atZone(zoneId)
+          PlanningGrid(
+              PlanningView.WEEK,
+              days,
+              state.itemsByDay,
+              WeekSizes,
+              state.today,
+              zoneId,
+              locale,
+              nowMinute = local.hour * 60 + local.minute,
+              onOpenInList = actions.onOpenInList,
+              modifier = if (scrolls) Modifier.height(viewport) else Modifier.weight(1f),
+              gridEnd = gridEnd,
+          )
+        }
+      }
+    }
+  }
+}
+
 @Composable
 private fun AgendaHeading(@StringRes label: Int, tag: String) {
   Text(
@@ -597,3 +728,6 @@ private val ROW_MAX_WIDTH = 512.dp
 
 /** Room kept at the end of a compact row for the floating Add button beside it. */
 private val FLOATING_ADD_ROOM = 88.dp
+
+/** The days the Week grid shows, Monday to Sunday. */
+private const val DAYS_PER_WEEK = 7
