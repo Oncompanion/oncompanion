@@ -35,6 +35,7 @@ import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation.PENDING
+import com.github.se.oncompanion.model.note.Note
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.settings.DateFormatPreference
@@ -57,6 +58,8 @@ import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -293,6 +296,53 @@ class CircleNotificationCardTest {
     assertEquals(listOf(Screen.eventDetail("yoga")), opened)
   }
 
+  private val longNote =
+      Note(id = "note-1", text = "Thinking of you today. ".repeat(13).trim(), senderUid = "marc")
+
+  /** A note says who sent it and when, without a verb, then what it says; there is no page. */
+  @Test
+  fun aNote_saysWhoAndWhen_thenItsText_withNothingToOpen() {
+    val note = longNote.copy(text = "Thinking of you today")
+    showItem(
+        NotificationKind.NOTE_SENT,
+        note.id,
+        CircleItem.OfNote(note),
+        LocalTime.of(9, 12),
+        "Marc",
+    )
+
+    compose.onNodeWithText("Marc · 09:12").assertIsDisplayed()
+    compose.onNodeWithText("Thinking of you today").assertIsDisplayed()
+    compose.onNodeWithTag(linkOf(NotificationKind.NOTE_SENT, note.id)).assertDoesNotExist()
+  }
+
+  /** At the largest font on a small phone, a note of 300 characters still shows all of it. */
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
+  fun largestFont_onASmallPhone_showsALongNoteWhole() {
+    assertTrue(longNote.text.length in 290..Note.MAX_LENGTH)
+    compose.setContent {
+      OncompanionTheme {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          CircleNotificationCard(
+              CircleCard(
+                  notification.copy(kind = NotificationKind.NOTE_SENT, itemId = longNote.id),
+                  LocalTime.NOON,
+                  CircleItem.OfNote(longNote),
+              ),
+              { opened += it },
+          )
+        }
+      }
+    }
+
+    val layout = compose.onNodeWithText(longNote.text).textLayout()
+    assertTrue(layout.lineCount > 1)
+    assertFalse(layout.hasVisualOverflow)
+    assertFalse(layout.isLineEllipsized(layout.lineCount - 1))
+  }
+
   @Test
   fun anEventNotOnThePhoneYet_saysItWillShow_andStillOpensItsPage() {
     showItem(
@@ -312,12 +362,13 @@ class CircleNotificationCardTest {
   }
 
   @Test
-  fun eachGoneItem_saysSo_withNothingToOpen() {
+  fun eachGoneItem_saysSo_withNothingToOpen_butAMissingNoteIsOnItsWay() {
     val cases =
         mapOf(
             NotificationKind.SYMPTOM_LOGGED to R.string.symptom_detail_not_found_title,
             NotificationKind.APPOINTMENT_ADDED to R.string.circle_sheet_appointment_gone,
             NotificationKind.EVENT_CONFIRMED to R.string.circle_sheet_event_gone,
+            NotificationKind.NOTE_SENT to R.string.circle_sheet_note_pending,
         )
     compose.setContent {
       OncompanionTheme {

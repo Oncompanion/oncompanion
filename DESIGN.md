@@ -309,7 +309,7 @@ Warm off-white surface (`#FBF8F4`), white cards (`#FFFFFF`), ink (`#1F2A30`) and
 The *Horizon* variables give each time of day its sky and lake: dawn 05:00–11:00, day 11:00–18:00, dusk 18:00–05:00, in both themes. Text on the illustrations always uses *On Horizon*.
 
 ### Stone
-The patient's Overview sits on a warm stone page (`#E2DDD5`; dark `#1C252A`) under off-white cards (`#FAF8F5`, with a 1 dp hairline of ink at 8 %; dark `#0F1416`, no hairline). At night the "How do you feel?" dock is lighter than the other cards (`#26343C`), and the check-in's heart sits on a Dawn disc (`#6B3B1F`) instead of teal. Frequency chips and check-in tiles are a darker stone (`#E6E1D8`; dark chips `#26343C`, tiles `#1F2629`). Card badges are teal by day and the dark primary container (`#134F5B`) at night. In code: `MaterialTheme.lakeColors.stone`.
+The patient's Overview sits on a warm stone page (`#E2DDD5`; dark `#1C252A`) under off-white cards (`#FAF8F5`, with a 1 dp hairline of ink at 8 %; dark `#0F1416`, no hairline). At night the "How do you feel?" dock is lighter than the other cards (`#26343C`), and the check-in's heart sits on a Dawn disc (`#6B3B1F`) instead of teal. In the "Your circle" sheet, a note's badge sits on a Dawn disc too (`#FADBC8`, dark `#6B3B1F`), as Figma draws it. Frequency chips and check-in tiles are a darker stone (`#E6E1D8`; dark chips `#26343C`, tiles `#1F2629`). Card badges are teal by day and the dark primary container (`#134F5B`) at night. In code: `MaterialTheme.lakeColors.stone`.
 
 ### Dark theme
 Every role has a Dark value in the variables (surface `#151B1E`, primary `#9AD0DC`, primary container `#134F5B`). The dark theme is designed from those values, never by inverting colours. The scan camera is always dark.
@@ -404,6 +404,9 @@ Time, title, detail and a 48 dp check target. A taken dose dims (On Surface Vari
 ### Progress
 Circular progress, 48 dp, centered where the content will appear; the small on-primary variant sits inside a button ("Signing you in…").
 
+### Chart
+The symptoms summary's "How hard each day felt", in a white card: a 96 dp plot (taller with large text, so each band fits its label) with 1 dp Outline Variant lines topping the Mild, Moderate and Severe bands, labeled in Label Small. One Primary bar per day, Small corners, 55 % of the day's width and 10 dp at most; an 8 dp open dot with a 1.5 dp border for a day logged without an intensity. Dates in Label Small under the first day and every seventh, then the last ("Today").
+
 ## Patterns
 
 ### Loading, empty, error, offline
@@ -432,7 +435,7 @@ The sun says what is happening:
 - **Remove animations on**: no breathing; every change is immediate.
 
 ### Reminders
-Android notifications with the ribbon icon: what and when ("Oncology check-up at 09:30", "In 1 hour · HUG"). Caregiver reminders start with the patient's name. Reminders never advise and never say whether a dose was taken. Each category (appointments, events, medications) has a switch in Profile.
+Android notifications with the ribbon icon: what and when ("Oncology check-up at 09:30", "In 1 hour · HUG"). Caregiver reminders start with the patient's name. Reminders never advise and never say whether a dose was taken. Each category (appointments, events, medications) has a switch in Settings → Notifications. A caregiver has one set of these switches for each patient they follow, under the patient's first name; a category the patient doesn't share is disabled and says so ("Marc doesn't share Prescriptions with you").
 
 ## Do's and Don'ts
 

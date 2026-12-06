@@ -4,6 +4,7 @@ package com.github.se.oncompanion.domain.reminder
 
 import com.github.se.oncompanion.model.appointment.*
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.event.*
 import com.github.se.oncompanion.model.medication.*
 import com.github.se.oncompanion.model.reminder.*
 import com.github.se.oncompanion.model.session.SessionAccess
@@ -73,7 +74,16 @@ class RestoreRemindersTest {
           auth,
           appointmentCoordinator,
           medicationCoordinator,
+          FakeEventRepository(emptyList()),
+          FakeEventRegistrationRepository(),
           settings,
+          ReconcileEventReminders(
+              EventReminderText { ReminderText(it.title, it.place) },
+              auth,
+              scheduler,
+              FakeAppointmentReminderPlans(),
+              clock,
+          ),
       )
 
   @Before

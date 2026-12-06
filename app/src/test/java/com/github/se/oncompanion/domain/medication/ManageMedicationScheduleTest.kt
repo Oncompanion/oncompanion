@@ -280,6 +280,12 @@ class ManageMedicationScheduleTest {
       assertEquals("Dr. House", updated.prescribedBy)
       assertEquals(listOf("sam", "Sam"), listOf(updated.addedBy, updated.addedByName))
       assertEquals(after, updated.confirmation)
+      // Only confirming it answers it, so the caregiver learns when
+      assertEquals(
+          "$before",
+          before == PrescriptionConfirmation.PENDING,
+          updated.answeredAt != null,
+      )
     }
   }
 
@@ -310,6 +316,8 @@ class ManageMedicationScheduleTest {
       assertEquals("sam", updated.editedBy)
       assertEquals("Sam", updated.editedByName)
       assertEquals("Dr. Rossi", updated.prescribedBy)
+      // A caregiver's edit never answers for the patient
+      assertNull(updated.answeredAt)
     }
     // Editing the pending entry never exposes its medications to reminders.
     val reminded = repository.observeMedications(uid).first()
@@ -415,6 +423,7 @@ class ManageMedicationScheduleTest {
       assertEquals("$before", isPending, rejected)
       assertEquals("$before", isPending, repository.rejectedOf(uid).any { it.id == saved.id })
       assertEquals(after, now.confirmation)
+      assertEquals("$before", isPending, now.answeredAt != null)
       // It keeps who added it, so the caregiver can see it was rejected
       assertEquals("Sam", now.addedByName)
     }

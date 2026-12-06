@@ -63,9 +63,10 @@ import java.time.ZoneId
  * One thing a member of the care circle did for the patient, in the "Your circle" sheet: who and
  * when, the item as it is now, and the way to open it (design: M3, "Overview · Patient · Care
  * circle · Note and prescription"), (design: M3, "Overview · Patient · Care circle · Prescription
- * states"), (design: M3, "Overview · Patient · Care circle · Event states"). A prescription still
- * waiting for the patient is outlined in dawn, like the app's other "look at this" content
- * (DESIGN.md: check).
+ * states"), (design: M3, "Overview · Patient · Care circle · Event states"), (design: M3, "Overview
+ * · Patient · Care circle · Note only"). A note shows all its text and opens nothing. A
+ * prescription still waiting for the patient is outlined in dawn, like the app's other "look at
+ * this" content (DESIGN.md: check).
  *
  * @param onOpen opens this route, picked when the card is tapped by
  *   [com.github.se.oncompanion.ui.navigation.route]: for a prescription, the review form while it
@@ -84,7 +85,9 @@ fun CircleNotificationCard(
   val waiting =
       (item as? CircleItem.OfPrescription)?.prescription?.confirmation ==
           PrescriptionConfirmation.PENDING
-  val open = { onOpen(notification.route(item)) }
+  val open: () -> Unit = { notification.route(item)?.let(onOpen) }
+  // A note's badge sits on a Dawn disc, as Figma draws it (DESIGN.md, the patient's Overview)
+  val note = notification.kind == NotificationKind.NOTE_SENT
   val openTag = C.Tag.circleSheetOpen(notification.id)
   Surface(
       shape = MaterialTheme.shapes.large,
@@ -97,13 +100,17 @@ fun CircleNotificationCard(
   ) {
     Row(Modifier.padding(Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
       Box(
-          Modifier.size(BADGE).background(stone.badge, MaterialTheme.shapes.full),
+          Modifier.size(BADGE)
+              .background(
+                  if (note) colors.secondaryContainer else stone.badge,
+                  MaterialTheme.shapes.full,
+              ),
           contentAlignment = Alignment.Center,
       ) {
         Icon(
             painterResource(notification.kind.icon),
             contentDescription = null,
-            tint = stone.onBadge,
+            tint = if (note) colors.onSecondaryContainer else stone.onBadge,
         )
       }
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -147,6 +154,9 @@ fun CircleNotificationCard(
                 openTag = openTag,
             )
           }
+          // All of it, however long: there is no page with the note
+          is CircleItem.OfNote ->
+              Text(text = item.note.text, style = MaterialTheme.typography.bodyLarge)
           is CircleItem.OfEvent ->
               ItemLines(
                   title = item.event.title,
@@ -175,6 +185,7 @@ private val NotificationKind.icon: Int
         NotificationKind.SYMPTOM_LOGGED -> R.drawable.ic_pen
         NotificationKind.APPOINTMENT_ADDED -> R.drawable.ic_calendar
         NotificationKind.EVENT_CONFIRMED -> R.drawable.ic_tab_events
+        NotificationKind.NOTE_SENT -> R.drawable.ic_heart
       }
 
 /** Who did it and when: "Marc · 08:05 · added", "Sophie · 07:50 · logged for you"... */
@@ -186,9 +197,13 @@ private val NotificationKind.who: Int
         NotificationKind.SYMPTOM_LOGGED -> R.string.circle_sheet_logged_for_you
         NotificationKind.APPOINTMENT_ADDED -> R.string.circle_sheet_added_appointment
         NotificationKind.EVENT_CONFIRMED -> R.string.circle_sheet_confirmed_for_you
+        NotificationKind.NOTE_SENT -> R.string.circle_sheet_note_from
       }
 
-/** What the card says once its item is gone, as its page would. */
+/**
+ * What the card says while its item isn't on the phone: gone, as its page would say. A note can't
+ * be gone while its card shows, since both expire together, so a missing note is still on its way.
+ */
 private val NotificationKind.gone: Int
   @StringRes
   get() =
@@ -197,6 +212,7 @@ private val NotificationKind.gone: Int
         NotificationKind.SYMPTOM_LOGGED -> R.string.symptom_detail_not_found_title
         NotificationKind.APPOINTMENT_ADDED -> R.string.circle_sheet_appointment_gone
         NotificationKind.EVENT_CONFIRMED -> R.string.circle_sheet_event_gone
+        NotificationKind.NOTE_SENT -> R.string.circle_sheet_note_pending
       }
 
 /**

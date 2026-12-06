@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.event
@@ -8,7 +9,9 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /**
  * [EventRepository] backed by a fixed list, for tests. By default it returns a few sample events,
@@ -24,20 +27,28 @@ class FakeEventRepository(
     private val now: () -> LocalDateTime = LocalDateTime::now,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) : EventRepository {
+  private val entries = MutableStateFlow(events)
+
+  /** Replaces the fictional event list, as a synchronized edit or deletion would. */
+  fun seed(vararg events: Event) {
+    entries.value = events.toList()
+  }
 
   override fun getUpcomingEvents(): Flow<List<Event>> {
     val from = now()
-    return flowOf(
-        events.filterNot { it.startDateTime.isBefore(from) }.sortedBy { it.startDateTime }
-    )
+    return entries.map { all ->
+      all.filterNot { it.startDateTime.isBefore(from) }.sortedBy { it.startDateTime }
+    }
   }
 
   override fun observeEvents(from: Instant, until: Instant): Flow<List<Event>> {
-    val inRange = events.filter { it.startDateTime.atZone(zone()).toInstant() in from..<until }
-    return flowOf(inRange.sortedBy { it.startDateTime })
+    return entries.map { all ->
+      all.filter { it.startDateTime.atZone(zone()).toInstant() in from..<until }
+          .sortedBy { it.startDateTime }
+    }
   }
 
-  override suspend fun getEvent(id: String): Event? = events.find { it.id == id }
+  override suspend fun getEvent(id: String): Event? = entries.value.find { it.id == id }
 
   override fun observeEvent(id: String): Flow<EventLookup> =
       flowOf(events.find { it.id == id }?.let(EventLookup::Found) ?: EventLookup.Gone)

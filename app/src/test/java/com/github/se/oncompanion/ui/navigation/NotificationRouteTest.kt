@@ -10,6 +10,7 @@ import com.github.se.oncompanion.model.notification.NotificationKind
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -70,5 +71,11 @@ class NotificationRouteTest {
     for ((kind, expected) in cases) {
       assertEquals("$kind", expected, added.copy(kind = kind, itemId = "item-1").route(null))
     }
+  }
+
+  /** A note has no page: its card shows it all. */
+  @Test
+  fun aNote_leadsNowhere() {
+    assertNull(added.copy(kind = NotificationKind.NOTE_SENT, itemId = "note-1").route(null))
   }
 }

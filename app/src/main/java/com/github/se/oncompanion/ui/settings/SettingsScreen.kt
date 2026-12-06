@@ -39,7 +39,7 @@ import kotlin.math.roundToInt
 
 /**
  * Opens the device preferences; unfinished categories remain hidden. The Notifications row shows
- * only when [onNotifications] is given, for a patient.
+ * only when [onNotifications] is given.
  */
 @Composable
 fun SettingsScreen(
@@ -138,7 +138,6 @@ internal fun SettingsContent(
         }
       }
     }
-    // Only a patient gets reminders of their own
     if (onNotifications != null) {
       Surface(
           shape = MaterialTheme.shapes.large,

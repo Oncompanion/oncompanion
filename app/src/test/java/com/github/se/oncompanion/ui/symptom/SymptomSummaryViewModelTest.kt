@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.ui.symptom
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.domain.symptom.SummaryPeriod
 import com.github.se.oncompanion.model.appointment.Appointment
 import com.github.se.oncompanion.model.appointment.AppointmentType
 import com.github.se.oncompanion.model.appointment.FakeAppointmentRepository
@@ -13,6 +14,9 @@ import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
+import com.github.se.oncompanion.model.user.FakeUserProfileRepository
+import com.github.se.oncompanion.model.user.Role
+import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.Clock
 import java.time.Instant
@@ -41,6 +45,7 @@ class SymptomSummaryViewModelTest {
   private val symptoms = FakeSymptomRepository(clock = { now })
   private val appointments = FakeAppointmentRepository()
   private val circle = FakeCareCircleRepository()
+  private val profiles = FakeUserProfileRepository()
 
   private val blood =
       Appointment(
@@ -57,10 +62,8 @@ class SymptomSummaryViewModelTest {
           occurredAt = Instant.parse(occurredAt),
       )
 
-  private fun signedIn() =
-      FakeAuthRepository(onSignIn = { AuthUser(uid = "alice") }).also {
-        runBlocking { it.signInWithGoogle("token") }
-      }
+  private fun signedIn(user: AuthUser = AuthUser(uid = "alice")) =
+      FakeAuthRepository(onSignIn = { user }).also { runBlocking { it.signInWithGoogle("token") } }
 
   private fun viewModel(appointmentId: String? = null, auth: AuthRepository = signedIn()) =
       SymptomSummaryViewModel(
@@ -70,6 +73,7 @@ class SymptomSummaryViewModelTest {
           appointmentRepository = appointments,
           clock = clock,
           careCircleRepository = circle,
+          profileRepository = profiles,
       )
 
   private fun SymptomSummaryViewModel.state(): SymptomSummaryUiState {
@@ -124,6 +128,35 @@ class SymptomSummaryViewModelTest {
   }
 
   @Test
+  fun choosingAPeriod_updatesTheSummaryRightAway() {
+    appointments.seed("alice", blood)
+    symptoms.seed(
+        "alice",
+        entry("week", "2026-11-05T08:00:00Z"),
+        entry("month", "2026-10-20T08:00:00Z"),
+    )
+    val vm = viewModel()
+
+    vm.choose(SummaryPeriod.LastSevenDays)
+
+    val summary = vm.shown().summary
+    assertEquals(SummaryPeriod.LastSevenDays, summary.range.period)
+    assertEquals(listOf("week"), summary.entries.map { it.id })
+  }
+
+  @Test
+  fun chosenDates_showTheSummaryFromTheStartToTheEndDay() {
+    val vm = viewModel()
+
+    vm.chooseDates(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 3))
+
+    assertEquals(
+        SummaryPeriod.Dates(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 3)),
+        vm.shown().summary.range.period,
+    )
+  }
+
+  @Test
   fun aCaregiversEntry_saysWhoAddedIt_withTheNameThePatientGaveThem() {
     circle.setMembers("alice", listOf(CareCircleMember(uid = "bob", firstName = "Robert")))
     symptoms.seed(
@@ -138,6 +171,75 @@ class SymptomSummaryViewModelTest {
         listOf("Robert", "Sam"),
         state.days.flatMap { day -> day.entries.map { it.addedByName } },
     )
+  }
+
+  @Test
+  fun loggedBy_isThePatientsProfileName_thenEachCaregiverInTheOrderOfTheirFirstEntry() {
+    profiles.seed(UserProfile(uid = "alice", role = Role.PATIENT, firstName = "Alex"))
+    symptoms.seed(
+        "alice",
+        entry("sam's", "2026-11-03T08:00:00Z").copy(addedBy = "sam", addedByName = "Sam"),
+        entry("own", "2026-11-04T08:00:00Z"),
+        entry("marc's", "2026-11-05T08:00:00Z").copy(addedBy = "marc", addedByName = "Marc"),
+        entry("sam's again", "2026-11-06T08:00:00Z").copy(addedBy = "sam", addedByName = "Sam"),
+    )
+
+    assertEquals(listOf("Alex", "Sam", "Marc"), viewModel().shown().loggedBy)
+  }
+
+  @Test
+  fun loggedBy_leavesThePatientOut_whenOnlyCaregiversLoggedEntries() {
+    profiles.seed(UserProfile(uid = "alice", role = Role.PATIENT, firstName = "Alex"))
+    symptoms.seed(
+        "alice",
+        entry("marc's", "2026-11-05T08:00:00Z").copy(addedBy = "marc", addedByName = "Marc"),
+    )
+
+    assertEquals(listOf("Marc"), viewModel().shown().loggedBy)
+  }
+
+  @Test
+  fun loggedBy_listsEachPersonOnce_byUidRatherThanName() {
+    profiles.seed(UserProfile(uid = "alice", role = Role.PATIENT, firstName = "Alex"))
+    symptoms.seed(
+        "alice",
+        entry("own", "2026-11-02T08:00:00Z"),
+        // Two caregivers with the same name, and one with the patient's name
+        entry("marc's", "2026-11-03T08:00:00Z").copy(addedBy = "marc", addedByName = "Marc"),
+        entry("marco's", "2026-11-04T08:00:00Z").copy(addedBy = "marco", addedByName = "Marc"),
+        entry("alexis's", "2026-11-05T08:00:00Z").copy(addedBy = "alexis", addedByName = "Alex"),
+        // A removed caregiver whose name changed between their entries
+        entry("sam's", "2026-11-06T08:00:00Z").copy(addedBy = "sam", addedByName = "Sam"),
+        entry("samuel's", "2026-11-07T08:00:00Z").copy(addedBy = "sam", addedByName = "Samuel"),
+    )
+
+    assertEquals(listOf("Alex", "Marc", "Marc", "Alex", "Sam"), viewModel().shown().loggedBy)
+  }
+
+  @Test
+  fun loggedBy_usesTheAccountsName_withoutAProfileName_orWhenTheProfileCantBeRead() {
+    symptoms.seed("alice", entry("own", "2026-11-05T08:00:00Z"))
+    val alex = signedIn(AuthUser(uid = "alice", displayName = "Alex Martin"))
+
+    // No profile yet, then a profile that can't be read: the summary still shows, with the
+    // account's first name
+    assertEquals(listOf("Alex"), viewModel(auth = alex).shown().loggedBy)
+    profiles.getProfileError = IllegalStateException("no cache")
+    assertEquals(listOf("Alex"), viewModel(auth = alex).shown().loggedBy)
+    // Without any name, the patient is left out rather than named wrongly
+    assertEquals(emptyList<String>(), viewModel().shown().loggedBy)
+  }
+
+  @Test
+  fun loggedBy_followsAProfileNameChange() {
+    profiles.seed(UserProfile(uid = "alice", role = Role.PATIENT, firstName = "Alex"))
+    symptoms.seed("alice", entry("own", "2026-11-05T08:00:00Z"))
+    val vm = viewModel()
+    assertEquals(listOf("Alex"), vm.shown().loggedBy)
+
+    profiles.seed(UserProfile(uid = "alice", role = Role.PATIENT, firstName = "Alexandra"))
+
+    assertEquals(listOf("Alexandra"), vm.shown().loggedBy)
   }
 
   @Test

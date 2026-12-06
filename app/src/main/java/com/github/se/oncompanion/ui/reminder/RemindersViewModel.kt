@@ -12,8 +12,13 @@ import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.domain.auth.SignOutState
 import com.github.se.oncompanion.domain.reminder.AppointmentReminderSync
 import com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider
+import com.github.se.oncompanion.domain.reminder.CaregiverMedicationRemindersProvider
+import com.github.se.oncompanion.domain.reminder.EventReminderSync
+import com.github.se.oncompanion.domain.reminder.EventRemindersProvider
 import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
+import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverMedicationReminders
+import com.github.se.oncompanion.domain.reminder.ReconcileEventReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
@@ -36,6 +41,9 @@ import kotlinx.coroutines.launch
  *
  * @property appointmentSync where scheduling the appointment reminders is
  * @property medicationSync where scheduling the medication reminders is
+ * @property eventSync where scheduling the registered event reminders is
+ * @property caregiverMedicationSync where scheduling the medication reminders of the patients a
+ *   caregiver follows is
  * @property target what a tapped reminder asks to open, once checked against the signed-in account;
  *   `null` when there is none
  */
@@ -43,12 +51,15 @@ data class RemindersUiState(
     val appointmentSync: AppointmentReminderSync = AppointmentReminderSync.IDLE,
     val medicationSync: MedicationReminderSync = MedicationReminderSync.IDLE,
     val target: ReminderTarget? = null,
+    val eventSync: EventReminderSync = EventReminderSync.IDLE,
+    val caregiverMedicationSync: MedicationReminderSync = MedicationReminderSync.IDLE,
 )
 
 /**
- * Keeps the phone's alarms in step with the patient's appointments and medications while the app
- * runs, and checks a tapped reminder against the signed-in account. Owns one collector of each
- * across rotation; no permission dialogs or dependency on a screen's lifetime.
+ * Keeps the phone's alarms in step with the patient's appointments, medications and confirmed
+ * events, and a caregiver's with the medications of the patients they follow, while the app runs,
+ * and checks a tapped reminder against the signed-in account. Owns one collector of each across
+ * rotation; no permission dialogs or dependency on a screen's lifetime.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class RemindersViewModel
@@ -61,6 +72,9 @@ constructor(
     private val profiles: UserProfileRepository = UserProfileRepositoryProvider.repository,
     private val signOut: SignOut = SignOutProvider.signOut,
     private val medicationReminders: ReconcileMedicationReminders = ReconcileMedicationReminders(),
+    private val eventReminders: ReconcileEventReminders = EventRemindersProvider.coordinator,
+    private val caregiverMedicationReminders: ReconcileCaregiverMedicationReminders =
+        CaregiverMedicationRemindersProvider.coordinator,
 ) : ViewModel(), SessionMemory {
   private val mutable = MutableStateFlow(RemindersUiState())
   /** Current scheduling outcome and a one-shot navigation target. */
@@ -73,7 +87,7 @@ constructor(
       combine(refreshes, signOut.state) { _, phase -> phase }
           .collectLatest { phase ->
             if (phase == SignOutState.IDLE || phase == SignOutState.COMPLETE) {
-              // Both run side by side: a failure of one never stops the other
+              // All categories run independently: a failure in one never stops the others
               coroutineScope {
                 launch {
                   appointmentReminders.observe(repairUndelivered = true).collect { result ->
@@ -81,8 +95,18 @@ constructor(
                   }
                 }
                 launch {
+                  eventReminders.observe(repairUndelivered = true).collect { result ->
+                    mutable.update { it.copy(eventSync = result) }
+                  }
+                }
+                launch {
                   medicationReminders.observe(repairUndelivered = true).collect { result ->
                     mutable.update { it.copy(medicationSync = result) }
+                  }
+                }
+                launch {
+                  caregiverMedicationReminders.observe(repairUndelivered = true).collect { result ->
+                    mutable.update { it.copy(caregiverMedicationSync = result) }
                   }
                 }
               }

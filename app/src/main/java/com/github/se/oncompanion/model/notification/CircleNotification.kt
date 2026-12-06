@@ -10,11 +10,14 @@ import java.time.Instant
  * What someone in the care circle did that a notification tells the user about.
  *
  * @property section the section of the patient's data the item belongs to, which also names the tab
- *   it shows under
+ *   it shows under; `null` for a note, which belongs to no section and shows only in the sheet
  * @property canBeSentAgain whether the same item can be news again: a registration can be removed
  *   and confirmed again, and its ID stays the event's. Every other kind is sent once, ever
  */
-enum class NotificationKind(val section: CarePermission, val canBeSentAgain: Boolean = false) {
+enum class NotificationKind(
+    val section: CarePermission?,
+    val canBeSentAgain: Boolean = false,
+) {
   /** A caregiver added a prescription that waits for the patient's review. */
   PRESCRIPTION_ADDED(CarePermission.PRESCRIPTIONS),
 
@@ -26,6 +29,9 @@ enum class NotificationKind(val section: CarePermission, val canBeSentAgain: Boo
 
   /** A caregiver confirmed the patient's registration to an event for them. */
   EVENT_CONFIRMED(CarePermission.EVENTS, canBeSentAgain = true),
+
+  /** A member of the circle sent the patient a gentle note: any member may, whatever they see. */
+  NOTE_SENT(section = null),
 }
 
 /**
@@ -41,7 +47,8 @@ enum class NotificationKind(val section: CarePermission, val canBeSentAgain: Boo
  * @property actorUid who did it
  * @property actorFirstName their first name when they did it, kept if they later leave the circle
  * @property createdAt when the server received it
- * @property seen whether the user has seen it: the sailboat shows a dot while one is unseen
+ * @property seen whether the user has seen it: the care circle button shows a dot while one is
+ *   unseen
  */
 data class CircleNotification(
     val kind: NotificationKind,
@@ -62,8 +69,11 @@ data class CircleNotification(
   val id: String
     get() = idOf(kind, itemId)
 
-  /** The section its item belongs to: it follows from [kind], so it is never stored. */
-  val section: CarePermission
+  /**
+   * The section its item belongs to, `null` for a note: it follows from [kind], so it is never
+   * stored.
+   */
+  val section: CarePermission?
     get() = kind.section
 
   companion object {

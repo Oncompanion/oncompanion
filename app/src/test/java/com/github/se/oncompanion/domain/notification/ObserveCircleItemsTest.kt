@@ -12,6 +12,8 @@ import com.github.se.oncompanion.model.event.EventRepository
 import com.github.se.oncompanion.model.event.FakeEventRepository
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Prescription
+import com.github.se.oncompanion.model.note.FakeNoteRepository
+import com.github.se.oncompanion.model.note.Note
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
@@ -56,6 +58,7 @@ class ObserveCircleItemsTest {
           description = "Gentle yoga",
       )
   private val events = FakeEventRepository(events = listOf(yoga))
+  private val notes = FakeNoteRepository()
 
   private fun notification(kind: NotificationKind, itemId: String) =
       CircleNotification(
@@ -91,7 +94,7 @@ class ObserveCircleItemsTest {
       symptoms: SymptomRepository = this.symptoms,
       appointments: AppointmentRepository = this.appointments,
       events: EventRepository = this.events,
-  ) = ObserveCircleItems(medications, symptoms, appointments, events)(uid, notifications)
+  ) = ObserveCircleItems(medications, symptoms, appointments, events, notes)(uid, notifications)
 
   @Test
   fun eachNotification_getsItsOwnItem_byItsId() = runTest {
@@ -115,10 +118,12 @@ class ObserveCircleItemsTest {
 
   @Test
   fun anItemThatNoLongerExists_isNull_forEachKind() = runTest {
-    // Nothing seeded: every item was deleted, and the server says the event doesn't exist
-    val gone = all.map {
-      if (it.kind == NotificationKind.EVENT_CONFIRMED) it.copy(itemId = "x") else it
-    }
+    // Nothing seeded: every item was deleted, the server says the event doesn't exist, and the
+    // note expired
+    val gone =
+        (all + notification(NotificationKind.NOTE_SENT, "note-1")).map {
+          if (it.kind == NotificationKind.EVENT_CONFIRMED) it.copy(itemId = "x") else it
+        }
 
     val (_, items) = observe(MutableStateFlow(gone)).first()
 
@@ -213,5 +218,36 @@ class ObserveCircleItemsTest {
     assertThrows(IOException::class.java) {
       runBlocking { observe(MutableStateFlow(listOf(all[1]))).first() }
     }
+  }
+
+  @Test
+  fun aNote_showsOnceItArrives_andIsGoneOnceItExpires() = runTest {
+    val note = Note(id = "note-1", text = "Thinking of you today", senderUid = "marc", sentAt = now)
+    val sent = notification(NotificationKind.NOTE_SENT, note.id)
+    // Another kind's item with the same ID is not the note
+    val logged = notification(NotificationKind.SYMPTOM_LOGGED, note.id)
+    val seen = mutableListOf<Map<String, CircleItem?>>()
+    backgroundScope.launch {
+      observe(MutableStateFlow(listOf(sent, logged))).collect { seen += it.second }
+    }
+    runCurrent()
+    // Its notification came first: the note is on its way
+    assertEquals(null, seen.last()[sent.id])
+
+    notes.seed(uid, note)
+    runCurrent()
+    assertEquals(CircleItem.OfNote(note), seen.last()[sent.id])
+    assertEquals(null, seen.last()[logged.id])
+
+    notes.expire(uid, note.id)
+    runCurrent()
+    assertEquals(null, seen.last()[sent.id])
+  }
+
+  @Test
+  fun aNotesReadThatFails_failsTheFlow() = runTest {
+    notes.observeError = IOException("refused")
+
+    assertThrows(IOException::class.java) { runBlocking { observe(MutableStateFlow(all)).first() } }
   }
 }

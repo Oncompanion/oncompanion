@@ -18,9 +18,10 @@ import com.github.se.oncompanion.model.notification.NotificationKind
  * tap only opens a screen; confirming or rejecting stays the patient's choice in the form.
  *
  * Any other item opens its page, which shows it as it is now, or a message when it can't be found
- * (deleted), so [item] only matters for a prescription.
+ * (deleted), so [item] only matters for a prescription. A note has no page: its card shows it all,
+ * so it leads nowhere (`null`).
  */
-fun CircleNotification.route(item: CircleItem?): String =
+fun CircleNotification.route(item: CircleItem?): String? =
     when (kind) {
       NotificationKind.PRESCRIPTION_ADDED ->
           if (
@@ -32,4 +33,5 @@ fun CircleNotification.route(item: CircleItem?): String =
       NotificationKind.SYMPTOM_LOGGED -> Screen.symptomDetail(itemId)
       NotificationKind.APPOINTMENT_ADDED -> Screen.appointmentDetail(itemId)
       NotificationKind.EVENT_CONFIRMED -> Screen.eventDetail(itemId)
+      NotificationKind.NOTE_SENT -> null
     }

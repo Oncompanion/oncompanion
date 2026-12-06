@@ -765,7 +765,7 @@ test("HTTP 503 Retry-After has a sanitized minimum and preserves longer hints", 
   }
 });
 
-test("TTL configuration covers only cache, quota and notification expiry, never the global lock", async () => {
+test("TTL configuration covers only cache, quota, note and notification expiry, never the global lock", async () => {
   const { readFile } = await import("node:fs/promises");
   const config = JSON.parse(
     await readFile(new URL("../../firebase.json", import.meta.url)),
@@ -774,17 +774,20 @@ test("TTL configuration covers only cache, quota and notification expiry, never 
   const indexes = JSON.parse(
     await readFile(new URL("../../firestore.indexes.json", import.meta.url)),
   );
-  // Exactly these three: never the global lock (hospitalSearchControl), see OPERATIONS.md
+  // Exactly these four: never the global lock (hospitalSearchControl), see OPERATIONS.md
   assert.deepEqual(
     indexes.fieldOverrides,
-    ["hospitalSearchCache", "hospitalSearchQuota", "notifications"].map(
-      (collectionGroup) => ({
-        collectionGroup,
-        fieldPath: "expiresAt",
-        ttl: true,
-        indexes: [],
-      }),
-    ),
+    [
+      "hospitalSearchCache",
+      "hospitalSearchQuota",
+      "notes",
+      "notifications",
+    ].map((collectionGroup) => ({
+      collectionGroup,
+      fieldPath: "expiresAt",
+      ttl: true,
+      indexes: [],
+    })),
   );
 });
 

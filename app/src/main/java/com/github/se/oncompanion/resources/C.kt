@@ -23,6 +23,7 @@ object C {
     const val appointment_delete_confirm = "appointment_delete_confirm"
     const val appointment_delete_cancel = "appointment_delete_cancel"
     const val appointment_delete_error = "appointment_delete_error"
+    const val appointment_summary_card = "appointment_summary_card"
     // Appointment form
     const val appointment_screen = "appointment_screen"
     const val appointment_back = "appointment_back"
@@ -170,6 +171,8 @@ object C {
     const val overview_saved_undo = "overview_saved_undo"
     const val overview_saved_edit = "overview_saved_edit"
     const val overview_saved_log_another = "overview_saved_log_another"
+    // The patient's boat on their lake, a hint of their care circle
+    const val overview_lake_boat = "overview_lake_boat"
 
     // Caregiver Overview
     const val caregiver_overview_screen = "caregiver_overview_screen"
@@ -183,6 +186,14 @@ object C {
     const val caregiver_overview_prescriptions_link = "caregiver_overview_prescriptions_link"
     const val caregiver_overview_help = "caregiver_overview_help"
     const val caregiver_help_sheet = "caregiver_help_sheet"
+    const val caregiver_overview_note = "caregiver_overview_note"
+    const val gentle_note_sheet = "gentle_note_sheet"
+    const val gentle_note_close = "gentle_note_close"
+    const val gentle_note_own = "gentle_note_own"
+    const val gentle_note_send = "gentle_note_send"
+    const val gentle_note_failed = "gentle_note_failed"
+    const val gentle_note_sent = "gentle_note_sent"
+    const val gentle_note_send_another = "gentle_note_send_another"
 
     const val bottom_navigation_bar = "bottom_navigation_bar"
     const val bottom_navigation_tab_overview = "bottom_navigation_tab_overview"
@@ -303,8 +314,21 @@ object C {
     const val symptom_summary_appointment = "symptom_summary_appointment"
     const val symptom_summary_period = "symptom_summary_period"
     const val symptom_summary_headline = "symptom_summary_headline"
+    const val symptom_summary_chart = "symptom_summary_chart"
     const val symptom_summary_empty = "symptom_summary_empty"
     const val symptom_journal_summary = "symptom_journal_summary"
+    const val symptom_summary_change_period = "symptom_summary_change_period"
+    const val symptom_summary_sheet = "symptom_summary_sheet"
+    const val symptom_summary_picker = "symptom_summary_picker"
+    const val symptom_summary_picker_confirm = "symptom_summary_picker_confirm"
+    const val symptom_summary_picker_cancel = "symptom_summary_picker_cancel"
+    const val symptom_summary_show_doctor = "symptom_summary_show_doctor"
+    const val symptom_summary_doctor = "symptom_summary_doctor"
+    const val symptom_summary_doctor_close = "symptom_summary_doctor_close"
+    const val symptom_summary_doctor_list = "symptom_summary_doctor_list"
+    const val symptom_summary_doctor_heading = "symptom_summary_doctor_heading"
+    const val symptom_summary_doctor_table = "symptom_summary_doctor_table"
+    const val symptom_summary_doctor_empty = "symptom_summary_doctor_empty"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"
     // Settings
@@ -344,7 +368,10 @@ object C {
     /** Identifies a date-format option by its stable preference name. */
     fun settingsDateChoice(name: String) = "settings_date_choice_$name"
 
-    /** Identifies a Notifications settings switch by its reminder category's name. */
+    /**
+     * Identifies a Notifications settings switch by its reminder category's name, preceded on a
+     * caregiver's screen by the patient's uid and `_`.
+     */
     fun notificationSettingsSwitch(name: String) = "notification_settings_switch_$name"
 
     // Profile
@@ -413,6 +440,9 @@ object C {
     /** A row of "Help Alex", by its [HelpAction] name. */
     fun caregiverHelpAction(action: String) = "caregiver_help_action_$action"
 
+    /** A ready-made note in "A note for Alex", by its `NotePhrase` name. */
+    fun gentleNotePhrase(phrase: String) = "gentle_note_phrase_$phrase"
+
     fun symptomJournalItem(symptomId: String) = "symptom_journal_item_$symptomId"
 
     /** The header of a day of the journal; [date] is ISO, e.g. `2026-10-05`. */
@@ -435,6 +465,18 @@ object C {
      * [com.github.se.oncompanion.model.symptom.SymptomType] name.
      */
     fun symptomDetailStrengthBar(type: String) = "symptom_detail_strength_bar_$type"
+
+    /**
+     * A choice of the summary's period sheet, by
+     * [com.github.se.oncompanion.domain.symptom.SummaryPeriod] name, e.g. `LastSevenDays`.
+     */
+    fun symptomSummaryChoice(period: String) = "symptom_summary_choice_$period"
+
+    /** The drawn bar (or dot) of a day in the summary's chart; [date] is ISO. */
+    fun symptomSummaryBar(date: String) = "symptom_summary_bar_$date"
+
+    /** A symptom of the summary, by its type's name, and for "Other" its name too. */
+    fun symptomSummarySymptom(key: String) = "symptom_summary_symptom_$key"
 
     /** The header of a day of the summary's entries; [date] is ISO. */
     fun symptomSummaryDay(date: String) = "symptom_summary_day_$date"
@@ -755,9 +797,10 @@ object C {
     // Shared message state: its round info tile
     const val message_state_icon = "message_state_icon"
 
-    // The "Your circle" sheet and the sailboat that opens it
+    // The "Your circle" sheet and the care circle button that opens it
     const val circle_button = "circle_button"
     const val circle_button_dot = "circle_button_dot"
+    const val circle_button_glow = "circle_button_glow"
     const val circle_button_add = "circle_button_add"
     const val circle_sheet = "circle_sheet"
     const val circle_sheet_loading = "circle_sheet_loading"

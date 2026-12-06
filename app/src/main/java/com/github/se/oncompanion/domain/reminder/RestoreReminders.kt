@@ -6,6 +6,7 @@ import com.github.se.oncompanion.model.appointment.AppointmentRepository
 import com.github.se.oncompanion.model.appointment.AppointmentRepositoryProvider
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.event.*
 import com.github.se.oncompanion.model.medication.MedicationRepository
 import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
 import com.github.se.oncompanion.model.reminder.NotificationPreferencesRepository
@@ -19,7 +20,7 @@ import kotlinx.coroutines.CancellationException
 enum class ReminderRestoration {
   /** Nothing can be restored without a signed-in patient and cached profile. */
   IDLE,
-  /** Both kinds have been rebuilt. */
+  /** All reminder kinds have been rebuilt. */
   COMPLETE,
   /** Android access prevents scheduling; returning from settings retries through live observers. */
   BLOCKED,
@@ -33,7 +34,9 @@ fun interface ReminderRestorer {
   suspend fun restore(): ReminderRestoration
 }
 
-/** Rebuilds cached appointment and medication alarms after Android discards them on reboot. */
+/**
+ * Rebuilds cached appointment, medication and event alarms after Android discards them on reboot.
+ */
 class RestoreReminders(
     private val appointments: AppointmentRepository = AppointmentRepositoryProvider.repository,
     private val medications: MedicationRepository = MedicationRepositoryProvider.repository,
@@ -42,8 +45,12 @@ class RestoreReminders(
     private val appointmentReminders: ReconcileAppointmentReminders =
         AppointmentRemindersProvider.coordinator,
     private val medicationReminders: ReconcileMedicationReminders = ReconcileMedicationReminders(),
+    private val events: EventRepository = EventRepositoryProvider.repository,
+    private val registrations: EventRegistrationRepository =
+        EventRegistrationRepositoryProvider.repository,
     private val preferences: NotificationPreferencesRepository =
         NotificationPreferencesRepositoryProvider.repository,
+    private val eventReminders: ReconcileEventReminders = EventRemindersProvider.coordinator,
 ) : ReminderRestorer {
   override suspend fun restore(): ReminderRestoration = invoke()
 
@@ -55,7 +62,7 @@ class RestoreReminders(
       val appointmentsOk = restoreAppointments(owner)
       val medicationsOk = restoreMedications(owner)
       // Temporary failures need a job retry; permission blocks wait for user action.
-      val results = setOf(appointmentsOk, medicationsOk)
+      val results = setOf(appointmentsOk, medicationsOk, restoreEvents(owner))
       listOf(ReminderRestoration.RETRY, ReminderRestoration.BLOCKED, ReminderRestoration.IDLE)
           .firstOrNull { it in results } ?: ReminderRestoration.COMPLETE
     } catch (error: Exception) {
@@ -63,6 +70,22 @@ class RestoreReminders(
       ReminderRestoration.RETRY
     }
   }
+
+  private suspend fun restoreEvents(owner: String): ReminderRestoration =
+      try {
+        val ids = registrations.getCachedRegisteredEventIds(owner)
+        val entries = events.getCachedEvents(ids)
+        val enabled = ids.isEmpty() || preferences.getCached(owner).events
+        when (eventReminders.reconcile(owner, entries, enabled, repair = true, knownIds = ids)) {
+          EventReminderSync.SYNCHRONIZED -> ReminderRestoration.COMPLETE
+          EventReminderSync.BLOCKED -> ReminderRestoration.BLOCKED
+          EventReminderSync.IDLE -> ReminderRestoration.IDLE
+          EventReminderSync.FAILED -> ReminderRestoration.RETRY
+        }
+      } catch (error: Exception) {
+        if (error is CancellationException) throw error
+        ReminderRestoration.RETRY
+      }
 
   private suspend fun restoreAppointments(owner: String): ReminderRestoration =
       try {

@@ -511,7 +511,7 @@ class SymptomJournalScreenTest {
 
     composeTestRule.runOnIdle {
       assertEquals(
-          listOf(Screen.symptomDetail("fatigue"), Screen.symptomAdd(), Screen.SYMPTOM_SUMMARY),
+          listOf(Screen.symptomDetail("fatigue"), Screen.symptomAdd(), Screen.symptomSummary()),
           navigationActions.opened,
       )
       assertEquals(1, navigationActions.backCount)
