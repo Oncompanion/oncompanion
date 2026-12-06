@@ -111,9 +111,8 @@ class PlanningAppointmentsTest {
     }
     // The same cached document remains readable in details without reconnecting.
     compose.onNodeWithText("Offline consultation").performClick()
-    compose.awaitDisplayed(hasText("Bring appointment documents"))
+    awaitNotes()
     compose.onNodeWithTag(C.Tag.appointment_detail_screen).assertIsDisplayed()
-    compose.onNodeWithText("Bring appointment documents").assertIsDisplayed()
     File(context.cacheDir, "appointment-details-offline.png").outputStream().use {
       compose
           .onRoot()
@@ -138,8 +137,7 @@ class PlanningAppointmentsTest {
           .compress(Bitmap.CompressFormat.PNG, 100, it)
     }
     compose.onNodeWithTag(C.Tag.appointment_delete_cancel).performClick()
-    compose.awaitDisplayed(hasText("Bring appointment documents"))
-    compose.onNodeWithText("Bring appointment documents").assertIsDisplayed()
+    awaitNotes()
     compose.onNodeWithTag(C.Tag.appointment_detail_delete_button).performClick()
     compose.awaitDisplayed(hasTestTag(C.Tag.appointment_delete_confirm))
     compose.onNodeWithTag(C.Tag.appointment_delete_confirm).performClick()
@@ -193,8 +191,8 @@ class PlanningAppointmentsTest {
     compose.awaitDisplayed(hasTestTag(C.Tag.appointment_confirm))
     compose.onNodeWithTag(C.Tag.appointment_confirm).performClick()
     compose.onNodeWithTag(C.Tag.appointment_location).performScrollTo().performTextInput("Room 12")
-    // The form scrolls above the IME; avoid Espresso's separate window-focus-dependent dismissal.
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().performClick()
+    // Save is pinned above the IME; avoid Espresso's separate window-focus-dependent dismissal.
+    compose.onNodeWithTag(C.Tag.appointment_save).performClick()
     awaitPlanning()
     compose.awaitDisplayed(hasText("Offline form visit"))
     compose.onNodeWithText("Offline form visit").assertIsDisplayed()
@@ -214,6 +212,16 @@ class PlanningAppointmentsTest {
   }
 
   // An empty agenda is meaningful only after observation finishes without an error.
+  /**
+   * Waits for the appointment's notes, the last card of its details, and scrolls them into view.
+   */
+  private fun awaitNotes() {
+    compose.waitUntil(10_000) {
+      compose.onAllNodes(hasText("Bring appointment documents")).fetchSemanticsNodes().size == 1
+    }
+    compose.onNodeWithText("Bring appointment documents").performScrollTo().assertIsDisplayed()
+  }
+
   private fun awaitPlanning() {
     compose.waitUntil("Planning to finish loading successfully", 10_000) {
       compose.onNodeWithTag(C.Tag.planning_screen).isDisplayed() &&
