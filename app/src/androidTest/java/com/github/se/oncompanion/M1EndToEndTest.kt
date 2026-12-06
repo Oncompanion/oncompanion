@@ -474,6 +474,7 @@ class M1EndToEndTest {
     com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider.install(context)
     MedicationReminderPlansProvider.install(context)
     com.github.se.oncompanion.domain.reminder.EventRemindersProvider.install(context)
+    com.github.se.oncompanion.domain.reminder.CaregiverMedicationRemindersProvider.install(context)
     ReminderCleanupProvider.install(context)
     // AppHostActivity hosts navigation only; start the same observer MainActivity owns.
     compose.runOnUiThread { ViewModelProvider(compose.activity)[RemindersViewModel::class.java] }
@@ -1071,7 +1072,7 @@ class M1EndToEndTest {
    * account.
    */
   private fun inviteToCareCircle(firstName: String) {
-    // A new patient's circle is empty: the sailboat's sheet offers to add someone
+    // A new patient's circle is empty: the care circle button's sheet offers to add someone
     ui.open(C.Tag.circle_button, hasTestTag(C.Tag.circle_sheet_add_someone))
     ui.open(C.Tag.circle_sheet_add_someone, hasTestTag(C.Tag.care_circle_form_first_name))
         .typeText(firstName)

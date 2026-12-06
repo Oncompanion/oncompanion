@@ -66,6 +66,10 @@ import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.carecircle.CareCircleButton
+import com.github.se.oncompanion.ui.carecircle.CareCircleButtonSide
+import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
+import com.github.se.oncompanion.ui.common.BoatTone
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.MedicationDosesSheet
@@ -83,9 +87,8 @@ import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.notification.CircleSheet
 import com.github.se.oncompanion.ui.notification.CircleSheetViewModel
-import com.github.se.oncompanion.ui.notification.SailboatBadge
-import com.github.se.oncompanion.ui.notification.SailboatButton
-import com.github.se.oncompanion.ui.notification.sailboatBadge
+import com.github.se.oncompanion.ui.notification.circleButton
+import com.github.se.oncompanion.ui.notification.lakeBoat
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
 import com.github.se.oncompanion.ui.symptom.label
 import com.github.se.oncompanion.ui.theme.Shapes
@@ -137,7 +140,7 @@ enum class OverviewShortcut(
 
 /**
  * The caregiver's tiles under "How do you feel today?", in display order. The patient has none: the
- * check-in opens the symptoms, Prescriptions is a tab, and the sailboat opens the care circle.
+ * check-in opens the symptoms, Prescriptions is a tab, and its button opens the care circle.
  */
 private val tileShortcuts = listOf(OverviewShortcut.SYMPTOMS, OverviewShortcut.PRESCRIPTIONS)
 
@@ -153,8 +156,8 @@ private val tileShortcuts = listOf(OverviewShortcut.SYMPTOMS, OverviewShortcut.P
  * @param bottomBar what the bottom bar shows on every tab: its tabs and the Prescriptions badge
  * @param checkIn gives the ViewModel that logs what the patient feels from the check-in's sheet,
  *   created on the first tile tapped
- * @param circle reads the patient's care circle from the start, for the sailboat's dot, and fills
- *   the "Your circle" sheet it opens
+ * @param circle reads the patient's care circle from the start, for its button's dot, and fills the
+ *   "Your circle" sheet it opens
  */
 @Composable
 fun OverviewScreen(
@@ -224,7 +227,8 @@ fun OverviewScreen(
             state = bottomBar,
         )
       },
-      sailboatBadge = circleState.sailboatBadge,
+      circleButton = circleState.circleButton,
+      lakeBoat = circleState.lakeBoat,
       onOpenCircle = { isCircleOpen = true },
   )
   uiState.dosesSheet?.let { sheet ->
@@ -317,8 +321,9 @@ private const val CHECK_IN_KEY = "check_in"
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
  * @param onSwitchPatient opens "Whose care?", in caregiver mode
  * @param bottomBar the bottom navigation bar, empty by default
- * @param sailboatBadge what the patient's sailboat points out; `null` shows no sailboat
- * @param onOpenCircle opens the "Your circle" sheet from the sailboat
+ * @param circleButton what the patient's care circle button points out; `null` shows no button
+ * @param onOpenCircle opens the "Your circle" sheet from the care circle button
+ * @param lakeBoat the patient's boat on their lake, from their care circle; `null` shows none
  */
 @Composable
 fun OverviewContent(
@@ -341,8 +346,9 @@ fun OverviewContent(
     caregiverOf: String? = null,
     onSwitchPatient: () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
-    sailboatBadge: SailboatBadge? = null,
+    circleButton: CareCircleButtonState? = null,
     onOpenCircle: () -> Unit = {},
+    lakeBoat: BoatTone? = null,
 ) {
   Scaffold(
       modifier = modifier.testTag(C.Tag.overview_screen),
@@ -366,6 +372,16 @@ fun OverviewContent(
       Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         val band = isPaperLakeHeaderBand()
         PaperLakeHeader(uiState.now.toLocalTime(), Modifier.testTag(C.Tag.overview_header)) {
+          // On the water, above the card over the header's edge; none on the band, no room
+          if (!band && caregiverOf == null) {
+            lakeBoat?.let { tone ->
+              PatientLakeBoat(
+                  tone,
+                  Modifier.align(Alignment.BottomEnd)
+                      .padding(end = BOAT_END, bottom = HEADER_OVERLAP + BOAT_ABOVE_CARD),
+              )
+            }
+          }
           OverviewHeader(
               uiState,
               caregiverOf,
@@ -373,10 +389,12 @@ fun OverviewContent(
               onProfileClick = { onShortcutClick(OverviewShortcut.PROFILE) },
               band = band,
               // The patient's only: only they manage their care circle
-              sailboat =
-                  sailboatBadge
+              circleButton =
+                  circleButton
                       ?.takeIf { caregiverOf == null }
-                      ?.let { badge -> { SailboatButton(badge, onOpenCircle) } },
+                      ?.let { state ->
+                        { CareCircleButton(CareCircleButtonSide.PATIENT, state, onOpenCircle) }
+                      },
           )
         }
         val dayShown = !uiState.isLoading && !uiState.hasError && !uiState.isNotShared
@@ -445,6 +463,10 @@ fun OverviewContent(
 /** How far the first card reaches up over the header (header 210, card at 168). */
 private val HEADER_OVERLAP = 42.dp
 
+// The patient's boat: from the header's right edge, and above the card, its ripples on the water
+private val BOAT_END = 12.dp
+private val BOAT_ABOVE_CARD = 10.dp
+
 /**
  * Moves the card up over the header's lower edge without leaving a gap under it, and raises it with
  * Elevation 1, the shadow DESIGN.md keeps for this card.
@@ -459,12 +481,13 @@ private fun Modifier.overlapLayout(): Modifier = layout { measurable, constraint
 }
 
 /**
- * The greeting (or "Anne's care ▾" for a caregiver), today's date, the patient's sailboat and the
- * profile button, on the sky of the header. On the full header, room is left under them for the
- * overlapping card.
+ * The greeting (or "Anne's care ▾" for a caregiver), today's date, the patient's care circle button
+ * and the profile button, on the sky of the header. On the full header, room is left under them for
+ * the overlapping card.
  *
  * @param band whether the header is the small band, where the title is one size smaller
- * @param sailboat the patient's "Your circle" button, just before the profile; none for a caregiver
+ * @param circleButton the patient's "Your circle" button, just before the profile; none for a
+ *   caregiver
  */
 @Composable
 private fun OverviewHeader(
@@ -473,7 +496,7 @@ private fun OverviewHeader(
     onSwitchPatient: () -> Unit,
     onProfileClick: () -> Unit,
     band: Boolean,
-    sailboat: (@Composable () -> Unit)? = null,
+    circleButton: (@Composable () -> Unit)? = null,
 ) {
   val titleStyle =
       if (band) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge
@@ -493,8 +516,8 @@ private fun OverviewHeader(
         if (caregiverOf == null) Greeting(uiState.firstName, uiState.now, titleStyle)
         else CareTitle(caregiverOf, uiState.now, onSwitchPatient, titleStyle)
       }
-      // The sailboat, just before the profile (design: M3, "Something from the circle")
-      sailboat?.invoke()
+      // Just before the profile (design: M3, "Something from the circle")
+      circleButton?.invoke()
       val profile = OverviewShortcut.PROFILE
       IconButton(onClick = onProfileClick, modifier = Modifier.testTag(profile.testTag)) {
         Icon(

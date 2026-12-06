@@ -62,6 +62,7 @@ import java.util.Locale
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -550,18 +551,18 @@ class CircleSheetScreenTest {
   }
 
   @Test
-  fun theSheetOnScreen_marksWhatItShowsSeen_soTheSailboatLosesItsDot() {
+  fun theSheetOnScreen_marksWhatItShowsSeen_soTheButtonLosesItsDot() {
     val vm = seededViewModel()
     compose.waitForIdle()
     // Read with the sheet closed: Marc's prescription is new
-    assertEquals(SailboatBadge.NEW, vm.uiState.value.sailboatBadge)
+    assertNotNull(vm.uiState.value.circleButton.newsKey)
 
     compose.setContent {
       OncompanionTheme { CircleSheetScreen(vm, onManage = {}, onAddSomeone = {}, onOpen = {}) }
     }
 
     compose.onNodeWithText(string(R.string.circle_sheet_to_confirm)).assertIsDisplayed()
-    compose.waitUntil { vm.uiState.value.sailboatBadge == SailboatBadge.NONE }
+    compose.waitUntil { vm.uiState.value.circleButton.newsKey == null }
   }
 
   @Test

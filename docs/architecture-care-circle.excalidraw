@@ -8,7 +8,7 @@
       "type": "rectangle",
       "x": 20,
       "y": -2,
-      "width": 3400,
+      "width": 3670,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -37,7 +37,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 178,
-      "width": 3400,
+      "width": 3670,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -66,7 +66,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 358,
-      "width": 3400,
+      "width": 3670,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -95,7 +95,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 538,
-      "width": 3400,
+      "width": 3670,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -894,7 +894,7 @@
       "type": "rectangle",
       "x": 480,
       "y": 560,
-      "width": 2940,
+      "width": 3210,
       "height": 100,
       "angle": 0,
       "strokeColor": "#495057",
@@ -954,7 +954,7 @@
     {
       "id": "firestore_t",
       "type": "text",
-      "x": 490,
+      "x": 625.0,
       "y": 576.25,
       "width": 2920,
       "height": 67.5,
@@ -2145,8 +2145,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry) and MedicationRepository (their last answer to a\nprescription the caregiver added); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.\nThe \"Your circle\" sheet reads the patient's notifications, then each card's item through ObserveCircleItems: the patient's\nown collections (notes included) as a whole, so an item arrives with its notification, and an event of the shared catalogue on its own, said to be\ngone only once the server says so.\nThe screens and use cases that save a caregiver's item for the patient (ManageMedicationSchedule, the symptom and appointment forms, the event's page) then tell them through NotifyThePatient.\nA member's gentle note is saved through NoteRepository (any member may send one), then told through NotifyThePatient too.",
-      "originalText": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry) and MedicationRepository (their last answer to a\nprescription the caregiver added); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.\nThe \"Your circle\" sheet reads the patient's notifications, then each card's item through ObserveCircleItems: the patient's\nown collections (notes included) as a whole, so an item arrives with its notification, and an event of the shared catalogue on its own, said to be\ngone only once the server says so.\nThe screens and use cases that save a caregiver's item for the patient (ManageMedicationSchedule, the symptom and appointment forms, the event's page) then tell them through NotifyThePatient.\nA member's gentle note is saved through NoteRepository (any member may send one), then told through NotifyThePatient too.",
+      "text": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry) and MedicationRepository (their last answer to a\nprescription the caregiver added); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.\nThe \"Your circle\" sheet reads the patient's notifications, then each card's item through ObserveCircleItems: the patient's\nown collections (notes included) as a whole, so an item arrives with its notification, and an event of the shared catalogue on its own, said to be\ngone only once the server says so.\nThe screens and use cases that save a caregiver's item for the patient (ManageMedicationSchedule, the symptom and appointment forms, the event's page) then tell them through NotifyThePatient.\nGentleNoteSheet, from Help Alex, saves a member's gentle note through NoteRepository (any member may send one), then tells the patient through NotifyThePatient too.",
+      "originalText": "ResolveCareCircleAccess also reads AuthRepository and UserProfileRepository (the role). Planning and the Overview reach\nResolveSectionAccess through ObserveCarePlanning. These only decide what the UI shows; firestore.rules are the real gate.\nCaregiverModeViewModel follows the access to the chosen patient: once they remove the caregiver, the app opens Whose care.\nThe care circle load error uses MessageArea so Retry stays reachable on short windows.\nWhoseCareViewModel also reads SymptomRepository (each person's last entry) and MedicationRepository (their last answer to a\nprescription the caregiver added); LastOpened keeps on Firestore when each day was last open (what is new).\nInvitation expiry labels and shared text use the selected date format. Your circle and Whose care? activity use the same display preferences.\nThe \"Your circle\" sheet reads the patient's notifications, then each card's item through ObserveCircleItems: the patient's\nown collections (notes included) as a whole, so an item arrives with its notification, and an event of the shared catalogue on its own, said to be\ngone only once the server says so.\nThe screens and use cases that save a caregiver's item for the patient (ManageMedicationSchedule, the symptom and appointment forms, the event's page) then tell them through NotifyThePatient.\nGentleNoteSheet, from Help Alex, saves a member's gentle note through NoteRepository (any member may send one), then tells the patient through NotifyThePatient too.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -2273,8 +2273,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "CircleSheet (+ ViewModel)\nthe \"Your circle\" sheet,\nfrom the Overview's sailboat",
-      "originalText": "CircleSheet (+ ViewModel)\nthe \"Your circle\" sheet,\nfrom the Overview's sailboat",
+      "text": "CircleSheet (+ ViewModel)\nthe \"Your circle\" sheet,\nfrom the care circle button",
+      "originalText": "CircleSheet (+ ViewModel)\nthe \"Your circle\" sheet,\nfrom the care circle button",
       "fontSize": 17,
       "fontFamily": 2,
       "textAlign": "center",
@@ -2380,7 +2380,7 @@
     {
       "id": "items_medications",
       "type": "rectangle",
-      "x": 2100,
+      "x": 2370,
       "y": 380,
       "width": 240,
       "height": 100,
@@ -2422,7 +2422,7 @@
     {
       "id": "items_medications_t",
       "type": "text",
-      "x": 2110,
+      "x": 2380,
       "y": 407.5,
       "width": 220,
       "height": 45.0,
@@ -2458,7 +2458,7 @@
     {
       "id": "items_symptoms",
       "type": "rectangle",
-      "x": 2370,
+      "x": 2640,
       "y": 380,
       "width": 240,
       "height": 100,
@@ -2500,7 +2500,7 @@
     {
       "id": "items_symptoms_t",
       "type": "text",
-      "x": 2380,
+      "x": 2650,
       "y": 407.5,
       "width": 220,
       "height": 45.0,
@@ -2536,7 +2536,7 @@
     {
       "id": "items_appointments",
       "type": "rectangle",
-      "x": 2640,
+      "x": 2910,
       "y": 380,
       "width": 240,
       "height": 100,
@@ -2578,7 +2578,7 @@
     {
       "id": "items_appointments_t",
       "type": "text",
-      "x": 2650,
+      "x": 2920,
       "y": 407.5,
       "width": 220,
       "height": 45.0,
@@ -2614,7 +2614,7 @@
     {
       "id": "items_events",
       "type": "rectangle",
-      "x": 2910,
+      "x": 3180,
       "y": 380,
       "width": 240,
       "height": 100,
@@ -2656,7 +2656,7 @@
     {
       "id": "items_events_t",
       "type": "text",
-      "x": 2920,
+      "x": 3190,
       "y": 407.5,
       "width": 220,
       "height": 45.0,
@@ -2692,7 +2692,7 @@
     {
       "id": "items_notifications",
       "type": "rectangle",
-      "x": 3180,
+      "x": 3450,
       "y": 380,
       "width": 240,
       "height": 100,
@@ -2738,7 +2738,7 @@
     {
       "id": "items_notifications_t",
       "type": "text",
-      "x": 3190,
+      "x": 3460,
       "y": 407.5,
       "width": 220,
       "height": 45.0,
@@ -2828,8 +2828,8 @@
       "type": "arrow",
       "x": 2300,
       "y": 120,
-      "width": 1000,
-      "height": 260,
+      "width": 1210,
+      "height": 256,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -2857,8 +2857,8 @@
           0
         ],
         [
-          1000,
-          260
+          1210,
+          256
         ]
       ],
       "lastCommittedPoint": null,
@@ -2878,10 +2878,10 @@
     {
       "id": "circle_items_medications",
       "type": "arrow",
-      "x": 2220,
+      "x": 2280,
       "y": 300,
-      "width": 0,
-      "height": 80,
+      "width": 210,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -2909,8 +2909,8 @@
           0
         ],
         [
-          0,
-          80
+          210,
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -2930,10 +2930,10 @@
     {
       "id": "circle_items_symptoms",
       "type": "arrow",
-      "x": 2280,
+      "x": 2300,
       "y": 300,
-      "width": 210,
-      "height": 80,
+      "width": 460,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -2961,8 +2961,8 @@
           0
         ],
         [
-          210,
-          80
+          460,
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -2982,10 +2982,10 @@
     {
       "id": "circle_items_appointments",
       "type": "arrow",
-      "x": 2310,
+      "x": 2320,
       "y": 300,
-      "width": 450,
-      "height": 80,
+      "width": 710,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3013,8 +3013,8 @@
           0
         ],
         [
-          450,
-          80
+          710,
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3034,10 +3034,10 @@
     {
       "id": "circle_items_events",
       "type": "arrow",
-      "x": 2330,
+      "x": 2335,
       "y": 300,
-      "width": 700,
-      "height": 80,
+      "width": 965,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3065,8 +3065,8 @@
           0
         ],
         [
-          700,
-          80
+          965,
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3086,10 +3086,10 @@
     {
       "id": "items_medications_fs",
       "type": "arrow",
-      "x": 2220,
+      "x": 2490,
       "y": 480,
       "width": 0,
-      "height": 80,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3118,7 +3118,7 @@
         ],
         [
           0,
-          80
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3138,10 +3138,10 @@
     {
       "id": "items_symptoms_fs",
       "type": "arrow",
-      "x": 2490,
+      "x": 2760,
       "y": 480,
       "width": 0,
-      "height": 80,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3170,7 +3170,7 @@
         ],
         [
           0,
-          80
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3190,10 +3190,10 @@
     {
       "id": "items_appointments_fs",
       "type": "arrow",
-      "x": 2760,
+      "x": 3030,
       "y": 480,
       "width": 0,
-      "height": 80,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3222,7 +3222,7 @@
         ],
         [
           0,
-          80
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3242,10 +3242,10 @@
     {
       "id": "items_events_fs",
       "type": "arrow",
-      "x": 3030,
+      "x": 3300,
       "y": 480,
       "width": 0,
-      "height": 80,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3274,7 +3274,7 @@
         ],
         [
           0,
-          80
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3294,7 +3294,7 @@
     {
       "id": "items_notes",
       "type": "rectangle",
-      "x": 1830,
+      "x": 2100,
       "y": 380,
       "width": 240,
       "height": 100,
@@ -3327,6 +3327,10 @@
         {
           "id": "items_notes_fs",
           "type": "arrow"
+        },
+        {
+          "id": "gentle_note_notes",
+          "type": "arrow"
         }
       ],
       "updated": 1794000000000,
@@ -3336,7 +3340,7 @@
     {
       "id": "items_notes_t",
       "type": "text",
-      "x": 1840,
+      "x": 2110,
       "y": 407.5,
       "width": 220,
       "height": 45.0,
@@ -3372,10 +3376,10 @@
     {
       "id": "circle_items_notes",
       "type": "arrow",
-      "x": 2130,
+      "x": 2220,
       "y": 300,
-      "width": 180,
-      "height": 80,
+      "width": 0,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3403,8 +3407,8 @@
           0
         ],
         [
-          -180,
-          80
+          0,
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3424,10 +3428,10 @@
     {
       "id": "items_notes_fs",
       "type": "arrow",
-      "x": 1950,
+      "x": 2220,
       "y": 480,
       "width": 0,
-      "height": 80,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3456,7 +3460,7 @@
         ],
         [
           0,
-          80
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3476,10 +3480,10 @@
     {
       "id": "items_notifications_fs",
       "type": "arrow",
-      "x": 3300,
+      "x": 3570,
       "y": 480,
       "width": 0,
-      "height": 80,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3508,7 +3512,7 @@
         ],
         [
           0,
-          80
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3528,7 +3532,7 @@
     {
       "id": "notify_patient",
       "type": "rectangle",
-      "x": 3180,
+      "x": 3450,
       "y": 200,
       "width": 240,
       "height": 100,
@@ -3557,6 +3561,10 @@
         {
           "type": "arrow",
           "id": "notify_notifications"
+        },
+        {
+          "id": "gentle_note_notify",
+          "type": "arrow"
         }
       ],
       "updated": 1794000000000,
@@ -3566,7 +3574,7 @@
     {
       "id": "notify_patient_t",
       "type": "text",
-      "x": 3190,
+      "x": 3460,
       "y": 218.125,
       "width": 220,
       "height": 63.75,
@@ -3602,10 +3610,10 @@
     {
       "id": "notify_notifications",
       "type": "arrow",
-      "x": 3360,
+      "x": 3630,
       "y": 300,
       "width": 0,
-      "height": 80,
+      "height": 76,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -3634,7 +3642,7 @@
         ],
         [
           0,
-          80
+          76
         ]
       ],
       "lastCommittedPoint": null,
@@ -3647,6 +3655,200 @@
       },
       "endBinding": {
         "elementId": "items_notifications",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "gentle_note",
+      "type": "rectangle",
+      "x": 2370,
+      "y": 20,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#7048e8",
+      "backgroundColor": "#e5dbff",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 1702200101,
+      "version": 1,
+      "versionNonce": 1702200102,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "gentle_note_t",
+          "type": "text"
+        },
+        {
+          "id": "gentle_note_notes",
+          "type": "arrow"
+        },
+        {
+          "id": "gentle_note_notify",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "gentle_note_t",
+      "type": "text",
+      "x": 2380,
+      "y": 38.125,
+      "width": 220,
+      "height": 63.75,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1702200103,
+      "version": 1,
+      "versionNonce": 1702200104,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "GentleNoteSheet\n(+ ViewModel) \"A note\nfor Alex\", from Help Alex",
+      "originalText": "GentleNoteSheet\n(+ ViewModel) \"A note\nfor Alex\", from Help Alex",
+      "fontSize": 17,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "gentle_note",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "gentle_note_notes",
+      "type": "arrow",
+      "x": 2490,
+      "y": 16,
+      "width": 405,
+      "height": 422,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1702200105,
+      "version": 1,
+      "versionNonce": 1702200106,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          -8
+        ],
+        [
+          -405,
+          -8
+        ],
+        [
+          -405,
+          414
+        ],
+        [
+          -394,
+          414
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "gentle_note",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "items_notes",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "gentle_note_notify",
+      "type": "arrow",
+      "x": 2614,
+      "y": 70,
+      "width": 956,
+      "height": 126,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1702200107,
+      "version": 1,
+      "versionNonce": 1702200108,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          956,
+          0
+        ],
+        [
+          956,
+          126
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "gentle_note",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "notify_patient",
         "focus": 0,
         "gap": 4
       }
