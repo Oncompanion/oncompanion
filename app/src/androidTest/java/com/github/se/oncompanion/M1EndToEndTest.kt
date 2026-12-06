@@ -251,7 +251,6 @@ class M1EndToEndTest {
               failure = "The notification must open the matching appointment.",
           )
           .assertIsDisplayed()
-      device.executeShellCommand("screencap -p /sdcard/Download/oncompanion-reminder-detail.png")
     } finally {
       scheduler.cancel(key)
       opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
