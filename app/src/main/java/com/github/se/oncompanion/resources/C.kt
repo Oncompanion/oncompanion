@@ -339,6 +339,7 @@ object C {
     const val notification_settings_screen = "notification_settings_screen"
     const val notification_settings_access = "notification_settings_access"
     const val notification_settings_access_action = "notification_settings_access_action"
+    const val notification_settings_summary_card = "notification_settings_summary_card"
 
     /** Identifies a clock-format option by its stable preference name. */
     fun settingsTimeChoice(name: String) = "settings_time_choice_$name"

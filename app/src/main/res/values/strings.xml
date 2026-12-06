@@ -1173,6 +1173,9 @@
     <string name="notification_settings_channel">Care reminders are blocked in Android settings, so you won\'t get these reminders.</string>
     <!-- Only Android's "Alarms & reminders" access is off -->
     <string name="notification_settings_exact">Allow alarms and reminders in Android settings so these reminders arrive on time.</string>
+    <!-- A switch for the card the Overview shows around an appointment; not a notification -->
+    <string name="notification_settings_summary_card">Symptoms summary</string>
+    <string name="notification_settings_summary_card_hint">On your Overview, from 1 hour before an appointment</string>
 
     <!-- Medication reminders in the prescription form -->
     <string name="medication_reminders_section">Reminders</string>

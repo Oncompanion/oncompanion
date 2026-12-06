@@ -20,7 +20,8 @@ import kotlinx.coroutines.tasks.await
 
 /**
  * [NotificationPreferencesRepository] backed by Cloud Firestore: one document at
- * `/users/{uid}/preferences/notifications`, `{appointments, events, medications, updatedAt}`.
+ * `/users/{uid}/preferences/notifications`, `{appointments, events, medications, summaryCard,
+ * updatedAt}`.
  *
  * Like the other repositories, a write returns once saved on the device; if the server later
  * rejects it, Firestore undoes it and it is reported to [rejectedWrites].
@@ -37,7 +38,7 @@ class NotificationPreferencesRepositoryFirestore(
     get() = dbProvider()
 
   override suspend fun getCached(uid: String): NotificationPreferences = SessionAccess.operation {
-    preferencesIn(document(uid).get(Source.CACHE).await())
+    ownPreferencesIn(document(uid).get(Source.CACHE).await())
   }
 
   override fun observe(uid: String): Flow<NotificationPreferences> =
@@ -46,24 +47,28 @@ class NotificationPreferencesRepositoryFirestore(
                 // Firestore gives either the snapshot (an empty one while nothing is saved) or
                 // the error that ends the listener
                 document(uid).addSnapshotListener { snapshot, error ->
-                  if (snapshot != null) trySend(preferencesIn(snapshot)) else close(error)
+                  if (snapshot != null) trySend(ownPreferencesIn(snapshot)) else close(error)
                 }
             awaitClose { registration.remove() }
           }
           .distinctUntilChanged()
 
   override suspend fun set(uid: String, category: NotificationCategory, enabled: Boolean) =
+      saveChoice(uid, fieldOf(category), enabled)
+
+  override suspend fun setSummaryCard(uid: String, enabled: Boolean) =
+      saveChoice(uid, FIELD_SUMMARY_CARD, enabled)
+
+  /** Saves [uid]'s choice in [field] alone, as [enabled] says. */
+  private suspend fun saveChoice(uid: String, field: String, enabled: Boolean) =
       SessionAccess.operation {
-        // Merged, with only this category: writing all three would put back, from this phone's
-        // older copy, a category another phone changed meanwhile.
+        // Merged, with only this choice: writing them all would put back, from this phone's older
+        // copy, a choice another phone changed meanwhile.
         // Not awaited: the task only completes once the server confirms, which never happens
         // offline
         document(uid)
             .set(
-                mapOf(
-                    fieldOf(category) to enabled,
-                    FIELD_UPDATED_AT to FieldValue.serverTimestamp(),
-                ),
+                mapOf(field to enabled, FIELD_UPDATED_AT to FieldValue.serverTimestamp()),
                 SetOptions.merge(),
             )
             .addOnFailureListener { e ->
@@ -157,6 +162,14 @@ class NotificationPreferencesRepositoryFirestore(
     )
   }
 
+  /** The patient's own choices in [doc]: the reminders, and the summary card. */
+  private fun ownPreferencesIn(doc: DocumentSnapshot): NotificationPreferences =
+      preferencesIn(doc)
+          .copy(
+              summaryCard =
+                  (doc.get(FIELD_SUMMARY_CARD) as? Boolean) ?: NotificationPreferences().summaryCard
+          )
+
   companion object {
     const val USERS_COLLECTION = "users"
     const val COLLECTION = "preferences"
@@ -164,6 +177,7 @@ class NotificationPreferencesRepositoryFirestore(
     const val FIELD_APPOINTMENTS = "appointments"
     const val FIELD_EVENTS = "events"
     const val FIELD_MEDICATIONS = "medications"
+    const val FIELD_SUMMARY_CARD = "summaryCard"
     const val FIELD_UPDATED_AT = "updatedAt"
     // A caregiver's choices for one patient, in the document of the circle they joined
     const val FIELD_FOLLOWED_APPOINTMENTS = "remindAppointments"
