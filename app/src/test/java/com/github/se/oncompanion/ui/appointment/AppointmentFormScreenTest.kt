@@ -85,7 +85,7 @@ class AppointmentFormScreenTest {
     compose.onNodeWithTag(C.Tag.appointment_date).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.appointment_time).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.appointment_notes).performScrollTo().assertIsDisplayed()
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsNotEnabled()
+    compose.onNodeWithTag(C.Tag.appointment_save).assertIsNotEnabled()
   }
 
   /** Valid forms dispatch Save and Back to their owners. */
@@ -94,7 +94,7 @@ class AppointmentFormScreenTest {
     var saves = 0
     var backs = 0
     show(state().copy(title = "Visit", time = LocalTime.NOON), { saves++ }, { backs++ })
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsEnabled().performClick()
+    compose.onNodeWithTag(C.Tag.appointment_save).assertIsEnabled().performClick()
     compose.onNodeWithTag(C.Tag.appointment_back).performClick()
     assertEquals(1, saves)
     assertEquals(1, backs)
@@ -105,7 +105,7 @@ class AppointmentFormScreenTest {
   fun savingDisablesInputsAndShowsProgress() {
     show(state().copy(title = "Visit", time = LocalTime.NOON, save = SavePhase.SAVING))
     compose.onNodeWithTag(C.Tag.appointment_title).assertIsNotEnabled()
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsNotEnabled()
+    compose.onNodeWithTag(C.Tag.appointment_save).assertIsNotEnabled()
     compose.onNodeWithTag(C.Tag.appointment_saving).assertIsDisplayed()
   }
 
@@ -114,7 +114,7 @@ class AppointmentFormScreenTest {
   fun savedKeepsInputsDisabledWithoutProgress() {
     show(state().copy(title = "Visit", time = LocalTime.NOON, save = SavePhase.SAVED))
     compose.onNodeWithTag(C.Tag.appointment_title).assertIsNotEnabled()
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsNotEnabled()
+    compose.onNodeWithTag(C.Tag.appointment_save).assertIsNotEnabled()
     compose.onNodeWithTag(C.Tag.appointment_saving).assertDoesNotExist()
   }
 
@@ -134,7 +134,7 @@ class AppointmentFormScreenTest {
   fun invalidLocationShowsItsLimitAndPreventsSave() {
     show(state().copy(title = "Visit", time = LocalTime.NOON, location = "a".repeat(201)))
     compose.onNodeWithText("Use at most 200 characters").performScrollTo().assertIsDisplayed()
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsNotEnabled()
+    compose.onNodeWithTag(C.Tag.appointment_save).assertIsNotEnabled()
   }
 
   /** Padding around stored-limit text does not show a contradictory error. */
@@ -149,7 +149,7 @@ class AppointmentFormScreenTest {
                 notes = " " + "n".repeat(1000) + " ",
             )
     )
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsEnabled()
+    compose.onNodeWithTag(C.Tag.appointment_save).assertIsEnabled()
     for (limit in listOf(100, 200, 1000)) compose
         .onNodeWithText("Use at most $limit characters")
         .assertDoesNotExist()
@@ -190,7 +190,7 @@ class AppointmentFormScreenTest {
     compose.onNodeWithTag(C.Tag.appointment_title).performTextInput("Consultation")
     compose.runOnIdle { vm.onTimeChange(LocalTime.of(10, 30)) }
     compose.onNodeWithTag(C.Tag.appointment_location).performScrollTo().performTextInput("Room 12")
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.appointment_save).performClick()
     compose.waitForIdle()
     assertEquals("Room 12", repo.appointments("uid-patient").single().location)
     assertEquals(1, saves)
@@ -369,14 +369,14 @@ class AppointmentFormScreenTest {
     compose.onNodeWithText("Sign in again to save your appointment.").assertIsDisplayed()
   }
 
-  /** Portrait scrolling keeps manual location and Save above the reported keyboard. */
+  /** Portrait scrolling keeps the fields above the reported keyboard, with Save pinned above it. */
   @Test
   fun fieldsAndSaveRemainAbovePortraitKeyboard() {
     show(state().copy(title = "Visit", time = LocalTime.NOON))
     compose.showKeyboard(700)
     compose.onNodeWithTag(C.Tag.appointment_reminder).performScrollTo().assertIsAboveKeyboard(700)
     compose.onNodeWithTag(C.Tag.appointment_location).performScrollTo().assertIsAboveKeyboard(700)
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsAboveKeyboard(700)
+    compose.onNodeWithTag(C.Tag.appointment_save).assertIsAboveKeyboard(700)
   }
 
   /** A small landscape viewport keeps the field and Save fully visible through scrolling. */
@@ -396,6 +396,23 @@ class AppointmentFormScreenTest {
       assertIsAboveKeyboard(280)
       assertIsFullyVisible()
     }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscapeKeepsCloseAndSaveFullyVisible() {
+    show(state().copy(title = "Visit", time = LocalTime.NOON))
+    compose.onNodeWithTag(C.Tag.appointment_back).performScrollTo().assertIsFullyVisible()
+    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsFullyVisible()
+  }
+
+  @Test
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun timeDialogActionsFitASmallLandscapePhone() {
+    show(state().copy(time = LocalTime.of(9, 15)))
+    compose.onNodeWithTag(C.Tag.appointment_time).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.appointment_confirm).assertIsFullyVisible()
+    compose.onNodeWithTag(C.Tag.appointment_cancel).assertIsFullyVisible()
   }
 
   /** A caregiver's form says whose planning the appointment goes in. */
