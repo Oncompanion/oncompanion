@@ -41,6 +41,8 @@ class MainActivity : AppCompatActivity() {
     val splashScreen = installSplashScreen()
     ReminderRecovery.foreground(applicationContext)
     val journal = installReminderRuntime(applicationContext)
+    // Medication reminders are scheduled a few days ahead: a daily job schedules the next days
+    ReminderRecovery.renewDaily(applicationContext)
     // The phone's speech recognizer keeps the app's context, so ViewModels never handle one
     SpeechRecognizerProvider.install(applicationContext)
     // Which accepted prescriptions a caregiver closed is kept on the phone

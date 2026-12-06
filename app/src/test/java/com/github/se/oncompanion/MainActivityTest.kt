@@ -89,14 +89,16 @@ class MainActivityTest {
   fun creationCancelsQueuedRecoveryBeforeTheActivityResumes() {
     val context = composeTestRule.activity.applicationContext
     val jobs = context.getSystemService(JobScheduler::class.java)
+    jobs.cancelAll()
     assertTrue(ReminderRecovery.request(context))
     assertEquals(1, jobs.allPendingJobs.size)
     val controller = Robolectric.buildActivity(MainActivity::class.java)
     try {
       controller.create()
+      // Only the daily renewal stays queued, to schedule the next days once the app is closed
       assertTrue(
           "onCreate must cancel recovery before live observers can start",
-          jobs.allPendingJobs.isEmpty(),
+          jobs.allPendingJobs.single().isPeriodic,
       )
     } finally {
       controller.destroy()
@@ -111,9 +113,12 @@ class MainActivityTest {
     try {
       scenario.moveToState(Lifecycle.State.CREATED)
       assertTrue(ReminderRecovery.request(composeTestRule.activity))
-      assertEquals(1, jobs.allPendingJobs.size)
+      assertEquals(1, jobs.allPendingJobs.count { !it.isPeriodic })
       scenario.moveToState(Lifecycle.State.RESUMED)
-      assertTrue("onResume must cancel newly queued recovery", jobs.allPendingJobs.isEmpty())
+      assertTrue(
+          "onResume must cancel newly queued recovery",
+          jobs.allPendingJobs.none { !it.isPeriodic },
+      )
     } finally {
       jobs.cancelAll()
     }

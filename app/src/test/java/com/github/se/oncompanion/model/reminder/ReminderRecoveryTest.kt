@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.reminder
 
@@ -18,6 +19,7 @@ import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -80,6 +82,31 @@ class ReminderRecoveryTest {
     assertEquals(JobInfo.NETWORK_TYPE_NONE, job.networkType)
     ReminderRecovery.foreground(context)
     assertTrue(jobs.allPendingJobs.isEmpty())
+  }
+
+  @Test
+  fun dailyRenewal_isOnePersistedDailyJob_thatOpeningTheAppNeitherCancelsNorPushesBack() {
+    assertTrue(ReminderRecovery.renewDaily(context))
+    val job = jobs.allPendingJobs.single()
+    assertEquals(ReminderRecoveryJob::class.java.name, job.service.className)
+    assertTrue(job.isPeriodic)
+    assertEquals(TimeUnit.DAYS.toMillis(1), job.intervalMillis)
+    assertTrue(job.isPersisted)
+    assertEquals(JobInfo.NETWORK_TYPE_NONE, job.networkType)
+    ReminderRecovery.foreground(context)
+    assertTrue(ReminderRecovery.renewDaily(context))
+    assertSame(job, jobs.allPendingJobs.single())
+    ReminderRecovery.request(context)
+    assertEquals(2, jobs.allPendingJobs.size)
+  }
+
+  @Test
+  fun refusedRenewalReturnsFalse() {
+    assertTrue(ReminderRecovery.renewDaily(context))
+    val job = jobs.allPendingJobs.single()
+    jobs.cancelAll()
+    shadowOf(jobs).failOnJob(job.id)
+    assertFalse(ReminderRecovery.renewDaily(context))
   }
 
   @Test

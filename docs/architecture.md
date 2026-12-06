@@ -139,7 +139,8 @@ An Activity-owned `RemindersViewModel` independently collects appointment, medic
 reconciliation. These use saved records, notification preferences and `ReminderScheduler` to keep
 Android alarms synchronized. Device-local receipts and delivery identities prevent ordinary
 replay. Taps are checked against the signed-in patient before opening a record. Sign-out clears
-account reminders, and a bounded cache-only job restores eligible alarms after reboot.
+account reminders, and a bounded cache-only job restores eligible alarms after reboot and runs
+once a day to schedule the next days' medication reminders while the app stays closed.
 The caregiver appointment coordinator exists but is not collected by the app.
 
 ## Storage and external services
