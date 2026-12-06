@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.auth.SignOut
@@ -59,6 +61,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The date of birth of Edit profile, typed or picked. In British English: DD/MM/YYYY. */
 @RunWith(AndroidJUnit4::class)
@@ -74,28 +77,32 @@ class EditProfileDateOfBirthTest {
   /** What the field reported: the typed or picked days, and `unreadable` for unreadable text. */
   private val events = mutableListOf<String>()
 
-  private fun content(initial: EditProfileUiState = state) {
+  private fun content(initial: EditProfileUiState = state, fontScale: Float = 1f) {
     state = initial
     compose.setContent {
       OncompanionTheme {
-        EditProfileContent(
-            state,
-            onBack = {},
-            onRetry = {},
-            onFirstNameChange = {},
-            onFamilyNameChange = {},
-            onDateOfBirthChange = {
-              events += "$it"
-              state = state.copy(dateOfBirth = it, dateOfBirthTyped = null)
-            },
-            onDateOfBirthTyped = { digits, day ->
-              events += if (digits.isNotEmpty() && day == null) "unreadable" else "$day"
-              state = state.copy(dateOfBirth = day, dateOfBirthTyped = digits)
-            },
-            onCancerTypeChange = {},
-            onHospitalChange = {},
-            onSave = {},
-        )
+        CompositionLocalProvider(
+            LocalDensity provides Density(LocalDensity.current.density, fontScale)
+        ) {
+          EditProfileContent(
+              state,
+              onBack = {},
+              onRetry = {},
+              onFirstNameChange = {},
+              onFamilyNameChange = {},
+              onDateOfBirthChange = {
+                events += "$it"
+                state = state.copy(dateOfBirth = it, dateOfBirthTyped = null)
+              },
+              onDateOfBirthTyped = { digits, day ->
+                events += if (digits.isNotEmpty() && day == null) "unreadable" else "$day"
+                state = state.copy(dateOfBirth = day, dateOfBirthTyped = digits)
+              },
+              onCancerTypeChange = {},
+              onHospitalChange = {},
+              onSave = {},
+          )
+        }
       }
     }
   }
@@ -339,6 +346,21 @@ class EditProfileDateOfBirthTest {
     node(C.Tag.edit_profile_date_of_birth_pick).performScrollTo().performClick()
     node(C.Tag.edit_profile_date_of_birth_confirm).assertIsFullyVisible()
     node(C.Tag.edit_profile_date_of_birth_cancel).assertIsFullyVisible()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "+$SMALL_LANDSCAPE_PHONE")
+  fun largeTextPickerKeepsConfirmAndCancelFullyVisible() {
+    content(state.copy(dateOfBirth = born), fontScale = 2f)
+    node(C.Tag.edit_profile_date_of_birth_pick).performScrollTo().performClick()
+    node(C.Tag.edit_profile_date_of_birth_confirm).assertIsFullyVisible()
+    node(C.Tag.edit_profile_date_of_birth_confirm).performClick()
+    assertEquals(born, state.dateOfBirth)
+    node(C.Tag.edit_profile_date_of_birth_pick).performScrollTo().performClick()
+    node(C.Tag.edit_profile_date_of_birth_cancel).assertIsFullyVisible()
+    node(C.Tag.edit_profile_date_of_birth_cancel).performClick()
+    node(C.Tag.edit_profile_date_of_birth_cancel).assertDoesNotExist()
   }
 
   // ----- With the ViewModel -----

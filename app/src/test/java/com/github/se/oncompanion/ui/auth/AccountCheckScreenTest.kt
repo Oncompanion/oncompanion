@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -7,12 +8,15 @@ import android.content.Context
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
@@ -28,9 +32,11 @@ import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.navigation.Route
 import com.github.se.oncompanion.ui.navigation.StartViewModel
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -41,6 +47,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [AccountCheckScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -90,13 +97,51 @@ class AccountCheckScreenTest {
 
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun bothActions_areReachableInLandscape() {
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun bothActions_areReachableAt200PercentInLandscape() {
+    checkLargeTextActions()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun bothActions_areReachableAt200PercentInPortrait() = checkLargeTextActions()
+
+  private fun checkLargeTextActions() {
+    var retries = 0
+    var switches = 0
     composeTestRule.setContent {
-      AccountCheckContent(isChecking = false, onRetry = {}, onUseAnotherAccount = {})
+      OncompanionTheme {
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+          AccountCheckContent(
+              isChecking = false,
+              onRetry = { retries++ },
+              onUseAnotherAccount = { switches++ },
+          )
+        }
+      }
     }
     for (tag in listOf(C.Tag.account_check_retry, C.Tag.account_check_use_another_account)) {
       composeTestRule.onNodeWithTag(tag).performScrollTo().assertIsFullyVisible()
+      composeTestRule.onNodeWithTag(tag).performClick()
     }
+    assertEquals(1, retries)
+    assertEquals(1, switches)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun pendingChangesDialogAt200PercentKeepsTheWayOutReachable() {
+    val local = FakeLocalSessionRepository().apply { synchronizeAction = { error("offline") } }
+    setScreen(FakeUserProfileRepository(), local = local, fontScale = 2f)
+    composeTestRule
+        .onNodeWithTag(C.Tag.account_check_use_another_account)
+        .performScrollTo()
+        .performClick()
+    composeTestRule.onNodeWithTag(C.Tag.profile_sign_out_confirm).assertIsFullyVisible()
+    composeTestRule.onNodeWithTag(C.Tag.profile_sign_out_cancel).assertIsFullyVisible()
+    composeTestRule.onNodeWithTag(C.Tag.profile_sign_out_cancel).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.profile_sign_out_dialog).assertDoesNotExist()
   }
 
   private val auth =
@@ -113,6 +158,7 @@ class AccountCheckScreenTest {
       signedOut: MutableList<Unit> = mutableListOf(),
       local: FakeLocalSessionRepository = FakeLocalSessionRepository(),
       backsLeft: MutableList<Unit> = mutableListOf(),
+      fontScale: Float = 1f,
   ) {
     val viewModel =
         StartViewModel(
@@ -131,13 +177,19 @@ class AccountCheckScreenTest {
       BackHandler { backsLeft += Unit }
       backDispatcher =
           checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
-      AccountCheckScreen(
-          viewModel = viewModel,
-          switchViewModel = switchViewModel,
-          credentialProvider = FakeGoogleCredentialProvider(),
-          onChecked = { started += it },
-          onSignedOut = { signedOut += Unit },
-      )
+      OncompanionTheme {
+        CompositionLocalProvider(
+            LocalDensity provides Density(LocalDensity.current.density, fontScale)
+        ) {
+          AccountCheckScreen(
+              viewModel = viewModel,
+              switchViewModel = switchViewModel,
+              credentialProvider = FakeGoogleCredentialProvider(),
+              onChecked = { started += it },
+              onSignedOut = { signedOut += Unit },
+          )
+        }
+      }
     }
   }
 
