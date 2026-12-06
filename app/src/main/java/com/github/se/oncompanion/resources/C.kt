@@ -314,6 +314,13 @@ object C {
     const val symptom_summary_picker = "symptom_summary_picker"
     const val symptom_summary_picker_confirm = "symptom_summary_picker_confirm"
     const val symptom_summary_picker_cancel = "symptom_summary_picker_cancel"
+    const val symptom_summary_show_doctor = "symptom_summary_show_doctor"
+    const val symptom_summary_doctor = "symptom_summary_doctor"
+    const val symptom_summary_doctor_close = "symptom_summary_doctor_close"
+    const val symptom_summary_doctor_list = "symptom_summary_doctor_list"
+    const val symptom_summary_doctor_heading = "symptom_summary_doctor_heading"
+    const val symptom_summary_doctor_table = "symptom_summary_doctor_table"
+    const val symptom_summary_doctor_empty = "symptom_summary_doctor_empty"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"
     // Settings
