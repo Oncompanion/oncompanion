@@ -1,10 +1,13 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
 
 import android.content.Context
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -34,10 +37,13 @@ import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.carecircle.Relationship
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -46,6 +52,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [CareCircleMemberScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -444,5 +451,90 @@ class CareCircleMemberScreenTest {
       row.assertIsFullyVisible()
       if (section in allowed) row.assertIsOn() else row.assertIsOff()
     }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-rFR-" + SMALL_PHONE, fontScale = 2f)
+  fun largestTextFrenchPortrait_keepsMemberDetailsReadable() = largeTextMember()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun largestTextLandscape_keepsMemberDetailsReadable() = largeTextMember()
+
+  private fun largeTextMember() {
+    var state by mutableStateOf<CareCircleMemberUiState>(CareCircleMemberUiState.Loading)
+    var clicks = 0
+    composeTestRule.setContent {
+      OncompanionTheme {
+        CareCircleMemberContent(state, {}, { clicks++ }, { clicks++ }, {}, {}, { clicks++ })
+      }
+    }
+    composeTestRule.runOnIdle { state = CareCircleMemberUiState.Error }
+    composeTestRule.assertReadable(C.Tag.care_circle_member_retry_button)
+    composeTestRule.onNodeWithTag(C.Tag.care_circle_member_retry_button).performClick()
+    composeTestRule.runOnIdle {
+      state =
+          CareCircleMemberUiState.Member(
+              marc.copy(
+                  permissions = CarePermission.entries.toSet(),
+                  canAdd = CareCircleMemberDetails.ADDABLE_SECTIONS,
+                  canEditAndDelete = CareCircleMemberDetails.ADDABLE_SECTIONS,
+              )
+          )
+    }
+    val tags =
+        listOf(C.Tag.care_circle_member_name) +
+            CarePermission.entries.map { C.Tag.careCircleMemberPermission(it.name) } +
+            CareCircleMemberDetails.ADDABLE_SECTIONS.flatMap {
+              listOf(
+                  C.Tag.careCircleMemberCanAdd(it.name),
+                  C.Tag.careCircleMemberCanEditAndDelete(it.name),
+              )
+            } +
+            listOf(C.Tag.care_circle_member_edit_button, C.Tag.care_circle_member_remove_button)
+    for (tag in tags) {
+      composeTestRule.onNodeWithTag(tag).revealForLargeText()
+      composeTestRule.assertReadable(
+          tag,
+          wholeContainer = !tag.contains("can_add") && !tag.contains("can_edit_and_delete"),
+      )
+    }
+    composeTestRule
+        .onNodeWithTag(C.Tag.care_circle_member_edit_button)
+        .revealForLargeText()
+        .performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.care_circle_member_remove_button)
+        .revealForLargeText()
+        .performClick()
+    composeTestRule.runOnIdle { assertEquals(3, clicks) }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
+  fun largestTextSmallDialog_keepsRemoveAndCancelReadable() {
+    var clicks = 0
+    composeTestRule.setContent {
+      OncompanionTheme {
+        CareCircleMemberContent(
+            CareCircleMemberUiState.Member(marc, confirmingRemoval = true),
+            {},
+            {},
+            {},
+            { clicks++ },
+            { clicks++ },
+            {},
+        )
+      }
+    }
+    for (tag in
+        listOf(C.Tag.care_circle_member_remove_confirm, C.Tag.care_circle_member_remove_dismiss)) {
+      composeTestRule.assertReadable(tag)
+      composeTestRule.onNodeWithTag(tag).performClick()
+    }
+    composeTestRule.runOnIdle { assertEquals(2, clicks) }
   }
 }

@@ -40,11 +40,14 @@ import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.carecircle.Relationship
 import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.Screen
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -62,6 +65,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [CareCircleInviteScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -611,5 +615,81 @@ class CareCircleInviteScreenTest {
     composeTestRule.onNodeWithText(string(R.string.permission_symptoms_add)).assertIsDisplayed()
     invite = julie
     row.performScrollTo().assertIsOff()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-rFR-" + SMALL_PHONE, fontScale = 2f)
+  fun largestTextFrenchPortrait_keepsInvitationActionsReadable() = largeTextInvite()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun largestTextLandscape_keepsInvitationActionsReadable() = largeTextInvite()
+
+  private fun largeTextInvite() {
+    var state by mutableStateOf<CareCircleInviteUiState>(CareCircleInviteUiState.Loading)
+    var clicks = 0
+    composeTestRule.setContent {
+      OncompanionTheme {
+        CareCircleInviteContent(
+            uiState = state,
+            onSendEmail = { clicks++ },
+            onShare = { clicks++ },
+            onCopy = { clicks++ },
+            onRenew = { clicks++ },
+            onCancel = { clicks++ },
+            onRetry = { clicks++ },
+        )
+      }
+    }
+    val cases =
+        listOf(
+            CareCircleInviteUiState.Error to listOf(C.Tag.care_circle_invite_retry_button),
+            CareCircleInviteUiState.Invite(julie, expired = false) to
+                listOf(
+                    C.Tag.care_circle_invite_code,
+                    C.Tag.care_circle_invite_email_button,
+                    C.Tag.care_circle_invite_share_button,
+                    C.Tag.care_circle_invite_copy_button,
+                    C.Tag.care_circle_invite_cancel_button,
+                ),
+            CareCircleInviteUiState.Invite(julie, expired = true) to
+                listOf(
+                    C.Tag.care_circle_invite_renew_button,
+                    C.Tag.care_circle_invite_cancel_button,
+                ),
+        )
+    for ((next, tags) in cases) {
+      composeTestRule.runOnIdle { state = next }
+      for (tag in tags) {
+        composeTestRule.onNodeWithTag(tag).revealForLargeText()
+        composeTestRule.assertReadable(tag)
+        if (tag != C.Tag.care_circle_invite_code) composeTestRule.onNodeWithTag(tag).performClick()
+      }
+    }
+    composeTestRule.runOnIdle { assertEquals(7, clicks) }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
+  fun largestTextSmallDialog_keepsInvitationCancellationReadable() {
+    var clicks = 0
+    composeTestRule.setContent {
+      OncompanionTheme {
+        CareCircleInviteContent(
+            CareCircleInviteUiState.Invite(julie, expired = false, confirmingCancel = true),
+            onConfirmCancel = { clicks++ },
+            onDismissCancel = { clicks++ },
+        )
+      }
+    }
+    for (tag in
+        listOf(C.Tag.care_circle_invite_cancel_confirm, C.Tag.care_circle_invite_cancel_dismiss)) {
+      composeTestRule.assertReadable(tag)
+      composeTestRule.onNodeWithTag(tag).performClick()
+    }
+    composeTestRule.runOnIdle { assertEquals(2, clicks) }
   }
 }
