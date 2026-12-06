@@ -219,6 +219,11 @@
     <string name="caregiver_help_prescription_hint">Scan it or type it in · %1$s confirms</string>
     <string name="caregiver_help_appointment">Add an appointment for %1$s</string>
     <string name="caregiver_help_note">Actions show only if %1$s allows them.</string>
+    <string name="gentle_note_thinking_of_you">Thinking of you today</string>
+    <string name="gentle_note_proud_of_you">Proud of you</string>
+    <string name="gentle_note_here_if_you_need_me">Here if you need me</string>
+    <string name="gentle_note_rest_well">Rest well tonight</string>
+    <string name="gentle_note_call_me_anytime">Call me anytime</string>
 
     <!-- Symptoms -->
     <string name="symptom_type_fatigue">Fatigue</string>
