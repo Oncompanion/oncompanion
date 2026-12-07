@@ -148,17 +148,20 @@ class PrescriptionsScreenLayoutTest {
           caregiverUid = "sam",
       )
 
-  /** One way [PrescriptionsContent] is shown. */
+  /**
+   * One way [PrescriptionsContent] is shown: with a back arrow unless it is the patient's tab, and
+   * above the tab bar of [tab] when there is one.
+   */
   private data class Case(
       val name: String,
       val state: PrescriptionsUiState,
       val caregiverOf: String? = null,
-      val onTab: Boolean = false,
+      val tab: Tab? = if (caregiverOf != null) Tab.OVERVIEW else null,
   )
 
   private val cases: List<Case> =
       listOf(
-          Case("patient's tab", patientList, onTab = true),
+          Case("patient's tab", patientList, tab = Tab.PRESCRIPTIONS),
           Case("patient's list with a back arrow", patientList),
           Case("caregiver's list", caregiverList, caregiverOf = "Anne"),
           Case("loading", patientList.copy(load = PrescriptionsLoad.LOADING)),
@@ -196,21 +199,26 @@ class PrescriptionsScreenLayoutTest {
       val case = shown
       PrescriptionsContent(
           uiState = case.state,
-          onBack = if (case.onTab) null else ({}),
+          onBack = if (case.tab == Tab.PRESCRIPTIONS) null else ({}),
           onAdd = {},
           onScan = {},
           onRetry = {},
           onOpen = {},
           caregiverOf = case.caregiverOf,
-          bottomBar = {
-            if (case.onTab) {
-              BottomNavigationBar(
-                  Tab.PRESCRIPTIONS,
-                  {},
-                  state = BottomBarUiState(prescriptionsToReview = 1),
-              )
-            }
-          },
+          bottomBar =
+              case.tab?.let { tab ->
+                {
+                  BottomNavigationBar(
+                      tab,
+                      {},
+                      state =
+                          BottomBarUiState(
+                              caregiverMode = case.caregiverOf != null,
+                              prescriptionsToReview = 1,
+                          ),
+                  )
+                }
+              },
       )
     }
     for (case in cases) {

@@ -35,6 +35,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
@@ -55,6 +56,7 @@ import com.github.se.oncompanion.ui.common.LakeButtonDefaults
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.showNavigationBar
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Clock
 import java.time.LocalDate
@@ -123,7 +125,7 @@ class PrescriptionsScreenTest {
       onScan: () -> Unit = {},
       onRetry: () -> Unit = {},
       onOpen: (String) -> Unit = {},
-      bottomBar: @Composable () -> Unit = {},
+      bottomBar: (@Composable () -> Unit)? = null,
   ) {
     composeTestRule.setContent {
       PrescriptionsContent(
@@ -652,6 +654,79 @@ class PrescriptionsScreenTest {
       assertTrue("$tag overlaps the bar", boundsOf(tag).bottom <= barTop)
     }
     Tab.entries.forEach { composeTestRule.onNodeWithTag(it.testTag).assertIsFullyVisible() }
+  }
+
+  // ----- The add bar and the system's navigation -----
+
+  /** [dp] in pixels on the screen under test. */
+  private fun px(dp: Int) = with(composeTestRule.density) { dp.dp.roundToPx() }
+
+  @Test
+  fun dock_aboveACaregiversTabBar_leavesNoGapForTheNavigation() {
+    // A caregiver who may add, on the page under their Overview tab: back arrow and tab bar
+    setContent(
+        filled,
+        bottomBar = {
+          BottomNavigationBar(Tab.OVERVIEW, {}, state = BottomBarUiState(caregiverMode = true))
+        },
+    )
+    composeTestRule.showNavigationBar(Insets.of(0, 0, 0, px(48)))
+
+    // The tab bar keeps clear of the navigation: the add bar sits right on it, with no more room
+    // under its buttons than above them
+    val dock = boundsOf(C.Tag.prescriptions_add_dock)
+    val scan = boundsOf(C.Tag.prescriptions_scan_button)
+    assertEquals(boundsOf(C.Tag.bottom_navigation_bar).top, dock.bottom, 1f)
+    assertEquals(scan.top - dock.top, dock.bottom - scan.bottom, 1f)
+  }
+
+  @Test
+  fun dock_withoutATabBar_keepsItsButtonsAboveTheNavigation() {
+    setContent(filled, bottomBar = null)
+    composeTestRule.showNavigationBar(Insets.of(0, 0, 0, px(48)))
+
+    val navigationTop = boundsOf(C.Tag.prescriptions_screen).bottom - px(48)
+    for (tag in
+        listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
+      assertTrue("$tag is under the navigation", boundsOf(tag).bottom <= navigationTop)
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun dock_inLandscape_keepsClearOfThreeButtonNavigationOnEitherSide() {
+    // Held sideways, in every state
+    var state by mutableStateOf(loaded)
+    composeTestRule.setContent {
+      PrescriptionsContent(
+          uiState = state,
+          onBack = null,
+          onAdd = {},
+          onScan = {},
+          onRetry = {},
+          onOpen = {},
+          bottomBar = { BottomNavigationBar(Tab.PRESCRIPTIONS, {}) },
+      )
+    }
+    for (shown in listOf(loaded, filled.copy(load = PrescriptionsLoad.LOADING))) {
+      composeTestRule.runOnIdle { state = shown }
+      for (side in listOf("left", "right")) {
+        val left = if (side == "left") px(48) else 0
+        val right = if (side == "right") px(48) else 0
+        composeTestRule.showNavigationBar(Insets.of(left, 0, right, 0))
+
+        val screen = boundsOf(C.Tag.prescriptions_screen)
+        val where = "${shown.load}, navigation on the $side"
+        assertTrue(
+            "$where: Scan is under it",
+            boundsOf(C.Tag.prescriptions_scan_button).left >= screen.left + left,
+        )
+        assertTrue(
+            "$where: Enter manually is under it",
+            boundsOf(C.Tag.prescriptions_enter_manually_button).right <= screen.right - right,
+        )
+      }
+    }
   }
 
   @Test
