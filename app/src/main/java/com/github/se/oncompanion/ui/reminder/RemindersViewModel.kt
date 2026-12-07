@@ -22,6 +22,7 @@ import com.github.se.oncompanion.domain.reminder.ReconcileEventReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.reminder.ReminderRecovery
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfileRepository
@@ -29,6 +30,7 @@ import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -75,6 +77,7 @@ constructor(
     private val eventReminders: ReconcileEventReminders = EventRemindersProvider.coordinator,
     private val caregiverMedicationReminders: ReconcileCaregiverMedicationReminders =
         CaregiverMedicationRemindersProvider.coordinator,
+    private val renewals: Flow<Long> = ReminderRecovery.renewals,
 ) : ViewModel(), SessionMemory {
   private val mutable = MutableStateFlow(RemindersUiState())
   /** Current scheduling outcome and a one-shot navigation target. */
@@ -84,7 +87,8 @@ constructor(
   init {
     signOut.register(this)
     viewModelScope.launch {
-      combine(refreshes, signOut.state) { _, phase -> phase }
+      // A daily renewal while the app stays open collects again too, from the live data
+      combine(refreshes, renewals, signOut.state) { _, _, phase -> phase }
           .collectLatest { phase ->
             if (phase == SignOutState.IDLE || phase == SignOutState.COMPLETE) {
               // All categories run independently: a failure in one never stops the others

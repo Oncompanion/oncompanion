@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -122,6 +123,7 @@ class DetailActionsTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun shortWindow_actionsScrollAfterALongDetail_soItKeepsTheWholeHeight() {
     setContent(rows = 30)
@@ -136,6 +138,7 @@ class DetailActionsTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun shortWindow_shortDetail_showsTheActionsWithoutScrolling() {
     setContent(rows = 1)

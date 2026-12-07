@@ -321,6 +321,12 @@
     <string name="symptom_summary_doctor_entries_title">Entrées par jour</string>
     <string name="symptom_summary_doctor_row">%1$s : %2$s, plus forte %3$s, dernière %4$s</string>
     <string name="symptom_summary_doctor_row_no_strength">%1$s : %2$s, aucune intensité donnée</string>
+    <string name="symptom_summary_pdf_subtitle">%1$s · %2$s</string>
+    <string name="symptom_summary_pdf_continued">%1$s (suite)</string>
+    <string name="symptom_summary_pdf_footer">Créé avec oncompanion. Un relevé de ce que %1$s a noté, pas un avis médical.</string>
+    <string name="symptom_summary_pdf_footer_no_name">Créé avec oncompanion. Un relevé de ce qui a été noté, pas un avis médical.</string>
+    <string name="symptom_summary_pdf_page">%1$d / %2$d</string>
+    <string name="symptom_summary_pdf_file_name">Résumé des symptômes %1$s</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>
@@ -1085,6 +1091,8 @@
     <string name="caregiver_notification_settings_not_shared">%1$s ne partage pas %2$s avec vous</string>
     <string name="notification_settings_channel">Les rappels de soins sont bloqués dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
     <string name="notification_settings_exact">Autorisez les alarmes et rappels dans les paramètres Android pour recevoir ces rappels à l’heure.</string>
+    <string name="notification_settings_summary_card">Résumé des symptômes</string>
+    <string name="notification_settings_summary_card_hint">Sur votre Aperçu, dès 1 heure avant un rendez-vous</string>
 
     <!-- Circle notifications -->
     <string name="circle_sheet_added">%1$s · %2$s · ajoutée</string>

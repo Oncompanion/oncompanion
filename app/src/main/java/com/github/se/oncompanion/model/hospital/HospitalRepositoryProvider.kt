@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.hospital
 
@@ -57,8 +58,7 @@ object HospitalRepositoryProvider {
 }
 
 // Missing deployment configuration uses existing error feedback while manual entry stays usable.
-private object UnconfiguredHospitalRepository : HospitalRepository {
-  override suspend fun searchHospitals(searchText: String): HospitalSearchResult =
-      if (searchText.isBlank()) HospitalSearchResult.Success(emptyList())
-      else HospitalSearchResult.Error(HospitalSearchError.SERVICE)
+private val UnconfiguredHospitalRepository = HospitalRepository { searchText ->
+  if (searchText.isBlank()) HospitalSearchResult.Success(emptyList())
+  else HospitalSearchResult.Error(HospitalSearchError.SERVICE)
 }

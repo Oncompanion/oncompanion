@@ -234,8 +234,8 @@ private fun invitationMessage(
 @Composable
 fun CareCircleInviteContent(
     uiState: CareCircleInviteUiState,
-    onBack: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onBack: () -> Unit = {},
     onSendEmail: (CareCircleInvite) -> Unit = {},
     onShare: (CareCircleInvite) -> Unit = {},
     onCopy: (CareCircleInvite) -> Unit = {},

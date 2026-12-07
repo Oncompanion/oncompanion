@@ -21,6 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Verifies that Profile details and actions share the short landscape viewport. */
 @RunWith(RobolectricTestRunner::class)
@@ -40,15 +41,19 @@ class ProfileLandscapeTest {
       )
 
   /** The toolbar scrolls away, giving full fields and actions room to be reached. */
-  @Test fun landscapeReclaimsToolbarAndActionSpace() = checkScrollableProfile()
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun landscapeReclaimsToolbarAndActionSpace() = checkScrollableProfile()
 
   /** The same behavior works at the smallest supported landscape test size. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallLandscapeReclaimsToolbarAndActionSpace() = checkScrollableProfile()
 
   /** Settings remains reachable alongside the existing actions at the largest text size. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun settingsAt200PercentIsFullyReachable() {
     var opens = 0
     compose.setContent {
@@ -125,6 +130,7 @@ class ProfileLandscapeTest {
 
   /** Loading and all message states keep their available actions reachable. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun feedbackStatesFitTheCompactViewport() {
     var current: ProfileUiState by mutableStateOf(loaded)
@@ -157,10 +163,13 @@ class ProfileLandscapeTest {
   }
 
   /** The confirmation dialog also fits the standard landscape window. */
-  @Test fun landscapeSignOutConfirmationActionsRemainReachable() = checkConfirmationActions()
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun landscapeSignOutConfirmationActionsRemainReachable() = checkConfirmationActions()
 
   /** The confirmation dialog retains fully visible actions on a small landscape screen. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun signOutConfirmationActionsRemainReachable() = checkConfirmationActions()
 

@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -62,6 +63,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [CareCircleInviteScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -188,6 +190,7 @@ class CareCircleInviteScreenTest {
 
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun joined_staysReachable_sideways_withLargeText_andALongName() {
     val member =
         CareCircleMember(

@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.overview
@@ -22,6 +23,7 @@ import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
+import com.github.se.oncompanion.model.reminder.FakeNotificationPreferencesRepository
 import com.github.se.oncompanion.model.symptom.DismissedSummaryCardsInMemory
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
@@ -41,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of the symptoms summary card on the patient's Overview. */
 @RunWith(AndroidJUnit4::class)
@@ -116,6 +119,7 @@ class OverviewSummaryCardTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun inLandscape_theCardsActionsAreFullyVisible() {
     setContent(loaded.copy(summaryCard = card))
@@ -164,6 +168,7 @@ class OverviewSummaryCardTest {
             takenDosesRepository = FakeTakenDosesRepository(),
             symptomRepository = FakeSymptomRepository(),
             dismissedSummaryCards = DismissedSummaryCardsInMemory(),
+            notificationPreferences = FakeNotificationPreferencesRepository(),
         )
     lateinit var navigationActions: RecordingNavigationActions
     val show = {

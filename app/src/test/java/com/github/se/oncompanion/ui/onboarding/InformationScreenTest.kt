@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.onboarding
@@ -53,6 +54,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [InformationScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -394,6 +396,7 @@ class InformationScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun content_landscapeKeyboardOpen_keepsTheTypedFieldVisible() {
     setContent(OnboardingUiState(firstName = "Alex"))
@@ -408,6 +411,7 @@ class InformationScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun content_smallLandscapeKeyboardOpen_showsTheWholeFieldAndContinue() {
     setContent(OnboardingUiState(firstName = "Alex"))
@@ -646,6 +650,7 @@ class InformationScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
   fun content_at200Percent_onASmallPhone_everythingCanBeScrolledToWhole() {
     setContent(OnboardingUiState(firstName = "Alex", email = "alex.martin@example.com"))

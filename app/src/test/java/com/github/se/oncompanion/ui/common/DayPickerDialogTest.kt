@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -158,10 +159,12 @@ class DayPickerDialogTest {
   @Test fun portrait_lastDayIsAboveTheButtons() = assertLastDayCanBeSwipedToAboveTheButtons()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_lastDayCanBeSwipedTo_aboveTheButtons() = assertLastDayCanBeSwipedToAboveTheButtons()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallLandscape_lastDayCanBeSwipedTo_aboveTheButtons() =
       assertLastDayCanBeSwipedToAboveTheButtons()

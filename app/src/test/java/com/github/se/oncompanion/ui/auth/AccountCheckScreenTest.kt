@@ -41,6 +41,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [AccountCheckScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -89,6 +90,7 @@ class AccountCheckScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun bothActions_areReachableInLandscape() {
     composeTestRule.setContent {
