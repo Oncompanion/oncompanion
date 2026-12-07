@@ -56,8 +56,11 @@ internal class SummaryPdfLayout(private val pdf: SummaryPdf, fonts: SummaryPdfFo
   private val paints = PdfPaints(fonts)
   private val footer = wrap(pdf.footer, paints.footer, CONTENT_WIDTH - PAGE_NUMBER_WIDTH)
 
+  /** Where the footer starts on each page, from the top of the page. */
+  val footerTop: Float = PAGE_HEIGHT - MARGIN - footer.height
+
   /** The height left for the blocks on a page, above its footer. */
-  val contentHeight: Float = PAGE_HEIGHT - 2 * MARGIN - footer.height - FOOTER_GAP
+  val contentHeight: Float = footerTop - MARGIN - FOOTER_GAP
 
   /** What each page draws, from the top. */
   val pages: List<List<PdfPiece>> = paginate(blocks(), contentHeight)
@@ -69,12 +72,14 @@ internal class SummaryPdfLayout(private val pdf: SummaryPdf, fonts: SummaryPdfFo
       it.draw(canvas, top)
       top += it.height
     }
-    val footerTop = PAGE_HEIGHT - MARGIN - footer.height
     canvas.drawLayout(footer, MARGIN, footerTop)
-    val number = pdf.pageNumber(index + 1, pages.size)
+    val number = pageNumber(index)
     val x = MARGIN + CONTENT_WIDTH - paints.footer.measureText(number)
     canvas.drawText(number, x, footerTop - paints.footer.ascent(), paints.footer)
   }
+
+  /** The number written at the bottom of page [index] (from 0): "1 / 3". */
+  fun pageNumber(index: Int): String = pdf.pageNumber(index + 1, pages.size)
 
   private fun blocks(): List<PdfBlock<PdfPiece>> = buildList {
     add(block(TextPiece(pdf.title, paints.title), keepWithNext = true))
@@ -89,12 +94,25 @@ internal class SummaryPdfLayout(private val pdf: SummaryPdf, fonts: SummaryPdfFo
     }
     if (pdf.days.isEmpty()) return@buildList
     add(block(TextPiece(pdf.entriesTitle, paints.section, SECTION_SPACE), keepWithNext = true))
-    pdf.days.forEach { day ->
-      add(block(TextPiece(day.heading, paints.day, DAY_SPACE), keepWithNext = true))
+    val entriesTitle = last()
+    pdf.days.forEachIndexed { dayIndex, day ->
+      val heading = block(TextPiece(day.heading, paints.day, DAY_SPACE), keepWithNext = true)
+      add(heading)
       val continued = block(TextPiece(day.continuedHeading, paints.day))
+      // Under the headings it moves with, the first slice of an entry fits on an empty page
+      val above = heading.height + if (dayIndex == 0) entriesTitle.height else 0f
       day.entries.forEachIndexed { index, entry ->
-        val piece = EntryPiece(entry, paints, isFirst = index == 0)
-        add(block(piece, repeat = continued.takeIf { index > 0 }))
+        val slices =
+            entrySlices(
+                entry,
+                paints,
+                isFirst = index == 0,
+                firstRoom = contentHeight - if (index == 0) above else continued.height,
+                room = contentHeight - continued.height,
+            )
+        slices.forEachIndexed { slice, piece ->
+          add(block(piece, repeat = continued.takeIf { index > 0 || slice > 0 }))
+        }
       }
     }
   }
@@ -175,34 +193,121 @@ internal class TableRowPiece(
 }
 
 /**
- * An entry of a day, a line above it unless it is the day's first: its time, then what was logged,
- * its strengths and notes in full, and who added it.
+ * An entry of a day, or a slice of one too tall for a page, a line above it unless it is the day's
+ * first: its time, then what was logged, its strengths and notes in full, and who added it. Only an
+ * entry's first slice shows its time.
  *
- * @property entry what it says
+ * @property entry the entry it is from
  */
 internal class EntryPiece(
     val entry: SummaryPdfEntry,
     private val paints: PdfPaints,
     private val isFirst: Boolean,
+    private val time: StaticLayout?,
+    private val lines: List<LayoutLines>,
 ) : PdfPiece {
-  private val textWidth = CONTENT_WIDTH - TIME_WIDTH
-  private val time = wrap(entry.time, paints.name, TIME_WIDTH)
-  private val lines =
-      listOfNotNull(
-          wrap(entry.title, paints.name, textWidth),
-          entry.details?.let { wrap(it, paints.body, textWidth) },
-          entry.addedBy?.let { wrap(it, paints.hint, textWidth) },
-      )
-  override val height = maxOf(time.height, lines.sumOf { it.height }) + 2 * ROW_PADDING
+  /** The text of each line it draws, from the top. */
+  val lineTexts: List<String>
+    get() = lines.flatMap { it.texts }
+
+  override val height =
+      maxOf(time?.height?.toFloat() ?: 0f, lines.sumOf { it.height.toDouble() }.toFloat()) +
+          2 * ROW_PADDING
 
   override fun draw(canvas: Canvas, top: Float) {
     if (!isFirst) canvas.drawLine(MARGIN, top, MARGIN + CONTENT_WIDTH, top, paints.line)
-    canvas.drawLayout(time, MARGIN, top + ROW_PADDING)
+    time?.let { canvas.drawLayout(it, MARGIN, top + ROW_PADDING) }
     var y = top + ROW_PADDING
     lines.forEach {
-      canvas.drawLayout(it, MARGIN + TIME_WIDTH, y)
+      it.draw(canvas, MARGIN + TIME_WIDTH, y)
       y += it.height
     }
+  }
+}
+
+/**
+ * [entry] as pieces of a page: one, or slices cut between its lines when it is taller than a page,
+ * since notes can hold many lines. The first slice is at most [firstRoom] tall and the others
+ * [room], so each fits on a page under the headings it comes with. A slice after the first has no
+ * line above it: it starts its page.
+ */
+internal fun entrySlices(
+    entry: SummaryPdfEntry,
+    paints: PdfPaints,
+    isFirst: Boolean,
+    firstRoom: Float,
+    room: Float,
+): List<EntryPiece> {
+  val width = CONTENT_WIDTH - TIME_WIDTH
+  val parts =
+      listOfNotNull(
+          wrap(entry.title, paints.name, width),
+          entry.details?.let { wrap(it, paints.body, width) },
+          entry.addedBy?.let { wrap(it, paints.hint, width) },
+      )
+  // Each line, then the lines shared out greedily on slices that fit their room
+  val slices = mutableListOf(mutableListOf<LayoutLines>())
+  var used = 0f
+  parts.forEach { layout ->
+    (0 until layout.lineCount).forEach { line ->
+      val height = (layout.getLineBottom(line) - layout.getLineTop(line)).toFloat()
+      val limit = (if (slices.size == 1) firstRoom else room) - 2 * ROW_PADDING
+      if (used > 0 && used + height > limit) {
+        slices += mutableListOf<LayoutLines>()
+        used = 0f
+      }
+      val current = slices.last()
+      val previous = current.lastOrNull()
+      if (previous?.layout === layout) current[current.lastIndex] = previous.extended()
+      else current += LayoutLines(layout, line, line + 1)
+      used += height
+    }
+  }
+  val time = wrap(entry.time, paints.name, TIME_WIDTH)
+  return slices.mapIndexed { index, lines ->
+    EntryPiece(
+        entry,
+        paints,
+        isFirst = isFirst || index > 0,
+        time = time.takeIf { index == 0 },
+        lines = lines,
+    )
+  }
+}
+
+/**
+ * Lines [from] to [to] (excluded) of [layout], drawn alone: the slice of a text a page shows.
+ *
+ * @property layout the text they are from
+ * @property from the first line
+ * @property to the line after the last
+ */
+internal class LayoutLines(val layout: StaticLayout, val from: Int, val to: Int) {
+  private val top = layout.getLineTop(from)
+
+  /** How tall the lines are. */
+  val height = (layout.getLineTop(to) - top).toFloat()
+
+  /** The text of each line, without its line break. */
+  val texts: List<String>
+    get() =
+        (from until to).map {
+          layout.text
+              .subSequence(layout.getLineStart(it), layout.getLineEnd(it))
+              .toString()
+              .trimEnd('\n')
+        }
+
+  /** These lines and the next one. */
+  fun extended() = LayoutLines(layout, from, to + 1)
+
+  /** Draws the lines on [canvas] from [x], [y], and nothing of the lines around them. */
+  fun draw(canvas: Canvas, x: Float, y: Float) {
+    canvas.save()
+    canvas.clipRect(x, y, x + layout.width, y + height)
+    canvas.translate(x, y - top)
+    layout.draw(canvas)
+    canvas.restore()
   }
 }
 
@@ -249,7 +354,7 @@ internal class ChartPiece(val chart: SummaryPdfChart, private val paints: PdfPai
         day.hasEntries -> canvas.drawCircle(center, bottom - radius - 1f, radius, paints.dot)
       }
     }
-    drawDayLabels(canvas, bottom + CHART_SPACE - label.ascent(), slot)
+    drawDayLabels(canvas, bottom + CHART_SPACE - label.ascent())
     // What the dot means
     val legendTop = bottom + 2 * CHART_SPACE + labelHeight
     canvas.drawCircle(plotLeft + LEGEND_DOT, legendTop + labelHeight / 2, LEGEND_DOT, paints.dot)
@@ -257,27 +362,41 @@ internal class ChartPiece(val chart: SummaryPdfChart, private val paints: PdfPai
     canvas.drawText(chart.legend, legendX, legendTop - label.ascent(), label)
   }
 
-  /**
-   * The dates under their bars, the last one ending with the chart; a date without room before the
-   * next one is left out rather than overlap it.
-   */
-  private fun drawDayLabels(canvas: Canvas, baseline: Float, slot: Float) {
-    val last = chart.days.lastIndex
-    val lastLabel = chart.dayLabels[last]
-    val lastX = plotLeft + plotWidth - (lastLabel?.let { paints.label.measureText(it) } ?: 0f)
-    var free = plotLeft
-    chart.dayLabels.toSortedMap().forEach { (index, label) ->
-      val x = plotLeft + slot * index
-      val end = x + paints.label.measureText(label)
-      if (index != last && x >= free && end + CELL_GAP <= lastX) {
-        canvas.drawText(label, x, baseline, paints.label)
-        free = end + CELL_GAP
-      }
+  /** The dates under their bars, where [dayLabelPositions] puts them. */
+  private fun drawDayLabels(canvas: Canvas, baseline: Float) {
+    val widths = chart.dayLabels.mapValues { (_, label) -> paints.label.measureText(label) }
+    dayLabelPositions(widths, chart.days.size, plotWidth).forEach { (index, x) ->
+      canvas.drawText(chart.dayLabels.getValue(index), plotLeft + x, baseline, paints.label)
     }
-    lastLabel?.let { canvas.drawText(it, lastX, baseline, paints.label) }
   }
 
   private fun heightOf(intensity: Int) = PLOT_HEIGHT * intensity / SymptomEntry.MAX_INTENSITY
+}
+
+/**
+ * Where the chart's dates start, from the left of a plot [plotWidth] wide with [days] days, given
+ * the [widths] of the dates by the index of their day: each under its day, the last one ending with
+ * the plot. A date without room before the next one is left out rather than overlap it.
+ */
+internal fun dayLabelPositions(
+    widths: Map<Int, Float>,
+    days: Int,
+    plotWidth: Float,
+): Map<Int, Float> {
+  val last = days - 1
+  val slot = plotWidth / days.coerceAtLeast(1)
+  val lastX = plotWidth - (widths[last] ?: 0f)
+  val placed = sortedMapOf<Int, Float>()
+  var free = 0f
+  widths.toSortedMap().forEach { (index, width) ->
+    val x = slot * index
+    if (index != last && x >= free && x + width + CELL_GAP <= lastX) {
+      placed[index] = x
+      free = x + width + CELL_GAP
+    }
+  }
+  if (last in widths) placed[last] = lastX
+  return placed
 }
 
 /** The styles of the PDF, in the app's light colors: it is printed on white paper. */
