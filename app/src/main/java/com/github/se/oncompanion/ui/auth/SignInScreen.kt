@@ -173,7 +173,8 @@ fun SignInContent(
       BoxWithConstraints(Modifier.fillMaxSize().then(clear)) {
         val welcomeHeight = maxHeight * 0.75f
         Column(Modifier.fillMaxSize()) {
-          // The lake takes the space left: a short phone or a large font shrinks it, not the text
+          // The welcome scrolls within its cap, leaving at least a quarter of this area for the
+          // lake.
           PaperLakeScene(openedAt, Modifier.weight(1f).testTag(C.Tag.sign_in_scene))
           Welcome(
               Modifier.heightIn(max = welcomeHeight)

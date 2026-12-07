@@ -320,8 +320,10 @@ class SignInContentTest {
 
     assertBothEndsOfWelcomeAreReachable()
     composeTestRule.onNodeWithTag(C.Tag.google_sign_in_button).assertIsFullyVisible()
-    // The welcome scrolls while the lake retains space
-    assertTrue(bounds(C.Tag.sign_in_scene).height > 0.dp)
+    // The welcome uses at most three quarters of the area above the fixed sign-in action.
+    val availableHeight =
+        composeTestRule.onNode(hasScrollAction()).getUnclippedBoundsInRoot().bottom
+    assertTrue(bounds(C.Tag.sign_in_scene).height >= availableHeight * 0.25f)
   }
 
   @Test
