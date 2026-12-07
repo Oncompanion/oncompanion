@@ -69,7 +69,11 @@ class SymptomAddAccessScreenTest {
     compose.runOnIdle { assertEquals(1, retries) }
   }
 
-  private fun lostAccess() {
+  @Test
+  @Config(qualifiers = "fr-w915dp-h412dp-xhdpi")
+  fun frenchPermissionFeedbackWithLargeTextKeepsAnExit() = lostAccess(largeText = true)
+
+  private fun lostAccess(largeText: Boolean = false) {
     val patient = FollowedPatient(SYMPTOMS, canAdd = setOf(SYMPTOMS))
     val form =
         AddSymptomViewModel(
@@ -86,7 +90,13 @@ class SymptomAddAccessScreenTest {
     val show = {
       compose.activity.setContent {
         OncompanionTheme {
-          AddSymptomScreen(form, onBack = { backs++ }, onSaved = {}, caregiverOf = "Alex")
+          val density = androidx.compose.ui.platform.LocalDensity.current
+          androidx.compose.runtime.CompositionLocalProvider(
+              androidx.compose.ui.platform.LocalDensity provides
+                  androidx.compose.ui.unit.Density(density.density, if (largeText) 2f else 1f)
+          ) {
+            AddSymptomScreen(form, onBack = { backs++ }, onSaved = {}, caregiverOf = "Alex")
+          }
         }
       }
     }
@@ -94,15 +104,30 @@ class SymptomAddAccessScreenTest {
     compose.onNodeWithTag(C.Tag.symptom_add_notes).performScrollTo().performTextInput("Draft")
     compose.showKeyboard(180)
     compose.runOnIdle { patient.shares(SYMPTOMS) }
+    if (largeText) assertEquals("fr", compose.activity.resources.configuration.locales[0].language)
     val message = compose.activity.getString(R.string.symptom_add_unavailable_hint)
     compose.onNodeWithText(message).performScrollTo().assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.symptom_add_save).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.symptom_add_notes).assertDoesNotExist()
+    // Returning from the background must not restore the discarded input.
+    compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+    compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+    compose.onNodeWithText(message).performScrollTo().assertIsFullyVisible()
     compose.activityRule.scenario.recreate()
     compose.runOnUiThread(show)
     compose.onNodeWithText(message).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.symptom_add_close).assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.symptom_add_close).performClick()
     compose.runOnIdle { assertEquals(1, backs) }
+    compose.runOnIdle { patient.shares(SYMPTOMS, canAdd = setOf(SYMPTOMS)) }
+    compose
+        .onNodeWithTag(C.Tag.symptom_add_notes)
+        .performScrollTo()
+        .assert(
+            SemanticsMatcher.expectValue(
+                androidx.compose.ui.semantics.SemanticsProperties.EditableText,
+                androidx.compose.ui.text.AnnotatedString(""),
+            )
+        )
   }
 }

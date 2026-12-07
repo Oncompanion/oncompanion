@@ -111,13 +111,59 @@ class AppointmentAddAccessScreenTest {
     }
   }
 
+  @Test
+  fun openPickersDiscardUnconfirmedSelectionsAcrossRegrant() {
+    for (tag in listOf(C.Tag.appointment_date, C.Tag.appointment_time)) {
+      val patient = FollowedPatient(PLANNING, canAdd = setOf(PLANNING))
+      val initial = LocalDate.of(2026, 12, 6)
+      val form =
+          AppointmentFormViewModel(
+              initial,
+              repository = FakeAppointmentRepository(),
+              authRepository = patient.auth,
+              patientUid = "patient",
+              profileRepository = patient.profiles,
+              notificationRepository = FakeNotificationRepository(),
+              resolveSection = patient.sectionAccess,
+          )
+      compose.activity.setContent {
+        OncompanionTheme {
+          AppointmentFormScreen(form, onBack = {}, onSaved = {}, caregiverOf = "Alex")
+        }
+      }
+      compose.onNodeWithTag(C.Tag.appointment_title).performScrollTo().performTextInput("Draft")
+      compose.onNodeWithTag(tag).performScrollTo().performClick()
+      if (tag == C.Tag.appointment_time) {
+        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("09")
+      } else {
+        compose
+            .onNode(hasText("7") and hasAnyAncestor(hasTestTag(C.Tag.appointment_picker)))
+            .performClick()
+      }
+      compose.runOnIdle { patient.shares(PLANNING) }
+      compose.onNodeWithTag(C.Tag.appointment_confirm).assertDoesNotExist()
+      compose.runOnIdle { patient.shares(PLANNING, canAdd = setOf(PLANNING)) }
+      compose.onNodeWithTag(C.Tag.appointment_title).assertExists()
+      compose.onNodeWithTag(C.Tag.appointment_confirm).assertDoesNotExist()
+      compose.runOnIdle {
+        assertEquals("", form.uiState.value.title)
+        assertEquals(null, form.uiState.value.time)
+        assertEquals(initial, form.uiState.value.date)
+      }
+    }
+  }
+
   private fun showState(state: AppointmentFormUiState) {
     compose.setContent {
       OncompanionTheme { AppointmentFormContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
     }
   }
 
-  private fun lostAccess() {
+  @Test
+  @Config(qualifiers = "fr-w915dp-h412dp-xhdpi")
+  fun frenchPermissionFeedbackWithLargeTextKeepsAnExit() = lostAccess(largeText = true)
+
+  private fun lostAccess(largeText: Boolean = false) {
     val patient = FollowedPatient(PLANNING, canAdd = setOf(PLANNING))
     val form =
         AppointmentFormViewModel(
@@ -133,7 +179,13 @@ class AppointmentAddAccessScreenTest {
     val show = {
       compose.activity.setContent {
         OncompanionTheme {
-          AppointmentFormScreen(form, onBack = { backs++ }, onSaved = {}, caregiverOf = "Alex")
+          val density = androidx.compose.ui.platform.LocalDensity.current
+          androidx.compose.runtime.CompositionLocalProvider(
+              androidx.compose.ui.platform.LocalDensity provides
+                  androidx.compose.ui.unit.Density(density.density, if (largeText) 2f else 1f)
+          ) {
+            AppointmentFormScreen(form, onBack = { backs++ }, onSaved = {}, caregiverOf = "Alex")
+          }
         }
       }
     }
@@ -141,15 +193,30 @@ class AppointmentAddAccessScreenTest {
     compose.onNodeWithTag(C.Tag.appointment_title).performScrollTo().performTextInput("Draft")
     compose.showKeyboard(180)
     compose.runOnIdle { patient.shares(PLANNING) }
+    if (largeText) assertEquals("fr", compose.activity.resources.configuration.locales[0].language)
     val message = compose.activity.getString(R.string.appointment_add_unavailable_hint)
     compose.onNodeWithText(message).performScrollTo().assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.appointment_save).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.appointment_title).assertDoesNotExist()
+    // Returning from the background must not restore the discarded input.
+    compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+    compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+    compose.onNodeWithText(message).performScrollTo().assertIsFullyVisible()
     compose.activityRule.scenario.recreate()
     compose.runOnUiThread(show)
     compose.onNodeWithText(message).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.appointment_back).assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.appointment_back).performClick()
     compose.runOnIdle { assertEquals(1, backs) }
+    compose.runOnIdle { patient.shares(PLANNING, canAdd = setOf(PLANNING)) }
+    compose
+        .onNodeWithTag(C.Tag.appointment_title)
+        .performScrollTo()
+        .assert(
+            SemanticsMatcher.expectValue(
+                androidx.compose.ui.semantics.SemanticsProperties.EditableText,
+                androidx.compose.ui.text.AnnotatedString(""),
+            )
+        )
   }
 }

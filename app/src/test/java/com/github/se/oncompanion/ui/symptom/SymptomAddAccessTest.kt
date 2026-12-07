@@ -126,11 +126,9 @@ class SymptomAddAccessTest {
         assertTrue(form.uiState.value.canSave)
       }
 
-  @Test
-  fun revokedGrantCannotResumeANameLookupAfterRegrant() = staleLookup(false)
+  @Test fun revokedGrantCannotResumeANameLookupAfterRegrant() = staleLookup(false)
 
-  @Test
-  fun failedOldNameLookupCannotAlterTheFreshDraft() = staleLookup(true)
+  @Test fun failedOldNameLookupCannotAlterTheFreshDraft() = staleLookup(true)
 
   private fun staleLookup(fails: Boolean) =
       runTest(dispatcher) {

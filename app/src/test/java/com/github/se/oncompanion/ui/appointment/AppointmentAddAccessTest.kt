@@ -124,8 +124,11 @@ class AppointmentAddAccessTest {
         assertTrue(form.uiState.value.canSave)
       }
 
-  @Test
-  fun revokedGrantCannotResumeANameLookupAfterRegrant() =
+  @Test fun revokedGrantCannotResumeANameLookupAfterRegrant() = staleLookup(false)
+
+  @Test fun failedOldNameLookupCannotAlterTheFreshDraft() = staleLookup(true)
+
+  private fun staleLookup(fails: Boolean) =
       runTest(dispatcher) {
         val patient = patient()
         val requested = CompletableDeferred<Unit>()
@@ -135,6 +138,8 @@ class AppointmentAddAccessTest {
               override fun observeProfile(uid: String) = flow {
                 requested.complete(Unit)
                 release.await()
+                // Name lookup failures intentionally fall back to the account name.
+                if (fails) error("Profile lookup failed")
                 emit(patient.profiles.getProfile(uid))
               }
             }
@@ -155,6 +160,7 @@ class AppointmentAddAccessTest {
         assertTrue(appointments.appointments("patient").isEmpty())
         assertEquals(0, notifications.notifyCalls)
         assertEquals(SavePhase.EDITING, form.uiState.value.save)
+        assertNull(form.uiState.value.error)
         assertTrue(form.uiState.value.canSave)
         form.save()
         advanceUntilIdle()
