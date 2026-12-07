@@ -11,6 +11,8 @@ import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.event.FakeEventRepository
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Prescription
+import com.github.se.oncompanion.model.note.FakeNoteRepository
+import com.github.se.oncompanion.model.note.Note
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
@@ -27,8 +29,9 @@ internal const val CIRCLE_PATIENT = "alex"
 
 /**
  * A "Your circle" ViewModel on fakes, for [CIRCLE_PATIENT] signed in: [members] in the circle, and
- * each prescription in [added] added by Marc and each symptom entry in [logged] logged by Sophie, a
- * minute before [now], not seen yet. Read on a [clock] at [now] unless given.
+ * each prescription in [added] added by Marc, each symptom entry in [logged] logged by Sophie and
+ * each note in [sent] sent by Marc, a minute before [now], not seen yet; [notes] holds the notes.
+ * Read on a [clock] at [now] unless given.
  */
 internal fun circleSheetViewModel(
     now: Instant,
@@ -37,6 +40,8 @@ internal fun circleSheetViewModel(
     added: List<Prescription> = emptyList(),
     medications: FakeMedicationRepository = FakeMedicationRepository(),
     logged: List<SymptomEntry> = emptyList(),
+    sent: List<Note> = emptyList(),
+    notes: FakeNoteRepository = FakeNoteRepository(),
 ): CircleSheetViewModel {
   val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = it) })
   runBlocking { auth.signInWithGoogle(CIRCLE_PATIENT) }
@@ -70,6 +75,19 @@ internal fun circleSheetViewModel(
         ),
     )
   }
+  for (note in sent) {
+    notes.seed(CIRCLE_PATIENT, note)
+    notifications.deliver(
+        CIRCLE_PATIENT,
+        CircleNotification(
+            kind = NotificationKind.NOTE_SENT,
+            itemId = note.id,
+            actorUid = "marc",
+            actorFirstName = "Marc",
+            createdAt = now.minusSeconds(60),
+        ),
+    )
+  }
   return CircleSheetViewModel(
       notifications,
       circle,
@@ -79,6 +97,7 @@ internal fun circleSheetViewModel(
           symptoms,
           FakeAppointmentRepository(),
           FakeEventRepository(events = emptyList()),
+          notes,
       ),
       auth,
       clock,

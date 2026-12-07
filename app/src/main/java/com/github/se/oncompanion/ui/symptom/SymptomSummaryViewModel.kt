@@ -22,14 +22,24 @@ import com.github.se.oncompanion.model.carecircle.addedByName
 import com.github.se.oncompanion.model.carecircle.observeMemberNames
 import com.github.se.oncompanion.model.symptom.SymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomRepositoryProvider
+import com.github.se.oncompanion.model.user.UserProfileRepository
+import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
 /** What the symptoms summary shows. */
@@ -50,12 +60,16 @@ sealed interface SymptomSummaryUiState {
    * @property today the current date, to call a day "Today"
    * @property appointment the appointment the summary is for, as its header shows it; `null`
    *   without one
+   * @property loggedBy who logged the period's entries, for the doctor's view ("Logged by Alex and
+   *   Marc"): the patient's first name if they logged any, then each caregiver who added one, in
+   *   the order of their first entry. The patient is left out when their name isn't known
    */
   data class Shown(
       val summary: SymptomSummary,
       val days: List<JournalDay>,
       val today: LocalDate,
       val appointment: SummaryAppointment? = null,
+      val loggedBy: List<String> = emptyList(),
   ) : SymptomSummaryUiState
 }
 
@@ -78,7 +92,7 @@ data class SummaryAppointment(val title: String, val at: LocalDateTime, val loca
  */
 class SymptomSummaryViewModel(
     private val appointmentId: String? = null,
-    authRepository: AuthRepository = AuthRepositoryProvider.repository,
+    private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
     symptomRepository: SymptomRepository = SymptomRepositoryProvider.repository,
     appointmentRepository: AppointmentRepository = AppointmentRepositoryProvider.repository,
     private val clock: Clock = Clock.systemDefaultZone(),
@@ -86,6 +100,7 @@ class SymptomSummaryViewModel(
         ResolveSectionAccess(ResolveCareCircleAccess(auth = authRepository), authRepository),
     private val careCircleRepository: CareCircleRepository =
         CareCircleRepositoryProvider.repository,
+    private val profileRepository: UserProfileRepository = UserProfileRepositoryProvider.repository,
 ) : ViewModel() {
 
   private val observeSection = ObserveCareSection(resolveSection)
@@ -113,7 +128,8 @@ class SymptomSummaryViewModel(
             combine(
                 generateSummary(ownerUid, appointmentId, period),
                 careCircleRepository.observeMemberNames(ownerUid),
-                ::Pair,
+                patientName(ownerUid),
+                ::Loaded,
             )
           }
           .collect { section -> _uiState.value = section.toUiState() }
@@ -130,11 +146,28 @@ class SymptomSummaryViewModel(
     choose(SummaryPeriod.Dates(start, end))
   }
 
-  private fun CareSection<Pair<SymptomSummary, Map<String, String>>>.toUiState():
-      SymptomSummaryUiState =
+  /**
+   * The patient's first name for "Logged by": the one in their profile, or else their Google
+   * account's. It never holds up the summary: until the profile is read, or if it can't be, the
+   * account's name is used.
+   */
+  private fun patientName(ownerUid: String): Flow<String?> {
+    val accountName = authRepository.currentUser?.firstNameGuess()
+    // Inside the flow, so a repository that fails right away is caught below too
+    return flow { emitAll(profileRepository.observeProfile(ownerUid)) }
+        .map { profile -> profile?.firstName?.takeIf { it.isNotBlank() } ?: accountName }
+        .onStart { emit(accountName) }
+        .catch { error ->
+          if (error is CancellationException) throw error
+          emit(accountName)
+        }
+        .distinctUntilChanged()
+  }
+
+  private fun CareSection<Loaded>.toUiState(): SymptomSummaryUiState =
       when (this) {
         is CareSection.Loading -> SymptomSummaryUiState.Loading
-        is CareSection.Shown -> shown(data.first, data.second)
+        is CareSection.Shown -> shown(data)
         // Nobody signed in, or a read failure: the patient's own summary can only be retried
         is CareSection.Failed,
         CareSection.NoAccess,
@@ -142,35 +175,62 @@ class SymptomSummaryViewModel(
       }
 
   /**
-   * [summary] with its entries by day, each saying who added it: for an entry a caregiver added,
-   * the name the patient gave them in [names].
+   * The summary with its entries by day, each saying who added it: for an entry a caregiver added,
+   * the name the patient gave them in the circle.
    */
-  private fun shown(summary: SymptomSummary, names: Map<String, String>) =
-      SymptomSummaryUiState.Shown(
-          summary = summary,
-          days =
-              summary.entries
-                  .groupBy { it.occurredAt.atZone(clock.zone).toLocalDate() }
-                  .map { (date, entries) ->
-                    JournalDay(
-                        date,
-                        entries.map { entry ->
-                          JournalEntry(
-                              entry = entry,
-                              time = entry.occurredAt.atZone(clock.zone).toLocalTime(),
-                              addedByName = addedByName(entry.addedBy, entry.addedByName, names),
-                          )
-                        },
+  private fun shown(loaded: Loaded): SymptomSummaryUiState.Shown {
+    val summary = loaded.summary
+    val days =
+        summary.entries
+            .groupBy { it.occurredAt.atZone(clock.zone).toLocalDate() }
+            .map { (date, entries) ->
+              JournalDay(
+                  date,
+                  entries.map { entry ->
+                    JournalEntry(
+                        entry = entry,
+                        time = entry.occurredAt.atZone(clock.zone).toLocalTime(),
+                        addedByName = addedByName(entry.addedBy, entry.addedByName, loaded.names),
                     )
                   },
-          today = LocalDate.now(clock),
-          appointment =
-              summary.appointment?.let {
-                SummaryAppointment(
-                    title = it.title,
-                    at = LocalDateTime.ofInstant(it.scheduledAt, clock.zone),
-                    location = it.location,
-                )
-              },
-      )
+              )
+            }
+    return SymptomSummaryUiState.Shown(
+        summary = summary,
+        days = days,
+        today = LocalDate.now(clock),
+        appointment =
+            summary.appointment?.let {
+              SummaryAppointment(
+                  title = it.title,
+                  at = LocalDateTime.ofInstant(it.scheduledAt, clock.zone),
+                  location = it.location,
+              )
+            },
+        loggedBy = loggedBy(days, loaded.patientName),
+    )
+  }
+
+  /**
+   * The patient first, if they logged an entry, then each caregiver by their first entry. People
+   * are told apart by uid, not name: two caregivers called Marc are both listed, and a removed
+   * caregiver whose entries saved different names is listed once, by their first entry's name.
+   */
+  private fun loggedBy(days: List<JournalDay>, patientName: String?): List<String> {
+    val entries = days.flatMap { it.entries }
+    val patient = patientName?.takeIf { entries.any { it.entry.addedBy == null } }
+    val caregivers =
+        entries
+            .filter { it.entry.addedBy != null }
+            .distinctBy { it.entry.addedBy }
+            .mapNotNull { it.addedByName }
+    return listOfNotNull(patient) + caregivers
+  }
+
+  /** What the summary is built from, as the repositories last gave it. */
+  private data class Loaded(
+      val summary: SymptomSummary,
+      val names: Map<String, String>,
+      val patientName: String?,
+  )
 }

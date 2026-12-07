@@ -2,6 +2,8 @@
 
 package com.github.se.oncompanion.model.note
 
+import kotlinx.coroutines.flow.Flow
+
 /**
  * Stores the gentle notes the care circle sends a patient.
  *
@@ -25,4 +27,11 @@ interface NoteRepository {
    * @throws IllegalArgumentException if the note is not [Note.isValid]
    */
   suspend fun send(patientUid: String, note: Note)
+
+  /**
+   * The notes [patientUid] was sent that Firestore hasn't deleted yet, then each change, also from
+   * the phone's cache offline. Only the patient reads their notes (firestore.rules), so the flow
+   * fails for anyone else, and whenever the read fails.
+   */
+  fun observeNotes(patientUid: String): Flow<List<Note>>
 }
