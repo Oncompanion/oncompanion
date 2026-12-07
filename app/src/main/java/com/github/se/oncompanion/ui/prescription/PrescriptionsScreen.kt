@@ -619,8 +619,8 @@ private fun Chevron() {
 
 /**
  * A prescription a caregiver added, waiting for the patient: on a Dawn card, the color of what the
- * app wants checked, with who prescribed it, its medications and who added it. Tapping it opens the
- * review.
+ * app wants checked, with its date, who prescribed it, its medications and who added it. Tapping it
+ * opens the review.
  */
 @Composable
 private fun ToReviewCard(prescription: Prescription, onReview: (String) -> Unit) {
@@ -648,6 +648,11 @@ private fun ToReviewCard(prescription: Prescription, onReview: (String) -> Unit)
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        // The date first, as on the other cards: two from the same prescriber stay apart
+        Text(
+            displayDateTimeFormats().date(prescription.prescribedOn),
+            style = MaterialTheme.typography.labelSmall,
+        )
         prescription.prescriber?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
         Text(
             prescription.medications.joinToString(", ") { it.name },

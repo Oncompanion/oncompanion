@@ -1124,6 +1124,29 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  fun toReview_showsItsDatePrescriberEveryMedicationAndWhoAddedIt() {
+    val pending =
+        chemo.copy(
+            addedBy = "sam",
+            addedByName = "Sam",
+            confirmation = PrescriptionConfirmation.PENDING,
+        )
+    setContent(loaded.copy(prescriptions = listOf(pending)))
+
+    val card = C.Tag.prescriptionsItem(pending.id)
+    // The same fields as the other cards, in the same order
+    val texts =
+        listOf(
+            "Sep 29, 2026",
+            "Dr. Martin",
+            "Ondansetron, Dexamethasone",
+            context.getString(R.string.added_by_not_confirmed, "Sam"),
+        )
+    texts.forEach { assertTextInside(it, card) }
+    assertEquals(texts.sortedBy { yOfText(it) }, texts)
+  }
+
+  @Test
   fun addedByYou_saysWhereItIsUnderThePrescriber_soALongNameKeepsTheCardsWidth() {
     val accepted =
         nausea.copy(
