@@ -454,6 +454,9 @@
     <string name="overview_saved_undo_failed">Impossible d’annuler cette entrée. Veuillez réessayer.</string>
     <string name="overview_entry_strength">%1$s\u00A0%2$d/10</string>
     <string name="overview_entry_overall">%1$s\u00A0·\u00A0%2$d/10</string>
+    <string name="overview_summary_card_title">Votre résumé des symptômes pour %1$s</string>
+    <string name="overview_summary_card_open">Ouvrir le résumé</string>
+    <string name="overview_summary_card_dismiss">Masquer la carte du résumé</string>
 
     <!-- Appointments -->
     <string name="appointment_detail_retry">Réessayer</string>
