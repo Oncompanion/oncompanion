@@ -24,11 +24,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.carecircle.CareCircleInvite
+import com.github.se.oncompanion.ui.theme.Spacing
 
 /**
  * A single editable invite code with one outlined cell per character and ordinary paste support.
@@ -60,6 +61,7 @@ internal fun InviteCodeField(
   val focused by interactions.collectIsFocusedAsState()
   val colors = MaterialTheme.colorScheme
   val border = if (isError) colors.error else if (focused) colors.primary else colors.outline
+  val cellShape = MaterialTheme.shapes.small
   val density = LocalDensity.current
   val textStyle =
       MaterialTheme.typography.bodyLarge.copy(
@@ -74,11 +76,11 @@ internal fun InviteCodeField(
   val lineHeight = with(density) { measurer.measure("M", textStyle).size.height.toDp() }
   Column(Modifier.alpha(if (enabled) 1f else 0.38f)) {
     Text(label, style = MaterialTheme.typography.labelLarge, color = border)
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
       // Keep readable cells at large text sizes; the single editor scrolls horizontally if needed.
-      val cellWidth = maxOf(maxWidth / CareCircleInvite.INVITE_CODE_LENGTH, glyphWidth + 12.dp)
+      val cellWidth = maxOf(maxWidth / CareCircleInvite.INVITE_CODE_LENGTH, glyphWidth + Spacing.md)
       val spacing = with(density) { (cellWidth - glyphWidth).toSp() }
-      val height = maxOf(56.dp, lineHeight + 24.dp)
+      val height = maxOf(56.dp, lineHeight + Spacing.xl)
       Box(Modifier.horizontalScroll(rememberScrollState())) {
         BasicTextField(
             value = value,
@@ -110,13 +112,20 @@ internal fun InviteCodeField(
                 ) {
                   val step = cellWidth.toPx()
                   repeat(CareCircleInvite.INVITE_CODE_LENGTH) { index ->
-                    drawRoundRect(
-                        color = border,
-                        topLeft = Offset(index * step + 2.dp.toPx(), 1.dp.toPx()),
-                        size = Size(step - 4.dp.toPx(), size.height - 2.dp.toPx()),
-                        cornerRadius = CornerRadius(8.dp.toPx()),
-                        style = Stroke(if (focused) 2.dp.toPx() else 1.dp.toPx()),
-                    )
+                    // Resolve the theme shape for each cell; strokes keep their drawing dimensions.
+                    val outline =
+                        cellShape.createOutline(
+                            Size(step - Spacing.xs.toPx(), size.height - 2.dp.toPx()),
+                            layoutDirection,
+                            this,
+                        )
+                    translate(index * step + Spacing.xxs.toPx(), 1.dp.toPx()) {
+                      drawOutline(
+                          outline,
+                          color = border,
+                          style = Stroke(if (focused) 2.dp.toPx() else 1.dp.toPx()),
+                      )
+                    }
                   }
                 }
                 Box(Modifier.padding(top = (height - lineHeight) / 2)) { innerTextField() }
@@ -129,7 +138,7 @@ internal fun InviteCodeField(
         supportingText,
         style = MaterialTheme.typography.bodySmall,
         color = if (isError) colors.error else colors.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp),
+        modifier = Modifier.padding(top = Spacing.xs),
     )
   }
 }

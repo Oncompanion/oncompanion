@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -174,6 +176,17 @@ class JoinCareCircleScreenTest {
     setContent(JoinCareCircleUiState(code = "ABCDEFGHJK"))
     node(C.Tag.join_circle_code_field).performTextReplacement("abcde-fghjm")
     node(C.Tag.join_circle_code_field).assertTextContains("ABCDEFGHJM")
+    node(C.Tag.join_circle_code_field).performTextInputSelection(TextRange(3, 5))
+    node(C.Tag.join_circle_code_field).performTextInput("xy")
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCXYFGHJM")
+    node(C.Tag.join_circle_code_field).performTextInputSelection(TextRange(4))
+    node(C.Tag.join_circle_code_field).performKeyInput {
+      keyDown(Key.Backspace)
+      keyUp(Key.Backspace)
+    }
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCYFGHJM")
+    node(C.Tag.join_circle_join_button).assertIsNotEnabled()
+    composeTestRule.runOnIdle { assertTrue(events.isEmpty()) }
     node(C.Tag.join_circle_code_field).performTextClearance()
     composeTestRule.runOnIdle { assertEquals("", uiState.code) }
     node(C.Tag.join_circle_join_button).assertIsNotEnabled()
@@ -407,10 +420,23 @@ class JoinCareCircleScreenTest {
           )
         }
     composeTestRule.setContent(screen)
-    node(C.Tag.join_circle_code_field).performTextInput("ABCDE")
+    node(C.Tag.join_circle_code_field).performTextInput(" ab-cde ")
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCDE")
+    node(C.Tag.join_circle_join_button).assertIsNotEnabled()
     composeTestRule.activityRule.scenario.recreate()
     composeTestRule.activity.setContent(content = screen)
     node(C.Tag.join_circle_code_field).assertTextContains("ABCDE")
+    node(C.Tag.join_circle_join_button).assertIsNotEnabled()
+    node(C.Tag.join_circle_code_field).performTextInputSelection(TextRange(5))
+    node(C.Tag.join_circle_code_field).performTextInput("fghjk")
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCDEFGHJK")
+    node(C.Tag.join_circle_join_button).assertIsEnabled()
+    composeTestRule.runOnIdle {
+      assertEquals("ABCDEFGHJK", vm.uiState.value.code)
+      assertEquals(null, vm.uiState.value.error)
+      assertEquals(null, vm.uiState.value.joinedPatientFirstName)
+      assertTrue(events.isEmpty())
+    }
     node(C.Tag.join_circle_back).performScrollTo().performClick()
     composeTestRule.runOnIdle { assertEquals(listOf("back"), events) }
   }
