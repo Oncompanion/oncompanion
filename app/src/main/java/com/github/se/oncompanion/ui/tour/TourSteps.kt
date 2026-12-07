@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -19,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.ui.theme.lakeColors
 
 /**
@@ -55,9 +53,11 @@ internal fun BoxScope.SheetPicture(content: @Composable () -> Unit) {
   Box(Modifier.fillMaxSize().drawBehind { drawRect(scrim) })
   Surface(
       color = MaterialTheme.lakeColors.stone.page,
-      shape = RoundedCornerShape(topStart = SHEET_CORNER, topEnd = SHEET_CORNER),
+      shape = BottomSheetDefaults.ExpandedShape,
       modifier =
-          Modifier.align(Alignment.BottomCenter).widthIn(max = SHEET_MAX_WIDTH).fillMaxWidth(),
+          Modifier.align(Alignment.BottomCenter)
+              .widthIn(max = BottomSheetDefaults.SheetMaxWidth)
+              .fillMaxWidth(),
   ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
       BottomSheetDefaults.DragHandle()
@@ -65,7 +65,3 @@ internal fun BoxScope.SheetPicture(content: @Composable () -> Unit) {
     }
   }
 }
-
-// As Material's bottom sheet
-private val SHEET_CORNER = 28.dp
-private val SHEET_MAX_WIDTH = 640.dp

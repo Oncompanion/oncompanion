@@ -125,6 +125,7 @@ private fun samplePatientDay(today: LocalDate) =
                 today.atTime(MORNING.plusMinutes(30)),
                 stringResource(R.string.tour_sample_place),
             ),
+        // Drug names and doses read the same in every language, unlike the event and its place
         todayMedications =
             listOf(
                 TodayMedication(
