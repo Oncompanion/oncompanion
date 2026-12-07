@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.ui.symptom
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -177,10 +179,13 @@ private fun DoctorHeading(state: SymptomSummaryUiState.Shown) {
 
 /** "Alex", "Alex and Marc", or "Alex, Marc and Sophie". */
 @Composable
-private fun namesInWords(names: List<String>): String {
+private fun namesInWords(names: List<String>): String = namesInWords(names, LocalResources.current)
+
+/** "Alex", "Alex and Marc", or "Alex, Marc and Sophie", read from [resources]. */
+internal fun namesInWords(names: List<String>, resources: Resources): String {
   if (names.size == 1) return names.single()
-  val separator = stringResource(R.string.symptom_summary_doctor_names_separator)
-  return stringResource(
+  val separator = resources.getString(R.string.symptom_summary_doctor_names_separator)
+  return resources.getString(
       R.string.symptom_summary_doctor_names_and,
       names.dropLast(1).joinToString(separator),
       names.last(),
@@ -206,14 +211,7 @@ private fun DoctorChart(state: SymptomSummaryUiState.Shown, modifier: Modifier =
  */
 @Composable
 private fun SymptomTable(symptoms: List<SummarySymptom>, modifier: Modifier = Modifier) {
-  val header =
-      listOf(
-              R.string.symptom_summary_doctor_symptom,
-              R.string.symptom_summary_doctor_times,
-              R.string.symptom_summary_doctor_highest,
-              R.string.symptom_summary_doctor_latest,
-          )
-          .map { stringResource(it) }
+  val header = tableHeader(LocalResources.current)
   val rows = symptoms.map { tableRow(it) }
   BoxWithConstraints(modifier.fillMaxWidth().testTag(C.Tag.symptom_summary_doctor_table)) {
     if (!fitsColumns(listOf(header) + rows.map { it.cells }, maxWidth)) {
@@ -252,7 +250,30 @@ private fun SymptomTable(symptoms: List<SummarySymptom>, modifier: Modifier = Mo
  */
 private data class SymptomTableRow(val cells: List<String>, val description: String)
 
-/** [symptom]'s row: its name, its count, then its strengths in words, or "–" without one. */
+/** The names of the table's columns, read from [resources]: symptom, times, highest, latest. */
+internal fun tableHeader(resources: Resources): List<String> =
+    listOf(
+            R.string.symptom_summary_doctor_symptom,
+            R.string.symptom_summary_doctor_times,
+            R.string.symptom_summary_doctor_highest,
+            R.string.symptom_summary_doctor_latest,
+        )
+        .map { resources.getString(it) }
+
+/**
+ * What the table shows for this symptom, read from [resources]: its name, its count, then its
+ * highest and latest strength in words, or "–" without one.
+ */
+internal fun SummarySymptom.tableCells(resources: Resources): List<String> {
+  val words =
+      strengths
+          ?.let { listOf(it.highest, it.latest) }
+          ?.map { resources.getString(Severity.of(it).label) }
+  return listOf(symptomName(type, otherName, resources), count.toString()) +
+      (words ?: List(2) { resources.getString(R.string.symptom_summary_doctor_no_strength) })
+}
+
+/** [symptom]'s row: its cells, and the sentence screen readers say for them. */
 @Composable
 private fun tableRow(symptom: SummarySymptom): SymptomTableRow {
   val name = symptomName(symptom.type, symptom.otherName)
@@ -262,18 +283,13 @@ private fun tableRow(symptom: SummarySymptom): SymptomTableRow {
           symptom.count,
           symptom.count,
       )
-  val words =
-      symptom.strengths
-          ?.let { listOf(it.highest, it.latest) }
-          ?.map { stringResource(Severity.of(it).label) }
+  val cells = symptom.tableCells(LocalResources.current)
   return SymptomTableRow(
-      cells =
-          listOf(name, symptom.count.toString()) +
-              (words ?: List(2) { stringResource(R.string.symptom_summary_doctor_no_strength) }),
+      cells = cells,
       description =
-          if (words == null)
+          if (symptom.strengths == null)
               stringResource(R.string.symptom_summary_doctor_row_no_strength, name, count)
-          else stringResource(R.string.symptom_summary_doctor_row, name, count, words[0], words[1]),
+          else stringResource(R.string.symptom_summary_doctor_row, name, count, cells[2], cells[3]),
   )
 }
 

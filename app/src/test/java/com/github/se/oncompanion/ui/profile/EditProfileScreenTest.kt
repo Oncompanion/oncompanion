@@ -37,6 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [EditProfileScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -182,6 +183,7 @@ class EditProfileScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeKeyboardOpenKeepsTheTypedFieldAndTheWayBackReachable() {
     content()
@@ -197,6 +199,7 @@ class EditProfileScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeKeepsTheBackArrowWhenTheFormIsNotShown() {
     content(EditProfileUiState(EditProfileStatus.ERROR))
@@ -421,6 +424,7 @@ class EditProfileScreenTest {
 
   /** The patient can edit a hospital and return even in landscape with the keyboard open. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun hospitalLandscapeKeyboardEntryRemainsReachable() {
     content()

@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -42,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [EventsScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -183,6 +185,7 @@ class EventsScreenTest {
 
   // The message state is tall: in landscape the rail leaves it the window's whole height
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun errorState_inLandscape_showsTheRail_andRetryIsWhole() {
     composeTestRule.setContent {

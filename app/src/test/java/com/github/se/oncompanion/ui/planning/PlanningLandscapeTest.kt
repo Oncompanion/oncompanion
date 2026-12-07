@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: Codex <noreply@openai.com>
 
@@ -52,10 +53,13 @@ class PlanningLandscapeTest {
   private fun state() = PlanningUiState(day, scheduledItems = entries, isLoading = false)
 
   /** Scrolling removes the header and exposes full rows while calendar actions remain reachable. */
-  @Test fun landscapeReclaimsHeaderSpace() = checkScrollableCalendar()
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun landscapeReclaimsHeaderSpace() = checkScrollableCalendar()
 
   /** The same controls and final row fit a small phone held sideways. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallLandscapeReclaimsHeaderSpace() = checkScrollableCalendar()
 
@@ -112,6 +116,7 @@ class PlanningLandscapeTest {
 
   /** Loading, empty and error feedback do not make the calendar or retry inaccessible. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun feedbackStatesKeepTheirActionsReachable() {
     var current by mutableStateOf(state())
@@ -227,6 +232,7 @@ class PlanningLandscapeTest {
 
   /** Calendar navigation also stays reachable on a smaller landscape phone. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallCompactCaregiverAgendaFollowsSharingChanges() = checkCaregiverSharingChanges()
 

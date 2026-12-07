@@ -16,6 +16,8 @@ import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
+import com.github.se.oncompanion.model.reminder.FakeNotificationPreferencesRepository
+import com.github.se.oncompanion.model.reminder.NotificationPreferencesRepository
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.symptom.DismissedSummaryCards
 import com.github.se.oncompanion.model.symptom.DismissedSummaryCardsInMemory
@@ -87,6 +89,7 @@ class SummaryCardTest {
       clock: Clock,
       dismissed: DismissedSummaryCards = DismissedSummaryCardsInMemory(),
       auth: AuthRepository = signedIn(),
+      preferences: NotificationPreferencesRepository = FakeNotificationPreferencesRepository(),
   ) =
       OverviewViewModel(
           auth,
@@ -97,6 +100,7 @@ class SummaryCardTest {
           takenDosesRepository = FakeTakenDosesRepository(),
           symptomRepository = FakeSymptomRepository(),
           dismissedSummaryCards = dismissed,
+          notificationPreferences = preferences,
       )
 
   private fun OverviewViewModel.card() = uiState.value.summaryCard?.appointmentId
@@ -104,6 +108,33 @@ class SummaryCardTest {
   @After
   fun reopenSession() {
     SessionAccess.reopen()
+  }
+
+  @Test
+  fun theCard_isOnByDefault_turningItOffHidesIt_andOnAgainBringsItBack() = runBlocking {
+    val preferences = FakeNotificationPreferencesRepository()
+    val vm =
+        viewModel(planning(appointment("a", start)), TestClock(start), preferences = preferences)
+    ShadowLooper.idleMainLooper()
+    assertEquals("a", vm.card())
+
+    preferences.setSummaryCard("patient", false)
+    ShadowLooper.idleMainLooper()
+    assertNull(vm.card())
+
+    preferences.setSummaryCard("patient", true)
+    ShadowLooper.idleMainLooper()
+    assertEquals("a", vm.card())
+  }
+
+  @Test
+  fun choicesThatCantBeRead_leaveTheCardOn() {
+    val preferences =
+        FakeNotificationPreferencesRepository().apply { readFailure = IllegalStateException() }
+    val vm =
+        viewModel(planning(appointment("a", start)), TestClock(start), preferences = preferences)
+    ShadowLooper.idleMainLooper()
+    assertEquals("a", vm.card())
   }
 
   @Test

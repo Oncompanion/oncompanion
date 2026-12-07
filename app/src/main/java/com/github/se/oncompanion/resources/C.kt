@@ -365,6 +365,7 @@ object C {
     const val notification_settings_screen = "notification_settings_screen"
     const val notification_settings_access = "notification_settings_access"
     const val notification_settings_access_action = "notification_settings_access_action"
+    const val notification_settings_summary_card = "notification_settings_summary_card"
 
     /** Identifies a clock-format option by its stable preference name. */
     fun settingsTimeChoice(name: String) = "settings_time_choice_$name"
@@ -581,6 +582,7 @@ object C {
     const val join_circle_joining = "join_circle_joining"
     const val join_circle_joined = "join_circle_joined"
     const val join_circle_continue = "join_circle_continue"
+    const val join_circle_back = "join_circle_back"
 
     // Whose care?
     const val whose_care_screen = "whose_care_screen"
@@ -694,6 +696,7 @@ object C {
     const val prescriptions_list = "prescriptions_list"
     const val prescriptions_this_month_header = "prescriptions_this_month_header"
     const val prescriptions_earlier_header = "prescriptions_earlier_header"
+    const val prescriptions_add_dock = "prescriptions_add_dock"
     const val prescriptions_enter_manually_button = "prescriptions_enter_manually_button"
     const val prescriptions_scan_button = "prescriptions_scan_button"
     const val prescriptions_waiting_header = "prescriptions_waiting_header"

@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.common
@@ -31,6 +32,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** [LakeSnackbarHost]: where the snackbar sits on a screen with a pinned action below it. */
 @RunWith(AndroidJUnit4::class)
@@ -77,6 +79,7 @@ class LakeSnackbarHostTest {
 
   // Material's snackbar stops at 600 dp: across a whole phone held sideways, it reads as a bar
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun inLandscape_isAtMost600dpWide_andCentered() {
     showOverAPinnedButton()

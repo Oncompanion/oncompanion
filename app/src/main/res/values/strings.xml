@@ -511,6 +511,18 @@
     <string name="symptom_summary_doctor_row">%1$s: %2$s, highest %3$s, latest %4$s</string>
     <!-- The same, for a symptom logged without a strength: "Fatigue: Logged 1 time, no intensity given" -->
     <string name="symptom_summary_doctor_row_no_strength">%1$s: %2$s, no intensity given</string>
+    <!-- Under the PDF's title: the patient's first name, then symptom_summary_doctor_logged_by (or the period alone), e.g. "Alex · Logged by Alex and Marc · 12 Oct – 7 Nov 2026" -->
+    <string name="symptom_summary_pdf_subtitle">%1$s · %2$s</string>
+    <!-- A day's heading again at the top of the next page, when its entries continue there: "7 Nov 2026 (continued)" -->
+    <string name="symptom_summary_pdf_continued">%1$s (continued)</string>
+    <!-- At the bottom of every page of the PDF; %1$s is the patient's first name -->
+    <string name="symptom_summary_pdf_footer">Made with oncompanion. A record of what %1$s logged, not a medical assessment.</string>
+    <!-- The same, when the patient's first name isn't known -->
+    <string name="symptom_summary_pdf_footer_no_name">Made with oncompanion. A record of what was logged, not a medical assessment.</string>
+    <!-- The page number next to the footer: page 1 of 3 is "1 / 3" -->
+    <string name="symptom_summary_pdf_page">%1$d / %2$d</string>
+    <!-- The name of the shared file, without ".pdf"; %1$s is the period: "Symptoms summary 12 Oct – 7 Nov 2026" -->
+    <string name="symptom_summary_pdf_file_name">Symptoms summary %1$s</string>
 
     <!-- Sign-in -->
     <string name="sign_in_welcome">Welcome to oncompanion</string>
@@ -1228,6 +1240,9 @@
     <string name="notification_settings_channel">Care reminders are blocked in Android settings, so you won\'t get these reminders.</string>
     <!-- Only Android's "Alarms & reminders" access is off -->
     <string name="notification_settings_exact">Allow alarms and reminders in Android settings so these reminders arrive on time.</string>
+    <!-- A switch for the card the Overview shows around an appointment; not a notification -->
+    <string name="notification_settings_summary_card">Symptoms summary</string>
+    <string name="notification_settings_summary_card_hint">On your Overview, from 1 hour before an appointment</string>
 
     <!-- Medication reminders in the prescription form -->
     <string name="medication_reminders_section">Reminders</string>
@@ -1271,6 +1286,7 @@
     <string name="circle_sheet_event_gone">This event no longer exists</string>
     <string name="circle_sheet_note_from">%1$s · %2$s</string>
     <string name="circle_sheet_note_pending">This note is on its way</string>
+    <string name="circle_sheet_note_gone">This note is no longer available</string>
     <!-- An event confirmed for the patient whose details haven't reached the phone yet, offline -->
     <string name="circle_sheet_event_pending">Event details will show once you\'re back online</string>
     <string name="circle_sheet_title">Your circle</string>

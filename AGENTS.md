@@ -123,6 +123,7 @@ Comments and docs describe the code as it is, for someone who has never seen our
   - With a ViewModel: `createAndroidComposeRule<ComponentActivity>()`, then `compose.activityRule.scenario.recreate()` and **set the content again** with the same ViewModel (`compose.activity.setContent { ... }`), or the screen is blank (see `ScanScreenTest`).
   - For state kept in the composition (`rememberSaveable`) on `XContent`: `StateRestorationTester` (see `PlanningScreenTest`).
 - Every screen and dialog gets a test at `LANDSCAPE_PHONE`: its main actions can be reached and are fully visible (`assertIsFullyVisible`). Dialogs are also tested at `SMALL_LANDSCAPE_PHONE` (both in `ui/KeyboardInsets.kt`). A rotation test checks state, not layout: it wouldn't catch overlapping buttons.
+- Large-text, landscape and small-phone layout tests use `@GraphicsMode(GraphicsMode.Mode.NATIVE)` so Robolectric measures real text. Verify layout assertions fail when wrapping, truncation or an off-screen action is deliberately introduced.
 - Anything a user can add (a symptom, a member, a prescription...): the issue says whether a duplicate is rejected, merged, warned about or allowed, and a test checks that behavior.
 - **Fix the whole bug**: before fixing a bug, look for the same pattern on the other screens, fix them too, and add a regression test.
 - Tests worth their lines: cases that differ only by their input go in one test that runs through a list of cases (`for ((input, expected) in cases)`), not one test each. A fake is never tested on its own: test the code that uses it.

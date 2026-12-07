@@ -27,6 +27,7 @@ import org.junit.Assert.*
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowToast
 
 /** Verifies the implemented categories and its observed current value. */
@@ -170,6 +171,7 @@ class SettingsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeAt200PercentKeepsCategoryAndBackReachable() {
     compose.setContent {
