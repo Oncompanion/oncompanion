@@ -77,6 +77,14 @@ object C {
     const val planning_error = "planning_error"
     const val planning_retry = "planning_retry"
     const val planning_add = "planning_add"
+    const val planning_view_switcher = "planning_view_switcher"
+    const val planning_view_list = "planning_view_list"
+    const val planning_view_three_days = "planning_view_three_days"
+    const val planning_view_week = "planning_view_week"
+    const val planning_view_month = "planning_view_month"
+    const val planning_shared_only = "planning_shared_only"
+    const val planning_skeleton = "planning_skeleton"
+    const val planning_error_hint = "planning_error_hint"
 
     fun planningDay(date: String) = "planning_day_$date"
 
@@ -165,6 +173,9 @@ object C {
     const val overview_saved_log_another = "overview_saved_log_another"
     // The patient's boat on their lake, a hint of their care circle
     const val overview_lake_boat = "overview_lake_boat"
+    // The symptoms summary card around an appointment
+    const val overview_summary_card = "overview_summary_card"
+    const val overview_summary_card_dismiss = "overview_summary_card_dismiss"
 
     // Caregiver Overview
     const val caregiver_overview_screen = "caregiver_overview_screen"

@@ -22,6 +22,8 @@ import com.github.se.oncompanion.model.reminder.ReminderNotifications
 import com.github.se.oncompanion.model.reminder.ReminderRecovery
 import com.github.se.oncompanion.model.settings.SettingsRepositoryProvider
 import com.github.se.oncompanion.model.speech.SpeechRecognizerProvider
+import com.github.se.oncompanion.model.symptom.DismissedSummaryCardsPreferences
+import com.github.se.oncompanion.model.symptom.DismissedSummaryCardsProvider
 import com.github.se.oncompanion.ui.navigation.AppNavHost
 import com.github.se.oncompanion.ui.navigation.StartViewModel
 import com.github.se.oncompanion.ui.reminder.ReminderTarget
@@ -48,6 +50,11 @@ class MainActivity : AppCompatActivity() {
     // Which accepted prescriptions a caregiver closed is kept on the phone
     SeenPrescriptionsProvider.store =
         SeenPrescriptionsPreferences(getSharedPreferences("seen_prescriptions", MODE_PRIVATE))
+    // So are the symptoms summary cards the patient dismissed on the Overview
+    DismissedSummaryCardsProvider.store =
+        DismissedSummaryCardsPreferences(
+            getSharedPreferences("dismissed_summary_cards", MODE_PRIVATE)
+        )
     // Never restore an authenticated navigation stack after interrupted or completed sign-out.
     val restore =
         !journal.pending &&
