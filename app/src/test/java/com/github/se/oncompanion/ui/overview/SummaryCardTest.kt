@@ -181,13 +181,22 @@ class SummaryCardTest {
     ShadowLooper.idleMainLooper()
     assertEquals("a", vm.card())
 
+    // Postponed beyond the window: the visible card disappears
+    planning.items.value = listOf(appointment("a", start.plusHours(3)))
+    ShadowLooper.idleMainLooper()
+    assertNull(vm.card())
+
+    planning.items.value = listOf(appointment("a", start.plusMinutes(30)))
+    ShadowLooper.idleMainLooper()
+    assertEquals("a", vm.card())
+
     planning.items.value = emptyList()
     ShadowLooper.idleMainLooper()
     assertNull(vm.card())
   }
 
   @Test
-  fun aDismissedCard_neverComesBackForItsAppointment_evenAfterReopening_butAnotherOneShows() {
+  fun aDismissedCard_neverComesBackForItsAppointment_evenRescheduled_butAnotherOneShows() {
     val dismissed = DismissedSummaryCardsInMemory()
     val clock = TestClock(start)
     val a = appointment("a", start)
@@ -197,6 +206,12 @@ class SummaryCardTest {
     vm.dismissSummaryCard("a")
     ShadowLooper.idleMainLooper()
     assertNull(vm.card())
+
+    // Rescheduled to the next day: it stays dismissed in its new window
+    clock.time = start.plusDays(1)
+    val rescheduled = viewModel(planning(appointment("a", start.plusDays(1))), clock, dismissed)
+    ShadowLooper.idleMainLooper()
+    assertNull(rescheduled.card())
 
     // The Overview opened again, later in the window, with another appointment coming
     clock.time = start.plusMinutes(90)

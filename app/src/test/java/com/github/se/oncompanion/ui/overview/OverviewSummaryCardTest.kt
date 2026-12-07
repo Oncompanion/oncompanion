@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.ui.overview
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
@@ -137,7 +138,7 @@ class OverviewSummaryCardTest {
   }
 
   @Test
-  fun screen_opensTheAppointmentsSummary_andDismissingHidesTheCard() {
+  fun screen_opensTheAppointmentsSummary_andDismissingHidesTheCard_evenAfterRotating() {
     val auth =
         FakeAuthRepository(onSignIn = { AuthUser(uid = "patient", displayName = "Alex") }).also {
           runBlocking { it.signInWithGoogle("token") }
@@ -165,15 +166,24 @@ class OverviewSummaryCardTest {
             dismissedSummaryCards = DismissedSummaryCardsInMemory(),
         )
     lateinit var navigationActions: RecordingNavigationActions
-    compose.setContent {
-      navigationActions = RecordingNavigationActions(TestNavHostController(LocalContext.current))
-      OverviewScreen(navigationActions = navigationActions, viewModel = viewModel)
+    val show = {
+      compose.activity.setContent {
+        navigationActions = RecordingNavigationActions(TestNavHostController(LocalContext.current))
+        OverviewScreen(navigationActions = navigationActions, viewModel = viewModel)
+      }
     }
+    show()
 
     compose.onNodeWithText(title).performClick()
     assertEquals(listOf(Screen.symptomSummary("check-up")), navigationActions.openedRoutes)
 
     compose.onNodeWithTag(C.Tag.overview_summary_card_dismiss).performClick()
+    compose.onNodeWithTag(C.Tag.overview_summary_card).assertDoesNotExist()
+
+    // Rotated: the activity is recreated with the same ViewModel, and the card stays dismissed
+    compose.activityRule.scenario.recreate()
+    show()
+    compose.onNodeWithTag(C.Tag.overview_next_up).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.overview_summary_card).assertDoesNotExist()
   }
 }
