@@ -190,6 +190,8 @@ class PlanningWeekTest {
     compose.onNodeWithTag(C.Tag.planning_previous).assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.planning_next).assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.planning_add).assertIsFullyVisible()
+    // The switcher leaves the bar at a large font, so Week keeps a way back to the List
+    compose.onNodeWithTag(C.Tag.planning_view_week).assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.planning_grid).assertIsDisplayed()
   }
 

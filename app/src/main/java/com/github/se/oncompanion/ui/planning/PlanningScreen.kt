@@ -314,7 +314,7 @@ fun PlanningContent(
                 locale,
                 actions,
                 caregiverOf,
-                showSwitcher = !compact,
+                showSwitcher = !switcherInBar,
                 onSelectView = onSelectView,
                 withDays = false,
             )
