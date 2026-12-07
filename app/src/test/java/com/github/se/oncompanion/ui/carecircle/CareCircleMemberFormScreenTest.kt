@@ -1,3 +1,5 @@
+// Co-authored-by: Codex <noreply@openai.com>
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -47,6 +49,7 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.showKeyboard
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -55,6 +58,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [CareCircleMemberFormScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -326,6 +330,7 @@ class CareCircleMemberFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeKeyboardOpen_keepsTheTypedFieldAndTheWayBackReachable() {
     content(complete)
@@ -421,6 +426,7 @@ class CareCircleMemberFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun duplicate_landscape_showsTheWarningAndTheLinkInFull() {
     content(complete.copy(duplicate = EmailAlreadyInCircle.ExpiredInvite("Julie", "OLDCODE234")))
@@ -429,6 +435,7 @@ class CareCircleMemberFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun duplicate_landscapeKeyboardOpen_keepsTheWarningAndTheLinkAboveIt() {
     content(complete.copy(duplicate = EmailAlreadyInCircle.ExpiredInvite("Julie", "OLDCODE234")))
@@ -597,6 +604,7 @@ class CareCircleMemberFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun edit_landscapeKeyboardOpen_keepsTheTypedFieldAndSaveReachable() {
     content(editing)
@@ -805,6 +813,7 @@ class CareCircleMemberFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun editingAndDeleting_landscape_everySwitchAndSaveCanBeReachedInFull() {
     val all = CareCircleMemberDetails.ADDABLE_SECTIONS
@@ -847,12 +856,14 @@ class CareCircleMemberFormScreenTest {
         )
     val show = {
       compose.activity.setContent {
-        CareCircleMemberFormScreen(
-            onBack = {},
-            onSaved = {},
-            onOpenInvite = {},
-            viewModel = viewModel,
-        )
+        OncompanionTheme {
+          CareCircleMemberFormScreen(
+              onBack = {},
+              onSaved = {},
+              onOpenInvite = {},
+              viewModel = viewModel,
+          )
+        }
       }
     }
     compose.runOnUiThread(show)

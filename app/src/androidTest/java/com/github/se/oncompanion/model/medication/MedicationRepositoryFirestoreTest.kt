@@ -588,6 +588,7 @@ class MedicationRepositoryFirestoreTest {
     assertTrue(old.isConfirmed)
     assertEquals(null, old.addedBy)
     assertNull("answered before it was recorded", old.answeredAt)
+    assertNull("saved before prescriptions had a note", old.note)
   }
 
   @Test
@@ -1233,6 +1234,30 @@ class MedicationRepositoryFirestoreTest {
         withTimeout(5.seconds) { repository.observePrescription(aliceUid, "presc-1").awaitFirst() }
     assertSameContent(prescription(), cached)
     assertNull("Not confirmed by the server yet", cached!!.createdAt)
+  }
+
+  @Test
+  fun aNoteIsSavedOffline_thenAnEditChangesOrErasesIt(): Unit = runBlocking {
+    db.disableNetwork().await()
+    val withNote = prescription().copy(note = "Take with food")
+    assertReturnsWithoutServer("addPrescription") { repository.addPrescription(aliceUid, withNote) }
+    assertSameContent(withNote, repository.observePrescription(aliceUid, "presc-1").awaitFirst())
+    db.enableNetwork().await()
+    awaitServerAck()
+    assertEquals("Take with food", serverPrescription("presc-1").getString("note"))
+
+    for (note in listOf("Ask about the side effects", null)) {
+      repository.updatePrescription(aliceUid, withNote.copy(note = note))
+      awaitServerAck()
+      assertEquals(note, serverPrescription("presc-1").getString("note"))
+      assertEquals(
+          note,
+          repository
+              .observePrescription(aliceUid, "presc-1")
+              .awaitFirst { it?.note == note }!!
+              .note,
+      )
+    }
   }
 
   @Test

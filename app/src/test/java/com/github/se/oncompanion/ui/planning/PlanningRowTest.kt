@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.planning
@@ -324,6 +325,7 @@ class PlanningRowTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun anAppointmentsRow_saysWhereItStands_andMovesOnWithTheClock() {
     // Held sideways, where "state · detail" fits on one line
@@ -387,6 +389,7 @@ class PlanningRowTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun anEventOverSeveralDays_saysWhichDayItEnds() {
     // From yesterday to tomorrow: the row says which day it ends, not just the time
@@ -524,9 +527,12 @@ class PlanningRowTest {
     assertFalse(row(last).fetchSemanticsNode().boundsInRoot.overlaps(add))
   }
 
-  @Test fun at200Percent_theLastRowsChevronScrollsClearOfAdd() = assertTheLastRowScrollsClearOfAdd()
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun at200Percent_theLastRowsChevronScrollsClearOfAdd() = assertTheLastRowScrollsClearOfAdd()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun heldSideways_at200Percent_theLastRowsChevronScrollsClearOfAdd() =
       assertTheLastRowScrollsClearOfAdd()
@@ -565,11 +571,13 @@ class PlanningRowTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = PHONE)
   fun at200Percent_theLastDoseButtonScrollsClearOfAdd() =
       assertTheLastDoseButtonScrollsClearOfAdd(2f)
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun heldSideways_at100And200Percent_theLastDoseButtonScrollsClearOfAdd() =
       assertTheLastDoseButtonScrollsClearOfAdd(1f, 2f)

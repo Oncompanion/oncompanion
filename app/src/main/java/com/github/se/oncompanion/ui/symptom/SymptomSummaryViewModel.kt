@@ -63,6 +63,8 @@ sealed interface SymptomSummaryUiState {
    * @property loggedBy who logged the period's entries, for the doctor's view ("Logged by Alex and
    *   Marc"): the patient's first name if they logged any, then each caregiver who added one, in
    *   the order of their first entry. The patient is left out when their name isn't known
+   * @property patientName the patient's first name, for the PDF to say whose record it is; `null`
+   *   when it isn't known
    */
   data class Shown(
       val summary: SymptomSummary,
@@ -70,6 +72,7 @@ sealed interface SymptomSummaryUiState {
       val today: LocalDate,
       val appointment: SummaryAppointment? = null,
       val loggedBy: List<String> = emptyList(),
+      val patientName: String? = null,
   ) : SymptomSummaryUiState
 }
 
@@ -208,6 +211,7 @@ class SymptomSummaryViewModel(
               )
             },
         loggedBy = loggedBy(days, loaded.patientName),
+        patientName = loaded.patientName,
     )
   }
 

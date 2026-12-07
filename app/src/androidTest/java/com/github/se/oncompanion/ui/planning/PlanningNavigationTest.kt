@@ -3,15 +3,11 @@
 
 package com.github.se.oncompanion.ui.planning
 
-import android.content.Context
-import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.planning.PlanningRepositoryProvider
 import com.github.se.oncompanion.model.planning.EmptyPlanningRepository
@@ -26,8 +22,8 @@ import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.awaitDisplayed
+import com.github.se.oncompanion.utils.awaitScrolledTo
 import com.github.se.oncompanion.utils.noonOn
-import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.flow.flowOf
@@ -71,15 +67,6 @@ class PlanningNavigationTest {
     val heading = compose.onNodeWithTag(C.Tag.planning_heading).fetchSemanticsNode().boundsInRoot
     val bar = compose.onNodeWithTag(C.Tag.bottom_navigation_bar).fetchSemanticsNode().boundsInRoot
     assertTrue("Calendar heading must fit above bottom navigation", heading.bottom <= bar.top)
-    // Keep a device-rendered artifact for visual review of this integration.
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    File(context.cacheDir, "planning-navigation.png").outputStream().use {
-      compose
-          .onRoot()
-          .captureToImage()
-          .asAndroidBitmap()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
-    }
     compose.onNodeWithTag(C.Tag.planning_next).performClick()
     val selected =
         compose
@@ -132,6 +119,9 @@ class PlanningNavigationTest {
         OncompanionTheme { AppNavHost(startRoute = Route.PLANNING, clock = clock) }
       }
     }
+    // At this font the header scrolls with the rows and can fill a short screen: scroll to the
+    // medication first
+    compose.awaitScrolledTo(C.Tag.planning_list, hasText("Twice a day"))
     // Today, the patient's medication shows the Overview's doses once they are read: its
     // frequency in words, the bar and where the patient is
     compose.awaitDisplayed(hasText("Twice a day"))
@@ -157,13 +147,5 @@ class PlanningNavigationTest {
     val bar = compose.onNodeWithTag(C.Tag.bottom_navigation_bar).fetchSemanticsNode().boundsInRoot
     assertTrue("Event must be visible above navigation", eventBounds.bottom <= bar.top)
     compose.onNodeWithTag(C.Tag.planning_list).performScrollToIndex(0)
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    File(context.cacheDir, "planning-mixed.png").outputStream().use {
-      compose
-          .onRoot()
-          .captureToImage()
-          .asAndroidBitmap()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
-    }
   }
 }

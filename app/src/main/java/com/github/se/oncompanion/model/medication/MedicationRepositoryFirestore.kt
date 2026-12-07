@@ -273,6 +273,7 @@ class MedicationRepositoryFirestore(
           FIELD_PRESCRIBED_ON to prescription.prescribedOn.toCalendarDayTimestamp(),
           FIELD_MEDICATIONS to prescription.medications.map(::medicationFields),
           FIELD_CONFIRMATION to prescription.confirmation.name,
+          FIELD_NOTE to prescription.note,
       )
 
   /** Who added [prescription]: nothing for the patient's own, as the rules require. */
@@ -340,6 +341,8 @@ class MedicationRepositoryFirestore(
               editedBy = doc.getString(FIELD_EDITED_BY),
               editedByName = doc.getString(FIELD_EDITED_BY_NAME),
               answeredAt = doc.getTimestamp(FIELD_ANSWERED_AT)?.let(Timestamp::toInstant),
+              // Saved before prescriptions had a note: none
+              note = doc.getString(FIELD_NOTE),
               // Saved before prescriptions recorded who added them: the patient's own, so confirmed
               confirmation =
                   doc.getString(FIELD_CONFIRMATION)?.let(PrescriptionConfirmation::valueOf)
@@ -409,6 +412,8 @@ class MedicationRepositoryFirestore(
     const val FIELD_EDITED_BY_NAME = "editedByName"
     /** When the patient confirmed or rejected a caregiver's prescription, by the server's clock. */
     const val FIELD_ANSWERED_AT = "answeredAt"
+    /** The patient's own free text about the prescription, optional. */
+    const val FIELD_NOTE = "note"
     /** The medications of the prescription, in the order they were saved. */
     const val FIELD_MEDICATIONS = "medications"
     /** The reminder times the patient chose, as a list of "HH:mm" by medication ID. */

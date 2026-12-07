@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.planning
@@ -38,6 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [PlanningList]. */
 @RunWith(RobolectricTestRunner::class)
@@ -385,6 +387,7 @@ class PlanningListTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun fitsSidewaysAtALargeFontInLightAndDark() {
     val tomorrow = today.plusDays(1)
@@ -414,6 +417,7 @@ class PlanningListTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h740dp", fontScale = 2f)
   fun fitsInPortraitAtALargeFont() {
     val tomorrow = today.plusDays(1)

@@ -1,9 +1,11 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.auth
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -167,13 +170,20 @@ fun SignInContent(
         }
       }
     } else {
-      Column(Modifier.fillMaxSize().then(clear)) {
-        // The lake takes the space left: a short phone or a large font shrinks it, not the text
-        PaperLakeScene(openedAt, Modifier.weight(1f).testTag(C.Tag.sign_in_scene))
-        Welcome(
-            Modifier.padding(horizontal = Spacing.lg).padding(top = Spacing.xl),
-            titleStyle = MaterialTheme.typography.headlineLarge,
-        )
+      BoxWithConstraints(Modifier.fillMaxSize().then(clear)) {
+        val welcomeHeight = maxHeight * 0.75f
+        Column(Modifier.fillMaxSize()) {
+          // The welcome scrolls within its cap, leaving at least a quarter of this area for the
+          // lake.
+          PaperLakeScene(openedAt, Modifier.weight(1f).testTag(C.Tag.sign_in_scene))
+          Welcome(
+              Modifier.heightIn(max = welcomeHeight)
+                  .verticalScroll(rememberScrollState())
+                  .padding(horizontal = Spacing.lg)
+                  .padding(top = Spacing.xl),
+              titleStyle = MaterialTheme.typography.headlineLarge,
+          )
+        }
       }
     }
   }

@@ -53,8 +53,9 @@ enum class MedicationReminderSync {
  * Keeps the phone's alarms in step with the signed-in patient's medication reminders: one per
  * reminder time, every day from the start date to the end of the duration. Only the next
  * [WINDOW_DAYS] days are scheduled, as each alarm rings once: collecting [observe] again, when the
- * app opens, schedules the following days. A time already passed is never caught up. While the
- * patient turns medication reminders off in their [NotificationPreferences], none is scheduled.
+ * app opens, or the daily background renewal (through [restore]) schedules the following days. A
+ * time already passed is never caught up. While the patient turns medication reminders off in their
+ * [NotificationPreferences], none is scheduled.
  *
  * The reminder says the medication's name, dosage and frequency as recorded: it only helps the
  * patient remember, never says whether to take it. Live observation and finite cached restoration

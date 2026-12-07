@@ -1,17 +1,14 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: Gemini <noreply@google.com>
 
 package com.github.se.oncompanion.ui.planning
 
-import android.content.Context
 import android.content.res.Resources
-import android.graphics.Bitmap
 import android.text.format.DateFormat
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.model.appointment.Appointment
 import com.github.se.oncompanion.model.appointment.AppointmentRepositoryFirestore
@@ -27,8 +24,8 @@ import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.awaitDisplayed
 import com.github.se.oncompanion.utils.noonOn
+import com.github.se.oncompanion.utils.scrolledTo
 import com.google.firebase.firestore.Source
-import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -107,15 +104,23 @@ class PlanningMedicationsTest {
     }
     awaitMedication(today, a.name)
     compose.onNodeWithText(a.name).assertIsDisplayed()
-    compose.onNodeWithText("Frequency: Mondays and Thursdays").assertIsDisplayed()
-    compose.onNodeWithText("Frequency not specified").assertIsDisplayed()
-    compose.onNodeWithTag(C.Tag.planning_no_set_time).assertIsDisplayed()
+    // The rows can run below the fold on a small phone: scroll to each before checking it
+    for (matcher in
+        listOf(
+            hasText("Frequency: Mondays and Thursdays"),
+            hasText("Frequency not specified"),
+            hasTestTag(C.Tag.planning_no_set_time),
+        )) {
+      compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(matcher)
+      compose.onNode(matcher).assertIsDisplayed()
+    }
+    compose
+        .onNodeWithTag(C.Tag.planning_list)
+        .performScrollToNode(hasTestTag(C.Tag.planning_scheduled))
     compose.onNodeWithTag(C.Tag.planning_scheduled).assertIsDisplayed()
-    screenshot("planning-medications-mixed.png")
     compose.onNodeWithTag(C.Tag.planning_next).performClick()
     awaitMedication(today.plusWeeks(1), a.name)
     compose.onNodeWithText(a.name).assertIsDisplayed()
-    screenshot("planning-medications-next-week.png")
     // Open the second medication offline, then its prescription, without replacing this week.
     val selectedDay =
         compose
@@ -123,6 +128,7 @@ class PlanningMedicationsTest {
             .fetchSemanticsNode()
             .config[androidx.compose.ui.semantics.SemanticsProperties.Text]
     // Rapid taps must open only one medication detail; Back below returns directly to Planning.
+    compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasText(b.name))
     compose.onNodeWithText(b.name).performTouchInput { doubleClick() }
     compose.waitUntil(10_000) {
       compose
@@ -133,7 +139,6 @@ class PlanningMedicationsTest {
     compose.awaitDisplayed(hasText(b.name))
     compose.onNodeWithText(b.name).assertIsDisplayed()
     compose.onNodeWithText(a.name).assertDoesNotExist()
-    screenshot("medication-detail-offline.png")
     compose.onNodeWithTag(C.Tag.medication_detail_prescription).performTouchInput { doubleClick() }
     compose.waitUntil(10_000) {
       compose
@@ -169,7 +174,6 @@ class PlanningMedicationsTest {
     compose.onNodeWithText(a.name).assertDoesNotExist()
     compose.onNodeWithText(b.name).assertDoesNotExist()
     compose.onNodeWithText("Frequency not specified").assertIsDisplayed()
-    screenshot("planning-medications-edited-offline.png")
     // Reopen the observed range offline; entries are derived, never appended to a second store.
     compose.onNodeWithTag(C.Tag.planning_next).performClick()
     compose.onNodeWithTag(C.Tag.planning_previous).performClick()
@@ -236,22 +240,14 @@ class PlanningMedicationsTest {
           compose.onAllNodesWithTag(C.Tag.planning_loading).fetchSemanticsNodes().isEmpty() &&
           compose.onAllNodesWithTag(C.Tag.planning_error).fetchSemanticsNodes().isEmpty()
 
+  // The header leaves the list little room on a phone, so the row can sit below the fold: scroll
+  // to it before checking it is shown once.
   private fun awaitMedication(date: LocalDate, name: String) {
     compose.waitUntil("one visible medication on the expected loaded Planning day", 10_000) {
       planningIsReady(date) &&
+          compose.scrolledTo(C.Tag.planning_list, hasText(name)) &&
           compose.onAllNodesWithText(name).fetchSemanticsNodes().size == 1 &&
           compose.onNodeWithText(name).isDisplayed()
-    }
-  }
-
-  private fun screenshot(name: String) {
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    File(context.cacheDir, name).outputStream().use {
-      compose
-          .onRoot()
-          .captureToImage()
-          .asAndroidBitmap()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
     }
   }
 }
