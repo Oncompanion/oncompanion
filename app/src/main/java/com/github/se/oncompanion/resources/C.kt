@@ -77,6 +77,14 @@ object C {
     const val planning_error = "planning_error"
     const val planning_retry = "planning_retry"
     const val planning_add = "planning_add"
+    const val planning_view_switcher = "planning_view_switcher"
+    const val planning_view_list = "planning_view_list"
+    const val planning_view_three_days = "planning_view_three_days"
+    const val planning_view_week = "planning_view_week"
+    const val planning_view_month = "planning_view_month"
+    const val planning_shared_only = "planning_shared_only"
+    const val planning_skeleton = "planning_skeleton"
+    const val planning_error_hint = "planning_error_hint"
 
     fun planningDay(date: String) = "planning_day_$date"
 
@@ -163,6 +171,11 @@ object C {
     const val overview_saved_undo = "overview_saved_undo"
     const val overview_saved_edit = "overview_saved_edit"
     const val overview_saved_log_another = "overview_saved_log_another"
+    // The patient's boat on their lake, a hint of their care circle
+    const val overview_lake_boat = "overview_lake_boat"
+    // The symptoms summary card around an appointment
+    const val overview_summary_card = "overview_summary_card"
+    const val overview_summary_card_dismiss = "overview_summary_card_dismiss"
 
     // Caregiver Overview
     const val caregiver_overview_screen = "caregiver_overview_screen"
@@ -176,6 +189,14 @@ object C {
     const val caregiver_overview_prescriptions_link = "caregiver_overview_prescriptions_link"
     const val caregiver_overview_help = "caregiver_overview_help"
     const val caregiver_help_sheet = "caregiver_help_sheet"
+    const val caregiver_overview_note = "caregiver_overview_note"
+    const val gentle_note_sheet = "gentle_note_sheet"
+    const val gentle_note_close = "gentle_note_close"
+    const val gentle_note_own = "gentle_note_own"
+    const val gentle_note_send = "gentle_note_send"
+    const val gentle_note_failed = "gentle_note_failed"
+    const val gentle_note_sent = "gentle_note_sent"
+    const val gentle_note_send_another = "gentle_note_send_another"
 
     const val bottom_navigation_bar = "bottom_navigation_bar"
     const val bottom_navigation_tab_overview = "bottom_navigation_tab_overview"
@@ -304,6 +325,13 @@ object C {
     const val symptom_summary_picker = "symptom_summary_picker"
     const val symptom_summary_picker_confirm = "symptom_summary_picker_confirm"
     const val symptom_summary_picker_cancel = "symptom_summary_picker_cancel"
+    const val symptom_summary_show_doctor = "symptom_summary_show_doctor"
+    const val symptom_summary_doctor = "symptom_summary_doctor"
+    const val symptom_summary_doctor_close = "symptom_summary_doctor_close"
+    const val symptom_summary_doctor_list = "symptom_summary_doctor_list"
+    const val symptom_summary_doctor_heading = "symptom_summary_doctor_heading"
+    const val symptom_summary_doctor_table = "symptom_summary_doctor_table"
+    const val symptom_summary_doctor_empty = "symptom_summary_doctor_empty"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"
     // Settings
@@ -414,6 +442,9 @@ object C {
 
     /** A row of "Help Alex", by its [HelpAction] name. */
     fun caregiverHelpAction(action: String) = "caregiver_help_action_$action"
+
+    /** A ready-made note in "A note for Alex", by its `NotePhrase` name. */
+    fun gentleNotePhrase(phrase: String) = "gentle_note_phrase_$phrase"
 
     fun symptomJournalItem(symptomId: String) = "symptom_journal_item_$symptomId"
 
@@ -549,6 +580,7 @@ object C {
     const val join_circle_joining = "join_circle_joining"
     const val join_circle_joined = "join_circle_joined"
     const val join_circle_continue = "join_circle_continue"
+    const val join_circle_back = "join_circle_back"
 
     // Whose care?
     const val whose_care_screen = "whose_care_screen"
@@ -770,9 +802,10 @@ object C {
     // Shared message state: its round info tile
     const val message_state_icon = "message_state_icon"
 
-    // The "Your circle" sheet and the sailboat that opens it
+    // The "Your circle" sheet and the care circle button that opens it
     const val circle_button = "circle_button"
     const val circle_button_dot = "circle_button_dot"
+    const val circle_button_glow = "circle_button_glow"
     const val circle_button_add = "circle_button_add"
     const val circle_sheet = "circle_sheet"
     const val circle_sheet_loading = "circle_sheet_loading"

@@ -30,13 +30,16 @@ interface MedicationReminderPlans {
   fun write(ownerUid: String, plans: Map<String, MedicationReminderPlan>)
 }
 
-/** [MedicationReminderPlans] in the app's preferences, closed with the session at sign-out. */
-class MedicationReminderPlansPreferences(context: Context) : MedicationReminderPlans {
+/**
+ * [MedicationReminderPlans] in the app's preferences, closed with the session at sign-out.
+ *
+ * @param name the preferences file: [PATIENT_STORE] for the patient's own reminders,
+ *   [CAREGIVER_STORE] for the reminders of the patients a caregiver follows
+ */
+class MedicationReminderPlansPreferences(context: Context, name: String = PATIENT_STORE) :
+    MedicationReminderPlans {
   private val preferences =
-      context.applicationContext.getSharedPreferences(
-          "medication_reminder_plans",
-          Context.MODE_PRIVATE,
-      )
+      context.applicationContext.getSharedPreferences(name, Context.MODE_PRIVATE)
 
   override fun read(ownerUid: String): Map<String, MedicationReminderPlan> =
       SessionAccess.immediate {
@@ -80,11 +83,25 @@ class MedicationReminderPlansPreferences(context: Context) : MedicationReminderP
           check(commit()) { "Could not save the medication reminders" }
         }
       }
+
+  /** The preferences files of the two stores, which sign-out clears. */
+  companion object {
+    /** The patient's own medication reminders. */
+    const val PATIENT_STORE = "medication_reminder_plans"
+
+    /** The medication reminders of the patients a caregiver follows. */
+    const val CAREGIVER_STORE = "caregiver_medication_reminder_plans"
+  }
 }
 
-/** Gives the use case its [MedicationReminderPlans]; the app installs it with its context. */
+/**
+ * Gives the use cases their [MedicationReminderPlans]; the app installs them with its context. The
+ * caregiver's store is apart, so the patient's reminders, which follow the account's own
+ * medications, never cancel the ones of a followed patient.
+ */
 object MedicationReminderPlansProvider {
   @Volatile private var current: MedicationReminderPlans? = null
+  @Volatile private var currentCaregiver: MedicationReminderPlans? = null
 
   /** The installed store, or the shared fake in tests. */
   var repository: MedicationReminderPlans
@@ -93,15 +110,30 @@ object MedicationReminderPlansProvider {
       current = value
     }
 
-  /** Installs the preferences store once, keeping a fake a test already set. */
+  /** The caregiver's installed store, or the shared fake in tests. */
+  var caregiver: MedicationReminderPlans
+    get() =
+        checkNotNull(currentCaregiver) { "MedicationReminderPlansProvider.install() wasn't called" }
+    set(value) {
+      currentCaregiver = value
+    }
+
+  /** Installs the preferences stores once, keeping a fake a test already set. */
   @Synchronized
   fun install(context: Context) {
     if (current == null) current = MedicationReminderPlansPreferences(context)
+    if (currentCaregiver == null)
+        currentCaregiver =
+            MedicationReminderPlansPreferences(
+                context,
+                MedicationReminderPlansPreferences.CAREGIVER_STORE,
+            )
   }
 
   /** Puts the provider back as before [install], between tests. */
   @VisibleForTesting
   internal fun reset() {
     current = null
+    currentCaregiver = null
   }
 }

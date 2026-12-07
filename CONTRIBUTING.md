@@ -1,3 +1,4 @@
+<!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
 
 # Contributing to oncompanion
@@ -16,7 +17,8 @@ oncompanion is used by people in cancer therapy. It is an organizational tool, *
 ## From issue to merge
 
 1. **Find or create an issue.** Use a template: a user story (`US-<n>: ...`) under its epic, a sprint task under its story, or a bug (`fix: ...`). Fill in its fields on the Scrum board. See [Issues and the Scrum board](AGENTS.md#issues-and-the-scrum-board).
-2. **Move it to In Development** when you start, and read [docs/architecture.md](docs/architecture.md) before adding a feature, a collection or a use case.
+2. **Move it to In Development** when you start, and read [docs/architecture.md](docs/architecture.md) and the relevant
+   [agent reference](docs/architecture-agent-reference.md) sections before adding a feature, a collection or a use case.
 3. **Branch** from `main`: `feature/<short-name>`, `fix/...`, `chore/...`, `ci/...` or `docs/...`. Never push to `main`.
 4. **Write the code and its tests** following [Architecture](AGENTS.md#architecture), [Code style](AGENTS.md#code-style), [Documentation](AGENTS.md#documentation), [Firebase and data](AGENTS.md#firebase-and-data) and [Tests](AGENTS.md#tests). Aim for 95% line coverage on new code. To check it locally, run `./gradlew testDebugUnitTest connectedDebugAndroidTest jacocoTestReport` and open `app/build/reports/jacoco/jacocoTestReport/html/index.html`. That report covers the whole app; SonarCloud's comment on your pull request gives the coverage of the new code.
 5. **Commit** with [Conventional Commits](AGENTS.md#commits) (`feat: add one-tap fatigue logging`): one logical change per commit, with its tests.
@@ -53,6 +55,7 @@ Use `#` in YAML and `<!-- ... -->` in Markdown. Coding agents read [AGENTS.md](A
 ## Where to read more
 
 - [AGENTS.md](AGENTS.md): every rule, from architecture to releases.
-- [docs/architecture.md](docs/architecture.md): the layers, the Firestore layout and one diagram per feature.
+- [docs/architecture.md](docs/architecture.md): the layers, core flows and feature diagrams.
+- [docs/architecture-agent-reference.md](docs/architecture-agent-reference.md): implementation contracts, the Firestore layout and diagram editing instructions.
 - [DESIGN.md](DESIGN.md): the theme's tokens and components.
 - [PRODUCT.md](PRODUCT.md): who the app is for and what it does.

@@ -12,6 +12,9 @@ import com.github.se.oncompanion.model.event.EventRepositoryProvider
 import com.github.se.oncompanion.model.medication.MedicationRepository
 import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
 import com.github.se.oncompanion.model.medication.Prescription
+import com.github.se.oncompanion.model.note.Note
+import com.github.se.oncompanion.model.note.NoteRepository
+import com.github.se.oncompanion.model.note.NoteRepositoryProvider
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.symptom.SymptomEntry
@@ -42,28 +45,38 @@ sealed interface CircleItem {
   /** An event a caregiver confirmed the patient's registration to. */
   data class OfEvent(val event: Event) : CircleItem
 
+  /** A gentle note a member of the circle sent the patient. */
+  data class OfNote(val note: Note) : CircleItem
+
   /**
    * An event whose details haven't reached the phone yet: they come from the shared catalogue, not
    * from the patient's own data, so offline they may never have been read here. It isn't gone.
    */
   data object EventPending : CircleItem
+
+  /**
+   * A note not on the phone yet, less than an hour after its notification: it is still coming, not
+   * gone. Set by the "Your circle" sheet, which has the clock; this use case reports it missing.
+   */
+  data object NotePending : CircleItem
 }
 
 /**
  * Reads the item of each notification of the "Your circle" sheet, so each card shows it as it is
  * now and no health detail is ever copied into a notification.
  *
- * The patient's prescriptions, symptoms and appointments are listened to from the start, not once a
- * notification arrives: a caregiver's item then reaches the phone with its notification, and is
- * still there if the connection drops right after. An event's details live in the shared catalogue,
- * so each event a notification names is followed on its own, and is [CircleItem.EventPending] until
- * it reaches the phone.
+ * The patient's prescriptions, symptoms, appointments and notes are listened to from the start, not
+ * once a notification arrives: a caregiver's item then reaches the phone with its notification, and
+ * is still there if the connection drops right after. An event's details live in the shared
+ * catalogue, so each event a notification names is followed on its own, and is
+ * [CircleItem.EventPending] until it reaches the phone.
  */
 class ObserveCircleItems(
     private val medications: MedicationRepository = MedicationRepositoryProvider.repository,
     private val symptoms: SymptomRepository = SymptomRepositoryProvider.repository,
     private val appointments: AppointmentRepository = AppointmentRepositoryProvider.repository,
     private val events: EventRepository = EventRepositoryProvider.repository,
+    private val notes: NoteRepository = NoteRepositoryProvider.repository,
 ) {
 
   /**
@@ -82,6 +95,8 @@ class ObserveCircleItems(
         medications.observePrescriptionsWithRejected(uid).map { all -> all.associateBy { it.id } }
     val journal = symptoms.observeSymptoms(uid).map { all -> all.associateBy { it.id } }
     val planning = appointments.observeAppointments(uid).map { all -> all.associateBy { it.id } }
+    val sent = notes.observeNotes(uid).map { all -> all.associateBy { it.id } }
+    val own = combine(prescriptions, journal, planning, sent, ::OwnItems)
     val eventsNamed =
         notifications
             .map { all ->
@@ -89,11 +104,9 @@ class ObserveCircleItems(
             }
             .distinctUntilChanged()
             .flatMapLatest(::eventsOf)
-    return combine(notifications, prescriptions, journal, planning, eventsNamed) {
+    return combine(notifications, own, eventsNamed) {
         shown,
-        prescribed,
-        logged,
-        planned,
+        (prescribed, logged, planned, sent),
         confirmed ->
       shown to
           shown.associate { notification ->
@@ -107,12 +120,19 @@ class ObserveCircleItems(
                   // An event not answered for yet (just named) is pending; a null answer is gone
                   NotificationKind.EVENT_CONFIRMED ->
                       if (id in confirmed) confirmed[id] else CircleItem.EventPending
-                  // A note's item isn't read: its card shows it as no longer available
-                  NotificationKind.NOTE_SENT -> null
+                  NotificationKind.NOTE_SENT -> sent[id]?.let(CircleItem::OfNote)
                 }
           }
     }
   }
+
+  /** The patient's own items each kind of notification can be about, by ID. */
+  private data class OwnItems(
+      val prescriptions: Map<String, Prescription>,
+      val symptoms: Map<String, SymptomEntry>,
+      val appointments: Map<String, Appointment>,
+      val notes: Map<String, Note>,
+  )
 
   /**
    * The events [ids] by ID, as the phone knows them: the event, `null` once the server says it

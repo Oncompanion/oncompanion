@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -163,8 +164,8 @@ data class CareCircleMemberFormUiState(
  * The form to add someone to the signed-in patient's care circle, or to edit a member: their name,
  * relationship, an email and what they can see.
  * - Adding: saving creates an invitation; the person becomes a member once they use its invite code
- *   (see docs/architecture.md, "Care circle invitations"). An email already in the circle is
- *   refused, and its invitation, if any, can be opened instead.
+ *   (see docs/architecture-agent-reference.md#care-circle-invitations, "Care circle invitations").
+ *   An email already in the circle is refused, and its invitation, if any, can be opened instead.
  * - Editing [memberUid]: the form is filled in with the member's details once, then saving updates
  *   them. The email is their account email, which the patient can't change.
  *
