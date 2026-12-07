@@ -43,8 +43,12 @@ class MainActivity : AppCompatActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     // Android's splash screen stays until we know where to start (sign-in, onboarding or Overview)
     val splashScreen = installSplashScreen()
+    // Its reminder collectors keep the alarms up to date until it is destroyed: no cached pass runs
+    ReminderRecovery.opened()
     ReminderRecovery.foreground(applicationContext)
     val journal = installReminderRuntime(applicationContext)
+    // Medication reminders are scheduled a few days ahead: a daily job schedules the next days
+    ReminderRecovery.renewDaily(applicationContext)
     // The phone's speech recognizer keeps the app's context, so ViewModels never handle one
     SpeechRecognizerProvider.install(applicationContext)
     // Which accepted prescriptions a caregiver closed is kept on the phone
@@ -92,6 +96,11 @@ class MainActivity : AppCompatActivity() {
     super.onResume()
     ReminderRecovery.foreground(applicationContext)
     reminders.refresh()
+  }
+
+  override fun onDestroy() {
+    ReminderRecovery.closed()
+    super.onDestroy()
   }
 
   override fun onNewIntent(intent: Intent) {

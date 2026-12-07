@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.reminder
 
@@ -18,6 +19,8 @@ import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -57,6 +60,7 @@ class ReminderRecoveryTest {
     Dispatchers.setMain(dispatcher)
     SessionAccess.reopen()
     jobs.cancelAll()
+    while (ReminderRecovery.appOpen) ReminderRecovery.closed()
     context.getSharedPreferences("session_cleanup", Context.MODE_PRIVATE).edit().clear().commit()
     ReminderRecoveryProvider.restorer = ReminderRestorer { ReminderRestoration.COMPLETE }
   }
@@ -80,6 +84,31 @@ class ReminderRecoveryTest {
     assertEquals(JobInfo.NETWORK_TYPE_NONE, job.networkType)
     ReminderRecovery.foreground(context)
     assertTrue(jobs.allPendingJobs.isEmpty())
+  }
+
+  @Test
+  fun dailyRenewal_isOnePersistedDailyJob_thatOpeningTheAppNeitherCancelsNorPushesBack() {
+    assertTrue(ReminderRecovery.renewDaily(context))
+    val job = jobs.allPendingJobs.single()
+    assertEquals(ReminderRecoveryJob::class.java.name, job.service.className)
+    assertTrue(job.isPeriodic)
+    assertEquals(TimeUnit.DAYS.toMillis(1), job.intervalMillis)
+    assertTrue(job.isPersisted)
+    assertEquals(JobInfo.NETWORK_TYPE_NONE, job.networkType)
+    ReminderRecovery.foreground(context)
+    assertTrue(ReminderRecovery.renewDaily(context))
+    assertSame(job, jobs.allPendingJobs.single())
+    ReminderRecovery.request(context)
+    assertEquals(2, jobs.allPendingJobs.size)
+  }
+
+  @Test
+  fun refusedRenewalReturnsFalse() {
+    assertTrue(ReminderRecovery.renewDaily(context))
+    val job = jobs.allPendingJobs.single()
+    jobs.cancelAll()
+    shadowOf(jobs).failOnJob(job.id)
+    assertFalse(ReminderRecovery.renewDaily(context))
   }
 
   @Test
@@ -163,6 +192,76 @@ class ReminderRecoveryTest {
       }
 
   @Test
+  fun rebootRecoveryAndDailyRenewal_runSideBySide_andStoppingOneLeavesTheOther() =
+      runTest(dispatcher) {
+        val gates = mutableListOf<CompletableDeferred<ReminderRestoration>>()
+        val cancelled = mutableListOf<Int>()
+        ReminderRecoveryProvider.restorer = ReminderRestorer {
+          val gate = CompletableDeferred<ReminderRestoration>().also { gates += it }
+          val index = gates.lastIndex
+          try {
+            gate.await()
+          } finally {
+            if (!gate.isCompleted) cancelled += index
+          }
+        }
+        val controller = Robolectric.buildService(ReminderRecoveryJob::class.java).create()
+        val service = controller.get()
+        val reboot = paramsFor(1)
+        val renewal = paramsFor(2)
+        assertTrue(service.onStartJob(reboot))
+        runCurrent()
+        assertTrue(service.onStartJob(renewal))
+        runCurrent()
+        assertEquals(2, gates.size)
+        assertTrue(cancelled.isEmpty())
+        assertTrue(service.onStopJob(renewal))
+        runCurrent()
+        assertEquals(listOf(1), cancelled)
+        assertFalse(shadowOf(service).isJobFinished)
+        gates[0].complete(ReminderRestoration.COMPLETE)
+        runCurrent()
+        assertTrue(shadowOf(service).isJobFinished)
+        assertFalse(shadowOf(service).isRescheduleNeeded)
+        controller.destroy()
+      }
+
+  @Test
+  fun openingTheAppStopsARunningPass_beforeItSchedules_andNoPassStartsWhileItIsOpen() =
+      runTest(dispatcher) {
+        // The pass has read the cache; opening the app's live collectors then cancel the alarms
+        val read = CompletableDeferred<Unit>()
+        var scheduled = 0
+        ReminderRecoveryProvider.restorer = ReminderRestorer {
+          read.await()
+          scheduled++
+          ReminderRestoration.COMPLETE
+        }
+        val controller = Robolectric.buildService(ReminderRecoveryJob::class.java).create()
+        val service = controller.get()
+        assertTrue(service.onStartJob(paramsFor(2)))
+        runCurrent()
+        ReminderRecovery.opened()
+        ReminderRecovery.foreground(context)
+        read.complete(Unit)
+        runCurrent()
+        assertEquals(0, scheduled)
+        assertTrue(shadowOf(service).isJobFinished)
+        assertFalse(shadowOf(service).isRescheduleNeeded)
+        // A job while the app is open reads no cache: it has the live collectors renew instead
+        val renewals = ReminderRecovery.renewals.value
+        assertFalse(service.onStartJob(paramsFor(2)))
+        runCurrent()
+        assertEquals(0, scheduled)
+        assertEquals(renewals + 1, ReminderRecovery.renewals.value)
+        ReminderRecovery.closed()
+        assertTrue(service.onStartJob(paramsFor(2)))
+        runCurrent()
+        assertEquals(1, scheduled)
+        controller.destroy()
+      }
+
+  @Test
   fun installationPreservesFake_andUninstalledAccessFails() {
     val fake = ReminderRecoveryProvider.restorer
     ReminderRecoveryProvider.install(context)
@@ -200,5 +299,10 @@ class ReminderRecoveryTest {
           ReminderSchedulerProvider.reset()
           ReminderCleanupProvider.reset()
         }
+      }
+
+  private fun paramsFor(id: Int): JobParameters =
+      ReflectionHelpers.newInstance(JobParameters::class.java).also {
+        ReflectionHelpers.setField(it, "jobId", id)
       }
 }
