@@ -30,7 +30,7 @@ The feature diagrams and their short explanations are in the overview.
 - [Medication reminders](#medication-reminders)
 - [Device settings](#device-settings)
 - [Replacement messages on short windows](#replacement-messages-on-short-windows)
-- [Compact-height Profile and Planning](#compact-height-profile-and-planning)
+- [Compact-height Profile, Planning and prescriptions](#compact-height-profile-planning-and-prescriptions)
 - [Reminders (device foundation)](#reminders-device-foundation)
 - [Caregiver appointment reminder policy](#caregiver-appointment-reminder-policy)
 - [Editing diagrams](#editing-diagrams)
@@ -248,7 +248,9 @@ See the [Firebase Android lifecycle reference](https://firebase.google.com/docs/
 /users/{uid}/notificationsSent/{kind}_{itemId}  empty marker that this notification was sent, kept
                                       after it expires so it is never sent again
 /users/{uid}/preferences/notifications  which kinds of reminders the patient wants (appointments,
-                                      events, medications), all on until changed; owner only
+                                      events, medications) and whether the Overview offers the
+                                      symptoms summary card (summaryCard), all on until changed;
+                                      owner only
 /invites/{inviteCode}                 pending care-circle members (invitations), deleted when redeemed
 /events/{id}                          Ligue events, read: signed in, write: nobody from the app
 /directory/{contacts|programs}/items/{id}   read: signed in, write: staff
@@ -292,13 +294,18 @@ Only the sheet marks that notification kind seen.
 
 **Sending one** (`GentleNoteSheet.kt`, `GentleNoteViewModel`, one per followed patient, in `ui/overview/caregiver/`): "A note for Alex" offers five ready-made notes (`NotePhrase`, sent in the caregiver's language) or the caregiver's own words, at most 300 characters. Sending returns once the note is saved on the phone, so it also works offline; the sheet closes and the Overview says "Note sent to Alex at 09:12" with "Send another", kept across a rotation and forgotten once the caregiver leaves the Overview. A send that fails keeps the note's ID, so a retry can't make a second note, and "Send another" starts a new one.
 
-**How the sheet reads each card's item** (`ObserveCircleItems`, `domain/notification`). The patient's prescriptions (with the rejected ones, `observePrescriptionsWithRejected`, so a rejected one shows as rejected), symptoms, appointments and notes (`NoteRepository.observeNotes`) are listened to from the start, like the Overview, not once a notification arrives: a caregiver's item reaches the phone with its notification and is still there if the connection drops right after. A note and its notification expire together, so a note not on the phone is one still arriving: its card says it is on its way, never that it is gone. An event's title, date and place are not the patient's data but the shared catalogue's, so each event a notification names is followed on its own (`EventRepository.observeEvent`): offline, one never read on this phone is `EventLookup.NotOnPhone`, and its card says its details will show once back online, never that it no longer exists; only the server says an event is gone. An item that no longer exists shows as gone. Each kind has its card (design: M3, "Overview · Patient · Care circle · Note and prescription"), (design: M3, "Overview · Patient · Care circle · Event states"); a note's card shows its whole text, as there is no page with every note.
+**How the sheet reads each card's item** (`ObserveCircleItems`, `domain/notification`). The patient's prescriptions (with the rejected ones, `observePrescriptionsWithRejected`, so a rejected one shows as rejected), symptoms, appointments and notes (`NoteRepository.observeNotes`) are listened to from the start, like the Overview, not once a notification arrives: a caregiver's item reaches the phone with its notification and is still there if the connection drops right after. A note is saved just before its notification, so a note not on the phone is normally one still arriving: `CircleSheetViewModel` makes it `CircleItem.NotePending` and its card says it is on its way. Firestore deletes an expired note and its notification each on its own, up to a day apart, so a note still missing an hour after its notification (`NOTE_ON_ITS_WAY`) counts as gone (`null`), and its card then says the note is no longer available; it changes at that moment while the sheet stays open, and a note arriving later still shows. An event's title, date and place are not the patient's data but the shared catalogue's, so each event a notification names is followed on its own (`EventRepository.observeEvent`): offline, one never read on this phone is `EventLookup.NotOnPhone`, and its card says its details will show once back online, never that it no longer exists; only the server says an event is gone. An item that no longer exists shows as gone. Each kind has its card (design: M3, "Overview · Patient · Care circle · Note and prescription"), (design: M3, "Overview · Patient · Care circle · Event states"); a note's card shows its whole text, as there is no page with every note.
 
 It is read only, except adding where `canAdd` allows it, and editing and deleting appointments, symptoms and prescriptions, or removing event registration confirmations, where `canEditAndDelete` allows it. The profile (`/users/{uid}`) is never shared; the caregiver gets the patient's first name from their own `patients/{patientUid}` link. The rule reads the member doc on every request, so removing the member or turning a permission off stops the next server read and ends open listeners with `PERMISSION_DENIED`. Rules can't reach what is already cached on the caregiver's phone: the screens must stop showing a patient's section as soon as it is no longer shared or the caregiver is removed, and never fall back to the cache for it.
 
 A prescription is one document: the prescribing doctor and the date, stored once, and the list of its medications, each with its own ID, start date and duration. A prescription and its medications are always written together (one form, one use case), so keeping them in one document makes saving, replacing or deleting a prescription a single write. It can't be half saved, and its medications can't be partly known by a device that is offline, mixed when two devices edit at once, or left behind after a deletion. Planning and reminders still work on single medications: the repository reads them out of the prescriptions, so they never deal with a prescription. What is recorded per intake goes in its own collection, not in the prescription: the doses the patient ticks each day are in `takenDoses`.
 
 ## Care circle invitations
+
+`JoinCareCircleScreen` offers Back when opened from an existing destination, returning to Whose care
+or the caregiver Overview. First-time joining keeps Profile available without a back arrow.
+The optional Back and Profile actions share the scrolling header, so both remain reachable in short
+windows. Navigation ignores repeated Back taps while leaving the screen.
 
 A patient adds someone to their circle before that person has an account, but member documents are keyed by the member's uid (`/users/{uid}/circle/{memberUid}`), which only exists once they sign in. So **a pending member is an invitation, and a member is someone who accepted one**:
 
@@ -667,7 +674,8 @@ pops to the medication and then the original Planning day and scroll position.
 (`observeMedications`: confirmed prescriptions only, so a caregiver's waits for the patient)
 and schedules one reminder per reminder time with the `ReminderScheduler`, every day from the start
 date to the end of the duration. Each alarm rings once, so only the next 3 days are scheduled:
-collecting `observe()` again, when the app opens, adds the following days. A time already passed is
+collecting `observe()` again, when the app opens, or the daily renewal job (see
+[Android reboot integration](#android-reboot-integration)) adds the following days. A time already passed is
 never caught up, and a time rings where the patient is (the phone's time zone). The notification
 says the medication's name, dosage and frequency as recorded. While the patient turns medication
 reminders off in their notification preferences, no reminder is wanted, so the scheduled ones are
@@ -684,8 +692,9 @@ still to come is scheduled again, as Android removes the app's alarms when it lo
 access and the plans can't tell. A reminder's ID starts with its prescription's
 (`rx/med@2030-01-01T18:00`), so a tap opens that prescription's detail, after the same account
 and patient checks as an appointment reminder (`ReminderTarget`). Sign-out cleanup cancels the account's alarms and clears its receipts, and cache-only reboot recovery rebuilds eligible alarms.
-Only the next 3 days are scheduled, so a patient who does not open the app for 3 days gets no
-more medication reminders until they do. Reboot recovery does not provide rolling renewal.
+The same cache-only pass runs once a day, so the medication reminders keep ringing for a whole
+prescription while the app stays closed. A renewal schedules only times still to come, and keeps
+one alarm per reminder key.
 
 ## Device settings
 
@@ -790,7 +799,7 @@ and lets taller messages scroll to the final line or Retry. `LakeMessageState` s
 styling. Screens with an existing scroll container, such as Events and Overview, put their messages
 in that container.
 
-## Compact-height Profile and Planning
+## Compact-height Profile, Planning and prescriptions
 
 Both screens reuse `isCompactHeight()` (window height below 480 dp). Planning puts its shared
 calendar header in the agenda's lazy list on compact windows; Profile lets its toolbar, details
@@ -798,6 +807,10 @@ and actions share one scroll instead of pinning them around a small details view
 keeps the existing fixed headers. Calendar selection remains in PlanningViewModel; scroll positions
 use saveable state. Navigation, access rules and repositories are unchanged. The Account and Planning
 feature diagrams document the layout behavior.
+
+The prescriptions list uses it for its Scan and Enter manually buttons: on compact windows they end
+the list instead of being pinned above the tab bar, so the prescriptions keep the room. Its loading,
+empty and error messages are short and scroll already, so they keep the buttons pinned.
 
 ## Reminders (device foundation)
 
@@ -926,11 +939,24 @@ notification and exact-alarm access are still checked by the scheduler. A blocke
 request repeated background attempts: restoring permission and resuming the app retries through
 the live observers.
 
-Foreground startup and resume cancel pending recovery work before the live observers take over,
-so a delayed cached pass does not compete with current screen-driven observations. Android job
-interruption cancels its coroutine and never reports successful completion. Sign-in is handled by
-the auth observers, not by a receiver. This restores alarms after reboot, not rolling medication
-renewal while the app stays unopened beyond its three-day window. A force-stop clears the alarms,
+Foreground startup and resume cancel pending recovery work and stop any cached pass still
+running in the process before the live observers take over, so a delayed cached pass does not
+compete with current screen-driven observations (it could schedule again the alarms of a
+medication deleted meanwhile). From `MainActivity`'s creation to its destruction, while its live
+observers run, a job that starts reads no cache (`ReminderRecovery.opened` / `closed`): it asks
+those observers to collect again (`ReminderRecovery.renewals`, which `RemindersViewModel` combines
+with its refreshes), so the next days are scheduled from the live data even while the Activity
+stays alive in the background (Home pressed, screen locked) for days. Both jobs
+run in one `ReminderRecoveryJob` instance, which keeps the work of each job ID apart, so starting
+or stopping one never cancels the other. Android job interruption cancels its coroutine and never
+reports successful completion. Sign-in is handled by
+the auth observers, not by a receiver.
+
+`ReminderRecovery.renewDaily`, called at Activity startup, also queues a periodic, persisted run of
+`ReminderRecoveryJob` once a day, with its own job ID. Foreground startup and resume leave it
+queued, and one already queued is kept, so opening the app never pushes it back. Each run moves
+the medication reminders' three-day window forward while the app stays unopened; for a caregiver
+or a signed-out phone it schedules nothing. A force-stop clears the alarms,
 and Android sends the app no broadcast until the user opens it again, so they come back then.
 `PreferencesCleanupJournal.from(context)` opens the same persisted sign-out fence in all three paths.
 

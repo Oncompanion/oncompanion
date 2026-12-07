@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -46,6 +47,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [PlanningScreen]. */
 @RunWith(RobolectricTestRunner::class)
@@ -172,6 +174,7 @@ class PlanningScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h800dp")
   fun narrowScreenShowsEveryDayAndSundayCanBeSelected() {
     var selected: LocalDate? = null
@@ -194,6 +197,7 @@ class PlanningScreenTest {
 
   /** The add button must leave the end of the week reachable at large text sizes. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "fr-rCH-" + LANDSCAPE_PHONE)
   fun compactFrenchCalendarKeepsSundayClearOfAddButton() {
     var selected: LocalDate? = null
@@ -236,6 +240,8 @@ class PlanningScreenTest {
   fun loadingDoesNotShowEmpty() {
     render(state(loading = true))
     compose.onNodeWithTag(C.Tag.planning_loading).assertIsDisplayed()
+    // Gray rows in the shape of the cards, not an empty day
+    compose.onAllNodesWithTag(C.Tag.planning_skeleton).assertCountEquals(3)
     compose.onNodeWithTag(C.Tag.planning_empty).assertDoesNotExist()
   }
 
@@ -244,8 +250,11 @@ class PlanningScreenTest {
     var retries = 0
     render(state(error = true), onRetry = { retries++ })
     compose.onNodeWithTag(C.Tag.planning_error).assertIsDisplayed()
+    compose.onNodeWithText("Couldn't load your planning.").assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_error_hint).assertTextEquals("Please try again.")
     compose.onNodeWithTag(C.Tag.planning_retry).performClick()
     compose.onNodeWithTag(C.Tag.planning_empty).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.planning_skeleton).assertDoesNotExist()
     assertEquals(1, retries)
   }
 
@@ -256,6 +265,32 @@ class PlanningScreenTest {
     compose.onNodeWithText("Room 3").assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.planning_loading).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_error).assertIsDisplayed()
+  }
+
+  @Test
+  fun aFailedRefreshShowsItsErrorOverTheRowsOnScreen() {
+    val items = (0 until 30).map { item.copy(source = PlanningSource.Appointment("item-$it")) }
+    var current by mutableStateOf(state(items))
+    compose.setContent {
+      OncompanionTheme {
+        PlanningContent(
+            current,
+            date,
+            zone,
+            PlanningActions({}, {}, {}, {}, {}),
+            now = date.atTime(12, 0).atZone(zone).toInstant(),
+        )
+      }
+    }
+    val last = C.Tag.planningItem(items.last().key)
+    // The rows were on screen, at the top or further down, when the refresh failed
+    for (scrolled in listOf(false, true)) {
+      compose.runOnIdle { current = state(items) }
+      compose.onNodeWithTag(C.Tag.planning_list).performScrollToIndex(0)
+      if (scrolled) compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasTestTag(last))
+      compose.runOnIdle { current = state(items, error = true) }
+      compose.onNodeWithTag(C.Tag.planning_error).assertIsFullyVisible()
+    }
   }
 
   @Test
@@ -324,6 +359,8 @@ class PlanningScreenTest {
         .performScrollToNode(hasTestTag(C.Tag.planningItem(entries.last().key)))
     restoration.emulateSavedInstanceStateRestore()
     compose.onNodeWithTag(C.Tag.planningItem(entries.last().key)).assertIsDisplayed()
+    // The switcher (fixed in portrait) still shows List, the only view there is yet
+    compose.onNodeWithTag(C.Tag.planning_view_list).assertIsSelected()
     compose.runOnIdle { current = current.copy(selectedDate = date.plusDays(1)) }
     compose.onNodeWithTag(C.Tag.planningItem(entries.first().key)).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planningItem(entries.last().key)).assertDoesNotExist()
@@ -411,6 +448,7 @@ class PlanningScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h800dp")
   fun mixedLongTextAgendaRemainsScrollableWithLargeText() {
     val med =
@@ -426,6 +464,10 @@ class PlanningScreenTest {
         .onNodeWithTag(C.Tag.planning_list)
         .performScrollToNode(hasTestTag(C.Tag.planningItem(event.key)))
     compose.onNodeWithTag(C.Tag.planningItem(event.key)).assertIsDisplayed()
+    // At a large font the day's heading scrolls with the rows
+    compose
+        .onNodeWithTag(C.Tag.planning_list)
+        .performScrollToNode(hasTestTag(C.Tag.planning_heading))
     compose.onNodeWithTag(C.Tag.planning_heading).assertIsDisplayed()
     compose
         .onNodeWithTag(C.Tag.planning_list)
@@ -522,10 +564,21 @@ class PlanningScreenTest {
   fun caregiver_planningNotShared_saysSo_insteadOfAnEmptyDay() {
     renderCaregiver(state().copy(isNotShared = true))
 
+    // Under the patient's title, without the note about what is shared
+    compose.onNodeWithText("Anne's planning").assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_shared_only).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.not_shared).assertIsDisplayed()
     compose.onNodeWithText("Anne doesn't share Planning with you").assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_empty).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.planning_list).assertDoesNotExist()
+  }
+
+  @Test
+  fun caregiver_planningError_namesThePatient() {
+    renderCaregiver(state(error = true))
+
+    compose.onNodeWithText("Couldn't load Anne's planning.").assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_retry).assertIsDisplayed()
   }
 
   @Test
@@ -549,6 +602,7 @@ class PlanningScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_planningPage_titleAndArrowFitInLandscape_atDoubleFontSize() {
     renderCaregiver(state(), fontScale = 2f, onBack = {})
@@ -566,6 +620,7 @@ class PlanningScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_planningNotShared_isFullyVisibleInLandscape() {
     renderCaregiver(state().copy(isNotShared = true))
@@ -574,8 +629,9 @@ class PlanningScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w320dp-h500dp-port-xhdpi")
-  fun caregiver_planningNotShared_scrollsBelowPinnedCalendarAtLargeFont() {
+  fun caregiver_planningNotShared_scrollsWithCalendarAtLargeFont() {
     renderCaregiver(
         state().copy(isNotShared = true),
         fontScale = 2f,
@@ -588,15 +644,38 @@ class PlanningScreenTest {
         "Message should start clipped below the calendar: ${message.boundsInRoot} vs ${message.size}",
         message.boundsInRoot.height < message.size.height,
     )
-    val calendarTop = calendar.fetchSemanticsNode().positionInRoot.y
 
     // The whole message is taller than the agenda, so scroll its last text into view.
     compose
         .onNodeWithText("Only they can choose what you see.")
         .performScrollTo()
         .assertIsFullyVisible()
-    calendar.assertIsFullyVisible()
-    assertEquals(calendarTop, calendar.fetchSemanticsNode().positionInRoot.y)
+    calendar.performScrollTo().assertIsFullyVisible()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w320dp-h500dp-port-xhdpi")
+  fun caregiver_planningNotShared_scrollsWithCalendarAt180Percent() {
+    renderCaregiver(
+        state().copy(isNotShared = true),
+        fontScale = 1.8f,
+        bottomBar = { Spacer(Modifier.height(200.dp)) },
+    )
+
+    val calendar = compose.onNodeWithTag(C.Tag.planning_week)
+    val message = compose.onNodeWithTag(C.Tag.not_shared).fetchSemanticsNode()
+    assertTrue(
+        "Message should start clipped below the calendar: ${message.boundsInRoot} vs ${message.size}",
+        message.boundsInRoot.height < message.size.height,
+    )
+
+    // The whole message is taller than the agenda, so scroll its last text into view.
+    compose
+        .onNodeWithText("Only they can choose what you see.")
+        .performScrollTo()
+        .assertIsFullyVisible()
+    calendar.performScrollTo().assertIsFullyVisible()
   }
 
   // ----- A caregiver adding appointments -----
@@ -637,6 +716,7 @@ class PlanningScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun medicationOfAnUnconfirmedPrescription_isFullyVisibleInLandscape() {
     val pending =

@@ -24,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Reminder selection, dismissal and layout through the shared form and real Screen boundary. */
 @RunWith(AndroidJUnit4::class)
@@ -148,11 +149,13 @@ class AppointmentReminderScreenTest {
 
   /** Every choice and both exit/save actions remain reachable on a landscape phone. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeChoicesAndActionsAreReachable() = checkLandscapePicker()
 
   /** Short landscape windows scroll the options while keeping Cancel available. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallLandscapeChoicesAndActionsAreReachable() = checkLandscapePicker()
 }
