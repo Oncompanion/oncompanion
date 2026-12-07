@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui
@@ -5,8 +6,10 @@ package com.github.se.oncompanion.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -65,4 +68,37 @@ fun assertSameColor(message: String, expected: Color, actual: Color) {
   val channels = listOf(expected.red to actual.red, expected.green to actual.green)
   val close = (channels + (expected.blue to actual.blue)).all { (e, a) -> abs(e - a) <= 3 / 255f }
   assertTrue("$message: expected $expected, was $actual", close)
+}
+
+/** Checks line bounds and truncation. Find the text with `useUnmergedTree = true`. */
+fun SemanticsNodeInteraction.assertTextIsNotClipped() {
+  val layout = textLayout()
+  assertTrue(
+      "Text loses lines: ${layout.layoutInput.text}",
+      !layout.multiParagraph.didExceedMaxLines,
+  )
+  for (line in 0 until layout.lineCount) {
+    assertTrue("Text is ellipsized: ${layout.layoutInput.text}", !layout.isLineEllipsized(line))
+    // Paragraph width can include unused row space; line bounds describe the drawn glyphs.
+    assertTrue(
+        "Text exceeds its width: ${layout.layoutInput.text}",
+        layout.getLineRight(line) - layout.getLineLeft(line) <= layout.size.width + 1f,
+    )
+    assertTrue(
+        "Text exceeds its height: ${layout.layoutInput.text}",
+        layout.getLineBottom(line) <= layout.size.height + 1f,
+    )
+  }
+}
+
+/** Checks every text node, including dialog content, for lost or clipped lines. */
+fun ComposeTestRule.assertNoTextIsClipped() {
+  val texts =
+      onAllNodes(
+          SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
+          useUnmergedTree = true,
+      )
+  for (index in 0 until texts.fetchSemanticsNodes().size) {
+    texts[index].assertTextIsNotClipped()
+  }
 }

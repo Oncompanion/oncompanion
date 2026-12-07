@@ -40,6 +40,7 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertNoTextIsClipped
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.auth.FakeGoogleCredentialProvider
 import com.github.se.oncompanion.ui.common.DateTimeFormats
@@ -343,6 +344,22 @@ class EditProfileDateOfBirthTest {
     node(C.Tag.edit_profile_date_of_birth_pick).performScrollTo().performClick()
     node(C.Tag.edit_profile_date_of_birth_confirm).assertIsFullyVisible()
     node(C.Tag.edit_profile_date_of_birth_cancel).assertIsFullyVisible()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "+$SMALL_LANDSCAPE_PHONE", fontScale = 2f)
+  fun largeTextPickerKeepsConfirmAndCancelFullyVisible() {
+    content(state.copy(dateOfBirth = born))
+    node(C.Tag.edit_profile_date_of_birth_pick).performScrollTo().performClick()
+    node(C.Tag.edit_profile_date_of_birth_confirm).assertIsFullyVisible()
+    compose.assertNoTextIsClipped()
+    node(C.Tag.edit_profile_date_of_birth_confirm).performClick()
+    assertEquals(born, state.dateOfBirth)
+    node(C.Tag.edit_profile_date_of_birth_pick).performScrollTo().performClick()
+    node(C.Tag.edit_profile_date_of_birth_cancel).assertIsFullyVisible()
+    node(C.Tag.edit_profile_date_of_birth_cancel).performClick()
+    node(C.Tag.edit_profile_date_of_birth_cancel).assertDoesNotExist()
   }
 
   // ----- With the ViewModel -----
