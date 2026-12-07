@@ -10,6 +10,8 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.symptom.Severity
 import com.github.se.oncompanion.model.symptom.SymptomEntry
@@ -303,11 +305,9 @@ internal class LayoutLines(val layout: StaticLayout, val from: Int, val to: Int)
 
   /** Draws the lines on [canvas] from [x], [y], and nothing of the lines around them. */
   fun draw(canvas: Canvas, x: Float, y: Float) {
-    canvas.save()
-    canvas.clipRect(x, y, x + layout.width, y + height)
-    canvas.translate(x, y - top)
-    layout.draw(canvas)
-    canvas.restore()
+    canvas.withClip(x, y, x + layout.width, y + height) {
+      withTranslation(x, y - top) { layout.draw(this) }
+    }
   }
 }
 
@@ -471,10 +471,7 @@ private fun wrap(value: String, paint: TextPaint, width: Float): StaticLayout =
         .build()
 
 private fun Canvas.drawLayout(layout: StaticLayout, x: Float, y: Float) {
-  save()
-  translate(x, y)
-  layout.draw(this)
-  restore()
+  withTranslation(x, y) { layout.draw(this) }
 }
 
 // The page, in points (a PDF has no dp): 2 cm margins, the footer under the blocks
