@@ -824,6 +824,15 @@ object C {
     /** What opens the item of the notification with this ID: its link, or a symptom's row. */
     fun circleSheetOpen(notificationId: String) = "circle_sheet_open_$notificationId"
 
+    // The guided tour: its dimmed screen, the ring, the card and its actions
+    const val tour_overlay = "tour_overlay"
+    const val tour_ring = "tour_ring"
+    const val tour_card = "tour_card"
+    const val tour_progress = "tour_progress"
+    const val tour_next = "tour_next"
+    const val tour_back = "tour_back"
+    const val tour_skip = "tour_skip"
+
     // Medication reminders in the prescription form
     const val medication_reminders = "medication_reminders"
     const val medication_reminders_switch = "medication_reminders_switch"
