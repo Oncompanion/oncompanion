@@ -143,6 +143,32 @@ class SummaryPdfLayoutTest {
   }
 
   @Test
+  fun anEntryTallerThanAPage_isSlicedOverPages_withEveryLineOnce_underItsDayContinued() {
+    // Notes of 60 short lines, and of as many lines as 1,000 characters hold
+    val cases = listOf((1..60).map { "- item $it" }, List(500) { "-" })
+    for (notes in cases) {
+      val entry = SummaryPdfEntry("09:00", "Fatigue", notes.joinToString("\n"), null)
+      val layout = SummaryPdfLayout(pdf(days = listOf(day("5 Nov 2026", listOf(entry)))), fonts)
+
+      val slices = layout.pages.flatten().filterIsInstance<EntryPiece>()
+      assertTrue(slices.size > 1)
+      assertEquals(listOf("Fatigue") + notes, slices.flatMap { it.lineTexts })
+      // The day's heading starts the page of the first slice; each other slice starts a page
+      // under the heading again
+      val first = layout.pages.indexOfFirst { slices.first() in it }
+      val page = layout.pages[first]
+      assertEquals("5 Nov 2026", (page[page.indexOf(slices.first()) - 1] as TextPiece).text)
+      layout.pages.drop(first + 1).forEach {
+        assertEquals("5 Nov 2026 (continued)", (it.first() as TextPiece).text)
+        assertTrue(it[1] is EntryPiece)
+      }
+      layout.pages.forEach {
+        assertTrue(it.sumOf { piece -> piece.height.toDouble() } <= layout.contentHeight)
+      }
+    }
+  }
+
+  @Test
   fun aTableThatContinues_hasItsHeaderAgain_atTheTopOfTheNextPage() {
     val rows = List(60) { listOf("Symptom named by the patient number $it", "1", "–", "–") }
     val layout = SummaryPdfLayout(pdf(rows = rows, days = emptyList()), fonts)

@@ -89,12 +89,25 @@ internal class SummaryPdfLayout(private val pdf: SummaryPdf, fonts: SummaryPdfFo
     }
     if (pdf.days.isEmpty()) return@buildList
     add(block(TextPiece(pdf.entriesTitle, paints.section, SECTION_SPACE), keepWithNext = true))
-    pdf.days.forEach { day ->
-      add(block(TextPiece(day.heading, paints.day, DAY_SPACE), keepWithNext = true))
+    val entriesTitle = last()
+    pdf.days.forEachIndexed { dayIndex, day ->
+      val heading = block(TextPiece(day.heading, paints.day, DAY_SPACE), keepWithNext = true)
+      add(heading)
       val continued = block(TextPiece(day.continuedHeading, paints.day))
+      // Under the headings it moves with, the first slice of an entry fits on an empty page
+      val above = heading.height + if (dayIndex == 0) entriesTitle.height else 0f
       day.entries.forEachIndexed { index, entry ->
-        val piece = EntryPiece(entry, paints, isFirst = index == 0)
-        add(block(piece, repeat = continued.takeIf { index > 0 }))
+        val slices =
+            entrySlices(
+                entry,
+                paints,
+                isFirst = index == 0,
+                firstRoom = contentHeight - if (index == 0) above else continued.height,
+                room = contentHeight - continued.height,
+            )
+        slices.forEachIndexed { slice, piece ->
+          add(block(piece, repeat = continued.takeIf { index > 0 || slice > 0 }))
+        }
       }
     }
   }
@@ -175,34 +188,121 @@ internal class TableRowPiece(
 }
 
 /**
- * An entry of a day, a line above it unless it is the day's first: its time, then what was logged,
- * its strengths and notes in full, and who added it.
+ * An entry of a day, or a slice of one too tall for a page, a line above it unless it is the day's
+ * first: its time, then what was logged, its strengths and notes in full, and who added it. Only an
+ * entry's first slice shows its time.
  *
- * @property entry what it says
+ * @property entry the entry it is from
  */
 internal class EntryPiece(
     val entry: SummaryPdfEntry,
     private val paints: PdfPaints,
     private val isFirst: Boolean,
+    private val time: StaticLayout?,
+    private val lines: List<LayoutLines>,
 ) : PdfPiece {
-  private val textWidth = CONTENT_WIDTH - TIME_WIDTH
-  private val time = wrap(entry.time, paints.name, TIME_WIDTH)
-  private val lines =
-      listOfNotNull(
-          wrap(entry.title, paints.name, textWidth),
-          entry.details?.let { wrap(it, paints.body, textWidth) },
-          entry.addedBy?.let { wrap(it, paints.hint, textWidth) },
-      )
-  override val height = maxOf(time.height, lines.sumOf { it.height }) + 2 * ROW_PADDING
+  /** The text of each line it draws, from the top. */
+  val lineTexts: List<String>
+    get() = lines.flatMap { it.texts }
+
+  override val height =
+      maxOf(time?.height?.toFloat() ?: 0f, lines.sumOf { it.height.toDouble() }.toFloat()) +
+          2 * ROW_PADDING
 
   override fun draw(canvas: Canvas, top: Float) {
     if (!isFirst) canvas.drawLine(MARGIN, top, MARGIN + CONTENT_WIDTH, top, paints.line)
-    canvas.drawLayout(time, MARGIN, top + ROW_PADDING)
+    time?.let { canvas.drawLayout(it, MARGIN, top + ROW_PADDING) }
     var y = top + ROW_PADDING
     lines.forEach {
-      canvas.drawLayout(it, MARGIN + TIME_WIDTH, y)
+      it.draw(canvas, MARGIN + TIME_WIDTH, y)
       y += it.height
     }
+  }
+}
+
+/**
+ * [entry] as pieces of a page: one, or slices cut between its lines when it is taller than a page,
+ * since notes can hold many lines. The first slice is at most [firstRoom] tall and the others
+ * [room], so each fits on a page under the headings it comes with. A slice after the first has no
+ * line above it: it starts its page.
+ */
+internal fun entrySlices(
+    entry: SummaryPdfEntry,
+    paints: PdfPaints,
+    isFirst: Boolean,
+    firstRoom: Float,
+    room: Float,
+): List<EntryPiece> {
+  val width = CONTENT_WIDTH - TIME_WIDTH
+  val parts =
+      listOfNotNull(
+          wrap(entry.title, paints.name, width),
+          entry.details?.let { wrap(it, paints.body, width) },
+          entry.addedBy?.let { wrap(it, paints.hint, width) },
+      )
+  // Each line, then the lines shared out greedily on slices that fit their room
+  val slices = mutableListOf(mutableListOf<LayoutLines>())
+  var used = 0f
+  parts.forEach { layout ->
+    (0 until layout.lineCount).forEach { line ->
+      val height = (layout.getLineBottom(line) - layout.getLineTop(line)).toFloat()
+      val limit = (if (slices.size == 1) firstRoom else room) - 2 * ROW_PADDING
+      if (used > 0 && used + height > limit) {
+        slices += mutableListOf<LayoutLines>()
+        used = 0f
+      }
+      val current = slices.last()
+      val previous = current.lastOrNull()
+      if (previous?.layout === layout) current[current.lastIndex] = previous.extended()
+      else current += LayoutLines(layout, line, line + 1)
+      used += height
+    }
+  }
+  val time = wrap(entry.time, paints.name, TIME_WIDTH)
+  return slices.mapIndexed { index, lines ->
+    EntryPiece(
+        entry,
+        paints,
+        isFirst = isFirst || index > 0,
+        time = time.takeIf { index == 0 },
+        lines = lines,
+    )
+  }
+}
+
+/**
+ * Lines [from] to [to] (excluded) of [layout], drawn alone: the slice of a text a page shows.
+ *
+ * @property layout the text they are from
+ * @property from the first line
+ * @property to the line after the last
+ */
+internal class LayoutLines(val layout: StaticLayout, val from: Int, val to: Int) {
+  private val top = layout.getLineTop(from)
+
+  /** How tall the lines are. */
+  val height = (layout.getLineTop(to) - top).toFloat()
+
+  /** The text of each line, without its line break. */
+  val texts: List<String>
+    get() =
+        (from until to).map {
+          layout.text
+              .subSequence(layout.getLineStart(it), layout.getLineEnd(it))
+              .toString()
+              .trimEnd('\n')
+        }
+
+  /** These lines and the next one. */
+  fun extended() = LayoutLines(layout, from, to + 1)
+
+  /** Draws the lines on [canvas] from [x], [y], and nothing of the lines around them. */
+  fun draw(canvas: Canvas, x: Float, y: Float) {
+    canvas.save()
+    canvas.clipRect(x, y, x + layout.width, y + height)
+    canvas.translate(x, y - top)
+    layout.draw(canvas)
+    canvas.restore()
   }
 }
 
