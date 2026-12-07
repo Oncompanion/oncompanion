@@ -41,8 +41,7 @@ import com.github.se.oncompanion.ui.textLayout
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
-import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertEquals
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -148,17 +147,20 @@ class PrescriptionsScreenLayoutTest {
           caregiverUid = "sam",
       )
 
-  /** One way [PrescriptionsContent] is shown. */
+  /**
+   * One way [PrescriptionsContent] is shown: with a back arrow unless it is the patient's tab, and
+   * above the tab bar of [tab] when there is one.
+   */
   private data class Case(
       val name: String,
       val state: PrescriptionsUiState,
       val caregiverOf: String? = null,
-      val onTab: Boolean = false,
+      val tab: Tab? = if (caregiverOf != null) Tab.OVERVIEW else null,
   )
 
   private val cases: List<Case> =
       listOf(
-          Case("patient's tab", patientList, onTab = true),
+          Case("patient's tab", patientList, tab = Tab.PRESCRIPTIONS),
           Case("patient's list with a back arrow", patientList),
           Case("caregiver's list", caregiverList, caregiverOf = "Anne"),
           Case("loading", patientList.copy(load = PrescriptionsLoad.LOADING)),
@@ -196,21 +198,26 @@ class PrescriptionsScreenLayoutTest {
       val case = shown
       PrescriptionsContent(
           uiState = case.state,
-          onBack = if (case.onTab) null else ({}),
+          onBack = if (case.tab == Tab.PRESCRIPTIONS) null else ({}),
           onAdd = {},
           onScan = {},
           onRetry = {},
           onOpen = {},
           caregiverOf = case.caregiverOf,
-          bottomBar = {
-            if (case.onTab) {
-              BottomNavigationBar(
-                  Tab.PRESCRIPTIONS,
-                  {},
-                  state = BottomBarUiState(prescriptionsToReview = 1),
-              )
-            }
-          },
+          bottomBar =
+              case.tab?.let { tab ->
+                {
+                  BottomNavigationBar(
+                      tab,
+                      {},
+                      state =
+                          BottomBarUiState(
+                              caregiverMode = case.caregiverOf != null,
+                              prescriptionsToReview = 1,
+                          ),
+                  )
+                }
+              },
       )
     }
     for (case in cases) {
@@ -236,6 +243,21 @@ class PrescriptionsScreenLayoutTest {
           "${case.name}, ${prescription.id}",
           hasClickAction() and (hasTestTag(item) or hasAnyAncestor(hasTestTag(item))),
       )
+    }
+    // On a short window, the add buttons end the list: both whole
+    val shortWindow = compose.activity.resources.configuration.screenHeightDp < 480
+    val listShown =
+        compose.onAllNodes(hasTestTag(C.Tag.prescriptions_list)).fetchSemanticsNodes().isNotEmpty()
+    if (shortWindow && listShown && case.state.canAdd) {
+      compose
+          .onNodeWithTag(C.Tag.prescriptions_list)
+          .performScrollToNode(hasTestTag(C.Tag.prescriptions_add_dock))
+      val listEnd =
+          hasClickAction() and
+              inTheList and
+              hasAnyAncestor(hasTestTag(C.Tag.prescriptions_add_dock))
+      compose.onAllNodes(listEnd).assertCountEquals(2)
+      assertActionsWhole("${case.name}, end of the list", listEnd)
     }
   }
 
@@ -266,10 +288,7 @@ class PrescriptionsScreenLayoutTest {
     }
   }
 
-  /**
-   * Each action is fully visible once scrolled to; a prescription taller than the list, at the
-   * largest font held sideways, fills it instead.
-   */
+  /** Each action is fully visible once scrolled to. */
   private fun assertActionsWhole(where: String, matcher: SemanticsMatcher) {
     val actions = compose.onAllNodes(matcher)
     for (index in actions.fetchSemanticsNodes().indices) {
@@ -278,13 +297,8 @@ class PrescriptionsScreenLayoutTest {
         action.performScrollTo()
       }
       val label = action.fetchSemanticsNode().config.getOrNull(SemanticsProperties.TestTag)
-      val node = action.fetchSemanticsNode()
-      val list = compose.onAllNodes(hasTestTag(C.Tag.prescriptions_list)).fetchSemanticsNodes()
-      val listHeight = list.singleOrNull()?.boundsInRoot?.height ?: Float.MAX_VALUE
       try {
-        if (node.size.height > listHeight) {
-          assertEquals("$where: $label fills the list", listHeight, node.boundsInRoot.height, 1f)
-        } else action.assertIsFullyVisible()
+        action.assertIsFullyVisible()
       } catch (e: AssertionError) {
         throw AssertionError("$where: ${label ?: "action $index"}: ${e.message}", e)
       }
@@ -302,7 +316,7 @@ class PrescriptionsScreenLayoutTest {
   @Test
   fun rotated_keepsWhereTheListWasScrolled_andShowsWhatChangesAfter() {
     val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = "anne") })
-    runBlocking { auth.signInWithGoogle("token") }
+    runTest { auth.signInWithGoogle("token") }
     val many =
         (1..20).map { day ->
           nausea.copy(
