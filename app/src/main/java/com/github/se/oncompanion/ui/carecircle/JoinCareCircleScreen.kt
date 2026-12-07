@@ -1,5 +1,6 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: ChatGPT <noreply@openai.com>
 
 package com.github.se.oncompanion.ui.carecircle
 
@@ -35,13 +36,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.PaperLakeStatusBar
+import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalTime
 
 /**
@@ -49,6 +50,7 @@ import java.time.LocalTime
  * circle they joined. It is also where a caregiver without a circle waits for a code: opened at the
  * end of their onboarding, and each time they open the app until they join one.
  *
+ * @param onBack returns to the previous screen, or `null` when joining is the first screen
  * @param onDone called with Continue, once joined
  * @param onOpenProfile opens the profile, from which the caregiver can also sign out
  * @param onSignedOut called when nobody is signed in anymore (e.g. the session expired), to sign in
@@ -64,6 +66,7 @@ fun JoinCareCircleScreen(
     onSignedOut: () -> Unit,
     removedFrom: String? = null,
     onRemovalShown: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   // Signed out: Join can't work, so the caregiver goes to sign in instead of tapping it again
@@ -78,10 +81,11 @@ fun JoinCareCircleScreen(
       onOpenProfile = onOpenProfile,
       removedFrom = removedFrom,
       onRemovalShown = onRemovalShown,
+      onBack = onBack,
   )
 }
 
-/** Stateless content of the "Join a care circle" screen. */
+/** Stateless join form; [onBack] is absent when there is no previous screen. */
 @Composable
 fun JoinCareCircleContent(
     uiState: JoinCareCircleUiState,
@@ -92,6 +96,7 @@ fun JoinCareCircleContent(
     modifier: Modifier = Modifier,
     removedFrom: String? = null,
     onRemovalShown: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
   val openedAt = remember { LocalTime.now() }
   val direction = LocalLayoutDirection.current
@@ -118,7 +123,16 @@ fun JoinCareCircleContent(
         // The shared band scrolls away with the form when the keyboard leaves little height.
         LakeTopAppBar(
             title = stringResource(R.string.join_circle_title),
-            navigationIcon = {},
+            navigationIcon = {
+              onBack?.let { back ->
+                IconButton(onClick = back, modifier = Modifier.testTag(C.Tag.join_circle_back)) {
+                  Icon(
+                      painterResource(R.drawable.ic_arrow_back),
+                      contentDescription = stringResource(R.string.care_circle_back),
+                  )
+                }
+              }
+            },
             modifier = Modifier.testTag(C.Tag.join_circle_header),
             time = openedAt,
             windowInsets = WindowInsets(0, 0, 0, 0),
@@ -134,7 +148,7 @@ fun JoinCareCircleContent(
               }
             },
         )
-        Column(Modifier.padding(24.dp)) {
+        Column(Modifier.padding(Spacing.xl)) {
           val joinedName = uiState.joinedPatientFirstName
           if (joinedName != null) Joined(joinedName, uiState.wasAlreadyMember, onDone)
           else CodeForm(uiState, onCodeChange, onJoin)
@@ -158,7 +172,7 @@ private fun CodeForm(
       style = MaterialTheme.typography.bodyLarge,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
-  Spacer(Modifier.height(32.dp))
+  Spacer(Modifier.height(Spacing.xxl))
   // The invite code: an example below it, or why the last try failed
   val error = uiState.error
   InviteCodeField(
@@ -177,7 +191,7 @@ private fun CodeForm(
       keyboardActions = KeyboardActions(onDone = { if (uiState.canJoin) onJoin() }),
       modifier = Modifier.fillMaxWidth().testTag(C.Tag.join_circle_code_field),
   )
-  Spacer(Modifier.height(24.dp))
+  Spacer(Modifier.height(Spacing.xl))
   // Join: a spinner while the server checks the code, same button size
   LakeButton(
       text = stringResource(R.string.join_circle_join),
@@ -187,7 +201,7 @@ private fun CodeForm(
       workingTestTag = C.Tag.join_circle_joining,
       modifier = Modifier.fillMaxWidth().testTag(C.Tag.join_circle_join_button),
   )
-  Spacer(Modifier.height(24.dp))
+  Spacer(Modifier.height(Spacing.xl))
   // Without a code yet, the caregiver waits here: the app opens this screen until they join
   Text(
       text = stringResource(R.string.join_circle_no_code_hint),
@@ -214,13 +228,13 @@ private fun Joined(patientFirstName: String, wasAlreadyMember: Boolean, onContin
       style = MaterialTheme.typography.headlineMedium,
       modifier = Modifier.testTag(C.Tag.join_circle_joined),
   )
-  Spacer(Modifier.height(8.dp))
+  Spacer(Modifier.height(Spacing.sm))
   Text(
       text = stringResource(R.string.join_circle_joined_hint),
       style = MaterialTheme.typography.bodyLarge,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
-  Spacer(Modifier.height(32.dp))
+  Spacer(Modifier.height(Spacing.xxl))
   LakeButton(
       text = stringResource(R.string.join_circle_continue),
       onClick = onContinue,

@@ -1,9 +1,12 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: ChatGPT <noreply@openai.com>
 
 package com.github.se.oncompanion.ui.carecircle
 
 import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,7 +17,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -54,7 +57,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(AndroidJUnit4::class)
 class JoinCareCircleScreenTest {
 
-  @get:Rule val composeTestRule = createComposeRule()
+  @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
   private val context: Context = ApplicationProvider.getApplicationContext()
 
@@ -75,7 +78,11 @@ class JoinCareCircleScreenTest {
   private val events = mutableListOf<String>()
 
   /** Shows the content like the real screen does: typing updates the state. */
-  private fun setContent(initial: JoinCareCircleUiState, removedFrom: String? = null) {
+  private fun setContent(
+      initial: JoinCareCircleUiState,
+      removedFrom: String? = null,
+      onBack: (() -> Unit)? = null,
+  ) {
     uiState = initial
     composeTestRule.setContent {
       JoinCareCircleContent(
@@ -84,6 +91,7 @@ class JoinCareCircleScreenTest {
           onJoin = { events += "join" },
           onDone = { events += "done" },
           onOpenProfile = { events += "profile" },
+          onBack = onBack,
           removedFrom = removedFrom,
           onRemovalShown = { events += "removal shown" },
       )
@@ -128,6 +136,7 @@ class JoinCareCircleScreenTest {
     // The waiting state: what to do without a code, and the profile
     assertText(string(R.string.join_circle_no_code_hint))
     node(C.Tag.join_circle_profile).assertIsEnabled()
+    node(C.Tag.join_circle_back).assertDoesNotExist()
     node(C.Tag.join_circle_joined).assertDoesNotExist()
   }
 
@@ -200,6 +209,38 @@ class JoinCareCircleScreenTest {
     setContent(JoinCareCircleUiState())
     node(C.Tag.join_circle_profile).performClick()
     composeTestRule.runOnIdle { assertEquals(listOf("profile"), events) }
+  }
+
+  @Test
+  fun content_joiningAnotherCircle_backAndProfileRemainAvailableInEveryState() {
+    setContent(JoinCareCircleUiState(), onBack = { events += "back" })
+    val states =
+        listOf(
+            JoinCareCircleUiState(code = "ABCDE"),
+            JoinCareCircleUiState(error = JoinCareCircleError.INVALID_CODE),
+            JoinCareCircleUiState(isJoining = true),
+            JoinCareCircleUiState(joinedPatientFirstName = "Anne"),
+        )
+    for (state in states) {
+      uiState = state
+      node(C.Tag.join_circle_back).assertIsEnabled().performScrollTo().performClick()
+      node(C.Tag.join_circle_profile).assertIsEnabled()
+    }
+    composeTestRule.runOnIdle { assertEquals(List(states.size) { "back" }, events) }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun content_joiningAnotherCircle_landscapeKeyboardKeepsBackAndProfileReachable() {
+    setContent(JoinCareCircleUiState(code = "ABCDE"), onBack = { events += "back" })
+    node(C.Tag.join_circle_code_field).performScrollTo().requestFocus()
+    composeTestRule.showKeyboard(500)
+    for (tag in listOf(C.Tag.join_circle_back, C.Tag.join_circle_profile)) {
+      node(tag).performScrollTo().assertIsFullyVisible()
+      node(tag).assertIsAboveKeyboard(500)
+    }
+    node(C.Tag.join_circle_back).performClick()
+    composeTestRule.runOnIdle { assertEquals(listOf("back"), events) }
   }
 
   @Test
@@ -350,6 +391,28 @@ class JoinCareCircleScreenTest {
     assertText(string(R.string.join_circle_joined, "Marie"))
     node(C.Tag.join_circle_continue).performScrollTo().performClick()
     composeTestRule.runOnIdle { assertEquals(1, doneCalls) }
+  }
+
+  @Test
+  fun screen_rotationKeepsTheDraftAndBackAction() {
+    val vm = JoinCareCircleViewModel(FakeAuthRepository(), FakeCareCircleInviteRepository())
+    val screen =
+        @androidx.compose.runtime.Composable {
+          JoinCareCircleScreen(
+              viewModel = vm,
+              onDone = {},
+              onOpenProfile = {},
+              onSignedOut = {},
+              onBack = { events += "back" },
+          )
+        }
+    composeTestRule.setContent(screen)
+    node(C.Tag.join_circle_code_field).performTextInput("ABCDE")
+    composeTestRule.activityRule.scenario.recreate()
+    composeTestRule.activity.setContent(content = screen)
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCDE")
+    node(C.Tag.join_circle_back).performScrollTo().performClick()
+    composeTestRule.runOnIdle { assertEquals(listOf("back"), events) }
   }
 
   @Test

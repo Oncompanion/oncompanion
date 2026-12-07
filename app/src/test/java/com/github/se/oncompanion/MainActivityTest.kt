@@ -3,6 +3,8 @@
 
 package com.github.se.oncompanion
 
+import android.Manifest
+import android.app.NotificationManager
 import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Intent
@@ -24,6 +26,7 @@ import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.reminder.ReminderCleanupProvider
+import com.github.se.oncompanion.model.reminder.ReminderNotifications
 import com.github.se.oncompanion.model.reminder.ReminderRecovery
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.settings.AppearancePreference
@@ -50,8 +53,10 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
 
 /** Tests of [MainActivity]. */
 @RunWith(AndroidJUnit4::class)
@@ -166,6 +171,40 @@ class MainActivityTest {
         assertEquals(null, model.uiState.value.target)
       }
       composeTestRule.onNodeWithTag(C.Tag.sign_in_screen).assertIsDisplayed()
+    } finally {
+      // ActivityScenario identifies lifecycle callbacks using its original launch intent.
+      composeTestRule.runOnUiThread { activity.intent = originalIntent }
+    }
+  }
+
+  @Test
+  fun summaryAction_closesItsNotification_butATapLeavesThatToAndroid() {
+    val activity = composeTestRule.activity
+    val originalIntent = activity.intent
+    val manager = activity.getSystemService(NotificationManager::class.java)
+    shadowOf(activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    val tag = "oncompanion-reminder://local/patient/appointment/visit%2Fone"
+    val reminders = ReminderNotifications(activity.applicationContext)
+    reminders.createChannel()
+    assertTrue(reminders.show(tag, "Consultation", "1 January, 14:00"))
+    val notification = manager.activeNotifications.single().notification
+    try {
+      for (opened in
+          listOf(
+              shadowOf(notification.contentIntent).savedIntent,
+              shadowOf(notification.actions.single().actionIntent).savedIntent,
+          )) {
+        composeTestRule.runOnIdle {
+          ReflectionHelpers.callInstanceMethod<Unit>(
+              activity,
+              "onNewIntent",
+              ReflectionHelpers.ClassParameter.from(Intent::class.java, opened),
+          )
+        }
+        val shown = manager.activeNotifications.map { it.tag }
+        if (opened.data?.query == null) assertEquals(listOf(tag), shown)
+        else assertTrue(shown.isEmpty())
+      }
     } finally {
       // ActivityScenario identifies lifecycle callbacks using its original launch intent.
       composeTestRule.runOnUiThread { activity.intent = originalIntent }

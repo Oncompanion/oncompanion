@@ -63,7 +63,7 @@ internal fun CaregiverDay(
           modifier = Modifier.weight(1f).testTag(C.Tag.caregiver_overview_day_title),
       )
       // Only with something to do, never a pill that opens an empty sheet
-      if (uiState.showsHelp) HelpPill(patientName, actions.onOpenHelp)
+      if (uiState.showsHelp) HelpPill(patientName, actions.onWriteNote, actions.onOpenHelp)
     }
     when {
       uiState.hasError ->

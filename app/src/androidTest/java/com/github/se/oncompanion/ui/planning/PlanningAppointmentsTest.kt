@@ -32,6 +32,7 @@ import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.awaitDisplayed
+import com.github.se.oncompanion.utils.awaitScrolledTo
 import com.github.se.oncompanion.utils.noonOn
 import com.google.firebase.firestore.Source
 import java.io.File
@@ -96,7 +97,7 @@ class PlanningAppointmentsTest {
       OncompanionTheme { AppNavHost(startRoute = Route.PLANNING, clock = clock) }
     }
     awaitPlanning()
-    compose.awaitDisplayed(hasText("Offline consultation"))
+    awaitRow("Offline consultation")
     compose.onNodeWithText("Offline consultation").assertIsDisplayed()
     // The clock says noon, when it starts: its row says so instead of its place
     compose.onNodeWithText("Happening now", substring = true).assertIsDisplayed()
@@ -123,7 +124,7 @@ class PlanningAppointmentsTest {
     }
     compose.onNodeWithTag(C.Tag.appointment_back).performClick()
     awaitPlanning()
-    compose.awaitDisplayed(hasText("Offline consultation"))
+    awaitRow("Offline consultation")
     compose.onNodeWithText("Offline consultation").assertIsDisplayed()
     compose.onNodeWithText("Offline consultation").performClick()
     compose.awaitDisplayed(hasTestTag(C.Tag.appointment_detail_delete_button))
@@ -211,6 +212,13 @@ class PlanningAppointmentsTest {
         assertEquals(local.id, query.get(Source.SERVER).await().documents.single().id)
       }
     }
+  }
+
+  // On a small phone the header can leave the row half under the bottom bar, where a tap misses
+  // it: scroll it fully into the list before waiting for it.
+  private fun awaitRow(title: String) {
+    compose.awaitScrolledTo(C.Tag.planning_list, hasText(title))
+    compose.awaitDisplayed(hasText(title))
   }
 
   // An empty agenda is meaningful only after observation finishes without an error.

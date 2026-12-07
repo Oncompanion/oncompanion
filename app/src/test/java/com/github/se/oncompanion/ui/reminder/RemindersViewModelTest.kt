@@ -223,6 +223,8 @@ class RemindersViewModelTest {
 
   private fun prescription(id: String) = ReminderTarget(ReminderTarget.Kind.PRESCRIPTION, id)
 
+  private fun summary(id: String) = ReminderTarget(ReminderTarget.Kind.SYMPTOM_SUMMARY, id)
+
   private suspend fun seed() {
     appointments.seed(
         "patient",
@@ -541,6 +543,14 @@ class RemindersViewModelTest {
             "oncompanion-reminder://other/patient/appointment/visit" to null,
             "oncompanion-reminder://local/patient/appointment" to null,
             "oncompanion-reminder://local/%20/appointment/visit" to null,
+            // The appointment reminder's action opens that appointment's symptoms summary
+            "oncompanion-reminder://local/patient/appointment/visit%2Fone?open=symptoms-summary" to
+                ("patient" to summary("visit/one")),
+            "oncompanion-reminder://local/patient/appointment/visit?open=other" to null,
+            "oncompanion-reminder://local/patient/appointment/visit?other=symptoms-summary" to null,
+            "oncompanion-reminder://local/patient/event/visit?open=symptoms-summary" to null,
+            "oncompanion-reminder://local/patient/caregiver-appointment/visit?open=symptoms-summary" to
+                null,
         )
     for ((uri, expected) in cases) assertEquals(
         uri,
@@ -560,6 +570,29 @@ class RemindersViewModelTest {
         assertEquals(prescription("rx"), vm.uiState.value.target)
         assertTrue(vm.consume())
         assertNull(vm.uiState.value.target)
+        assertFalse(vm.consume())
+      }
+
+  @Test
+  fun summaryAction_signedOut_waitsForSignIn_acrossRestoration_thenConsumesOnce() =
+      runTest(dispatcher) {
+        auth.signOut()
+        val saved = SavedStateHandle()
+        model(saved).open("patient", summary("visit"))
+        runCurrent()
+        store.clear()
+        val vm =
+            model(
+                SavedStateHandle(
+                    mapOf("reminder_request" to saved.get<List<String>>("reminder_request"))
+                )
+            )
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        auth.signInWithGoogle("patient")
+        runCurrent()
+        assertEquals(summary("visit"), vm.uiState.value.target)
+        assertTrue(vm.consume())
         assertFalse(vm.consume())
       }
 
