@@ -56,8 +56,11 @@ internal class SummaryPdfLayout(private val pdf: SummaryPdf, fonts: SummaryPdfFo
   private val paints = PdfPaints(fonts)
   private val footer = wrap(pdf.footer, paints.footer, CONTENT_WIDTH - PAGE_NUMBER_WIDTH)
 
+  /** Where the footer starts on each page, from the top of the page. */
+  val footerTop: Float = PAGE_HEIGHT - MARGIN - footer.height
+
   /** The height left for the blocks on a page, above its footer. */
-  val contentHeight: Float = PAGE_HEIGHT - 2 * MARGIN - footer.height - FOOTER_GAP
+  val contentHeight: Float = footerTop - MARGIN - FOOTER_GAP
 
   /** What each page draws, from the top. */
   val pages: List<List<PdfPiece>> = paginate(blocks(), contentHeight)
@@ -69,12 +72,14 @@ internal class SummaryPdfLayout(private val pdf: SummaryPdf, fonts: SummaryPdfFo
       it.draw(canvas, top)
       top += it.height
     }
-    val footerTop = PAGE_HEIGHT - MARGIN - footer.height
     canvas.drawLayout(footer, MARGIN, footerTop)
-    val number = pdf.pageNumber(index + 1, pages.size)
+    val number = pageNumber(index)
     val x = MARGIN + CONTENT_WIDTH - paints.footer.measureText(number)
     canvas.drawText(number, x, footerTop - paints.footer.ascent(), paints.footer)
   }
+
+  /** The number written at the bottom of page [index] (from 0): "1 / 3". */
+  fun pageNumber(index: Int): String = pdf.pageNumber(index + 1, pages.size)
 
   private fun blocks(): List<PdfBlock<PdfPiece>> = buildList {
     add(block(TextPiece(pdf.title, paints.title), keepWithNext = true))
@@ -349,7 +354,7 @@ internal class ChartPiece(val chart: SummaryPdfChart, private val paints: PdfPai
         day.hasEntries -> canvas.drawCircle(center, bottom - radius - 1f, radius, paints.dot)
       }
     }
-    drawDayLabels(canvas, bottom + CHART_SPACE - label.ascent(), slot)
+    drawDayLabels(canvas, bottom + CHART_SPACE - label.ascent())
     // What the dot means
     val legendTop = bottom + 2 * CHART_SPACE + labelHeight
     canvas.drawCircle(plotLeft + LEGEND_DOT, legendTop + labelHeight / 2, LEGEND_DOT, paints.dot)
@@ -357,27 +362,41 @@ internal class ChartPiece(val chart: SummaryPdfChart, private val paints: PdfPai
     canvas.drawText(chart.legend, legendX, legendTop - label.ascent(), label)
   }
 
-  /**
-   * The dates under their bars, the last one ending with the chart; a date without room before the
-   * next one is left out rather than overlap it.
-   */
-  private fun drawDayLabels(canvas: Canvas, baseline: Float, slot: Float) {
-    val last = chart.days.lastIndex
-    val lastLabel = chart.dayLabels[last]
-    val lastX = plotLeft + plotWidth - (lastLabel?.let { paints.label.measureText(it) } ?: 0f)
-    var free = plotLeft
-    chart.dayLabels.toSortedMap().forEach { (index, label) ->
-      val x = plotLeft + slot * index
-      val end = x + paints.label.measureText(label)
-      if (index != last && x >= free && end + CELL_GAP <= lastX) {
-        canvas.drawText(label, x, baseline, paints.label)
-        free = end + CELL_GAP
-      }
+  /** The dates under their bars, where [dayLabelPositions] puts them. */
+  private fun drawDayLabels(canvas: Canvas, baseline: Float) {
+    val widths = chart.dayLabels.mapValues { (_, label) -> paints.label.measureText(label) }
+    dayLabelPositions(widths, chart.days.size, plotWidth).forEach { (index, x) ->
+      canvas.drawText(chart.dayLabels.getValue(index), plotLeft + x, baseline, paints.label)
     }
-    lastLabel?.let { canvas.drawText(it, lastX, baseline, paints.label) }
   }
 
   private fun heightOf(intensity: Int) = PLOT_HEIGHT * intensity / SymptomEntry.MAX_INTENSITY
+}
+
+/**
+ * Where the chart's dates start, from the left of a plot [plotWidth] wide with [days] days, given
+ * the [widths] of the dates by the index of their day: each under its day, the last one ending with
+ * the plot. A date without room before the next one is left out rather than overlap it.
+ */
+internal fun dayLabelPositions(
+    widths: Map<Int, Float>,
+    days: Int,
+    plotWidth: Float,
+): Map<Int, Float> {
+  val last = days - 1
+  val slot = plotWidth / days.coerceAtLeast(1)
+  val lastX = plotWidth - (widths[last] ?: 0f)
+  val placed = sortedMapOf<Int, Float>()
+  var free = 0f
+  widths.toSortedMap().forEach { (index, width) ->
+    val x = slot * index
+    if (index != last && x >= free && x + width + CELL_GAP <= lastX) {
+      placed[index] = x
+      free = x + width + CELL_GAP
+    }
+  }
+  if (last in widths) placed[last] = lastX
+  return placed
 }
 
 /** The styles of the PDF, in the app's light colors: it is printed on white paper. */

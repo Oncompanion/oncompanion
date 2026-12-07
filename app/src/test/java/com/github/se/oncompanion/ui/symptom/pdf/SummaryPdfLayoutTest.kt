@@ -219,6 +219,41 @@ class SummaryPdfLayoutTest {
     }
   }
 
+  @Test
+  fun aFullPage_endsAboveItsFooter_andEachPageHasItsNumber() {
+    // A slice of a long entry fills its page to within a line
+    val notes = List(500) { "-" }.joinToString("\n")
+    val entry = SummaryPdfEntry("09:00", "Fatigue", notes, null)
+    val layout = SummaryPdfLayout(pdf(days = listOf(day("5 Nov 2026", listOf(entry)))), fonts)
+
+    // Measured from where the footer is drawn, not from the room the layout thinks it has: the
+    // blocks end 16 pt above it
+    val bottom = layout.pages.maxOf { page -> 56f + page.sumOf { it.height.toDouble() }.toFloat() }
+    assertTrue(bottom <= layout.footerTop - 16)
+    assertTrue(bottom > layout.footerTop - 100)
+    val pages = layout.pages.size
+    assertEquals(
+        (1..pages).map { "$it / $pages" },
+        layout.pages.indices.map { layout.pageNumber(it) },
+    )
+  }
+
+  @Test
+  fun theChartsDates_neverOverlap_andKeepTheFirstAndLast() {
+    // Dates of 40 pt under 90 days of 4.5 pt, and under 7 days of 60 pt, every day dated
+    for (days in listOf(90, 7)) {
+      val widths = (0 until days).associateWith { 40f }
+      val placed = dayLabelPositions(widths, days, plotWidth = 420f)
+
+      assertEquals(0f, placed[0])
+      assertEquals(380f, placed[days - 1])
+      placed.values.sorted().zipWithNext().forEach { (left, right) ->
+        assertTrue(right - left >= 40f)
+      }
+    }
+    assertEquals(7, dayLabelPositions((0 until 7).associateWith { 40f }, 7, 420f).size)
+  }
+
   /** How many pixels of [bitmap] are drawn on between [top] and [bottom]. */
   private fun inkIn(bitmap: Bitmap, top: Int, bottom: Int): Int {
     var count = 0
