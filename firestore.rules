@@ -83,7 +83,9 @@ service cloud.firestore {
           && data.get('addedByName', null) == previous.get('addedByName', null);
     }
 
-    // Keep the limits in sync with Prescription (MAX_PRESCRIBED_BY_LENGTH, MAX_MEDICATIONS).
+    // Keep the limits in sync with Prescription (MAX_PRESCRIBED_BY_LENGTH, MAX_MEDICATIONS,
+    // MAX_NOTE_LENGTH). The note is the patient's optional free text, missing on prescriptions
+    // saved before it existed.
     // The fields of each medication are not checked here: rules have no loops, and checking 20
     // entries one by one exceeds the limit of 1000 expressions per request (about 4 fit). The app
     // checks them before saving (Medication.isValid) and skips the ones it can't read.
@@ -95,7 +97,7 @@ service cloud.firestore {
     function isValidPrescription(data) {
       return data.keys().hasOnly(['prescribedBy', 'prescribedOn', 'createdAt', 'medications',
                                   'addedBy', 'addedByName', 'confirmation', 'editedBy', 'editedByName',
-                                  'reminders', 'answeredAt'])
+                                  'reminders', 'answeredAt', 'note'])
           && data.keys().hasAll(['prescribedOn', 'createdAt', 'medications'])
           && confirmationOf(data) in ['CONFIRMED', 'PENDING', 'REJECTED']
           && (data.get('addedBy', null) != null || confirmationOf(data) == 'CONFIRMED')
@@ -107,6 +109,7 @@ service cloud.firestore {
                   && data.editedByName.trim().size() > 0
                   && data.editedByName.size() <= 50))
           && optionalString(data, 'prescribedBy', 100)
+          && optionalString(data, 'note', 500)
           && data.prescribedOn is timestamp
           && data.createdAt is timestamp
           && data.medications is list
@@ -425,17 +428,20 @@ service cloud.firestore {
       }
 
       // ---------- Notification preferences ----------
-      // /users/{uid}/preferences/notifications: which kinds of reminders the patient wants,
-      // {appointments, events, medications, updatedAt}, each a Boolean. A category is missing
-      // until the patient first changes it, as the app writes only the one changed. Only the owner
-      // reads and writes them; the app schedules the reminders on their own phone.
+      // /users/{uid}/preferences/notifications: which kinds of reminders the patient wants, and
+      // whether the Overview offers their symptoms summary before an appointment,
+      // {appointments, events, medications, summaryCard, updatedAt}, each a Boolean. A choice is
+      // missing until the patient first changes it, as the app writes only the one changed. Only
+      // the owner reads and writes them; the app schedules the reminders on their own phone.
       match /preferences/notifications {
         function isValidNotificationPreferences(data) {
-          return data.keys().hasOnly(['appointments', 'events', 'medications', 'updatedAt'])
+          return data.keys().hasOnly(
+                  ['appointments', 'events', 'medications', 'summaryCard', 'updatedAt'])
               && data.keys().hasAll(['updatedAt'])
               && (!('appointments' in data) || data.appointments is bool)
               && (!('events' in data) || data.events is bool)
               && (!('medications' in data) || data.medications is bool)
+              && (!('summaryCard' in data) || data.summaryCard is bool)
               && data.updatedAt == request.time;
         }
         allow read, delete: if isOwner(uid);

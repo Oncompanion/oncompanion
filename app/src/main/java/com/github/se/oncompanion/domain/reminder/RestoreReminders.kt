@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.domain.reminder
 
@@ -35,7 +36,8 @@ fun interface ReminderRestorer {
 }
 
 /**
- * Rebuilds cached appointment, medication and event alarms after Android discards them on reboot.
+ * Rebuilds cached appointment, medication and event alarms after Android discards them on reboot,
+ * and once a day to schedule the medication reminders of the next days while the app stays closed.
  */
 class RestoreReminders(
     private val appointments: AppointmentRepository = AppointmentRepositoryProvider.repository,

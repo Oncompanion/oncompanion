@@ -288,12 +288,12 @@ class OverviewViewModelTest {
   }
 
   @Test
-  fun planningIsObserved_fromTodayForAYear_inTheGivenZone() {
+  fun planningIsObserved_fromYesterdayToAYearAfterToday_inTheGivenZone() {
     val planning = FakePlanningRepository()
     viewModel(planning = planning)
 
     val range = planning.ranges.single()
-    assertEquals(now.toLocalDate(), range.startDateInclusive)
+    assertEquals(now.toLocalDate().minusDays(1), range.startDateInclusive)
     assertEquals(now.toLocalDate().plusYears(1), range.endDateExclusive)
     assertEquals(zone, range.zoneId)
   }
@@ -1060,7 +1060,8 @@ class OverviewViewModelTest {
     clock.time = now.plusDays(1).withHour(7)
     vm.refreshNow()
     assertEquals(2, planning.ranges.size)
-    assertEquals(now.toLocalDate().plusDays(1), planning.ranges.last().startDateInclusive)
+    // The new day's planning, from the day before it
+    assertEquals(now.toLocalDate(), planning.ranges.last().startDateInclusive)
     assertEquals(now.plusDays(1).toLocalDate(), vm.uiState.value.now.toLocalDate())
   }
 
@@ -1311,7 +1312,7 @@ class OverviewViewModelTest {
     val tomorrow = now.toLocalDate().plusDays(1)
     assertEquals(tomorrow, vm.uiState.value.now.toLocalDate())
     assertEquals(2, planning.ranges.size)
-    assertEquals(tomorrow, planning.ranges.last().startDateInclusive)
+    assertEquals(tomorrow.plusYears(1), planning.ranges.last().endDateExclusive)
     following.cancel()
   }
 

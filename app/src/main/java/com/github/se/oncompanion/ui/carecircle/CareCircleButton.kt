@@ -40,6 +40,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.animationsEnabled
 import com.github.se.oncompanion.ui.theme.full
 import com.github.se.oncompanion.ui.theme.lakeColors
+import com.github.se.oncompanion.ui.tour.tourTarget
 
 /** Whose Overview header the care circle button is in: what it says and how it is tagged. */
 enum class CareCircleButtonSide(
@@ -120,6 +121,7 @@ fun CareCircleButton(
               )
               .semantics { contentDescription = description }
               .testTag(side.tag)
+              .tourTarget(side.tag)
               // The faint halo around the disc while there is a circle
               .drawBehind {
                 if (ringed) {

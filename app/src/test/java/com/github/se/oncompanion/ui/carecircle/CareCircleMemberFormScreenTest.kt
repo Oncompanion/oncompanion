@@ -1,4 +1,5 @@
 // Co-authored-by: Codex <noreply@openai.com>
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -330,6 +331,7 @@ class CareCircleMemberFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeKeyboardOpen_keepsTheTypedFieldAndTheWayBackReachable() {
     content(complete)
@@ -425,6 +427,7 @@ class CareCircleMemberFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun duplicate_landscape_showsTheWarningAndTheLinkInFull() {
     content(complete.copy(duplicate = EmailAlreadyInCircle.ExpiredInvite("Julie", "OLDCODE234")))
@@ -433,6 +436,7 @@ class CareCircleMemberFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun duplicate_landscapeKeyboardOpen_keepsTheWarningAndTheLinkAboveIt() {
     content(complete.copy(duplicate = EmailAlreadyInCircle.ExpiredInvite("Julie", "OLDCODE234")))
@@ -601,6 +605,7 @@ class CareCircleMemberFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun edit_landscapeKeyboardOpen_keepsTheTypedFieldAndSaveReachable() {
     content(editing)
@@ -809,6 +814,7 @@ class CareCircleMemberFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun editingAndDeleting_landscape_everySwitchAndSaveCanBeReachedInFull() {
     val all = CareCircleMemberDetails.ADDABLE_SECTIONS
@@ -851,12 +857,14 @@ class CareCircleMemberFormScreenTest {
         )
     val show = {
       compose.activity.setContent {
-        CareCircleMemberFormScreen(
-            onBack = {},
-            onSaved = {},
-            onOpenInvite = {},
-            viewModel = viewModel,
-        )
+        OncompanionTheme {
+          CareCircleMemberFormScreen(
+              onBack = {},
+              onSaved = {},
+              onOpenInvite = {},
+              viewModel = viewModel,
+          )
+        }
       }
     }
     compose.runOnUiThread(show)

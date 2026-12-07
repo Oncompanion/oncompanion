@@ -702,6 +702,7 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun loadFailure_retryIsFullyVisibleInLandscape() {
     setContent(filled.copy(isEditing = true, load = PrescriptionFormLoad.FAILED))
@@ -710,6 +711,7 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun error_retryCanBeReached_onASmallPhoneSidewaysWithTheLargestFont() {
     // Taller than the screen there: the message scrolls so Retry can still be tapped
@@ -800,6 +802,7 @@ class PrescriptionFormScreenTest {
 
   // Sideways, the top bar scrolls with the form: the band goes with it
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun theTopBarSitsOnThePaperLakeBand_inLandscape() = topBarSitsOnTheBand()
 
@@ -1067,6 +1070,7 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeLoadingKeepsTheTitleAndCloseOnScreen() {
     setContent(filled.copy(isEditing = true, load = PrescriptionFormLoad.LOADING))
@@ -1079,6 +1083,7 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeKeyboardOpenOnDurationKeepsTheWholeFieldVisible() {
     setContent(filled)
@@ -1094,6 +1099,7 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeKeyboardOpenSaveAndCloseCanBeScrolledTo() {
     setContent(filled)
@@ -1179,6 +1185,7 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun toConfirm_landscape_rejectAndConfirmCanBeReached() {
     setContent(toConfirm)
@@ -1195,14 +1202,17 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun rejectDialog_landscape_isFullyVisible() = rejectDialog_isFullyVisible()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun rejectDialog_smallLandscape_isFullyVisible() = rejectDialog_isFullyVisible()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_landscapeKeyboardOpen_titleCloseAndSaveCanBeScrolledTo() {
     setContent(filled.copy(isScanned = true), caregiverOf = "Anne")
@@ -1420,10 +1430,12 @@ class PrescriptionFormScreenTest {
 
   @Config(qualifiers = LANDSCAPE_PHONE)
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun alreadySaved_onALandscapePhone_showsBothChoices() = alreadySaved_showsBothChoicesSideways()
 
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun alreadySaved_onASmallLandscapePhone_showsBothChoices() =
       alreadySaved_showsBothChoicesSideways()
 
@@ -1599,6 +1611,7 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiverEdit_landscapeKeyboardOpen_fieldTitleCloseAndSaveRemainReachable() {
     setContent(caregiverEditing, caregiverOf = "Anne")
@@ -1688,6 +1701,7 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_PHONE)
   fun onASmallPhone_startDateAndDuration_areStacked_soNeitherIsCut() {
     // Side by side on a 320 dp phone, "30 Dec 2026" and "365 days" were cut, with the phone's fonts
@@ -1699,6 +1713,7 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(fontScale = 2f)
   fun atTheLargestFont_startDateAndDuration_areStacked_soNeitherIsCut() {
     setContent(filled)
@@ -1781,6 +1796,7 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun reviewing_inLandscapeAtTheLargestFont_rejectAndConfirmCanBeReachedWhole() {
     setContent(toConfirm)
@@ -1954,6 +1970,7 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun reminders_landscape_canBeReached() {
     setContent(reminded(hours(9), frequency = ""))
@@ -1972,10 +1989,12 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun reminderPicker_landscape_isFullyVisible() = reminderPicker_isFullyVisible()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun reminderPicker_smallLandscape_isFullyVisible() = reminderPicker_isFullyVisible()
 

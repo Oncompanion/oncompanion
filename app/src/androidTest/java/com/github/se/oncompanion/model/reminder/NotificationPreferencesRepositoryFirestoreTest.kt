@@ -298,9 +298,28 @@ class NotificationPreferencesRepositoryFirestoreTest {
     EmulatorTestData.replaceRawDocument(
         "users/$aliceUid/${NotificationPreferencesRepositoryFirestore.COLLECTION}",
         NotificationPreferencesRepositoryFirestore.DOCUMENT,
-        """{"appointments": {"booleanValue": false}, "events": {"stringValue": "no"}}""",
+        """{"appointments": {"booleanValue": false}, "events": {"stringValue": "no"},
+            "summaryCard": {"stringValue": "off"}}""",
     )
     assertEquals(NotificationPreferences(appointments = false), current())
+  }
+
+  @Test
+  fun theSummaryCard_isSavedOffline_withoutTouchingTheReminders(): Unit = runBlocking {
+    repository.set(aliceUid, NotificationCategory.EVENTS, false)
+    withTimeout(10_000) { db.waitForPendingWrites().await() }
+    db.disableNetwork().await()
+    try {
+      assertReturnsWithoutServer("setSummaryCard") { repository.setSummaryCard(aliceUid, false) }
+      assertEquals(NotificationPreferences(events = false, summaryCard = false), current())
+    } finally {
+      db.enableNetwork().await()
+    }
+    withTimeout(10_000) { db.waitForPendingWrites().await() }
+    val server = withTimeout(10_000) { document().get(Source.SERVER).await() }
+    assertEquals(false, server.getBoolean("summaryCard"))
+    assertEquals(false, server.getBoolean("events"))
+    assertEquals(null, server.get("appointments"))
   }
 
   @Test

@@ -4,14 +4,10 @@
 
 package com.github.se.oncompanion.ui.appointment
 
-import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.AppHostActivity
 import com.github.se.oncompanion.model.appointment.*
@@ -24,7 +20,6 @@ import com.github.se.oncompanion.utils.EndToEndTestDriver
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.noonOn
 import com.google.firebase.firestore.Source
-import java.io.File
 import java.time.*
 import java.time.temporal.TemporalAdjusters
 import kotlinx.coroutines.runBlocking
@@ -119,13 +114,11 @@ class AppointmentEditTest {
         .assertTextContains("Bring appointment documents")
     compose.onNodeWithTag(C.Tag.appointment_title).performScrollTo()
     ui.open(C.Tag.appointment_reminder, hasTestTag(C.Tag.appointment_reminder_dialog))
-    capture("appointment-reminder-picker.png", C.Tag.appointment_reminder_dialog)
     compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
     compose.waitUntil(10_000) {
       compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     }
     ui.waitFor(hasTestTag(C.Tag.appointment_reminder_dialog)).assertIsDisplayed()
-    capture("appointment-reminder-picker-landscape.png", C.Tag.appointment_reminder_dialog)
     androidx.test.espresso.Espresso.pressBack()
     compose.onNodeWithTag(C.Tag.appointment_reminder_dialog).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.appointment_reminder).assertTextContains("1 hour before")
@@ -136,13 +129,11 @@ class AppointmentEditTest {
     ui.open(C.Tag.appointment_reminder, hasTestTag(C.Tag.appointment_reminder_dialog))
     compose.onNodeWithTag(C.Tag.appointmentReminder("NONE")).performClick()
     compose.onNodeWithTag(C.Tag.appointment_reminder).assertTextContains("No reminder")
-    capture("appointment-edit-form.png")
     compose.onNodeWithTag(C.Tag.appointment_title).performTextClearance()
     ui.typeText(compose.onNodeWithTag(C.Tag.appointment_title), "Updated oncology follow-up")
     ui.open(C.Tag.appointment_save, hasTestTag(C.Tag.appointment_detail_screen)).assertIsDisplayed()
     ui.waitFor(hasText("Updated oncology follow-up")).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.appointment_reminder_detail).assertTextContains("No reminder")
-    capture("appointment-edit-saved.png")
     ui.open(C.Tag.appointment_back, hasTestTag(C.Tag.planning_screen))
     ui.waitFor(hasText("Updated oncology follow-up")).assertIsDisplayed()
     // The Overview shows its card once the day's planning has been read
@@ -167,16 +158,6 @@ class AppointmentEditTest {
         assertEquals(original.second.getTimestamp("createdAt"), saved.getTimestamp("createdAt"))
         assertEquals(original.second.getTimestamp("scheduledAt"), saved.getTimestamp("scheduledAt"))
       }
-    }
-  }
-
-  private fun capture(name: String, tag: String? = null) {
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    File(context.cacheDir, name).outputStream().use {
-      (if (tag == null) compose.onRoot() else compose.onNodeWithTag(tag))
-          .captureToImage()
-          .asAndroidBitmap()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
     }
   }
 }

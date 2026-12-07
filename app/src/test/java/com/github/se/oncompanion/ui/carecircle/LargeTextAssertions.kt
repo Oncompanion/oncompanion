@@ -5,10 +5,8 @@ package com.github.se.oncompanion.ui.carecircle
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.text.TextLayoutResult
 import com.github.se.oncompanion.ui.assertIsFullyVisible
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import com.github.se.oncompanion.ui.assertTextIsNotClipped
 
 /**
  * Checks [tag] and its text for clipping. With [wholeContainer] false, a long description may
@@ -30,28 +28,7 @@ internal fun ComposeContentTestRule.assertReadable(tag: String, wholeContainer: 
   // A long description may scroll across several viewports; its control label must fit at once.
   if (!wholeContainer) nodes[0].revealForLargeText().assertIsFullyVisible()
   val count = nodes.fetchSemanticsNodes().size
-  for (index in 0 until count) {
-    val layouts = mutableListOf<TextLayoutResult>()
-    nodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-    assertTrue("$tag has no measured text", layouts.isNotEmpty())
-    for (layout in layouts) {
-      // Intrinsic text widths may round down by a fraction of a pixel; whole glyphs must fit.
-      val clipsWidth =
-          (0 until layout.lineCount).any {
-            layout.getLineRight(it) - layout.getLineLeft(it) > layout.size.width + 1f
-          }
-      assertFalse("$tag clips ${layout.layoutInput.text}", layout.didOverflowHeight || clipsWidth)
-      assertTrue(
-          "$tag omits text",
-          layout.getLineEnd(layout.lineCount - 1, true) >=
-              layout.layoutInput.text.text.trimEnd().length,
-      )
-      for (line in 0 until layout.lineCount) assertFalse(
-          "$tag ellipsizes text",
-          layout.isLineEllipsized(line),
-      )
-    }
-  }
+  for (index in 0 until count) nodes[index].assertTextIsNotClipped()
 }
 
 /** Reveals this node when it belongs to scrollable content; fixed actions need no scrolling. */

@@ -34,10 +34,14 @@ import com.github.se.oncompanion.model.session.*
 import com.github.se.oncompanion.model.user.*
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.*
+import java.time.Duration
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.*
 import org.junit.*
 import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -74,6 +78,8 @@ class RemindersViewModelTest {
         override fun instant() = tick
       }
   private val signOutScope = CoroutineScope(SupervisorJob() + dispatcher)
+  // Stands for ReminderRecovery.renewals: a daily job started while the app is open
+  private val renewals = MutableStateFlow(0L)
   private val local = FakeLocalSessionRepository()
   private lateinit var signOut: SignOut
 
@@ -161,6 +167,7 @@ class RemindersViewModelTest {
             medicationReminders,
             eventReminders,
             caregiverMedicationReminders,
+            renewals,
         )
         .also { store.put("reminders", it) }
   }
@@ -297,6 +304,45 @@ class RemindersViewModelTest {
         vm.refresh()
         runCurrent()
         assertEquals(now.plusSeconds(6 * 3600), alarms.reminders[medicationKey]?.at)
+      }
+
+  @Test
+  fun dailyRenewal_whileTheAppStaysInTheBackgroundForDays_schedulesTheNextDaysFromTheLiveData() =
+      runTest(dispatcher) {
+        val today = LocalDate.of(2030, 1, 1)
+        medications.seed(
+            "patient",
+            Prescription(
+                "rx",
+                prescribedOn = today,
+                medications =
+                    listOf(
+                        Medication(
+                            "med",
+                            "rx",
+                            "Fictional tablet",
+                            startDate = today,
+                            durationDays = 10,
+                            reminderTimes = listOf(LocalTime.of(18, 0)),
+                        )
+                    ),
+            ),
+        )
+        model()
+        runCurrent()
+        fun at(day: Int) = ReminderKey("patient", "medication", "rx/med@2030-01-0${day}T18:00")
+        assertTrue(at(3) in alarms.reminders)
+        assertFalse(at(4) in alarms.reminders)
+
+        // Four days later, the Activity was never destroyed nor resumed, and nothing changed
+        tick = now.plus(Duration.ofDays(4))
+        runCurrent()
+        assertFalse(at(5) in alarms.reminders)
+        renewals.value++
+        runCurrent()
+
+        assertEquals(tick.plusSeconds(6 * 3600), alarms.reminders[at(5)]?.at)
+        assertTrue(at(7) in alarms.reminders)
       }
 
   @Test
