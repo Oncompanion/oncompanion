@@ -137,6 +137,46 @@ class AppointmentFormScreenTest {
     compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsNotEnabled()
   }
 
+  /** Overlong title/notes explain their limits and keep Save disabled until corrected. */
+  @Test
+  fun titleAndNotesLengthErrorsClearAfterCorrection() {
+    var draft by mutableStateOf(state().copy(title = "Visit", time = LocalTime.NOON))
+    compose.setContent {
+      AppointmentFormContent(
+          state = draft,
+          onTitleChange = { draft = draft.copy(title = it) },
+          onDateChange = {},
+          onTimeChange = {},
+          onLocationChange = {},
+          onTypeChange = {},
+          onNotesChange = { draft = draft.copy(notes = it) },
+          onOffsetChange = {},
+          onSave = {},
+          onErrorShown = {},
+          onBack = {},
+      )
+    }
+    for ((tag, limit, corrected) in
+        listOf(
+            Triple(C.Tag.appointment_title, Appointment.MAX_TITLE_LENGTH, "Follow-up"),
+            Triple(C.Tag.appointment_notes, Appointment.MAX_NOTES_LENGTH, "Bring documents"),
+        )) {
+      val field = compose.onNodeWithTag(tag)
+      field.performScrollTo().performTextReplacement("x".repeat(limit + 1))
+      compose.onNodeWithText("Use at most $limit characters").performScrollTo().assertIsDisplayed()
+      compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsNotEnabled()
+      field.performScrollTo().performTextReplacement(corrected)
+      field.assertTextContains(corrected)
+      compose.onNodeWithText("Use at most $limit characters").assertDoesNotExist()
+      compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsEnabled()
+    }
+    compose.runOnIdle {
+      assertEquals("Follow-up", draft.title)
+      assertEquals("Bring documents", draft.notes)
+      assertEquals(LocalTime.NOON, draft.time)
+    }
+  }
+
   /** Padding around stored-limit text does not show a contradictory error. */
   @Test
   fun trimmedLimitsKeepSaveEnabledWithoutLengthErrors() {
