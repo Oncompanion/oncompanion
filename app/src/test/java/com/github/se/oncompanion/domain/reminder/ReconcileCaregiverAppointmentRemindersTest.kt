@@ -112,6 +112,27 @@ class ReconcileCaregiverAppointmentRemindersTest {
   }
 
   @Test
+  fun repairIsOncePerPatientAcrossFollowedListChanges() = runTest {
+    signIn()
+    follow()
+    appointments.seed("patient", appointment())
+    val job = backgroundScope.launch { coordinator().observe(repairUndelivered = true).collect {} }
+    runCurrent()
+    val count = scheduler.scheduled.size
+    val key = ReminderKey("caregiver", "caregiver-appointment", "patient/visit")
+    assertNotNull(scheduler.reminders[key])
+    follow("another")
+    runCurrent()
+    assertEquals(count, scheduler.scheduled.size)
+    assertFalse(scheduler.cancelled.contains(key))
+    job.cancel()
+    scheduler.reminders.clear()
+    backgroundScope.launch { coordinator().observe(repairUndelivered = true).collect {} }
+    runCurrent()
+    assertNotNull(scheduler.reminders[key])
+  }
+
+  @Test
   fun patientTimingChoicesAndImmediateFutureReminderAreShared() = runTest {
     signIn()
     follow()

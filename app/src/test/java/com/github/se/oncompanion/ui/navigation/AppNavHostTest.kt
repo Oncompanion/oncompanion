@@ -300,6 +300,55 @@ class AppNavHostTest {
   }
 
   @Test
+  fun caregiverReminder_selectsItsPatientBeforeOpeningTheAppointment() {
+    val (auth, invites, circles) =
+        followingCaregiver(
+            "p-anne" to "Anne",
+            "p-paul" to "Paul",
+            shared = setOf(CarePermission.PLANNING),
+        )
+    val appointments = FakeAppointmentRepository()
+    appointments.seed(
+        "p-paul",
+        Appointment(
+            "visit",
+            "Paul consultation",
+            Instant.now().plusSeconds(7200),
+            AppointmentType.CONSULTATION,
+        ),
+    )
+    AppointmentRepositoryProvider.repository = appointments
+    var consumed = false
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+        reminder =
+            ReminderTarget(ReminderTarget.Kind.CAREGIVER_APPOINTMENT, "p-paul/visit", "Paul"),
+        onReminderHandled = {
+          if (consumed) false
+          else {
+            consumed = true
+            true
+          }
+        },
+    )
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithText("Paul consultation").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.APPOINTMENT_DETAIL, navController.currentDestination?.route)
+      assertTrue(consumed)
+      NavigationActions(navController).goBack()
+    }
+    waitForTag(C.Tag.caregiver_overview_screen)
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.OVERVIEW, navController.currentDestination?.route)
+    }
+  }
+
+  @Test
   fun medicationReminderTap_opensItsPrescription() {
     var opened = false
     val auth = FakeAuthRepository { AuthUser("patient") }

@@ -140,7 +140,8 @@ reconciliation. These use saved records, notification preferences and `ReminderS
 Android alarms synchronized. Device-local receipts and delivery identities prevent ordinary
 replay. Taps are checked against the signed-in patient before opening a record. Sign-out clears
 account reminders, and a bounded cache-only job restores eligible alarms after reboot.
-The caregiver appointment coordinator exists but is not collected by the app.
+Caregiver appointment reminders use shared Planning access and per-patient choices. Delivery and
+taps recheck access; a tap selects the matching patient. Their cache-only reboot recovery is not active.
 
 ## Storage and external services
 

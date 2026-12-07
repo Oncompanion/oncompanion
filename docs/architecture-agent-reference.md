@@ -994,7 +994,7 @@ restores events through live observers without calling the bounded recovery help
 
 ## Caregiver appointment reminder policy
 
-`ReconcileCaregiverAppointmentReminders` is not collected by the app. When collected, it follows
+The Activity-owned `RemindersViewModel` collects `ReconcileCaregiverAppointmentReminders`. It follows
 joined patients and reads appointments through `ObserveCareSection`, requiring confirmed Planning
 access. Patient names come from joined-circle links rather than private patient profiles. The
 caregiver's per-patient appointment preference controls only that patient's alarms.
@@ -1011,9 +1011,20 @@ Caregiver keys contain the caregiver account, a separate feature namespace and s
 patient/appointment IDs. Firestore document IDs cannot contain a slash, so patient prefixes cannot
 overlap and matching appointment IDs from two patients remain distinct.
 
-Caregiver delivery, authenticated notification-tap navigation, sign-out receipt-store installation
-and reboot recovery are not active. Android appointment formatting supplies localized time and
-optional location, with the patient's name prefixed and notes excluded.
+`CaregiverAppointmentRemindersProvider` installs a separate caregiver appointment receipt store.
+Sign-out cancels its delivery identities before clearing those receipts. Resume repairs undelivered
+alarms on each patient's first readable snapshot, without repeatedly replacing other patients' alarms.
+The receiver bounds caregiver access resolution to five seconds and checks Planning membership,
+caregiver role, followed-circle identity and the per-patient preference before posting. Unknown
+access fails closed; authentication, the cleanup journal and delivery version are rechecked at posting.
+These checks use the device's available data; remote revocation takes effect when synchronized.
+A tap retains only account and patient/appointment identifiers through sign-in and rotation.
+Live access resolves the patient's name; navigation selects that patient's mode before opening the
+existing detail screen and clears another patient's back stack. A different account cannot consume it.
+Disabling reminders does not prohibit opening an already delivered notification while access remains.
+Cache-only caregiver appointment reboot restoration is not active; foreground sign-in/resume uses
+the live coordinator. Android formatting supplies localized time and optional location, with the
+patient's name prefixed and notes excluded.
 
 ## Editing diagrams
 
