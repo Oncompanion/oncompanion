@@ -258,15 +258,26 @@ class TourScreenTest {
   }
 
   @Test
-  fun theStep_survivesARotation() {
+  fun theStep_survivesARotation_andTheEndIsReportedOnce() {
     // The tour's own ViewModel, as a screen gets it
-    val tour = @Composable { OncompanionTheme { TourScreen(steps, {}, {}) { Parts() } } }
+    var ends = 0
+    val tour =
+        @Composable { OncompanionTheme { TourScreen(steps, { ends++ }, { ends++ }) { Parts() } } }
+    fun rotate() {
+      compose.activityRule.scenario.recreate()
+      compose.activityRule.scenario.onActivity { it.setContent(content = tour) }
+      compose.waitForIdle()
+    }
     compose.setContent(tour)
     compose.onNodeWithTag(C.Tag.tour_next).performClick()
     compose.onNodeWithTag(C.Tag.tour_next).performClick()
-    compose.activityRule.scenario.recreate()
-    compose.activityRule.scenario.onActivity { it.setContent(content = tour) }
+    rotate()
     compose.onNodeWithTag(C.Tag.tour_progress).assertTextEquals("3 of 3")
+    // Finished, then turned before the screen is left
+    compose.onNodeWithTag(C.Tag.tour_next).performClick()
+    compose.waitForIdle()
+    rotate()
+    assertEquals(1, ends)
   }
 
   @Test

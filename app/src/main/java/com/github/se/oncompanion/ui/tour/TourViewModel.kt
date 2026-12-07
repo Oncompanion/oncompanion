@@ -77,6 +77,15 @@ class TourViewModel(
   /** Skip: leaves the tour from any step. */
   fun skip() = move { it.copy(end = TourEnd.SKIPPED) }
 
+  private var endTaken = false
+
+  /**
+   * How the tour ended, the first time it is asked once it did; `null` before, and after. The
+   * screen reports the end with it, so a rotation before the screen is left doesn't report it
+   * again.
+   */
+  fun takeEnd(): TourEnd? = _uiState.value.end?.takeUnless { endTaken }?.also { endTaken = true }
+
   private fun move(change: (TourUiState) -> TourUiState) {
     _uiState.update { if (it.end != null) it else change(it) }
     savedStateHandle[STEP] = _uiState.value.step

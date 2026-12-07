@@ -79,7 +79,9 @@ data class TourStep(val target: String, val title: String, val text: String)
  * [content] is only a picture: taps and screen readers never reach it.
  *
  * [onSkip] runs once the person leaves early (Skip, or Back on the first step), [onFinish] once
- * they finish the last step.
+ * they finish the last step, even if the screen is recreated before it is left.
+ *
+ * @param steps the tour's steps, the same for its whole life: [viewModel] counts them once
  */
 @Composable
 fun TourScreen(
@@ -96,7 +98,7 @@ fun TourScreen(
   val finished by rememberUpdatedState(onFinish)
   BackHandler(enabled = uiState.end == null, onBack = viewModel::back)
   LaunchedEffect(uiState.end) {
-    when (uiState.end) {
+    when (viewModel.takeEnd()) {
       TourEnd.SKIPPED -> skipped()
       TourEnd.FINISHED -> finished()
       null -> Unit
@@ -455,6 +457,6 @@ private val RING_WIDTH = 2.dp
 // would show too little of its text
 private val CARD_MAX_WIDTH = 400.dp
 private val POINTER_SIZE = 16.dp
-private val POINTER_GAP = 16.dp
+private val POINTER_GAP = Spacing.lg
 private val MIN_CARD_HEIGHT = 160.dp
 private val MIN_CARD_WIDTH = 240.dp

@@ -4,6 +4,7 @@ package com.github.se.oncompanion.ui.tour
 
 import androidx.lifecycle.SavedStateHandle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -35,6 +36,14 @@ class TourViewModelTest {
     assertEquals(listOf(true, false, false), (0..2).map { TourUiState(it, 3).isFirst })
     assertEquals(listOf(false, false, true), (0..2).map { TourUiState(it, 3).isLast })
     assertEquals(true to true, TourUiState(0, 1).let { it.isFirst to it.isLast })
+  }
+
+  @Test
+  fun theEnd_isTakenOnce() {
+    val viewModel = TourViewModel(1, SavedStateHandle())
+    assertNull(viewModel.takeEnd())
+    viewModel.next()
+    assertEquals(listOf(TourEnd.FINISHED, null), listOf(viewModel.takeEnd(), viewModel.takeEnd()))
   }
 
   @Test
