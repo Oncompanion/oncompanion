@@ -300,6 +300,11 @@ A prescription is one document: the prescribing doctor and the date, stored once
 
 ## Care circle invitations
 
+`JoinCareCircleScreen` offers Back when opened from an existing destination, returning to Whose care
+or the caregiver Overview. First-time joining keeps Profile available without a back arrow.
+The optional Back and Profile actions share the scrolling header, so both remain reachable in short
+windows. Navigation ignores repeated Back taps while leaving the screen.
+
 A patient adds someone to their circle before that person has an account, but member documents are keyed by the member's uid (`/users/{uid}/circle/{memberUid}`), which only exists once they sign in. So **a pending member is an invitation, and a member is someone who accepted one**:
 
 - `/invites/{inviteCode}` holds what the patient decided about the person (first name, family name, relationship, permissions) and the email to send the invitation to. The patient creates it, offline if needed.

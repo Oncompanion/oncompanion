@@ -580,6 +580,7 @@ object C {
     const val join_circle_joining = "join_circle_joining"
     const val join_circle_joined = "join_circle_joined"
     const val join_circle_continue = "join_circle_continue"
+    const val join_circle_back = "join_circle_back"
 
     // Whose care?
     const val whose_care_screen = "whose_care_screen"
