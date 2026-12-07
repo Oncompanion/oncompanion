@@ -25,7 +25,7 @@ import java.time.LocalDate
  *   server's clock; `null` before they answer, before the server has it, and for prescriptions
  *   answered before this was recorded
  * @property note the patient's own free text about it, like "take with food"; `null` when there is
- *   none. The app never reads it, sorts by it or reminds from it, and never logs it, as it can hold
+ *   none. The app only shows it: it never sorts by it, reminds from it or logs it, as it can hold
  *   health details
  */
 data class Prescription(
