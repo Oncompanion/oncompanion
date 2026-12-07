@@ -19,15 +19,20 @@ import com.github.se.oncompanion.model.carecircle.CareCircleRepository
 import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.common.keepUntilExpired
 import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
+import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
+import com.github.se.oncompanion.ui.common.BoatTone
 import com.github.se.oncompanion.ui.common.currentDay
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +44,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -46,15 +52,24 @@ import kotlinx.coroutines.launch
  *
  * @property notification the notification itself
  * @property time when it arrived, in the phone's time zone
- * @property item what it is about, as it is now: the prescription, symptom, appointment or event.
- *   `null` once it is gone: deleted (a prescription also once rejected and then deleted by the
- *   caregiver who added it), or an event no longer in the catalogue
+ * @property item what it is about, as it is now: the prescription, symptom, appointment, event or
+ *   note, [CircleItem.NotePending] for a note still on its way. `null` once it is gone: deleted (a
+ *   prescription also once rejected and then deleted by the caregiver who added it), an event no
+ *   longer in the catalogue, or a note still missing [NOTE_ON_ITS_WAY] after its notification
  */
 data class CircleCard(
     val notification: CircleNotification,
     val time: LocalTime,
     val item: CircleItem?,
 )
+
+/**
+ * How long a note may be missing after its notification before it counts as gone. The sending phone
+ * saves the note just before its notification, so it is normally there at once; an hour leaves a
+ * wide margin. Firestore deletes a note and its notification up to a day after they expire, each on
+ * its own, so a note can be gone while its notification still shows.
+ */
+val NOTE_ON_ITS_WAY: Duration = Duration.ofHours(1)
 
 /** The notifications that arrived on [date], newest first. */
 data class CircleDay(val date: LocalDate, val cards: List<CircleCard>)
@@ -102,35 +117,44 @@ sealed interface CircleSheetUiState {
   }
 }
 
-/** Whether something in the sheet is unseen: the sailboat then shows its dot. */
+/** Whether something in the sheet is unseen: the care circle button then shows its dot. */
 val CircleSheetUiState.hasUnseen: Boolean
   get() = this is CircleSheetUiState.Circle && unseenIds.isNotEmpty()
 
-/** What the sailboat in the Overview header points out (design: M3, "Boat button"). */
-enum class SailboatBadge {
-  /** Nothing: the sailboat in its ring. */
-  NONE,
-  /** Something in the sheet is unseen: a dot on the ring. */
-  NEW,
-  /** Nobody is in the circle yet: a "+", without the ring. */
-  ADD,
-}
-
-/** What the sailboat points out in this state; nothing while loading or after an error. */
-val CircleSheetUiState.sailboatBadge: SailboatBadge
+/**
+ * What the care circle button in the Overview header points out in this state: the unseen
+ * notifications' IDs as its news, so it glows when one arrives, or a "+" while nobody is in the
+ * circle. Nothing while loading or after an error.
+ */
+val CircleSheetUiState.circleButton: CareCircleButtonState
   get() =
       when {
-        this is CircleSheetUiState.NobodyYet -> SailboatBadge.ADD
-        hasUnseen -> SailboatBadge.NEW
-        else -> SailboatBadge.NONE
+        this is CircleSheetUiState.NobodyYet -> CareCircleButtonState(nobodyYet = true)
+        this is CircleSheetUiState.Circle && hasUnseen ->
+            CareCircleButtonState(newsKey = unseenIds.sorted().joinToString(" "))
+        else -> CareCircleButtonState()
+      }
+
+/**
+ * The patient's boat on their lake, a hint of their care circle: warm once someone joined it, grey
+ * and dashed while nobody has (people invited but not joined don't count). None while loading or
+ * after an error, so it doesn't change color once the circle is read.
+ */
+val CircleSheetUiState.lakeBoat: BoatTone?
+  get() =
+      when (this) {
+        is CircleSheetUiState.Circle -> if (joined.isEmpty()) BoatTone.PENDING else BoatTone.DAWN
+        CircleSheetUiState.NobodyYet -> BoatTone.PENDING
+        CircleSheetUiState.Loading,
+        CircleSheetUiState.Error -> null
       }
 
 /**
  * Tells the patient what their care circle did for them: the "Your circle" sheet and the dot on the
- * sailboat button that opens it. It follows the signed-in account, so another account never sees
+ * care circle button that opens it. It follows the signed-in account, so another account never sees
  * the previous one's circle.
  *
- * Reading the circle marks nothing seen: the Overview reads it for the sailboat while the sheet is
+ * Reading the circle marks nothing seen: the Overview reads it for the button while the sheet is
  * closed. The open sheet marks what it shows seen with [markSeenWhileShown].
  *
  * @param clock the time zone the days and times are shown in, and the day the sheet calls "Today"
@@ -232,7 +256,7 @@ class CircleSheetViewModel(
 
   private fun circleOf(uid: String): Flow<CircleSheetUiState> =
       combine(
-          items(uid, notificationRepository.observeRecent(uid)),
+          items(uid, notificationRepository.observeRecent(uid)).withNotesOnTheirWay(),
           careCircleRepository.observeMembers(uid),
           // An expired invitation can't be used anymore: that person isn't coming. It leaves the
           // moment it expires, even while the sheet stays open
@@ -242,6 +266,28 @@ class CircleSheetViewModel(
           today,
       ) { (notifications, items), members, invites, today ->
         toUiState(notifications, members, invites, items, today)
+      }
+
+  /**
+   * Marks the notes still on their way [CircleItem.NotePending]: missing, but less than
+   * [NOTE_ON_ITS_WAY] after their notification; the others stay `null`, gone. Recounted the moment
+   * one turns gone, so the card changes while the sheet stays open; the database sends nothing
+   * then.
+   */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private fun Flow<Pair<List<CircleNotification>, Map<String, CircleItem?>>>.withNotesOnTheirWay():
+      Flow<Pair<List<CircleNotification>, Map<String, CircleItem?>>> =
+      transformLatest { (notifications, items) ->
+        val missing = notifications.filter {
+          it.kind == NotificationKind.NOTE_SENT && items[it.id] == null
+        }
+        while (true) {
+          val now = clock.instant()
+          val onTheirWay = missing.filter { it.createdAt + NOTE_ON_ITS_WAY > now }
+          emit(notifications to items + onTheirWay.associate { it.id to CircleItem.NotePending })
+          val next = onTheirWay.minOfOrNull { it.createdAt + NOTE_ON_ITS_WAY } ?: break
+          delay(Duration.between(now, next).toMillis().coerceAtLeast(1))
+        }
       }
 
   private fun toUiState(
@@ -261,11 +307,7 @@ class CircleSheetViewModel(
               CircleDay(
                   date,
                   sameDay.map {
-                    CircleCard(
-                        it,
-                        it.createdAt.atZone(clock.zone).toLocalTime(),
-                        items[it.id],
-                    )
+                    CircleCard(it, it.createdAt.atZone(clock.zone).toLocalTime(), items[it.id])
                   },
               )
             }
