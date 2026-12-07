@@ -1163,4 +1163,32 @@
     <string name="tour_finish">Terminer</string>
     <string name="tour_back">Retour</string>
     <string name="tour_skip">Passer</string>
+
+    <!-- Guided tour: the step titles and texts. The first step's title, for both roles -->
+    <string name="tour_welcome_title">Bienvenue sur oncompanion</string>
+    <!-- The patient's tour, in order. Step 1, before anything is ringed -->
+    <string name="tour_patient_welcome">Une courte visite de votre Aperçu\u00A0: à quoi sert chaque partie et où trouver le reste. Cela prend une minute.</string>
+    <!-- Step 2 rings "Next up"; its title is that card's -->
+    <string name="tour_patient_next_up">Ce qui vous attend aujourd’hui, d’après votre planning\u00A0: vos rendez-vous et les événements auxquels vous participez.</string>
+    <!-- Step 3 rings today's medications -->
+    <string name="tour_patient_medications_title">Médicaments du jour</string>
+    <string name="tour_patient_medications">Cochez une prise quand vous la prenez. Le planning indique quand prendre chacun.</string>
+    <!-- Step 4 rings "How do you feel?" -->
+    <string name="tour_patient_check_in">Touchez un symptôme pour le noter en quelques secondes, ou dites comment vous vous sentez. Le journal montre tout ce que vous avez noté.</string>
+    <!-- Steps 5 to 7 ring the Planning, Prescriptions and Events tabs; their titles are the tabs' -->
+    <string name="tour_patient_planning">Vos rendez-vous, et quand prendre chaque médicament.</string>
+    <string name="tour_patient_prescriptions">Scannez ou saisissez une ordonnance, et vérifiez celles que votre cercle a ajoutées pour vous.</string>
+    <string name="tour_patient_events">Les événements de soutien de la Ligue\u00A0: inscrivez-vous, et ils apparaissent dans votre planning.</string>
+    <!-- Step 8 rings the care circle button; its title is "Your circle" -->
+    <string name="tour_patient_circle">Touchez ici pour ouvrir votre cercle. Un point signale du nouveau de la part de ses membres.</string>
+    <!-- Step 9 shows the circle open. "Manage" is the sheet's link -->
+    <string name="tour_patient_inside_circle_title">Dans votre cercle</string>
+    <string name="tour_patient_inside_circle">Ce que votre cercle fait pour vous arrive ici\u00A0: mots, ordonnances à confirmer, symptômes notés. Gérer permet d’inviter quelqu’un et de choisir ce qu’il peut voir ou ajouter.</string>
+    <!-- The last step rings the profile button, for both roles -->
+    <string name="tour_profile_title">Profil et paramètres</string>
+    <string name="tour_patient_profile">Vos informations, l’apparence, la langue et les rappels. Vous pouvez revoir cette visite depuis les Paramètres.</string>
+    <!-- The tour's sample day: an event coming up, its place, and a note from the circle -->
+    <string name="tour_sample_event">Yoga doux pour patients</string>
+    <string name="tour_sample_place">Centre de bien-être</string>
+    <string name="tour_sample_note">Je pense à toi. À samedi\u202F!</string>
 </resources>

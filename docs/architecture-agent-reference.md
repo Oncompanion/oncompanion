@@ -815,15 +815,24 @@ in that container.
 
 ## Guided tour
 
-`ui/tour` shows a tour over a screen, step by step: `TourScreen(steps, onSkip, onFinish) { content }`
-dims `content`, rings the part each `TourStep` names and puts a card with "n of N", a title, a short
-text and Skip / Back / Next beside it, on the side with room. A part says it is a step's target with
-`Modifier.tourTarget(key)`, which records where it is drawn through `LocalTourTargets` and does
-nothing outside a tour, so the tour rings the real component rather than a copy of it. A target
-that isn't drawn gets no ring, and the card stands in the middle. `content` is only a picture:
-taps and screen readers never reach it. `TourViewModel` keeps the step in its `SavedStateHandle`, so
-it survives a rotation; Back, from the card or the system, goes one step back and leaves the tour
-on the first step, and once the tour ended nothing moves it, so `onSkip` or `onFinish` runs once.
+`ui/tour` shows a tour over a screen, step by step: `TourScreen(steps, onSkip, onFinish) { content
+}` dims `content`, rings the part each `TourStep` names and puts a card with "n of N", a title, a
+short text and Skip / Back / Next beside it, on the side with room. A part says it is a step's
+target with `Modifier.tourTarget(key)`, which records where it is drawn through `LocalTourTargets`
+and does nothing outside a tour, so the tour rings the real component rather than a copy of it. A
+target that isn't drawn gets no ring, and the card stands in the middle. The part the step shown
+points at scrolls into view (`TourTargets.shown`), so a step never points below the fold. `content`
+is only a picture: taps and screen readers never reach it. `TourViewModel` keeps the step in its
+`SavedStateHandle`, so it survives a rotation; Back, from the card or the system, goes one step back
+and leaves the tour on the first step, and once the tour ended nothing moves it, so `onSkip` or
+`onFinish` runs once.
+
+`PatientTour` is the patient's 10 steps (`PATIENT_TOUR`) over a sample Overview: the stateless
+`OverviewContent` with a fixed sample day, read from no repository, so the tour works offline and
+never shows or changes the person's own data. The markers are the components' own test tags
+(`C.Tag.overview_next_up`, the tabs', the care circle button's...), one `tourTarget` line each. The
+step inside the circle draws the "Your circle" sheet open with `SheetPicture`, since a real sheet
+opens in its own window, out of the tour's reach.
 
 ## Compact-height Profile, Planning and prescriptions
 

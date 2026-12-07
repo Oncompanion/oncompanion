@@ -824,6 +824,8 @@ object C {
     const val circle_sheet_error = "circle_sheet_error"
     const val circle_sheet_retry = "circle_sheet_retry"
     const val circle_sheet_manage = "circle_sheet_manage"
+    // Its title row, the part the patient's tour rings inside the circle
+    const val circle_sheet_header = "circle_sheet_header"
     const val circle_sheet_members = "circle_sheet_members"
     const val circle_sheet_nobody_yet = "circle_sheet_nobody_yet"
     const val circle_sheet_seats = "circle_sheet_seats"

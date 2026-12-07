@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,6 +98,8 @@ fun TourScreen(
   val skipped by rememberUpdatedState(onSkip)
   val finished by rememberUpdatedState(onFinish)
   BackHandler(enabled = uiState.end == null, onBack = viewModel::back)
+  val shown = steps[uiState.step].target
+  SideEffect { targets.shown = shown }
   LaunchedEffect(uiState.end) {
     when (viewModel.takeEnd()) {
       TourEnd.SKIPPED -> skipped()
