@@ -543,12 +543,7 @@ class M1EndToEndTest {
         instrumentation.uiAutomation
             .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
             .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
-    ReminderSchedulerProvider.install(context)
-    com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider.install(context)
-    MedicationReminderPlansProvider.install(context)
-    com.github.se.oncompanion.domain.reminder.EventRemindersProvider.install(context)
-    com.github.se.oncompanion.domain.reminder.CaregiverMedicationRemindersProvider.install(context)
-    ReminderCleanupProvider.install(context)
+    installReminderRuntime(context)
     // AppHostActivity hosts navigation only; start the same observer MainActivity owns.
     compose.runOnUiThread { ViewModelProvider(compose.activity)[RemindersViewModel::class.java] }
     ui.startApp(signIn)
