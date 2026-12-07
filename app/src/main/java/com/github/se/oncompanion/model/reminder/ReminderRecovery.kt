@@ -25,6 +25,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
@@ -48,6 +51,7 @@ object ReminderRecovery {
   private val openScreens = AtomicInteger()
   // Cached passes running in this process, so opening the app can stop them at once
   private val passes = ConcurrentHashMap.newKeySet<Job>()
+  private val liveRenewals = MutableStateFlow(0L)
 
   /**
    * Whether a screen of the app is open, so its live collectors keep the alarms up to date: a
@@ -55,6 +59,14 @@ object ReminderRecovery {
    */
   internal val appOpen: Boolean
     get() = openScreens.get() > 0
+
+  /**
+   * Counts the renewals asked of the live collectors: a job that starts while the app is open (even
+   * in the background, its screen stopped but not destroyed) has them schedule the next days from
+   * the live data instead of the cache, so the reminders never run out and no stale read races
+   * them.
+   */
+  val renewals: StateFlow<Long> = liveRenewals.asStateFlow()
 
   /** Requests cache restoration after boot; Android runs the work outside the receiver lifetime. */
   fun request(context: Context): Boolean =
@@ -87,8 +99,8 @@ object ReminderRecovery {
   /**
    * The foreground's live collectors take ownership instead of racing a stale cached pass: the
    * reboot recovery is cancelled and any cached pass still running stops before it schedules
-   * anything. The daily renewal stays queued: it is what schedules the next days once the app is
-   * closed again.
+   * anything. The daily renewal stays queued: it schedules the next days, from the cache once the
+   * app is closed, through the live collectors while it stays open.
    */
   fun foreground(context: Context) {
     context.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
@@ -103,6 +115,11 @@ object ReminderRecovery {
   /** Records that such a screen was destroyed: with none left, cached passes may run again. */
   fun closed() {
     openScreens.updateAndGet { (it - 1).coerceAtLeast(0) }
+  }
+
+  /** Asks the live collectors to schedule the next days again, in place of a cached pass. */
+  internal fun renewLive() {
+    liveRenewals.value++
   }
 
   internal fun track(pass: Job) {
@@ -123,8 +140,11 @@ class ReminderRecoveryJob : JobService() {
   override fun onStartJob(params: JobParameters): Boolean {
     val id = params.jobId
     works.remove(id)?.cancel()
-    // While the app is open, its live collectors keep the alarms up to date
-    if (ReminderRecovery.appOpen) return false
+    // While the app is open, its live collectors own the alarms: they schedule the next days
+    if (ReminderRecovery.appOpen) {
+      ReminderRecovery.renewLive()
+      return false
+    }
     lateinit var work: Job
     work =
         scope.launch(start = CoroutineStart.LAZY) {

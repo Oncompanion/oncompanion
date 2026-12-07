@@ -248,9 +248,12 @@ class ReminderRecoveryTest {
         assertEquals(0, scheduled)
         assertTrue(shadowOf(service).isJobFinished)
         assertFalse(shadowOf(service).isRescheduleNeeded)
+        // A job while the app is open reads no cache: it has the live collectors renew instead
+        val renewals = ReminderRecovery.renewals.value
         assertFalse(service.onStartJob(paramsFor(2)))
         runCurrent()
         assertEquals(0, scheduled)
+        assertEquals(renewals + 1, ReminderRecovery.renewals.value)
         ReminderRecovery.closed()
         assertTrue(service.onStartJob(paramsFor(2)))
         runCurrent()

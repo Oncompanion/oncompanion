@@ -932,7 +932,10 @@ Foreground startup and resume cancel pending recovery work and stop any cached p
 running in the process before the live observers take over, so a delayed cached pass does not
 compete with current screen-driven observations (it could schedule again the alarms of a
 medication deleted meanwhile). From `MainActivity`'s creation to its destruction, while its live
-observers run, a job that starts does nothing (`ReminderRecovery.opened` / `closed`). Both jobs
+observers run, a job that starts reads no cache (`ReminderRecovery.opened` / `closed`): it asks
+those observers to collect again (`ReminderRecovery.renewals`, which `RemindersViewModel` combines
+with its refreshes), so the next days are scheduled from the live data even while the Activity
+stays alive in the background (Home pressed, screen locked) for days. Both jobs
 run in one `ReminderRecoveryJob` instance, which keeps the work of each job ID apart, so starting
 or stopping one never cancels the other. Android job interruption cancels its coroutine and never
 reports successful completion. Sign-in is handled by
