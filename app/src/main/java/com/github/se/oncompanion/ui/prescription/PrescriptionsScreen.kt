@@ -457,15 +457,12 @@ private fun PrescriptionCard(
     }
   }
   // A completed prescription only keeps its outline, so the active ones lead
-  if (isCompleted)
-      Surface(
-          shape = MaterialTheme.shapes.medium,
-          color = Color.Transparent,
-          border = BorderStroke(HAIRLINE, MaterialTheme.lakeColors.stone.cardBorder),
-          modifier = modifier.fillMaxWidth(),
-          content = content,
-      )
-  else StoneCard(modifier, shape = MaterialTheme.shapes.medium, content = content)
+  StoneCard(
+      modifier,
+      shape = MaterialTheme.shapes.medium,
+      outlined = isCompleted,
+      content = content,
+  )
 }
 
 /** The date, the prescriber and [label], then [action] and the chevron. */
@@ -780,10 +777,7 @@ private fun ErrorState(caregiverOf: String?, onRetry: () -> Unit) {
 private val Prescription.prescriber: String?
   get() = prescribedBy?.trim()?.takeIf { it.isNotEmpty() }
 
-/** The hairline around a completed prescription, as around the stone cards. */
-private val HAIRLINE = 1.dp
-
-/** The border of a prescription waiting for the patient, as around a field to check. */
+/** The border of a prescription waiting for the patient, as around a field to check (DESIGN.md). */
 private val DAWN_BORDER = 1.5.dp
 
 /** The dot of a medication's chip while it is taken. */
