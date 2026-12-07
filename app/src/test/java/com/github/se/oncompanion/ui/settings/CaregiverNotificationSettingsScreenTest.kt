@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.settings
@@ -45,6 +46,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlarmManager
 
 /** Tests of [CaregiverNotificationSettingsScreen] and [CaregiverNotificationSettingsContent]. */
@@ -241,6 +243,7 @@ class CaregiverNotificationSettingsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun landscape_keepsEverySwitchAndTheAccessActionReachable() {
     showContent(

@@ -59,6 +59,8 @@ requests reach the server.
 ![Account, profile, settings and sign-out](architecture-account.svg)
 
 Sign-in uses `AuthRepository`; onboarding and Profile use `UserProfileRepository`.
+Sign-in's welcome scrolls when text grows, keeping the lake and sign-in action reachable.
+Planning scrolls its calendar with the agenda on short windows and at 180% text or larger.
 `SignOut` coordinates local-session cleanup so cached patient data and pending operations cannot
 leak into another account. Appearance and date/time preferences use a device-local DataStore through
 `SettingsRepository`. Language and text size use Android's locale and accessibility facilities.
@@ -81,6 +83,8 @@ and prescription writers record it through `NotifyThePatient` and `NotificationR
 gentle-note storage and observation. The sheet shows each note's full text, or a pending message
 while it arrives. No screen sends notes.
 The caregiver Overview's Help sheet opens the forms allowed by the patient's add permissions.
+Joining another care circle offers Back to the previous screen; first-time joining keeps Profile
+available without a back arrow.
 
 ### Symptoms
 
@@ -141,7 +145,8 @@ An Activity-owned `RemindersViewModel` independently collects appointment, medic
 reconciliation. These use saved records, notification preferences and `ReminderScheduler` to keep
 Android alarms synchronized. Device-local receipts and delivery identities prevent ordinary
 replay. Taps are checked against the signed-in patient before opening a record. Sign-out clears
-account reminders, and a bounded cache-only job restores eligible alarms after reboot.
+account reminders, and a bounded cache-only job restores eligible alarms after reboot and runs
+once a day to schedule the next days' medication reminders while the app stays closed.
 The caregiver appointment coordinator exists but is not collected by the app.
 
 ## Storage and external services

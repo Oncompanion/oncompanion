@@ -441,6 +441,7 @@ class RoleScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
   fun content_at200Percent_onASmallPhone_everythingCanBeScrolledToWhole() {
     composeTestRule.setContent {

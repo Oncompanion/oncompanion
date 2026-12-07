@@ -1,14 +1,19 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: Codex <noreply@openai.com>
 
 package com.github.se.oncompanion.ui.planning
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.model.planning.*
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
@@ -20,11 +25,13 @@ import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Regression coverage for a calendar that used to leave only a thin agenda in landscape. */
 @RunWith(RobolectricTestRunner::class)
@@ -46,10 +53,13 @@ class PlanningLandscapeTest {
   private fun state() = PlanningUiState(day, scheduledItems = entries, isLoading = false)
 
   /** Scrolling removes the header and exposes full rows while calendar actions remain reachable. */
-  @Test fun landscapeReclaimsHeaderSpace() = checkScrollableCalendar()
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun landscapeReclaimsHeaderSpace() = checkScrollableCalendar()
 
   /** The same controls and final row fit a small phone held sideways. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallLandscapeReclaimsHeaderSpace() = checkScrollableCalendar()
 
@@ -101,6 +111,7 @@ class PlanningLandscapeTest {
 
   /** Loading, empty and error feedback do not make the calendar or retry inaccessible. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun feedbackStatesKeepTheirActionsReachable() {
     var current by mutableStateOf(state())
@@ -124,7 +135,7 @@ class PlanningLandscapeTest {
         )
     for ((value, tag) in cases) {
       compose.runOnIdle { current = value }
-      if (tag == C.Tag.planning_empty) compose.onNodeWithTag(tag).performScrollTo()
+      if (!value.isLoading) compose.onNodeWithTag(tag).performScrollTo()
       if (value.isLoading) compose.onNodeWithTag(tag).assertIsDisplayed()
       else compose.onNodeWithTag(tag).assertIsFullyVisible()
       if (value.hasError)
@@ -137,11 +148,83 @@ class PlanningLandscapeTest {
     compose.onNodeWithTag(C.Tag.planning_today).performScrollTo().assertIsFullyVisible()
   }
 
+  /** Held sideways, rows keep a readable width and the error card above them fits. */
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscapeRowsStayReadableAndTheErrorCardFits() {
+    var retries = 0
+    compose.setContent {
+      OncompanionTheme {
+        PlanningContent(
+            state().copy(hasError = true),
+            day,
+            zone,
+            PlanningActions({}, {}, {}, {}, { retries++ }),
+            now = day.atTime(12, 0).atZone(zone).toInstant(),
+        )
+      }
+    }
+    val maxWidth = with(compose.density) { 512.dp.toPx() }
+    val rowTag = C.Tag.planningItem(entries.first().key)
+    compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasTestTag(rowTag))
+    val width = compose.onNodeWithTag(rowTag).fetchSemanticsNode().boundsInRoot.width
+    assertTrue("a row is $width px wide, more than 512 dp", width <= maxWidth + 0.5f)
+    // With cached rows the error card scrolls with them, above the first one
+    compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasTestTag(C.Tag.planning_retry))
+    compose.onNodeWithTag(C.Tag.planning_error).assertIsFullyVisible()
+    compose.onNodeWithTag(C.Tag.planning_retry).performClick()
+    assertEquals(1, retries)
+  }
+
+  /**
+   * In French at 200%, with the bottom bar and real text measurement, a failed refresh leaves the
+   * cached rows, Retry and the calendar reachable: a pinned error card used to fill the whole
+   * window.
+   */
+  @Test
+  @Config(qualifiers = "fr-$LANDSCAPE_PHONE")
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun largeFontErrorKeepsCachedRowsAndCalendarReachable() {
+    var retries = 0
+    var previous = 0
+    var next = 0
+    var today = 0
+    compose.setContent {
+      CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+        OncompanionTheme {
+          PlanningContent(
+              state().copy(hasError = true),
+              day,
+              zone,
+              PlanningActions({}, { previous++ }, { next++ }, { today++ }, { retries++ }, {}),
+              bottomBar = { BottomNavigationBar(Tab.PLANNING, {}) },
+              now = day.atTime(12, 0).atZone(zone).toInstant(),
+          )
+        }
+      }
+    }
+    val list = compose.onNodeWithTag(C.Tag.planning_list).fetchSemanticsNode().boundsInRoot
+    val row = with(compose.density) { 48.dp.toPx() }
+    assertTrue("the agenda is ${list.height} px tall, less than a row", list.height >= row)
+    for (tag in listOf(C.Tag.planning_previous, C.Tag.planning_next, C.Tag.planning_today)) {
+      compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasTestTag(tag))
+      compose.onNodeWithTag(tag).also { it.assertIsFullyVisible() }.performClick()
+    }
+    compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasTestTag(C.Tag.planning_retry))
+    compose.onNodeWithTag(C.Tag.planning_retry).also { it.assertIsFullyVisible() }.performClick()
+    val last = C.Tag.planningItem(entries.last().key)
+    compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasTestTag(last))
+    compose.onNodeWithTag(last).assertIsFullyVisible()
+    compose.onNodeWithTag(Tab.PLANNING.testTag).assertIsFullyVisible()
+    assertEquals(listOf(1, 1, 1, 1), listOf(previous, next, today, retries))
+  }
+
   /** Revoking access hides entries but keeps the calendar usable in landscape. */
   @Test fun compactCaregiverAgendaFollowsSharingChanges() = checkCaregiverSharingChanges()
 
   /** Calendar navigation also stays reachable on a smaller landscape phone. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallCompactCaregiverAgendaFollowsSharingChanges() = checkCaregiverSharingChanges()
 

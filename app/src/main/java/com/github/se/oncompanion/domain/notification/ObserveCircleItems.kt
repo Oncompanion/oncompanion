@@ -53,6 +53,12 @@ sealed interface CircleItem {
    * from the patient's own data, so offline they may never have been read here. It isn't gone.
    */
   data object EventPending : CircleItem
+
+  /**
+   * A note not on the phone yet, less than an hour after its notification: it is still coming, not
+   * gone. Set by the "Your circle" sheet, which has the clock; this use case reports it missing.
+   */
+  data object NotePending : CircleItem
 }
 
 /**

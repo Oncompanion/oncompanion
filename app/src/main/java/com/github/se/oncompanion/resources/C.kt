@@ -77,6 +77,14 @@ object C {
     const val planning_error = "planning_error"
     const val planning_retry = "planning_retry"
     const val planning_add = "planning_add"
+    const val planning_view_switcher = "planning_view_switcher"
+    const val planning_view_list = "planning_view_list"
+    const val planning_view_three_days = "planning_view_three_days"
+    const val planning_view_week = "planning_view_week"
+    const val planning_view_month = "planning_view_month"
+    const val planning_shared_only = "planning_shared_only"
+    const val planning_skeleton = "planning_skeleton"
+    const val planning_error_hint = "planning_error_hint"
 
     fun planningDay(date: String) = "planning_day_$date"
 
@@ -165,6 +173,9 @@ object C {
     const val overview_saved_log_another = "overview_saved_log_another"
     // The patient's boat on their lake, a hint of their care circle
     const val overview_lake_boat = "overview_lake_boat"
+    // The symptoms summary card around an appointment
+    const val overview_summary_card = "overview_summary_card"
+    const val overview_summary_card_dismiss = "overview_summary_card_dismiss"
 
     // Caregiver Overview
     const val caregiver_overview_screen = "caregiver_overview_screen"
@@ -353,6 +364,7 @@ object C {
     const val notification_settings_screen = "notification_settings_screen"
     const val notification_settings_access = "notification_settings_access"
     const val notification_settings_access_action = "notification_settings_access_action"
+    const val notification_settings_summary_card = "notification_settings_summary_card"
 
     /** Identifies a clock-format option by its stable preference name. */
     fun settingsTimeChoice(name: String) = "settings_time_choice_$name"
@@ -562,6 +574,7 @@ object C {
     const val care_circle_form_open_invite = "care_circle_form_open_invite"
 
     // Join a care circle
+    const val join_circle_header = "join_circle_header"
     const val join_circle_screen = "join_circle_screen"
     const val join_circle_code_field = "join_circle_code_field"
     const val join_circle_join_button = "join_circle_join_button"
@@ -570,6 +583,7 @@ object C {
     const val join_circle_joining = "join_circle_joining"
     const val join_circle_joined = "join_circle_joined"
     const val join_circle_continue = "join_circle_continue"
+    const val join_circle_back = "join_circle_back"
 
     // Whose care?
     const val whose_care_screen = "whose_care_screen"
@@ -683,6 +697,7 @@ object C {
     const val prescriptions_list = "prescriptions_list"
     const val prescriptions_this_month_header = "prescriptions_this_month_header"
     const val prescriptions_earlier_header = "prescriptions_earlier_header"
+    const val prescriptions_add_dock = "prescriptions_add_dock"
     const val prescriptions_enter_manually_button = "prescriptions_enter_manually_button"
     const val prescriptions_scan_button = "prescriptions_scan_button"
     const val prescriptions_waiting_header = "prescriptions_waiting_header"

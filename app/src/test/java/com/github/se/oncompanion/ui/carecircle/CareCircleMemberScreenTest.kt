@@ -1,4 +1,5 @@
 // Co-authored-by: Codex <noreply@openai.com>
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -497,6 +498,7 @@ class CareCircleMemberScreenTest {
   // ---- editing and deleting ----
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun member_showsWhereTheyCanEditAndDelete_readOnly_evenInLandscape() {
     val all = CareCircleMemberDetails.ADDABLE_SECTIONS

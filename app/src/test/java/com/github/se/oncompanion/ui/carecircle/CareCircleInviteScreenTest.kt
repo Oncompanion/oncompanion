@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -197,6 +198,7 @@ class CareCircleInviteScreenTest {
 
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun joined_staysReachable_sideways_withLargeText_andALongName() {
     val member =
         CareCircleMember(

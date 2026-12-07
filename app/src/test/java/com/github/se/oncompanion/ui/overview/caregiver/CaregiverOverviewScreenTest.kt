@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -533,6 +534,7 @@ class CaregiverOverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun noteSent_neverCoversTheEndOfTheDay() {
     compose.setContent {
@@ -554,12 +556,14 @@ class CaregiverOverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
   fun largestFont_theMedicationsAreWhole_onceScrolledTo() {
     assertMedicationsReachable()
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun largestFontInLandscape_theMedicationsAreWhole_onceScrolledTo() {
     assertMedicationsReachable()
@@ -578,6 +582,7 @@ class CaregiverOverviewScreenTest {
   // ----- Layout -----
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_theDayAndItsActionsCanBeReached() {
     var state by
@@ -596,6 +601,7 @@ class CaregiverOverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
   fun largestFont_everyCardIsWhole_onceScrolledTo() {
     setContent(shared.copy(sections = sections(PRESCRIPTIONS), latestEntry = latest()))
@@ -612,6 +618,7 @@ class CaregiverOverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
   fun largestFont_helpAlexFitsBesideAlexsDay() {
     setContent(shared.copy(helpActions = HelpAction.entries))
@@ -945,10 +952,12 @@ class CaregiverOverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun lake_phoneHeldSideways_hasNoBoats_theButtonStillSwitches() = assertBandWithoutBoats()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
   fun lake_atLargeFont_hasNoBoats_theButtonStillSwitches() = assertBandWithoutBoats()
 
@@ -984,12 +993,14 @@ class CaregiverOverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun whoseCare_phoneHeldSideways_opensWhole_notJustTheFirstPerson() {
     assertWhoseCareOpensWhole()
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun whoseCare_smallPhoneHeldSideways_opensWhole_notJustTheFirstPerson() {
     assertWhoseCareOpensWhole()
@@ -1323,12 +1334,14 @@ class CaregiverOverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun help_smallPhoneHeldSideways_everyRowAndTheNoteCanBeReached() {
     assertHelpOpensWhole()
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
   fun help_largestFont_everyRowAndTheNoteCanBeReached() {
     assertHelpOpensWhole()

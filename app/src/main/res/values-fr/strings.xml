@@ -48,6 +48,14 @@
     <string name="planning_until">jusqu’à\u00A0%1$s</string>
     <string name="planning_status_detail">%1$s · %2$s</string>
     <string name="planning_day_time">%1$s\u00A0%2$s</string>
+    <!-- The Planning band, view switcher and error state -->
+    <string name="planning_view_list">Liste</string>
+    <string name="planning_view_three_days">3 jours</string>
+    <string name="planning_view_week">Semaine</string>
+    <string name="planning_view_month">Mois</string>
+    <string name="planning_view_coming_soon">Cette vue arrive bientôt.</string>
+    <string name="planning_error_for">Impossible de charger le planning de %1$s.</string>
+    <string name="planning_error_hint">Veuillez réessayer.</string>
     <string name="planning_title">Planning</string>
     <string name="planning_today_chip">Aujourd’hui · %1$s</string>
     <plurals name="planning_day_doses">
@@ -313,6 +321,12 @@
     <string name="symptom_summary_doctor_entries_title">Entrées par jour</string>
     <string name="symptom_summary_doctor_row">%1$s : %2$s, plus forte %3$s, dernière %4$s</string>
     <string name="symptom_summary_doctor_row_no_strength">%1$s : %2$s, aucune intensité donnée</string>
+    <string name="symptom_summary_pdf_subtitle">%1$s · %2$s</string>
+    <string name="symptom_summary_pdf_continued">%1$s (suite)</string>
+    <string name="symptom_summary_pdf_footer">Créé avec oncompanion. Un relevé de ce que %1$s a noté, pas un avis médical.</string>
+    <string name="symptom_summary_pdf_footer_no_name">Créé avec oncompanion. Un relevé de ce qui a été noté, pas un avis médical.</string>
+    <string name="symptom_summary_pdf_page">%1$d / %2$d</string>
+    <string name="symptom_summary_pdf_file_name">Résumé des symptômes %1$s</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>
@@ -446,6 +460,9 @@
     <string name="overview_saved_undo_failed">Impossible d’annuler cette entrée. Veuillez réessayer.</string>
     <string name="overview_entry_strength">%1$s\u00A0%2$d/10</string>
     <string name="overview_entry_overall">%1$s\u00A0·\u00A0%2$d/10</string>
+    <string name="overview_summary_card_title">Votre résumé des symptômes pour %1$s</string>
+    <string name="overview_summary_card_open">Ouvrir le résumé</string>
+    <string name="overview_summary_card_dismiss">Masquer la carte du résumé</string>
 
     <!-- Appointments -->
     <string name="appointment_detail_retry">Réessayer</string>
@@ -1075,6 +1092,8 @@
     <string name="caregiver_notification_settings_not_shared">%1$s ne partage pas %2$s avec vous</string>
     <string name="notification_settings_channel">Les rappels de soins sont bloqués dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
     <string name="notification_settings_exact">Autorisez les alarmes et rappels dans les paramètres Android pour recevoir ces rappels à l’heure.</string>
+    <string name="notification_settings_summary_card">Résumé des symptômes</string>
+    <string name="notification_settings_summary_card_hint">Sur votre Aperçu, dès 1 heure avant un rendez-vous</string>
 
     <!-- Circle notifications -->
     <string name="circle_sheet_added">%1$s · %2$s · ajoutée</string>
@@ -1092,6 +1111,7 @@
     <string name="circle_sheet_event_gone">Cet événement n’existe plus</string>
     <string name="circle_sheet_note_from">%1$s · %2$s</string>
     <string name="circle_sheet_note_pending">Ce mot est en route</string>
+    <string name="circle_sheet_note_gone">Ce mot n’est plus disponible</string>
     <string name="circle_sheet_event_pending">Les détails de l’événement s’afficheront une fois de retour en ligne</string>
     <string name="circle_sheet_title">Votre cercle</string>
     <string name="circle_sheet_manage">Gérer</string>
