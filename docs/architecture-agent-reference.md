@@ -30,7 +30,7 @@ The feature diagrams and their short explanations are in the overview.
 - [Medication reminders](#medication-reminders)
 - [Device settings](#device-settings)
 - [Replacement messages on short windows](#replacement-messages-on-short-windows)
-- [Compact-height Profile and Planning](#compact-height-profile-and-planning)
+- [Compact-height Profile, Planning and prescriptions](#compact-height-profile-planning-and-prescriptions)
 - [Reminders (device foundation)](#reminders-device-foundation)
 - [Caregiver appointment reminder policy](#caregiver-appointment-reminder-policy)
 - [Editing diagrams](#editing-diagrams)
@@ -797,7 +797,7 @@ and lets taller messages scroll to the final line or Retry. `LakeMessageState` s
 styling. Screens with an existing scroll container, such as Events and Overview, put their messages
 in that container.
 
-## Compact-height Profile and Planning
+## Compact-height Profile, Planning and prescriptions
 
 Both screens reuse `isCompactHeight()` (window height below 480 dp). Planning puts its shared
 calendar header in the agenda's lazy list on compact windows; Profile lets its toolbar, details
@@ -805,6 +805,10 @@ and actions share one scroll instead of pinning them around a small details view
 keeps the existing fixed headers. Calendar selection remains in PlanningViewModel; scroll positions
 use saveable state. Navigation, access rules and repositories are unchanged. The Account and Planning
 feature diagrams document the layout behavior.
+
+The prescriptions list uses it for its Scan and Enter manually buttons: on compact windows they end
+the list instead of being pinned above the tab bar, so the prescriptions keep the room. Its loading,
+empty and error messages are short and scroll already, so they keep the buttons pinned.
 
 ## Reminders (device foundation)
 
