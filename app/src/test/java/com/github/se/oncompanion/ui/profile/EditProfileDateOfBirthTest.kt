@@ -316,6 +316,7 @@ class EditProfileDateOfBirthTest {
   // ----- Landscape and keyboard -----
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "+$LANDSCAPE_PHONE")
   fun landscape_theFieldAndSaveAreFullyVisible() {
     content(state.copy(dateOfBirth = born))
@@ -336,10 +337,12 @@ class EditProfileDateOfBirthTest {
   @Test fun portrait_typing_staysAboveTheKeyboard() = assertTypedFieldIsAboveTheKeyboard(300)
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "+$LANDSCAPE_PHONE")
   fun landscape_typing_staysAboveTheKeyboard() = assertTypedFieldIsAboveTheKeyboard(500)
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "+$SMALL_LANDSCAPE_PHONE")
   fun smallLandscape_thePickerButtonsAreFullyVisible() {
     content()

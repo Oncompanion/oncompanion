@@ -47,6 +47,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [GoogleSignInButton]. */
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class GoogleSignInButtonTest {
 
   @get:Rule val composeTestRule = createComposeRule()

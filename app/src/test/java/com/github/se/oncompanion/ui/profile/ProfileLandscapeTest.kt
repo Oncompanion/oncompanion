@@ -43,10 +43,13 @@ class ProfileLandscapeTest {
       )
 
   /** The toolbar scrolls away, giving full fields and actions room to be reached. */
-  @Test fun landscapeReclaimsToolbarAndActionSpace() = checkScrollableProfile()
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun landscapeReclaimsToolbarAndActionSpace() = checkScrollableProfile()
 
   /** The same behavior works at the smallest supported landscape test size. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallLandscapeReclaimsToolbarAndActionSpace() = checkScrollableProfile()
 
@@ -166,8 +169,8 @@ class ProfileLandscapeTest {
 
   /** Loading and all message states keep their available actions reachable. */
   @Test
-  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun feedbackStatesAt200PercentFitTheCompactViewport() {
     var current: ProfileUiState by mutableStateOf(loaded)
     var retries = 0
@@ -207,10 +210,13 @@ class ProfileLandscapeTest {
   }
 
   /** The confirmation dialog also fits the standard landscape window. */
-  @Test fun landscapeSignOutConfirmationActionsRemainReachable() = checkConfirmationActions()
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun landscapeSignOutConfirmationActionsRemainReachable() = checkConfirmationActions()
 
   /** The confirmation dialog retains fully visible actions on a small landscape screen. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun signOutConfirmationActionsRemainReachable() = checkConfirmationActions()
 

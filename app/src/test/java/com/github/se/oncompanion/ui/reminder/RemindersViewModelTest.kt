@@ -34,10 +34,14 @@ import com.github.se.oncompanion.model.session.*
 import com.github.se.oncompanion.model.user.*
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.*
+import java.time.Duration
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.*
 import org.junit.*
 import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -74,6 +78,8 @@ class RemindersViewModelTest {
         override fun instant() = tick
       }
   private val signOutScope = CoroutineScope(SupervisorJob() + dispatcher)
+  // Stands for ReminderRecovery.renewals: a daily job started while the app is open
+  private val renewals = MutableStateFlow(0L)
   private val local = FakeLocalSessionRepository()
   private lateinit var signOut: SignOut
 
@@ -161,6 +167,7 @@ class RemindersViewModelTest {
             medicationReminders,
             eventReminders,
             caregiverMedicationReminders,
+            renewals,
         )
         .also { store.put("reminders", it) }
   }
@@ -222,6 +229,8 @@ class RemindersViewModelTest {
   private fun appointment(id: String) = ReminderTarget(ReminderTarget.Kind.APPOINTMENT, id)
 
   private fun prescription(id: String) = ReminderTarget(ReminderTarget.Kind.PRESCRIPTION, id)
+
+  private fun summary(id: String) = ReminderTarget(ReminderTarget.Kind.SYMPTOM_SUMMARY, id)
 
   private suspend fun seed() {
     appointments.seed(
@@ -295,6 +304,45 @@ class RemindersViewModelTest {
         vm.refresh()
         runCurrent()
         assertEquals(now.plusSeconds(6 * 3600), alarms.reminders[medicationKey]?.at)
+      }
+
+  @Test
+  fun dailyRenewal_whileTheAppStaysInTheBackgroundForDays_schedulesTheNextDaysFromTheLiveData() =
+      runTest(dispatcher) {
+        val today = LocalDate.of(2030, 1, 1)
+        medications.seed(
+            "patient",
+            Prescription(
+                "rx",
+                prescribedOn = today,
+                medications =
+                    listOf(
+                        Medication(
+                            "med",
+                            "rx",
+                            "Fictional tablet",
+                            startDate = today,
+                            durationDays = 10,
+                            reminderTimes = listOf(LocalTime.of(18, 0)),
+                        )
+                    ),
+            ),
+        )
+        model()
+        runCurrent()
+        fun at(day: Int) = ReminderKey("patient", "medication", "rx/med@2030-01-0${day}T18:00")
+        assertTrue(at(3) in alarms.reminders)
+        assertFalse(at(4) in alarms.reminders)
+
+        // Four days later, the Activity was never destroyed nor resumed, and nothing changed
+        tick = now.plus(Duration.ofDays(4))
+        runCurrent()
+        assertFalse(at(5) in alarms.reminders)
+        renewals.value++
+        runCurrent()
+
+        assertEquals(tick.plusSeconds(6 * 3600), alarms.reminders[at(5)]?.at)
+        assertTrue(at(7) in alarms.reminders)
       }
 
   @Test
@@ -541,6 +589,14 @@ class RemindersViewModelTest {
             "oncompanion-reminder://other/patient/appointment/visit" to null,
             "oncompanion-reminder://local/patient/appointment" to null,
             "oncompanion-reminder://local/%20/appointment/visit" to null,
+            // The appointment reminder's action opens that appointment's symptoms summary
+            "oncompanion-reminder://local/patient/appointment/visit%2Fone?open=symptoms-summary" to
+                ("patient" to summary("visit/one")),
+            "oncompanion-reminder://local/patient/appointment/visit?open=other" to null,
+            "oncompanion-reminder://local/patient/appointment/visit?other=symptoms-summary" to null,
+            "oncompanion-reminder://local/patient/event/visit?open=symptoms-summary" to null,
+            "oncompanion-reminder://local/patient/caregiver-appointment/visit?open=symptoms-summary" to
+                null,
         )
     for ((uri, expected) in cases) assertEquals(
         uri,
@@ -560,6 +616,29 @@ class RemindersViewModelTest {
         assertEquals(prescription("rx"), vm.uiState.value.target)
         assertTrue(vm.consume())
         assertNull(vm.uiState.value.target)
+        assertFalse(vm.consume())
+      }
+
+  @Test
+  fun summaryAction_signedOut_waitsForSignIn_acrossRestoration_thenConsumesOnce() =
+      runTest(dispatcher) {
+        auth.signOut()
+        val saved = SavedStateHandle()
+        model(saved).open("patient", summary("visit"))
+        runCurrent()
+        store.clear()
+        val vm =
+            model(
+                SavedStateHandle(
+                    mapOf("reminder_request" to saved.get<List<String>>("reminder_request"))
+                )
+            )
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        auth.signInWithGoogle("patient")
+        runCurrent()
+        assertEquals(summary("visit"), vm.uiState.value.target)
+        assertTrue(vm.consume())
         assertFalse(vm.consume())
       }
 

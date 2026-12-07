@@ -194,6 +194,7 @@ class EditProfileScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeKeyboardOpenKeepsTheTypedFieldAndTheWayBackReachable() {
     content()
@@ -209,6 +210,7 @@ class EditProfileScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeKeepsTheBackArrowWhenTheFormIsNotShown() {
     content(EditProfileUiState(EditProfileStatus.ERROR))
@@ -490,6 +492,7 @@ class EditProfileScreenTest {
 
   /** The patient can edit a hospital and return even in landscape with the keyboard open. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun hospitalLandscapeKeyboardEntryRemainsReachable() {
     content()

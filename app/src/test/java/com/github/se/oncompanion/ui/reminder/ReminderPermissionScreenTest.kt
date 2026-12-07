@@ -41,6 +41,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlarmManager
 
 /** The app owns only the invitation; permission dialogs/settings remain Android-owned. */
@@ -95,10 +96,12 @@ class ReminderPermissionScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeActionsRemainFullyReachable() = checkLargeTextLayout("landscape")
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallLandscapeActionsRemainFullyReachable() = checkLargeTextLayout("small-landscape")
 
@@ -140,6 +143,7 @@ class ReminderPermissionScreenTest {
   fun planningKeepsItsAddActionAvailableBesideTheInvitation() = planningLayout("planning-portrait")
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun planningNoticeScrollsOnSmallLandscapeWithoutCoveringAdd() =
       planningLayout("planning-landscape")

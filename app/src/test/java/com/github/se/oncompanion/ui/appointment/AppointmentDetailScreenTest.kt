@@ -43,6 +43,7 @@ import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Checks every detail state and the live Screen boundary without Firebase. */
 @RunWith(AndroidJUnit4::class)
@@ -262,6 +263,7 @@ class AppointmentDetailScreenTest {
 
   /** Optional fields vary independently and long text remains reachable at large font sizes. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun optionalFieldsAndLargeText() {
     var current by mutableStateOf(appointment.copy(location = null))
     compose.setContent {
@@ -330,6 +332,7 @@ class AppointmentDetailScreenTest {
 
   /** The shared compact layout keeps deletion reachable after long notes. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun deletionRemainsReachableInLandscape() {
     compose.setContent {
@@ -445,6 +448,7 @@ class AppointmentDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun allowedCaregiver_actionsAndDialog_fitInLandscape() {
     showAllowedCaregiver()
@@ -456,6 +460,7 @@ class AppointmentDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun caregiverDeleteDialog_fitsASmallLandscapePhone() {
     showAllowedCaregiver(DeletePhase.CONFIRMING)
@@ -571,6 +576,7 @@ class AppointmentDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun summaryCard_andActions_fullyVisibleInLandscape() {
     compose.setContent {

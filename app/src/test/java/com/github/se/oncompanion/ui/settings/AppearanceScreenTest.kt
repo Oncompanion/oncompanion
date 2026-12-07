@@ -97,8 +97,8 @@ class AppearanceScreenTest {
   }
 
   @Test
-  @Config(qualifiers = LANDSCAPE_PHONE)
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
   fun optionsAndBackAreReachableAt200PercentInLandscape() = checkLargeTextChoices()
 
   @Test

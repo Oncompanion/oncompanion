@@ -1,20 +1,27 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.prescription
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -36,6 +43,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
@@ -56,17 +64,19 @@ import com.github.se.oncompanion.ui.common.LakeButtonDefaults
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.showNavigationBar
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [PrescriptionsScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -123,7 +133,7 @@ class PrescriptionsScreenTest {
       onScan: () -> Unit = {},
       onRetry: () -> Unit = {},
       onOpen: (String) -> Unit = {},
-      bottomBar: @Composable () -> Unit = {},
+      bottomBar: (@Composable () -> Unit)? = null,
   ) {
     composeTestRule.setContent {
       PrescriptionsContent(
@@ -166,7 +176,7 @@ class PrescriptionsScreenTest {
 
   private fun signedIn(uid: String) =
       FakeAuthRepository(onSignIn = { AuthUser(uid = uid) }).also {
-        runBlocking { it.signInWithGoogle("token") }
+        runTest { it.signInWithGoogle("token") }
       }
 
   // ----- States -----
@@ -199,34 +209,54 @@ class PrescriptionsScreenTest {
       composeTestRule
           .onNodeWithTag(C.Tag.prescriptions_enter_manually_button)
           .assertIsDisplayed()
-          // Material hides the button's text from screen readers: its icon carries the label
-          .assertContentDescriptionEquals(context.getString(R.string.prescriptions_enter_manually))
+          .assertTextEquals(context.getString(R.string.prescriptions_enter_manually))
           .performClick()
       composeTestRule.runOnIdle { assertEquals(index + 1 to index, adds to scans) }
       composeTestRule
           .onNodeWithTag(C.Tag.prescriptions_scan_button)
           .assertIsDisplayed()
-          .assertContentDescriptionEquals(context.getString(R.string.prescriptions_scan))
+          .assertTextEquals(context.getString(R.string.prescriptions_scan))
           .performClick()
       composeTestRule.runOnIdle { assertEquals(index + 1 to index + 1, adds to scans) }
     }
   }
 
   @Test
-  fun buttons_areSideBySide_enterManuallyFirst_sharingTheWidth() {
+  fun buttons_areSideBySide_scanFirst_onTheDock() {
     setContent(filled)
 
-    val enter = boundsOf(C.Tag.prescriptions_enter_manually_button)
     val scan = boundsOf(C.Tag.prescriptions_scan_button)
+    val enter = boundsOf(C.Tag.prescriptions_enter_manually_button)
+    val dock = boundsOf(C.Tag.prescriptions_add_dock)
     val screen = boundsOf(C.Tag.prescriptions_screen)
 
-    assertEquals(enter.top, scan.top)
-    assertEquals(enter.height, scan.height)
-    assertEquals(enter.width, scan.width, 1f)
-    assertTrue("Enter manually is on the left of Scan", enter.right < scan.left)
-    // Same margin on both sides; the two buttons take the rest of the width but their gap
-    assertEquals(enter.left - screen.left, screen.right - scan.right, 1f)
-    assertTrue(enter.width + scan.width > 0.8f * screen.width)
+    assertEquals(scan.top, enter.top)
+    assertEquals(scan.height, enter.height)
+    assertTrue("Scan is on the left of Enter manually", scan.right < enter.left)
+    // Same margin on both sides; Scan, the main action, takes the room Enter manually leaves
+    assertEquals(scan.left - screen.left, screen.right - enter.right, 1f)
+    assertTrue(scan.width >= enter.width)
+    // Both on the dock, across the screen's width at its bottom
+    assertTrue(dock.top < scan.top && enter.bottom < dock.bottom)
+    assertEquals(screen.width, dock.width, 1f)
+    assertEquals(screen.bottom, dock.bottom, 1f)
+  }
+
+  @Test
+  @Config(fontScale = 2f)
+  // Measures text as a device does, so the labels take their real width
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun buttons_atTheLargestFont_stackScanFirst_eachTheDocksWidth() {
+    setContent(filled)
+
+    val scan = boundsOf(C.Tag.prescriptions_scan_button)
+    val enter = boundsOf(C.Tag.prescriptions_enter_manually_button)
+    assertTrue("Scan above Enter manually", scan.bottom <= enter.top)
+    assertEquals(scan.left, enter.left)
+    assertEquals(scan.width, enter.width, 1f)
+    // Same margin on both sides
+    val screen = boundsOf(C.Tag.prescriptions_screen)
+    assertEquals(scan.left - screen.left, screen.right - scan.right, 1f)
   }
 
   @Test
@@ -345,8 +375,9 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun error_retryIsFullyVisibleInLandscape() {
+  fun error_retryCanBeReachedInLandscape() {
     composeTestRule.setContent {
       OncompanionTheme {
         PrescriptionsContent(loaded.copy(load = PrescriptionsLoad.FAILED), {}, {}, {}, {}, {})
@@ -355,11 +386,13 @@ class PrescriptionsScreenTest {
 
     composeTestRule
         .onNodeWithTag(C.Tag.prescriptions_retry_button)
+        .performScrollTo()
         .assertHeightIsAtLeast(LakeButtonDefaults.MinHeight)
         .assertIsFullyVisible()
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun error_retryCanBeReached_onASmallPhoneSidewaysWithTheLargestFont() {
     // Taller than the screen there: the message scrolls so Retry can still be tapped
@@ -559,12 +592,11 @@ class PrescriptionsScreenTest {
   }
 
   @Test
-  fun headline_takesAtMostTwoLines_thenAnEllipsis() {
+  fun headline_showsEveryName_onAsManyLinesAsItTakes() {
     val names = (1..20).map { "Medication with a long name $it" }
     val long = prescription("long", "2026-09-29", *names.toTypedArray())
     setContent(loaded.copy(prescriptions = listOf(long)))
 
-    // The whole text stays in the semantics (screen readers); only what is drawn is cut
     val layout = mutableListOf<TextLayoutResult>()
     composeTestRule
         .onNode(
@@ -579,8 +611,8 @@ class PrescriptionsScreenTest {
         ?.invoke(layout)
 
     // Robolectric doesn't measure text like a device, so check how the text is laid out
-    assertEquals(2, layout.single().layoutInput.maxLines)
-    assertEquals(TextOverflow.Ellipsis, layout.single().layoutInput.overflow)
+    assertEquals(Int.MAX_VALUE, layout.single().layoutInput.maxLines)
+    assertEquals(TextOverflow.Clip, layout.single().layoutInput.overflow)
   }
 
   @Test
@@ -622,10 +654,15 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun patientTab_inLandscape_keepsTheAddButtonsWholeAboveTheBar() {
     setPatientTab(filled)
 
+    // Sideways, they end the list
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescriptions_list)
+        .performScrollToNode(hasTestTag(C.Tag.prescriptions_add_dock))
     val barTop = boundsOf(C.Tag.bottom_navigation_bar).top
     for (tag in
         listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
@@ -633,6 +670,123 @@ class PrescriptionsScreenTest {
       assertTrue("$tag overlaps the bar", boundsOf(tag).bottom <= barTop)
     }
     Tab.entries.forEach { composeTestRule.onNodeWithTag(it.testTag).assertIsFullyVisible() }
+  }
+
+  // ----- The add bar and the system's navigation -----
+
+  /** [dp] in pixels on the screen under test. */
+  private fun px(dp: Int) = with(composeTestRule.density) { dp.dp.roundToPx() }
+
+  @Test
+  fun dock_aboveACaregiversTabBar_leavesNoGapForTheNavigation() {
+    // A caregiver who may add, on the page under their Overview tab: back arrow and tab bar
+    setContent(
+        filled,
+        bottomBar = {
+          BottomNavigationBar(Tab.OVERVIEW, {}, state = BottomBarUiState(caregiverMode = true))
+        },
+    )
+    composeTestRule.showNavigationBar(Insets.of(0, 0, 0, px(48)))
+
+    // The tab bar keeps clear of the navigation: the add bar sits right on it, with no more room
+    // under its buttons than above them
+    val dock = boundsOf(C.Tag.prescriptions_add_dock)
+    val scan = boundsOf(C.Tag.prescriptions_scan_button)
+    assertEquals(boundsOf(C.Tag.bottom_navigation_bar).top, dock.bottom, 1f)
+    assertEquals(scan.top - dock.top, dock.bottom - scan.bottom, 1f)
+  }
+
+  @Test
+  fun dock_withoutATabBar_keepsItsButtonsAboveTheNavigation() {
+    setContent(filled, bottomBar = null)
+    composeTestRule.showNavigationBar(Insets.of(0, 0, 0, px(48)))
+
+    val navigationTop = boundsOf(C.Tag.prescriptions_screen).bottom - px(48)
+    for (tag in
+        listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
+      assertTrue("$tag is under the navigation", boundsOf(tag).bottom <= navigationTop)
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun dock_inLandscape_keepsClearOfThreeButtonNavigationOnEitherSide() {
+    // Without a list to end, the add bar stays pinned, also on a short window: an empty list, or
+    // one still loading
+    var state by mutableStateOf(loaded)
+    composeTestRule.setContent {
+      PrescriptionsContent(
+          uiState = state,
+          onBack = null,
+          onAdd = {},
+          onScan = {},
+          onRetry = {},
+          onOpen = {},
+          bottomBar = { BottomNavigationBar(Tab.PRESCRIPTIONS, {}) },
+      )
+    }
+    for (shown in listOf(loaded, filled.copy(load = PrescriptionsLoad.LOADING))) {
+      composeTestRule.runOnIdle { state = shown }
+      for (side in listOf("left", "right")) {
+        val left = if (side == "left") px(48) else 0
+        val right = if (side == "right") px(48) else 0
+        composeTestRule.showNavigationBar(Insets.of(left, 0, right, 0))
+
+        val screen = boundsOf(C.Tag.prescriptions_screen)
+        val where = "${shown.load}, navigation on the $side"
+        assertTrue(
+            "$where: Scan is under it",
+            boundsOf(C.Tag.prescriptions_scan_button).left >= screen.left + left,
+        )
+        assertTrue(
+            "$where: Enter manually is under it",
+            boundsOf(C.Tag.prescriptions_enter_manually_button).right <= screen.right - right,
+        )
+      }
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun shortWindow_listEndsWithTheAddButtons_soThePrescriptionsKeepTheRoom() {
+    val many =
+        (1..10).map { prescription("p$it", today.minusDays(it.toLong()).toString(), "Med $it") }
+    setPatientTab(loaded.copy(prescriptions = many))
+
+    // Nothing pinned between the lake band and the tab bar but the list
+    val list = boundsOf(C.Tag.prescriptions_list)
+    assertEquals(boundsOf(C.Tag.bottom_navigation_bar).top, list.bottom, 1f)
+    composeTestRule.onNodeWithTag(C.Tag.prescriptions_scan_button).assertIsNotDisplayed()
+
+    // After the last prescription, the buttons scroll into view, both whole
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescriptions_list)
+        .performScrollToNode(hasTestTag(C.Tag.prescriptions_add_dock))
+    assertTrue(
+        boundsOf(C.Tag.prescriptionsItem("p10")).bottom <=
+            boundsOf(C.Tag.prescriptions_add_dock).top
+    )
+    for (tag in
+        listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
+      composeTestRule.onNodeWithTag(tag).assertIsFullyVisible()
+    }
+  }
+
+  @Test
+  fun sideBySide_givesBothButtonsTheTallerOnesHeight() {
+    var heights by mutableStateOf(80 to 56)
+    composeTestRule.setContent {
+      SideBySideOrStacked(Modifier.width(360.dp)) {
+        Box(Modifier.width(100.dp).heightIn(min = heights.first.dp).testTag("first"))
+        Box(Modifier.width(100.dp).heightIn(min = heights.second.dp).testTag("second"))
+      }
+    }
+    // Whichever is taller: a label that wraps can make Scan the taller one
+    for (next in listOf(80 to 56, 56 to 80)) {
+      composeTestRule.runOnIdle { heights = next }
+      composeTestRule.onNodeWithTag("first").assertHeightIsEqualTo(80.dp)
+      composeTestRule.onNodeWithTag("second").assertHeightIsEqualTo(80.dp)
+    }
   }
 
   @Test
@@ -939,6 +1093,7 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_prescriptionsNotShared_isFullyVisibleInLandscape() {
     setCaregiverContent(loaded.copy(load = PrescriptionsLoad.NOT_SHARED, canAdd = false))
@@ -985,6 +1140,7 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_longList_endsWithoutTheButtonsSpace() {
     val many =
@@ -1033,6 +1189,7 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun prescriptionNotConfirmed_isFullyVisibleInLandscape() {
     val pending =

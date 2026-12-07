@@ -96,8 +96,8 @@ class AccountCheckScreenTest {
   }
 
   @Test
-  @Config(qualifiers = LANDSCAPE_PHONE)
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
   fun bothActions_areReachableAt200PercentInLandscape() {
     checkLargeTextActions()
   }

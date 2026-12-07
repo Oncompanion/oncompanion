@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 
 package com.github.se.oncompanion.ui.settings
@@ -89,8 +90,8 @@ class LanguageScreenTest {
   }
 
   @Test
-  @Config(qualifiers = LANDSCAPE_PHONE)
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeAt200PercentKeepsChoicesAndBackReachable() = checkLargeTextChoices()
 
   @Test

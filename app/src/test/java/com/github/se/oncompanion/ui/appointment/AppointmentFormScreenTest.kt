@@ -26,6 +26,7 @@ import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Form states and confirmed manual appointment creation. */
 @RunWith(AndroidJUnit4::class)
@@ -44,6 +45,7 @@ class AppointmentFormScreenTest {
       timeChanged: (LocalTime) -> Unit = {},
       typeChanged: (AppointmentType) -> Unit = {},
       caregiverOf: String? = null,
+      offsetChanged: (ZoneOffset) -> Unit = {},
   ) {
     compose.setContent {
       AppointmentFormContent(
@@ -54,7 +56,7 @@ class AppointmentFormScreenTest {
           {},
           typeChanged,
           {},
-          {},
+          offsetChanged,
           saved,
           {},
           back,
@@ -323,15 +325,23 @@ class AppointmentFormScreenTest {
   /** Each repeated-time occurrence is an explicit choice. */
   @Test
   fun repeatedTimeShowsBothOffsets() {
+    val selected = mutableListOf<ZoneOffset>()
     show(
-        state().copy(title = "Visit", date = LocalDate.of(2026, 10, 25), time = LocalTime.of(2, 30))
+        state()
+            .copy(title = "Visit", date = LocalDate.of(2026, 10, 25), time = LocalTime.of(2, 30)),
+        offsetChanged = { selected.add(it) },
     )
     compose.onNodeWithText("UTC +02:00").performScrollTo().performClick()
+    compose.runOnIdle { assertEquals(listOf(ZoneOffset.ofHours(2)), selected) }
     compose.onNodeWithText("UTC +01:00").performScrollTo().performClick()
+    compose.runOnIdle {
+      assertEquals(listOf(ZoneOffset.ofHours(2), ZoneOffset.ofHours(1)), selected)
+    }
   }
 
   /** Compact windows keep both header and Save reachable by scrolling. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @org.robolectric.annotation.Config(qualifiers = "w640dp-h360dp")
   fun compactWindowAllowsScrollingBetweenBackAndSave() {
     show(state().copy(title = "Visit", time = LocalTime.NOON))
@@ -373,6 +383,7 @@ class AppointmentFormScreenTest {
 
   /** A small landscape viewport keeps the field and Save fully visible through scrolling. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @org.robolectric.annotation.Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallLandscapeKeyboardKeepsFieldsAndSaveReachable() {
     // A caregiver's form has the longest title
