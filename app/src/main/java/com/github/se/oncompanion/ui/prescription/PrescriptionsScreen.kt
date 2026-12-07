@@ -292,20 +292,22 @@ private fun AddButtons(onAdd: () -> Unit, onScan: () -> Unit, modifier: Modifier
 
 /**
  * Two buttons side by side when both labels fit on one line, the [content]'s first taking the room
- * the second leaves; one above the other, each the full width, when they don't (at a large font),
- * so no word is cut.
+ * the second leaves, both as tall as the taller; one above the other, each the full width, when
+ * they don't (at a large font), so no word is cut.
  */
 @Composable
-private fun SideBySideOrStacked(modifier: Modifier, content: @Composable () -> Unit) {
+internal fun SideBySideOrStacked(modifier: Modifier, content: @Composable () -> Unit) {
   Layout(content, modifier.fillMaxWidth()) { measurables, constraints ->
     val (main, other) = measurables
     val gap = Spacing.md.roundToPx()
     val width = constraints.maxWidth
     val otherWidth = other.maxIntrinsicWidth(Constraints.Infinity)
     if (main.maxIntrinsicWidth(Constraints.Infinity) + gap + otherWidth <= width) {
-      val second = other.measure(Constraints.fixedWidth(otherWidth))
-      val first = main.measure(Constraints.fixed(width - gap - otherWidth, second.height))
-      layout(width, second.height) {
+      val mainWidth = width - gap - otherWidth
+      val height = maxOf(main.maxIntrinsicHeight(mainWidth), other.maxIntrinsicHeight(otherWidth))
+      val first = main.measure(Constraints.fixed(mainWidth, height))
+      val second = other.measure(Constraints.fixed(otherWidth, height))
+      layout(width, height) {
         first.place(0, 0)
         second.place(width - otherWidth, 0)
       }

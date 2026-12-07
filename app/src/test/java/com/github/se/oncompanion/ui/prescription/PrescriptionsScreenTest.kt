@@ -4,15 +4,21 @@
 package com.github.se.oncompanion.ui.prescription
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -758,6 +764,23 @@ class PrescriptionsScreenTest {
     for (tag in
         listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
       composeTestRule.onNodeWithTag(tag).assertIsFullyVisible()
+    }
+  }
+
+  @Test
+  fun sideBySide_givesBothButtonsTheTallerOnesHeight() {
+    var heights by mutableStateOf(80 to 56)
+    composeTestRule.setContent {
+      SideBySideOrStacked(Modifier.width(360.dp)) {
+        Box(Modifier.width(100.dp).heightIn(min = heights.first.dp).testTag("first"))
+        Box(Modifier.width(100.dp).heightIn(min = heights.second.dp).testTag("second"))
+      }
+    }
+    // Whichever is taller: a label that wraps can make Scan the taller one
+    for (next in listOf(80 to 56, 56 to 80)) {
+      composeTestRule.runOnIdle { heights = next }
+      composeTestRule.onNodeWithTag("first").assertHeightIsEqualTo(80.dp)
+      composeTestRule.onNodeWithTag("second").assertHeightIsEqualTo(80.dp)
     }
   }
 
