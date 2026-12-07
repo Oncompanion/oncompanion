@@ -5,16 +5,13 @@
 package com.github.se.oncompanion.ui.profile
 
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.unit.Density
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.compose.NavHost
@@ -30,6 +27,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertNoTextIsClipped
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -54,26 +52,22 @@ class EditProfileScreenTest {
   private var retries = 0
   private var saves = 0
 
-  private fun content(initial: EditProfileUiState = state, fontScale: Float = 1f) {
+  private fun content(initial: EditProfileUiState = state) {
     state = initial
     compose.setContent {
       OncompanionTheme {
-        CompositionLocalProvider(
-            LocalDensity provides Density(LocalDensity.current.density, fontScale)
-        ) {
-          EditProfileContent(
-              state,
-              onBack = { backs++ },
-              onRetry = { retries++ },
-              onFirstNameChange = { state = state.copy(firstName = it) },
-              onFamilyNameChange = { state = state.copy(familyName = it) },
-              onDateOfBirthChange = { state = state.copy(dateOfBirth = it) },
-              onDateOfBirthTyped = { _, _ -> },
-              onCancerTypeChange = { state = state.copy(cancerType = it) },
-              onHospitalChange = { state = state.copy(hospital = it) },
-              onSave = { saves++ },
-          )
-        }
+        EditProfileContent(
+            state,
+            onBack = { backs++ },
+            onRetry = { retries++ },
+            onFirstNameChange = { state = state.copy(firstName = it) },
+            onFamilyNameChange = { state = state.copy(familyName = it) },
+            onDateOfBirthChange = { state = state.copy(dateOfBirth = it) },
+            onDateOfBirthTyped = { _, _ -> },
+            onCancerTypeChange = { state = state.copy(cancerType = it) },
+            onHospitalChange = { state = state.copy(hospital = it) },
+            onSave = { saves++ },
+        )
       }
     }
   }
@@ -221,9 +215,9 @@ class EditProfileScreenTest {
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = LANDSCAPE_PHONE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun largeTextFormKeepsFieldsAndActionsReachable() {
-    content(fontScale = 2f)
+    content()
     for (patient in listOf(true, false)) {
       compose.runOnIdle { state = state.copy(isPatient = patient, saveFailed = true) }
       val fields =
@@ -237,6 +231,7 @@ class EditProfileScreenTest {
               C.Tag.edit_profile_back,
           ) + if (patient) listOf(C.Tag.cancer_type_field, C.Tag.hospital_field) else emptyList()
       for (tag in fields) node(tag).performScrollTo().assertIsFullyVisible()
+      compose.assertNoTextIsClipped()
       if (!patient) {
         node(C.Tag.cancer_type_field).assertDoesNotExist()
         node(C.Tag.hospital_field).assertDoesNotExist()
@@ -250,16 +245,17 @@ class EditProfileScreenTest {
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = LANDSCAPE_PHONE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun largeTextLandscapeKeyboardKeepsActionsReachable() = checkLargeTextKeyboard(500)
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(fontScale = 2f)
   fun largeTextPortraitKeyboardKeepsActionsReachable() =
       checkLargeTextKeyboard(600, scrollsBack = false)
 
   private fun checkLargeTextKeyboard(keyboardHeight: Int, scrollsBack: Boolean = true) {
-    content(fontScale = 2f)
+    content()
     node(C.Tag.edit_profile_family_name).performScrollTo().requestFocus()
     compose.showKeyboard(keyboardHeight)
     for (tag in
@@ -274,6 +270,7 @@ class EditProfileScreenTest {
     if (scrollsBack) node(C.Tag.edit_profile_back).performScrollTo()
     node(C.Tag.edit_profile_back).assertIsFullyVisible()
     node(C.Tag.edit_profile_back).assertIsAboveKeyboard(keyboardHeight)
+    compose.assertNoTextIsClipped()
   }
 
   private fun model(): Pair<EditProfileViewModel, FakeUserProfileRepository> {

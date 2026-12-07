@@ -97,13 +97,14 @@ class LanguageScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "fr-rCH-" + LANDSCAPE_PHONE)
-  fun frenchLandscapeAt200PercentKeepsChoicesAndPreviewReadable() = checkLargeTextChoices()
+  fun frenchLandscapeAt200PercentKeepsChoicesAndPreviewReadable() =
+      checkLargeTextChoices(frenchPreview = true)
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun portraitAt200PercentKeepsChoicesReachable() = checkLargeTextChoices()
 
-  private fun checkLargeTextChoices() {
+  private fun checkLargeTextChoices(frenchPreview: Boolean = false) {
     val selected = mutableStateOf(AppLanguage.FOLLOW_DEVICE)
     var backs = 0
     compose.setContent {
@@ -123,13 +124,7 @@ class LanguageScreenTest {
       text.assertNoWordIsCut()
       text.assertTextIsNotClipped()
     }
-    if (
-        androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-            .resources
-            .configuration
-            .locales[0]
-            .language == "fr"
-    ) {
+    if (frenchPreview) {
       compose.onNodeWithText("18 nov. 2026 · 14:30").performScrollTo().assertIsFullyVisible()
     }
     compose.assertNoTextIsClipped()

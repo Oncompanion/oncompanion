@@ -11,7 +11,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -25,7 +24,6 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.requestFocus
-import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.auth.SignOut
@@ -42,6 +40,7 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertNoTextIsClipped
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.auth.FakeGoogleCredentialProvider
 import com.github.se.oncompanion.ui.common.DateTimeFormats
@@ -77,32 +76,28 @@ class EditProfileDateOfBirthTest {
   /** What the field reported: the typed or picked days, and `unreadable` for unreadable text. */
   private val events = mutableListOf<String>()
 
-  private fun content(initial: EditProfileUiState = state, fontScale: Float = 1f) {
+  private fun content(initial: EditProfileUiState = state) {
     state = initial
     compose.setContent {
       OncompanionTheme {
-        CompositionLocalProvider(
-            LocalDensity provides Density(LocalDensity.current.density, fontScale)
-        ) {
-          EditProfileContent(
-              state,
-              onBack = {},
-              onRetry = {},
-              onFirstNameChange = {},
-              onFamilyNameChange = {},
-              onDateOfBirthChange = {
-                events += "$it"
-                state = state.copy(dateOfBirth = it, dateOfBirthTyped = null)
-              },
-              onDateOfBirthTyped = { digits, day ->
-                events += if (digits.isNotEmpty() && day == null) "unreadable" else "$day"
-                state = state.copy(dateOfBirth = day, dateOfBirthTyped = digits)
-              },
-              onCancerTypeChange = {},
-              onHospitalChange = {},
-              onSave = {},
-          )
-        }
+        EditProfileContent(
+            state,
+            onBack = {},
+            onRetry = {},
+            onFirstNameChange = {},
+            onFamilyNameChange = {},
+            onDateOfBirthChange = {
+              events += "$it"
+              state = state.copy(dateOfBirth = it, dateOfBirthTyped = null)
+            },
+            onDateOfBirthTyped = { digits, day ->
+              events += if (digits.isNotEmpty() && day == null) "unreadable" else "$day"
+              state = state.copy(dateOfBirth = day, dateOfBirthTyped = digits)
+            },
+            onCancerTypeChange = {},
+            onHospitalChange = {},
+            onSave = {},
+        )
       }
     }
   }
@@ -353,11 +348,12 @@ class EditProfileDateOfBirthTest {
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = "+$SMALL_LANDSCAPE_PHONE")
+  @Config(qualifiers = "+$SMALL_LANDSCAPE_PHONE", fontScale = 2f)
   fun largeTextPickerKeepsConfirmAndCancelFullyVisible() {
-    content(state.copy(dateOfBirth = born), fontScale = 2f)
+    content(state.copy(dateOfBirth = born))
     node(C.Tag.edit_profile_date_of_birth_pick).performScrollTo().performClick()
     node(C.Tag.edit_profile_date_of_birth_confirm).assertIsFullyVisible()
+    compose.assertNoTextIsClipped()
     node(C.Tag.edit_profile_date_of_birth_confirm).performClick()
     assertEquals(born, state.dateOfBirth)
     node(C.Tag.edit_profile_date_of_birth_pick).performScrollTo().performClick()

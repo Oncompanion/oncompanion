@@ -8,15 +8,12 @@ import android.content.Context
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
@@ -34,6 +31,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertNoTextIsClipped
 import com.github.se.oncompanion.ui.navigation.Route
 import com.github.se.oncompanion.ui.navigation.StartViewModel
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
@@ -97,13 +95,14 @@ class AccountCheckScreenTest {
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = LANDSCAPE_PHONE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun bothActions_areReachableAt200PercentInLandscape() {
     checkLargeTextActions()
   }
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(fontScale = 2f)
   fun bothActions_areReachableAt200PercentInPortrait() = checkLargeTextActions()
 
   private fun checkLargeTextActions() {
@@ -111,35 +110,35 @@ class AccountCheckScreenTest {
     var switches = 0
     composeTestRule.setContent {
       OncompanionTheme {
-        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
-          AccountCheckContent(
-              isChecking = false,
-              onRetry = { retries++ },
-              onUseAnotherAccount = { switches++ },
-          )
-        }
+        AccountCheckContent(
+            isChecking = false,
+            onRetry = { retries++ },
+            onUseAnotherAccount = { switches++ },
+        )
       }
     }
     for (tag in listOf(C.Tag.account_check_retry, C.Tag.account_check_use_another_account)) {
       composeTestRule.onNodeWithTag(tag).performScrollTo().assertIsFullyVisible()
       composeTestRule.onNodeWithTag(tag).performClick()
     }
+    composeTestRule.assertNoTextIsClipped()
     assertEquals(1, retries)
     assertEquals(1, switches)
   }
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun pendingChangesDialogAt200PercentKeepsTheWayOutReachable() {
     val local = FakeLocalSessionRepository().apply { synchronizeAction = { error("offline") } }
-    setScreen(FakeUserProfileRepository(), local = local, fontScale = 2f)
+    setScreen(FakeUserProfileRepository(), local = local)
     composeTestRule
         .onNodeWithTag(C.Tag.account_check_use_another_account)
         .performScrollTo()
         .performClick()
     composeTestRule.onNodeWithTag(C.Tag.profile_sign_out_confirm).assertIsFullyVisible()
     composeTestRule.onNodeWithTag(C.Tag.profile_sign_out_cancel).assertIsFullyVisible()
+    composeTestRule.assertNoTextIsClipped()
     composeTestRule.onNodeWithTag(C.Tag.profile_sign_out_cancel).performClick()
     composeTestRule.onNodeWithTag(C.Tag.profile_sign_out_dialog).assertDoesNotExist()
   }
@@ -158,7 +157,6 @@ class AccountCheckScreenTest {
       signedOut: MutableList<Unit> = mutableListOf(),
       local: FakeLocalSessionRepository = FakeLocalSessionRepository(),
       backsLeft: MutableList<Unit> = mutableListOf(),
-      fontScale: Float = 1f,
   ) {
     val viewModel =
         StartViewModel(
@@ -178,17 +176,13 @@ class AccountCheckScreenTest {
       backDispatcher =
           checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
       OncompanionTheme {
-        CompositionLocalProvider(
-            LocalDensity provides Density(LocalDensity.current.density, fontScale)
-        ) {
-          AccountCheckScreen(
-              viewModel = viewModel,
-              switchViewModel = switchViewModel,
-              credentialProvider = FakeGoogleCredentialProvider(),
-              onChecked = { started += it },
-              onSignedOut = { signedOut += Unit },
-          )
-        }
+        AccountCheckScreen(
+            viewModel = viewModel,
+            switchViewModel = switchViewModel,
+            credentialProvider = FakeGoogleCredentialProvider(),
+            onChecked = { started += it },
+            onSignedOut = { signedOut += Unit },
+        )
       }
     }
   }
