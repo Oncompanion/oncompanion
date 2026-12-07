@@ -8,15 +8,24 @@ import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -25,6 +34,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -59,13 +69,18 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertSameColor
+import com.github.se.oncompanion.ui.assertTextStyle
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.colorAt
 import com.github.se.oncompanion.ui.common.LakeButtonDefaults
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.showNavigationBar
+import com.github.se.oncompanion.ui.theme.LakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import com.github.se.oncompanion.ui.theme.lakeColors
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -523,18 +538,22 @@ class PrescriptionsScreenTest {
           context.getString(R.string.prescriptions_no_access_hint_for, patient)
 
   @Test
-  fun filled_showsEachPrescription_withItsMedicationNamesPrescriberAndDate() {
+  fun filled_showsEachPrescription_withItsDatePrescriberAndMedications() {
     setContent(filled)
 
     val chemoTag = C.Tag.prescriptionsItem("chemo")
     composeTestRule.onNodeWithTag(chemoTag).assertIsDisplayed()
-    // Every medication of the prescription is named, in the order it was saved
-    assertTextInside("Ondansetron, Dexamethasone", chemoTag)
-    assertTextInside("Dr. Martin · Sep 29, 2026", chemoTag)
+    assertTextInside("Sep 29, 2026", chemoTag)
+    assertTextInside("Dr. Martin", chemoTag)
+    // Every medication on its own row, in the order it was saved
+    assertTextInside("Ondansetron", chemoTag)
+    assertTextInside("Dexamethasone", chemoTag)
+    assertTrue(yOfText("Ondansetron") < yOfText("Dexamethasone"))
 
     val nauseaTag = C.Tag.prescriptionsItem("nausea")
     assertTextInside("Metoclopramide 10 mg", nauseaTag)
-    assertTextInside("Dr. Dubois · Aug 20, 2026", nauseaTag)
+    assertTextInside("Dr. Dubois", nauseaTag)
+    assertTextInside("Aug 20, 2026", nauseaTag)
 
     composeTestRule.onAllNodesWithTag(chemoTag).assertCountEquals(1)
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_empty).assertDoesNotExist()
@@ -543,31 +562,38 @@ class PrescriptionsScreenTest {
   }
 
   @Test
-  fun headline_showsEveryName_onAsManyLinesAsItTakes() {
-    val names = (1..20).map { "Medication with a long name $it" }
-    val long = prescription("long", "2026-09-29", *names.toTypedArray())
-    setContent(loaded.copy(prescriptions = listOf(long)))
+  fun eachMedication_saysWhereItIsToday() {
+    val later = prescription("later", "2026-10-05", "Filgrastim").lasting(3)
+    setContent(filled.copy(prescriptions = filled.prescriptions + later))
 
-    val layout = mutableListOf<TextLayoutResult>()
-    composeTestRule
-        .onNode(
-            hasText(names.joinToString(", ")) and
-                hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("long"))),
-            useUnmergedTree = true,
+    // Today is 30 September
+    val statuses =
+        mapOf(
+            "chemo-0" to "Active · until Oct 3",
+            "chemo-1" to "Completed · Sep 29",
+            "fever-0" to "Ongoing",
+            "nausea-0" to "Completed · Aug 24",
+            "later-0" to "Starts Oct 5",
         )
-        .fetchSemanticsNode()
-        .config
-        .getOrNull(SemanticsActions.GetTextLayoutResult)
-        ?.action
-        ?.invoke(layout)
-
-    // Robolectric doesn't measure text like a device, so check how the text is laid out
-    assertEquals(Int.MAX_VALUE, layout.single().layoutInput.maxLines)
-    assertEquals(TextOverflow.Clip, layout.single().layoutInput.overflow)
+    for ((medication, status) in statuses) {
+      composeTestRule
+          .onNodeWithTag(C.Tag.prescriptionsMedicationStatus(medication), useUnmergedTree = true)
+          .assertTextEquals(status)
+    }
+    // Every chip ends at its card's end, whatever the length of the name before it
+    val ends =
+        statuses.keys.map {
+          composeTestRule
+              .onNodeWithTag(C.Tag.prescriptionsMedicationStatus(it), useUnmergedTree = true)
+              .performScrollTo()
+              .getBoundsInRoot()
+              .right
+        }
+    assertEquals("Ends: $ends", 1, ends.distinct().size)
   }
 
   @Test
-  fun withoutPrescriber_theDateIsShownAlone() {
+  fun withoutPrescriber_onlyTheDateIsShown() {
     setContent(filled)
 
     val feverTag = C.Tag.prescriptionsItem("fever")
@@ -575,7 +601,7 @@ class PrescriptionsScreenTest {
     assertTextInside("Sep 1, 2026", feverTag)
     composeTestRule
         .onNode(
-            hasText("·", substring = true) and hasAnyAncestor(hasTestTag(feverTag)),
+            hasText("Dr.", substring = true) and hasAnyAncestor(hasTestTag(feverTag)),
             useUnmergedTree = true,
         )
         .assertDoesNotExist()
@@ -586,6 +612,12 @@ class PrescriptionsScreenTest {
     setContent(loaded.copy(prescriptions = listOf(fever.copy(prescribedBy = "  "))))
 
     assertTextInside("Sep 1, 2026", C.Tag.prescriptionsItem("fever"))
+    composeTestRule
+        .onNode(
+            hasText("  ") and hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("fever"))),
+            useUnmergedTree = true,
+        )
+        .assertDoesNotExist()
   }
 
   @Test
@@ -631,6 +663,32 @@ class PrescriptionsScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_completed_header).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_active_header).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("nausea")).assertIsDisplayed()
+  }
+
+  @Test
+  @Config(fontScale = 2f)
+  fun longMedicationName_wrapsAtTheLargestFont_insteadOfBeingCut() {
+    val long = prescription("long", "2026-09-29", "Medication with a very long name to read")
+    setContent(loaded.copy(prescriptions = listOf(long.lasting(5))))
+
+    val layout = mutableListOf<TextLayoutResult>()
+    composeTestRule
+        .onNode(
+            hasText("Medication with a very long name to read") and
+                hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("long"))),
+            useUnmergedTree = true,
+        )
+        .fetchSemanticsNode()
+        .config
+        .getOrNull(SemanticsActions.GetTextLayoutResult)
+        ?.action
+        ?.invoke(layout)
+    // Robolectric doesn't measure text like a device: check nothing limits its lines or cuts it
+    assertEquals(Int.MAX_VALUE, layout.single().layoutInput.maxLines)
+    assertEquals(TextOverflow.Clip, layout.single().layoutInput.overflow)
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescriptionsMedicationStatus("long-0"), useUnmergedTree = true)
+        .assertIsDisplayed()
   }
 
   @Test
@@ -1067,7 +1125,25 @@ class PrescriptionsScreenTest {
           .performScrollTo()
           .assertTextContains(context.getString(stateText, "Anne"), substring = true)
       val close = composeTestRule.onNodeWithTag(C.Tag.prescriptionsDismiss(id))
-      if (canClose) close.performClick() else close.assertDoesNotExist()
+      if (canClose) {
+        // TalkBack says what the button does
+        close
+            .assertContentDescriptionEquals(context.getString(R.string.prescriptions_dismiss))
+            .performClick()
+      } else close.assertDoesNotExist()
+      // Where it is for the patient, not where its medications are
+      composeTestRule
+          .onNode(
+              hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem(id))) and
+                  SemanticsMatcher("a medication's status") {
+                    it.config
+                        .getOrNull(SemanticsProperties.TestTag)
+                        .orEmpty()
+                        .startsWith(C.Tag.prescriptionsMedicationStatus(""))
+                  },
+              useUnmergedTree = true,
+          )
+          .assertDoesNotExist()
       composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem(id)).performClick()
     }
 
@@ -1076,6 +1152,220 @@ class PrescriptionsScreenTest {
         listOf("open chemo", "dismiss fever", "open fever", "dismiss nausea"),
         events,
     )
+  }
+
+  @Test
+  fun anotherCaregiversPrescription_notConfirmedYet_saysSo() {
+    // Marc sees what Sam added: it is not grouped as his, but must not look confirmed
+    val pending =
+        chemo.copy(
+            addedBy = "sam",
+            addedByName = "Sam",
+            confirmation = PrescriptionConfirmation.PENDING,
+        )
+    setCaregiverContent(filled.copy(prescriptions = listOf(pending), caregiverUid = "marc"))
+
+    assertTextInside(
+        context.getString(R.string.added_by_not_confirmed, "Sam"),
+        C.Tag.prescriptionsItem(pending.id),
+    )
+  }
+
+  @Test
+  fun toReview_showsItsDatePrescriberEveryMedicationAndWhoAddedIt() {
+    val pending =
+        chemo.copy(
+            addedBy = "sam",
+            addedByName = "Sam",
+            confirmation = PrescriptionConfirmation.PENDING,
+        )
+    setContent(loaded.copy(prescriptions = listOf(pending)))
+
+    val card = C.Tag.prescriptionsItem(pending.id)
+    // The same fields as the other cards, in the same order
+    val texts =
+        listOf(
+            "Sep 29, 2026",
+            "Dr. Martin",
+            "Ondansetron, Dexamethasone",
+            context.getString(R.string.added_by_not_confirmed, "Sam"),
+        )
+    texts.forEach { assertTextInside(it, card) }
+    assertEquals(texts.sortedBy { yOfText(it) }, texts)
+  }
+
+  @Test
+  // Draws real pixels, so the colors can be read
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun cardsAndChips_showWhatRunsEndedOrIsToReview_inTheirColors_inBothThemes() {
+    lateinit var scheme: ColorScheme
+    lateinit var lake: LakeColors
+    lateinit var type: Typography
+    var dark by mutableStateOf(false)
+    val toReview =
+        prescription("review", "2026-09-28", "Aprepitant")
+            .copy(
+                addedBy = "sam",
+                addedByName = "Sam",
+                confirmation = PrescriptionConfirmation.PENDING,
+            )
+    composeTestRule.setContent {
+      OncompanionTheme(darkTheme = dark) {
+        scheme = MaterialTheme.colorScheme
+        lake = MaterialTheme.lakeColors
+        type = MaterialTheme.typography
+        PrescriptionsContent(
+            uiState = loaded.copy(prescriptions = listOf(toReview, chemo, nausea)),
+            onBack = {},
+            onAdd = {},
+            onScan = {},
+            onRetry = {},
+            onOpen = {},
+        )
+      }
+    }
+    fun card(id: String) =
+        composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem(id)).performScrollTo()
+    fun middleOf(id: String) =
+        with(card(id).fetchSemanticsNode()) {
+          (boundsInRoot.height / layoutInfo.density.density / 2).dp
+        }
+    fun status(id: String) =
+        composeTestRule.onNodeWithTag(
+            C.Tag.prescriptionsMedicationStatus(id),
+            useUnmergedTree = true,
+        )
+
+    for (theme in listOf(false, true)) {
+      composeTestRule.runOnIdle { dark = theme }
+      val where = if (theme) "dark" else "light"
+      // A medication in its period: a primary chip with its dot; an ended one: a stone chip, no dot
+      status("chemo-0")
+          .performScrollTo()
+          .assertTextStyle(type.labelMedium, scheme.onPrimaryContainer)
+      assertSameColor(
+          "$where: running chip",
+          scheme.primaryContainer,
+          status("chemo-0").colorAt(0.dp, 0.dp),
+      )
+      assertSameColor("$where: running dot", scheme.primary, dotLeftOf(status("chemo-0")))
+      status("chemo-1").assertTextStyle(type.labelMedium, scheme.onSurfaceVariant)
+      assertSameColor("$where: ended chip", lake.stone.chip, status("chemo-1").colorAt(0.dp, 0.dp))
+      assertSameColor("$where: no dot when ended", lake.stone.chip, dotLeftOf(status("chemo-1")))
+      composeTestRule
+          .onNodeWithText("Dexamethasone", useUnmergedTree = true)
+          .assertTextStyle(type.titleMedium, scheme.onSurfaceVariant)
+      // An active prescription on a stone card; a completed one keeps only its outline, dimmed
+      assertSameColor(
+          "$where: active card",
+          lake.stone.card,
+          card("chemo").colorAt(6.dp, middleOf("chemo")),
+      )
+      assertSameColor(
+          "$where: completed card",
+          lake.stone.page,
+          card("nausea").colorAt(6.dp, middleOf("nausea")),
+      )
+      composeTestRule
+          .onNodeWithText("Dr. Dubois", useUnmergedTree = true)
+          .assertTextStyle(type.titleMedium, scheme.onSurfaceVariant)
+      // The one to review stands out: dawn container inside a secondary border
+      assertSameColor(
+          "$where: to review",
+          scheme.secondaryContainer,
+          card("review").colorAt(6.dp, middleOf("review")),
+      )
+      assertSameColor(
+          "$where: to review border",
+          scheme.secondary,
+          card("review").colorAt(0.dp, middleOf("review")),
+      )
+    }
+  }
+
+  @Test
+  // Draws real pixels, so the colors can be read
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun addedByYou_chipIsColoredByWhereThePrescriptionIs() {
+    lateinit var scheme: ColorScheme
+    lateinit var lake: LakeColors
+    fun added(p: Prescription, confirmation: PrescriptionConfirmation) =
+        p.copy(addedBy = "caregiver", addedByName = "Sam", confirmation = confirmation)
+    composeTestRule.setContent {
+      OncompanionTheme(darkTheme = false) {
+        scheme = MaterialTheme.colorScheme
+        lake = MaterialTheme.lakeColors
+        PrescriptionsContent(
+            uiState =
+                filled.copy(
+                    prescriptions =
+                        listOf(
+                            added(chemo, PrescriptionConfirmation.PENDING),
+                            added(fever, PrescriptionConfirmation.CONFIRMED),
+                            added(nausea, PrescriptionConfirmation.REJECTED),
+                        ),
+                    caregiverUid = "caregiver",
+                ),
+            onBack = {},
+            onAdd = {},
+            onScan = {},
+            onRetry = {},
+            onOpen = {},
+            caregiverOf = "Anne",
+        )
+      }
+    }
+
+    // Waiting is neutral, accepted is primary, rejected is the error color
+    val chips =
+        listOf(
+            R.string.prescriptions_waiting_for to lake.stone.chip,
+            R.string.prescriptions_accepted_by to scheme.primaryContainer,
+            R.string.prescriptions_rejected_by to scheme.errorContainer,
+        )
+    for ((text, container) in chips) {
+      val chip =
+          composeTestRule
+              .onNodeWithText(context.getString(text, "Anne"), useUnmergedTree = true)
+              .performScrollTo()
+      assertSameColor(context.getString(text, "Anne"), container, chip.colorAt(0.dp, 0.dp))
+    }
+  }
+
+  /** The color just left of this chip's text, where a running medication's dot is drawn. */
+  private fun dotLeftOf(text: SemanticsNodeInteraction): Color {
+    val node = text.fetchSemanticsNode()
+    val x = node.boundsInRoot.left - with(node.layoutInfo.density) { 7.dp.toPx() }
+    val pixels = composeTestRule.onRoot().captureToImage().toPixelMap()
+    return pixels[x.toInt(), node.boundsInRoot.center.y.toInt()]
+  }
+
+  @Test
+  fun addedByYou_saysWhereItIsUnderThePrescriber_soALongNameKeepsTheCardsWidth() {
+    val accepted =
+        nausea.copy(
+            addedBy = "caregiver",
+            addedByName = "Sam",
+            confirmation = PrescriptionConfirmation.CONFIRMED,
+        )
+    setCaregiverContent(filled.copy(prescriptions = listOf(accepted), caregiverUid = "caregiver"))
+
+    val prescriber =
+        composeTestRule
+            .onNode(
+                hasText("Dr. Dubois") and
+                    hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("nausea"))),
+                useUnmergedTree = true,
+            )
+            .getBoundsInRoot()
+    val state =
+        composeTestRule
+            .onNodeWithText(
+                context.getString(R.string.prescriptions_accepted_by, "Anne"),
+                useUnmergedTree = true,
+            )
+            .getBoundsInRoot()
+    assertTrue("state under the prescriber", state.top >= prescriber.bottom)
   }
 
   // ----- Caregiver mode -----
@@ -1174,6 +1464,29 @@ class PrescriptionsScreenTest {
     val last = composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("p30")).getBoundsInRoot()
     val gap = list.bottom - last.bottom
     assertTrue("gap $gap", gap < 24.dp)
+  }
+
+  @Test
+  @Config(fontScale = 2f)
+  // Measures text as a device does, so the name takes its real width
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun longMedicationName_atTheLargestFont_putsItsStatusUnderIt() {
+    val long = prescription("long", "2026-09-29", "Medication with a very long name to read")
+    setContent(loaded.copy(prescriptions = listOf(long.lasting(5))))
+
+    val name =
+        composeTestRule
+            .onNode(
+                hasText("Medication with a very long name to read") and
+                    hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("long"))),
+                useUnmergedTree = true,
+            )
+            .getBoundsInRoot()
+    val status =
+        composeTestRule
+            .onNodeWithTag(C.Tag.prescriptionsMedicationStatus("long-0"), useUnmergedTree = true)
+            .getBoundsInRoot()
+    assertTrue("status under the name", status.top >= name.bottom)
   }
 
   // ---- a prescription a caregiver added ----

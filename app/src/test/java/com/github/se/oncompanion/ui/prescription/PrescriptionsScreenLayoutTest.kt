@@ -44,6 +44,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -99,13 +100,22 @@ class PrescriptionsScreenLayoutTest {
               listOf(medication("injection-0", "Filgrastim injection", today.plusDays(5), 3)),
       )
 
-  /** Taken without an end. */
+  /** No end date recorded; its name is long enough to wrap, even on a phone held sideways. */
   private val pain =
       Prescription(
           id = "pain",
           prescribedBy = "Dr. Dubois",
           prescribedOn = today.minusDays(20),
-          medications = listOf(medication("pain-0", "Paracetamol 1 g", today.minusDays(20), null)),
+          medications =
+              listOf(
+                  medication(
+                      "pain-0",
+                      "Paracetamol 1 g effervescent tablets, dissolved in a glass of water " +
+                          "and taken after meals, up to three times a day",
+                      today.minusDays(20),
+                      null,
+                  )
+              ),
       )
 
   /** Finished last month. */
@@ -244,6 +254,7 @@ class PrescriptionsScreenLayoutTest {
       assertActionsWhole(
           "${case.name}, ${prescription.id}",
           hasClickAction() and (hasTestTag(item) or hasAnyAncestor(hasTestTag(item))),
+          card = item,
       )
     }
     // On a short window, the add buttons end the list: both whole
@@ -290,17 +301,26 @@ class PrescriptionsScreenLayoutTest {
     }
   }
 
-  /** Each action is fully visible once scrolled to. */
-  private fun assertActionsWhole(where: String, matcher: SemanticsMatcher) {
+  /**
+   * Each action is fully visible once scrolled to. Only the [card] itself, which opens wherever it
+   * is tapped, may be taller than the list (two medications at the largest font, held sideways): it
+   * then fills the list. The buttons on it are always whole.
+   */
+  private fun assertActionsWhole(where: String, matcher: SemanticsMatcher, card: String? = null) {
     val actions = compose.onAllNodes(matcher)
     for (index in actions.fetchSemanticsNodes().indices) {
       val action = actions[index]
       if (hasAnyAncestor(hasScrollAction()).matches(action.fetchSemanticsNode())) {
         action.performScrollTo()
       }
-      val label = action.fetchSemanticsNode().config.getOrNull(SemanticsProperties.TestTag)
+      val node = action.fetchSemanticsNode()
+      val label = node.config.getOrNull(SemanticsProperties.TestTag)
       try {
-        action.assertIsFullyVisible()
+        val list = compose.onNodeWithTag(C.Tag.prescriptions_list).takeIf { card != null }
+        val listHeight = list?.fetchSemanticsNode()?.boundsInRoot?.height ?: Float.MAX_VALUE
+        if (label == card && node.size.height > listHeight) {
+          assertEquals("fills the list", listHeight, node.boundsInRoot.height, 1f)
+        } else action.assertIsFullyVisible()
       } catch (e: AssertionError) {
         throw AssertionError("$where: ${label ?: "action $index"}: ${e.message}", e)
       }
