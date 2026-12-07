@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
@@ -17,6 +16,7 @@ import com.github.se.oncompanion.model.settings.*
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertNoTextIsClipped
 import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.assertTextIsNotClipped
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
@@ -130,14 +130,7 @@ class AppearanceScreenTest {
       text.assertNoWordIsCut()
       text.assertTextIsNotClipped()
     }
-    val texts =
-        compose.onAllNodes(
-            SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
-            useUnmergedTree = true,
-        )
-    for (index in 0 until texts.fetchSemanticsNodes().size) {
-      texts[index].assertTextIsNotClipped()
-    }
+    compose.assertNoTextIsClipped()
     compose.onNodeWithTag(C.Tag.settings_back).assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.settings_back).performClick()
     assertEquals(1, backs)
