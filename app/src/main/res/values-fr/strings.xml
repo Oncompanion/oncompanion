@@ -1154,4 +1154,13 @@
     <!-- Event reminders -->
     <!-- Text of an event reminder: %1$s is the event date and time, %2$s is its place. -->
     <string name="event_reminder_with_location">%1$s · %2$s</string>
+
+    <!-- Guided tour: the card of each step. "1 of 10": the step shown, then how many there are -->
+    <string name="tour_progress">%1$d sur %2$d</string>
+    <!-- Its actions: Start on the first step, Next, then Finish on the last -->
+    <string name="tour_start">Commencer</string>
+    <string name="tour_next">Suivant</string>
+    <string name="tour_finish">Terminer</string>
+    <string name="tour_back">Retour</string>
+    <string name="tour_skip">Passer</string>
 </resources>
