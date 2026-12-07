@@ -22,6 +22,7 @@ import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
+import com.github.se.oncompanion.model.reminder.FakeNotificationPreferencesRepository
 import com.github.se.oncompanion.model.symptom.DismissedSummaryCardsInMemory
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
@@ -164,6 +165,7 @@ class OverviewSummaryCardTest {
             takenDosesRepository = FakeTakenDosesRepository(),
             symptomRepository = FakeSymptomRepository(),
             dismissedSummaryCards = DismissedSummaryCardsInMemory(),
+            notificationPreferences = FakeNotificationPreferencesRepository(),
         )
     lateinit var navigationActions: RecordingNavigationActions
     val show = {
