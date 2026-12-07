@@ -64,6 +64,7 @@ import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.EndToEndTestDriver
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.ScriptedSpeechRecognizer
+import com.github.se.oncompanion.utils.awaitScrolledTo
 import com.github.se.oncompanion.utils.hasRegisteredAlarm
 import com.github.se.oncompanion.utils.registeredAlarmCount
 import com.google.firebase.firestore.Source
@@ -918,11 +919,17 @@ class M1EndToEndTest {
     ui.tag(C.Tag.appointmentReminder("ONE_DAY")).performScrollTo().performClick()
     ui.tag(C.Tag.appointment_reminder).assertTextContains("1 day before")
     // Saving returns to the calendar, on the appointment's day
-    ui.open(
-        C.Tag.appointment_save,
-        hasTestTag(C.Tag.planning_screen) and hasAnyDescendant(hasText(title)),
-    )
+    ui.open(C.Tag.appointment_save, hasTestTag(C.Tag.planning_screen))
+    scrollPlanningTo(title)
+    ui.waitFor(hasText(title)).assertIsDisplayed()
   }
+
+  /**
+   * Scrolls Planning's list to [text] once it is there: the day's medications and the notification
+   * notice can fill a small phone's list, whatever the weekday.
+   */
+  private fun scrollPlanningTo(text: String) =
+      compose.awaitScrolledTo(C.Tag.planning_list, hasText(text), timeoutMillis = 15_000)
 
   /** The link between Planning and the Overview: the new appointment is the next one there. */
   private fun seeNextAppointmentOnOverview(title: String) {
@@ -960,11 +967,10 @@ class M1EndToEndTest {
     ui.open(C.Tag.bottom_navigation_tab_planning, hasTestTag(C.Tag.planning_screen))
     selectTomorrowInPlanning()
 
-    ui.waitFor(
-        hasTestTag(C.Tag.planning_screen) and
-            hasAnyDescendant(hasText(title)) and
-            hasAnyDescendant(hasText(appointment))
-    )
+    for (text in listOf(appointment, title)) {
+      scrollPlanningTo(text)
+      ui.waitFor(hasText(text)).assertIsDisplayed()
+    }
     ui.open(C.Tag.bottom_navigation_tab_overview, hasTestTag(C.Tag.overview_greeting))
   }
 
