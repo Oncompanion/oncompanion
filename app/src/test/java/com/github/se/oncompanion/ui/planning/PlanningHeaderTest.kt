@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.planning
@@ -119,6 +120,7 @@ class PlanningHeaderTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapePutsTheSwitcherInTheBarWithAddVisible() {
     render(state = withItem)
@@ -178,6 +180,7 @@ class PlanningHeaderTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun largeFontPutsAddInTheBarAndKeepsTheSwitcherReachable() {
     render(fontScale = 2f, state = withItem)
     compose.onNodeWithTag(C.Tag.planning_add).assertIsFullyVisible()

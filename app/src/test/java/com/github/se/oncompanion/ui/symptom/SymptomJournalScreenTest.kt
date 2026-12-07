@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -57,6 +58,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [SymptomJournalScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -166,6 +168,7 @@ class SymptomJournalScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun error_at200PercentInShortLandscape_canScrollToRetry() {
     var retries = 0
@@ -545,6 +548,7 @@ class SymptomJournalScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun screen_keepsTheEntriesAndTheScrollPosition_acrossARotation() {
     // Enough entries to scroll in landscape, the newest (e0) first
@@ -617,6 +621,7 @@ class SymptomJournalScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_symptomsNotShared_isFullyVisibleInLandscape() {
     setCaregiverContent(loaded.copy(isNotShared = true, canAdd = false))
@@ -655,6 +660,7 @@ class SymptomJournalScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_longJournal_endsWithoutTheAddButtonsSpace() {
     // Enough entries to scroll in landscape, the newest first
@@ -671,6 +677,7 @@ class SymptomJournalScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun longJournal_lastEntryEndsAboveTheAddButton() {
     val entries =
@@ -836,6 +843,7 @@ class SymptomJournalScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun weekCard_isFullyVisibleInLandscape() {
     setContent(filled)
@@ -844,6 +852,7 @@ class SymptomJournalScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w411dp-h891dp", fontScale = 2f)
   fun weekCard_isFullyVisibleAt200PercentFont() {
     setContent(filled)

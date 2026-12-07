@@ -2,9 +2,9 @@
 # Co-authored-by: Claude Code <noreply@anthropic.com>
 #
 # Runs one shard of the connected tests on the running emulator, without Gradle: waits for the
-# "Build APKs" job of this run, waits until Android can install, installs its two APKs, runs this
-# shard's test methods with AndroidJUnitRunner's testFile (shared out by connected_shards.py), then
-# saves the JUnit report and the coverage.
+# "Build APKs" job of this run, waits until Android can install, installs its two APKs, waits until
+# no error dialog holds the focus, runs this shard's test methods with AndroidJUnitRunner's testFile
+# (shared out by connected_shards.py), then saves the JUnit report and the coverage.
 #
 # Usage: run-connected-shard.sh <shard, from 1> <number of shards>
 # Needs GH_TOKEN, GITHUB_RUN_ID and GITHUB_REPOSITORY (set by GitHub Actions).
@@ -16,6 +16,13 @@ app_id=com.github.se.oncompanion
 runner=$app_id.test/$app_id.utils.OncompanionTestRunner
 coverage_on_device=/data/data/$app_id/coverage.ec
 tests_on_device=/data/local/tmp/shard-tests.txt
+
+# Right after boot, the emulator runner sends a key to unlock the screen. On a slow boot it reaches
+# the launcher before the launcher has a window, and about 15 s later Android shows its "isn't
+# responding" dialog, which keeps the focus from the app under test. This script starts a few
+# seconds before that dialog, so hiding error dialogs now usually stops it from opening. Best
+# effort: the device may not answer yet, and the setting is put again once it does (below)
+timeout 10 adb shell settings put global hide_error_dialogs 1 || true
 
 # The emulator booted while the APKs were being built: wait for them (at most 15 min). Every 30 s:
 # each run's waits share GITHUB_TOKEN's 1,000 API calls per hour with every other run of the repo
@@ -69,6 +76,36 @@ install_apk() {
   done
 }
 
+# An error dialog that opened before error dialogs were hidden stays in front of everything: the
+# tests that don't wait for the focus pass under it, then the first one that does (Espresso's
+# pressBack, onView or a rotation) fails with RootViewWithoutFocusException. Hiding error dialogs
+# doesn't close one already open, but killing its app does. Waits until the home screen has the
+# focus, at most 1 min. Reopening it with an intent, not a key: a key is what caused the dialog
+wait_for_home_focus() {
+  local home="" focus="" deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    # Read again until the device answers: under set -e, a failed read here would end the shard
+    [ -n "$home" ] || home=$(timeout 10 adb shell cmd package resolve-activity --brief \
+      -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n 1 | tr -d '\r') || true
+    home=${home%%/*}
+    # Only the displays section: the full dump starts with the focus as it was at the last ANR
+    # awk reads all of it, so adb never ends on a closed pipe (pipefail)
+    focus=$(timeout 10 adb shell dumpsys window displays |
+      awk '/mCurrentFocus=/ && !found { found = 1; print }' | tr -d '\r' || true)
+    [[ "$focus" == *" $home/"* ]] && return 0
+    # The dialog's window is titled "Application Not Responding: <package>" ("Error" for a crash)
+    if [[ "$focus" =~ Application\ (Not\ Responding|Error):\ ([^ }]+) ]]; then
+      echo "Closing the error dialog of ${BASH_REMATCH[2]}, which holds the focus"
+      timeout 10 adb shell am force-stop "${BASH_REMATCH[2]}" || true
+    fi
+    timeout 10 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME \
+      > /dev/null || true
+    sleep 2
+  done
+  echo "The home screen didn't get the focus within 1 min. Focus: ${focus:-none}"
+  exit 1
+}
+
 # When the shard fails, the emulator is killed right after this script, before the recording below
 # has caught up with the log, so its end is missing: the log as it is then is dumped beside it. A
 # separate file, as the dump only holds the last 2 MB of the log while the recording holds it all.
@@ -97,6 +134,7 @@ if [ "$settle" -gt 0 ]; then
   echo "Letting the emulator settle for $settle s"
   sleep "$settle"
 fi
+wait_for_home_focus
 
 # This shard's tests, shared out by their recorded time (connected_shards.py): the runner lists
 # every test without running it, and each shard picks its share of the same list

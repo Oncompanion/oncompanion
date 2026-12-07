@@ -292,6 +292,9 @@ private fun SessionNavHost(
       composable(Screen.JOIN_CIRCLE) {
         JoinCareCircleScreen(
             viewModel = viewModel { JoinCareCircleViewModel() },
+            onBack =
+                dropUnlessResumed { navigationActions.goBack() }
+                    .takeIf { navController.previousBackStackEntry != null },
             // Joined: choose whose care to follow (straight to them with a single patient)
             onDone = { navigationActions.navigateAndClearBackStack(Route.WHOSE_CARE) },
             onOpenProfile = { navigationActions.navigateTo(Screen.PROFILE) },

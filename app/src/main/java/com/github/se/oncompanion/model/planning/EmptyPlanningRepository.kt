@@ -2,18 +2,10 @@
 
 package com.github.se.oncompanion.model.planning
 
-import com.github.se.oncompanion.model.carecircle.CarePermission
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
 /**
- * Empty source for the initial Planning tab until owning-feature repositories are connected. Emits
- * immediately without Firebase or sample appointments; Planning has no store of its own.
+ * A Planning source with nothing in it that emits at once, without Firebase: for tests where
+ * Planning's content doesn't matter (AppNavHostTest, PlanningNavigationTest).
  */
-object EmptyPlanningRepository : PlanningRepository {
-  override fun observeItems(
-      ownerUid: String,
-      range: PlanningRange,
-      sections: Set<CarePermission>,
-  ): Flow<List<PlanningItem>> = flowOf(emptyList())
-}
+val EmptyPlanningRepository = PlanningRepository { _, _, _ -> flowOf(emptyList()) }

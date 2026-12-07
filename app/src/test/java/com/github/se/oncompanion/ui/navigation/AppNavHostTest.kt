@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -1118,7 +1119,7 @@ class AppNavHostTest {
     composeTestRule.onNodeWithTag(C.Tag.whose_care_follow_new).performScrollTo().performClick()
     waitForTag(C.Tag.join_circle_screen)
 
-    Espresso.pressBack()
+    composeTestRule.onNodeWithTag(C.Tag.join_circle_back).performScrollTo().performClick()
 
     // Back on Anne's day, the sheet closed rather than opened again over it
     waitForTag(C.Tag.overview_whose_care)
@@ -1582,8 +1583,39 @@ class AppNavHostTest {
     composeTestRule.onNodeWithTag(C.Tag.whose_care_join_another).performClick()
     composeTestRule.onNodeWithTag(C.Tag.join_circle_screen).assertIsDisplayed()
 
-    composeTestRule.runOnIdle { NavigationActions(navController).goBack() }
+    composeTestRule.onNodeWithTag(C.Tag.join_circle_back).performScrollTo().performClick()
     composeTestRule.onNodeWithTag(C.Tag.whose_care_screen).assertIsDisplayed()
+  }
+
+  @Test
+  fun joinAnother_repeatedBackDoesNotPopThePreviousScreen() {
+    val (auth, invites, circles) = followingCaregiver("p-anne" to "Anne")
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+    )
+    waitForTag(C.Tag.overview_whose_care)
+    composeTestRule.runOnIdle { navController.navigate(Screen.WHOSE_CARE_SWITCH) }
+    waitForTag(C.Tag.whose_care_join_another)
+    composeTestRule.onNodeWithTag(C.Tag.whose_care_join_another).performClick()
+    waitForTag(C.Tag.join_circle_back)
+    val back =
+        composeTestRule
+            .onNodeWithTag(C.Tag.join_circle_back)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.OnClick]
+            .action!!
+    // Both taps use the leaving screen's callback, without a frame between them.
+    composeTestRule.runOnUiThread {
+      back()
+      back()
+    }
+    waitForTag(C.Tag.whose_care_screen)
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.WHOSE_CARE, navController.currentDestination?.route)
+    }
   }
 
   @Test
@@ -1637,6 +1669,7 @@ class AppNavHostTest {
   fun joinACareCircle_profileOpensTheProfile_andBackReturnsToJoin() {
     setNavHost(Route.JOIN_CIRCLE)
     composeTestRule.onNodeWithTag(C.Tag.join_circle_screen).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.join_circle_back).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.join_circle_join_button).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.join_circle_profile).performClick()
     composeTestRule.runOnIdle {

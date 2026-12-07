@@ -252,7 +252,6 @@ class M1EndToEndTest {
               failure = "The notification must open the matching appointment.",
           )
           .assertIsDisplayed()
-      device.executeShellCommand("screencap -p /sdcard/Download/oncompanion-reminder-detail.png")
     } finally {
       scheduler.cancel(key)
       opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
@@ -408,7 +407,6 @@ class M1EndToEndTest {
       val notification =
           device.wait(Until.findObject(By.pkg("com.android.systemui").text(title)), 10_000)
       assertTrue("The system shade shows the event notification", notification != null)
-      device.executeShellCommand("screencap -p /sdcard/Download/oncompanion-event-reminder.png")
       notification.click()
       opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
       compose.waitForIdle()
@@ -421,9 +419,6 @@ class M1EndToEndTest {
       if (!detailShown) device.dumpWindowHierarchy(hierarchy)
       assertTrue("Event detail opens from the Android notification: $hierarchy", detailShown)
       assertTrue(device.wait(Until.hasObject(By.text(title)), 10_000))
-      device.executeShellCommand(
-          "screencap -p /sdcard/Download/oncompanion-event-reminder-detail.png"
-      )
     } finally {
       scheduler.cancel(key)
       opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
@@ -505,9 +500,6 @@ class M1EndToEndTest {
       compose.waitUntil(timeoutMillis = 15_000) { manager.activeNotifications.any(posted) }
       device.openNotification()
       device.wait(Until.hasObject(By.text("Fictional tablet")), 5_000)
-      device.executeShellCommand(
-          "screencap -p /sdcard/Download/oncompanion-medication-reminder.png"
-      )
       device.pressBack()
       manager.activeNotifications.first(posted).notification.contentIntent.send()
       opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
@@ -520,9 +512,6 @@ class M1EndToEndTest {
               failure = "The notification must open the matching prescription.",
           )
           .assertIsDisplayed()
-      device.executeShellCommand(
-          "screencap -p /sdcard/Download/oncompanion-medication-reminder-prescription.png"
-      )
     } finally {
       ReminderSchedulerProvider.scheduler.cancel(key)
       opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
