@@ -433,6 +433,16 @@ class CircleSheetViewModelTest {
   private fun noteSent(at: Instant, noteId: String = note.id) =
       added(noteId, at).copy(kind = NotificationKind.NOTE_SENT)
 
+  /** A clock that moves with the test's time, so a deadline passes as the scheduler advances. */
+  private val movingClock =
+      object : Clock() {
+        override fun getZone() = zurich
+
+        override fun withZone(zone: ZoneId?) = this
+
+        override fun instant() = now.plusMillis(dispatcher.scheduler.currentTime)
+      }
+
   @Test
   fun aMissingNote_isOnItsWay_forAnHourAfterItsNotification_thenGone() = runViewModelTest {
     // Both missing: one sent 59 minutes ago, the other 61
@@ -448,15 +458,6 @@ class CircleSheetViewModelTest {
 
   @Test
   fun aMissingNote_turnsGoneWhileTheSheetIsOpen_andShowsIfItArrivesAfter() = runViewModelTest {
-    // A clock that moves with the test's time
-    val movingClock =
-        object : Clock() {
-          override fun getZone() = zurich
-
-          override fun withZone(zone: ZoneId?) = this
-
-          override fun instant() = now.plusMillis(dispatcher.scheduler.currentTime)
-        }
     notifications.deliver(uid, noteSent(now - Duration.ofMinutes(30)))
     val vm = viewModel(movingClock)
     runCurrent()
@@ -475,6 +476,31 @@ class CircleSheetViewModelTest {
     val card = vm.circleState.days.single().cards.single()
     assertEquals(CircleItem.OfNote(note), card.item)
     assertFalse(card.onItsWay)
+  }
+
+  @Test
+  fun severalMissingNotes_eachTurnGoneAtItsOwnHour() = runViewModelTest {
+    // Delivered out of order: gone in 10, then 30, then 50 minutes
+    notifications.deliver(uid, noteSent(now - Duration.ofMinutes(30), "middle"))
+    notifications.deliver(uid, noteSent(now - Duration.ofMinutes(50), "first"))
+    notifications.deliver(uid, noteSent(now - Duration.ofMinutes(10), "last"))
+    val vm = viewModel(movingClock)
+    fun onTheirWay() =
+        vm.circleState.days
+            .single()
+            .cards
+            .filter { it.onItsWay }
+            .map { it.notification.itemId }
+            .toSet()
+    runCurrent()
+    assertEquals(setOf("first", "middle", "last"), onTheirWay())
+
+    for ((minutes, left) in
+        listOf(11 to setOf("middle", "last"), 20 to setOf("last"), 20 to emptySet())) {
+      dispatcher.scheduler.advanceTimeBy(Duration.ofMinutes(minutes.toLong()).toMillis())
+      runCurrent()
+      assertEquals(left, onTheirWay())
+    }
   }
 
   @Test
@@ -559,15 +585,6 @@ class CircleSheetViewModelTest {
 
   @Test
   fun anInvitationExpiringWhileTheSheetIsOpen_leaves_andAloneLeavesNobodyYet() = runViewModelTest {
-    // A clock that moves with the test's time
-    val movingClock =
-        object : Clock() {
-          override fun getZone() = zurich
-
-          override fun withZone(zone: ZoneId?) = this
-
-          override fun instant() = now.plusMillis(dispatcher.scheduler.currentTime)
-        }
     circle.setMembers(uid, emptyList())
     // One minute left, and nothing else in the circle
     val sentAt = now.minus(CareCircleInvite.VALIDITY).plusSeconds(60)
