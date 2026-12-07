@@ -5,12 +5,15 @@ package com.github.se.oncompanion.model.symptom
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.model.session.SessionAccess
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -23,6 +26,11 @@ class DismissedSummaryCardsPreferencesTest {
       ApplicationProvider.getApplicationContext<Context>()
           .getSharedPreferences("dismissed_summary_cards_test", Context.MODE_PRIVATE)
           .also { it.edit().clear().commit() }
+
+  @After
+  fun reopenSession() {
+    SessionAccess.reopen()
+  }
 
   @Test
   fun dismissedCards_areKeptPerAccount_andStayAfterTheAppRestarts() = runTest {
@@ -41,5 +49,22 @@ class DismissedSummaryCardsPreferencesTest {
     val restarted = DismissedSummaryCardsPreferences(preferences)
     assertEquals(setOf("a3"), restarted.observe("paul").first())
     assertEquals(emptySet<String>(), restarted.observe("bob").first())
+  }
+
+  @Test
+  fun signingOut_stopsTheObservation_andSavesNoDismissal_butKeepsTheAccountsEntries() = runTest {
+    val cards = DismissedSummaryCardsPreferences(preferences)
+    cards.dismiss("anne", "a1")
+    val following =
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+          cards.observe("anne").collect {}
+        }
+
+    SessionAccess.stopListeners()
+    cards.dismiss("anne", "a2")
+
+    assertTrue("sign-out stopped it", following.isCompleted)
+    SessionAccess.reopen()
+    assertEquals(setOf("a1"), cards.observe("anne").first())
   }
 }

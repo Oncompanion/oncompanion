@@ -468,7 +468,8 @@ class OverviewViewModel(
 
   /**
    * Follows the summary cards the patient dismissed, so one dismissed never comes back, even after
-   * the app is reopened. They are kept on the phone, so reading them doesn't fail.
+   * the app is reopened. They are kept on the phone: reading them fails only once sign-out started,
+   * when the screen is about to close.
    */
   private fun followDismissed() {
     dismissedObservation?.cancel()
@@ -477,6 +478,7 @@ class OverviewViewModel(
     dismissedObservation =
         dismissedSummaryCards
             .observe(uid)
+            .catch { e -> Log.w(TAG, "Couldn't read the dismissed summary cards", e) }
             .onEach { ids ->
               dismissed = ids
               _uiState.update { it.withItems(items.value, it.now) }

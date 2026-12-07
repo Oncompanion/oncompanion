@@ -2,6 +2,8 @@
 
 package com.github.se.oncompanion.ui.overview
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.domain.planning.followedPlanning
@@ -14,8 +16,10 @@ import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
+import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.symptom.DismissedSummaryCards
 import com.github.se.oncompanion.model.symptom.DismissedSummaryCardsInMemory
+import com.github.se.oncompanion.model.symptom.DismissedSummaryCardsPreferences
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.ui.VirtualClock
@@ -37,6 +41,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -95,6 +100,11 @@ class SummaryCardTest {
       )
 
   private fun OverviewViewModel.card() = uiState.value.summaryCard?.appointmentId
+
+  @After
+  fun reopenSession() {
+    SessionAccess.reopen()
+  }
 
   @Test
   fun theCard_showsFromAnHourBefore_untilTwoHoursAfterTheStart() {
@@ -198,6 +208,42 @@ class SummaryCardTest {
     reopened.dismissSummaryCard("b")
     ShadowLooper.idleMainLooper()
     assertNull(reopened.card())
+  }
+
+  @Test
+  fun dismissals_stayWithTheirAccountAcrossSignOut_areNotSavedDuringIt_norShownToTheNextAccount() {
+    val dismissed =
+        DismissedSummaryCardsPreferences(
+            ApplicationProvider.getApplicationContext<Context>()
+                .getSharedPreferences("summary_card_test", Context.MODE_PRIVATE)
+                .also { it.edit().clear().commit() }
+        )
+    // "a" at 10:00 and "b" at 10:30: at 9:45, the card is for "a"
+    val planning = planning(appointment("a", start), appointment("b", start.plusMinutes(30)))
+    val clock = TestClock(start.minusMinutes(15))
+    val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = it) })
+    val signIn = { uid: String ->
+      runBlocking { auth.signInWithGoogle(uid) }
+      viewModel(planning, clock, dismissed, auth).also { ShadowLooper.idleMainLooper() }
+    }
+    val anne = signIn("anne")
+    anne.dismissSummaryCard("a")
+    ShadowLooper.idleMainLooper()
+    assertEquals("b", anne.card())
+
+    // Signing out: the screen still open saves no dismissal, and one opening then doesn't crash
+    SessionAccess.block()
+    anne.dismissSummaryCard("b")
+    viewModel(planning, clock, dismissed, auth)
+    ShadowLooper.idleMainLooper()
+    auth.signOut()
+    SessionAccess.reopen()
+
+    // Anne again: only "a" is dismissed
+    assertEquals("b", signIn("anne").card())
+    // Paul has an appointment of the same ID: his card shows, none of Anne's choices
+    auth.signOut()
+    assertEquals("a", signIn("paul").card())
   }
 
   @Test
