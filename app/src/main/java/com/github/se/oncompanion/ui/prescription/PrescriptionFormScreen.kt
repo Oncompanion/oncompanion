@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.medication.MedicationDraft
+import com.github.se.oncompanion.domain.medication.PrescriptionDraft
 import com.github.se.oncompanion.domain.medication.scan.MedicationDetail
 import com.github.se.oncompanion.domain.medication.scan.ScannedField
 import com.github.se.oncompanion.model.medication.Medication
@@ -328,7 +329,7 @@ fun PrescriptionFormContent(
             icon = rememberVectorPainter(Icons.Default.Add),
             modifier = Modifier.testTag(C.Tag.prescription_form_add_medication_button),
         )
-        NoteCard(uiState.draft.note, onNoteChange, caregiverOf)
+        NoteCard(uiState.draft, onNoteChange, caregiverOf)
       }
       if (scrollsEverything) FormSaveButton(uiState, onSave, onReject)
     }
@@ -376,10 +377,12 @@ private fun PrescriptionCard(
  * stays as typed, and the field says why it can't be saved.
  */
 @Composable
-private fun NoteCard(note: String, onNoteChange: (String) -> Unit, caregiverOf: String?) {
-  // Saved without the spaces around it, so only those count
-  val length = note.trim().length
-  val tooLong = length > Prescription.MAX_NOTE_LENGTH
+private fun NoteCard(
+    draft: PrescriptionDraft,
+    onNoteChange: (String) -> Unit,
+    caregiverOf: String?,
+) {
+  val tooLong = draft.isNoteTooLong
   FormCard(Modifier.testTag(C.Tag.prescription_form_note_card)) {
     Text(
         text = stringResource(R.string.prescription_note_section).uppercase(),
@@ -387,7 +390,7 @@ private fun NoteCard(note: String, onNoteChange: (String) -> Unit, caregiverOf: 
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     LakeTextField(
-        value = note,
+        value = draft.note,
         onValueChange = onNoteChange,
         label = { Text(stringResource(R.string.prescription_form_note)) },
         isError = tooLong,
@@ -408,7 +411,7 @@ private fun NoteCard(note: String, onNoteChange: (String) -> Unit, caregiverOf: 
             Text(
                 stringResource(
                     R.string.prescription_form_note_counter,
-                    length,
+                    draft.noteLength,
                     Prescription.MAX_NOTE_LENGTH,
                 ),
                 modifier = Modifier.testTag(C.Tag.prescription_form_note_counter),

@@ -22,6 +22,16 @@ data class PrescriptionDraft(
     val medications: List<MedicationDraft>,
     val note: String = "",
 ) {
+  /** How long the note is once saved, without the spaces around it, which don't count. */
+  val noteLength: Int
+    get() = note.trim().length
+
+  /**
+   * Whether the note is longer than a prescription can store, so the form says why it can't save.
+   */
+  val isNoteTooLong: Boolean
+    get() = noteLength > Prescription.MAX_NOTE_LENGTH
+
   /**
    * Whether the draft can be saved: the prescription it makes must be valid. The rules live only in
    * [Prescription.isValid].

@@ -110,8 +110,16 @@ class PrescriptionDraftTest {
       assertEquals(stored.orEmpty(), prescription.toDraft().note)
     }
     // Spaces around it don't count, a character more does
-    assertTrue(draft.copy(note = " $longest ").isValid())
-    assertFalse(draft.copy(note = longest + "a").isValid())
+    for ((typed, length, tooLong) in
+        listOf(
+            Triple(" $longest ", Prescription.MAX_NOTE_LENGTH, false),
+            Triple(longest + "a", Prescription.MAX_NOTE_LENGTH + 1, true),
+        )) {
+      val withNote = draft.copy(note = typed)
+      assertEquals(length, withNote.noteLength)
+      assertEquals(tooLong, withNote.isNoteTooLong)
+      assertEquals(!tooLong, withNote.isValid())
+    }
   }
 
   @Test
