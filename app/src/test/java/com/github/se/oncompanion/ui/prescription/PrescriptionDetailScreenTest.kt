@@ -21,6 +21,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -46,6 +47,7 @@ import com.github.se.oncompanion.ui.common.DeletePhase
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.io.File
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -91,8 +93,11 @@ class PrescriptionDetailScreenTest {
       )
 
   private val loading = PrescriptionDetailUiState()
+
+  /** Wednesday 30 September 2026: Ondansetron is taken, Dexamethasone starts tomorrow. */
+  private val today = LocalDate.of(2026, 9, 30)
   private val shown =
-      PrescriptionDetailUiState(prescription = chemo, load = PrescriptionsLoad.SHOWN)
+      PrescriptionDetailUiState(prescription = chemo, load = PrescriptionsLoad.SHOWN, today = today)
 
   private fun setContent(
       state: PrescriptionDetailUiState,
@@ -356,33 +361,22 @@ class PrescriptionDetailScreenTest {
           context.getString(R.string.prescriptions_no_access_hint_for, patient)
 
   @Test
-  fun shown_headlineListsTheMedicationNames() {
+  fun shown_isTitledByWhoPrescribedIt_thenWhen() {
     setContent(shown)
 
-    assertTextInside("Ondansetron 8 mg, Dexamethasone 4 mg", C.Tag.prescription_detail_content)
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescription_detail_prescribed_by)
+        .assertTextEquals("Dr. Martin")
+    composeTestRule.onNodeWithTag(C.Tag.prescription_detail_date).assertTextEquals("Sep 29, 2026")
+    assert(yOf(C.Tag.prescription_detail_prescribed_by) < yOf(C.Tag.prescription_detail_date))
   }
 
   @Test
-  fun shown_givesWhoPrescribedItAndWhen_withTheirLabels() {
-    setContent(shown)
-
-    assertTextInside("Dr. Martin", C.Tag.prescription_detail_prescribed_by)
-    assertTextInside(
-        context.getString(R.string.prescription_detail_prescribed_by),
-        C.Tag.prescription_detail_prescribed_by,
-    )
-    assertTextInside("Sep 29, 2026", C.Tag.prescription_detail_date)
-    assertTextInside(
-        context.getString(R.string.prescription_detail_date),
-        C.Tag.prescription_detail_date,
-    )
-  }
-
-  @Test
-  fun withoutPrescriber_thereIsNoPrescribedByRow() {
+  fun withoutPrescriber_theTitleIsTheMedicationNames() {
     setContent(shown.copy(prescription = chemo.copy(prescribedBy = null)))
 
     composeTestRule.onNodeWithTag(C.Tag.prescription_detail_prescribed_by).assertDoesNotExist()
+    assertTextInside("Ondansetron 8 mg, Dexamethasone 4 mg", C.Tag.prescription_detail_content)
     composeTestRule.onNodeWithTag(C.Tag.prescription_detail_date).assertIsDisplayed()
   }
 
@@ -394,9 +388,12 @@ class PrescriptionDetailScreenTest {
   }
 
   @Test
-  fun medications_haveAHeadingThenEachOneInOrder() {
+  fun medications_haveAHeadingWithTheirCount_thenEachOneInOrder() {
     setContent(shown)
 
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescription_detail_medications_header)
+        .assertTextEquals("Medications (2)")
     composeTestRule
         .onNode(
             hasTestTag(C.Tag.prescription_detail_medications_header) and isHeading(),
@@ -410,25 +407,62 @@ class PrescriptionDetailScreenTest {
   }
 
   @Test
-  fun medication_showsEverySavedField() {
+  fun medication_showsEverySavedField_underItsLabel() {
     setContent(shown)
 
     val tag = C.Tag.prescriptionDetailMedication("m1")
-    assertTextInside("Ondansetron 8 mg", tag)
-    assertTextInside("1 tablet · Twice a day · 5 days", tag)
-    assertTextInside("Starts Sep 29, 2026", tag)
+    for (text in
+        listOf(
+            "Ondansetron 8 mg",
+            "Dosage",
+            "1 tablet",
+            "Frequency",
+            "Twice a day",
+            "Start date",
+            "Sep 29, 2026",
+            "Duration",
+            "5 days, until Oct\u00A03",
+        )) {
+      assertTextInside(text, tag)
+    }
   }
 
   @Test
-  fun medicationWithOnlyItsName_showsNoEmptyDetailsLine() {
+  fun medicationWithOnlyItsName_showsOnlyItsStartDate() {
     setContent(shown)
 
     val tag = C.Tag.prescriptionDetailMedication("m2")
     assertTextInside("Dexamethasone 4 mg", tag)
-    assertTextInside("Starts Oct 1, 2026", tag)
+    assertTextInside("Oct 1, 2026", tag)
+    for (label in listOf("Dosage", "Frequency", "Duration")) {
+      composeTestRule
+          .onNode(hasText(label) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
+          .assertDoesNotExist()
+    }
+  }
+
+  @Test
+  fun eachField_isReadWithItsLabel() {
+    val reminded = ondansetron.copy(reminderTimes = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)))
+    setContent(shown.copy(prescription = chemo.copy(medications = listOf(reminded))))
+
+    composeTestRule.onNode(hasText("Dosage") and hasText("1 tablet")).assertExists()
     composeTestRule
-        .onNode(hasText("·", substring = true) and hasAnyAncestor(hasTestTag(tag)))
-        .assertDoesNotExist()
+        .onNode(hasText("Frequency") and hasText("Twice a day") and hasText("8:00 AM · 8:00 PM"))
+        .assertExists()
+  }
+
+  @Test
+  fun blankDosageAndFrequency_areLeftOut() {
+    val blank = ondansetron.copy(dosage = "  ", frequency = " ")
+    setContent(shown.copy(prescription = chemo.copy(medications = listOf(blank))))
+
+    val tag = C.Tag.prescriptionDetailMedication("m1")
+    for (label in listOf("Dosage", "Frequency")) {
+      composeTestRule
+          .onNode(hasText(label) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
+          .assertDoesNotExist()
+    }
   }
 
   @Test
@@ -436,7 +470,68 @@ class PrescriptionDetailScreenTest {
     val oneDay = ondansetron.copy(dosage = null, frequency = null, durationDays = 1)
     setContent(shown.copy(prescription = chemo.copy(medications = listOf(oneDay))))
 
-    assertTextInside("1 day", C.Tag.prescriptionDetailMedication("m1"))
+    assertTextInside("1 day, until Sep\u00A029", C.Tag.prescriptionDetailMedication("m1"))
+  }
+
+  @Test
+  fun reminderTimes_goUnderTheFrequency() {
+    val reminded = ondansetron.copy(reminderTimes = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)))
+    setContent(shown.copy(prescription = chemo.copy(medications = listOf(reminded))))
+
+    assertTextInside("8:00 AM · 8:00 PM", C.Tag.prescriptionDetailMedication("m1"))
+  }
+
+  @Test
+  fun eachMedication_saysWhereItIsToday_andTheHeaderHowManyAreActive() {
+    setContent(shown)
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescriptionDetailMedicationStatus("m1"), useUnmergedTree = true)
+        .assertTextEquals("Active · until Oct 3")
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescriptionDetailMedicationStatus("m2"), useUnmergedTree = true)
+        .assertTextEquals("Starts Oct 1")
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescription_detail_status, useUnmergedTree = true)
+        .assertTextEquals("1 of 2 medications active")
+  }
+
+  @Test
+  fun aMedicationWithoutAnEnd_countsAsActive() {
+    val ongoing = ondansetron.copy(durationDays = null)
+    setContent(shown.copy(prescription = chemo.copy(medications = listOf(ongoing))))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescription_detail_status, useUnmergedTree = true)
+        .assertTextEquals("1 medication active")
+  }
+
+  @Test
+  fun withNoMedicationActive_theHeaderSaysNothingOfIt() {
+    setContent(shown.copy(today = LocalDate.of(2026, 9, 1)))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescription_detail_status, useUnmergedTree = true)
+        .assertDoesNotExist()
+  }
+
+  @Test
+  fun thePlanningNote_isForThePatientOnly() {
+    val note = context.getString(R.string.prescription_detail_planning_note)
+    setContent(shown)
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescription_detail_content)
+        .performScrollToNode(hasText(note))
+    composeTestRule.onNodeWithText(note).assertIsDisplayed()
+  }
+
+  @Test
+  fun thePlanningNote_isntShownToACaregiver() {
+    setCaregiverContent(shown)
+
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.prescription_detail_planning_note))
+        .assertDoesNotExist()
   }
 
   @Test
@@ -504,9 +599,9 @@ class PrescriptionDetailScreenTest {
 
     composeTestRule
         .onNodeWithTag(C.Tag.prescription_detail_content)
-        .performScrollToNode(hasTestTag(C.Tag.prescription_detail_delete_button))
+        .performScrollToNode(hasTestTag(C.Tag.prescription_detail_edit_button))
 
-    composeTestRule.onNodeWithTag(C.Tag.prescription_detail_delete_button).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.prescription_detail_edit_button).assertIsDisplayed()
   }
 
   // ----- Delete -----
@@ -514,16 +609,19 @@ class PrescriptionDetailScreenTest {
   private val confirming = shown.copy(delete = DeletePhase.CONFIRMING)
 
   @Test
-  fun shown_deleteButtonUnderEdit_asksForConfirmation() {
+  fun shown_deleteIsTheTrashInTheTopBar_andAsksForConfirmation() {
     var deletes = 0
     setContent(shown, onDelete = { deletes++ })
 
-    assertTextInside(
-        context.getString(R.string.prescription_detail_delete),
-        C.Tag.prescription_detail_delete_button,
+    composeTestRule
+        .onNodeWithContentDescription(context.getString(R.string.prescription_detail_delete))
+        .assertIsDisplayed()
+    // Up with the back arrow, away from Edit at the bottom
+    assert(
+        yOf(C.Tag.prescription_detail_delete_button) < yOf(C.Tag.prescription_detail_edit_button)
     )
     assert(
-        yOf(C.Tag.prescription_detail_edit_button) < yOf(C.Tag.prescription_detail_delete_button)
+        yOf(C.Tag.prescription_detail_delete_button) < yOf(C.Tag.prescription_detail_prescribed_by)
     )
     composeTestRule.onNodeWithTag(C.Tag.prescription_detail_delete_button).performClick()
 
@@ -604,7 +702,9 @@ class PrescriptionDetailScreenTest {
     }
 
     composeTestRule.onNodeWithTag(C.Tag.prescription_detail_content).assertIsDisplayed()
-    assertTextInside("Dr. Martin", C.Tag.prescription_detail_prescribed_by)
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescription_detail_prescribed_by)
+        .assertTextEquals("Dr. Martin")
     composeTestRule.onNodeWithTag(C.Tag.prescription_detail_back_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.prescription_detail_edit_button).performClick()
 

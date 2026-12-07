@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -734,14 +735,16 @@ class M1EndToEndTest {
     ui.open(hasText(name), hasTestTag(C.Tag.medication_detail_prescription))
     ui.waitFor(hasText("20 mg")).assertIsDisplayed()
     ui.open(C.Tag.medication_detail_prescription, hasTestTag(C.Tag.prescription_detail_screen))
-    // The prescription heading may repeat its only medication's name; target the medication row.
+    // The prescription heading may repeat its only medication's name; target the medication card.
     ui.waitFor(
             hasText(name) and
-                SemanticsMatcher("is a prescription medication row") {
-                  it.config
-                      .getOrNull(SemanticsProperties.TestTag)
-                      ?.startsWith(C.Tag.prescriptionDetailMedication("")) == true
-                }
+                hasAnyAncestor(
+                    SemanticsMatcher("is a prescription medication card") {
+                      it.config
+                          .getOrNull(SemanticsProperties.TestTag)
+                          ?.startsWith(C.Tag.prescriptionDetailMedication("")) == true
+                    }
+                )
         )
         .reveal()
         .assertIsDisplayed()

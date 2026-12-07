@@ -746,6 +746,16 @@ object C {
     fun prescriptionDetailMedication(medicationId: String) =
         "prescription_detail_medication_$medicationId"
 
+    /** Where one medication of the prescription detail is today. */
+    fun prescriptionDetailMedicationStatus(medicationId: String) =
+        "prescription_detail_medication_status_$medicationId"
+
+    /** How many of the prescription's medications are active today, under its date. */
+    const val prescription_detail_status = "prescription_detail_status"
+
+    /** The dock at the bottom of the prescription detail, with Edit. */
+    const val prescription_detail_dock = "prescription_detail_dock"
+
     const val prescription_form_not_allowed = "prescription_form_not_allowed"
     const val prescription_form_prescription_card = "prescription_form_prescription_card"
     const val prescription_form_medications_heading = "prescription_form_medications_heading"

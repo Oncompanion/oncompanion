@@ -622,10 +622,19 @@
     <string name="prescription_detail_title">Ordonnance</string>
     <string name="prescription_detail_back">Retour</string>
     <string name="prescription_detail_prescribed_by">Prescrit par</string>
-    <string name="prescription_detail_date">Date</string>
-    <string name="prescription_detail_medications">Médicaments</string>
     <string name="prescription_detail_separator">" · "</string>
-    <string name="prescription_detail_starts">Commence le %1$s</string>
+    <string name="prescription_detail_medications_count">Médicaments (%1$d)</string>
+    <plurals name="prescription_detail_active">
+        <item quantity="one">%1$d médicament en cours</item>
+        <item quantity="many">%1$d sur %2$d médicaments en cours</item>
+        <item quantity="other">%1$d sur %2$d médicaments en cours</item>
+    </plurals>
+    <plurals name="prescription_detail_duration_until">
+        <item quantity="one">%1$d jour, jusqu’au %2$s</item>
+        <item quantity="many">%1$d jours, jusqu’au %2$s</item>
+        <item quantity="other">%1$d jours, jusqu’au %2$s</item>
+    </plurals>
+    <string name="prescription_detail_planning_note">Tant qu’un médicament est en cours, ses prises du jour apparaissent dans votre Planning, où vous cochez chacune.</string>
     <string name="prescription_detail_error_title">Impossible de charger cette ordonnance</string>
     <string name="prescription_detail_error_hint">Veuillez réessayer.</string>
     <string name="prescription_detail_retry">Réessayer</string>
