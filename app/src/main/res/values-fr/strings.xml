@@ -321,6 +321,12 @@
     <string name="symptom_summary_doctor_entries_title">Entrées par jour</string>
     <string name="symptom_summary_doctor_row">%1$s : %2$s, plus forte %3$s, dernière %4$s</string>
     <string name="symptom_summary_doctor_row_no_strength">%1$s : %2$s, aucune intensité donnée</string>
+    <string name="symptom_summary_pdf_subtitle">%1$s · %2$s</string>
+    <string name="symptom_summary_pdf_continued">%1$s (suite)</string>
+    <string name="symptom_summary_pdf_footer">Créé avec oncompanion. Un relevé de ce que %1$s a noté, pas un avis médical.</string>
+    <string name="symptom_summary_pdf_footer_no_name">Créé avec oncompanion. Un relevé de ce qui a été noté, pas un avis médical.</string>
+    <string name="symptom_summary_pdf_page">%1$d / %2$d</string>
+    <string name="symptom_summary_pdf_file_name">Résumé des symptômes %1$s</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>
