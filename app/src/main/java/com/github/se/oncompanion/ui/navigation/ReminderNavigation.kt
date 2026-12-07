@@ -14,10 +14,12 @@ internal fun canOpenReminder(destination: NavDestination?): Boolean =
           it.route in setOf(Route.AUTH, Route.ONBOARDING, Route.ACCOUNT_CHECK)
         }
 
-/** The detail screen a tapped reminder opens. */
+/** The screen a tapped reminder opens. */
 internal fun ReminderTarget.route(): String =
     when (kind) {
       ReminderTarget.Kind.APPOINTMENT -> Screen.appointmentDetail(id)
       ReminderTarget.Kind.EVENT -> Screen.eventDetail(id)
       ReminderTarget.Kind.PRESCRIPTION -> Screen.prescriptionDetail(id)
+      // A deleted appointment gives the default summary: the summary doesn't need it to exist
+      ReminderTarget.Kind.SYMPTOM_SUMMARY -> Screen.symptomSummary(id)
     }

@@ -39,6 +39,7 @@ import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.note.Note
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.symptom.SymptomEntry
@@ -61,6 +62,7 @@ import java.util.Locale
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -318,7 +320,20 @@ class CircleSheetScreenTest {
         .assertIsDisplayed()
   }
 
-  /** One card of each kind, the appointment with a long place, as their open actions are tested. */
+  /** A note long enough to wrap on every screen. */
+  private val note =
+      Note(
+          id = "note-1",
+          text =
+              "Thinking of you today. I'll bring the soup on Thursday, and we can walk by the " +
+                  "lake if you feel up to it",
+          senderUid = "marc",
+      )
+
+  /**
+   * One card of each kind, the appointment with a long place and a long note, as their open actions
+   * are tested.
+   */
   private val everyKind =
       circle.copy(
           days =
@@ -368,6 +383,7 @@ class CircleSheetScreenTest {
                                   )
                               ),
                           ),
+                          itemCard(NotificationKind.NOTE_SENT, note.id, CircleItem.OfNote(note)),
                       ),
                   )
               )
@@ -403,6 +419,7 @@ class CircleSheetScreenTest {
           "Blood test before the second chemotherapy cycle",
           "building C, ground floor",
           "Gentle yoga for patients",
+          "walk by the lake",
       )
 
   /** Every kind's open action, and the text of its item, can be reached and are whole. */
@@ -534,18 +551,18 @@ class CircleSheetScreenTest {
   }
 
   @Test
-  fun theSheetOnScreen_marksWhatItShowsSeen_soTheSailboatLosesItsDot() {
+  fun theSheetOnScreen_marksWhatItShowsSeen_soTheButtonLosesItsDot() {
     val vm = seededViewModel()
     compose.waitForIdle()
     // Read with the sheet closed: Marc's prescription is new
-    assertEquals(SailboatBadge.NEW, vm.uiState.value.sailboatBadge)
+    assertNotNull(vm.uiState.value.circleButton.newsKey)
 
     compose.setContent {
       OncompanionTheme { CircleSheetScreen(vm, onManage = {}, onAddSomeone = {}, onOpen = {}) }
     }
 
     compose.onNodeWithText(string(R.string.circle_sheet_to_confirm)).assertIsDisplayed()
-    compose.waitUntil { vm.uiState.value.sailboatBadge == SailboatBadge.NONE }
+    compose.waitUntil { vm.uiState.value.circleButton.newsKey == null }
   }
 
   @Test
@@ -562,6 +579,7 @@ class CircleSheetScreenTest {
             today.atTime(9, 30).atZone(ZoneId.systemDefault()).toInstant(),
             added = listOf(prescription("p1")),
             logged = listOf(nausea),
+            sent = listOf(note),
         )
     val content = {
       compose.activity.setContent {
@@ -582,5 +600,7 @@ class CircleSheetScreenTest {
             C.Tag.circleSheetOpen(CircleNotification.idOf(NotificationKind.SYMPTOM_LOGGED, "sym-1"))
         )
         .assertExists()
+    // And a note, whole
+    compose.onNodeWithText(note.text).performScrollTo().assertIsDisplayed()
   }
 }

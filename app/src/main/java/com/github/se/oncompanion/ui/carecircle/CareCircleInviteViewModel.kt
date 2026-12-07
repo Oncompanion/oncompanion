@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -78,9 +79,10 @@ sealed interface CareCircleInviteUiState {
  * until the person uses it. The invite code is the [Screen.CARE_CIRCLE_INVITE_ARG] navigation
  * argument, read from [savedStateHandle].
  *
- * A used invitation is deleted (see docs/architecture.md, "Care circle invitations"), so it looks
- * like a cancelled one. The circle's members tell them apart: someone who joined with this invite
- * code turns the screen into [CareCircleInviteUiState.Joined], live while it is open.
+ * A used invitation is deleted (see docs/architecture-agent-reference.md#care-circle-invitations,
+ * "Care circle invitations"), so it looks like a cancelled one. The circle's members tell them
+ * apart: someone who joined with this invite code turns the screen into
+ * [CareCircleInviteUiState.Joined], live while it is open.
  *
  * @param clock tells whether the invitation has expired; tests pass one they control
  */

@@ -2,21 +2,26 @@
 
 package com.github.se.oncompanion.ui.symptom
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,6 +48,7 @@ import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
+import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDate
 
@@ -69,7 +75,8 @@ fun SymptomSummaryScreen(
 
 /**
  * Stateless content of the summary, so each state can be tested without a ViewModel. It keeps only
- * whether the period sheet or the day pickers are open, across a rotation too.
+ * whether the period sheet, the day pickers or the doctor's view ("Show to my doctor") are open,
+ * across a rotation too.
  *
  * @param onRetry reloads the summary after an error
  * @param onChoose shows the summary over the period chosen in the sheet
@@ -86,6 +93,20 @@ fun SymptomSummaryContent(
 ) {
   var isChoosing by rememberSaveable { mutableStateOf(false) }
   var isPickingDates by rememberSaveable { mutableStateOf(false) }
+  // The doctor's view is a mode of this screen, so it shows the period chosen here
+  var isShowingDoctor by rememberSaveable { mutableStateOf(false) }
+  // A summary that fails or reloads closes it, rather than reopen it by itself once shown again
+  val isShown = uiState is SymptomSummaryUiState.Shown
+  LaunchedEffect(isShown) { if (!isShown) isShowingDoctor = false }
+  // Here rather than in the list, so closing the doctor's view returns to where the patient was
+  val listState = rememberLazyListState()
+  val compact = isCompactHeight()
+  if (isShowingDoctor && uiState is SymptomSummaryUiState.Shown) {
+    // Back closes it like ✕, back to the summary rather than out of it
+    BackHandler { isShowingDoctor = false }
+    SummaryDoctorView(uiState, onClose = { isShowingDoctor = false }, modifier = modifier)
+    return
+  }
   Scaffold(
       modifier = modifier.testTag(C.Tag.symptom_summary_screen),
       topBar = {
@@ -93,6 +114,16 @@ fun SymptomSummaryContent(
             title = stringResource(R.string.symptom_summary_title),
             navigationIcon = { BackButton(onBack) },
         )
+      },
+      bottomBar = {
+        // On a short window (a phone held sideways) the button scrolls with the summary instead,
+        // so it doesn't take the room the chart needs
+        if (uiState is SymptomSummaryUiState.Shown && !compact) {
+          ShowDoctorButton(
+              onClick = { isShowingDoctor = true },
+              modifier = Modifier.navigationBarsPadding().padding(Spacing.lg),
+          )
+        }
       },
   ) { innerPadding ->
     Box(Modifier.fillMaxSize().padding(innerPadding)) {
@@ -112,7 +143,12 @@ fun SymptomSummaryContent(
               )
             }
         is SymptomSummaryUiState.Shown ->
-            SummaryList(uiState, onChangePeriod = { isChoosing = true })
+            SummaryList(
+                uiState,
+                listState = listState,
+                onChangePeriod = { isChoosing = true },
+                onShowDoctor = { isShowingDoctor = true }.takeIf { compact },
+            )
       }
     }
   }
@@ -153,9 +189,15 @@ fun SymptomSummaryContent(
  * screen.
  */
 @Composable
-private fun SummaryList(state: SymptomSummaryUiState.Shown, onChangePeriod: () -> Unit) {
+private fun SummaryList(
+    state: SymptomSummaryUiState.Shown,
+    listState: LazyListState,
+    onChangePeriod: () -> Unit,
+    onShowDoctor: (() -> Unit)?,
+) {
   val summary = state.summary
   LazyColumn(
+      state = listState,
       modifier = Modifier.fillMaxSize().testTag(C.Tag.symptom_summary_list),
       // No spacing between items: the rows of a day touch, to form its card. Each other item
       // spaces itself
@@ -206,7 +248,20 @@ private fun SummaryList(state: SymptomSummaryUiState.Shown, onChangePeriod: () -
         }
       }
     }
+    onShowDoctor?.let {
+      item(key = "show-doctor") { ShowDoctorButton(it, Modifier.padding(top = Spacing.xl)) }
+    }
   }
+}
+
+/** "Show to my doctor": opens the larger view the patient hands over. */
+@Composable
+private fun ShowDoctorButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+  LakeButton(
+      text = stringResource(R.string.symptom_summary_show_doctor),
+      onClick = onClick,
+      modifier = modifier.fillMaxWidth().testTag(C.Tag.symptom_summary_show_doctor),
+  )
 }
 
 /** The appointment the summary is for: "Oncology check-up", then "Today · 09:30 · HUG". */

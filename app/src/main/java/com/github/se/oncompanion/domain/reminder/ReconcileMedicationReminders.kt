@@ -144,7 +144,7 @@ class ReconcileMedicationReminders(
     // Preserve records for medications absent from a possibly incomplete device cache.
     val known = if (removeMissing) null else entries.map { "${it.prescriptionId}/${it.id}" }.toSet()
     cancelRemoved(owner, wanted.keys, saved, now, known)
-    val blocked = scheduleWanted(wanted, saved, repair)
+    val blocked = scheduler.scheduleWanted(wanted, saved, repair)
     plans.write(owner, saved)
     if (blocked) MedicationReminderSync.BLOCKED else MedicationReminderSync.SYNCHRONIZED
   }
@@ -180,29 +180,6 @@ class ReconcileMedicationReminders(
     MedicationReminderSync.SYNCHRONIZED
   }
 
-  /**
-   * Schedules the [wanted] reminders not already in [saved], recording the accepted ones; whether
-   * Android blocked any of them. With [repair], the saved ones are scheduled again too.
-   */
-  private fun scheduleWanted(
-      wanted: Map<String, Reminder>,
-      saved: MutableMap<String, MedicationReminderPlan>,
-      repair: Boolean,
-  ): Boolean {
-    var blocked = false
-    for ((id, reminder) in wanted) {
-      val plan = MedicationReminderPlan(reminder.at, hash(reminder.title, reminder.text))
-      if (saved[id] == plan && !repair) continue
-      if (scheduler.schedule(reminder) == ReminderScheduleResult.SCHEDULED) saved[id] = plan
-      else {
-        // Not recorded, so the next collection tries it again
-        saved.remove(id)
-        blocked = true
-      }
-    }
-    return blocked
-  }
-
   /** The reminders of [medication] still to ring in the next [WINDOW_DAYS] days. */
   private fun upcoming(
       owner: String,
@@ -210,32 +187,16 @@ class ReconcileMedicationReminders(
       now: Instant,
       zone: ZoneId,
   ): List<Reminder> {
-    val today = now.atZone(zone).toLocalDate()
-    val lastDay = medication.durationDays?.let { medication.startDate.plusDays(it - 1L) }
     val text =
         listOfNotNull(medication.dosage, medication.frequency)
             .filter { it.isNotBlank() }
             .joinToString(" · ")
-    return (0L until WINDOW_DAYS)
-        .map { today.plusDays(it) }
-        .filter { it >= medication.startDate && (lastDay == null || it <= lastDay) }
-        .flatMap { day ->
-          medication.reminderTimes.mapNotNull { time ->
-            // The patient chose the time on this phone, so it rings at that time where they are
-            val at = day.atTime(time).atZone(zone).toInstant()
-            // The prescription leads, so a tapped reminder knows which one to open
-            val id = "${medication.prescriptionId}/${medication.id}@${day}T$time"
-            if (at > now) Reminder(key(owner, id), at, medication.name, text) else null
-          }
-        }
+    return upcomingTimes(medication, now, zone).map { (id, at) ->
+      Reminder(key(owner, id), at, medication.name, text)
+    }
   }
 
   private fun key(owner: String, id: String) = ReminderKey(owner, FEATURE, id)
-
-  private fun hash(vararg parts: String): String =
-      MessageDigest.getInstance("SHA-256")
-          .digest(parts.joinToString("") { "${it.length}:$it" }.toByteArray(Charsets.UTF_8))
-          .joinToString("") { "%02x".format(it) }
 
   companion object {
     /** The days scheduled ahead: at most 12 alarms per medication, far below Android's limit. */
@@ -244,8 +205,66 @@ class ReconcileMedicationReminders(
     /** The [ReminderKey.feature] of medication reminders. */
     const val FEATURE = "medication"
 
+    /**
+     * The times [medication] rings in the next [WINDOW_DAYS] days that are still to come, in order,
+     * by reminder ID: its prescription, then its ID, day and time (`rx/med@2030-01-01T18:00`).
+     */
+    internal fun upcomingTimes(
+        medication: Medication,
+        now: Instant,
+        zone: ZoneId,
+    ): List<Pair<String, Instant>> {
+      val today = now.atZone(zone).toLocalDate()
+      val lastDay = medication.durationDays?.let { medication.startDate.plusDays(it - 1L) }
+      return (0L until WINDOW_DAYS)
+          .map { today.plusDays(it) }
+          .filter { it >= medication.startDate && (lastDay == null || it <= lastDay) }
+          .flatMap { day ->
+            medication.reminderTimes.mapNotNull { time ->
+              // The patient chose the time on their phone, so it rings at that time where it is
+              val at = day.atTime(time).atZone(zone).toInstant()
+              // The prescription leads, so a tapped reminder knows which one to open
+              val id = "${medication.prescriptionId}/${medication.id}@${day}T$time"
+              if (at > now) id to at else null
+            }
+          }
+    }
+
+    /** A hash of a reminder's text, so the phone never keeps a second copy of it. */
+    internal fun contentHash(vararg parts: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(parts.joinToString("") { "${it.length}:$it" }.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
     /** The prescription a medication reminder's [ReminderKey.itemId] is about, if it says one. */
     fun prescriptionOf(itemId: String): String? =
         itemId.substringBefore('/', "").takeIf { it.isNotBlank() }
   }
+}
+
+/**
+ * Schedules the [wanted] medication reminders not already in [saved], recording the accepted ones;
+ * whether Android blocked any of them. With [repair], the saved ones are scheduled again too.
+ */
+internal fun ReminderScheduler.scheduleWanted(
+    wanted: Map<String, Reminder>,
+    saved: MutableMap<String, MedicationReminderPlan>,
+    repair: Boolean,
+): Boolean {
+  var blocked = false
+  for ((id, reminder) in wanted) {
+    val plan =
+        MedicationReminderPlan(
+            reminder.at,
+            ReconcileMedicationReminders.contentHash(reminder.title, reminder.text),
+        )
+    if (saved[id] == plan && !repair) continue
+    if (schedule(reminder) == ReminderScheduleResult.SCHEDULED) saved[id] = plan
+    else {
+      // Not recorded, so the next collection tries it again
+      saved.remove(id)
+      blocked = true
+    }
+  }
+  return blocked
 }
