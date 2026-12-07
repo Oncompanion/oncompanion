@@ -553,6 +553,42 @@
     <string name="onboarding_family_name">Family name</string>
     <string name="onboarding_error_not_signed_in">You\'re no longer signed in. Please sign in again.</string>
     <string name="onboarding_error_save_failed">Couldn\'t save your information. Please try again.</string>
+    <!-- Cancer types suggested while typing one, in plain language, sorted by name; the user can also type their own. "Leukemia – acute myeloid (AML)" keeps the abbreviation used in this language -->
+    <string name="cancer_type_bladder">Bladder cancer</string>
+    <string name="cancer_type_bone">Bone cancer</string>
+    <string name="cancer_type_brain">Brain tumor</string>
+    <string name="cancer_type_breast">Breast cancer</string>
+    <string name="cancer_type_cervical">Cervical cancer</string>
+    <string name="cancer_type_colorectal">Colorectal cancer</string>
+    <string name="cancer_type_endometrial">Endometrial (uterine) cancer</string>
+    <string name="cancer_type_esophageal">Esophageal cancer</string>
+    <string name="cancer_type_gallbladder">Gallbladder cancer</string>
+    <string name="cancer_type_head_and_neck">Head and neck cancer</string>
+    <string name="cancer_type_kidney">Kidney cancer</string>
+    <string name="cancer_type_laryngeal">Laryngeal cancer</string>
+    <string name="cancer_type_leukemia">Leukemia</string>
+    <string name="cancer_type_leukemia_all">Leukemia – acute lymphoblastic (ALL)</string>
+    <string name="cancer_type_leukemia_aml">Leukemia – acute myeloid (AML)</string>
+    <string name="cancer_type_leukemia_cll">Leukemia – chronic lymphocytic (CLL)</string>
+    <string name="cancer_type_leukemia_cml">Leukemia – chronic myeloid (CML)</string>
+    <string name="cancer_type_liver">Liver cancer</string>
+    <string name="cancer_type_lung">Lung cancer</string>
+    <string name="cancer_type_hodgkin_lymphoma">Lymphoma – Hodgkin</string>
+    <string name="cancer_type_non_hodgkin_lymphoma">Lymphoma – non-Hodgkin</string>
+    <string name="cancer_type_melanoma">Melanoma</string>
+    <string name="cancer_type_mesothelioma">Mesothelioma</string>
+    <string name="cancer_type_multiple_myeloma">Multiple myeloma</string>
+    <string name="cancer_type_myelodysplastic_syndrome">Myelodysplastic syndrome (MDS)</string>
+    <string name="cancer_type_neuroendocrine_tumor">Neuroendocrine tumor</string>
+    <string name="cancer_type_oral">Oral cancer</string>
+    <string name="cancer_type_ovarian">Ovarian cancer</string>
+    <string name="cancer_type_pancreatic">Pancreatic cancer</string>
+    <string name="cancer_type_prostate">Prostate cancer</string>
+    <string name="cancer_type_skin_non_melanoma">Skin cancer (non-melanoma)</string>
+    <string name="cancer_type_soft_tissue_sarcoma">Soft tissue sarcoma</string>
+    <string name="cancer_type_stomach">Stomach cancer</string>
+    <string name="cancer_type_testicular">Testicular cancer</string>
+    <string name="cancer_type_thyroid">Thyroid cancer</string>
 
     <!-- Bottom navigation bar (Planning, Prescriptions and Events use their screen titles) -->
     <string name="tab_overview">Overview</string>

@@ -98,7 +98,7 @@ class EditProfileScreenTest {
     content()
     node(C.Tag.cancer_type_field).performTextReplacement("bre")
     compose.onAllNodesWithTag(C.Tag.cancer_type_suggestion)[0].performClick()
-    compose.runOnIdle { assertTrue(state.cancerType.contains("Breast", ignoreCase = true)) }
+    compose.runOnIdle { assertEquals("BREAST", state.cancerType) }
     node(C.Tag.cancer_type_field).performTextClearance()
     node(C.Tag.edit_profile_family_name).performTextClearance()
     compose.runOnIdle {

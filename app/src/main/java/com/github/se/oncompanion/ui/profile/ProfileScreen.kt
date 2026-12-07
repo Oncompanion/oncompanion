@@ -57,6 +57,7 @@ import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
+import com.github.se.oncompanion.ui.onboarding.cancerTypeText
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.ZoneId
 import java.util.Locale
@@ -322,7 +323,7 @@ private fun ProfileDetailsContent(
       details.cancerType?.takeIf(String::isNotBlank)?.let { cancerType ->
         ProfileField(
             label = stringResource(R.string.cancer_type_label),
-            value = cancerType,
+            value = cancerTypeText(cancerType),
             testTag = C.Tag.profile_cancer_type,
         )
       }

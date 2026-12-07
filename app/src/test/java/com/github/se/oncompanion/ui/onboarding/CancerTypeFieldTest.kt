@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.model.cancer.CancerType
 import com.github.se.oncompanion.model.cancer.CancerTypes
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.assertSameColor
@@ -43,6 +44,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [CancerTypeField]. */
@@ -52,6 +54,9 @@ class CancerTypeFieldTest {
   @get:Rule val composeTestRule = createComposeRule()
 
   private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+
+  // The names the field shows on an English phone
+  private val english = CancerType.entries.map { it.englishName }
 
   private val values = mutableListOf<String>()
   private var current by mutableStateOf("")
@@ -132,7 +137,7 @@ class CancerTypeFieldTest {
     composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).performTextInput("leuk")
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag(C.Tag.cancer_type_suggestions).assertExists()
-    val expected = CancerTypes.suggest("leuk")
+    val expected = CancerTypes.suggest("leuk", english)
     assertTrue(expected.isNotEmpty())
     suggestionNodes().assertCountEquals(expected.size)
     assertEquals(expected, suggestionTexts())
@@ -143,7 +148,7 @@ class CancerTypeFieldTest {
     setField()
     composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).performTextInput("myel")
     composeTestRule.waitForIdle()
-    assertEquals(CancerTypes.suggest("myel"), suggestionTexts())
+    assertEquals(CancerTypes.suggest("myel", english), suggestionTexts())
   }
 
   @Test
@@ -201,17 +206,86 @@ class CancerTypeFieldTest {
   }
 
   @Test
-  fun clickingSuggestion_fillsFieldAndClosesList() {
+  fun clickingSuggestion_savesItsKey_showsItsNameAndClosesList() {
     setField()
     composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).performTextInput("hodg")
     composeTestRule.waitForIdle()
-    val first = CancerTypes.suggest("hodg").first()
+    assertEquals("Lymphoma – Hodgkin", CancerTypes.suggest("hodg", english).first())
     composeTestRule.onAllNodesWithTag(C.Tag.cancer_type_suggestion)[0].performClick()
     composeTestRule.waitForIdle()
-    assertEquals(first, values.last())
-    assertEquals(first, current)
-    composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).assertTextContains(first)
+    assertEquals("HODGKIN_LYMPHOMA", values.last())
+    assertEquals("HODGKIN_LYMPHOMA", current)
+    composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).assertTextContains("Lymphoma – Hodgkin")
     assertListClosed()
+  }
+
+  @Test
+  @Config(qualifiers = "fr")
+  fun french_typingAFrenchName_suggestsTheFrenchTypes() {
+    setField()
+    val cases =
+        listOf(
+            "sein" to listOf("Cancer du sein"),
+            "poumon" to listOf("Cancer du poumon"),
+            // Accents ignored; "Leucémie" itself is typed in full, so it isn't suggested
+            "leucemie" to
+                listOf(
+                    "Leucémie aiguë lymphoblastique (LAL)",
+                    "Leucémie aiguë myéloïde (LAM)",
+                    "Leucémie lymphoïde chronique (LLC)",
+                    "Leucémie myéloïde chronique (LMC)",
+                ),
+            "breast" to emptyList(),
+        )
+    for ((typed, expected) in cases) {
+      composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).performTextReplacement(typed)
+      composeTestRule.waitForIdle()
+      assertEquals(typed, expected, suggestionTexts())
+    }
+  }
+
+  @Test
+  @Config(qualifiers = "fr")
+  fun french_clickingSuggestion_savesItsKey_andShowsItsFrenchName() {
+    setField()
+    composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).performTextInput("sein")
+    composeTestRule.waitForIdle()
+    composeTestRule.onAllNodesWithTag(C.Tag.cancer_type_suggestion)[0].performClick()
+    composeTestRule.waitForIdle()
+    assertEquals("BREAST", current)
+    composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).assertTextContains("Cancer du sein")
+  }
+
+  @Test
+  @Config(qualifiers = "fr")
+  fun french_typingANameInFull_savesItsKey() {
+    setField()
+    composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).performTextInput("cancer du sein")
+    composeTestRule.waitForIdle()
+    assertEquals("BREAST", current)
+    composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).assertTextContains("Cancer du sein")
+    // Typing on makes it the user's own text again
+    composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).performTextInput(" gauche")
+    composeTestRule.waitForIdle()
+    assertEquals("Cancer du sein gauche", current)
+  }
+
+  @Test
+  @Config(qualifiers = "fr")
+  fun french_savedValue_isShownInFrench_orAsTyped() {
+    setField()
+    val cases =
+        listOf(
+            "BREAST" to "Cancer du sein",
+            // Saved before types were saved by key
+            "Breast cancer" to "Cancer du sein",
+            "Cancer rare XYZ" to "Cancer rare XYZ",
+        )
+    for ((saved, shown) in cases) {
+      current = saved
+      composeTestRule.waitForIdle()
+      composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).assertTextContains(shown)
+    }
   }
 
   @Test
