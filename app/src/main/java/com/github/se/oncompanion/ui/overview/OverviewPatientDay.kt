@@ -49,6 +49,7 @@ import com.github.se.oncompanion.ui.theme.cardEyebrow
 import com.github.se.oncompanion.ui.theme.cardTitle
 import com.github.se.oncompanion.ui.theme.elevation1
 import com.github.se.oncompanion.ui.theme.lakeColors
+import com.github.se.oncompanion.ui.tour.tourTarget
 import java.time.LocalDate
 
 /** How many medications the card lists before "N more ›", so the cards under it never move. */
@@ -201,7 +202,10 @@ internal fun NextUpCard(
     onOpen: () -> Unit,
     modifier: Modifier,
 ) {
-  DayCard(modifier.testTag(C.Tag.overview_next_up), onClick = onOpen) {
+  DayCard(
+      modifier.testTag(C.Tag.overview_next_up).tourTarget(C.Tag.overview_next_up),
+      onClick = onOpen,
+  ) {
     Row(
         Modifier.padding(
             start = Spacing.lg,
@@ -274,7 +278,7 @@ internal fun MedicationsCard(
     modifier: Modifier,
 ) {
   val readOnly = doseActions == null
-  DayCard(modifier.testTag(C.Tag.overview_medications)) {
+  DayCard(modifier.testTag(C.Tag.overview_medications).tourTarget(C.Tag.overview_medications)) {
     Row(
         Modifier.padding(
             start = Spacing.lg,

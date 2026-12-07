@@ -1,4 +1,4 @@
-// Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 
@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -23,9 +24,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.text.TextRange
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
@@ -49,6 +55,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [JoinCareCircleScreen]. */
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @RunWith(AndroidJUnit4::class)
 class JoinCareCircleScreenTest {
 
@@ -94,6 +101,32 @@ class JoinCareCircleScreenTest {
   }
 
   @Test
+  fun content_header_showsTheSharedBandAndProfile() {
+    setContent(JoinCareCircleUiState())
+    node(C.Tag.join_circle_header).assertIsDisplayed()
+    node(C.Tag.join_circle_profile).performClick()
+    composeTestRule.runOnIdle { assertEquals(listOf("profile"), events) }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun content_largeTextKeyboard_keepsJoinReachable() {
+    setContent(JoinCareCircleUiState(code = "ABCDEFGHJK"))
+    node(C.Tag.join_circle_code_field).performScrollTo().requestFocus()
+    composeTestRule.showKeyboard(500)
+    node(C.Tag.join_circle_join_button).performScrollTo().assertIsAboveKeyboard(500)
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun content_joinedWithLargeText_keepsContinueAndProfileReachable() {
+    setContent(JoinCareCircleUiState(joinedPatientFirstName = "Marie"))
+    node(C.Tag.join_circle_continue).performScrollTo().assertIsFullyVisible()
+    node(C.Tag.join_circle_profile).performScrollTo().assertIsFullyVisible()
+    node(C.Tag.join_circle_header).assertExists()
+  }
+
+  @Test
   fun content_empty_showsTheForm_withJoinDisabled() {
     setContent(JoinCareCircleUiState())
     node(C.Tag.join_circle_screen).assertIsDisplayed()
@@ -113,9 +146,68 @@ class JoinCareCircleScreenTest {
   fun content_typingAFullCode_enablesJoin_andJoinCallsOnJoin() {
     setContent(JoinCareCircleUiState())
     node(C.Tag.join_circle_code_field).performTextInput("abcde-fghjk")
-    node(C.Tag.join_circle_code_field).assertTextContains("abcde-fghjk")
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCDEFGHJK")
     node(C.Tag.join_circle_join_button).assertIsEnabled().performScrollTo().performClick()
     composeTestRule.runOnIdle { assertEquals(listOf("join"), events) }
+  }
+
+  @Test
+  fun content_pastingFormattedCode_limitsToTenCharacters_withoutSubmitting() {
+    setContent(JoinCareCircleUiState())
+    node(C.Tag.join_circle_code_field).performTextInput(" abcde-fghjk EXTRA ")
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCDEFGHJK")
+    composeTestRule.runOnIdle {
+      assertEquals("ABCDEFGHJK", uiState.code)
+      assertTrue(events.isEmpty())
+    }
+    node(C.Tag.join_circle_join_button).assertIsEnabled()
+  }
+
+  @Test
+  @Config(fontScale = 2f, qualifiers = LANDSCAPE_PHONE)
+  fun content_largeText_keepsEditorAndJoinReachable() {
+    setContent(JoinCareCircleUiState(code = "ABCDEFGHJK"))
+    node(C.Tag.join_circle_code_field).performScrollTo().assertIsFullyVisible()
+    node(C.Tag.join_circle_join_button).performScrollTo().assertIsFullyVisible()
+  }
+
+  @Test
+  fun content_codeCanBeCorrectedAndCleared() {
+    setContent(JoinCareCircleUiState(code = "ABCDEFGHJK"))
+    node(C.Tag.join_circle_code_field).performTextReplacement("abcde-fghjm")
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCDEFGHJM")
+    node(C.Tag.join_circle_code_field).performTextInputSelection(TextRange(3, 5))
+    node(C.Tag.join_circle_code_field).performTextInput("xy")
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCXYFGHJM")
+    node(C.Tag.join_circle_code_field).performTextInputSelection(TextRange(4))
+    node(C.Tag.join_circle_code_field).performKeyInput {
+      keyDown(Key.Backspace)
+      keyUp(Key.Backspace)
+    }
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCYFGHJM")
+    node(C.Tag.join_circle_join_button).assertIsNotEnabled()
+    composeTestRule.runOnIdle { assertTrue(events.isEmpty()) }
+    node(C.Tag.join_circle_code_field).performTextClearance()
+    composeTestRule.runOnIdle { assertEquals("", uiState.code) }
+    node(C.Tag.join_circle_join_button).assertIsNotEnabled()
+  }
+
+  @Test
+  @Config(fontScale = 2f)
+  fun content_largeText_canCorrectTheLastCharacter() {
+    setContent(JoinCareCircleUiState(code = "ABCDEFGHJK"))
+    node(C.Tag.join_circle_code_field).performScrollTo().requestFocus()
+    node(C.Tag.join_circle_code_field).performTextInputSelection(TextRange(9, 10))
+    node(C.Tag.join_circle_code_field).performTextInput("m")
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCDEFGHJM")
+    node(C.Tag.join_circle_join_button).performScrollTo().assertIsFullyVisible()
+  }
+
+  @Test
+  fun content_keyboardDone_doesNotSubmitAnIncompleteCode() {
+    setContent(JoinCareCircleUiState(code = "ABC"))
+    node(C.Tag.join_circle_code_field).performImeAction()
+    composeTestRule.runOnIdle { assertTrue(events.isEmpty()) }
   }
 
   @Test
@@ -330,10 +422,23 @@ class JoinCareCircleScreenTest {
           )
         }
     composeTestRule.setContent(screen)
-    node(C.Tag.join_circle_code_field).performTextInput("ABCDE")
+    node(C.Tag.join_circle_code_field).performTextInput(" ab-cde ")
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCDE")
+    node(C.Tag.join_circle_join_button).assertIsNotEnabled()
     composeTestRule.activityRule.scenario.recreate()
     composeTestRule.activity.setContent(content = screen)
     node(C.Tag.join_circle_code_field).assertTextContains("ABCDE")
+    node(C.Tag.join_circle_join_button).assertIsNotEnabled()
+    node(C.Tag.join_circle_code_field).performTextInputSelection(TextRange(5))
+    node(C.Tag.join_circle_code_field).performTextInput("fghjk")
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCDEFGHJK")
+    node(C.Tag.join_circle_join_button).assertIsEnabled()
+    composeTestRule.runOnIdle {
+      assertEquals("ABCDEFGHJK", vm.uiState.value.code)
+      assertEquals(null, vm.uiState.value.error)
+      assertEquals(null, vm.uiState.value.joinedPatientFirstName)
+      assertTrue(events.isEmpty())
+    }
     node(C.Tag.join_circle_back).performScrollTo().performClick()
     composeTestRule.runOnIdle { assertEquals(listOf("back"), events) }
   }

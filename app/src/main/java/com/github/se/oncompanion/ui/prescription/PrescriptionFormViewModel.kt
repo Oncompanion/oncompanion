@@ -465,6 +465,14 @@ class PrescriptionFormViewModel(
   }
 
   /**
+   * Changes the patient's note. It is kept as typed, also beyond what a prescription can store, so
+   * the field can say why it can't be saved instead of cutting what was typed.
+   */
+  fun onNoteChange(value: String) {
+    edit { state -> state.withDraft { it.copy(note = value) } }
+  }
+
+  /**
    * Changes the date of the prescription. The start date of a medication follows it as long as the
    * user hasn't chosen one.
    */

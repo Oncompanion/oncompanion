@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -17,8 +18,6 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isOff
-import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -855,12 +854,8 @@ class M2EndToEndTest {
     ui.tag(permission).assertIsOff()
     ui.tag(C.Tag.careCircleFormCanAdd("SYMPTOMS")).reveal().assertIsOff()
     ui.open(C.Tag.care_circle_form_save_button, hasTestTag(C.Tag.care_circle_member_details))
-    ui.waitFor(hasTestTag(C.Tag.careCircleMemberPermission("SYMPTOMS")) and isOff())
-        .reveal()
-        .assertIsOff()
-    ui.waitFor(hasTestTag(C.Tag.careCircleMemberCanAdd("SYMPTOMS")) and isOff())
-        .reveal()
-        .assertIsOff()
+    ui.waitFor(hasTestTag(C.Tag.careCircleMemberPermission("SYMPTOMS")), gone = true)
+    ui.waitFor(hasTestTag(C.Tag.careCircleMemberCanAdd("SYMPTOMS")), gone = true)
   }
 
   /** Signs [account] in again from the sign-in screen, up to [destination]. */
@@ -890,9 +885,10 @@ class M2EndToEndTest {
     ui.open(C.Tag.care_circle_form_save_button, hasTestTag(C.Tag.care_circle_member_details))
     // The member's saved rights, read back from the circle
     val saved = hasTestTag(C.Tag.careCircleMemberCanEditAndDelete("SYMPTOMS"))
-    ui.waitFor(saved and if (on) isOn() else isOff()).reveal().assertIsDisplayed()
-    ui.waitFor(hasTestTag(C.Tag.careCircleMemberPermission("SYMPTOMS")) and isOn())
-    ui.waitFor(hasTestTag(C.Tag.careCircleMemberCanAdd("SYMPTOMS")) and isOn())
+    ui.waitFor(saved, gone = !on)
+    if (on) ui.tag(C.Tag.careCircleMemberCanEditAndDelete("SYMPTOMS")).reveal().assertIsDisplayed()
+    ui.waitFor(hasTestTag(C.Tag.careCircleMemberPermission("SYMPTOMS")))
+    ui.waitFor(hasTestTag(C.Tag.careCircleMemberCanAdd("SYMPTOMS")))
   }
 
   private fun leaveMember() {

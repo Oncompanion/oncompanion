@@ -26,6 +26,7 @@ class PrescriptionDraftTest {
   @Test
   fun optionalFieldsStartEmpty() {
     assertEquals("", draft.prescribedBy)
+    assertEquals("", draft.note)
     assertEquals("", medication.dosage)
     assertEquals("", medication.frequency)
     assertNull(medication.durationDays)
@@ -97,6 +98,28 @@ class PrescriptionDraftTest {
     val longest = "a".repeat(Prescription.MAX_PRESCRIBED_BY_LENGTH)
     assertTrue(draft.copy(prescribedBy = longest).isValid())
     assertFalse(draft.copy(prescribedBy = longest + "a").isValid())
+  }
+
+  @Test
+  fun note_isTrimmed_storedOnlyWhenWritten_limitedInLength_andComesBackToTheForm() {
+    val longest = "a".repeat(Prescription.MAX_NOTE_LENGTH)
+    for ((typed, stored) in
+        listOf("" to null, "   " to null, "  With food \n" to "With food", longest to longest)) {
+      val prescription = draft.copy(note = typed).toPrescription("presc-1", newIds("med-1"))
+      assertEquals(typed, stored, prescription.note)
+      assertEquals(stored.orEmpty(), prescription.toDraft().note)
+    }
+    // Spaces around it don't count, a character more does
+    for ((typed, length, tooLong) in
+        listOf(
+            Triple(" $longest ", Prescription.MAX_NOTE_LENGTH, false),
+            Triple(longest + "a", Prescription.MAX_NOTE_LENGTH + 1, true),
+        )) {
+      val withNote = draft.copy(note = typed)
+      assertEquals(length, withNote.noteLength)
+      assertEquals(tooLong, withNote.isNoteTooLong)
+      assertEquals(!tooLong, withNote.isValid())
+    }
   }
 
   @Test

@@ -13,6 +13,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertNoTextIsClipped
+import com.github.se.oncompanion.ui.assertNoWordIsCut
+import com.github.se.oncompanion.ui.assertTextIsNotClipped
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -89,18 +92,45 @@ class LanguageScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun landscapeAt200PercentKeepsChoicesAndBackReachable() {
+  fun landscapeAt200PercentKeepsChoicesAndBackReachable() = checkLargeTextChoices()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-rCH-" + LANDSCAPE_PHONE)
+  fun frenchLandscapeAt200PercentKeepsChoicesAndPreviewReadable() =
+      checkLargeTextChoices(frenchPreview = true)
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun portraitAt200PercentKeepsChoicesReachable() = checkLargeTextChoices()
+
+  private fun checkLargeTextChoices(frenchPreview: Boolean = false) {
+    val selected = mutableStateOf(AppLanguage.FOLLOW_DEVICE)
+    var backs = 0
     compose.setContent {
       OncompanionTheme {
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
-          LanguageContent(AppLanguage.FOLLOW_DEVICE, {}) {}
+          LanguageContent(selected.value, { backs++ }) { selected.value = it }
         }
       }
     }
     for (tag in listOf(C.Tag.language_device, C.Tag.language_english, C.Tag.language_french)) {
       compose.onNodeWithTag(tag).performScrollTo().assertIsFullyVisible()
+      compose.onNodeWithTag(tag).performClick().assertIsSelected()
     }
+    for (label in listOf("English", "Français")) {
+      val text = compose.onNodeWithText(label, useUnmergedTree = true)
+      text.performScrollTo().assertIsFullyVisible()
+      text.assertNoWordIsCut()
+      text.assertTextIsNotClipped()
+    }
+    if (frenchPreview) {
+      compose.onNodeWithText("18 nov. 2026 · 14:30").performScrollTo().assertIsFullyVisible()
+    }
+    compose.assertNoTextIsClipped()
     compose.onNodeWithTag(C.Tag.settings_back).assertIsFullyVisible()
+    compose.onNodeWithTag(C.Tag.settings_back).performClick()
+    assertEquals(1, backs)
   }
 }
 
