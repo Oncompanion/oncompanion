@@ -41,7 +41,7 @@ import com.github.se.oncompanion.ui.textLayout
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -316,7 +316,7 @@ class PrescriptionsScreenLayoutTest {
   @Test
   fun rotated_keepsWhereTheListWasScrolled_andShowsWhatChangesAfter() {
     val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = "anne") })
-    runBlocking { auth.signInWithGoogle("token") }
+    runTest { auth.signInWithGoogle("token") }
     val many =
         (1..20).map { day ->
           nausea.copy(

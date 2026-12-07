@@ -68,7 +68,7 @@ import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -175,7 +175,7 @@ class PrescriptionsScreenTest {
 
   private fun signedIn(uid: String) =
       FakeAuthRepository(onSignIn = { AuthUser(uid = uid) }).also {
-        runBlocking { it.signInWithGoogle("token") }
+        runTest { it.signInWithGoogle("token") }
       }
 
   // ----- States -----
