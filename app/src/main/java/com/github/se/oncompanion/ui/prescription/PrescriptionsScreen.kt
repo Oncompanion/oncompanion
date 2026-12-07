@@ -421,8 +421,8 @@ private fun GroupHeader(title: String, count: Int, testTag: String) {
  * One prescription: its date and who prescribed it (the date alone when the prescriber wasn't
  * entered), then each of its medications with where it is [today], or its name alone without
  * [today]. A [isCompleted] one is flat and dimmed, as are the medications that ended. [label] goes
- * under the prescriber, "Added by Sam" by default, and [action] before the chevron; without
- * [onOpen], the card can't be opened.
+ * under the prescriber, by default "Added by Sam", and "· Not confirmed" until the patient confirms
+ * it; [action] goes before the chevron. Without [onOpen], the card can't be opened.
  */
 @Composable
 private fun PrescriptionCard(
@@ -430,7 +430,9 @@ private fun PrescriptionCard(
     today: LocalDate?,
     onOpen: ((String) -> Unit)?,
     isCompleted: Boolean = false,
-    label: @Composable () -> Unit = { prescription.addedByName?.let { AddedBy(it) } },
+    label: @Composable () -> Unit = {
+      prescription.addedByName?.let { AddedBy(it, isConfirmed = prescription.isConfirmed) }
+    },
     action: @Composable () -> Unit = {},
 ) {
   val modifier =

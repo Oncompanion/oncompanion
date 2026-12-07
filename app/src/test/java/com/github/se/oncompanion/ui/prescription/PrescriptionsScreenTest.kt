@@ -1107,6 +1107,23 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  fun anotherCaregiversPrescription_notConfirmedYet_saysSo() {
+    // Marc sees what Sam added: it is not grouped as his, but must not look confirmed
+    val pending =
+        chemo.copy(
+            addedBy = "sam",
+            addedByName = "Sam",
+            confirmation = PrescriptionConfirmation.PENDING,
+        )
+    setCaregiverContent(filled.copy(prescriptions = listOf(pending), caregiverUid = "marc"))
+
+    assertTextInside(
+        context.getString(R.string.added_by_not_confirmed, "Sam"),
+        C.Tag.prescriptionsItem(pending.id),
+    )
+  }
+
+  @Test
   fun addedByYou_saysWhereItIsUnderThePrescriber_soALongNameKeepsTheCardsWidth() {
     val accepted =
         nausea.copy(
