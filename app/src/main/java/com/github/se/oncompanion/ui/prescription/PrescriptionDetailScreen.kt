@@ -282,6 +282,27 @@ private fun PrescriptionDetail(prescription: Prescription) {
                 .testTag(C.Tag.prescription_detail_medications_header),
     )
     prescription.medications.forEach { MedicationItem(it) }
+    // The patient's own note, under the medications; no heading without one
+    val note = prescription.note?.trim().orEmpty()
+    if (note.isNotEmpty()) {
+      Text(
+          text = stringResource(R.string.prescription_note_section),
+          style = MaterialTheme.typography.titleSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier =
+              Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics {
+                heading()
+              },
+      )
+      Text(
+          text = note,
+          style = MaterialTheme.typography.bodyLarge,
+          modifier =
+              Modifier.fillMaxWidth()
+                  .padding(horizontal = 16.dp, vertical = 8.dp)
+                  .testTag(C.Tag.prescription_detail_note),
+      )
+    }
   }
 }
 

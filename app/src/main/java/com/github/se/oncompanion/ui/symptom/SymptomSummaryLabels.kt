@@ -2,13 +2,14 @@
 
 package com.github.se.oncompanion.ui.symptom
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.symptom.SummaryPeriod
-import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /**
  * The days from [first] to [last] joined by [joined], with the month and year said once when they
@@ -19,15 +20,32 @@ fun daysBetween(
     first: LocalDate,
     last: LocalDate,
     @StringRes joined: Int = R.string.symptom_summary_days,
+): String = daysBetween(first, last, LocalResources.current, joined = joined)
+
+/**
+ * The days from [first] to [last] read from [resources], in their language: for text made outside a
+ * composable. With [withYear], the year is said once at the end even when it is this year ("12 Oct
+ * – 7 Nov 2026"), for a document read later.
+ */
+fun daysBetween(
+    first: LocalDate,
+    last: LocalDate,
+    resources: Resources,
+    withYear: Boolean = false,
+    @StringRes joined: Int = R.string.symptom_summary_days,
 ): String {
-  val day = rememberAppDateFormatter("d MMM")
-  val dayOfMonth = rememberAppDateFormatter("d")
-  val withYear = rememberAppDateFormatter("d MMM yyyy")
+  val locale = resources.configuration.locales[0]
+  val day = DateTimeFormatter.ofPattern("d MMM", locale)
+  val dayOfMonth = DateTimeFormatter.ofPattern("d", locale)
+  val dayWithYear = DateTimeFormatter.ofPattern("d MMM yyyy", locale)
+  val lastDay = if (withYear) dayWithYear else day
   return when {
-    first == last -> day.format(first)
-    first.year != last.year -> stringResource(joined, withYear.format(first), withYear.format(last))
-    first.month == last.month -> stringResource(joined, dayOfMonth.format(first), day.format(last))
-    else -> stringResource(joined, day.format(first), day.format(last))
+    first == last -> lastDay.format(first)
+    first.year != last.year ->
+        resources.getString(joined, dayWithYear.format(first), dayWithYear.format(last))
+    first.month == last.month ->
+        resources.getString(joined, dayOfMonth.format(first), lastDay.format(last))
+    else -> resources.getString(joined, day.format(first), lastDay.format(last))
   }
 }
 

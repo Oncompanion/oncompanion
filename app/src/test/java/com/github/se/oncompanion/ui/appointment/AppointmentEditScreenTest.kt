@@ -18,6 +18,7 @@ import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Edit states share the creation fields and remain usable above the keyboard. */
 @RunWith(AndroidJUnit4::class)
@@ -165,6 +166,7 @@ class AppointmentEditScreenTest {
 
   /** Compact landscape editing keeps input and Save reachable by scrolling. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun editingAboveLandscapeKeyboard() {
     compose.setContent { EditContent(draft()) }
@@ -176,6 +178,7 @@ class AppointmentEditScreenTest {
 
   /** Compact read feedback keeps Back reachable rather than trapping the patient. */
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun compactReadFailureKeepsBackAvailable() {
     var backs = 0

@@ -34,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Verifies that Settings is reached from Profile and preserves its back stack. */
 @RunWith(AndroidJUnit4::class)
@@ -138,6 +139,7 @@ class SettingsNavigationTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun dateAndTimeNavigation_updatesPreviewAndReopensWithSavedChoices() {
     val repo = FakeSettingsRepository()

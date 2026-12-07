@@ -328,6 +328,12 @@
     <string name="symptom_summary_doctor_entries_title">Entrées par jour</string>
     <string name="symptom_summary_doctor_row">%1$s : %2$s, plus forte %3$s, dernière %4$s</string>
     <string name="symptom_summary_doctor_row_no_strength">%1$s : %2$s, aucune intensité donnée</string>
+    <string name="symptom_summary_pdf_subtitle">%1$s · %2$s</string>
+    <string name="symptom_summary_pdf_continued">%1$s (suite)</string>
+    <string name="symptom_summary_pdf_footer">Créé avec oncompanion. Un relevé de ce que %1$s a noté, pas un avis médical.</string>
+    <string name="symptom_summary_pdf_footer_no_name">Créé avec oncompanion. Un relevé de ce qui a été noté, pas un avis médical.</string>
+    <string name="symptom_summary_pdf_page">%1$d / %2$d</string>
+    <string name="symptom_summary_pdf_file_name">Résumé des symptômes %1$s</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>
@@ -461,6 +467,9 @@
     <string name="overview_saved_undo_failed">Impossible d’annuler cette entrée. Veuillez réessayer.</string>
     <string name="overview_entry_strength">%1$s\u00A0%2$d/10</string>
     <string name="overview_entry_overall">%1$s\u00A0·\u00A0%2$d/10</string>
+    <string name="overview_summary_card_title">Votre résumé des symptômes pour %1$s</string>
+    <string name="overview_summary_card_open">Ouvrir le résumé</string>
+    <string name="overview_summary_card_dismiss">Masquer la carte du résumé</string>
 
     <!-- Appointments -->
     <string name="appointment_detail_retry">Réessayer</string>
@@ -592,9 +601,17 @@
     <string name="prescriptions_list_title">Mes ordonnances</string>
     <string name="prescriptions_back">Retour</string>
     <string name="prescriptions_enter_manually">Saisir manuellement</string>
-    <string name="prescriptions_this_month">Ce mois-ci</string>
-    <string name="prescriptions_earlier">Plus anciennes</string>
-    <string name="prescriptions_item_supporting">%1$s · %2$s</string>
+    <string name="prescriptions_active">En cours</string>
+    <string name="prescriptions_completed">Terminées</string>
+    <plurals name="prescriptions_count">
+        <item quantity="one">%1$d ordonnance</item>
+        <item quantity="many">%1$d ordonnances</item>
+        <item quantity="other">%1$d ordonnances</item>
+    </plurals>
+    <string name="prescriptions_status_active">En cours · jusqu’au %1$s</string>
+    <string name="prescriptions_status_ongoing">En continu</string>
+    <string name="prescriptions_status_completed">Terminé · %1$s</string>
+    <string name="prescriptions_status_upcoming">Commence le %1$s</string>
     <string name="prescriptions_empty_title">Aucune ordonnance pour le moment</string>
     <string name="prescriptions_empty_hint">Scannez une ordonnance ou saisissez-la manuellement pour la conserver ici.</string>
     <string name="prescriptions_error_title">Impossible de charger vos ordonnances</string>
@@ -682,6 +699,16 @@
     <string name="prescription_form_add_title_for">Ajouter une ordonnance pour %1$s</string>
     <string name="prescription_already_saved_title_for">Déjà dans les ordonnances de %1$s</string>
     <string name="added_by_not_confirmed">Ajout de %1$s · À confirmer</string>
+    <string name="prescription_note_section">Note</string>
+    <string name="prescription_form_note">Note (facultatif)</string>
+    <string name="prescription_form_note_helper">Toutes les personnes qui voient vos ordonnances peuvent la lire.</string>
+    <string name="prescription_form_note_helper_for">Toutes les personnes qui voient les ordonnances de %1$s peuvent la lire.</string>
+    <plurals name="prescription_form_note_too_long">
+        <item quantity="one">%1$d caractère au maximum</item>
+        <item quantity="many">%1$d caractères au maximum</item>
+        <item quantity="other">%1$d caractères au maximum</item>
+    </plurals>
+    <string name="prescription_form_note_counter">%1$d / %2$d</string>
 
     <!-- Prescription scanning -->
     <string name="prescription_scan_title">Scanner une ordonnance</string>
@@ -882,6 +909,7 @@
     <string name="care_circle_member_contact">Coordonnées</string>
     <string name="care_circle_member_email">Adresse e-mail</string>
     <string name="care_circle_member_can_see">Informations partagées</string>
+    <string name="care_circle_member_no_permissions">Aucune section partagée</string>
     <string name="care_circle_member_edit">Modifier le membre</string>
     <string name="care_circle_member_remove">Retirer du cercle</string>
     <string name="care_circle_member_not_found">Cette personne ne fait plus partie de votre cercle de soins.</string>
@@ -1089,6 +1117,8 @@
     <string name="caregiver_notification_settings_not_shared">%1$s ne partage pas %2$s avec vous</string>
     <string name="notification_settings_channel">Les rappels de soins sont bloqués dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
     <string name="notification_settings_exact">Autorisez les alarmes et rappels dans les paramètres Android pour recevoir ces rappels à l’heure.</string>
+    <string name="notification_settings_summary_card">Résumé des symptômes</string>
+    <string name="notification_settings_summary_card_hint">Sur votre Aperçu, dès 1 heure avant un rendez-vous</string>
 
     <!-- Circle notifications -->
     <string name="circle_sheet_added">%1$s · %2$s · ajoutée</string>
@@ -1106,6 +1136,7 @@
     <string name="circle_sheet_event_gone">Cet événement n’existe plus</string>
     <string name="circle_sheet_note_from">%1$s · %2$s</string>
     <string name="circle_sheet_note_pending">Ce mot est en route</string>
+    <string name="circle_sheet_note_gone">Ce mot n’est plus disponible</string>
     <string name="circle_sheet_event_pending">Les détails de l’événement s’afficheront une fois de retour en ligne</string>
     <string name="circle_sheet_title">Votre cercle</string>
     <string name="circle_sheet_manage">Gérer</string>

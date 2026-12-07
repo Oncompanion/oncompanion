@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -194,10 +195,12 @@ class TimePickerDialogTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_timeIsTyped_aboveTheButtons() = assertTimeIsTypedAboveTheButtons()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallLandscape_timeIsTyped_aboveTheButtons() = assertTimeIsTypedAboveTheButtons()
 
@@ -256,6 +259,7 @@ class TimePickerDialogTest {
       assertTimeIsDisplaySmall(hour = hasText("08"), minutes = hasText("05"))
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun typed_theTimeIsDisplaySmall() =
       assertTimeIsDisplaySmall(

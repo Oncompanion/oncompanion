@@ -225,7 +225,8 @@ fun PlanningContent(
     onBack: (() -> Unit)? = null,
 ) {
   val locale = LocalConfiguration.current.locales[0]
-  val compact = isCompactHeight()
+  // Large text also needs the calendar to scroll so it cannot consume the agenda.
+  val compact = isCompactHeight() || LocalDensity.current.fontScale >= 1.8f
   val showAdd = state.canAdd && actions.onAddAppointment != null
   val density = LocalDensity.current
   val largeText = density.fontScale >= LARGE_FONT_SCALE
@@ -233,8 +234,8 @@ fun PlanningContent(
   // The bar keeps a fixed height: at a large font the switcher's labels wouldn't fit in it, so on a
   // short window it scrolls with the calendar instead
   val switcherInBar = compact && !largeText
-  // At a large font the Add button joins the bar, so it never floats over the rows
-  val addInBar = showAdd && largeFont
+  // On portrait windows, large text keeps Add in the bar and leaves the full width for labels.
+  val addInBar = showAdd && largeText && !isCompactHeight()
   val floatingAdd = showAdd && !addInBar
   // The Add button grows with the font: the list ends that far below it, so its last row can scroll
   // clear of the button (a floating action never covers another one)
