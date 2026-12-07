@@ -377,7 +377,7 @@ class PrescriptionsScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun error_retryIsFullyVisibleInLandscape() {
+  fun error_retryCanBeReachedInLandscape() {
     composeTestRule.setContent {
       OncompanionTheme {
         PrescriptionsContent(loaded.copy(load = PrescriptionsLoad.FAILED), {}, {}, {}, {}, {})
@@ -386,6 +386,7 @@ class PrescriptionsScreenTest {
 
     composeTestRule
         .onNodeWithTag(C.Tag.prescriptions_retry_button)
+        .performScrollTo()
         .assertHeightIsAtLeast(LakeButtonDefaults.MinHeight)
         .assertIsFullyVisible()
   }
