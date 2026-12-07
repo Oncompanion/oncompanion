@@ -426,6 +426,57 @@ class CircleSheetViewModelTest {
     assertEquals(CircleItem.OfNote(note), vm.circleState.days.single().cards.single().item)
   }
 
+  /**
+   * The notification of the note [noteId], arrived at [at]; the note isn't on the phone unless
+   * seeded.
+   */
+  private fun noteSent(at: Instant, noteId: String = note.id) =
+      added(noteId, at).copy(kind = NotificationKind.NOTE_SENT)
+
+  @Test
+  fun aMissingNote_isOnItsWay_forAnHourAfterItsNotification_thenGone() = runViewModelTest {
+    // Both missing: one sent 59 minutes ago, the other 61
+    notifications.deliver(uid, noteSent(now - Duration.ofMinutes(59), "recent"))
+    notifications.deliver(uid, noteSent(now - Duration.ofMinutes(61), "older"))
+    val vm = viewModel()
+    runCurrent()
+
+    val cards = vm.circleState.days.single().cards.associateBy { it.notification.itemId }
+    assertEquals(mapOf("recent" to true, "older" to false), cards.mapValues { it.value.onItsWay })
+    assertTrue(cards.values.all { it.item == null })
+  }
+
+  @Test
+  fun aMissingNote_turnsGoneWhileTheSheetIsOpen_andShowsIfItArrivesAfter() = runViewModelTest {
+    // A clock that moves with the test's time
+    val movingClock =
+        object : Clock() {
+          override fun getZone() = zurich
+
+          override fun withZone(zone: ZoneId?) = this
+
+          override fun instant() = now.plusMillis(dispatcher.scheduler.currentTime)
+        }
+    notifications.deliver(uid, noteSent(now - Duration.ofMinutes(30)))
+    val vm = viewModel(movingClock)
+    runCurrent()
+    assertTrue(vm.circleState.days.single().cards.single().onItsWay)
+
+    dispatcher.scheduler.advanceTimeBy(Duration.ofMinutes(29).toMillis())
+    runCurrent()
+    assertTrue(vm.circleState.days.single().cards.single().onItsWay)
+    dispatcher.scheduler.advanceTimeBy(Duration.ofMinutes(2).toMillis())
+    runCurrent()
+    assertFalse(vm.circleState.days.single().cards.single().onItsWay)
+
+    // Late, but there: the note shows
+    notes.seed(uid, note)
+    runCurrent()
+    val card = vm.circleState.days.single().cards.single()
+    assertEquals(CircleItem.OfNote(note), card.item)
+    assertFalse(card.onItsWay)
+  }
+
   @Test
   fun aReadFailure_stillFollowsTheAccount_soTheNextOneSeesItsCircle() = runViewModelTest {
     notifications.deliver(uid, added("p1", at(today, 8, 5)))

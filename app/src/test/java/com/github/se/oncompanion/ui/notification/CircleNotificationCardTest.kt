@@ -362,13 +362,13 @@ class CircleNotificationCardTest {
   }
 
   @Test
-  fun eachGoneItem_saysSo_withNothingToOpen_butAMissingNoteIsOnItsWay() {
+  fun eachGoneItem_saysSo_withNothingToOpen_andANoteStillComingIsOnItsWay() {
     val cases =
         mapOf(
             NotificationKind.SYMPTOM_LOGGED to R.string.symptom_detail_not_found_title,
             NotificationKind.APPOINTMENT_ADDED to R.string.circle_sheet_appointment_gone,
             NotificationKind.EVENT_CONFIRMED to R.string.circle_sheet_event_gone,
-            NotificationKind.NOTE_SENT to R.string.circle_sheet_note_pending,
+            NotificationKind.NOTE_SENT to R.string.circle_sheet_note_gone,
         )
     compose.setContent {
       OncompanionTheme {
@@ -379,6 +379,15 @@ class CircleNotificationCardTest {
                 { opened += it },
             )
           }
+          CircleNotificationCard(
+              CircleCard(
+                  notification.copy(kind = NotificationKind.NOTE_SENT, itemId = "y"),
+                  LocalTime.NOON,
+                  null,
+                  onItsWay = true,
+              ),
+              { opened += it },
+          )
         }
       }
     }
@@ -387,6 +396,7 @@ class CircleNotificationCardTest {
       compose.onNodeWithText(string(gone)).assertIsDisplayed()
       compose.onNodeWithTag(linkOf(kind, "x")).assertDoesNotExist()
     }
+    compose.onNodeWithText(string(R.string.circle_sheet_note_pending)).assertIsDisplayed()
   }
 
   @Test

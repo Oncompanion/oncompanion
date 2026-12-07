@@ -19,17 +19,20 @@ import com.github.se.oncompanion.model.carecircle.CareCircleRepository
 import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.common.keepUntilExpired
 import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
 import com.github.se.oncompanion.ui.common.BoatTone
 import com.github.se.oncompanion.ui.common.currentDay
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +44,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -51,12 +55,23 @@ import kotlinx.coroutines.launch
  * @property item what it is about, as it is now: the prescription, symptom, appointment or event.
  *   `null` once it is gone: deleted (a prescription also once rejected and then deleted by the
  *   caregiver who added it), or an event no longer in the catalogue
+ * @property onItsWay a note not on the phone yet, less than [NOTE_ON_ITS_WAY] after its
+ *   notification: it is still coming, not gone
  */
 data class CircleCard(
     val notification: CircleNotification,
     val time: LocalTime,
     val item: CircleItem?,
+    val onItsWay: Boolean = false,
 )
+
+/**
+ * How long a note may be missing after its notification before it counts as gone. The sending phone
+ * saves the note just before its notification, so it is normally there at once; an hour leaves a
+ * wide margin. Firestore deletes a note and its notification up to a day after they expire, each on
+ * its own, so a note can be gone while its notification still shows.
+ */
+val NOTE_ON_ITS_WAY: Duration = Duration.ofHours(1)
 
 /** The notifications that arrived on [date], newest first. */
 data class CircleDay(val date: LocalDate, val cards: List<CircleCard>)
@@ -243,7 +258,7 @@ class CircleSheetViewModel(
 
   private fun circleOf(uid: String): Flow<CircleSheetUiState> =
       combine(
-          items(uid, notificationRepository.observeRecent(uid)),
+          items(uid, notificationRepository.observeRecent(uid)).withNotesOnTheirWay(),
           careCircleRepository.observeMembers(uid),
           // An expired invitation can't be used anymore: that person isn't coming. It leaves the
           // moment it expires, even while the sheet stays open
@@ -251,8 +266,29 @@ class CircleSheetViewModel(
             it.expiresAt
           },
           today,
-      ) { (notifications, items), members, invites, today ->
-        toUiState(notifications, members, invites, items, today)
+      ) { (notifications, items, onTheirWay), members, invites, today ->
+        toUiState(notifications, members, invites, items, onTheirWay, today)
+      }
+
+  /**
+   * Adds the IDs of the notes still on their way: missing, but less than [NOTE_ON_ITS_WAY] after
+   * their notification. Recounted the moment one turns gone, so the card changes while the sheet
+   * stays open; the database sends nothing then.
+   */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private fun Flow<Pair<List<CircleNotification>, Map<String, CircleItem?>>>.withNotesOnTheirWay():
+      Flow<Triple<List<CircleNotification>, Map<String, CircleItem?>, Set<String>>> =
+      transformLatest { (notifications, items) ->
+        val missing = notifications.filter {
+          it.kind == NotificationKind.NOTE_SENT && items[it.id] == null
+        }
+        while (true) {
+          val now = clock.instant()
+          val onTheirWay = missing.filter { it.createdAt + NOTE_ON_ITS_WAY > now }
+          emit(Triple(notifications, items, onTheirWay.map { it.id }.toSet()))
+          val next = onTheirWay.minOfOrNull { it.createdAt + NOTE_ON_ITS_WAY } ?: break
+          delay(Duration.between(now, next).toMillis().coerceAtLeast(1))
+        }
       }
 
   private fun toUiState(
@@ -260,6 +296,7 @@ class CircleSheetViewModel(
       members: List<CareCircleMember>,
       invites: List<CareCircleInvite>,
       items: Map<String, CircleItem?>,
+      onTheirWay: Set<String>,
       today: LocalDate,
   ): CircleSheetUiState {
     if (members.isEmpty() && invites.isEmpty() && notifications.isEmpty()) {
@@ -276,6 +313,7 @@ class CircleSheetViewModel(
                         it,
                         it.createdAt.atZone(clock.zone).toLocalTime(),
                         items[it.id],
+                        onItsWay = it.id in onTheirWay,
                     )
                   },
               )
