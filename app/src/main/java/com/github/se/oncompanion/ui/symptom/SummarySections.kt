@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.ui.symptom
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -196,12 +198,14 @@ internal fun SummaryEntryRow(journalEntry: JournalEntry, isFirst: Boolean, isLas
  * How strong it was in words, as entered ("Moderate fatigue · mild nausea", or the single severity
  * of an entry saved before strengths), then its notes in full. `null` when it has neither.
  */
-@Composable
-private fun SymptomEntry.details(): String? {
-  val strength = strengthsInWords() ?: severity?.let { stringResource(it.label) }
+@Composable private fun SymptomEntry.details(): String? = details(LocalResources.current)
+
+/** How strong it was in words, then its notes in full, read from [resources]; `null` without. */
+internal fun SymptomEntry.details(resources: Resources): String? {
+  val strength = strengthsInWords(resources) ?: severity?.let { resources.getString(it.label) }
   val notes = notes?.trim()?.takeIf { it.isNotEmpty() }
   return listOfNotNull(strength, notes).reduceOrNull { all, part ->
-    stringResource(R.string.symptom_journal_summary, all, part)
+    resources.getString(R.string.symptom_journal_summary, all, part)
   }
 }
 
