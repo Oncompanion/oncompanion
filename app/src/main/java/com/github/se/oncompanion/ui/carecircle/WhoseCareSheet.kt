@@ -1,3 +1,5 @@
+// Co-authored-by: Claude Code <noreply@anthropic.com>
+
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -45,6 +47,7 @@ import com.github.se.oncompanion.ui.common.isPaperLakeHeaderBand
 import com.github.se.oncompanion.ui.overview.entrySummary
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
+import com.github.se.oncompanion.ui.tour.tourTarget
 import java.time.LocalDate
 
 /**
@@ -136,47 +139,14 @@ internal fun WhoseCareSheetContent(
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(bottom = Spacing.xs).semantics { heading() },
     )
-    when {
-      uiState.isLoading ->
-          Box(Modifier.fillMaxWidth().padding(Spacing.lg), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(Modifier.size(PROGRESS).testTag(C.Tag.whose_care_loading))
-          }
-      uiState.hasError ->
-          LakeMessageState(
-              title = stringResource(R.string.whose_care_error),
-              actionLabel = stringResource(R.string.whose_care_retry),
-              onAction = onRetry,
-              actionTestTag = C.Tag.whose_care_action,
-              modifier = Modifier.testTag(C.Tag.whose_care_error),
-          )
-      // As on the full screen; without its Join button, since "Follow someone new" is below
-      uiState.patients.isEmpty() && !uiState.isConfirmed ->
-          LakeMessageState(
-              title = stringResource(R.string.whose_care_unconfirmed_title),
-              actionLabel = stringResource(R.string.whose_care_retry),
-              onAction = onRetry,
-              actionTestTag = C.Tag.whose_care_action,
-              modifier = Modifier.testTag(C.Tag.whose_care_unconfirmed),
-          )
-      uiState.patients.isEmpty() ->
-          LakeMessageState(
-              title = stringResource(R.string.whose_care_empty_title),
-              message = stringResource(R.string.whose_care_empty_body),
-              modifier = Modifier.testTag(C.Tag.whose_care_empty),
-          )
-      else ->
-          uiState.patients.forEach { patient ->
-            val isCurrent = patient.uid == currentUid
-            PersonRow(
-                patient,
-                isCurrent,
-                news = uiState.news[patient.uid],
-                today = uiState.today,
-                onClick = { if (isCurrent) onDismiss() else onChoose(patient) },
-            )
-          }
+    // The people and how to follow another, as the guided tour rings them
+    Column(
+        Modifier.testTag(C.Tag.whose_care_people).tourTarget(C.Tag.whose_care_people),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+      WhoseCarePeople(uiState, currentUid, onChoose, onDismiss, onRetry)
+      FollowSomeoneNew(onFollowSomeoneNew)
     }
-    FollowSomeoneNew(onFollowSomeoneNew)
     // Only where the lake has another boat to tap
     if (showsLakeHint && uiState.patients.size > 1 && !uiState.isLoading && !uiState.hasError) {
       Text(
@@ -186,6 +156,57 @@ internal fun WhoseCareSheetContent(
           modifier = Modifier.padding(top = Spacing.xs).testTag(C.Tag.whose_care_lake_hint),
       )
     }
+  }
+}
+
+/** The people, each a row, or what stands in their place while they load or can't. */
+@Composable
+private fun WhoseCarePeople(
+    uiState: WhoseCareUiState,
+    currentUid: String,
+    onChoose: (FollowedPatient) -> Unit,
+    onDismiss: () -> Unit,
+    onRetry: () -> Unit,
+) {
+  when {
+    uiState.isLoading ->
+        Box(Modifier.fillMaxWidth().padding(Spacing.lg), contentAlignment = Alignment.Center) {
+          CircularProgressIndicator(Modifier.size(PROGRESS).testTag(C.Tag.whose_care_loading))
+        }
+    uiState.hasError ->
+        LakeMessageState(
+            title = stringResource(R.string.whose_care_error),
+            actionLabel = stringResource(R.string.whose_care_retry),
+            onAction = onRetry,
+            actionTestTag = C.Tag.whose_care_action,
+            modifier = Modifier.testTag(C.Tag.whose_care_error),
+        )
+    // As on the full screen; without its Join button, since "Follow someone new" is below
+    uiState.patients.isEmpty() && !uiState.isConfirmed ->
+        LakeMessageState(
+            title = stringResource(R.string.whose_care_unconfirmed_title),
+            actionLabel = stringResource(R.string.whose_care_retry),
+            onAction = onRetry,
+            actionTestTag = C.Tag.whose_care_action,
+            modifier = Modifier.testTag(C.Tag.whose_care_unconfirmed),
+        )
+    uiState.patients.isEmpty() ->
+        LakeMessageState(
+            title = stringResource(R.string.whose_care_empty_title),
+            message = stringResource(R.string.whose_care_empty_body),
+            modifier = Modifier.testTag(C.Tag.whose_care_empty),
+        )
+    else ->
+        uiState.patients.forEach { patient ->
+          val isCurrent = patient.uid == currentUid
+          PersonRow(
+              patient,
+              isCurrent,
+              news = uiState.news[patient.uid],
+              today = uiState.today,
+              onClick = { if (isCurrent) onDismiss() else onChoose(patient) },
+          )
+        }
   }
 }
 

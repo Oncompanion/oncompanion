@@ -1,3 +1,5 @@
+// Co-authored-by: Claude Code <noreply@anthropic.com>
+
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
@@ -181,6 +183,8 @@ object C {
     const val caregiver_overview_screen = "caregiver_overview_screen"
     const val caregiver_overview_day_title = "caregiver_overview_day_title"
     const val caregiver_overview_shared_only = "caregiver_overview_shared_only"
+    /** The day's cards, together, as the guided tour rings them. */
+    const val caregiver_overview_shared_day = "caregiver_overview_shared_day"
     const val caregiver_overview_loading = "caregiver_overview_loading"
     const val caregiver_overview_error = "caregiver_overview_error"
     const val caregiver_overview_retry = "caregiver_overview_retry"
@@ -617,6 +621,9 @@ object C {
     /** The sheet's "You can also tap a boat on the lake." */
     const val whose_care_lake_hint = "whose_care_lake_hint"
 
+    /** The sheet's people, or what stands in their place, and "Follow someone new". */
+    const val whose_care_people = "whose_care_people"
+
     /** [uid]'s boat on the caregiver's lake, wherever it sails. */
     fun caregiverLakeBoat(uid: String) = "caregiver_lake_boat_$uid"
 
@@ -628,6 +635,9 @@ object C {
 
     /** The small far boat that opens "Whose care?", for the people without a boat. */
     const val caregiver_lake_more = "caregiver_lake_more"
+
+    /** Around the boat shown and the one behind it, as the guided tour rings them. */
+    const val caregiver_lake_boats = "caregiver_lake_boats"
 
     const val removed_from_circle_snackbar = "removed_from_circle_snackbar"
 
