@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -33,7 +34,7 @@ enum class JoinCareCircleError {
 /**
  * What the "Join a care circle" screen shows.
  *
- * @property code the invite code as typed (e.g. "abcde-fghjk")
+ * @property code the normalized invite code, with at most ten letters and digits
  * @property isJoining the invite code is being checked on the server
  * @property joinedPatientFirstName set once the caregiver is in the patient's circle
  * @property wasAlreadyMember the caregiver was already in that circle before this code
@@ -72,14 +73,19 @@ class JoinCareCircleViewModel(
   val uiState: StateFlow<JoinCareCircleUiState> = _uiState.asStateFlow()
 
   /**
-   * Stores the code as typed, up to [MAX_CODE_INPUT_LENGTH] characters (room for a dash and
-   * spaces). Ignored while joining and once joined. Clears the last error, which was about the old
-   * code.
+   * Stores at most ten normalized code characters, preserving formatted clipboard codes. Ignored
+   * while joining and once joined. Editing clears the error about the previous code.
    */
   fun onCodeChange(value: String) {
     _uiState.update {
       if (it.isJoining || it.hasJoined) it
-      else it.copy(code = value.take(MAX_CODE_INPUT_LENGTH), error = null)
+      else
+          it.copy(
+              code =
+                  CareCircleInvite.normalizeInviteCode(value)
+                      .take(CareCircleInvite.INVITE_CODE_LENGTH),
+              error = null,
+          )
     }
   }
 
@@ -127,8 +133,5 @@ class JoinCareCircleViewModel(
 
   private companion object {
     const val TAG = "JoinCareCircleViewModel"
-
-    /** An invite code is 10 characters, shown as "ABCDE-FGHJK": a few more allow pasting it. */
-    const val MAX_CODE_INPUT_LENGTH = 16
   }
 }

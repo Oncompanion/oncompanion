@@ -313,7 +313,7 @@ private fun TodayRow(entry: TodayEntry) {
       // No status for an entry without a time, and no empty circle for one still to come: the app
       // never decides whether a medication was taken
       TodayItemStatus.LATER,
-      null -> {}
+      null -> Unit
     }
   }
 }

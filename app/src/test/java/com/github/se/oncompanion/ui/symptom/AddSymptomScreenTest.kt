@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -672,10 +673,12 @@ class AddSymptomScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_timePicker_typesTheTime() = assertTimeIsTypedAboveTheButtons()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallLandscape_timePicker_typesTheTime() = assertTimeIsTypedAboveTheButtons()
 
@@ -748,6 +751,7 @@ class AddSymptomScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun losingEditAccessWithKeyboardOpen_showsPermissionMessageInLandscape() {
     assertEditAccessFeedbackAfterTyping()
@@ -864,6 +868,7 @@ class AddSymptomScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_keyboardOpenOnNotes_keepsTheWholeFieldVisible_whenLoggingAndEditing() {
     forEachState(loggingAndEditing) {
@@ -874,6 +879,7 @@ class AddSymptomScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun keyboardOpenOnTheName_keepsItAndSaveAboveIt_inPortraitAndLandscape() {
     // Portrait here; landscape in the test below
     setContent(empty.copy(types = listOf(SymptomType.OTHER)))
@@ -885,6 +891,7 @@ class AddSymptomScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_keyboardOpenOnTheName_keepsTheWholeFieldVisible() {
     setContent(empty.copy(types = listOf(SymptomType.OTHER)))
@@ -897,6 +904,7 @@ class AddSymptomScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_keyboardOpen_saveAndCloseCanBeScrolledTo() {
     setContent(filled)
@@ -909,6 +917,7 @@ class AddSymptomScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_loadingErrorAndNotFound_keepTitleAndCloseOnScreen_withoutSave() {
     val editing = empty.copy(isEditing = true)
@@ -926,6 +935,7 @@ class AddSymptomScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallLandscape_loadError_retryCanBeScrolledTo_andTapped() {
     setContent(empty.copy(isEditing = true, hasLoadError = true))
@@ -1121,10 +1131,12 @@ class AddSymptomScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
   fun portrait_largeText_strengthsCanBeReachedAndSet() = assertStrengthsReachableAtLargeText()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun landscape_largeText_strengthsCanBeReachedAndSet() = assertStrengthsReachableAtLargeText()
 

@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -43,6 +44,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [EventsScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -184,6 +186,7 @@ class EventsScreenTest {
 
   // The message state is taller than the old message: Retry must stay above the bottom bar
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun errorState_retryIsFullyVisibleInLandscape_aboveTheBottomBar() {
     composeTestRule.setContent {

@@ -573,6 +573,7 @@ object C {
     const val care_circle_form_open_invite = "care_circle_form_open_invite"
 
     // Join a care circle
+    const val join_circle_header = "join_circle_header"
     const val join_circle_screen = "join_circle_screen"
     const val join_circle_code_field = "join_circle_code_field"
     const val join_circle_join_button = "join_circle_join_button"
@@ -693,8 +694,9 @@ object C {
     const val prescriptions_retry_button = "prescriptions_retry_button"
     const val prescriptions_empty = "prescriptions_empty"
     const val prescriptions_list = "prescriptions_list"
-    const val prescriptions_this_month_header = "prescriptions_this_month_header"
-    const val prescriptions_earlier_header = "prescriptions_earlier_header"
+    const val prescriptions_active_header = "prescriptions_active_header"
+    const val prescriptions_completed_header = "prescriptions_completed_header"
+    const val prescriptions_add_dock = "prescriptions_add_dock"
     const val prescriptions_enter_manually_button = "prescriptions_enter_manually_button"
     const val prescriptions_scan_button = "prescriptions_scan_button"
     const val prescriptions_waiting_header = "prescriptions_waiting_header"
@@ -704,6 +706,10 @@ object C {
 
     /** The close button of a prescription the caregiver added, once decided. */
     fun prescriptionsDismiss(prescriptionId: String) = "prescriptions_dismiss_$prescriptionId"
+
+    /** Where a medication of the list is today, e.g. "Active · until Oct 3". */
+    fun prescriptionsMedicationStatus(medicationId: String) =
+        "prescriptions_medication_status_$medicationId"
 
     const val prescription_detail_screen = "prescription_detail_screen"
     const val prescription_detail_back_button = "prescription_detail_back_button"

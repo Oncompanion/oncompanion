@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -140,6 +141,7 @@ class LakeMessageStateTest {
 
   // A phone held sideways at 200% has room for little more than the tile: Retry must stay reachable
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun at200PercentFont_inShortLandscape_theActionIsFullyVisible() {
     setContent(actionLabel = "Retry")
@@ -148,6 +150,7 @@ class LakeMessageStateTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp")
   fun replacementArea_centersAMessageThatFits() {
     composeTestRule.setContent {
@@ -168,6 +171,7 @@ class LakeMessageStateTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun replacementArea_scrollsToTheMessageWithoutAnAction() {
     composeTestRule.setContent {

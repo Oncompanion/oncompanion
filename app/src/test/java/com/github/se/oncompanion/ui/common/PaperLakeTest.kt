@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.common
@@ -153,6 +154,7 @@ class PaperLakeTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun header_becomesTheBand_inLandscape() {
     setHeader()
@@ -162,6 +164,7 @@ class PaperLakeTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(fontScale = 2f)
   fun header_becomesTheBand_atALargeFontScale() {
     setHeader()
@@ -170,6 +173,7 @@ class PaperLakeTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(fontScale = 1.15f)
   fun header_staysTall_atASlightlyLargerFont() {
     setHeader()
@@ -307,6 +311,7 @@ class PaperLakeTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   // Tall enough for all three sizes at once
   @Config(qualifiers = "w411dp-h2400dp-xhdpi")
   fun whenTheScreenRecomposes_theSkyFollowsTheTime_notTheTitle() {
