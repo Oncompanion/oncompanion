@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -374,6 +375,7 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun error_retryIsFullyVisibleInLandscape() {
     composeTestRule.setContent {
@@ -389,6 +391,7 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun error_retryCanBeReached_onASmallPhoneSidewaysWithTheLargestFont() {
     // Taller than the screen there: the message scrolls so Retry can still be tapped
@@ -650,6 +653,7 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun patientTab_inLandscape_keepsTheAddButtonsWholeAboveTheBar() {
     setPatientTab(filled)
@@ -1088,6 +1092,7 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_prescriptionsNotShared_isFullyVisibleInLandscape() {
     setCaregiverContent(loaded.copy(load = PrescriptionsLoad.NOT_SHARED, canAdd = false))
@@ -1134,6 +1139,7 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_longList_endsWithoutTheButtonsSpace() {
     val many =
@@ -1182,6 +1188,7 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun prescriptionNotConfirmed_isFullyVisibleInLandscape() {
     val pending =

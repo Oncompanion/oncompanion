@@ -20,6 +20,7 @@ import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Verifies every visible preference state independently of Android storage. */
 @RunWith(AndroidJUnit4::class)
@@ -92,6 +93,7 @@ class AppearanceScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun optionsAndBackAreReachableAt200PercentInLandscape() {
     compose.setContent {
