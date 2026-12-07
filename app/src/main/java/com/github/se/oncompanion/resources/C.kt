@@ -738,6 +738,10 @@ object C {
     const val prescription_form_medications_heading = "prescription_form_medications_heading"
     const val prescription_form_medication_card = "prescription_form_medication_card"
     const val prescription_form_save_bar = "prescription_form_save_bar"
+    const val prescription_form_note_card = "prescription_form_note_card"
+    const val prescription_form_note_field = "prescription_form_note_field"
+    const val prescription_form_note_counter = "prescription_form_note_counter"
+    const val prescription_detail_note = "prescription_detail_note"
 
     // Medication detail
     const val medication_detail_screen = "medication_detail_screen"
