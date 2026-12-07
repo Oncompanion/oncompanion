@@ -79,13 +79,18 @@ data class PrescriptionsUiState(
             }
 
   /**
-   * The other prescriptions with a medication still taken or still to start on [today], in the
-   * order of [prescriptions].
+   * Prescriptions outside [waiting] with at least one medication whose recorded period has not
+   * ended, in the order of [prescriptions]. Includes future starts without a date-window cutoff. A
+   * medication without a duration keeps its prescription here indefinitely unless edited. This
+   * grouping describes recorded dates, not whether doses were taken.
    */
   val active: List<Prescription>
     get() = others.filterNot { it.isCompletedOn(today) }
 
-  /** The other prescriptions whose medications have all ended, in the same order. */
+  /**
+   * Prescriptions outside [waiting] whose medications' recorded periods have all ended on [today],
+   * in the same order.
+   */
   val completed: List<Prescription>
     get() = others.filter { it.isCompletedOn(today) }
 

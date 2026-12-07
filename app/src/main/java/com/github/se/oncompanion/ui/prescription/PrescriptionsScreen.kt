@@ -11,11 +11,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -64,6 +68,7 @@ import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.NotSharedMessage
 import com.github.se.oncompanion.ui.common.StoneCard
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
+import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.common.rememberDayFormatter
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.elevation1
@@ -86,7 +91,8 @@ import java.time.format.DateTimeFormatter
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
  * @param onReview opens the review of a prescription a caregiver added, for the patient to confirm
  *   or reject it
- * @param bottomBar the bottom navigation bar on the patient's tab, empty otherwise
+ * @param bottomBar the tab bar under the list: the patient's tabs, or a caregiver's under their
+ *   Overview tab; `null` without one
  */
 @Composable
 fun PrescriptionsScreen(
@@ -98,7 +104,7 @@ fun PrescriptionsScreen(
     modifier: Modifier = Modifier,
     caregiverOf: String? = null,
     onReview: (String) -> Unit = onOpen,
-    bottomBar: @Composable () -> Unit = {},
+    bottomBar: (@Composable () -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   // While the list is on screen: keeps what is active right (refreshed when it comes back, then at
@@ -138,7 +144,7 @@ fun PrescriptionsScreen(
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
  * @param onReview opens the review of a prescription a caregiver added, for the patient
  * @param onDismiss closes the state of a prescription the caregiver added, once decided
- * @param bottomBar the bottom navigation bar on the patient's tab, empty by default
+ * @param bottomBar the tab bar under the list; `null` without one
  */
 @Composable
 fun PrescriptionsContent(
@@ -152,8 +158,15 @@ fun PrescriptionsContent(
     caregiverOf: String? = null,
     onReview: (String) -> Unit = onOpen,
     onDismiss: (String) -> Unit = {},
-    bottomBar: @Composable () -> Unit = {},
+    bottomBar: (@Composable () -> Unit)? = null,
 ) {
+  // On a short window, the add buttons scroll at the end of the list instead of being pinned, so
+  // the prescriptions keep the room. The messages are short and scroll already: they keep the bar
+  val addAtListEnd =
+      uiState.canAdd &&
+          isCompactHeight() &&
+          uiState.load == PrescriptionsLoad.SHOWN &&
+          uiState.prescriptions.isNotEmpty()
   Scaffold(
       modifier = modifier.testTag(C.Tag.prescriptions_screen),
       // The cards sit on the stone page, as on the Overview
@@ -181,10 +194,11 @@ fun PrescriptionsContent(
       },
       bottomBar = {
         Column {
-          // In every state: saving a prescription works whatever the list could load. Without the
-          // tab's bar below, the dock keeps clear of the system's navigation itself
-          if (uiState.canAdd) AddDock(onAdd, onScan, clearsNavigation = onBack != null)
-          bottomBar()
+          // In every state: saving a prescription works whatever the list could load
+          if (uiState.canAdd && !addAtListEnd) {
+            AddDock(onAdd, onScan, aboveTabBar = bottomBar != null)
+          }
+          bottomBar?.invoke()
         }
       },
   ) { innerPadding ->
@@ -216,66 +230,95 @@ fun PrescriptionsContent(
                 )
         PrescriptionsLoad.SHOWN ->
             if (uiState.prescriptions.isEmpty()) EmptyState(caregiverOf)
-            else PrescriptionList(uiState, caregiverOf, onOpen, onReview, onDismiss)
+            else
+                PrescriptionList(
+                    uiState,
+                    caregiverOf = caregiverOf,
+                    onOpen = onOpen,
+                    onReview = onReview,
+                    onDismiss = onDismiss,
+                    // The list's padding and spacing already set them apart
+                    addButtons =
+                        if (addAtListEnd) {
+                          {
+                            AddButtons(
+                                onAdd,
+                                onScan,
+                                Modifier.testTag(C.Tag.prescriptions_add_dock),
+                            )
+                          }
+                        } else null,
+                )
       }
     }
   }
 }
 
 /**
- * The two ways to add a prescription, on a card whose top corners are rounded, raised over the
- * stone page (design: M3, "List and detail · List · Added by a caregiver"): Scan, the main action,
- * then Enter manually.
- *
- * @param clearsNavigation whether the dock is the bottom of the screen, so it keeps clear of the
- *   system's navigation; on the patient's tab, the navigation bar below already does
+ * The add buttons on a card whose top corners are rounded, raised over the stone page (design: M3,
+ * "List and detail · List · Added by a caregiver"). They keep clear of the system's navigation on
+ * the sides, where 3-button navigation is when the phone is held sideways, and at the bottom unless
+ * they are [aboveTabBar]: the tab bar keeps clear of it there.
  */
 @Composable
-private fun AddDock(onAdd: () -> Unit, onScan: () -> Unit, clearsNavigation: Boolean) {
+private fun AddDock(onAdd: () -> Unit, onScan: () -> Unit, aboveTabBar: Boolean) {
   val shape =
       MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0))
+  val sides =
+      if (aboveTabBar) WindowInsetsSides.Horizontal
+      else WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
   Surface(
       color = MaterialTheme.lakeColors.stone.card,
       shape = shape,
       modifier = Modifier.fillMaxWidth().elevation1(shape).testTag(C.Tag.prescriptions_add_dock),
   ) {
-    SideBySideOrStacked(
-        Modifier.then(if (clearsNavigation) Modifier.navigationBarsPadding() else Modifier)
-            .padding(horizontal = Spacing.lg, vertical = Spacing.md)
-    ) {
-      LakeButton(
-          text = stringResource(R.string.prescriptions_scan),
-          onClick = onScan,
-          icon = painterResource(R.drawable.ic_document_scanner),
-          modifier = Modifier.testTag(C.Tag.prescriptions_scan_button),
-      )
-      LakeButton(
-          text = stringResource(R.string.prescriptions_enter_manually),
-          onClick = onAdd,
-          style = LakeButtonStyle.Tonal,
-          icon = rememberVectorPainter(Icons.Filled.Edit),
-          modifier = Modifier.testTag(C.Tag.prescriptions_enter_manually_button),
-      )
-    }
+    AddButtons(
+        onAdd,
+        onScan,
+        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
+            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+    )
+  }
+}
+
+/** The two ways to add a prescription: Scan, the main action, then Enter manually. */
+@Composable
+private fun AddButtons(onAdd: () -> Unit, onScan: () -> Unit, modifier: Modifier) {
+  SideBySideOrStacked(modifier) {
+    LakeButton(
+        text = stringResource(R.string.prescriptions_scan),
+        onClick = onScan,
+        icon = painterResource(R.drawable.ic_document_scanner),
+        modifier = Modifier.testTag(C.Tag.prescriptions_scan_button),
+    )
+    LakeButton(
+        text = stringResource(R.string.prescriptions_enter_manually),
+        onClick = onAdd,
+        style = LakeButtonStyle.Tonal,
+        icon = rememberVectorPainter(Icons.Filled.Edit),
+        modifier = Modifier.testTag(C.Tag.prescriptions_enter_manually_button),
+    )
   }
 }
 
 /**
  * Two buttons side by side when both labels fit on one line, the [content]'s first taking the room
- * the second leaves; one above the other, each the full width, when they don't (at a large font),
- * so no word is cut.
+ * the second leaves, both as tall as the taller; one above the other, each the full width, when
+ * they don't (at a large font), so no word is cut.
  */
 @Composable
-private fun SideBySideOrStacked(modifier: Modifier, content: @Composable () -> Unit) {
+internal fun SideBySideOrStacked(modifier: Modifier, content: @Composable () -> Unit) {
   Layout(content, modifier.fillMaxWidth()) { measurables, constraints ->
     val (main, other) = measurables
     val gap = Spacing.md.roundToPx()
     val width = constraints.maxWidth
     val otherWidth = other.maxIntrinsicWidth(Constraints.Infinity)
     if (main.maxIntrinsicWidth(Constraints.Infinity) + gap + otherWidth <= width) {
-      val second = other.measure(Constraints.fixedWidth(otherWidth))
-      val first = main.measure(Constraints.fixed(width - gap - otherWidth, second.height))
-      layout(width, second.height) {
+      val mainWidth = width - gap - otherWidth
+      val height = maxOf(main.maxIntrinsicHeight(mainWidth), other.maxIntrinsicHeight(otherWidth))
+      val first = main.measure(Constraints.fixed(mainWidth, height))
+      val second = other.measure(Constraints.fixed(otherWidth, height))
+      layout(width, height) {
         first.place(0, 0)
         second.place(width - otherWidth, 0)
       }
@@ -293,7 +336,8 @@ private fun SideBySideOrStacked(modifier: Modifier, content: @Composable () -> U
 /**
  * The groups, each under its header with how many it holds; a group with nothing in it shows no
  * header. Those waiting for the patient come first: "Added by a caregiver" for the patient, "Added
- * by you" for the caregiver who added them ([caregiverOf] set).
+ * by you" for the caregiver who added them ([caregiverOf] set). [addButtons] end the list, when
+ * given.
  */
 @Composable
 private fun PrescriptionList(
@@ -302,6 +346,7 @@ private fun PrescriptionList(
     onOpen: (String) -> Unit,
     onReview: (String) -> Unit,
     onDismiss: (String) -> Unit,
+    addButtons: (@Composable () -> Unit)?,
 ) {
   val today = uiState.today
   LazyColumn(
@@ -335,6 +380,7 @@ private fun PrescriptionList(
     ) {
       PrescriptionCard(it, today, onOpen, isCompleted = true)
     }
+    addButtons?.let { item(key = C.Tag.prescriptions_add_dock) { it() } }
   }
 }
 

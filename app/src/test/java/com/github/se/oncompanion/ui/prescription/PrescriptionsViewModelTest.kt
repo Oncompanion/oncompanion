@@ -299,6 +299,59 @@ class PrescriptionsViewModelTest {
       }
 
   @Test
+  fun editingDurations_whileTheListIsOpen_movesThePrescriptionBetweenTheGroups() =
+      runTest(dispatcher) {
+        // Today is 12 October. Both medications of "edited" start on 1 October
+        val edited = prescription("edited", "2026-10-01", "A", "B")
+        fun lastingFor(a: Int?, b: Int?, bStarts: String = "2026-10-01") =
+            edited.copy(
+                medications =
+                    listOf(
+                        edited.medications[0].copy(durationDays = a),
+                        edited.medications[1].copy(
+                            durationDays = b,
+                            startDate = LocalDate.parse(bStarts),
+                        ),
+                    )
+            )
+        repository.seed(uid, lastingFor(5, 8))
+        repository.seed(uid, lasting(30, "other", "2026-10-02"))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        // Each edit, and whether "edited" is then active; "other" stays active throughout
+        val edits =
+            listOf(
+                "both ended" to (lastingFor(5, 8) to false),
+                "B extended to today" to (lastingFor(5, 12) to true),
+                "B shortened to yesterday" to (lastingFor(5, 11) to false),
+                "B without an end" to (lastingFor(5, null) to true),
+                "A extended, B shortened to yesterday" to (lastingFor(30, 11) to true),
+                "A shortened, B starting later" to (lastingFor(5, 3, "2026-10-20") to true),
+                "both shortened to yesterday" to (lastingFor(11, 11) to false),
+            )
+        for ((edit, change) in edits) {
+          val (prescription, isActive) = change
+          repository.updatePrescription(uid, prescription)
+          advanceUntilIdle()
+
+          val active = if (isActive) listOf("other", "edited") else listOf("other")
+          assertEquals(edit, active, viewModel.activeIds)
+          assertEquals(
+              edit,
+              if (isActive) emptyList() else listOf("edited"),
+              viewModel.completedIds,
+          )
+          // Each prescription is listed once
+          assertEquals(
+              edit,
+              viewModel.ids.sorted(),
+              (viewModel.activeIds + viewModel.completedIds).sorted(),
+          )
+        }
+      }
+
+  @Test
   fun today_isCountedInTheClocksTimeZone() =
       runTest(dispatcher) {
         // 23:30 UTC on 30 September is already 1 October in Zurich

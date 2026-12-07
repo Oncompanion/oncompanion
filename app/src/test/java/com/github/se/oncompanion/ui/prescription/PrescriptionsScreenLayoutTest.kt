@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -31,6 +32,7 @@ import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
@@ -41,7 +43,7 @@ import com.github.se.oncompanion.ui.textLayout
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -52,8 +54,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Every state of [PrescriptionsContent], for the patient and for a caregiver, held sideways and at
- * the largest font: each action can be reached whole, and no text is cut. Then the list after the
- * phone is rotated.
+ * the largest font: each action can be reached whole, and no text is cut. Then the groups' headers
+ * in French, and the list after the phone is rotated.
  */
 @RunWith(AndroidJUnit4::class)
 // Real text widths: the default graphics mode measures text as almost 0 wide
@@ -148,17 +150,20 @@ class PrescriptionsScreenLayoutTest {
           caregiverUid = "sam",
       )
 
-  /** One way [PrescriptionsContent] is shown. */
+  /**
+   * One way [PrescriptionsContent] is shown: with a back arrow unless it is the patient's tab, and
+   * above the tab bar of [tab] when there is one.
+   */
   private data class Case(
       val name: String,
       val state: PrescriptionsUiState,
       val caregiverOf: String? = null,
-      val onTab: Boolean = false,
+      val tab: Tab? = if (caregiverOf != null) Tab.OVERVIEW else null,
   )
 
   private val cases: List<Case> =
       listOf(
-          Case("patient's tab", patientList, onTab = true),
+          Case("patient's tab", patientList, tab = Tab.PRESCRIPTIONS),
           Case("patient's list with a back arrow", patientList),
           Case("caregiver's list", caregiverList, caregiverOf = "Anne"),
           Case("loading", patientList.copy(load = PrescriptionsLoad.LOADING)),
@@ -196,21 +201,26 @@ class PrescriptionsScreenLayoutTest {
       val case = shown
       PrescriptionsContent(
           uiState = case.state,
-          onBack = if (case.onTab) null else ({}),
+          onBack = if (case.tab == Tab.PRESCRIPTIONS) null else ({}),
           onAdd = {},
           onScan = {},
           onRetry = {},
           onOpen = {},
           caregiverOf = case.caregiverOf,
-          bottomBar = {
-            if (case.onTab) {
-              BottomNavigationBar(
-                  Tab.PRESCRIPTIONS,
-                  {},
-                  state = BottomBarUiState(prescriptionsToReview = 1),
-              )
-            }
-          },
+          bottomBar =
+              case.tab?.let { tab ->
+                {
+                  BottomNavigationBar(
+                      tab,
+                      {},
+                      state =
+                          BottomBarUiState(
+                              caregiverMode = case.caregiverOf != null,
+                              prescriptionsToReview = 1,
+                          ),
+                  )
+                }
+              },
       )
     }
     for (case in cases) {
@@ -235,7 +245,23 @@ class PrescriptionsScreenLayoutTest {
       assertActionsWhole(
           "${case.name}, ${prescription.id}",
           hasClickAction() and (hasTestTag(item) or hasAnyAncestor(hasTestTag(item))),
+          card = item,
       )
+    }
+    // On a short window, the add buttons end the list: both whole
+    val shortWindow = compose.activity.resources.configuration.screenHeightDp < 480
+    val listShown =
+        compose.onAllNodes(hasTestTag(C.Tag.prescriptions_list)).fetchSemanticsNodes().isNotEmpty()
+    if (shortWindow && listShown && case.state.canAdd) {
+      compose
+          .onNodeWithTag(C.Tag.prescriptions_list)
+          .performScrollToNode(hasTestTag(C.Tag.prescriptions_add_dock))
+      val listEnd =
+          hasClickAction() and
+              inTheList and
+              hasAnyAncestor(hasTestTag(C.Tag.prescriptions_add_dock))
+      compose.onAllNodes(listEnd).assertCountEquals(2)
+      assertActionsWhole("${case.name}, end of the list", listEnd)
     }
   }
 
@@ -267,23 +293,24 @@ class PrescriptionsScreenLayoutTest {
   }
 
   /**
-   * Each action is fully visible once scrolled to; a prescription taller than the list, at the
-   * largest font held sideways, fills it instead.
+   * Each action is fully visible once scrolled to. Only the [card] itself, which opens wherever it
+   * is tapped, may be taller than the list (two medications at the largest font, held sideways): it
+   * then fills the list. The buttons on it are always whole.
    */
-  private fun assertActionsWhole(where: String, matcher: SemanticsMatcher) {
+  private fun assertActionsWhole(where: String, matcher: SemanticsMatcher, card: String? = null) {
     val actions = compose.onAllNodes(matcher)
     for (index in actions.fetchSemanticsNodes().indices) {
       val action = actions[index]
       if (hasAnyAncestor(hasScrollAction()).matches(action.fetchSemanticsNode())) {
         action.performScrollTo()
       }
-      val label = action.fetchSemanticsNode().config.getOrNull(SemanticsProperties.TestTag)
       val node = action.fetchSemanticsNode()
-      val list = compose.onAllNodes(hasTestTag(C.Tag.prescriptions_list)).fetchSemanticsNodes()
-      val listHeight = list.singleOrNull()?.boundsInRoot?.height ?: Float.MAX_VALUE
+      val label = node.config.getOrNull(SemanticsProperties.TestTag)
       try {
-        if (node.size.height > listHeight) {
-          assertEquals("$where: $label fills the list", listHeight, node.boundsInRoot.height, 1f)
+        val list = compose.onNodeWithTag(C.Tag.prescriptions_list).takeIf { card != null }
+        val listHeight = list?.fetchSemanticsNode()?.boundsInRoot?.height ?: Float.MAX_VALUE
+        if (label == card && node.size.height > listHeight) {
+          assertEquals("fills the list", listHeight, node.boundsInRoot.height, 1f)
         } else action.assertIsFullyVisible()
       } catch (e: AssertionError) {
         throw AssertionError("$where: ${label ?: "action $index"}: ${e.message}", e)
@@ -300,9 +327,36 @@ class PrescriptionsScreenLayoutTest {
   fun everyState_inLandscapeAtTheLargestFont_isWhole() = forEveryCase()
 
   @Test
+  @Config(qualifiers = "fr-$SMALL_PHONE", fontScale = 2f)
+  fun inFrench_onTheNarrowestPhoneAtTheLargestFont_eachGroupIsNamedAndCountedWhole() {
+    // Two active prescriptions, one completed
+    compose.setContent {
+      PrescriptionsContent(
+          uiState = patientList,
+          onBack = {},
+          onAdd = {},
+          onScan = {},
+          onRetry = {},
+          onOpen = {},
+      )
+    }
+
+    for ((header, texts) in
+        listOf(
+            C.Tag.prescriptions_active_header to listOf("En cours", "2 ordonnances"),
+            C.Tag.prescriptions_completed_header to listOf("Terminées", "1 ordonnance"),
+        )) {
+      compose.onNodeWithTag(C.Tag.prescriptions_list).performScrollToNode(hasTestTag(header))
+      compose.onNodeWithTag(header).assertTextEquals(*texts.toTypedArray())
+      // The count goes under the name when both don't fit, never cut
+      assertTextsWhole(header)
+    }
+  }
+
+  @Test
   fun rotated_keepsWhereTheListWasScrolled_andShowsWhatChangesAfter() {
     val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = "anne") })
-    runBlocking { auth.signInWithGoogle("token") }
+    runTest { auth.signInWithGoogle("token") }
     val many =
         (1..20).map { day ->
           nausea.copy(
