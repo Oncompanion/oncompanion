@@ -538,6 +538,8 @@ object C {
     fun careCircleMemberCanEditAndDelete(permissionName: String) =
         "care_circle_member_can_edit_and_delete_$permissionName"
 
+    const val care_circle_member_no_permissions = "care_circle_member_no_permissions"
+
     // Add a care circle member
     const val care_circle_form_screen = "care_circle_form_screen"
     const val care_circle_form_back_button = "care_circle_form_back_button"
