@@ -383,8 +383,7 @@ class CircleNotificationCardTest {
               CircleCard(
                   notification.copy(kind = NotificationKind.NOTE_SENT, itemId = "y"),
                   LocalTime.NOON,
-                  null,
-                  onItsWay = true,
+                  CircleItem.NotePending,
               ),
               { opened += it },
           )

@@ -131,13 +131,9 @@ fun CircleNotificationCard(
           )
         }
         when (item) {
-          null ->
-              Detail(
-                  stringResource(
-                      if (card.onItsWay) R.string.circle_sheet_note_pending
-                      else notification.kind.gone
-                  )
-              )
+          null -> Detail(stringResource(notification.kind.gone))
+          // Sent just before its notification: still coming, not gone
+          CircleItem.NotePending -> Detail(stringResource(R.string.circle_sheet_note_pending))
           // Not on the phone yet (offline): it isn't gone, and its page can still be opened
           CircleItem.EventPending -> {
             Detail(stringResource(R.string.circle_sheet_event_pending))
@@ -206,10 +202,7 @@ private val NotificationKind.who: Int
         NotificationKind.NOTE_SENT -> R.string.circle_sheet_note_from
       }
 
-/**
- * What the card says once its item is gone, as its page would say; a note still on its way says so
- * instead ([CircleCard.onItsWay]).
- */
+/** What the card says once its item is gone, as its page would say. */
 private val NotificationKind.gone: Int
   @StringRes
   get() =

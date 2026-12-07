@@ -52,17 +52,15 @@ import kotlinx.coroutines.launch
  *
  * @property notification the notification itself
  * @property time when it arrived, in the phone's time zone
- * @property item what it is about, as it is now: the prescription, symptom, appointment or event.
- *   `null` once it is gone: deleted (a prescription also once rejected and then deleted by the
- *   caregiver who added it), or an event no longer in the catalogue
- * @property onItsWay a note not on the phone yet, less than [NOTE_ON_ITS_WAY] after its
- *   notification: it is still coming, not gone
+ * @property item what it is about, as it is now: the prescription, symptom, appointment, event or
+ *   note, [CircleItem.NotePending] for a note still on its way. `null` once it is gone: deleted (a
+ *   prescription also once rejected and then deleted by the caregiver who added it), an event no
+ *   longer in the catalogue, or a note still missing [NOTE_ON_ITS_WAY] after its notification
  */
 data class CircleCard(
     val notification: CircleNotification,
     val time: LocalTime,
     val item: CircleItem?,
-    val onItsWay: Boolean = false,
 )
 
 /**
@@ -266,18 +264,19 @@ class CircleSheetViewModel(
             it.expiresAt
           },
           today,
-      ) { (notifications, items, onTheirWay), members, invites, today ->
-        toUiState(notifications, members, invites, items, onTheirWay, today)
+      ) { (notifications, items), members, invites, today ->
+        toUiState(notifications, members, invites, items, today)
       }
 
   /**
-   * Adds the IDs of the notes still on their way: missing, but less than [NOTE_ON_ITS_WAY] after
-   * their notification. Recounted the moment one turns gone, so the card changes while the sheet
-   * stays open; the database sends nothing then.
+   * Marks the notes still on their way [CircleItem.NotePending]: missing, but less than
+   * [NOTE_ON_ITS_WAY] after their notification; the others stay `null`, gone. Recounted the moment
+   * one turns gone, so the card changes while the sheet stays open; the database sends nothing
+   * then.
    */
   @OptIn(ExperimentalCoroutinesApi::class)
   private fun Flow<Pair<List<CircleNotification>, Map<String, CircleItem?>>>.withNotesOnTheirWay():
-      Flow<Triple<List<CircleNotification>, Map<String, CircleItem?>, Set<String>>> =
+      Flow<Pair<List<CircleNotification>, Map<String, CircleItem?>>> =
       transformLatest { (notifications, items) ->
         val missing = notifications.filter {
           it.kind == NotificationKind.NOTE_SENT && items[it.id] == null
@@ -285,7 +284,7 @@ class CircleSheetViewModel(
         while (true) {
           val now = clock.instant()
           val onTheirWay = missing.filter { it.createdAt + NOTE_ON_ITS_WAY > now }
-          emit(Triple(notifications, items, onTheirWay.map { it.id }.toSet()))
+          emit(notifications to items + onTheirWay.associate { it.id to CircleItem.NotePending })
           val next = onTheirWay.minOfOrNull { it.createdAt + NOTE_ON_ITS_WAY } ?: break
           delay(Duration.between(now, next).toMillis().coerceAtLeast(1))
         }
@@ -296,7 +295,6 @@ class CircleSheetViewModel(
       members: List<CareCircleMember>,
       invites: List<CareCircleInvite>,
       items: Map<String, CircleItem?>,
-      onTheirWay: Set<String>,
       today: LocalDate,
   ): CircleSheetUiState {
     if (members.isEmpty() && invites.isEmpty() && notifications.isEmpty()) {
@@ -309,12 +307,7 @@ class CircleSheetViewModel(
               CircleDay(
                   date,
                   sameDay.map {
-                    CircleCard(
-                        it,
-                        it.createdAt.atZone(clock.zone).toLocalTime(),
-                        items[it.id],
-                        onItsWay = it.id in onTheirWay,
-                    )
+                    CircleCard(it, it.createdAt.atZone(clock.zone).toLocalTime(), items[it.id])
                   },
               )
             }

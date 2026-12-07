@@ -452,8 +452,10 @@ class CircleSheetViewModelTest {
     runCurrent()
 
     val cards = vm.circleState.days.single().cards.associateBy { it.notification.itemId }
-    assertEquals(mapOf("recent" to true, "older" to false), cards.mapValues { it.value.onItsWay })
-    assertTrue(cards.values.all { it.item == null })
+    assertEquals(
+        mapOf("recent" to CircleItem.NotePending, "older" to null),
+        cards.mapValues { it.value.item },
+    )
   }
 
   @Test
@@ -461,21 +463,19 @@ class CircleSheetViewModelTest {
     notifications.deliver(uid, noteSent(now - Duration.ofMinutes(30)))
     val vm = viewModel(movingClock)
     runCurrent()
-    assertTrue(vm.circleState.days.single().cards.single().onItsWay)
+    assertEquals(CircleItem.NotePending, vm.circleState.days.single().cards.single().item)
 
     dispatcher.scheduler.advanceTimeBy(Duration.ofMinutes(29).toMillis())
     runCurrent()
-    assertTrue(vm.circleState.days.single().cards.single().onItsWay)
+    assertEquals(CircleItem.NotePending, vm.circleState.days.single().cards.single().item)
     dispatcher.scheduler.advanceTimeBy(Duration.ofMinutes(2).toMillis())
     runCurrent()
-    assertFalse(vm.circleState.days.single().cards.single().onItsWay)
+    assertNull(vm.circleState.days.single().cards.single().item)
 
     // Late, but there: the note shows
     notes.seed(uid, note)
     runCurrent()
-    val card = vm.circleState.days.single().cards.single()
-    assertEquals(CircleItem.OfNote(note), card.item)
-    assertFalse(card.onItsWay)
+    assertEquals(CircleItem.OfNote(note), vm.circleState.days.single().cards.single().item)
   }
 
   @Test
@@ -489,7 +489,7 @@ class CircleSheetViewModelTest {
         vm.circleState.days
             .single()
             .cards
-            .filter { it.onItsWay }
+            .filter { it.item == CircleItem.NotePending }
             .map { it.notification.itemId }
             .toSet()
     runCurrent()
