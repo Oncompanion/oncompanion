@@ -2,7 +2,10 @@
 
 package com.github.se.oncompanion.ui.tour
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -11,8 +14,12 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.ObserverModifierNode
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.relocation.bringIntoView
+import kotlinx.coroutines.launch
 
 /**
  * Where the parts a guided tour points at are drawn on screen, by key. Each part marks itself with
@@ -21,6 +28,13 @@ import androidx.compose.ui.platform.InspectorInfo
  */
 class TourTargets {
   private val bounds = mutableStateMapOf<String, Rect>()
+
+  /**
+   * The key of the part the step shown points at: that part scrolls into view, so a step never
+   * points below the fold (the check-in on a phone held sideways, say).
+   */
+  var shown: String? by mutableStateOf(null)
+    internal set
 
   /**
    * Where the part marked [key] is drawn, in window coordinates, or `null` while it isn't drawn
@@ -62,9 +76,23 @@ private data class TourTargetElement(val key: String) : ModifierNodeElement<Tour
 }
 
 private class TourTargetNode(var key: String) :
-    Modifier.Node(), GlobalPositionAwareModifierNode, CompositionLocalConsumerModifierNode {
+    Modifier.Node(),
+    GlobalPositionAwareModifierNode,
+    CompositionLocalConsumerModifierNode,
+    ObserverModifierNode {
   /** The tour this part was last placed in, so it leaves it when detached or moved to another. */
   var targets: TourTargets? = null
+
+  override fun onObservedReadsChanged() = followShown()
+
+  /**
+   * Scrolls this part into view while the tour's step points at it, and again each time it does.
+   */
+  private fun followShown() {
+    var pointedAt = false
+    observeReads { pointedAt = targets?.shown == key }
+    if (pointedAt) coroutineScope.launch { bringIntoView() }
+  }
 
   override fun onDetach() {
     targets?.remove(key)
@@ -73,8 +101,11 @@ private class TourTargetNode(var key: String) :
 
   override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
     val current = currentValueOf(LocalTourTargets)
-    if (current !== targets) targets?.remove(key)
-    targets = current
+    if (current !== targets) {
+      targets?.remove(key)
+      targets = current
+      followShown()
+    }
     current?.place(key, coordinates.boundsInWindow())
   }
 }
