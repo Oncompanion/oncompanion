@@ -152,6 +152,16 @@ class PlanningGridLayoutTest {
                 listOf("2026-11-30 A@0/2 600-780", "2026-11-30 +2[B, C]@1/2 630-750"),
             ),
             Case(
+                "+n lasts until its longest entry ends",
+                listOf(
+                    event("A", "2026-11-30T10:00", "2026-11-30T14:00"),
+                    event("B", "2026-11-30T10:30", "2026-11-30T13:00"),
+                    event("C", "2026-11-30T11:00", "2026-11-30T12:00"),
+                ),
+                1,
+                listOf("2026-11-30 A@0/2 600-840", "2026-11-30 +2[B, C]@1/2 630-780"),
+            ),
+            Case(
                 "a later entry reuses a free lane",
                 listOf(
                     event("A", "2026-11-30T10:00", "2026-11-30T12:00"),
