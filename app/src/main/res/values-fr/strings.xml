@@ -692,6 +692,16 @@
     <string name="prescription_form_add_title_for">Ajouter une ordonnance pour %1$s</string>
     <string name="prescription_already_saved_title_for">Déjà dans les ordonnances de %1$s</string>
     <string name="added_by_not_confirmed">Ajout de %1$s · À confirmer</string>
+    <string name="prescription_note_section">Note</string>
+    <string name="prescription_form_note">Note (facultatif)</string>
+    <string name="prescription_form_note_helper">Toutes les personnes qui voient vos ordonnances peuvent la lire.</string>
+    <string name="prescription_form_note_helper_for">Toutes les personnes qui voient les ordonnances de %1$s peuvent la lire.</string>
+    <plurals name="prescription_form_note_too_long">
+        <item quantity="one">%1$d caractère au maximum</item>
+        <item quantity="many">%1$d caractères au maximum</item>
+        <item quantity="other">%1$d caractères au maximum</item>
+    </plurals>
+    <string name="prescription_form_note_counter">%1$d / %2$d</string>
 
     <!-- Prescription scanning -->
     <string name="prescription_scan_title">Scanner une ordonnance</string>

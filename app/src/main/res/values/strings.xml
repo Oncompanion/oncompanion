@@ -983,6 +983,20 @@
     <string name="prescription_form_prescription_section">Prescription</string>
     <!-- Above the medications, with their number, e.g. "Medications (2)" -->
     <string name="prescription_form_medications_heading">Medications (%1$d)</string>
+    <!-- The patient's optional note on a prescription: the eyebrow of its card in the form, shown in capitals, and its heading on the detail -->
+    <string name="prescription_note_section">Note</string>
+    <string name="prescription_form_note">Note (optional)</string>
+    <!-- Under the note field: who can read it -->
+    <string name="prescription_form_note_helper">Everyone who sees your prescriptions can read it.</string>
+    <!-- The same, for a caregiver writing for the patient, e.g. "Everyone who sees Anne\'s prescriptions can read it." -->
+    <string name="prescription_form_note_helper_for">Everyone who sees %1$s\'s prescriptions can read it.</string>
+    <!-- Under a note longer than it can be saved -->
+    <plurals name="prescription_form_note_too_long">
+        <item quantity="one">At most %1$d character</item>
+        <item quantity="other">At most %1$d characters</item>
+    </plurals>
+    <!-- How many characters the note has of the most it can have, e.g. "64 / 500" -->
+    <string name="prescription_form_note_counter">%1$d / %2$d</string>
 
     <!-- Prescription scan -->
     <string name="prescription_scan_title">Scan prescription</string>
