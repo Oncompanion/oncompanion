@@ -56,6 +56,9 @@ interface NotificationPreferencesRepository {
    */
   suspend fun set(uid: String, category: NotificationCategory, enabled: Boolean)
 
+  /** Reads per-patient choices from cache only; absent patients remain unknown. */
+  suspend fun getCachedFollowed(caregiverUid: String): Map<String, NotificationPreferences>
+
   /**
    * The caregiver [caregiverUid]'s choices for each patient they follow, by the patient's uid, now
    * and every time they change; the defaults for a patient whose choices never changed. They are

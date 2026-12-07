@@ -58,6 +58,33 @@ class ReconcileCaregiverAppointmentReminders(
           CaregiverAppointmentReminderAccess.FEATURE,
       )
 
+  /** Repairs one cached patient's alarms without interpreting other cached gaps as deletions. */
+  fun restore(
+      caregiver: String,
+      patient: JoinedCareCircle,
+      entries: List<Appointment>,
+      enabled: Boolean,
+  ): AppointmentReminderSync = SessionAccess.immediate {
+    if (auth.currentUser?.uid != caregiver) return@immediate AppointmentReminderSync.IDLE
+    val prefix = prefix(patient.patientUid)
+    val saved = plans.read(caregiver).keys.filter { it.startsWith(prefix) }.toSet()
+    if (!enabled) reconciliation.pauseSaved(caregiver, saved)
+    val byId = entries.associateBy { "$prefix${it.id}" }
+    reconciliation.reconcile(
+        caregiver,
+        AppointmentReminderReconciliation.Snapshot(
+            byId.map { (id, appointment) -> appointment.copy(id = id) },
+            complete = false,
+        ),
+        true,
+        true,
+        AppointmentReminderText { appointment, zone ->
+          text.format(patient.patientFirstName, byId.getValue(appointment.id), zone)
+        },
+        disabled = if (enabled) emptySet() else byId.keys,
+    )
+  }
+
   /**
    * Follows accessible Planning snapshots and per-patient switches, cancelling old subscriptions.
    */

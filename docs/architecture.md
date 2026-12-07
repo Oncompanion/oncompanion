@@ -141,7 +141,8 @@ Android alarms synchronized. Device-local receipts and delivery identities preve
 replay. Taps are checked against the signed-in patient before opening a record. Sign-out clears
 account reminders, and a bounded cache-only job restores eligible alarms after reboot.
 Caregiver appointment reminders use shared Planning access and per-patient choices. Delivery and
-taps recheck access; a tap selects the matching patient. Their cache-only reboot recovery is not active.
+taps recheck access; a tap selects the matching patient. Their bounded cache-only reboot recovery
+checks cached Planning membership and per-patient choices.
 
 ## Storage and external services
 

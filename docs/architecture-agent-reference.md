@@ -898,7 +898,8 @@ No network response or live listener is required. The use case attempts appointm
 and event restoration independently using their reconciliation rules with repair enabled. It
 preserves consumed deliveries, skips elapsed medication times and rechecks the live account
 before scheduling. A read failure never stands for deletion and does not prevent restoration of
-the other reminder categories. Missing profiles, caregivers and signed-out sessions schedule nothing.
+the other reminder categories. Missing profiles and signed-out sessions schedule nothing. Caregiver
+profiles use the separate cached appointment recovery pass.
 
 Cache-only passes preserve scheduling and delivery records for entries missing from the cache: absence
 is not proof of deletion. Entries actually read still apply explicit reminder changes, while live
@@ -1022,8 +1023,14 @@ A tap retains only account and patient/appointment identifiers through sign-in a
 Live access resolves the patient's name; navigation selects that patient's mode before opening the
 existing detail screen and clears another patient's back stack. A different account cannot consume it.
 Disabling reminders does not prohibit opening an already delivered notification while access remains.
-Cache-only caregiver appointment reboot restoration is not active; foreground sign-in/resume uses
-the live coordinator. Android formatting supplies localized time and optional location, with the
+`RestoreCaregiverAppointmentReminders` participates in the existing bounded reboot job. It reads
+followed circles, membership, per-patient choices and appointments through cache-only repository
+methods inside `SessionAccess`. Only readable Planning membership and an available enabled choice
+allow scheduling. Explicit Off or revoked sharing pauses that patient's receipts without reading
+appointments; unknown access/choices request retry. Each patient is attempted independently.
+Missing cached patients/appointments preserve receipts rather than proving deletion. Repair reuses
+the live timing, consumed-delivery and pause rules, rechecks the current account before enqueueing,
+and remains blocked by incomplete sign-out. Foreground sign-in/resume uses the live coordinator. Android formatting supplies localized time and optional location, with the
 patient's name prefixed and notes excluded.
 
 ## Editing diagrams

@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.reminder
@@ -33,6 +34,13 @@ class FakeNotificationPreferencesRepository : NotificationPreferencesRepository 
     saved.update { all ->
       all + (uid to (all[uid] ?: NotificationPreferences()).with(category, enabled))
     }
+  }
+
+  override suspend fun getCachedFollowed(
+      caregiverUid: String
+  ): Map<String, NotificationPreferences> {
+    readFailure?.let { throw it }
+    return followed.value[caregiverUid].orEmpty()
   }
 
   override fun observeFollowed(caregiverUid: String): Flow<Map<String, NotificationPreferences>> {

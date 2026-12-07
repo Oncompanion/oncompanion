@@ -77,6 +77,14 @@ class NotificationPreferencesRepositoryFirestore(
         Unit
       }
 
+  override suspend fun getCachedFollowed(
+      caregiverUid: String
+  ): Map<String, NotificationPreferences> = SessionAccess.operation {
+    followed(caregiverUid).get(Source.CACHE).await().documents.associate {
+      it.id to preferencesIn(it, ::followedFieldOf)
+    }
+  }
+
   override fun observeFollowed(caregiverUid: String): Flow<Map<String, NotificationPreferences>> =
       SessionAccess.snapshots {
             val registration =
