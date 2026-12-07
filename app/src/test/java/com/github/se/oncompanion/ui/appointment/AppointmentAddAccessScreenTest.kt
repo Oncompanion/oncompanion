@@ -137,7 +137,7 @@ class AppointmentAddAccessScreenTest {
         compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("09")
       } else {
         compose
-            .onNode(hasText("7") and hasAnyAncestor(hasTestTag(C.Tag.appointment_picker)))
+            .onNode(hasText("Monday, December 7, 2026", substring = true), useUnmergedTree = true)
             .performClick()
       }
       compose.runOnIdle { patient.shares(PLANNING) }
@@ -194,7 +194,10 @@ class AppointmentAddAccessScreenTest {
     compose.showKeyboard(180)
     compose.runOnIdle { patient.shares(PLANNING) }
     if (largeText) assertEquals("fr", compose.activity.resources.configuration.locales[0].language)
-    val message = compose.activity.getString(R.string.appointment_add_unavailable_hint)
+    val message =
+        compose.activity.getString(R.string.appointment_add_unavailable_hint) +
+            "\n" +
+            compose.activity.getString(R.string.caregiver_add_discarded_draft)
     compose.onNodeWithText(message).performScrollTo().assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.appointment_save).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.appointment_title).assertDoesNotExist()

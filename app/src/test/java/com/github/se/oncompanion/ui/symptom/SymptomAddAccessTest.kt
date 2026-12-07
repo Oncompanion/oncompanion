@@ -70,6 +70,25 @@ class SymptomAddAccessTest {
       )
 
   @Test
+  fun discardedDraftFeedbackRequiresActualInput() =
+      runTest(dispatcher) {
+        val patient = patient()
+        patient.shares(SYMPTOMS)
+        val form = form(patient)
+        advanceUntilIdle()
+        assertFalse(form.uiState.value.discardedDraft)
+        patient.shares(SYMPTOMS, canAdd = setOf(SYMPTOMS))
+        advanceUntilIdle()
+        form.onNotesChange("Draft")
+        patient.isUnconfirmed()
+        advanceUntilIdle()
+        assertTrue(form.uiState.value.discardedDraft)
+        patient.shares(SYMPTOMS)
+        advanceUntilIdle()
+        assertTrue(form.uiState.value.discardedDraft)
+      }
+
+  @Test
   fun cachedGrantPreservesInitialPicksAndAllowsAddingWithoutEditAccess() =
       runTest(dispatcher) {
         val form = form(patient(), picked = PickedSymptoms(types = listOf(SymptomType.NAUSEA)))

@@ -82,6 +82,7 @@ enum class AppointmentFormLoad {
  * @property completionHandled the screen already reacted to the save, so it doesn't twice
  * @property error why the last save failed, if it did
  * @property isEditing the form corrects a saved appointment instead of adding one
+ * @property discardedDraft unsaved add input was cleared when access changed
  * @property isAddingForPatient whether this creates an entry under live caregiver add access
  * @property load where reading the appointment to correct is; [AppointmentFormLoad.READY] for a new
  *   one
@@ -103,6 +104,7 @@ data class AppointmentFormUiState(
     val error: AppointmentFormError? = null,
     val isEditing: Boolean = false,
     val isAddingForPatient: Boolean = false,
+    val discardedDraft: Boolean = false,
     val load: AppointmentFormLoad = AppointmentFormLoad.READY,
 ) {
   /** Valid offsets distinguish ordinary times, missing spring times and repeated autumn times. */
@@ -285,7 +287,7 @@ class AppointmentFormViewModel(
   ) {
     if (id == null && section.canAdd) {
       editAccess.grant(uid)
-      state.update { it.copy(load = AppointmentFormLoad.READY) }
+      state.update { it.copy(load = AppointmentFormLoad.READY, discardedDraft = false) }
     } else if (id != null && section.canEditEntries && section.data != null) {
       editAccess.grant(uid)
       show(section.data)
@@ -296,7 +298,18 @@ class AppointmentFormViewModel(
   private fun clearCaregiverDraft(load: AppointmentFormLoad) {
     editAccess.invalidate()
     original = null
-    state.value = emptyState(initialDate).copy(load = load)
+    val old = state.value
+    val discarded =
+        old.discardedDraft ||
+            (old.isAddingForPatient &&
+                (old.title.isNotBlank() ||
+                    old.notes.isNotBlank() ||
+                    old.location.isNotBlank() ||
+                    old.time != null ||
+                    old.date != initialDate ||
+                    old.type != emptyState(initialDate).type ||
+                    old.reminder != emptyState(initialDate).reminder))
+    state.value = emptyState(initialDate).copy(load = load, discardedDraft = discarded)
   }
 
   private fun show(saved: Appointment?) {
@@ -323,7 +336,7 @@ class AppointmentFormViewModel(
               chosenOffset = local.offset,
               isEditing = true,
           )
-    } else state.update { it.copy(load = AppointmentFormLoad.READY) }
+    } else state.update { it.copy(load = AppointmentFormLoad.READY, discardedDraft = false) }
   }
 
   private fun AppointmentFormUiState.matches(saved: Appointment) =

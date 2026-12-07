@@ -390,7 +390,11 @@ private fun AppointmentFormFeedback(
     MessageArea(modifier.testTag(C.Tag.appointment_form_feedback)) {
       LakeMessageState(
           title = stringResource(R.string.caregiver_add_unavailable_title),
-          message = stringResource(R.string.appointment_add_unavailable_hint),
+          message =
+              stringResource(R.string.appointment_add_unavailable_hint) +
+                  if (state.discardedDraft)
+                      "\n" + stringResource(R.string.caregiver_add_discarded_draft)
+                  else "",
       )
     }
     return

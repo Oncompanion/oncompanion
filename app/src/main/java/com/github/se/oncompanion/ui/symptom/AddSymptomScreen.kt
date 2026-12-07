@@ -260,7 +260,10 @@ fun AddSymptomContent(
                     stringResource(
                         if (uiState.isAddingForPatient) R.string.symptom_add_unavailable_hint
                         else R.string.symptom_edit_unavailable_hint
-                    ),
+                    ) +
+                        if (uiState.discardedDraft)
+                            "\n" + stringResource(R.string.caregiver_add_discarded_draft)
+                        else "",
                 modifier = Modifier.testTag(C.Tag.symptom_edit_unavailable),
             )
           }

@@ -105,7 +105,10 @@ class SymptomAddAccessScreenTest {
     compose.showKeyboard(180)
     compose.runOnIdle { patient.shares(SYMPTOMS) }
     if (largeText) assertEquals("fr", compose.activity.resources.configuration.locales[0].language)
-    val message = compose.activity.getString(R.string.symptom_add_unavailable_hint)
+    val message =
+        compose.activity.getString(R.string.symptom_add_unavailable_hint) +
+            "\n" +
+            compose.activity.getString(R.string.caregiver_add_discarded_draft)
     compose.onNodeWithText(message).performScrollTo().assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.symptom_add_save).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.symptom_add_notes).assertDoesNotExist()

@@ -60,6 +60,25 @@ class AppointmentAddAccessTest {
   }
 
   @Test
+  fun discardedDraftFeedbackRequiresActualInput() =
+      runTest(dispatcher) {
+        val patient = patient()
+        patient.shares(PLANNING)
+        val form = form(patient)
+        advanceUntilIdle()
+        assertFalse(form.uiState.value.discardedDraft)
+        patient.shares(PLANNING, canAdd = setOf(PLANNING))
+        advanceUntilIdle()
+        fill(form)
+        patient.isUnconfirmed()
+        advanceUntilIdle()
+        assertTrue(form.uiState.value.discardedDraft)
+        patient.shares(PLANNING)
+        advanceUntilIdle()
+        assertTrue(form.uiState.value.discardedDraft)
+      }
+
+  @Test
   fun cachedGrantEnablesAddingAndDoesNotRequireEditAccess() =
       runTest(dispatcher) {
         val form = form(patient())

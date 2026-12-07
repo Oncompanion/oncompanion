@@ -1291,4 +1291,5 @@
     <!-- Event reminders -->
     <!-- Text of an event reminder: %1$s is the event date and time, %2$s is its place. -->
     <string name="event_reminder_with_location">%1$s · %2$s</string>
+    <string name="caregiver_add_discarded_draft">Your unsaved changes were discarded.</string>
 </resources>

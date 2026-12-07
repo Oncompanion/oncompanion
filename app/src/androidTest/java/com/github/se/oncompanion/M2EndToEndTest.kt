@@ -390,7 +390,9 @@ class M2EndToEndTest {
     ui.open(C.Tag.caregiver_overview_help, hasTestTag(add))
     ui.open(add, hasTestTag(field)).reveal().replaceText("Unsaved draft")
     changeAddAccess(false)
-    ui.waitFor(hasText(compose.activity.getString(message))).reveal().assertIsDisplayed()
+    ui.waitFor(hasText(compose.activity.getString(message), substring = true))
+        .reveal()
+        .assertIsDisplayed()
     compose.onNodeWithTag(field).assertDoesNotExist()
     compose.onNodeWithTag(save).assertDoesNotExist()
     // System Back removes the revoked form; the normal Add entry is hidden until regrant.

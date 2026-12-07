@@ -107,6 +107,7 @@ data class EditedSymptom(val entry: SymptomEntry, val date: LocalDate, val time:
  * @property isLoading the symptom to edit is loading
  * @property hasLoadError the symptom to edit couldn't be loaded (or nobody is signed in)
  * @property isEditUnavailable the caregiver cannot currently add or edit symptoms
+ * @property discardedDraft unsaved add input was cleared when access changed
  * @property isAddingForPatient whether live caregiver add access protects this draft
  * @property isNotFound the symptom to edit doesn't exist (e.g. deleted on another device)
  * @property canDictate the phone has a speech recognizer, so the symptom can be dictated
@@ -132,6 +133,7 @@ data class AddSymptomUiState(
     val error: AddSymptomError? = null,
     val isEditing: Boolean = false,
     val isAddingForPatient: Boolean = false,
+    val discardedDraft: Boolean = false,
     val edited: EditedSymptom? = null,
     val isLoading: Boolean = false,
     val hasLoadError: Boolean = false,
@@ -405,6 +407,7 @@ class AddSymptomViewModel(
               isLoading = false,
               hasLoadError = false,
               isEditUnavailable = false,
+              discardedDraft = false,
               voice = VoiceUiState.Preparing.takeIf { speakPending },
           )
     }
@@ -419,6 +422,15 @@ class AddSymptomViewModel(
 
   // Permission loss clears typed and dictated details and invalidates pending saves.
   private fun clearCaregiverDraft(feedback: EditFeedback) {
+    val old = _uiState.value
+    val discarded =
+        old.discardedDraft ||
+            (old.isAddingForPatient &&
+                (old.types.isNotEmpty() ||
+                    old.notes.isNotBlank() ||
+                    old.otherName.isNotBlank() ||
+                    old.date != null ||
+                    old.time != null))
     editAccess.invalidate()
     addGrantSeen = true
     cancelVoice()
@@ -427,6 +439,7 @@ class AddSymptomViewModel(
             now = LocalDateTime.now(clock),
             isEditing = symptomId != null,
             isAddingForPatient = caregiverForm && symptomId == null,
+            discardedDraft = discarded,
             canDictate = canDictate,
             isLoading = feedback == EditFeedback.LOADING,
             hasLoadError = feedback == EditFeedback.FAILED,
