@@ -94,6 +94,23 @@ class CancerTypeFieldTest {
         node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text } ?: ""
       }
 
+  private fun fieldText(): String =
+      composeTestRule
+          .onNodeWithTag(C.Tag.cancer_type_field)
+          .fetchSemanticsNode()
+          .config
+          .getOrNull(SemanticsProperties.EditableText)
+          ?.text ?: ""
+
+  /** Types [text] one character at a time, checking the field shows exactly what was typed. */
+  private fun typeCharByChar(text: String) {
+    text.forEachIndexed { i, char ->
+      composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).performTextInput(char.toString())
+      composeTestRule.waitForIdle()
+      assertEquals(text.substring(0, i + 1), fieldText())
+    }
+  }
+
   private fun assertListClosed() {
     composeTestRule.waitForIdle()
     composeTestRule
@@ -263,11 +280,29 @@ class CancerTypeFieldTest {
     composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).performTextInput("cancer du sein")
     composeTestRule.waitForIdle()
     assertEquals("BREAST", current)
-    composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).assertTextContains("Cancer du sein")
+    // The field keeps the text as typed
+    assertEquals("cancer du sein", fieldText())
     // Typing on makes it the user's own text again
     composeTestRule.onNodeWithTag(C.Tag.cancer_type_field).performTextInput(" gauche")
     composeTestRule.waitForIdle()
-    assertEquals("Cancer du sein gauche", current)
+    assertEquals("cancer du sein gauche", current)
+  }
+
+  @Test
+  fun typingThroughAKey_keepsTheTypedText() {
+    setField()
+    // "BONE" is a type's key, but typed by hand it stays the user's own text
+    typeCharByChar("BONE MARROW")
+    assertEquals("BONE MARROW", current)
+  }
+
+  @Test
+  @Config(qualifiers = "fr")
+  fun french_typingAnEnglishName_keepsTheTypedText() {
+    setField()
+    // An English name reads as its type once saved, but the field doesn't turn it into French
+    typeCharByChar("Bladder cancer")
+    assertEquals("Bladder cancer", current)
   }
 
   @Test
