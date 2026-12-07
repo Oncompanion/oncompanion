@@ -168,6 +168,13 @@ class CaregiverOfflineTest {
     db.enableNetwork().await()
     withTimeout(10.seconds) { rejectedWrites.unseen.first { it == 2 } }
     db.waitForPendingWrites().await()
+    for ((collection, id) in ids) {
+      assertFalse(
+          db.collection("users/$aliceUid/$collection").get(Source.CACHE).await().documents.any {
+            it.id == id
+          }
+      )
+    }
     // Check as the patient so notification reads are authorized by the real rules.
     EmulatorTestData.signIn("offline-alice")
     for ((collection, id) in ids) {
