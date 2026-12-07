@@ -37,8 +37,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.notification.CircleItem
+import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.notification.NotificationAction
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.resources.C
@@ -81,13 +83,14 @@ fun CircleNotificationCard(
   val colors = MaterialTheme.colorScheme
   val stone = MaterialTheme.lakeColors.stone
   val notification = card.notification
-  val item = card.item
+  // A deleted item is gone, even while the phone still has it
+  val item = if (notification.kind.action == NotificationAction.DELETED) null else card.item
   val waiting =
       (item as? CircleItem.OfPrescription)?.prescription?.confirmation ==
           PrescriptionConfirmation.PENDING
   val open: () -> Unit = { notification.route(item)?.let(onOpen) }
   // A note's badge sits on a Dawn disc, as Figma draws it (DESIGN.md, the patient's Overview)
-  val note = notification.kind == NotificationKind.NOTE_SENT
+  val note = notification.section == null
   val openTag = C.Tag.circleSheetOpen(notification.id)
   Surface(
       shape = MaterialTheme.shapes.large,
@@ -108,7 +111,7 @@ fun CircleNotificationCard(
           contentAlignment = Alignment.Center,
       ) {
         Icon(
-            painterResource(notification.kind.icon),
+            painterResource(notification.section.icon),
             contentDescription = null,
             tint = if (note) colors.onSecondaryContainer else stone.onBadge,
         )
@@ -131,7 +134,7 @@ fun CircleNotificationCard(
           )
         }
         when (item) {
-          null -> Detail(stringResource(notification.kind.gone))
+          null -> Detail(stringResource(notification.section.gone))
           // Sent just before its notification: still coming, not gone
           CircleItem.NotePending -> Detail(stringResource(R.string.circle_sheet_note_pending))
           // Not on the phone yet (offline): it isn't gone, and its page can still be opened
@@ -178,16 +181,18 @@ fun CircleNotificationCard(
   }
 }
 
-/** The icon on the card's badge, as each kind's card draws it. */
-private val NotificationKind.icon: Int
+/**
+ * The icon on the card's badge: its item's section, whatever was done to it; a heart for a note.
+ */
+private val CarePermission?.icon: Int
   @DrawableRes
   get() =
       when (this) {
-        NotificationKind.PRESCRIPTION_ADDED -> R.drawable.ic_pill
-        NotificationKind.SYMPTOM_LOGGED -> R.drawable.ic_pen
-        NotificationKind.APPOINTMENT_ADDED -> R.drawable.ic_calendar
-        NotificationKind.EVENT_CONFIRMED -> R.drawable.ic_tab_events
-        NotificationKind.NOTE_SENT -> R.drawable.ic_heart
+        CarePermission.PRESCRIPTIONS -> R.drawable.ic_pill
+        CarePermission.SYMPTOMS -> R.drawable.ic_pen
+        CarePermission.PLANNING -> R.drawable.ic_calendar
+        CarePermission.EVENTS -> R.drawable.ic_tab_events
+        null -> R.drawable.ic_heart
       }
 
 /** Who did it and when: "Marc · 08:05 · added", "Sophie · 07:50 · logged for you"... */
@@ -200,18 +205,25 @@ private val NotificationKind.who: Int
         NotificationKind.APPOINTMENT_ADDED -> R.string.circle_sheet_added_appointment
         NotificationKind.EVENT_CONFIRMED -> R.string.circle_sheet_confirmed_for_you
         NotificationKind.NOTE_SENT -> R.string.circle_sheet_note_from
+        NotificationKind.PRESCRIPTION_EDITED -> R.string.circle_sheet_changed_prescription
+        NotificationKind.SYMPTOM_EDITED,
+        NotificationKind.APPOINTMENT_EDITED -> R.string.circle_sheet_changed
+        NotificationKind.PRESCRIPTION_DELETED -> R.string.circle_sheet_deleted_prescription
+        NotificationKind.SYMPTOM_DELETED,
+        NotificationKind.APPOINTMENT_DELETED -> R.string.circle_sheet_deleted
+        NotificationKind.REGISTRATION_REMOVED -> R.string.circle_sheet_registration_removed
       }
 
 /** What the card says once its item is gone, as its page would say. */
-private val NotificationKind.gone: Int
+private val CarePermission?.gone: Int
   @StringRes
   get() =
       when (this) {
-        NotificationKind.PRESCRIPTION_ADDED -> R.string.prescription_detail_not_found_title
-        NotificationKind.SYMPTOM_LOGGED -> R.string.symptom_detail_not_found_title
-        NotificationKind.APPOINTMENT_ADDED -> R.string.circle_sheet_appointment_gone
-        NotificationKind.EVENT_CONFIRMED -> R.string.circle_sheet_event_gone
-        NotificationKind.NOTE_SENT -> R.string.circle_sheet_note_gone
+        CarePermission.PRESCRIPTIONS -> R.string.prescription_detail_not_found_title
+        CarePermission.SYMPTOMS -> R.string.symptom_detail_not_found_title
+        CarePermission.PLANNING -> R.string.circle_sheet_appointment_gone
+        CarePermission.EVENTS -> R.string.circle_sheet_event_gone
+        null -> R.string.circle_sheet_note_gone
       }
 
 /**

@@ -361,6 +361,83 @@ class CircleNotificationCardTest {
     assertEquals(listOf(Screen.eventDetail("yoga")), opened)
   }
 
+  /**
+   * An edit, a deletion and a removed registration say what was done; an edit and a removal open
+   * their item as an addition does, a deleted item has nothing to open.
+   */
+  @Test
+  fun anEditADeletionOrARemoval_saysWhatWasDone() {
+    val nausea =
+        SymptomEntry(id = "sym-1", types = listOf(SymptomType.NAUSEA), occurredAt = Instant.EPOCH)
+    val cards =
+        listOf(
+            CircleCard(
+                notification.copy(kind = NotificationKind.SYMPTOM_EDITED, itemId = "sym-1"),
+                LocalTime.of(18, 30),
+                CircleItem.OfSymptom(nausea),
+            ),
+            CircleCard(
+                notification.copy(
+                    kind = NotificationKind.APPOINTMENT_DELETED,
+                    itemId = "appt-1",
+                    actorFirstName = "Sam",
+                ),
+                LocalTime.of(18, 31),
+                null,
+            ),
+            CircleCard(
+                notification.copy(
+                    kind = NotificationKind.REGISTRATION_REMOVED,
+                    itemId = "yoga",
+                    actorFirstName = "Lou",
+                ),
+                LocalTime.of(18, 32),
+                CircleItem.OfEvent(yoga),
+            ),
+            CircleCard(
+                notification.copy(
+                    kind = NotificationKind.PRESCRIPTION_EDITED,
+                    actorFirstName = "Ana",
+                ),
+                LocalTime.of(18, 33),
+                CircleItem.OfPrescription(prescription(PENDING)),
+            ),
+            CircleCard(
+                notification.copy(
+                    kind = NotificationKind.PRESCRIPTION_DELETED,
+                    actorFirstName = "Ana",
+                ),
+                LocalTime.of(18, 34),
+                null,
+            ),
+        )
+    compose.setContent {
+      OncompanionTheme {
+        CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+          Column(Modifier.verticalScroll(rememberScrollState())) {
+            for (card in cards) CircleNotificationCard(card, { opened += it })
+          }
+        }
+      }
+    }
+
+    compose.onNodeWithText("Marc · 18:30 · changed").assertIsDisplayed()
+    compose.onNodeWithText("Sam · 18:31 · deleted").assertIsDisplayed()
+    compose.onNodeWithText(string(R.string.circle_sheet_appointment_gone)).assertIsDisplayed()
+    compose
+        .onNodeWithTag(linkOf(NotificationKind.APPOINTMENT_DELETED, "appt-1"))
+        .assertDoesNotExist()
+    compose.onNodeWithText("Lou · 18:32 · removed").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("Ana · 18:33 · changed").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("Ana · 18:34 · deleted").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithTag(linkOf(NotificationKind.SYMPTOM_EDITED, "sym-1")).performClick()
+    compose
+        .onNodeWithTag(linkOf(NotificationKind.REGISTRATION_REMOVED, "yoga"))
+        .performScrollTo()
+        .performClick()
+    assertEquals(listOf(Screen.symptomDetail("sym-1"), Screen.eventDetail("yoga")), opened)
+  }
+
   @Test
   fun eachGoneItem_saysSo_withNothingToOpen_andANoteStillComingIsOnItsWay() {
     val cases =
