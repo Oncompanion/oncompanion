@@ -653,6 +653,31 @@ class PlanningScreenTest {
     calendar.performScrollTo().assertIsFullyVisible()
   }
 
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w320dp-h500dp-port-xhdpi")
+  fun caregiver_planningNotShared_scrollsWithCalendarAt180Percent() {
+    renderCaregiver(
+        state().copy(isNotShared = true),
+        fontScale = 1.8f,
+        bottomBar = { Spacer(Modifier.height(200.dp)) },
+    )
+
+    val calendar = compose.onNodeWithTag(C.Tag.planning_week)
+    val message = compose.onNodeWithTag(C.Tag.not_shared).fetchSemanticsNode()
+    assertTrue(
+        "Message should start clipped below the calendar: ${message.boundsInRoot} vs ${message.size}",
+        message.boundsInRoot.height < message.size.height,
+    )
+
+    // The whole message is taller than the agenda, so scroll its last text into view.
+    compose
+        .onNodeWithText("Only they can choose what you see.")
+        .performScrollTo()
+        .assertIsFullyVisible()
+    calendar.performScrollTo().assertIsFullyVisible()
+  }
+
   // ----- A caregiver adding appointments -----
 
   @Test

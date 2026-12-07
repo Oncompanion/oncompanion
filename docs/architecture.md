@@ -59,8 +59,8 @@ requests reach the server.
 ![Account, profile, settings and sign-out](architecture-account.svg)
 
 Sign-in uses `AuthRepository`; onboarding and Profile use `UserProfileRepository`.
-Its welcome scrolls when text grows, keeping the lake and sign-in action reachable.
-Planning scrolls its calendar with the agenda on short windows and at 200% text.
+Sign-in's welcome scrolls when text grows, keeping the lake and sign-in action reachable.
+Planning scrolls its calendar with the agenda on short windows and at 180% text or larger.
 `SignOut` coordinates local-session cleanup so cached patient data and pending operations cannot
 leak into another account. Appearance and date/time preferences use a device-local DataStore through
 `SettingsRepository`. Language and text size use Android's locale and accessibility facilities.
