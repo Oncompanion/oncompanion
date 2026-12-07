@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -31,6 +32,7 @@ import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
@@ -51,8 +53,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Every state of [PrescriptionsContent], for the patient and for a caregiver, held sideways and at
- * the largest font: each action can be reached whole, and no text is cut. Then the list after the
- * phone is rotated.
+ * the largest font: each action can be reached whole, and no text is cut. Then the groups' headers
+ * in French, and the list after the phone is rotated.
  */
 @RunWith(AndroidJUnit4::class)
 // Real text widths: the default graphics mode measures text as almost 0 wide
@@ -312,6 +314,33 @@ class PrescriptionsScreenLayoutTest {
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun everyState_inLandscapeAtTheLargestFont_isWhole() = forEveryCase()
+
+  @Test
+  @Config(qualifiers = "fr-$SMALL_PHONE", fontScale = 2f)
+  fun inFrench_onTheNarrowestPhoneAtTheLargestFont_eachGroupIsNamedAndCountedWhole() {
+    // Two active prescriptions, one completed
+    compose.setContent {
+      PrescriptionsContent(
+          uiState = patientList,
+          onBack = {},
+          onAdd = {},
+          onScan = {},
+          onRetry = {},
+          onOpen = {},
+      )
+    }
+
+    for ((header, texts) in
+        listOf(
+            C.Tag.prescriptions_active_header to listOf("En cours", "2 ordonnances"),
+            C.Tag.prescriptions_completed_header to listOf("Terminées", "1 ordonnance"),
+        )) {
+      compose.onNodeWithTag(C.Tag.prescriptions_list).performScrollToNode(hasTestTag(header))
+      compose.onNodeWithTag(header).assertTextEquals(*texts.toTypedArray())
+      // The count goes under the name when both don't fit, never cut
+      assertTextsWhole(header)
+    }
+  }
 
   @Test
   fun rotated_keepsWhereTheListWasScrolled_andShowsWhatChangesAfter() {
