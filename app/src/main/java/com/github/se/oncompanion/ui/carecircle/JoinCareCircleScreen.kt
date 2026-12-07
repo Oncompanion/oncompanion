@@ -1,8 +1,10 @@
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: ChatGPT <noreply@openai.com>
 
 package com.github.se.oncompanion.ui.carecircle
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +43,7 @@ import com.github.se.oncompanion.ui.common.LakeTextField
  * circle they joined. It is also where a caregiver without a circle waits for a code: opened at the
  * end of their onboarding, and each time they open the app until they join one.
  *
+ * @param onBack returns to the previous screen, or `null` when joining is the first screen
  * @param onDone called with Continue, once joined
  * @param onOpenProfile opens the profile, from which the caregiver can also sign out
  * @param onSignedOut called when nobody is signed in anymore (e.g. the session expired), to sign in
@@ -56,6 +59,7 @@ fun JoinCareCircleScreen(
     onSignedOut: () -> Unit,
     removedFrom: String? = null,
     onRemovalShown: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   // Signed out: Join can't work, so the caregiver goes to sign in instead of tapping it again
@@ -70,10 +74,11 @@ fun JoinCareCircleScreen(
       onOpenProfile = onOpenProfile,
       removedFrom = removedFrom,
       onRemovalShown = onRemovalShown,
+      onBack = onBack,
   )
 }
 
-/** Stateless content of the "Join a care circle" screen. */
+/** Stateless join form; [onBack] is absent when there is no previous screen. */
 @Composable
 fun JoinCareCircleContent(
     uiState: JoinCareCircleUiState,
@@ -84,6 +89,7 @@ fun JoinCareCircleContent(
     modifier: Modifier = Modifier,
     removedFrom: String? = null,
     onRemovalShown: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
   Scaffold(
       // Ends the screen at the keyboard (the activity is adjustResize): Join can be scrolled to
@@ -100,16 +106,27 @@ fun JoinCareCircleContent(
                 .verticalScroll(rememberScrollState())
                 .padding(24.dp)
     ) {
-      // The profile, so a caregiver waiting for a code can still sign out. It scrolls with the
-      // content instead of a fixed top bar, which would take the room left above the keyboard
-      IconButton(
-          onClick = onOpenProfile,
-          modifier = Modifier.align(Alignment.End).testTag(C.Tag.join_circle_profile),
-      ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_profile),
-            contentDescription = stringResource(R.string.profile_title),
-        )
+      // These actions scroll with the form so a short window leaves room above the keyboard.
+      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        onBack?.let { back ->
+          IconButton(onClick = back, modifier = Modifier.testTag(C.Tag.join_circle_back)) {
+            Icon(
+                painter = painterResource(R.drawable.ic_arrow_back),
+                contentDescription = stringResource(R.string.care_circle_back),
+            )
+          }
+        }
+        Spacer(Modifier.weight(1f))
+        // A caregiver waiting for their first code can still open Profile and sign out.
+        IconButton(
+            onClick = onOpenProfile,
+            modifier = Modifier.testTag(C.Tag.join_circle_profile),
+        ) {
+          Icon(
+              painter = painterResource(R.drawable.ic_profile),
+              contentDescription = stringResource(R.string.profile_title),
+          )
+        }
       }
       val joinedName = uiState.joinedPatientFirstName
       if (joinedName != null) Joined(joinedName, uiState.wasAlreadyMember, onDone)

@@ -87,6 +87,25 @@ class NotificationSettingsViewModelTest {
   }
 
   @Test
+  fun theSummaryCard_isOnByDefault_andItsSwitchLeavesTheReminders() = runTest {
+    auth.signInWithGoogle("patient")
+    val vm = model()
+    runCurrent()
+    vm.setEnabled(NotificationCategory.EVENTS, false)
+    val cases =
+        listOf(
+            false to NotificationPreferences(events = false, summaryCard = false),
+            true to NotificationPreferences(events = false),
+        )
+    for ((enabled, expected) in cases) {
+      vm.setSummaryCard(enabled)
+      runCurrent()
+      assertEquals(expected, vm.uiState.value.preferences)
+      assertEquals(expected, preferences.saved.value["patient"])
+    }
+  }
+
+  @Test
   fun theSavedChoicesFollowTheAccount_andSignedOutSavesNothing() = runTest {
     preferences.set("alice", NotificationCategory.MEDICATIONS, false)
     auth.signInWithGoogle("alice")
@@ -98,6 +117,7 @@ class NotificationSettingsViewModelTest {
     runCurrent()
     assertNull(vm.uiState.value.preferences)
     vm.setEnabled(NotificationCategory.APPOINTMENTS, false)
+    vm.setSummaryCard(false)
     runCurrent()
     assertEquals(setOf("alice"), preferences.saved.value.keys)
   }
@@ -153,7 +173,8 @@ class NotificationSettingsViewModelTest {
             NotificationPreferences(appointments = false, events = false) to true,
             NotificationPreferences(events = false, medications = false) to true,
             NotificationPreferences(appointments = false, medications = false) to true,
-            NotificationPreferences(false, false, false) to false,
+            // The summary card isn't a reminder: Android's access doesn't matter for it
+            NotificationPreferences(false, false, false, summaryCard = true) to false,
         )
     for ((saved, expected) in cases) {
       assertEquals("$saved", expected, NotificationSettingsUiState(saved).anyOn)

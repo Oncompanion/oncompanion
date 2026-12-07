@@ -41,8 +41,9 @@ data class NotificationSettingsUiState(
 }
 
 /**
- * Lets the patient turn each kind of reminder on or off. The reminders follow the saved choice on
- * their own, so this only saves it; it returns at once, also offline.
+ * Lets the patient turn each kind of reminder, and the symptoms summary card, on or off. The
+ * reminders and the Overview follow the saved choice on their own, so this only saves it; it
+ * returns at once, also offline.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NotificationSettingsViewModel(
@@ -81,11 +82,22 @@ class NotificationSettingsViewModel(
   }
 
   /** Turns the reminders of [category] on or off, as [enabled] says, leaving the others alone. */
-  fun setEnabled(category: NotificationCategory, enabled: Boolean) {
+  fun setEnabled(category: NotificationCategory, enabled: Boolean) = save {
+    repository.set(it, category, enabled)
+  }
+
+  /**
+   * Turns the symptoms summary card of the Overview on or off, as [enabled] says, leaving the
+   * reminders alone.
+   */
+  fun setSummaryCard(enabled: Boolean) = save { repository.setSummaryCard(it, enabled) }
+
+  /** Saves a choice of the signed-in patient with [write], given their uid; nothing signed out. */
+  private fun save(write: suspend (String) -> Unit) {
     val uid = auth.currentUser?.uid ?: return
     viewModelScope.launch {
       try {
-        repository.set(uid, category, enabled)
+        write(uid)
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {

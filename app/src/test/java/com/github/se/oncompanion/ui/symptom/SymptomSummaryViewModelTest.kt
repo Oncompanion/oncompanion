@@ -195,7 +195,10 @@ class SymptomSummaryViewModelTest {
         entry("marc's", "2026-11-05T08:00:00Z").copy(addedBy = "marc", addedByName = "Marc"),
     )
 
-    assertEquals(listOf("Marc"), viewModel().shown().loggedBy)
+    val shown = viewModel().shown()
+    assertEquals(listOf("Marc"), shown.loggedBy)
+    // The PDF still says whose record it is
+    assertEquals("Alex", shown.patientName)
   }
 
   @Test
