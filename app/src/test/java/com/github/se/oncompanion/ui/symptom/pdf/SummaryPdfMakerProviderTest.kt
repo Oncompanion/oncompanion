@@ -34,7 +34,7 @@ class SummaryPdfMakerProviderTest {
           override suspend fun make(pdf: SummaryPdf) =
               Result.success(SummaryPdfFile(File("fake.pdf"), 1))
 
-          override suspend fun clear() = Unit
+          override suspend fun clear() = true
         }
     SummaryPdfMakerProvider.maker = fake
     SummaryPdfMakerProvider.install(context)

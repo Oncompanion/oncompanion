@@ -104,7 +104,7 @@ class AndroidSummaryPdfMakerTest {
     assertEquals(listOf(second.file), directory.listFiles().orEmpty().toList())
     assertEquals(1, second.pages)
 
-    maker.clear()
+    assertTrue(maker.clear())
 
     assertFalse(directory.exists())
   }

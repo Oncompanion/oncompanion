@@ -5,7 +5,6 @@ package com.github.se.oncompanion.ui.symptom.pdf
 import android.content.Context
 import android.graphics.pdf.PdfDocument
 import java.io.File
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,8 +18,11 @@ interface SummaryPdfMaker {
   /** Writes [pdf] to a file, or says why it couldn't, so the screen can offer to retry. */
   suspend fun make(pdf: SummaryPdf): Result<SummaryPdfFile>
 
-  /** Deletes the PDFs made, once shared: the app keeps no copy of the patient's health details. */
-  suspend fun clear()
+  /**
+   * Deletes the PDFs made, once shared: the app keeps no copy of the patient's health details.
+   * Returns whether none is left.
+   */
+  suspend fun clear(): Boolean
 }
 
 /**
@@ -46,26 +48,28 @@ class AndroidSummaryPdfMaker(
   private val directory = File(this.context.cacheDir, DIRECTORY)
 
   override suspend fun make(pdf: SummaryPdf): Result<SummaryPdfFile> =
-      withContext(dispatcher) {
-        try {
-          val layout = SummaryPdfLayout(pdf, SummaryPdfFonts.of(context))
-          directory.deleteRecursively()
-          check(directory.mkdirs()) { "The PDF folder couldn't be made" }
-          val file = File(directory, "${pdf.fileName.replace(UNSAFE, "-")}.pdf")
-          write(layout, file)
-          Result.success(SummaryPdfFile(file, layout.pages.size))
-        } catch (e: CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          // A full disk, a missing font or a folder that can't be written: the screen says so
-          directory.deleteRecursively()
-          Result.failure(e)
-        }
-      }
+      withContext(dispatcher) { written(pdf) }
 
-  override suspend fun clear() {
-    withContext(dispatcher) { directory.deleteRecursively() }
-  }
+  override suspend fun clear(): Boolean = withContext(dispatcher) { directory.deleteRecursively() }
+
+  /**
+   * [pdf] written in the folder, or why it couldn't be. It never suspends, so catching everything
+   * can't swallow a cancellation.
+   */
+  private fun written(pdf: SummaryPdf): Result<SummaryPdfFile> =
+      try {
+        val layout = SummaryPdfLayout(pdf, SummaryPdfFonts.of(context))
+        directory.deleteRecursively()
+        // A folder that can't be made fails as the file is opened, below
+        directory.mkdirs()
+        val file = File(directory, "${pdf.fileName.replace(UNSAFE, "-")}.pdf")
+        write(layout, file)
+        Result.success(SummaryPdfFile(file, layout.pages.size))
+      } catch (e: Exception) {
+        // A full disk, a missing font or a folder that can't be written: the screen says so
+        directory.deleteRecursively()
+        Result.failure(e)
+      }
 
   private fun write(layout: SummaryPdfLayout, file: File) {
     val document = PdfDocument()
@@ -99,18 +103,12 @@ class AndroidSummaryPdfMaker(
 
 /** Gives the app its [SummaryPdfMaker], so ViewModels never handle a context. */
 object SummaryPdfMakerProvider {
-  @Volatile private var current: SummaryPdfMaker? = null
-
   /** The maker screens use; [install] must have been called, or a fake set. */
-  var maker: SummaryPdfMaker
-    get() = checkNotNull(current) { "SummaryPdfMakerProvider.install() wasn't called" }
-    set(value) {
-      current = value
-    }
+  @Volatile lateinit var maker: SummaryPdfMaker
 
   /** Uses [AndroidSummaryPdfMaker] with [context]'s app context, unless a test set a fake. */
   @Synchronized
   fun install(context: Context) {
-    if (current == null) current = AndroidSummaryPdfMaker(context)
+    if (!::maker.isInitialized) maker = AndroidSummaryPdfMaker(context)
   }
 }
