@@ -797,6 +797,18 @@ and lets taller messages scroll to the final line or Retry. `LakeMessageState` s
 styling. Screens with an existing scroll container, such as Events and Overview, put their messages
 in that container.
 
+## Guided tour
+
+`ui/tour` shows a tour over a screen, step by step: `TourScreen(steps, onSkip, onFinish) { content }`
+dims `content`, rings the part each `TourStep` names and puts a card with "n of N", a title, a short
+text and Skip / Back / Next beside it, on the side with room. A part says it is a step's target with
+`Modifier.tourTarget(key)`, which records where it is drawn through `LocalTourTargets` and does
+nothing outside a tour, so the tour rings the real component rather than a copy of it. A target
+that isn't drawn gets no ring, and the card stands in the middle. `content` is only a picture:
+taps and screen readers never reach it. `TourViewModel` keeps the step in its `SavedStateHandle`, so
+it survives a rotation; Back, from the card or the system, goes one step back and leaves the tour
+on the first step, and once the tour ended nothing moves it, so `onSkip` or `onFinish` runs once.
+
 ## Compact-height Profile and Planning
 
 Both screens reuse `isCompactHeight()` (window height below 480 dp). Planning puts its shared
