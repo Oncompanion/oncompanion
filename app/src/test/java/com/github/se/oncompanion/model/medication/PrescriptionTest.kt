@@ -33,6 +33,7 @@ class PrescriptionTest {
     assertEquals(100, Prescription.MAX_PRESCRIBED_BY_LENGTH)
     assertEquals(20, Prescription.MAX_MEDICATIONS)
     assertEquals(50, Prescription.MAX_ADDED_BY_NAME_LENGTH)
+    assertEquals(500, Prescription.MAX_NOTE_LENGTH)
   }
 
   @Test
@@ -122,6 +123,7 @@ class PrescriptionTest {
     assertNull(valid.createdAt)
     assertNull(valid.editedBy)
     assertNull(valid.editedByName)
+    assertNull(valid.note)
   }
 
   @Test
@@ -153,6 +155,14 @@ class PrescriptionTest {
     val max = "a".repeat(Prescription.MAX_PRESCRIBED_BY_LENGTH)
     assertTrue(valid.copy(prescribedBy = max).isValid())
     assertFalse(valid.copy(prescribedBy = max + "a").isValid())
+  }
+
+  @Test
+  fun noteIsOptionalAndLimitedInLength() {
+    val max = "a".repeat(Prescription.MAX_NOTE_LENGTH)
+    for ((note, expected) in listOf(null to true, "" to true, max to true, max + "a" to false)) {
+      assertEquals(note, expected, valid.copy(note = note).isValid())
+    }
   }
 
   @Test

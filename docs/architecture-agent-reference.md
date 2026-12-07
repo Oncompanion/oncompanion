@@ -226,7 +226,8 @@ See the [Firebase Android lifecycle reference](https://firebase.google.com/docs/
                                       the name of an "Other" symptom (otherName)
 /users/{uid}/prescriptions/{id}       doctor, date and the list of its medications; who added it,
                                       whether the patient confirmed it and when (answeredAt); the
-                                      reminder times the patient chose, by medication
+                                      reminder times the patient chose, by medication; an
+                                      optional note (at most 500 characters)
 /users/{uid}/rejectedPrescriptions/{id}
                                       a caregiver's prescription the patient rejected, for that
                                       caregiver to see

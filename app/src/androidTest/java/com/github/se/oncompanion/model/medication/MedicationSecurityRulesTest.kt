@@ -109,6 +109,20 @@ class MedicationSecurityRulesTest {
   }
 
   @Test
+  fun noteIsOptionalAndLimitedTo500Characters(): Unit = runBlocking {
+    allowed(prescriptions().document("absent").set(prescriptionWithout("note")))
+    allowed(prescriptions().document("null").set(prescriptionWith("note", null)))
+    allowed(prescriptions().document("max").set(prescriptionWith("note", "a".repeat(500))))
+    denied(prescriptions().document("long").set(prescriptionWith("note", "a".repeat(501))))
+    denied(prescriptions().document("number").set(prescriptionWith("note", 3)))
+    // The patient changes or erases it when editing
+    val doc = prescriptions().document("max")
+    allowed(doc.update(mapOf("note" to "Take with food")))
+    denied(doc.update(mapOf("note" to "a".repeat(501))))
+    allowed(doc.update(mapOf("note" to null)))
+  }
+
+  @Test
   fun prescribedOnMustBeATimestamp(): Unit = runBlocking {
     denied(prescriptions().document("missing").set(prescriptionWithout("prescribedOn")))
     denied(prescriptions().document("text").set(prescriptionWith("prescribedOn", "2026-09-29")))
