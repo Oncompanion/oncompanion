@@ -533,8 +533,8 @@ private fun MedicationRow(
 }
 
 /**
- * Where a medication is: a teal chip with a dot while it is taken, a stone one before it starts and
- * once it ended. The words say it, not only the color.
+ * Where a medication is: a teal chip with a dot while it is in its recorded period, a stone one
+ * before it starts and once it ended. The words say it, not only the color.
  */
 @Composable
 private fun StatusChip(
@@ -553,18 +553,18 @@ private fun StatusChip(
         is MedicationStatus.Upcoming ->
             stringResource(R.string.prescriptions_status_upcoming, dayFormat.format(status.starts))
       }
-  val taken = status is MedicationStatus.Active || status == MedicationStatus.Ongoing
+  val running = status is MedicationStatus.Active || status == MedicationStatus.Ongoing
   Chip(
       text,
       modifier = modifier,
       testTag = testTag,
       container =
-          if (taken) MaterialTheme.colorScheme.primaryContainer
+          if (running) MaterialTheme.colorScheme.primaryContainer
           else MaterialTheme.lakeColors.stone.chip,
       content =
-          if (taken) MaterialTheme.colorScheme.onPrimaryContainer
+          if (running) MaterialTheme.colorScheme.onPrimaryContainer
           else MaterialTheme.colorScheme.onSurfaceVariant,
-      dot = if (taken) MaterialTheme.colorScheme.primary else null,
+      dot = if (running) MaterialTheme.colorScheme.primary else null,
   )
 }
 
@@ -780,7 +780,7 @@ private val Prescription.prescriber: String?
 /** The border of a prescription waiting for the patient, as around a field to check (DESIGN.md). */
 private val DAWN_BORDER = 1.5.dp
 
-/** The dot of a medication's chip while it is taken. */
+/** The dot of a medication's chip while it is in its recorded period (DESIGN.md, Chips). */
 private val DOT_SIZE = 6.dp
 
 /** The chevron of a card that opens its prescription. */
