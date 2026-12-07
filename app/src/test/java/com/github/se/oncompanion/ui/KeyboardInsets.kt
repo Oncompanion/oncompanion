@@ -39,6 +39,22 @@ fun ComposeTestRule.showKeyboard(heightPx: Int) {
   waitForIdle()
 }
 
+/**
+ * Tells the screen under test that the system's navigation bar covers [insets] of the window: the
+ * bottom with gesture navigation, or a side with 3-button navigation on a phone held sideways.
+ * Robolectric draws none of its own.
+ */
+fun ComposeTestRule.showNavigationBar(insets: Insets) {
+  val view = (onRoot().fetchSemanticsNode().root as ViewRootForTest).view
+  val bars =
+      WindowInsetsCompat.Builder()
+          .setInsets(WindowInsetsCompat.Type.navigationBars(), insets)
+          .setVisible(WindowInsetsCompat.Type.navigationBars(), true)
+          .build()
+  runOnUiThread { ViewCompat.dispatchApplyWindowInsets(view, bars) }
+  waitForIdle()
+}
+
 /** Checks that the node is entirely above a keyboard of [keyboardHeightPx]. */
 fun SemanticsNodeInteraction.assertIsAboveKeyboard(keyboardHeightPx: Int) {
   val node = fetchSemanticsNode()

@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -62,6 +63,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [CheckInSheet]. */
 @RunWith(AndroidJUnit4::class)
@@ -568,6 +570,7 @@ class CheckInSheetTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun sideways_theHandleGivesItsRoomToTheKeyboard() {
     showSheet(nausea)
@@ -576,6 +579,7 @@ class CheckInSheetTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun sideways_speakInsteadAndSave_canBeReachedWhole() {
     showSheet(nausea.copy(canDictate = true))
@@ -584,6 +588,7 @@ class CheckInSheetTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
   fun at200PercentText_everyTileAndSave_canBeReachedWhole() {
     showSheet(nausea)

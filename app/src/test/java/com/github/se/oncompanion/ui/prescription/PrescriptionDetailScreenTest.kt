@@ -172,6 +172,7 @@ class PrescriptionDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun error_retryIsFullyVisibleInLandscape() {
     setContent(PrescriptionDetailUiState(load = PrescriptionsLoad.FAILED))
@@ -180,6 +181,7 @@ class PrescriptionDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun error_retryCanBeReached_onASmallPhoneSidewaysWithTheLargestFont() {
     // Taller than the screen there: the message scrolls so Retry can still be tapped
@@ -492,6 +494,7 @@ class PrescriptionDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun shortWindow_actionsComeAfterALongPrescription_soItKeepsTheWholeHeight() {
     val many = (1..20).map { ondansetron.copy(id = "m$it", name = "Medication $it") }
@@ -793,6 +796,7 @@ class PrescriptionDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiverDeletion_landscape_keepsBothChoicesVisible() {
     setCaregiverContent(editablePatientPrescription.copy(delete = DeletePhase.CONFIRMING))

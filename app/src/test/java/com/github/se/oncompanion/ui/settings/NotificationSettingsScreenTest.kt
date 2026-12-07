@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.settings
@@ -40,6 +41,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlarmManager
 
 /** Tests of [NotificationSettingsScreen] and [NotificationSettingsContent]. */
@@ -51,6 +53,7 @@ class NotificationSettingsScreenTest {
   private val preferences = FakeNotificationPreferencesRepository()
 
   private val switches = mutableListOf<Pair<NotificationCategory, Boolean>>()
+  private val summaryCards = mutableListOf<Boolean>()
   private var retries = 0
   private var allows = 0
 
@@ -63,6 +66,7 @@ class NotificationSettingsScreenTest {
             onSwitch = { category, enabled -> switches += category to enabled },
             onRetry = { retries++ },
             onAllow = { allows++ },
+            onSummaryCard = { summaryCards += it },
         )
       }
     }
@@ -70,6 +74,9 @@ class NotificationSettingsScreenTest {
 
   private fun switch(category: NotificationCategory) =
       compose.onNodeWithTag(C.Tag.notificationSettingsSwitch(category.name)).performScrollTo()
+
+  private fun summaryCardSwitch() =
+      compose.onNodeWithTag(C.Tag.notification_settings_summary_card).performScrollTo()
 
   private fun model(): NotificationSettingsViewModel {
     val auth = FakeAuthRepository { AuthUser(it) }
@@ -115,6 +122,38 @@ class NotificationSettingsScreenTest {
         switches,
     )
     compose.onNodeWithTag(C.Tag.notification_settings_access).assertDoesNotExist()
+  }
+
+  @Test
+  fun theSummaryCardSwitch_showsItsChoice_andTurnsOnlyItself() {
+    val cases = listOf(true to false, false to true)
+    for ((on, turnedTo) in cases) {
+      summaryCards.clear()
+      showContent(
+          NotificationSettingsUiState(
+              NotificationPreferences(summaryCard = on),
+              access = ReminderAccess.READY,
+          )
+      )
+      if (on) summaryCardSwitch().assertIsOn() else summaryCardSwitch().assertIsOff()
+      summaryCardSwitch().assertTextContains("On your Overview, from 1 hour before an appointment")
+      summaryCardSwitch().performClick()
+      assertEquals(listOf(turnedTo), summaryCards)
+    }
+    assertEquals(emptyList<Pair<NotificationCategory, Boolean>>(), switches)
+  }
+
+  @Test
+  @Config(sdk = [33])
+  fun turningTheSummaryCardOn_isSaved_andNeverAsksForThePermission() {
+    ShadowAlarmManager.setCanScheduleExactAlarms(true)
+    shadowOf(context).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    runBlocking { preferences.setSummaryCard("patient", false) }
+    show(model())
+
+    summaryCardSwitch().performClick().assertIsOn()
+    assertEquals(NotificationPreferences(), preferences.saved.value["patient"])
+    assertNull(shadowOf(compose.activity).lastRequestedPermission)
   }
 
   @Test
@@ -225,14 +264,17 @@ class NotificationSettingsScreenTest {
     val vm = model()
     show(vm)
     switch(NotificationCategory.EVENTS).performClick()
+    summaryCardSwitch().performClick()
     compose.activityRule.scenario.recreate()
     show(vm)
     switch(NotificationCategory.EVENTS).assertIsOff()
     switch(NotificationCategory.APPOINTMENTS).assertIsOn()
+    summaryCardSwitch().assertIsOff()
     assertNull(shadowOf(compose.activity).lastRequestedPermission)
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun landscape_keepsEverySwitchAndTheAccessActionReachable() {
     showContent(
@@ -243,6 +285,7 @@ class NotificationSettingsScreenTest {
         .performScrollTo()
         .assertIsFullyVisible()
     for (category in NotificationCategory.entries) switch(category).assertIsFullyVisible()
+    summaryCardSwitch().assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.settings_back).assertIsFullyVisible()
   }
 }

@@ -332,6 +332,7 @@ class JoinCareCircleScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun content_landscapeKeyboardOpen_keepsTheCodeFieldVisible() {
     setContent(JoinCareCircleUiState())
@@ -346,6 +347,7 @@ class JoinCareCircleScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun content_removedFromACircle_saysSo_withoutCoveringJoin_thenGoesAway() {
     setContent(JoinCareCircleUiState(code = "ABCDEFGHJK"), removedFrom = "Anne")
