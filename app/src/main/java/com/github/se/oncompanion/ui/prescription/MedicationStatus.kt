@@ -15,10 +15,10 @@ sealed interface MedicationStatus {
   /** Its start date is still to come. */
   data class Upcoming(val starts: LocalDate) : MedicationStatus
 
-  /** Taken today, and its last day is [until]. */
+  /** Today is within its recorded treatment period, whose last day is [until]. */
   data class Active(val until: LocalDate) : MedicationStatus
 
-  /** Taken since its start date, with no end. */
+  /** Its recorded start date has arrived, with no end date recorded. */
   data object Ongoing : MedicationStatus
 
   /** Its last day, [on], is past. */

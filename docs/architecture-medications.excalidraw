@@ -125,7 +125,7 @@
       "x": 210,
       "y": 20,
       "width": 780,
-      "height": 100,
+      "height": 115,
       "angle": 0,
       "strokeColor": "#7048e8",
       "backgroundColor": "#e5dbff",
@@ -161,9 +161,9 @@
       "id": "screens_t",
       "type": "text",
       "x": 220,
-      "y": 32.5,
+      "y": 27.5,
       "width": 760,
-      "height": 75,
+      "height": 100,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -183,8 +183,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "PrescriptionsScreen (patient's tab) · PrescriptionDetailScreen\nMedicationDetailScreen · PrescriptionFormScreen\n(+ ViewModels · caregiver edit/delete · tab badge: to confirm)",
-      "originalText": "PrescriptionsScreen (patient's tab) · PrescriptionDetailScreen\nMedicationDetailScreen · PrescriptionFormScreen\n(+ ViewModels · caregiver edit/delete · tab badge: to confirm)",
+      "text": "PrescriptionsScreen (patient's tab): Active / Completed groups\nfrom MedicationStatus · PrescriptionDetailScreen\nMedicationDetailScreen · PrescriptionFormScreen\n(+ ViewModels · caregiver edit/delete · tab badge: to confirm)",
+      "originalText": "PrescriptionsScreen (patient's tab): Active / Completed groups\nfrom MedicationStatus · PrescriptionDetailScreen\nMedicationDetailScreen · PrescriptionFormScreen\n(+ ViewModels · caregiver edit/delete · tab badge: to confirm)",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "center",
@@ -1123,9 +1123,9 @@
       "id": "screens_auth",
       "type": "arrow",
       "x": 330.0,
-      "y": 120,
+      "y": 135,
       "width": 0.0,
-      "height": 260,
+      "height": 245,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -1154,7 +1154,7 @@
         ],
         [
           0.0,
-          260
+          245
         ]
       ],
       "lastCommittedPoint": null,
@@ -1175,9 +1175,9 @@
       "id": "screens_access",
       "type": "arrow",
       "x": 600.0,
-      "y": 120,
+      "y": 135,
       "width": 0.0,
-      "height": 80,
+      "height": 65,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -1206,7 +1206,7 @@
         ],
         [
           0.0,
-          80
+          65
         ]
       ],
       "lastCommittedPoint": null,
@@ -1227,9 +1227,9 @@
       "id": "screens_schedule",
       "type": "arrow",
       "x": 835,
-      "y": 120,
+      "y": 135,
       "width": 0,
-      "height": 80,
+      "height": 65,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -1258,7 +1258,7 @@
         ],
         [
           0,
-          80
+          65
         ]
       ],
       "lastCommittedPoint": null,
@@ -1279,9 +1279,9 @@
       "id": "screens_medications",
       "type": "arrow",
       "x": 955,
-      "y": 120,
+      "y": 135,
       "width": 0,
-      "height": 260,
+      "height": 245,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -1310,7 +1310,7 @@
         ],
         [
           0,
-          260
+          245
         ]
       ],
       "lastCommittedPoint": null,
@@ -2293,9 +2293,9 @@
       "id": "screens_notifications",
       "type": "arrow",
       "x": 465,
-      "y": 120,
+      "y": 135,
       "width": 26,
-      "height": 310,
+      "height": 295,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -2322,11 +2322,11 @@
         ],
         [
           0,
-          310
+          295
         ],
         [
           11,
-          310
+          295
         ]
       ],
       "lastCommittedPoint": null,

@@ -801,7 +801,7 @@
     <string name="prescriptions_list_title">My prescriptions</string>
     <string name="prescriptions_back">Back</string>
     <string name="prescriptions_enter_manually">Enter manually</string>
-    <!-- Group of the prescriptions with a medication still taken or still to start -->
+    <!-- Group of the prescriptions with a medication whose recorded dates have not ended: running, ongoing or still to start -->
     <string name="prescriptions_active">Active</string>
     <!-- Group of the prescriptions whose medications have all ended -->
     <string name="prescriptions_completed">Completed</string>
