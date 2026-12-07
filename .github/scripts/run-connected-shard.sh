@@ -82,21 +82,24 @@ install_apk() {
 # doesn't close one already open, but killing its app does. Waits until the home screen has the
 # focus, at most 1 min. Reopening it with an intent, not a key: a key is what caused the dialog
 wait_for_home_focus() {
-  local home focus=""
-  home=$(timeout 10 adb shell cmd package resolve-activity --brief \
-    -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n 1 | tr -d '\r')
-  home=${home%%/*}
-  for _ in $(seq 30); do
+  local home="" focus="" deadline=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    # Read again until the device answers: under set -e, a failed read here would end the shard
+    [ -n "$home" ] || home=$(timeout 10 adb shell cmd package resolve-activity --brief \
+      -a android.intent.action.MAIN -c android.intent.category.HOME | tail -n 1 | tr -d '\r') || true
+    home=${home%%/*}
     # Only the displays section: the full dump starts with the focus as it was at the last ANR
-    focus=$(timeout 10 adb shell dumpsys window displays | grep -m 1 'mCurrentFocus=' |
-      tr -d '\r' || true)
+    # awk reads all of it, so adb never ends on a closed pipe (pipefail)
+    focus=$(timeout 10 adb shell dumpsys window displays |
+      awk '/mCurrentFocus=/ && !found { found = 1; print }' | tr -d '\r' || true)
     [[ "$focus" == *" $home/"* ]] && return 0
     # The dialog's window is titled "Application Not Responding: <package>" ("Error" for a crash)
     if [[ "$focus" =~ Application\ (Not\ Responding|Error):\ ([^ }]+) ]]; then
       echo "Closing the error dialog of ${BASH_REMATCH[2]}, which holds the focus"
-      adb shell am force-stop "${BASH_REMATCH[2]}"
+      timeout 10 adb shell am force-stop "${BASH_REMATCH[2]}" || true
     fi
-    adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null
+    timeout 10 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME \
+      > /dev/null || true
     sleep 2
   done
   echo "The home screen didn't get the focus within 1 min. Focus: ${focus:-none}"
