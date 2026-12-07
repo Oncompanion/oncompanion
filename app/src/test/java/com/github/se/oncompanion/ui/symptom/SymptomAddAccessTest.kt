@@ -127,7 +127,12 @@ class SymptomAddAccessTest {
       }
 
   @Test
-  fun revokedGrantCannotResumeANameLookupAfterRegrant() =
+  fun revokedGrantCannotResumeANameLookupAfterRegrant() = staleLookup(false)
+
+  @Test
+  fun failedOldNameLookupCannotAlterTheFreshDraft() = staleLookup(true)
+
+  private fun staleLookup(fails: Boolean) =
       runTest(dispatcher) {
         val patient = patient()
         val requested = CompletableDeferred<Unit>()
@@ -137,6 +142,8 @@ class SymptomAddAccessTest {
               override fun observeProfile(uid: String) = flow {
                 requested.complete(Unit)
                 release.await()
+                // Name lookup failures intentionally fall back to the account name.
+                if (fails) error("Profile lookup failed")
                 emit(patient.profiles.getProfile(uid))
               }
             }
@@ -157,6 +164,8 @@ class SymptomAddAccessTest {
         assertTrue(symptoms.symptoms("patient").isEmpty())
         assertEquals(0, notifications.notifyCalls)
         assertEquals(SavePhase.EDITING, form.uiState.value.save)
+        assertNull(form.uiState.value.error)
+        assertEquals(listOf(SymptomType.PAIN), form.uiState.value.types)
         form.save()
         advanceUntilIdle()
         assertEquals(listOf(SymptomType.PAIN), symptoms.symptoms("patient").single().types)
@@ -177,6 +186,31 @@ class SymptomAddAccessTest {
         advanceUntilIdle()
         assertFalse(speech.isListening)
         assertNull(form.uiState.value.voice)
+        assertFalse(form.uiState.value.isFormShown)
+        form.restartListening()
+        advanceUntilIdle()
+        assertFalse(speech.isListening)
+        assertNull(form.uiState.value.voice)
+        assertFalse(form.uiState.value.isFormShown)
+      }
+
+  @Test
+  fun lateMicrophoneApprovalCannotRestoreRevokedInput() =
+      runTest(dispatcher) {
+        val patient = patient()
+        val form = form(patient, speak = true)
+        advanceUntilIdle()
+        form.onNotesChange("Discard me")
+        form.onOpened(false)
+        advanceUntilIdle()
+        assertEquals(VoiceUiState.ExplainingMicrophone, form.uiState.value.voice)
+        patient.shares(SYMPTOMS)
+        advanceUntilIdle()
+        form.onMicrophoneAnswer(true)
+        advanceUntilIdle()
+        assertFalse(speech.isListening)
+        assertNull(form.uiState.value.voice)
+        assertEquals("", form.uiState.value.notes)
         assertFalse(form.uiState.value.isFormShown)
       }
 

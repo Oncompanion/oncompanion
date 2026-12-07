@@ -829,6 +829,8 @@ class AddSymptomViewModel(
 
   /** Listens to the patient in the phone's language, replacing any session already running. */
   private fun startListening() {
+    // Stale voice actions must not restart recording after access or editability changes.
+    if (!_uiState.value.canStartDictating) return
     listening?.cancel()
     val language = SpeechLanguage.of(locale)
     _uiState.update {
