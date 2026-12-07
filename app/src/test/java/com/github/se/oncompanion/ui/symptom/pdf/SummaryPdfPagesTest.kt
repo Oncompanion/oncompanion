@@ -84,9 +84,20 @@ class SummaryPdfPagesTest {
 
   @Test
   fun aBlockTallerThanAPage_isAloneOnItsPage() {
-    val pages = paginate(listOf(block("a"), block("tall", 150f), block("b")), 100f)
-
-    assertEquals(listOf(listOf("a"), listOf("tall"), listOf("b")), pages)
+    val cases =
+        listOf(
+            listOf(block("a"), block("tall", 150f), block("b")) to
+                listOf(listOf("a"), listOf("tall"), listOf("b")),
+            // First, it doesn't leave an empty page before it
+            listOf(block("tall", 150f), block("b")) to listOf(listOf("tall"), listOf("b")),
+            // With a heading kept with it, the two can't fit together on any page: the heading
+            // stays where it is rather than move to a page of its own
+            listOf(block("a"), heading("5 Nov"), block("tall", 150f)) to
+                listOf(listOf("a", "5 Nov"), listOf("tall")),
+        )
+    for ((blocks, expected) in cases) {
+      assertEquals(expected, paginate(blocks, 100f))
+    }
   }
 
   @Test
