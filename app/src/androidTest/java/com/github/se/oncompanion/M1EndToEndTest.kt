@@ -42,6 +42,9 @@ import com.github.se.oncompanion.domain.reminder.AppointmentReminderSync
 import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
+import com.github.se.oncompanion.domain.reminder.ReminderRestoration
+import com.github.se.oncompanion.domain.reminder.RestoreReminders
+import com.github.se.oncompanion.domain.reminder.installReminderRuntime
 import com.github.se.oncompanion.model.appointment.*
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
@@ -61,7 +64,10 @@ import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.EndToEndTestDriver
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.ScriptedSpeechRecognizer
+import com.github.se.oncompanion.utils.awaitScrolledTo
 import com.github.se.oncompanion.utils.hasRegisteredAlarm
+import com.github.se.oncompanion.utils.registeredAlarmCount
+import com.google.firebase.firestore.Source
 import java.io.File
 import java.time.Clock
 import java.time.Duration
@@ -76,6 +82,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -253,6 +260,105 @@ class M1EndToEndTest {
     }
   }
 
+  /**
+   * A confirmation delivers an event reminder and its Android tap opens the existing event page.
+   */
+  @Test
+  fun eventReminder_confirmationDeliversAndOpensItsEvent() {
+    runBlocking {
+      val token = signIn.getGoogleIdToken(compose.activity)
+      FirebaseEmulator.auth
+          .signInWithCredential(
+              com.google.firebase.auth.GoogleAuthProvider.getCredential(token, null)
+          )
+          .await()
+      EmulatorTestData.createProfile("PATIENT", "Sam")
+      EmulatorTestData.signOut()
+    }
+    ui.startApp(signIn)
+    ui.open(C.Tag.google_sign_in_button, hasTestTag(C.Tag.bottom_navigation_tab_events))
+    val context = compose.activity.applicationContext
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val device = UiDevice.getInstance(instrumentation)
+    val title = "Fictional reminder workshop"
+    val starts = Instant.now().plusSeconds(1800)
+    runBlocking {
+      EmulatorTestData.createRawDocument(
+          "events",
+          ligueEvent,
+          """{"title":{"stringValue":"$title"},"place":{"stringValue":"Ligue, Geneva"},
+          "summary":{"stringValue":"Fictional class"},"description":{"stringValue":"Fictional workshop"},
+          "startAt":{"timestampValue":"$starts"}}""",
+      )
+    }
+    if (Build.VERSION.SDK_INT >= 33)
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    if (Build.VERSION.SDK_INT >= 31)
+        instrumentation.uiAutomation
+            .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+            .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+    confirmRegistrationForLigueEvent(title, "Ligue, Geneva")
+    ReminderSchedulerProvider.install(context)
+    com.github.se.oncompanion.domain.reminder.EventRemindersProvider.install(context)
+    val owner = checkNotNull(FirebaseEmulator.auth.currentUser).uid
+    val scheduler = AlarmReminderScheduler(context)
+    val key = ReminderKey(owner, "event", ligueEvent)
+    val manager = context.getSystemService(NotificationManager::class.java)
+    val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
+    var opened: android.app.Activity? = null
+    try {
+      runBlocking {
+        val coordinator =
+            com.github.se.oncompanion.domain.reminder.ReconcileEventReminders(
+                AndroidEventReminderText(context),
+                clock = Clock.offset(Clock.systemUTC(), Duration.ofSeconds(-2)),
+            )
+        val result =
+            kotlinx.coroutines.withTimeout(15_000) {
+              coordinator.observe().first {
+                it != com.github.se.oncompanion.domain.reminder.EventReminderSync.IDLE
+              }
+            }
+        org.junit.Assert.assertEquals(
+            com.github.se.oncompanion.domain.reminder.EventReminderSync.SYNCHRONIZED,
+            result,
+        )
+      }
+      compose.waitUntil(15_000) {
+        manager.activeNotifications.any {
+          it.notification.extras.getString(android.app.Notification.EXTRA_TITLE) == title
+        }
+      }
+      device.openNotification()
+      val notification =
+          device.wait(Until.findObject(By.pkg("com.android.systemui").text(title)), 10_000)
+      assertTrue("The system shade shows the event notification", notification != null)
+      device.executeShellCommand("screencap -p /sdcard/Download/oncompanion-event-reminder.png")
+      notification.click()
+      opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
+      compose.waitForIdle()
+      val detailShown =
+          device.wait(
+              Until.hasObject(By.text(context.getString(R.string.event_detail_title))),
+              15_000,
+          )
+      val hierarchy = java.io.ByteArrayOutputStream()
+      if (!detailShown) device.dumpWindowHierarchy(hierarchy)
+      assertTrue("Event detail opens from the Android notification: $hierarchy", detailShown)
+      assertTrue(device.wait(Until.hasObject(By.text(title)), 10_000))
+      device.executeShellCommand(
+          "screencap -p /sdcard/Download/oncompanion-event-reminder-detail.png"
+      )
+    } finally {
+      scheduler.cancel(key)
+      opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
+      instrumentation.removeMonitor(monitor)
+    }
+  }
+
   /** A medication reminder reaches Android's notifications, and its tap opens its prescription. */
   @Test
   fun medicationReminder_deliversAndOpensItsPrescription() {
@@ -274,6 +380,7 @@ class M1EndToEndTest {
     }
     ReminderSchedulerProvider.install(context)
     MedicationReminderPlansProvider.install(context)
+    com.github.se.oncompanion.domain.reminder.EventRemindersProvider.install(context)
     val owner = checkNotNull(FirebaseEmulator.auth.currentUser).uid
     // The reminder is set a minute ago, for a clock two minutes behind: it's still to come for the
     // app, so it's scheduled, and Android rings it at once instead of in a minute
@@ -367,6 +474,8 @@ class M1EndToEndTest {
     ReminderSchedulerProvider.install(context)
     com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider.install(context)
     MedicationReminderPlansProvider.install(context)
+    com.github.se.oncompanion.domain.reminder.EventRemindersProvider.install(context)
+    com.github.se.oncompanion.domain.reminder.CaregiverMedicationRemindersProvider.install(context)
     ReminderCleanupProvider.install(context)
     // AppHostActivity hosts navigation only; start the same observer MainActivity owns.
     compose.runOnUiThread { ViewModelProvider(compose.activity)[RemindersViewModel::class.java] }
@@ -426,6 +535,92 @@ class M1EndToEndTest {
       signInAgain(firstName = "Sam", nextAppointment = "Fictional recovery visit")
       compose.waitUntil(15_000) { hasRegisteredAlarm(key) }
       assertTrue(AppointmentReminderPlansProvider.repository.read(owner).containsKey(id))
+    } finally {
+      ReminderSchedulerProvider.scheduler.cancel(key)
+    }
+  }
+
+  @Test
+  fun eventReminder_restoresWithDefaultSettingsOffline_andAutomaticallyAfterSignIn() {
+    val context = compose.activity.applicationContext
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    if (Build.VERSION.SDK_INT >= 33)
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    if (Build.VERSION.SDK_INT >= 31)
+        instrumentation.uiAutomation
+            .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+            .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+    installReminderRuntime(context)
+    // The test host needs the same auth observers MainActivity owns, before the user signs in.
+    compose.runOnUiThread { ViewModelProvider(compose.activity)[RemindersViewModel::class.java] }
+    ui.startApp(signIn)
+    signInAndOnboard(firstName = "Sam")
+    val owner = checkNotNull(FirebaseEmulator.auth.currentUser).uid
+    val starts = Instant.now().plusSeconds(10800)
+    runBlocking {
+      EmulatorTestData.createRawDocument(
+          "events",
+          ligueEvent,
+          """{"title":{"stringValue":"Fictional recovery workshop"},"place":{"stringValue":"Community room"},
+          "summary":{"stringValue":"Summary"},"description":{"stringValue":"Description"},
+          "startAt":{"timestampValue":"$starts"}}""",
+      )
+    }
+    val key = ReminderKey(owner, "event", ligueEvent)
+    try {
+      confirmRegistrationForLigueEvent("Fictional recovery workshop", "Community room")
+      compose.waitUntil(15_000) { registeredAlarmCount(key) == 1 }
+      runBlocking {
+        val db = FirebaseEmulator.firestore
+        db.waitForPendingWrites().await()
+        // Normal foreground observation must cache defaults without a settings write.
+        assertEquals(
+            NotificationPreferences(),
+            NotificationPreferencesRepositoryProvider.repository.getCached(owner),
+        )
+        assertTrue(
+            !db.collection("users")
+                .document(owner)
+                .collection("preferences")
+                .document("notifications")
+                .get(Source.CACHE)
+                .await()
+                .exists()
+        )
+        db.disableNetwork().await()
+        try {
+          ReminderSchedulerProvider.scheduler.cancel(key)
+          assertEquals(0, registeredAlarmCount(key))
+          // Only this offline reboot simulation invokes the bounded restoration pass.
+          assertEquals(
+              ReminderRestoration.COMPLETE,
+              RestoreReminders()(),
+          )
+          assertEquals(1, registeredAlarmCount(key))
+        } finally {
+          db.enableNetwork().await()
+        }
+      }
+      ui.open(C.Tag.bottom_navigation_tab_overview, hasTestTag(C.Tag.overview_greeting))
+      ui.open(C.Tag.overview_shortcut_profile, hasTestTag(C.Tag.profile_screen))
+      signOut()
+      assertEquals(0, registeredAlarmCount(key))
+      assertTrue(EventReminderPlansProvider.repository.read(owner).isEmpty())
+      // No restore helper or manual refresh: returning through sign-in must restart live
+      // collection.
+      ui.open(
+          C.Tag.google_sign_in_button,
+          hasTestTag(C.Tag.overview_greeting) and hasText("Sam", substring = true),
+      )
+      compose.waitUntil(15_000) { registeredAlarmCount(key) == 1 }
+      assertEquals(
+          setOf(ligueEvent),
+          EventReminderPlansProvider.repository.read(owner).keys,
+      )
+      assertEquals(1, registeredAlarmCount(key))
     } finally {
       ReminderSchedulerProvider.scheduler.cancel(key)
     }
@@ -652,11 +847,17 @@ class M1EndToEndTest {
     ui.tag(C.Tag.appointmentReminder("ONE_DAY")).performScrollTo().performClick()
     ui.tag(C.Tag.appointment_reminder).assertTextContains("1 day before")
     // Saving returns to the calendar, on the appointment's day
-    ui.open(
-        C.Tag.appointment_save,
-        hasTestTag(C.Tag.planning_screen) and hasAnyDescendant(hasText(title)),
-    )
+    ui.open(C.Tag.appointment_save, hasTestTag(C.Tag.planning_screen))
+    scrollPlanningTo(title)
+    ui.waitFor(hasText(title)).assertIsDisplayed()
   }
+
+  /**
+   * Scrolls Planning's list to [text] once it is there: the day's medications and the notification
+   * notice can fill a small phone's list, whatever the weekday.
+   */
+  private fun scrollPlanningTo(text: String) =
+      compose.awaitScrolledTo(C.Tag.planning_list, hasText(text), timeoutMillis = 15_000)
 
   /** The link between Planning and the Overview: the new appointment is the next one there. */
   private fun seeNextAppointmentOnOverview(title: String) {
@@ -694,11 +895,10 @@ class M1EndToEndTest {
     ui.open(C.Tag.bottom_navigation_tab_planning, hasTestTag(C.Tag.planning_screen))
     selectTomorrowInPlanning()
 
-    ui.waitFor(
-        hasTestTag(C.Tag.planning_screen) and
-            hasAnyDescendant(hasText(title)) and
-            hasAnyDescendant(hasText(appointment))
-    )
+    for (text in listOf(appointment, title)) {
+      scrollPlanningTo(text)
+      ui.waitFor(hasText(text)).assertIsDisplayed()
+    }
     ui.open(C.Tag.bottom_navigation_tab_overview, hasTestTag(C.Tag.overview_greeting))
   }
 
@@ -878,7 +1078,7 @@ class M1EndToEndTest {
    * account.
    */
   private fun inviteToCareCircle(firstName: String) {
-    // A new patient's circle is empty: the sailboat's sheet offers to add someone
+    // A new patient's circle is empty: the care circle button's sheet offers to add someone
     ui.open(C.Tag.circle_button, hasTestTag(C.Tag.circle_sheet_add_someone))
     ui.open(C.Tag.circle_sheet_add_someone, hasTestTag(C.Tag.care_circle_form_first_name))
         .typeText(firstName)

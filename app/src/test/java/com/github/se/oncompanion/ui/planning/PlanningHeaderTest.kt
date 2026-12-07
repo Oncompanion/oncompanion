@@ -4,32 +4,38 @@ package com.github.se.oncompanion.ui.planning
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.LocalDate
 import java.time.ZoneId
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Tests of [PlanningHeader] and [PlanningTopBar]: the title, the caregiver's note and the view
@@ -123,14 +129,52 @@ class PlanningHeaderTest {
     assertTrue("the switcher must sit in the bar, above the agenda", switcher.bottom <= list.top)
   }
 
-  // French has the longest labels ("Semaine"), so the switcher is at its widest
+  // French has the longest labels ("Semaine"): held sideways at 200% they don't fit in the bar,
+  // so the switcher scrolls with the calendar, under it
   @Test
   @Config(qualifiers = "fr-$LANDSCAPE_PHONE")
-  fun landscapeAtLargeFontKeepsTheSwitcherAndAddFullyVisible() {
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun landscapeAtLargeFontShowsEveryViewLabelWholeAndAdd() {
     render(fontScale = 2f, state = withItem)
-    compose.onNodeWithText("Semaine").assertExists()
-    compose.onNodeWithTag(C.Tag.planning_view_switcher).assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.planning_add).assertIsFullyVisible()
+    assertEveryViewLabelIsWhole()
+    val switcher = compose.onNodeWithTag(C.Tag.planning_view_switcher).bounds()
+    val list = compose.onNodeWithTag(C.Tag.planning_list).bounds()
+    assertTrue(
+        "the switcher must scroll in the agenda, not sit in the bar",
+        switcher.top >= list.top,
+    )
+  }
+
+  @Test
+  @Config(qualifiers = "fr-$SMALL_PHONE")
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun largeFontOnASmallPhoneShowsEveryViewLabelWhole() {
+    render(fontScale = 2f, state = withItem)
+    assertEveryViewLabelIsWhole()
+  }
+
+  /** Each label is fully on screen, not cut, and no word is split across two lines. */
+  private fun assertEveryViewLabelIsWhole() {
+    for (view in PlanningView.entries) {
+      compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasTestTag(view.tag()))
+      compose.onNodeWithTag(view.tag()).assertIsFullyVisible()
+      val label = compose.onNode(hasAnyAncestor(hasTestTag(view.tag())), useUnmergedTree = true)
+      label.assertIsFullyVisible()
+      val layouts = mutableListOf<TextLayoutResult>()
+      label.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+      val layout = layouts.single()
+      val text = layout.layoutInput.text.text
+      // A centered label is laid out across the whole segment, so only its height and ellipsis
+      // tell whether it is cut
+      assertFalse("\"$text\" is cut", layout.didOverflowHeight)
+      assertFalse(
+          "\"$text\" is ellipsized",
+          (0 until layout.lineCount).any(layout::isLineEllipsized),
+      )
+      val words = text.split(" ").size
+      assertTrue("\"$text\" is split mid-word", layout.lineCount <= words)
+    }
   }
 
   @Test

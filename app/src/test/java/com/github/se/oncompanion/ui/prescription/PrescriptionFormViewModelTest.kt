@@ -71,6 +71,11 @@ private class GatedMedicationRepository(private val delegate: FakeMedicationRepo
     gate?.await()
     delegate.updatePrescription(uid, prescription)
   }
+
+  override suspend fun confirmPrescription(uid: String, prescription: Prescription) {
+    gate?.await()
+    delegate.confirmPrescription(uid, prescription)
+  }
 }
 
 /** Tests of [PrescriptionFormViewModel]. */

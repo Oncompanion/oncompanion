@@ -42,6 +42,12 @@ service cloud.firestore {
                   && data.dateOfBirth <= request.time + duration.value(14, 'h')))
           && data.createdAt is timestamp;
     }
+    // Only a patient gives a cancer type: a caregiver can't set or change one. One already stored
+    // on a caregiver's profile may stay as it is, so they can still save their other fields.
+    function keepsCaregiverCancerType(data, previous) {
+      return data.role == 'PATIENT'
+          || data.get('cancerType', null) == previous.get('cancerType', null);
+    }
     // Who added an entry: nothing when the patient did, or the signed-in caregiver's uid and first
     // name when a caregiver did, so nobody can add one in someone else's name.
     // Keep in sync with SymptomEntry and Appointment (MAX_ADDED_BY_NAME_LENGTH).
@@ -89,7 +95,7 @@ service cloud.firestore {
     function isValidPrescription(data) {
       return data.keys().hasOnly(['prescribedBy', 'prescribedOn', 'createdAt', 'medications',
                                   'addedBy', 'addedByName', 'confirmation', 'editedBy', 'editedByName',
-                                  'reminders'])
+                                  'reminders', 'answeredAt'])
           && data.keys().hasAll(['prescribedOn', 'createdAt', 'medications'])
           && confirmationOf(data) in ['CONFIRMED', 'PENDING', 'REJECTED']
           && (data.get('addedBy', null) != null || confirmationOf(data) == 'CONFIRMED')
@@ -123,6 +129,14 @@ service cloud.firestore {
       return confirmationOf(previous) == 'PENDING'
           ? confirmationOf(data) == 'CONFIRMED'
           : confirmationOf(data) == confirmationOf(previous);
+    }
+
+    // When the patient answered a caregiver's prescription, by the server's clock, so the caregiver
+    // learns it: set when it goes from waiting to confirmed, never written otherwise
+    function keepsOrAnswers(data, previous) {
+      return confirmationOf(previous) == 'PENDING' && confirmationOf(data) == 'CONFIRMED'
+          ? data.get('answeredAt', null) == request.time
+          : data.get('answeredAt', null) == previous.get('answeredAt', null);
     }
 
     // The signed-in user is the caregiver who added this prescription
@@ -306,6 +320,10 @@ service cloud.firestore {
     function canAddTo(ownerUid, section) {
       return isOwner(ownerUid) || (signedIn() && memberAdds(get(memberDoc(ownerUid)), section));
     }
+    // The signed-in user is in ownerUid's circle, whatever they see: enough to send a note.
+    function isMemberOf(ownerUid) {
+      return signedIn() && exists(memberDoc(ownerUid));
+    }
     function memberAdds(member, section) {
       return memberShares(member, section)
           && member.data.get('canAdd', null) is list
@@ -326,9 +344,11 @@ service cloud.firestore {
       allow read, delete: if isOwner(uid);
       allow create: if isOwner(uid)
                     && isValidProfile(request.resource.data)
+                    && keepsCaregiverCancerType(request.resource.data, {})
                     && request.resource.data.createdAt == request.time;
       allow update: if isOwner(uid)
                     && isValidProfile(request.resource.data)
+                    && keepsCaregiverCancerType(request.resource.data, resource.data)
                     && request.resource.data.createdAt == resource.data.createdAt
                     // The role is chosen during onboarding and can't change afterwards (care-circle
                     // access will depend on it)
@@ -347,6 +367,7 @@ service cloud.firestore {
                       && isValidAttribution(uid, request.resource.data)
                       && isNotEdited(request.resource.data)
                       && (isOwner(uid) || confirmationOf(request.resource.data) == 'PENDING')
+                      && !('answeredAt' in request.resource.data)
                       && request.resource.data.createdAt == request.time;
         allow update: if canEditIn(uid, 'PRESCRIPTIONS')
                       && isValidPrescription(request.resource.data)
@@ -359,6 +380,7 @@ service cloud.firestore {
                           : (confirmationOf(request.resource.data) == confirmationOf(resource.data)
                               && request.resource.data.get('reminders', null)
                                   == resource.data.get('reminders', null)))
+                      && keepsOrAnswers(request.resource.data, resource.data)
                       && request.resource.data.createdAt == resource.data.createdAt;
       }
 
@@ -374,7 +396,8 @@ service cloud.firestore {
                       && isValidPrescription(request.resource.data)
                       && confirmationOf(request.resource.data) == 'REJECTED'
                       && wasWaitingFor(uid, prescriptionId, request.resource.data)
-                      && request.resource.data.createdAt == request.time;
+                      && request.resource.data.createdAt == request.time
+                      && request.resource.data.get('answeredAt', null) == request.time;
       }
 
       // ---------- Doses taken ----------
@@ -557,10 +580,36 @@ service cloud.firestore {
                               && (resource == null || request.resource.data.at > resource.data.at);
       }
 
+      // ---------- Notes ----------
+      // /users/{uid}/notes/{noteId}: a gentle note a member of the user's circle sent them, e.g.
+      // "Thinking of you today". Any member may send one, whatever they see, signed with their uid
+      // and the server's time; its ID is made on their phone, one per note. Only
+      // the user reads their notes, and nobody changes or deletes one: Firestore does, through a TTL
+      // policy on `expiresAt` (firestore.indexes.json). Keep in sync with Note (MAX_LENGTH, KEPT_FOR).
+      match /notes/{noteId} {
+        function isValidNote(data) {
+          return data.keys().hasOnly(['text', 'addedBy', 'sentAt', 'expiresAt'])
+              && data.keys().hasAll(['text', 'addedBy', 'sentAt', 'expiresAt'])
+              && data.text is string
+              && data.text.trim().size() > 0
+              && data.text.size() <= 300
+              && data.addedBy == request.auth.uid
+              && data.sentAt == request.time
+              // As a notification's: it may expire sooner, never later (1 day of margin)
+              && data.expiresAt is timestamp
+              && data.expiresAt <= request.time + duration.value(8, 'd');
+        }
+        allow read: if isOwner(uid);
+        // Create only: writing an existing note again is an update, and refused
+        allow create: if !isOwner(uid)
+                      && isMemberOf(uid)
+                      && isValidNote(request.resource.data);
+      }
+
       // ---------- Notifications ----------
       // /users/{uid}/notifications/{kind}_{itemId}: what the user's care circle did for them,
       // e.g. a caregiver added a prescription for them to review, logged a symptom, added an
-      // appointment or confirmed an event registration. The caregiver's phone creates
+      // appointment, confirmed an event registration or sent a note. The caregiver's phone creates
       // it right after the item, about their own item only, signed with their uid; it
       // never holds the item's content. Its ID is the kind and the item, so it is sent once, except
       // a registration confirmed again, whose news replaces it; otherwise only the owner changes it,
@@ -587,14 +636,15 @@ service cloud.firestore {
               && data.expiresAt <= request.time + duration.value(8, 'd')
               && data.seen == false;
         }
-        // Each kind: the section the caregiver must be allowed to add to, and the collection of
-        // its item. Keep in sync with NotificationKind.
+        // Each kind: the section the caregiver must be allowed to add to (none for a note, which
+        // any member may send), and the collection of its item. Keep in sync with NotificationKind.
         function kinds() {
           return {
             'PRESCRIPTION_ADDED': ['PRESCRIPTIONS', 'prescriptions'],
             'SYMPTOM_LOGGED': ['SYMPTOMS', 'symptoms'],
             'APPOINTMENT_ADDED': ['PLANNING', 'appointments'],
-            'EVENT_CONFIRMED': ['EVENTS', 'eventRegistrations']
+            'EVENT_CONFIRMED': ['EVENTS', 'eventRegistrations'],
+            'NOTE_SENT': [null, 'notes']
           };
         }
         // The item is the caregiver's own, in the collection of the notification's kind; a
@@ -622,11 +672,15 @@ service cloud.firestore {
                   || get(marker).data.get('sentAt', timestamp.value(0))
                          < get(itemOf(data)).data.confirmedAt);
         }
+        // The caregiver may add to `section`, or is in the circle for a kind without one (a note)
+        function mayDo(section) {
+          return section == null ? isMemberOf(uid) : canAddTo(uid, section);
+        }
         function isCaregiversNews(data) {
           return signedIn()
               && !isOwner(uid)
               && isValidNotification(data)
-              && canAddTo(uid, kinds()[data.kind][0])
+              && mayDo(kinds()[data.kind][0])
               && isAboutOwnItem(data)
               && isNewSending(data);
         }

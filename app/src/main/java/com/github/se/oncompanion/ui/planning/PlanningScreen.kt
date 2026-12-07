@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,10 +42,12 @@ import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.ui.common.DoseActions
 import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeSnackbarHost
+import com.github.se.oncompanion.ui.common.MedicationDosesSheet
 import com.github.se.oncompanion.ui.common.NotSharedMessage
 import com.github.se.oncompanion.ui.common.StoneCard
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
@@ -74,6 +77,8 @@ import kotlinx.coroutines.launch
  * @property onAddAppointment opens the appointment form on a day; `null` when adding isn't offered
  * @property onItemClick opens an entry; `null` when entries can't be opened
  * @property canOpenItem whether an entry can be opened
+ * @property doseActions ticks today's doses and opens their sheet; `null` shows no dose button. A
+ *   caregiver's planning gets them too, but lists no medication to tick, so it shows none
  */
 data class PlanningActions(
     val onDateSelected: (LocalDate) -> Unit,
@@ -84,6 +89,7 @@ data class PlanningActions(
     val onAddAppointment: ((LocalDate) -> Unit)? = null,
     val onItemClick: ((PlanningItem) -> Unit)? = null,
     val canOpenItem: (PlanningItem) -> Boolean = { true },
+    val doseActions: DoseActions? = null,
 )
 
 /**
@@ -143,6 +149,7 @@ fun PlanningScreen(
               viewModel::retry,
               onAddAppointment = onAddAppointment,
               onItemClick = openItem,
+              doseActions = DoseActions(viewModel::tickDose, viewModel::openDoses),
           ),
       modifier = modifier,
       bottomBar = {
@@ -160,6 +167,16 @@ fun PlanningScreen(
       reminderNotice = reminderNotice,
       onBack = onBack,
   )
+  // The doses sheet, shared with the Overview: only Done saves
+  state.dosesSheet?.let { sheet ->
+    MedicationDosesSheet(
+        sheet,
+        onLess = viewModel::lessDoses,
+        onMore = viewModel::moreDoses,
+        onDone = viewModel::saveDoses,
+        onClose = viewModel::closeDoses,
+    )
+  }
 }
 
 /** Opens the page of the feature that owns [item], preserving its source identifiers. */
@@ -201,7 +218,11 @@ fun PlanningContent(
   val compact = isCompactHeight()
   val showAdd = state.canAdd && actions.onAddAppointment != null
   val density = LocalDensity.current
-  val largeFont = !compact && density.fontScale >= LARGE_FONT_SCALE
+  val largeText = density.fontScale >= LARGE_FONT_SCALE
+  val largeFont = !compact && largeText
+  // The bar keeps a fixed height: at a large font the switcher's labels wouldn't fit in it, so on a
+  // short window it scrolls with the calendar instead
+  val switcherInBar = compact && !largeText
   // At a large font the Add button joins the bar, so it never floats over the rows
   val addInBar = showAdd && largeFont
   val floatingAdd = showAdd && !addInBar
@@ -230,7 +251,7 @@ fun PlanningContent(
             locale,
             actions,
             caregiverOf,
-            showSwitcher = !compact,
+            showSwitcher = !switcherInBar,
             onSelectView = onSelectView,
             withCalendar = !largeFont,
         )
@@ -242,7 +263,7 @@ fun PlanningContent(
             caregiverOf,
             state.view,
             onSelectView,
-            switcherInBar = compact,
+            switcherInBar = switcherInBar,
             onBack = onBack,
             onAdd =
                 actions.onAddAppointment?.takeIf { addInBar }?.let { { it(state.selectedDate) } },
@@ -270,6 +291,7 @@ fun PlanningContent(
             Modifier.weight(1f),
             listEnd = listEnd,
             canOpenItem = actions.canOpenItem,
+            doseActions = actions.doseActions,
             header =
                 if (compact || largeFont || reminderNotice != null) {
                   {
@@ -398,6 +420,7 @@ internal fun PlanningAgenda(
     listEnd: Dp = 96.dp,
     canAdd: Boolean = false,
     canOpenItem: (PlanningItem) -> Boolean = { true },
+    doseActions: DoseActions? = null,
     header: (@Composable () -> Unit)? = null,
     caregiverOf: String? = null,
 ) {
@@ -430,81 +453,127 @@ internal fun PlanningAgenda(
             isToday,
             timeColumnWidth,
             onItemClick.takeIf { canOpenItem(item) }?.let { open -> { open(item) } },
+            // Today's medications get their doses to tick, found by the entry's key
+            medication = state.todayMedications.find { it.key == item.key }.takeIf { isToday },
+            doseActions = doseActions,
         )
       }
   val hasItems = state.untimedItems.isNotEmpty() || state.scheduledItems.isNotEmpty()
   val errorTitle =
       caregiverOf?.let { stringResource(R.string.planning_error_for, it) }
           ?: stringResource(R.string.planning_error)
+  val errorCard = @Composable { PlanningErrorCard(errorTitle, onRetry) }
   Column(modifier.fillMaxWidth()) {
-    if (state.isNotShared && caregiverOf != null) {
-      // Keep calendar navigation available without showing the patient's unshared entries.
-      Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        header?.invoke()
-        NotSharedMessage(caregiverOf, CarePermission.PLANNING)
-      }
-    } else if (!hasItems && (state.isLoading || state.hasError)) {
-      // Nothing to show yet: placeholder rows while reading, or the error and its Retry
-      Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-        header?.invoke()
-        if (state.hasError) PlanningErrorCard(errorTitle, onRetry) else PlanningSkeleton()
-      }
-    } else if (!hasItems) {
-      Column(
-          Modifier.fillMaxSize()
-              .then(
-                  if (header != null) Modifier.verticalScroll(rememberScrollState()) else Modifier
-              )
-              .padding(bottom = if (header != null) 96.dp else 0.dp),
-          verticalArrangement = if (header == null) Arrangement.Center else Arrangement.Top,
-          horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        header?.invoke()
-        Column(
-            Modifier.padding(24.dp).testTag(C.Tag.planning_empty),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-          Text(stringResource(R.string.planning_empty), style = MaterialTheme.typography.titleLarge)
-          Spacer(Modifier.height(8.dp))
-          if (canAdd)
-              Text(
-                  stringResource(R.string.planning_empty_hint),
-                  style = MaterialTheme.typography.bodyMedium,
-              )
+    when {
+      state.isNotShared && caregiverOf != null -> NotSharedAgenda(header, caregiverOf)
+      !hasItems && (state.isLoading || state.hasError) ->
+          PlaceholderAgenda(header, state.hasError, errorCard)
+      !hasItems -> EmptyAgenda(header, canAdd)
+      else -> CachedAgenda(state, listState, listEnd, header, errorCard, row)
+    }
+  }
+}
+
+/** A caregiver's agenda when the patient doesn't share it: the calendar and the sharing note. */
+@Composable
+private fun NotSharedAgenda(header: (@Composable () -> Unit)?, caregiverOf: String) {
+  // Keep calendar navigation available without showing the patient's unshared entries.
+  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+    header?.invoke()
+    NotSharedMessage(caregiverOf, CarePermission.PLANNING)
+  }
+}
+
+/** The agenda before any entry is known: placeholder rows while reading, or the error. */
+@Composable
+private fun PlaceholderAgenda(
+    header: (@Composable () -> Unit)?,
+    hasError: Boolean,
+    errorCard: @Composable () -> Unit,
+) {
+  // Nothing to show yet: placeholder rows while reading, or the error and its Retry
+  Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+    header?.invoke()
+    if (hasError) errorCard() else PlanningSkeleton()
+  }
+}
+
+/** The agenda of a day with nothing planned, with a hint to add something when [canAdd]. */
+@Composable
+private fun EmptyAgenda(header: (@Composable () -> Unit)?, canAdd: Boolean) {
+  Column(
+      Modifier.fillMaxSize()
+          .then(if (header != null) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+          .padding(bottom = if (header != null) 96.dp else 0.dp),
+      verticalArrangement = if (header == null) Arrangement.Center else Arrangement.Top,
+      horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    header?.invoke()
+    Column(
+        Modifier.padding(24.dp).testTag(C.Tag.planning_empty),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Text(stringResource(R.string.planning_empty), style = MaterialTheme.typography.titleLarge)
+      Spacer(Modifier.height(8.dp))
+      if (canAdd)
+          Text(
+              stringResource(R.string.planning_empty_hint),
+              style = MaterialTheme.typography.bodyMedium,
+          )
+    }
+  }
+}
+
+/**
+ * The day's entries, untimed ones first. They stay readable while they refresh or after a failed
+ * read, with the [errorCard] scrolling at the top of the list.
+ */
+@Composable
+private fun CachedAgenda(
+    state: PlanningUiState,
+    listState: LazyListState,
+    listEnd: Dp,
+    header: (@Composable () -> Unit)?,
+    errorCard: @Composable () -> Unit,
+    row: @Composable (PlanningItem) -> Unit,
+) {
+  // The list keeps its first row in place when the card appears above it, which would leave the
+  // card off screen: show it when a read fails, but not again when the screen is recreated
+  val errorIndex = if (header != null) 1 else 0
+  var errorShown by rememberSaveable { mutableStateOf(state.hasError) }
+  LaunchedEffect(state.hasError) {
+    if (state.hasError && !errorShown) listState.animateScrollToItem(errorIndex)
+    errorShown = state.hasError
+  }
+  if (state.isLoading) {
+    val label = stringResource(R.string.planning_loading)
+    LinearProgressIndicator(
+        Modifier.fillMaxWidth().testTag(C.Tag.planning_loading).semantics {
+          contentDescription = label
         }
+    )
+  }
+  LazyColumn(
+      Modifier.testTag(C.Tag.planning_list),
+      state = listState,
+      contentPadding = PaddingValues(bottom = listEnd),
+  ) {
+    // Compact windows give the header and agenda one viewport, without nested lazy lists.
+    if (header != null) item(key = "calendar-header") { header() }
+    // A pinned card would leave no room for the rows on a short window at a large font.
+    if (state.hasError) item(key = "error") { errorCard() }
+    // A single scrolling agenda keeps untimed medications before all timed entries.
+    if (state.untimedItems.isNotEmpty()) {
+      item(key = "section:no-time") {
+        AgendaHeading(R.string.planning_no_set_time, C.Tag.planning_no_set_time)
       }
-    } else {
-      // Cached entries stay readable while they refresh or after a failed read
-      if (state.isLoading) {
-        val label = stringResource(R.string.planning_loading)
-        LinearProgressIndicator(
-            Modifier.fillMaxWidth().testTag(C.Tag.planning_loading).semantics {
-              contentDescription = label
-            }
-        )
+      items(state.untimedItems, key = { it.key }) { item -> RowSpacing { row(item) } }
+    }
+    if (state.scheduledItems.isNotEmpty()) {
+      item(key = "section:scheduled") {
+        AgendaHeading(R.string.planning_scheduled, C.Tag.planning_scheduled)
       }
-      if (state.hasError) PlanningErrorCard(errorTitle, onRetry)
-      LazyColumn(
-          Modifier.testTag(C.Tag.planning_list),
-          state = listState,
-          contentPadding = PaddingValues(bottom = listEnd),
-      ) {
-        // Compact windows give the header and agenda one viewport, without nested lazy lists.
-        if (header != null) item(key = "calendar-header") { header() }
-        // A single scrolling agenda keeps untimed medications before all timed entries.
-        if (state.untimedItems.isNotEmpty()) {
-          item(key = "section:no-time") {
-            AgendaHeading(R.string.planning_no_set_time, C.Tag.planning_no_set_time)
-          }
-          items(state.untimedItems, key = { it.key }) { item -> RowSpacing { row(item) } }
-        }
-        if (state.scheduledItems.isNotEmpty()) {
-          item(key = "section:scheduled") {
-            AgendaHeading(R.string.planning_scheduled, C.Tag.planning_scheduled)
-          }
-          items(state.scheduledItems, key = { it.key }) { item -> RowSpacing { row(item) } }
-        }
-      }
+      items(state.scheduledItems, key = { it.key }) { item -> RowSpacing { row(item) } }
     }
   }
 }

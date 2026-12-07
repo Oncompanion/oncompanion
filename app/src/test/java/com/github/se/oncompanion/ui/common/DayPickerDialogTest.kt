@@ -227,7 +227,10 @@ class DayPickerDialogTest {
   // ----- Days that can be picked -----
 
   @OptIn(ExperimentalMaterial3Api::class)
-  private val upToOctober5 = selectableUpTo(LocalDate.of(2026, 10, 5))
+  private val upToOctober5 = selectableBetween(null, LocalDate.of(2026, 10, 5))
+
+  @OptIn(ExperimentalMaterial3Api::class)
+  private val fromOctober3 = selectableBetween(LocalDate.of(2026, 10, 3), null)
 
   /** The picker's millis for [date], at midnight UTC. */
   private fun millis(date: LocalDate) = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -246,5 +249,21 @@ class DayPickerDialogTest {
     assertTrue(upToOctober5.isSelectableYear(2025))
     assertTrue(upToOctober5.isSelectableYear(2026))
     assertFalse(upToOctober5.isSelectableYear(2027))
+  }
+
+  @OptIn(ExperimentalMaterial3Api::class)
+  @Test
+  fun daysFromTheEarliestOne_canBePicked_earlierOnesCant() {
+    assertFalse(fromOctober3.isSelectableDate(millis(LocalDate.of(2026, 10, 2))))
+    assertTrue(fromOctober3.isSelectableDate(millis(LocalDate.of(2026, 10, 3))))
+    assertTrue(fromOctober3.isSelectableDate(millis(LocalDate.of(2026, 10, 4))))
+  }
+
+  @OptIn(ExperimentalMaterial3Api::class)
+  @Test
+  fun yearsBeforeTheEarliestDay_cantBePicked() {
+    assertFalse(fromOctober3.isSelectableYear(2025))
+    assertTrue(fromOctober3.isSelectableYear(2026))
+    assertTrue(fromOctober3.isSelectableYear(2027))
   }
 }

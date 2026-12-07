@@ -181,8 +181,11 @@ class EditProfileViewModel(
     it.copy(familyName = value.take(UserProfile.MAX_NAME_LENGTH))
   }
 
+  /**
+   * Bounds the cancer type like onboarding; a caregiver has none to edit, so theirs stays saved.
+   */
   fun onCancerTypeChange(value: String) = edit {
-    it.copy(cancerType = value.take(UserProfile.MAX_CANCER_TYPE_LENGTH))
+    if (it.isPatient) it.copy(cancerType = value.take(UserProfile.MAX_CANCER_TYPE_LENGTH)) else it
   }
 
   /** Bounds manual hospital text like the other fields; caregivers keep their existing data. */
@@ -262,7 +265,10 @@ class EditProfileViewModel(
       original.copy(
           firstName = draft.firstName.trim(),
           familyName = draft.familyName.trim().ifEmpty { null },
-          cancerType = draft.cancerType.trim().ifEmpty { null },
+          // A caregiver's profile keeps the cancer type as stored: the rules refuse any change
+          cancerType =
+              if (draft.isPatient) draft.cancerType.trim().ifEmpty { null }
+              else original.cancerType,
           hospital =
               if (draft.isPatient) draft.hospital.trim().ifEmpty { null } else original.hospital,
           dateOfBirth = draft.dateOfBirth,
