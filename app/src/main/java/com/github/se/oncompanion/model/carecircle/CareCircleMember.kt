@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.carecircle
@@ -52,7 +53,8 @@ enum class CarePermission {
  * @property relationship what the member is to the patient
  * @property permissions what the member can see, read-only
  * @property email the member's Google account email, copied from their sign-in when they join;
- *   never typed or edited by the patient (see docs/architecture.md, "Care circle invitations")
+ *   never typed or edited by the patient (see
+ *   docs/architecture-agent-reference.md#care-circle-invitations, "Care circle invitations")
  * @property addedAt when the member joined the circle, or null if unknown
  * @property inviteCode the invite code the member joined with, or null if unknown. Not shown; it
  *   tells a used invite (deleted when redeemed) from a cancelled one.

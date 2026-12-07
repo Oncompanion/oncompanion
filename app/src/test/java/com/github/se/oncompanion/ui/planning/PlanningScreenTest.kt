@@ -264,6 +264,32 @@ class PlanningScreenTest {
   }
 
   @Test
+  fun aFailedRefreshShowsItsErrorOverTheRowsOnScreen() {
+    val items = (0 until 30).map { item.copy(source = PlanningSource.Appointment("item-$it")) }
+    var current by mutableStateOf(state(items))
+    compose.setContent {
+      OncompanionTheme {
+        PlanningContent(
+            current,
+            date,
+            zone,
+            PlanningActions({}, {}, {}, {}, {}),
+            now = date.atTime(12, 0).atZone(zone).toInstant(),
+        )
+      }
+    }
+    val last = C.Tag.planningItem(items.last().key)
+    // The rows were on screen, at the top or further down, when the refresh failed
+    for (scrolled in listOf(false, true)) {
+      compose.runOnIdle { current = state(items) }
+      compose.onNodeWithTag(C.Tag.planning_list).performScrollToIndex(0)
+      if (scrolled) compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasTestTag(last))
+      compose.runOnIdle { current = state(items, error = true) }
+      compose.onNodeWithTag(C.Tag.planning_error).assertIsFullyVisible()
+    }
+  }
+
+  @Test
   fun dateNavigationCallbacks() {
     var previous = 0
     var next = 0

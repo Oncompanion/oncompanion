@@ -28,6 +28,7 @@ import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.awaitDisplayed
 import com.github.se.oncompanion.utils.noonOn
+import com.github.se.oncompanion.utils.scrolledTo
 import com.google.firebase.firestore.Source
 import java.io.File
 import java.time.LocalDate
@@ -108,9 +109,16 @@ class PlanningMedicationsTest {
     }
     awaitMedication(today, a.name)
     compose.onNodeWithText(a.name).assertIsDisplayed()
-    compose.onNodeWithText("Frequency: Mondays and Thursdays").assertIsDisplayed()
-    compose.onNodeWithText("Frequency not specified").assertIsDisplayed()
-    compose.onNodeWithTag(C.Tag.planning_no_set_time).assertIsDisplayed()
+    // The rows can run below the fold on a small phone: scroll to each before checking it
+    for (matcher in
+        listOf(
+            hasText("Frequency: Mondays and Thursdays"),
+            hasText("Frequency not specified"),
+            hasTestTag(C.Tag.planning_no_set_time),
+        )) {
+      compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(matcher)
+      compose.onNode(matcher).assertIsDisplayed()
+    }
     compose
         .onNodeWithTag(C.Tag.planning_list)
         .performScrollToNode(hasTestTag(C.Tag.planning_scheduled))
@@ -127,6 +135,7 @@ class PlanningMedicationsTest {
             .fetchSemanticsNode()
             .config[androidx.compose.ui.semantics.SemanticsProperties.Text]
     // Rapid taps must open only one medication detail; Back below returns directly to Planning.
+    compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasText(b.name))
     compose.onNodeWithText(b.name).performTouchInput { doubleClick() }
     compose.waitUntil(10_000) {
       compose
@@ -245,19 +254,11 @@ class PlanningMedicationsTest {
   private fun awaitMedication(date: LocalDate, name: String) {
     compose.waitUntil("one visible medication on the expected loaded Planning day", 10_000) {
       planningIsReady(date) &&
-          scrolledTo(name) &&
+          compose.scrolledTo(C.Tag.planning_list, hasText(name)) &&
           compose.onAllNodesWithText(name).fetchSemanticsNodes().size == 1 &&
           compose.onNodeWithText(name).isDisplayed()
     }
   }
-
-  private fun scrolledTo(name: String): Boolean =
-      try {
-        compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasText(name))
-        true
-      } catch (_: AssertionError) {
-        false
-      }
 
   private fun screenshot(name: String) {
     val context = ApplicationProvider.getApplicationContext<Context>()

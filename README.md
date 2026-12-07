@@ -1,3 +1,4 @@
+<!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
 <!-- Co-authored-by: ChatGPT <noreply@openai.com> -->
 
@@ -77,7 +78,9 @@ Each feature has a UI layer (screens and their ViewModels), an optional domain l
 
 ![Architecture overview](docs/architecture-overview.svg)
 
-The layers, the Firestore layout and one diagram per feature are in [docs/architecture.md](docs/architecture.md).
+The layers and feature diagrams are in [docs/architecture.md](docs/architecture.md).
+Implementation contracts and the Firestore layout are in the
+[agent reference](docs/architecture-agent-reference.md).
 
 ### Getting started
 

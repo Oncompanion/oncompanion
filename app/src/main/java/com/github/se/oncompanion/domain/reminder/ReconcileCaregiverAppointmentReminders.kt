@@ -1,0 +1,187 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
+
+package com.github.se.oncompanion.domain.reminder
+
+import com.github.se.oncompanion.domain.carecircle.*
+import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.auth.*
+import com.github.se.oncompanion.model.carecircle.*
+import com.github.se.oncompanion.model.reminder.*
+import com.github.se.oncompanion.model.session.SessionAccess
+import com.github.se.oncompanion.model.user.*
+import java.time.Clock
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.*
+
+/**
+ * Reconciles the signed-in caregiver's alarms with appointments of patients who share Planning,
+ * following per-patient choices. Nothing starts until [observe] is collected.
+ *
+ * @property text formats appointment notifications with the patient's recorded name
+ * @param scheduler registers caregiver alarms on this device
+ * @property plans a receipt store used only by caregiver reminders
+ * @property auth identifies the signed-in caregiver
+ * @property profiles supplies the caregiver role
+ * @property circles observes the patients whose circles the caregiver joined
+ * @property appointments observes patient appointments after access is confirmed
+ * @property preferences supplies the caregiver's per-patient choices
+ * @param circle checks membership and Planning sharing
+ * @param clock supplies the current time for reminder decisions
+ * @param zoneId the display zone, or null for the device zone
+ */
+class ReconcileCaregiverAppointmentReminders(
+    private val text: CaregiverAppointmentReminderText,
+    scheduler: ReminderScheduler,
+    private val plans: AppointmentReminderPlans,
+    private val auth: AuthRepository = AuthRepositoryProvider.repository,
+    private val profiles: UserProfileRepository = UserProfileRepositoryProvider.repository,
+    private val circles: CareCircleInviteRepository = CareCircleInviteRepositoryProvider.repository,
+    private val appointments: AppointmentRepository = AppointmentRepositoryProvider.repository,
+    private val preferences: NotificationPreferencesRepository =
+        NotificationPreferencesRepositoryProvider.repository,
+    circle: CareCircleRepository = CareCircleRepositoryProvider.repository,
+    clock: Clock = Clock.systemDefaultZone(),
+    zoneId: ZoneId? = null,
+) {
+  private val sections =
+      ObserveCareSection(
+          ResolveSectionAccess(ResolveCareCircleAccess(auth, circle, profiles), auth)
+      )
+  private val reconciliation =
+      AppointmentReminderReconciliation(scheduler, plans, clock, zoneId, "caregiver-appointment")
+
+  /**
+   * Follows accessible Planning snapshots and per-patient switches, cancelling old subscriptions.
+   */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun observe(): Flow<AppointmentReminderSync> =
+      auth
+          .observeCurrentUser()
+          .flatMapLatest { user ->
+            if (user == null) flowOf(AppointmentReminderSync.IDLE)
+            else
+                profiles
+                    .observeProfile(user.uid)
+                    .map { it?.role }
+                    .distinctUntilChanged()
+                    .flatMapLatest { role ->
+                      if (role != Role.CAREGIVER) flowOf(AppointmentReminderSync.IDLE)
+                      else observePatients(user.uid)
+                    }
+          }
+          .catch { error ->
+            if (error is CancellationException) throw error
+            emit(AppointmentReminderSync.FAILED)
+          }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private fun observePatients(caregiver: String): Flow<AppointmentReminderSync> =
+      circles
+          .observeJoinedCircles(caregiver)
+          .map { it.circles.distinctBy { patient -> patient.patientUid } }
+          .distinctUntilChanged()
+          .flatMapLatest { patients ->
+            val sources = patients.map { patient ->
+              sections(
+                      CarePermission.PLANNING,
+                      patient.patientUid,
+                      appointments::observeAppointments,
+                  )
+                  .map { PatientAppointments(patient, it) }
+            }
+            val entries =
+                if (sources.isEmpty()) flowOf(emptyList()) else combine(sources) { it.toList() }
+            combine(entries, preferences.observeFollowed(caregiver)) { snapshots, choices ->
+              reconcile(caregiver, snapshots, choices)
+            }
+          }
+          .catch { error ->
+            if (error is CancellationException) throw error
+            SessionAccess.immediate {
+              if (auth.currentUser?.uid == caregiver) reconciliation.suspendDelivery(caregiver)
+            }
+            emit(AppointmentReminderSync.FAILED)
+          }
+
+  private fun reconcile(
+      caregiver: String,
+      snapshots: List<PatientAppointments>,
+      choices: Map<String, NotificationPreferences>,
+  ): AppointmentReminderSync = SessionAccess.immediate {
+    if (auth.currentUser?.uid != caregiver) return@immediate AppointmentReminderSync.IDLE
+    // Unconfirmed access/read failures suspend only this patient's alarms, never other patients.
+    val uncertain =
+        snapshots
+            .filter {
+              (it.section as? CareSection.Loading)?.accessKnown == false ||
+                  it.section is CareSection.Failed
+            }
+            .map { prefix(it.patient.patientUid) }
+    val savedIds = plans.read(caregiver).keys
+    val loading =
+        snapshots
+            .filter { (it.section as? CareSection.Loading)?.accessKnown == true }
+            .map { prefix(it.patient.patientUid) }
+    val retained = savedIds.filter { id -> loading.any { id.startsWith(it) } }.toSet()
+    val suspended = savedIds.filter { id -> uncertain.any { id.startsWith(it) } }.toSet()
+    val sources = snapshots.flatMap { snapshot ->
+      val shown = snapshot.section as? CareSection.Shown ?: return@flatMap emptyList()
+      shown.data
+          .filter { it.id.isNotBlank() }
+          .map { appointment ->
+            val patient = snapshot.patient
+            Source(
+                patient,
+                appointment,
+                "${prefix(patient.patientUid)}${appointment.id}",
+            )
+          }
+    }
+    val byId = sources.associateBy { it.id }
+    val disabledPrefixes =
+        snapshots
+            .filter { choices[it.patient.patientUid]?.appointments == false }
+            .map { prefix(it.patient.patientUid) }
+    val disabled =
+        (byId.keys + retained).filter { id -> disabledPrefixes.any { id.startsWith(it) } }.toSet()
+    // An explicit off choice must apply even while this patient's data is loading.
+    if (disabled.any { it in retained })
+        reconciliation.pauseSaved(caregiver, disabled intersect retained)
+    val formatted = AppointmentReminderText { appointment, zone ->
+      val source = byId.getValue(appointment.id)
+      text.format(source.patient.patientFirstName, source.appointment, zone)
+    }
+    val result =
+        reconciliation.reconcile(
+            caregiver,
+            AppointmentReminderReconciliation.Snapshot(
+                sources.map { it.appointment.copy(id = it.id) },
+                complete = true,
+                retained = retained,
+            ),
+            true,
+            false,
+            formatted,
+            disabled,
+            suspended,
+        )
+    if (snapshots.any { it.section is CareSection.Failed }) AppointmentReminderSync.FAILED
+    else result
+  }
+
+  // Firestore document IDs cannot contain a slash, so patient prefixes never overlap.
+  private fun prefix(patient: String) = "$patient/"
+
+  private data class PatientAppointments(
+      val patient: JoinedCareCircle,
+      val section: CareSection<List<Appointment>>,
+  )
+
+  private data class Source(
+      val patient: JoinedCareCircle,
+      val appointment: Appointment,
+      val id: String,
+  )
+}

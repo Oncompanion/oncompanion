@@ -10,6 +10,10 @@ import android.provider.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
@@ -476,5 +480,120 @@ class AppointmentDetailScreenTest {
 
     compose.runOnIdle { state = AppointmentDetailUiState.Loaded(appointment) }
     compose.onNodeWithTag(C.Tag.edited_by).assertDoesNotExist()
+  }
+
+  // ----- The symptoms summary card -----
+
+  @Test
+  fun summaryCard_saysHowManyEntries_overItsPeriod() {
+    var count by mutableStateOf<SummaryCount?>(null)
+    compose.setContent {
+      AppointmentDetailContent(
+          AppointmentDetailUiState.Loaded(appointment, summaryCount = count),
+          {},
+          {},
+          onOpenSummary = {},
+      )
+    }
+    for ((shown, text) in
+        listOf(
+            SummaryCount(1, SummaryCountPeriod.SINCE_LAST_APPOINTMENT) to
+                "1 entry since your last appointment",
+            SummaryCount(14, SummaryCountPeriod.SINCE_LAST_APPOINTMENT) to
+                "14 entries since your last appointment",
+            SummaryCount(0, SummaryCountPeriod.SINCE_LAST_APPOINTMENT) to
+                "Nothing logged since your last appointment",
+            SummaryCount(3, SummaryCountPeriod.LAST_30_DAYS) to "3 entries in the last 30 days",
+            SummaryCount(0, SummaryCountPeriod.LAST_30_DAYS) to
+                "Nothing logged in the last 30 days",
+            SummaryCount(1, SummaryCountPeriod.LAST_90_DAYS) to "1 entry in the last 90 days",
+            SummaryCount(0, SummaryCountPeriod.LAST_90_DAYS) to
+                "Nothing logged in the last 90 days",
+        )) {
+      compose.runOnIdle { count = shown }
+      compose
+          .onNodeWithTag(C.Tag.appointment_summary_card)
+          .performScrollTo()
+          .assertTextEquals("Symptoms summary", text)
+    }
+  }
+
+  @Test
+  fun summaryCard_withoutACount_stillOpensTheSummary() {
+    var opened = 0
+    compose.setContent {
+      AppointmentDetailContent(
+          AppointmentDetailUiState.Loaded(appointment),
+          {},
+          {},
+          onOpenSummary = { opened++ },
+      )
+    }
+    compose
+        .onNodeWithTag(C.Tag.appointment_summary_card)
+        .performScrollTo()
+        .assertTextEquals("Symptoms summary")
+        // Screen readers announce a button that opens the summary
+        .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        .assert(
+            SemanticsMatcher("opens the symptoms summary") {
+              it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open the symptoms summary"
+            }
+        )
+        .performClick()
+    compose.runOnIdle { assertEquals(1, opened) }
+  }
+
+  @Test
+  fun summaryCard_onlyOnThePatientsOwnAppointment() {
+    var state by
+        mutableStateOf(
+            AppointmentDetailUiState.Loaded(
+                appointment,
+                isOwn = false,
+                summaryCount = SummaryCount(2, SummaryCountPeriod.SINCE_LAST_APPOINTMENT),
+            )
+        )
+    var onOpenSummary by mutableStateOf<(() -> Unit)?>({})
+    compose.setContent { AppointmentDetailContent(state, {}, {}, onOpenSummary = onOpenSummary) }
+    // A caregiver's view of the patient's appointment
+    compose.onNodeWithTag(C.Tag.appointment_summary_card).assertDoesNotExist()
+
+    // The patient's own, on a screen that can't open the summary
+    compose.runOnIdle {
+      state = state.copy(isOwn = true)
+      onOpenSummary = null
+    }
+    compose.onNodeWithTag(C.Tag.appointment_summary_card).assertDoesNotExist()
+
+    compose.runOnIdle { onOpenSummary = {} }
+    compose.onNodeWithTag(C.Tag.appointment_summary_card).assertExists()
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun summaryCard_andActions_fullyVisibleInLandscape() {
+    compose.setContent {
+      AppointmentDetailContent(
+          AppointmentDetailUiState.Loaded(
+              appointment,
+              summaryCount = SummaryCount(14, SummaryCountPeriod.SINCE_LAST_APPOINTMENT),
+          ),
+          {},
+          {},
+          onEdit = {},
+          onDelete = {},
+          onOpenSummary = {},
+      )
+    }
+    for (tag in
+        listOf(
+            C.Tag.appointment_summary_card,
+            C.Tag.appointment_detail_edit_button,
+            C.Tag.appointment_detail_delete_button,
+        )) {
+      compose.onNodeWithTag(C.Tag.appointment_detail_content).performScrollToNode(hasTestTag(tag))
+      compose.onNodeWithTag(tag).assertIsFullyVisible()
+    }
   }
 }

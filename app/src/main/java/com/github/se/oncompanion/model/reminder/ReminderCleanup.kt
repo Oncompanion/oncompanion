@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.reminder
 
@@ -82,7 +83,13 @@ class ReminderCleanupPreferences(
     }
   }
 
-  private val receiptStores = listOf("appointment_reminder_plans", "medication_reminder_plans")
+  private val receiptStores =
+      listOf(
+          "appointment_reminder_plans",
+          MedicationReminderPlansPreferences.PATIENT_STORE,
+          MedicationReminderPlansPreferences.CAREGIVER_STORE,
+          EventReminderPlansProvider.PREFERENCES_NAME,
+      )
 
   private fun keyOf(tag: String): ReminderKey? {
     val uri = tag.toUri()

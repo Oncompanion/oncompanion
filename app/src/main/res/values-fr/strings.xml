@@ -1,3 +1,4 @@
+<!-- Co-authored-by: ChatGPT <noreply@openai.com> -->
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
 <resources>
@@ -263,7 +264,20 @@
     <string name="symptom_summary_period_last_30">30 derniers jours</string>
     <string name="symptom_summary_period_dates">vos dates</string>
     <string name="symptom_summary_period_limited">Seuls les 90 derniers jours sont affichés</string>
+    <string name="symptom_summary_period_click_label">Changer la période</string>
     <string name="symptom_summary_days">%1$s – %2$s</string>
+    <string name="symptom_summary_sheet_title">Période</string>
+    <string name="symptom_summary_choice_since_last">Depuis votre dernier rendez-vous</string>
+    <string name="symptom_summary_choice_since_last_hint">%1$s · %2$s</string>
+    <string name="symptom_summary_choice_last_7">7 derniers jours</string>
+    <string name="symptom_summary_choice_last_30">30 derniers jours</string>
+    <string name="symptom_summary_choice_dates">Choisir les dates…</string>
+    <string name="symptom_summary_choice_dates_hint">Choisissez un jour de début et un jour de fin</string>
+    <string name="symptom_summary_pick_start">Jour de début</string>
+    <string name="symptom_summary_pick_end">Jour de fin</string>
+    <string name="symptom_summary_pick_next">Suivant</string>
+    <string name="symptom_summary_pick_done">Afficher</string>
+    <string name="symptom_summary_pick_cancel">Annuler</string>
     <string name="symptom_summary_headline">%1$s · %2$s</string>
     <plurals name="symptom_summary_entries">
         <item quantity="one">%1$d entrée</item>
@@ -275,11 +289,45 @@
         <item quantity="many">%1$d symptômes</item>
         <item quantity="other">%1$d symptômes</item>
     </plurals>
+    <string name="symptom_summary_chart_title">Ressenti de chaque jour</string>
+    <string name="symptom_summary_chart_hint">Intensité la plus forte notée chaque jour</string>
+    <string name="symptom_summary_chart_no_intensity">Noté sans intensité</string>
+    <string name="symptom_summary_chart_today">Aujourd’hui</string>
+    <string name="symptom_summary_chart_other_days">Rien de noté les autres jours.</string>
+    <string name="symptom_summary_chart_day">%1$s\u00A0: %2$s</string>
+    <string name="symptom_summary_chart_day_no_intensity">%1$s\u00A0: noté sans intensité</string>
+    <string name="symptom_summary_symptom_days">du %1$s au %2$s</string>
+    <string name="symptom_summary_symptom_two_days">%1$s et %2$s</string>
+    <string name="symptom_summary_symptom_strengths">Plus forte\u00A0: %1$s · Dernière\u00A0: %2$s</string>
+    <string name="symptom_summary_symptom_no_strength">Aucune intensité donnée</string>
+    <string name="symptom_summary_symptom_count">%1$d×</string>
+    <plurals name="symptom_summary_symptom_count_description">
+        <item quantity="one">Noté %1$d fois</item>
+        <item quantity="many">Noté %1$d fois</item>
+        <item quantity="other">Noté %1$d fois</item>
+    </plurals>
     <string name="symptom_summary_entries_title">Entrées</string>
     <string name="symptom_summary_empty_title">Aucun symptôme noté sur cette période</string>
-    <string name="symptom_summary_empty_message">Vous n’avez rien noté %1$s.</string>
+    <string name="symptom_summary_empty_message">Vous n’avez rien noté %1$s. Choisissez une autre période pour voir vos symptômes.</string>
     <string name="symptom_summary_empty_from">du %1$s au %2$s</string>
     <string name="symptom_summary_empty_on">le %1$s</string>
+    <string name="symptom_summary_change_period">Changer la période</string>
+    <string name="symptom_summary_show_doctor">Montrer à mon médecin</string>
+    <string name="symptom_summary_doctor_title">Pour votre médecin</string>
+    <string name="symptom_summary_doctor_close">Fermer</string>
+    <string name="symptom_summary_doctor_heading">Symptômes depuis le %1$s</string>
+    <string name="symptom_summary_doctor_logged_by">Noté par %1$s · %2$s</string>
+    <string name="symptom_summary_doctor_names_and">%1$s et %2$s</string>
+    <string name="symptom_summary_doctor_names_separator">", "</string>
+    <string name="symptom_summary_doctor_chart_hint">Intensité la plus forte notée par le patient chaque jour</string>
+    <string name="symptom_summary_doctor_symptom">Symptôme</string>
+    <string name="symptom_summary_doctor_times">Fois</string>
+    <string name="symptom_summary_doctor_highest">Plus forte</string>
+    <string name="symptom_summary_doctor_latest">Dernière</string>
+    <string name="symptom_summary_doctor_no_strength">–</string>
+    <string name="symptom_summary_doctor_entries_title">Entrées par jour</string>
+    <string name="symptom_summary_doctor_row">%1$s : %2$s, plus forte %3$s, dernière %4$s</string>
+    <string name="symptom_summary_doctor_row_no_strength">%1$s : %2$s, aucune intensité donnée</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>
@@ -381,6 +429,23 @@
     <string name="caregiver_help_prescription_hint">La scanner ou la saisir · %1$s confirme</string>
     <string name="caregiver_help_appointment">Ajouter un rendez-vous pour %1$s</string>
     <string name="caregiver_help_note">Les actions n’apparaissent que si %1$s les autorise.</string>
+    <string name="caregiver_help_send_note">Envoyer un petit mot</string>
+    <string name="caregiver_help_note_pill">Envoyer un petit mot à %1$s</string>
+    <string name="gentle_note_title">Un mot pour %1$s</string>
+    <string name="gentle_note_close">Fermer</string>
+    <string name="gentle_note_pick">Choisissez-en un, ou écrivez le vôtre</string>
+    <string name="gentle_note_thinking_of_you">Je pense à toi aujourd’hui</string>
+    <string name="gentle_note_proud_of_you">Fier·ère de toi</string>
+    <string name="gentle_note_here_if_you_need_me">Je suis là si tu as besoin</string>
+    <string name="gentle_note_rest_well">Repose-toi bien ce soir</string>
+    <string name="gentle_note_call_me_anytime">Appelle-moi quand tu veux</string>
+    <string name="gentle_note_own">Ou écrivez le vôtre (facultatif)</string>
+    <string name="gentle_note_count">%1$d / %2$d</string>
+    <string name="gentle_note_hint">%1$s le voit sur son Aperçu. C’est un mot, pas une discussion.</string>
+    <string name="gentle_note_send">Envoyer à %1$s</string>
+    <string name="gentle_note_failed">Le mot n’a pas pu être envoyé. Réessayez.</string>
+    <string name="gentle_note_sent">Mot envoyé à %1$s à %2$s</string>
+    <string name="gentle_note_send_another">En envoyer un autre</string>
     <string name="tab_overview">Aperçu</string>
     <string name="overview_check_in_sheet_title">Comment vous sentez-vous\u202F?</string>
     <string name="overview_check_in_sheet_close">Fermer sans enregistrer</string>
@@ -412,6 +477,25 @@
     <string name="appointment_delete_confirm">Supprimer</string>
     <string name="appointment_delete_cancel">Annuler</string>
     <string name="appointment_delete_error">Impossible de supprimer ce rendez-vous. Réessayez.</string>
+    <plurals name="appointment_summary_since_last">
+        <item quantity="one">%1$d entrée depuis votre dernier rendez-vous</item>
+        <item quantity="many">%1$d entrées depuis votre dernier rendez-vous</item>
+        <item quantity="other">%1$d entrées depuis votre dernier rendez-vous</item>
+    </plurals>
+    <plurals name="appointment_summary_last_30_days">
+        <item quantity="one">%1$d entrée ces 30 derniers jours</item>
+        <item quantity="many">%1$d entrées ces 30 derniers jours</item>
+        <item quantity="other">%1$d entrées ces 30 derniers jours</item>
+    </plurals>
+    <plurals name="appointment_summary_last_90_days">
+        <item quantity="one">%1$d entrée ces 90 derniers jours</item>
+        <item quantity="many">%1$d entrées ces 90 derniers jours</item>
+        <item quantity="other">%1$d entrées ces 90 derniers jours</item>
+    </plurals>
+    <string name="appointment_summary_none_since_last">Aucun symptôme noté depuis votre dernier rendez-vous</string>
+    <string name="appointment_summary_none_last_30_days">Aucun symptôme noté ces 30 derniers jours</string>
+    <string name="appointment_summary_none_last_90_days">Aucun symptôme noté ces 90 derniers jours</string>
+    <string name="appointment_summary_open">Ouvrir le résumé des symptômes</string>
     <string name="appointment_add">Ajouter un rendez-vous</string>
     <string name="appointment_back">Retour</string>
     <string name="appointment_reminder">Me rappeler</string>
@@ -886,6 +970,8 @@
     <string name="whose_care_follow_new_hint">Saisissez le code d’invitation qu’elle vous a transmis</string>
     <string name="whose_care_news">%1$s · %2$s</string>
     <string name="whose_care_news_new">Nouveau · %1$s · %2$s</string>
+    <string name="whose_care_news_accepted">A accepté votre ordonnance</string>
+    <string name="whose_care_news_rejected">A refusé votre ordonnance</string>
     <string name="overview_switch_patient_new">Choisir la personne à suivre, il y a du nouveau</string>
     <string name="whose_care_lake_hint">Vous pouvez aussi toucher un bateau sur le lac.</string>
     <string name="caregiver_lake_shown">%1$s, journée affichée</string>
@@ -978,6 +1064,7 @@
     <string name="reminder_permission_exact">Autorisez les alarmes et rappels dans les paramètres Android pour recevoir les rappels de rendez-vous à l’heure choisie.</string>
     <string name="reminder_permission_enable">Activer</string>
     <string name="reminder_permission_settings">Ouvrir les paramètres Android</string>
+    <string name="reminder_open_symptoms_summary">Ouvrir le résumé des symptômes</string>
     <string name="settings_accessibility">Accessibilité</string>
     <string name="settings_text_size">Taille du texte</string>
     <string name="settings_text_size_percent">%1$d%% · Réglage du téléphone</string>
@@ -993,6 +1080,13 @@
     <string name="notification_settings_medications_hint">Aux heures choisies pour vos médicaments</string>
     <string name="notification_settings_offer">Autorisez les notifications pour recevoir ces rappels.</string>
     <string name="notification_settings_blocked">Les notifications sont bloquées dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
+    <string name="caregiver_notification_settings_intro">Choisissez les rappels que vous recevez pour chaque personne que vous suivez.</string>
+    <string name="caregiver_notification_settings_own">Ces choix sont les vôtres : ce que chaque personne choisit pour elle-même ne les change pas. Ils disparaissent si quelqu’un vous retire de son cercle de soins.</string>
+    <string name="caregiver_notification_settings_nobody">Vous ne suivez encore personne : il n’y a pas de rappels à choisir.</string>
+    <string name="caregiver_notification_settings_appointments_hint">Avant ses rendez-vous avec un rappel</string>
+    <string name="caregiver_notification_settings_events_hint">Avant les événements auxquels la personne est inscrite</string>
+    <string name="caregiver_notification_settings_medications_hint">Aux heures choisies pour ses médicaments</string>
+    <string name="caregiver_notification_settings_not_shared">%1$s ne partage pas %2$s avec vous</string>
     <string name="notification_settings_channel">Les rappels de soins sont bloqués dans les paramètres Android : vous ne recevrez pas ces rappels.</string>
     <string name="notification_settings_exact">Autorisez les alarmes et rappels dans les paramètres Android pour recevoir ces rappels à l’heure.</string>
 
@@ -1010,6 +1104,8 @@
     <string name="circle_sheet_see_event">Voir l’événement</string>
     <string name="circle_sheet_appointment_gone">Ce rendez-vous n’existe plus</string>
     <string name="circle_sheet_event_gone">Cet événement n’existe plus</string>
+    <string name="circle_sheet_note_from">%1$s · %2$s</string>
+    <string name="circle_sheet_note_pending">Ce mot est en route</string>
     <string name="circle_sheet_event_pending">Les détails de l’événement s’afficheront une fois de retour en ligne</string>
     <string name="circle_sheet_title">Votre cercle</string>
     <string name="circle_sheet_manage">Gérer</string>
@@ -1021,8 +1117,17 @@
     <string name="circle_sheet_nothing_today">Rien de nouveau dans votre cercle aujourd’hui.</string>
     <string name="circle_sheet_nobody_message">Ajoutez un membre de votre famille, un ami ou une personne de l’équipe infirmière pour lui permettre de suivre vos soins. Vous choisissez ce que chaque personne peut voir.</string>
     <string name="circle_sheet_add_someone">Ajouter quelqu’un de confiance</string>
-    <!-- The sailboat in the Overview header that opens the "Your circle" sheet: what screen readers say -->
+    <!-- The care circle button in the Overview header that opens the "Your circle" sheet: what screen readers say -->
     <string name="circle_button">Votre cercle</string>
     <string name="circle_button_new">Votre cercle, du nouveau</string>
     <string name="circle_button_add">Votre cercle, ajouter quelqu’un</string>
+    <!-- Caregiver appointment reminders -->
+    <string name="caregiver_appointment_reminder_title">%1$s · %2$s</string>
+    <!-- Caregiver medication reminders -->
+    <!-- Title of a caregiver's medication reminder: %1$s is the patient's first name, %2$s the medication's name -->
+    <string name="caregiver_medication_reminder_title">%1$s · %2$s</string>
+
+    <!-- Event reminders -->
+    <!-- Text of an event reminder: %1$s is the event date and time, %2$s is its place. -->
+    <string name="event_reminder_with_location">%1$s · %2$s</string>
 </resources>

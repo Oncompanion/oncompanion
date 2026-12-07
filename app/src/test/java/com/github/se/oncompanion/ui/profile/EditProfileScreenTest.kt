@@ -400,6 +400,15 @@ class EditProfileScreenTest {
     node(C.Tag.hospital_search).assertDoesNotExist()
   }
 
+  @Test
+  fun cancerTypeIsAskedToPatientsOnly() {
+    content()
+    node(C.Tag.cancer_type_field).performScrollTo().assertTextContains("Lymphoma")
+    compose.runOnIdle { state = state.copy(isPatient = false) }
+    node(C.Tag.cancer_type_field).assertDoesNotExist()
+    node(C.Tag.edit_profile_save).performScrollTo().assertIsEnabled()
+  }
+
   /** Hospital manual entry and Save remain reachable with the keyboard open in portrait. */
   @Test
   fun hospitalKeyboardEntryRemainsReachable() {
