@@ -13,7 +13,7 @@
     <string name="planning_empty">Nothing planned for this day</string>
     <string name="planning_empty_hint">Tap + to add a doctor appointment.</string>
     <string name="planning_loading">Loading planning</string>
-    <string name="planning_error">We couldn’t load your planning.</string>
+    <string name="planning_error">Couldn\'t load your planning.</string>
     <string name="planning_retry">Retry</string>
     <string name="planning_no_set_time">No set time</string>
     <string name="planning_scheduled">Scheduled</string>
@@ -46,6 +46,14 @@
     <string name="planning_status_detail">%1$s · %2$s</string>
     <!-- The day and time an event over several days ends: "Wed 10:00", or "Nov 25 10:00" a week or more away -->
     <string name="planning_day_time">%1$s\u00A0%2$s</string>
+    <!-- The Planning band, view switcher and error state -->
+    <string name="planning_view_list">List</string>
+    <string name="planning_view_three_days">3 days</string>
+    <string name="planning_view_week">Week</string>
+    <string name="planning_view_month">Month</string>
+    <string name="planning_view_coming_soon">This view is coming soon.</string>
+    <string name="planning_error_for">Couldn\'t load %1$s\'s planning.</string>
+    <string name="planning_error_hint">Please try again.</string>
 
     <!-- Placeholder titles, replaced when each screen is implemented -->
     <string name="onboarding_role_title">Who are you?</string>
@@ -197,6 +205,11 @@
     <string name="overview_entry_strength">%1$s\u00A0%2$d/10</string>
     <!-- The symptoms of an entry and its one intensity, e.g. "Nausea, Fatigue · 6/10" -->
     <string name="overview_entry_overall">%1$s\u00A0·\u00A0%2$d/10</string>
+    <!-- The card offering the symptoms summary around an appointment, e.g. "Your symptoms summary for Oncology check-up" (design: M3, "Overview · Patient · Home · Symptoms summary ready") -->
+    <string name="overview_summary_card_title">Your symptoms summary for %1$s</string>
+    <string name="overview_summary_card_open">Open summary</string>
+    <!-- Hides the card for this appointment; the summary stays on the appointment's page -->
+    <string name="overview_summary_card_dismiss">Hide the summary card</string>
 
     <!-- Caregiver Overview: the caregiver's own home, with the day of the patient they follow -->
     <string name="caregiver_overview_day">%1$s\'s day</string>
@@ -219,6 +232,23 @@
     <string name="caregiver_help_prescription_hint">Scan it or type it in · %1$s confirms</string>
     <string name="caregiver_help_appointment">Add an appointment for %1$s</string>
     <string name="caregiver_help_note">Actions show only if %1$s allows them.</string>
+    <string name="caregiver_help_send_note">Send a gentle note</string>
+    <string name="caregiver_help_note_pill">Send a gentle note to %1$s</string>
+    <string name="gentle_note_title">A note for %1$s</string>
+    <string name="gentle_note_close">Close</string>
+    <string name="gentle_note_pick">Pick one, or write your own</string>
+    <string name="gentle_note_thinking_of_you">Thinking of you today</string>
+    <string name="gentle_note_proud_of_you">Proud of you</string>
+    <string name="gentle_note_here_if_you_need_me">Here if you need me</string>
+    <string name="gentle_note_rest_well">Rest well tonight</string>
+    <string name="gentle_note_call_me_anytime">Call me anytime</string>
+    <string name="gentle_note_own">Or write your own (optional)</string>
+    <string name="gentle_note_count">%1$d / %2$d</string>
+    <string name="gentle_note_hint">%1$s sees it on their Overview. It\'s a note, not a chat.</string>
+    <string name="gentle_note_send">Send to %1$s</string>
+    <string name="gentle_note_failed">Couldn\'t send the note. Try again.</string>
+    <string name="gentle_note_sent">Note sent to %1$s at %2$s</string>
+    <string name="gentle_note_send_another">Send another</string>
 
     <!-- Symptoms -->
     <string name="symptom_type_fatigue">Fatigue</string>
@@ -453,6 +483,46 @@
     <string name="symptom_summary_empty_from">from %1$s to %2$s</string>
     <string name="symptom_summary_empty_on">on %1$s</string>
     <string name="symptom_summary_change_period">Change period</string>
+    <!-- The summary's button that opens the larger view the patient hands to their doctor -->
+    <string name="symptom_summary_show_doctor">Show to my doctor</string>
+    <!-- The doctor's view (design: M3, "Symptoms · Summary · Show to my doctor"), closed with ✕ -->
+    <string name="symptom_summary_doctor_title">For your doctor</string>
+    <!-- What screen readers say for the ✕ that closes the doctor's view -->
+    <string name="symptom_summary_doctor_close">Close</string>
+    <!-- Its heading, with the period's first day, e.g. "Symptoms since 12 Oct" -->
+    <string name="symptom_summary_doctor_heading">Symptoms since %1$s</string>
+    <!-- Who logged the entries, then the period: "Logged by Alex and Marc · 12 Oct – 7 Nov" -->
+    <string name="symptom_summary_doctor_logged_by">Logged by %1$s · %2$s</string>
+    <!-- Joins the last two names: "Alex and Marc"; the others are joined by the separator: "Alex, Marc and Sophie" -->
+    <string name="symptom_summary_doctor_names_and">%1$s and %2$s</string>
+    <string name="symptom_summary_doctor_names_separator">", "</string>
+    <!-- Under the chart's title in the doctor's view: the doctor reads it, so it names the patient rather than "you" -->
+    <string name="symptom_summary_doctor_chart_hint">Highest intensity the patient logged each day</string>
+    <!-- The table's columns: each symptom, how many entries name it, its highest and latest strength -->
+    <string name="symptom_summary_doctor_symptom">Symptom</string>
+    <string name="symptom_summary_doctor_times">Times</string>
+    <string name="symptom_summary_doctor_highest">Highest</string>
+    <string name="symptom_summary_doctor_latest">Latest</string>
+    <!-- In the table, for a symptom logged without a strength; screen readers say symptom_summary_symptom_no_strength instead -->
+    <string name="symptom_summary_doctor_no_strength">–</string>
+    <!-- Heading of the doctor's view's entries, grouped under their day -->
+    <string name="symptom_summary_doctor_entries_title">Entries by day</string>
+    <!-- What screen readers say for a row of the table: the symptom, symptom_summary_symptom_count_description, then its strengths, e.g. "Fatigue: Logged 2 times, highest Severe, latest Mild" -->
+    <string name="symptom_summary_doctor_row">%1$s: %2$s, highest %3$s, latest %4$s</string>
+    <!-- The same, for a symptom logged without a strength: "Fatigue: Logged 1 time, no intensity given" -->
+    <string name="symptom_summary_doctor_row_no_strength">%1$s: %2$s, no intensity given</string>
+    <!-- Under the PDF's title: the patient's first name, then symptom_summary_doctor_logged_by (or the period alone), e.g. "Alex · Logged by Alex and Marc · 12 Oct – 7 Nov 2026" -->
+    <string name="symptom_summary_pdf_subtitle">%1$s · %2$s</string>
+    <!-- A day's heading again at the top of the next page, when its entries continue there: "7 Nov 2026 (continued)" -->
+    <string name="symptom_summary_pdf_continued">%1$s (continued)</string>
+    <!-- At the bottom of every page of the PDF; %1$s is the patient's first name -->
+    <string name="symptom_summary_pdf_footer">Made with oncompanion. A record of what %1$s logged, not a medical assessment.</string>
+    <!-- The same, when the patient's first name isn't known -->
+    <string name="symptom_summary_pdf_footer_no_name">Made with oncompanion. A record of what was logged, not a medical assessment.</string>
+    <!-- The page number next to the footer: page 1 of 3 is "1 / 3" -->
+    <string name="symptom_summary_pdf_page">%1$d / %2$d</string>
+    <!-- The name of the shared file, without ".pdf"; %1$s is the period: "Symptoms summary 12 Oct – 7 Nov 2026" -->
+    <string name="symptom_summary_pdf_file_name">Symptoms summary %1$s</string>
 
     <!-- Sign-in -->
     <string name="sign_in_welcome">Welcome to oncompanion</string>
@@ -1138,6 +1208,8 @@
     <string name="reminder_permission_exact">Allow alarms and reminders in Android settings so appointment reminders can arrive at the chosen time.</string>
     <string name="reminder_permission_enable">Enable</string>
     <string name="reminder_permission_settings">Open Android settings</string>
+    <!-- Action button of an appointment reminder notification: opens the patient's symptoms summary for that appointment -->
+    <string name="reminder_open_symptoms_summary">Open symptoms summary</string>
     <string name="settings_accessibility">Accessibility</string>
     <string name="settings_text_size">Text size</string>
     <string name="settings_text_size_percent">%1$d%% · Phone setting</string>
@@ -1168,6 +1240,9 @@
     <string name="notification_settings_channel">Care reminders are blocked in Android settings, so you won\'t get these reminders.</string>
     <!-- Only Android's "Alarms & reminders" access is off -->
     <string name="notification_settings_exact">Allow alarms and reminders in Android settings so these reminders arrive on time.</string>
+    <!-- A switch for the card the Overview shows around an appointment; not a notification -->
+    <string name="notification_settings_summary_card">Symptoms summary</string>
+    <string name="notification_settings_summary_card_hint">On your Overview, from 1 hour before an appointment</string>
 
     <!-- Medication reminders in the prescription form -->
     <string name="medication_reminders_section">Reminders</string>
@@ -1211,6 +1286,7 @@
     <string name="circle_sheet_event_gone">This event no longer exists</string>
     <string name="circle_sheet_note_from">%1$s · %2$s</string>
     <string name="circle_sheet_note_pending">This note is on its way</string>
+    <string name="circle_sheet_note_gone">This note is no longer available</string>
     <!-- An event confirmed for the patient whose details haven't reached the phone yet, offline -->
     <string name="circle_sheet_event_pending">Event details will show once you\'re back online</string>
     <string name="circle_sheet_title">Your circle</string>

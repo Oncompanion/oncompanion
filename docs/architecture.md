@@ -81,6 +81,8 @@ and prescription writers record it through `NotifyThePatient` and `NotificationR
 gentle-note storage and observation. The sheet shows each note's full text, or a pending message
 while it arrives. No screen sends notes.
 The caregiver Overview's Help sheet opens the forms allowed by the patient's add permissions.
+Joining another care circle offers Back to the previous screen; first-time joining keeps Profile
+available without a back arrow.
 
 ### Symptoms
 

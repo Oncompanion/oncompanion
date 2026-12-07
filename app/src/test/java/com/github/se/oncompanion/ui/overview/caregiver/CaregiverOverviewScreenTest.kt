@@ -13,11 +13,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -26,13 +32,18 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.domain.carecircle.CaregiverName
 import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.domain.carecircle.ObserveCareSection
 import com.github.se.oncompanion.domain.medication.DoseCount
+import com.github.se.oncompanion.domain.notification.NotifyThePatient
 import com.github.se.oncompanion.domain.planning.ObserveCarePlanning
 import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CarePermission
@@ -44,6 +55,8 @@ import com.github.se.oncompanion.model.carecircle.FakeLastOpened
 import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.FakeTakenDosesRepository
+import com.github.se.oncompanion.model.note.FakeNoteRepository
+import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
@@ -76,10 +89,12 @@ import com.github.se.oncompanion.ui.theme.StoneCardDark
 import com.github.se.oncompanion.ui.theme.StoneCardLight
 import java.time.Clock
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -520,6 +535,28 @@ class CaregiverOverviewScreenTest {
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun noteSent_neverCoversTheEndOfTheDay() {
+    compose.setContent {
+      CaregiverOverviewContent(
+          shared,
+          "Alex",
+          CaregiverOverviewActions(),
+          noteSentAt = LocalTime.of(9, 12),
+      )
+    }
+    // Scrolled to the very end: the last tile sits above the bar, not under its fade
+    compose.onNode(hasScrollAction()).performTouchInput { repeat(4) { swipeUp() } }
+    compose.waitForIdle()
+
+    val lastTile =
+        compose.onNodeWithTag(C.Tag.overview_shortcut_prescriptions).getUnclippedBoundsInRoot()
+    val bar = compose.onNodeWithTag(C.Tag.gentle_note_sent).getUnclippedBoundsInRoot()
+    assertTrue("${lastTile.bottom} over ${bar.top}", lastTile.bottom <= bar.top)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
   fun largestFont_theMedicationsAreWhole_onceScrolledTo() {
     assertMedicationsReachable()
@@ -773,6 +810,9 @@ class CaregiverOverviewScreenTest {
         }
       }
 
+  /** The notes the caregiver sent from Alex's Overview. */
+  private val sentNotes = FakeNoteRepository()
+
   /** What the header's "Whose care?" was asked to do, in order. */
   private val whoseCareCalls = mutableListOf<String>()
 
@@ -800,6 +840,15 @@ class CaregiverOverviewScreenTest {
             clock = Clock.fixed(morning.toInstant(ZoneOffset.UTC), ZoneOffset.UTC),
             zoneId = ZoneOffset.UTC,
         )
+    val note =
+        GentleNoteViewModel(
+            patientUid = "patient",
+            notes = sentNotes,
+            notifyThePatient = NotifyThePatient(FakeNotificationRepository()),
+            authRepository = patient.auth,
+            caregiverName = CaregiverName(patient.profiles, patient.auth),
+            clock = Clock.fixed(morning.withMinute(12).toInstant(ZoneOffset.UTC), ZoneOffset.UTC),
+        )
     val whoseCare =
         WhoseCareSwitch(
             viewModel = whoseCareOf(patient, annesSections).also { whoseCareViewModel = it },
@@ -816,6 +865,7 @@ class CaregiverOverviewScreenTest {
             onOpenAppointment = {},
             onOpenEvent = {},
             whoseCare = whoseCare,
+            note = note,
         )
       }
     }
@@ -1122,7 +1172,7 @@ class CaregiverOverviewScreenTest {
   }
 
   @Test
-  fun help_alexTakesARowBackWhileOpen_itGoes_andTheLastOneClosesTheSheet() {
+  fun help_alexTakesARowBackWhileOpen_itGoes_andTheNoteStays() {
     val alex = alexWhoLets(PLANNING, SYMPTOMS)
     showAlexsOverview(alex)
     openHelp()
@@ -1132,11 +1182,136 @@ class CaregiverOverviewScreenTest {
     helpRow(HelpAction.ADD_APPOINTMENT).assertDoesNotExist()
     helpRow(HelpAction.LOG_SYMPTOM).assertIsDisplayed()
 
+    // Nothing left to add: a note can still be sent
     alex.shares(PLANNING, PRESCRIPTIONS, SYMPTOMS)
     compose.waitForIdle()
-    compose.onNodeWithTag(C.Tag.caregiver_help_sheet).assertDoesNotExist()
-    compose.onNodeWithTag(C.Tag.caregiver_overview_help).assertDoesNotExist()
+    helpRow(HelpAction.LOG_SYMPTOM).assertDoesNotExist()
+    helpRow(HelpAction.SEND_NOTE).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.caregiver_overview_help).assertExists()
     assertEquals(emptyList<String>(), navigated)
+  }
+
+  // ----- A gentle note -----
+
+  /** "Note sent to Alex at…" shows, starting with [text]: the time is in the phone's format. */
+  private fun noteSentSays(text: String) =
+      compose
+          .onNode(
+              hasText(text, substring = true) and
+                  hasAnyAncestor(hasTestTag(C.Tag.gentle_note_sent)),
+              useUnmergedTree = true,
+          )
+          .assertIsDisplayed()
+
+  private fun noteSheet() = compose.onNodeWithTag(C.Tag.gentle_note_sheet)
+
+  private fun waitForTheNoteSheet() =
+      compose.waitUntil(5_000) {
+        compose.onAllNodesWithTag(C.Tag.gentle_note_sheet).fetchSemanticsNodes().isNotEmpty()
+      }
+
+  @Test
+  fun theHeart_opensANote_sendingItClosesTheSheet_andSaysWhen_thenSendAnotherOpensANewOne() {
+    showAlexsOverview(alexWhoLets())
+    compose
+        .onNodeWithTag(C.Tag.caregiver_overview_note)
+        .performScrollTo()
+        .assertContentDescriptionEquals("Send a gentle note to Alex")
+        .performClick()
+    waitForTheNoteSheet()
+    compose.onNodeWithTag(C.Tag.caregiver_overview_screen).assertExists()
+
+    compose.onNodeWithTag(C.Tag.gentle_note_send).performScrollTo().performClick()
+    compose.waitForIdle()
+
+    noteSheet().assertDoesNotExist()
+    assertEquals("Thinking of you today", sentNotes.notes["patient"]?.values?.single()?.text)
+    noteSentSays("Note sent to Alex at 9:12")
+    assertEquals(emptyList<String>(), navigated)
+
+    compose.onNodeWithTag(C.Tag.gentle_note_send_another).performClick()
+    waitForTheNoteSheet()
+    compose
+        .onNodeWithTag(C.Tag.gentleNotePhrase(NotePhrase.THINKING_OF_YOU.name))
+        .assertIsSelected()
+  }
+
+  @Test
+  fun thePill_isDrawn36dpTall_withBothHalves48dpToTouch() {
+    showAlexsOverview(alexWhoLets(SYMPTOMS))
+    listOf(C.Tag.caregiver_overview_note, C.Tag.caregiver_overview_help).forEach { half ->
+      compose
+          .onNodeWithTag(half)
+          .performScrollTo()
+          .assertHeightIsEqualTo(36.dp)
+          .assertTouchHeightIsEqualTo(48.dp)
+    }
+    compose.onNodeWithTag(C.Tag.caregiver_overview_note).assertTouchWidthIsEqualTo(48.dp)
+  }
+
+  @Test
+  fun aSentNote_slidesTheSheetDown_beforeItGoes() {
+    showAlexsOverview(alexWhoLets())
+    compose.onNodeWithTag(C.Tag.caregiver_overview_note).performScrollTo().performClick()
+    waitForTheNoteSheet()
+    compose.mainClock.autoAdvance = false
+    compose.onNodeWithTag(C.Tag.gentle_note_send).performScrollTo().performClick()
+    compose.mainClock.advanceTimeBy(SLIDING_MILLIS)
+
+    // Sent, and still on screen while it slides down
+    noteSentSays("Note sent to Alex")
+    noteSheet().assertExists()
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+    noteSheet().assertDoesNotExist()
+  }
+
+  @Test
+  fun sendANote_inHelpAlex_slidesTheSheetDown_thenOpensTheNote() {
+    showAlexsOverview(alexWhoLets(SYMPTOMS))
+    openHelp()
+    helpRow(HelpAction.SEND_NOTE).assertTextContains("Send a gentle note").performClick()
+    waitForTheNoteSheet()
+
+    compose.onNodeWithTag(C.Tag.caregiver_help_sheet).assertDoesNotExist()
+    assertEquals(emptyList<String>(), navigated)
+  }
+
+  @Test
+  fun aNoteBeingWritten_andNoteSent_stayWhenThePhoneIsRotated() {
+    val show = showAlexsOverview(alexWhoLets())
+    compose.onNodeWithTag(C.Tag.caregiver_overview_note).performScrollTo().performClick()
+    waitForTheNoteSheet()
+    compose.onNodeWithTag(C.Tag.gentle_note_own).performTextInput("Soup on Thursday?")
+
+    compose.activityRule.scenario.recreate()
+    compose.runOnUiThread(show)
+    waitForTheNoteSheet()
+    compose.onNodeWithTag(C.Tag.gentle_note_own).assertTextContains("Soup on Thursday?")
+
+    compose.onNodeWithTag(C.Tag.gentle_note_send).performScrollTo().performClick()
+    compose.waitForIdle()
+    compose.activityRule.scenario.recreate()
+    compose.runOnUiThread(show)
+    noteSentSays("Note sent to Alex")
+  }
+
+  @Test
+  fun noteSent_isGone_onceTheCaregiverLeavesTheOverview() {
+    val show = showAlexsOverview(alexWhoLets())
+    compose.onNodeWithTag(C.Tag.caregiver_overview_note).performScrollTo().performClick()
+    waitForTheNoteSheet()
+    compose.onNodeWithTag(C.Tag.gentle_note_send).performScrollTo().performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag(C.Tag.gentle_note_sent).assertExists()
+
+    // Another tab, then back
+    compose.runOnUiThread { compose.activity.setContent {} }
+    compose.waitForIdle()
+    compose.runOnUiThread(show)
+    compose.waitForIdle()
+    compose.onNodeWithTag(C.Tag.caregiver_overview_screen).assertExists()
+    compose.onNodeWithTag(C.Tag.gentle_note_sent).assertDoesNotExist()
   }
 
   @Test

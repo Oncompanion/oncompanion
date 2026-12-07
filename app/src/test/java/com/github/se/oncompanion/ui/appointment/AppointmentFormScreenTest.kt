@@ -45,6 +45,7 @@ class AppointmentFormScreenTest {
       timeChanged: (LocalTime) -> Unit = {},
       typeChanged: (AppointmentType) -> Unit = {},
       caregiverOf: String? = null,
+      offsetChanged: (ZoneOffset) -> Unit = {},
   ) {
     compose.setContent {
       AppointmentFormContent(
@@ -55,7 +56,7 @@ class AppointmentFormScreenTest {
           {},
           typeChanged,
           {},
-          {},
+          offsetChanged,
           saved,
           {},
           back,
@@ -324,11 +325,18 @@ class AppointmentFormScreenTest {
   /** Each repeated-time occurrence is an explicit choice. */
   @Test
   fun repeatedTimeShowsBothOffsets() {
+    val selected = mutableListOf<ZoneOffset>()
     show(
-        state().copy(title = "Visit", date = LocalDate.of(2026, 10, 25), time = LocalTime.of(2, 30))
+        state()
+            .copy(title = "Visit", date = LocalDate.of(2026, 10, 25), time = LocalTime.of(2, 30)),
+        offsetChanged = { selected.add(it) },
     )
     compose.onNodeWithText("UTC +02:00").performScrollTo().performClick()
+    compose.runOnIdle { assertEquals(listOf(ZoneOffset.ofHours(2)), selected) }
     compose.onNodeWithText("UTC +01:00").performScrollTo().performClick()
+    compose.runOnIdle {
+      assertEquals(listOf(ZoneOffset.ofHours(2), ZoneOffset.ofHours(1)), selected)
+    }
   }
 
   /** Compact windows keep both header and Save reachable by scrolling. */

@@ -240,6 +240,8 @@ class PlanningScreenTest {
   fun loadingDoesNotShowEmpty() {
     render(state(loading = true))
     compose.onNodeWithTag(C.Tag.planning_loading).assertIsDisplayed()
+    // Gray rows in the shape of the cards, not an empty day
+    compose.onAllNodesWithTag(C.Tag.planning_skeleton).assertCountEquals(3)
     compose.onNodeWithTag(C.Tag.planning_empty).assertDoesNotExist()
   }
 
@@ -248,8 +250,11 @@ class PlanningScreenTest {
     var retries = 0
     render(state(error = true), onRetry = { retries++ })
     compose.onNodeWithTag(C.Tag.planning_error).assertIsDisplayed()
+    compose.onNodeWithText("Couldn't load your planning.").assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_error_hint).assertTextEquals("Please try again.")
     compose.onNodeWithTag(C.Tag.planning_retry).performClick()
     compose.onNodeWithTag(C.Tag.planning_empty).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.planning_skeleton).assertDoesNotExist()
     assertEquals(1, retries)
   }
 
@@ -260,6 +265,32 @@ class PlanningScreenTest {
     compose.onNodeWithText("Room 3").assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.planning_loading).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_error).assertIsDisplayed()
+  }
+
+  @Test
+  fun aFailedRefreshShowsItsErrorOverTheRowsOnScreen() {
+    val items = (0 until 30).map { item.copy(source = PlanningSource.Appointment("item-$it")) }
+    var current by mutableStateOf(state(items))
+    compose.setContent {
+      OncompanionTheme {
+        PlanningContent(
+            current,
+            date,
+            zone,
+            PlanningActions({}, {}, {}, {}, {}),
+            now = date.atTime(12, 0).atZone(zone).toInstant(),
+        )
+      }
+    }
+    val last = C.Tag.planningItem(items.last().key)
+    // The rows were on screen, at the top or further down, when the refresh failed
+    for (scrolled in listOf(false, true)) {
+      compose.runOnIdle { current = state(items) }
+      compose.onNodeWithTag(C.Tag.planning_list).performScrollToIndex(0)
+      if (scrolled) compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasTestTag(last))
+      compose.runOnIdle { current = state(items, error = true) }
+      compose.onNodeWithTag(C.Tag.planning_error).assertIsFullyVisible()
+    }
   }
 
   @Test
@@ -328,6 +359,8 @@ class PlanningScreenTest {
         .performScrollToNode(hasTestTag(C.Tag.planningItem(entries.last().key)))
     restoration.emulateSavedInstanceStateRestore()
     compose.onNodeWithTag(C.Tag.planningItem(entries.last().key)).assertIsDisplayed()
+    // The switcher (fixed in portrait) still shows List, the only view there is yet
+    compose.onNodeWithTag(C.Tag.planning_view_list).assertIsSelected()
     compose.runOnIdle { current = current.copy(selectedDate = date.plusDays(1)) }
     compose.onNodeWithTag(C.Tag.planningItem(entries.first().key)).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planningItem(entries.last().key)).assertDoesNotExist()
@@ -431,6 +464,10 @@ class PlanningScreenTest {
         .onNodeWithTag(C.Tag.planning_list)
         .performScrollToNode(hasTestTag(C.Tag.planningItem(event.key)))
     compose.onNodeWithTag(C.Tag.planningItem(event.key)).assertIsDisplayed()
+    // At a large font the day's heading scrolls with the rows
+    compose
+        .onNodeWithTag(C.Tag.planning_list)
+        .performScrollToNode(hasTestTag(C.Tag.planning_heading))
     compose.onNodeWithTag(C.Tag.planning_heading).assertIsDisplayed()
     compose
         .onNodeWithTag(C.Tag.planning_list)
@@ -527,10 +564,21 @@ class PlanningScreenTest {
   fun caregiver_planningNotShared_saysSo_insteadOfAnEmptyDay() {
     renderCaregiver(state().copy(isNotShared = true))
 
+    // Under the patient's title, without the note about what is shared
+    compose.onNodeWithText("Anne's planning").assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_shared_only).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.not_shared).assertIsDisplayed()
     compose.onNodeWithText("Anne doesn't share Planning with you").assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_empty).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.planning_list).assertDoesNotExist()
+  }
+
+  @Test
+  fun caregiver_planningError_namesThePatient() {
+    renderCaregiver(state(error = true))
+
+    compose.onNodeWithText("Couldn't load Anne's planning.").assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_retry).assertIsDisplayed()
   }
 
   @Test

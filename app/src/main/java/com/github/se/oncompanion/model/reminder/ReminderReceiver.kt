@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.reminder
 
@@ -64,6 +65,14 @@ class ReminderReceiver : BroadcastReceiver() {
   }
 }
 
+/**
+ * The query parameter a reminder notification's action adds to the reminder's URI, and its value
+ * for the appointment reminder's "Open symptoms summary": the URI then differs from the tap's, so
+ * Android keeps both intents apart.
+ */
+internal const val REMINDER_OPEN = "open"
+internal const val REMINDER_OPEN_SYMPTOM_SUMMARY = "symptoms-summary"
+
 /** Shared channel and posting boundary, independent of the alarm implementation. */
 internal class ReminderNotifications(private val context: Context) {
   private val manager = context.getSystemService(NotificationManager::class.java)
@@ -88,33 +97,60 @@ internal class ReminderNotifications(private val context: Context) {
     manager.cancel(tag, 0)
   }
 
+  /**
+   * Closes the notification whose action sent [action]: unlike a tap on the notification, an action
+   * leaves it in the shade. Its tag is the reminder's URI, without the action's query.
+   */
+  fun closeAfterAction(action: Uri) {
+    cancel(action.buildUpon().clearQuery().build().toString())
+  }
+
   // enabled checks both app permission and channel access immediately before notify.
   @SuppressLint("MissingPermission")
   fun show(tag: String, title: String, text: String): Boolean {
     if (!enabled()) return false
-    val notification =
+    val reminder = tag.toUri()
+    val builder =
         NotificationCompat.Builder(context, AlarmReminderScheduler.CHANNEL)
             .setSmallIcon(R.drawable.ic_reminder)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            // The locked screen hides the content and the action: unlocking comes first
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
-            .setContentIntent(
-                PendingIntent.getActivity(
-                    context,
-                    0,
-                    Intent(context, MainActivity::class.java)
-                        .setAction(Intent.ACTION_VIEW)
-                        .setData(tag.toUri())
-                        .addFlags(
-                            Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                        ),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
-            )
-            .build()
-    manager.notify(tag, 0, notification)
+            .setContentIntent(open(reminder))
+    // Only the patient's own appointments have a summary: a caregiver's reminder has no action
+    if (reminder.pathSegments.getOrNull(1) == APPOINTMENT_FEATURE) {
+      builder.addAction(
+          0,
+          context.getString(R.string.reminder_open_symptoms_summary),
+          open(
+              reminder
+                  .buildUpon()
+                  .appendQueryParameter(REMINDER_OPEN, REMINDER_OPEN_SYMPTOM_SUMMARY)
+                  .build()
+          ),
+      )
+    }
+    manager.notify(tag, 0, builder.build())
     return true
+  }
+
+  // Each URI is its own PendingIntent, so the tap and the action never replace each other
+  private fun open(uri: Uri): PendingIntent =
+      PendingIntent.getActivity(
+          context,
+          0,
+          Intent(context, MainActivity::class.java)
+              .setAction(Intent.ACTION_VIEW)
+              .setData(uri)
+              .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+
+  private companion object {
+    // The patient's appointment reminders; a caregiver's are "caregiver-appointment"
+    const val APPOINTMENT_FEATURE = "appointment"
   }
 }

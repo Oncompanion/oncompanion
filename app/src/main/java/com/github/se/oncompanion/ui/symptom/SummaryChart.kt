@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.ui.symptom
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -52,10 +53,16 @@ import kotlin.math.roundToInt
  * Severe bands of the "This week" card, an open dot for a day logged without a strength, and
  * nothing for a day without entries; the last day reads "Today" when it is [today]. Nothing is
  * judged: the bars share one color. Screen readers hear the days that have entries instead of the
- * drawing.
+ * drawing. [hint] says whose strengths they are: "you" for the patient, "the patient" for their
+ * doctor.
  */
 @Composable
-internal fun SummaryChart(days: List<SummaryDay>, today: LocalDate, modifier: Modifier = Modifier) {
+internal fun SummaryChart(
+    days: List<SummaryDay>,
+    today: LocalDate,
+    modifier: Modifier = Modifier,
+    @StringRes hint: Int = R.string.symptom_summary_chart_hint,
+) {
   val title = stringResource(R.string.symptom_summary_chart_title)
   val description = chartDescription(days)
   // A band's label as drawn, at the phone's text size
@@ -85,7 +92,7 @@ internal fun SummaryChart(days: List<SummaryDay>, today: LocalDate, modifier: Mo
           modifier = Modifier.semantics { heading() },
       )
       Text(
-          text = stringResource(R.string.symptom_summary_chart_hint),
+          text = stringResource(hint),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
