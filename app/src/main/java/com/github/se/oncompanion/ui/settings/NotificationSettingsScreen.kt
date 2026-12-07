@@ -40,8 +40,9 @@ import com.github.se.oncompanion.ui.reminder.reminderAccess
 
 /**
  * The patient's Notifications settings: one switch per kind of reminder (design: M3, "13 · #134 All
- * enabled"). Turning one on asks Android for the notification permission the first time; once
- * refused, the screen says so and opens Android's settings instead.
+ * enabled"), then one for the symptoms summary card of the Overview. Turning a reminder on asks
+ * Android for the notification permission the first time; once refused, the screen says so and
+ * opens Android's settings instead.
  *
  * @param history optional storage override; otherwise uses the shared device history provider
  */
@@ -62,10 +63,15 @@ fun NotificationSettingsScreen(
       },
       onRetry = viewModel::retry,
       onAllow = android.ask,
+      // Not a notification: Android's permission isn't needed for it
+      onSummaryCard = viewModel::setSummaryCard,
   )
 }
 
-/** Stateless Notifications settings, for every state of [NotificationSettingsUiState]. */
+/**
+ * Stateless Notifications settings, for every state of [NotificationSettingsUiState]: the
+ * reminders, then the symptoms summary card of the Overview, turned on or off with [onSummaryCard].
+ */
 @Composable
 internal fun NotificationSettingsContent(
     state: NotificationSettingsUiState,
@@ -73,6 +79,7 @@ internal fun NotificationSettingsContent(
     onSwitch: (NotificationCategory, Boolean) -> Unit,
     onRetry: () -> Unit,
     onAllow: () -> Unit,
+    onSummaryCard: (Boolean) -> Unit,
 ) {
   SettingsLayout(
       stringResource(R.string.notification_settings_title),
@@ -103,6 +110,19 @@ internal fun NotificationSettingsContent(
             CategorySwitch(category, preferences.isOn(category), onSwitch)
           }
         }
+      }
+      // Apart from the reminders: it is shown in the app, not sent as a notification
+      Surface(
+          shape = MaterialTheme.shapes.large,
+          color = MaterialTheme.colorScheme.surfaceContainerLowest,
+      ) {
+        SettingSwitch(
+            label = stringResource(R.string.notification_settings_summary_card),
+            description = stringResource(R.string.notification_settings_summary_card_hint),
+            on = preferences.summaryCard,
+            onSwitch = onSummaryCard,
+            tag = C.Tag.notification_settings_summary_card,
+        )
       }
     }
   }
@@ -162,23 +182,47 @@ internal fun CategorySwitch(
             R.string.notification_settings_medications to
                 R.string.notification_settings_medications_hint
       }
+  SettingSwitch(
+      label = stringResource(label),
+      description = notShared ?: stringResource(hint ?: description),
+      on = on,
+      onSwitch = { onSwitch(category, it) },
+      tag = tag,
+      enabled = notShared == null,
+  )
+}
+
+/**
+ * A choice that the whole row toggles, with its [label] and [description]; when not [enabled], it
+ * is faded and can't be changed.
+ */
+@Composable
+internal fun SettingSwitch(
+    label: String,
+    description: String,
+    on: Boolean,
+    onSwitch: (Boolean) -> Unit,
+    tag: String,
+    enabled: Boolean = true,
+) {
   ListItem(
-      headlineContent = { Text(stringResource(label)) },
-      supportingContent = { Text(notShared ?: stringResource(hint ?: description)) },
+      headlineContent = { Text(label) },
+      supportingContent = { Text(description) },
       // The row handles the tap, so the switch only shows the state
-      trailingContent = {
-        Switch(checked = on, onCheckedChange = null, enabled = notShared == null)
-      },
+      trailingContent = { Switch(checked = on, onCheckedChange = null, enabled = enabled) },
       colors =
           ListItemDefaults.colors(
               containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
           ),
       modifier =
-          // Not shared: faded as a whole, like a disabled button
-          Modifier.alpha(if (notShared == null) 1f else LakeButtonDefaults.DISABLED_ALPHA)
-              .toggleable(value = on, enabled = notShared == null, role = Role.Switch) {
-                onSwitch(category, it)
-              }
+          // Disabled: faded as a whole, like a disabled button
+          Modifier.alpha(if (enabled) 1f else LakeButtonDefaults.DISABLED_ALPHA)
+              .toggleable(
+                  value = on,
+                  enabled = enabled,
+                  role = Role.Switch,
+                  onValueChange = onSwitch,
+              )
               .testTag(tag),
   )
 }

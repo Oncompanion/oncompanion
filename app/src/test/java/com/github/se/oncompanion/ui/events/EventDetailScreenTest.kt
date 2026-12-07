@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -56,6 +57,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [EventDetailScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -659,6 +661,7 @@ class EventDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun caregiverRemovalDialog_actionsAreVisibleWithLargeTextInLandscape() {
     setContent(
@@ -695,6 +698,7 @@ class EventDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_eventsNotShared_isFullyVisibleInLandscape() {
     setContent(loaded(RegistrationStatus.NOT_SHARED), caregiverOf = "Anne")
@@ -720,6 +724,7 @@ class EventDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_patientConfirmed_isFullyVisibleInLandscape() {
     setContent(loaded(RegistrationStatus.CONFIRMED), caregiverOf = "Anne")
@@ -776,6 +781,7 @@ class EventDetailScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiverAllowedToConfirm_isFullyVisibleInLandscape() {
     setContent(

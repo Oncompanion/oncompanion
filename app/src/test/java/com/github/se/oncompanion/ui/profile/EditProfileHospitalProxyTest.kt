@@ -34,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Tests of the hospital search in Edit profile through the proxy: searching and picking a result,
@@ -162,6 +163,7 @@ class EditProfileHospitalProxyTest {
       resultsAndSaveRemainReachableWithKeyboard()
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun resultsAndSaveRemainReachableWithKeyboardInLandscape() =
       resultsAndSaveRemainReachableWithKeyboard()

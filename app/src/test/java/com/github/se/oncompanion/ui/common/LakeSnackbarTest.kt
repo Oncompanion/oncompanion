@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.common
@@ -111,6 +112,7 @@ class LakeSnackbarTest {
 
   // On a narrow phone at 200%, a long action beside the message would leave it a few letters a line
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
   fun aLongAction_atLargeFont_leavesTheMessageAndTheActionReadable() {
     showWithRetry(withDismissAction = true, action = LONG_ACTION)

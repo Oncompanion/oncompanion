@@ -258,6 +258,8 @@ tasks.withType<Test> {
 }
 
 tasks.register("jacocoTestReport", JacocoReport::class) {
+  group = "verification"
+  description = "Merges the unit and connected test coverage into the report SonarCloud reads."
   mustRunAfter("testDebugUnitTest", "connectedDebugAndroidTest")
 
   reports {

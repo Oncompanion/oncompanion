@@ -94,6 +94,8 @@ class ReadPrescriptionTest {
   fun everyMedicationStartsOnThePrescriptionsDate() {
     val draft = readPrescription(sheet(4), today)!!.draft
     assertTrue(draft.medications.all { it.startDate == LocalDate.of(2026, 11, 3) })
+    // Only what the patient types goes in the note
+    assertEquals("", draft.note)
     assertTrue(draft.medications.all { it.id == null })
   }
 
