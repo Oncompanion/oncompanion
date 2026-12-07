@@ -46,6 +46,7 @@ import com.github.se.oncompanion.ui.symptom.label
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.elevation1
 import com.github.se.oncompanion.ui.theme.lakeColors
+import com.github.se.oncompanion.ui.tour.tourTarget
 
 /**
  * The check-in's tiles, in this order (design: M3, "Overview · Patient · Home"): five symptoms in
@@ -79,7 +80,12 @@ internal fun CheckInDock(
 ) {
   val shape = MaterialTheme.shapes.extraLarge
   Surface(
-      modifier = modifier.fillMaxWidth().elevation1(shape).testTag(C.Tag.overview_check_in),
+      modifier =
+          modifier
+              .fillMaxWidth()
+              .elevation1(shape)
+              .testTag(C.Tag.overview_check_in)
+              .tourTarget(C.Tag.overview_check_in),
       shape = shape,
       color = MaterialTheme.lakeColors.stone.dock,
       border = cardBorder(),
