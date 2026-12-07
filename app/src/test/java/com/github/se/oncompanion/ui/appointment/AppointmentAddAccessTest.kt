@@ -62,20 +62,41 @@ class AppointmentAddAccessTest {
   @Test
   fun discardedDraftFeedbackRequiresActualInput() =
       runTest(dispatcher) {
-        val patient = patient()
-        patient.shares(PLANNING)
-        val form = form(patient)
-        advanceUntilIdle()
-        assertFalse(form.uiState.value.discardedDraft)
-        patient.shares(PLANNING, canAdd = setOf(PLANNING))
-        advanceUntilIdle()
-        fill(form)
-        patient.isUnconfirmed()
-        advanceUntilIdle()
-        assertTrue(form.uiState.value.discardedDraft)
-        patient.shares(PLANNING)
-        advanceUntilIdle()
-        assertTrue(form.uiState.value.discardedDraft)
+        for (input in
+            listOf("empty", "title", "notes", "location", "time", "date", "type", "reminder")) {
+          val patient = patient()
+          patient.shares(PLANNING)
+          val form = form(patient)
+          advanceUntilIdle()
+          assertFalse(input, form.uiState.value.discardedDraft)
+          patient.shares(PLANNING, canAdd = setOf(PLANNING))
+          advanceUntilIdle()
+          when (input) {
+            "title" -> form.onTitleChange("Draft")
+            "notes" -> form.onNotesChange("Draft")
+            "location" -> form.onLocationChange("Clinic")
+            "time" -> form.onTimeChange(LocalTime.NOON)
+            "date" -> form.onDateChange(LocalDate.of(2026, 12, 7))
+            "type" ->
+                form.onTypeChange(
+                    com.github.se.oncompanion.model.appointment.AppointmentType.CONSULTATION
+                )
+            "reminder" ->
+                form.onReminderChange(
+                    com.github.se.oncompanion.model.appointment.AppointmentReminder.NONE
+                )
+          }
+          patient.isUnconfirmed()
+          advanceUntilIdle()
+          assertEquals(input, input != "empty", form.uiState.value.discardedDraft)
+          patient.shares(PLANNING)
+          advanceUntilIdle()
+          assertEquals(input, input != "empty", form.uiState.value.discardedDraft)
+          patient.circle.unconfirmedMembers = emptySet()
+          patient.shares(PLANNING, canAdd = setOf(PLANNING))
+          advanceUntilIdle()
+          assertFalse(input, form.uiState.value.discardedDraft)
+        }
       }
 
   @Test

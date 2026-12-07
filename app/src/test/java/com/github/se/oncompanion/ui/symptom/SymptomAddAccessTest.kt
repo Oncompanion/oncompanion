@@ -72,20 +72,32 @@ class SymptomAddAccessTest {
   @Test
   fun discardedDraftFeedbackRequiresActualInput() =
       runTest(dispatcher) {
-        val patient = patient()
-        patient.shares(SYMPTOMS)
-        val form = form(patient)
-        advanceUntilIdle()
-        assertFalse(form.uiState.value.discardedDraft)
-        patient.shares(SYMPTOMS, canAdd = setOf(SYMPTOMS))
-        advanceUntilIdle()
-        form.onNotesChange("Draft")
-        patient.isUnconfirmed()
-        advanceUntilIdle()
-        assertTrue(form.uiState.value.discardedDraft)
-        patient.shares(SYMPTOMS)
-        advanceUntilIdle()
-        assertTrue(form.uiState.value.discardedDraft)
+        for (input in listOf("empty", "type", "notes", "other", "date", "time")) {
+          val patient = patient()
+          patient.shares(SYMPTOMS)
+          val form = form(patient)
+          advanceUntilIdle()
+          assertFalse(input, form.uiState.value.discardedDraft)
+          patient.shares(SYMPTOMS, canAdd = setOf(SYMPTOMS))
+          advanceUntilIdle()
+          when (input) {
+            "type" -> form.toggleType(SymptomType.NAUSEA)
+            "notes" -> form.onNotesChange("Draft")
+            "other" -> form.onOtherNameChange("Hiccups")
+            "date" -> form.onDateChange(java.time.LocalDate.of(2026, 12, 5))
+            "time" -> form.onTimeChange(java.time.LocalTime.NOON)
+          }
+          patient.isUnconfirmed()
+          advanceUntilIdle()
+          assertEquals(input, input != "empty", form.uiState.value.discardedDraft)
+          patient.shares(SYMPTOMS)
+          advanceUntilIdle()
+          assertEquals(input, input != "empty", form.uiState.value.discardedDraft)
+          patient.circle.unconfirmedMembers = emptySet()
+          patient.shares(SYMPTOMS, canAdd = setOf(SYMPTOMS))
+          advanceUntilIdle()
+          assertFalse(input, form.uiState.value.discardedDraft)
+        }
       }
 
   @Test
