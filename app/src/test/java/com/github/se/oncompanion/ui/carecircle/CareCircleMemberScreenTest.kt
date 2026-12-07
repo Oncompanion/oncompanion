@@ -10,11 +10,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -340,13 +338,7 @@ class CareCircleMemberScreenTest {
                 .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
           }
     }
-    composeTestRule
-        .onAllNodes(
-            SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState) or
-                SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch),
-            useUnmergedTree = true,
-        )
-        .assertCountEquals(0)
+    composeTestRule.assertNoSwitchSemantics()
   }
 
   @Test
@@ -433,13 +425,7 @@ class CareCircleMemberScreenTest {
     composeTestRule.runOnUiThread(showScreen)
     permissionRow(CarePermission.PLANNING).performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.care_circle_member_edit_button).assertIsDisplayed()
-    composeTestRule
-        .onAllNodes(
-            SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState) or
-                SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch),
-            useUnmergedTree = true,
-        )
-        .assertCountEquals(0)
+    composeTestRule.assertNoSwitchSemantics()
   }
 
   @Test

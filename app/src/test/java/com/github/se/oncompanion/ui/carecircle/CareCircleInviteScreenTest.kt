@@ -14,13 +14,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -253,13 +251,7 @@ class CareCircleInviteScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.careCircleMemberPermission(CarePermission.EVENTS.name))
         .assertDoesNotExist()
-    composeTestRule
-        .onAllNodes(
-            SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState) or
-                SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch),
-            useUnmergedTree = true,
-        )
-        .assertCountEquals(0)
+    composeTestRule.assertNoSwitchSemantics()
   }
 
   @Test

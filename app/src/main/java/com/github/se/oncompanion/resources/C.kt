@@ -514,7 +514,6 @@ object C {
     const val care_circle_member_not_found = "care_circle_member_not_found"
     const val care_circle_member_error = "care_circle_member_error"
     const val care_circle_member_retry_button = "care_circle_member_retry_button"
-    const val care_circle_member_no_permissions = "care_circle_member_no_permissions"
     const val care_circle_member_details = "care_circle_member_details"
     const val care_circle_member_initial = "care_circle_member_initial"
     const val care_circle_member_name = "care_circle_member_name"
@@ -538,6 +537,8 @@ object C {
     /** Whether the member can edit and delete in [permissionName], read-only. */
     fun careCircleMemberCanEditAndDelete(permissionName: String) =
         "care_circle_member_can_edit_and_delete_$permissionName"
+
+    const val care_circle_member_no_permissions = "care_circle_member_no_permissions"
 
     // Add a care circle member
     const val care_circle_form_screen = "care_circle_form_screen"
