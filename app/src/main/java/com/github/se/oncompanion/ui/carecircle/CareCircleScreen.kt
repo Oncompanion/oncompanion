@@ -40,8 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -108,7 +108,8 @@ fun CareCircleContent(
     modifier: Modifier = Modifier,
 ) {
   val density = LocalDensity.current
-  val actionWidth = LocalConfiguration.current.screenWidthDp.dp - Spacing.lg * 2
+  val windowWidth = LocalWindowInfo.current.containerSize.width
+  val actionWidth = with(density) { windowWidth.toDp() } - Spacing.lg * 2
   var actionHeight by remember { mutableStateOf(0.dp) }
   Scaffold(
       modifier = modifier.testTag(C.Tag.care_circle_screen),
