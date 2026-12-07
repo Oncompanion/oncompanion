@@ -61,6 +61,7 @@ import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.NotSharedMessage
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
+import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.elevation1
 import com.github.se.oncompanion.ui.theme.lakeColors
@@ -148,6 +149,13 @@ fun PrescriptionsContent(
     onDismiss: (String) -> Unit = {},
     bottomBar: (@Composable () -> Unit)? = null,
 ) {
+  // On a short window, the add buttons scroll at the end of the list instead of being pinned, so
+  // the prescriptions keep the room. The messages are short and scroll already: they keep the bar
+  val addAtListEnd =
+      uiState.canAdd &&
+          isCompactHeight() &&
+          uiState.load == PrescriptionsLoad.SHOWN &&
+          uiState.prescriptions.isNotEmpty()
   Scaffold(
       modifier = modifier.testTag(C.Tag.prescriptions_screen),
       // On the stone page, as on the Overview
@@ -176,7 +184,7 @@ fun PrescriptionsContent(
       bottomBar = {
         Column {
           // In every state: saving a prescription works whatever the list could load
-          if (uiState.canAdd) {
+          if (uiState.canAdd && !addAtListEnd) {
             AddDock(onAdd, onScan, aboveTabBar = bottomBar != null)
           }
           bottomBar?.invoke()
@@ -218,6 +226,17 @@ fun PrescriptionsContent(
                     onOpen = onOpen,
                     onReview = onReview,
                     onDismiss = onDismiss,
+                    addButtons =
+                        if (addAtListEnd) {
+                          {
+                            AddButtons(
+                                onAdd,
+                                onScan,
+                                Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)
+                                    .testTag(C.Tag.prescriptions_add_dock),
+                            )
+                          }
+                        } else null,
                 )
       }
     }
@@ -304,7 +323,7 @@ private fun SideBySideOrStacked(modifier: Modifier, content: @Composable () -> U
 /**
  * The groups, each under its subheader; a group with nothing in it shows no subheader. Those
  * waiting for the patient come first: "Added by a caregiver" for the patient, "Added by you" for
- * the caregiver who added them ([caregiverOf] set).
+ * the caregiver who added them ([caregiverOf] set). [addButtons] end the list, when given.
  */
 @Composable
 private fun PrescriptionList(
@@ -313,6 +332,7 @@ private fun PrescriptionList(
     onOpen: (String) -> Unit,
     onReview: (String) -> Unit,
     onDismiss: (String) -> Unit,
+    addButtons: (@Composable () -> Unit)?,
 ) {
   val waiting = uiState.waiting
   val thisMonth = uiState.thisMonth
@@ -354,6 +374,7 @@ private fun PrescriptionList(
       }
       items(earlier, key = { it.id }) { PrescriptionItem(it, onOpen) }
     }
+    addButtons?.let { item(key = C.Tag.prescriptions_add_dock) { it() } }
   }
 }
 

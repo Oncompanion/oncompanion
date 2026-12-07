@@ -697,7 +697,7 @@ It is read only, except adding where `canAdd` allows it, and editing and deletin
 
 A prescription is one document: the prescribing doctor and the date, stored once, and the list of its medications, each with its own ID, start date and duration. A prescription and its medications are always written together (one form, one use case), so keeping them in one document makes saving, replacing or deleting a prescription a single write. It can't be half saved, and its medications can't be partly known by a device that is offline, mixed when two devices edit at once, or left behind after a deletion. Planning and reminders still work on single medications: the repository reads them out of the prescriptions, so they never deal with a prescription. What is recorded per intake goes in its own collection, not in the prescription: the doses the patient ticks each day are in `takenDoses`.
 
-## Compact-height Profile and Planning
+## Compact-height Profile, Planning and prescriptions
 
 Both screens reuse `isCompactHeight()` (window height below 480 dp). Planning puts its shared
 calendar header in the agenda's lazy list on compact windows; Profile lets its toolbar, details
@@ -705,6 +705,10 @@ and actions share one scroll instead of pinning them around a small details view
 keeps the existing fixed headers. Calendar selection remains in PlanningViewModel; scroll positions
 use saveable state. Navigation, access rules and repositories are unchanged. The Account and Planning
 feature diagrams document the layout behavior; the overview is unchanged.
+
+The prescriptions list uses it for its Scan and Enter manually buttons: on compact windows they end
+the list instead of being pinned above the tab bar, so the prescriptions keep the room. Its loading,
+empty and error messages are short and scroll already, so they keep the buttons pinned.
 
 ## Medication details
 

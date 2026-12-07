@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -647,6 +648,10 @@ class PrescriptionsScreenTest {
   fun patientTab_inLandscape_keepsTheAddButtonsWholeAboveTheBar() {
     setPatientTab(filled)
 
+    // Sideways, they end the list
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescriptions_list)
+        .performScrollToNode(hasTestTag(C.Tag.prescriptions_add_dock))
     val barTop = boundsOf(C.Tag.bottom_navigation_bar).top
     for (tag in
         listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
@@ -695,7 +700,8 @@ class PrescriptionsScreenTest {
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun dock_inLandscape_keepsClearOfThreeButtonNavigationOnEitherSide() {
-    // Held sideways, in every state
+    // Without a list to end, the add bar stays pinned, also on a short window: an empty list, or
+    // one still loading
     var state by mutableStateOf(loaded)
     composeTestRule.setContent {
       PrescriptionsContent(
@@ -726,6 +732,32 @@ class PrescriptionsScreenTest {
             boundsOf(C.Tag.prescriptions_enter_manually_button).right <= screen.right - right,
         )
       }
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun shortWindow_listEndsWithTheAddButtons_soThePrescriptionsKeepTheRoom() {
+    val many =
+        (1..10).map { prescription("p$it", today.minusDays(it.toLong()).toString(), "Med $it") }
+    setPatientTab(loaded.copy(prescriptions = many))
+
+    // Nothing pinned between the lake band and the tab bar but the list
+    val list = boundsOf(C.Tag.prescriptions_list)
+    assertEquals(boundsOf(C.Tag.bottom_navigation_bar).top, list.bottom, 1f)
+    composeTestRule.onNodeWithTag(C.Tag.prescriptions_scan_button).assertIsNotDisplayed()
+
+    // After the last prescription, the buttons scroll into view, both whole
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescriptions_list)
+        .performScrollToNode(hasTestTag(C.Tag.prescriptions_add_dock))
+    assertTrue(
+        boundsOf(C.Tag.prescriptionsItem("p10")).bottom <=
+            boundsOf(C.Tag.prescriptions_add_dock).top
+    )
+    for (tag in
+        listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
+      composeTestRule.onNodeWithTag(tag).assertIsFullyVisible()
     }
   }
 

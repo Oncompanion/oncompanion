@@ -42,7 +42,6 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -245,6 +244,21 @@ class PrescriptionsScreenLayoutTest {
           hasClickAction() and (hasTestTag(item) or hasAnyAncestor(hasTestTag(item))),
       )
     }
+    // On a short window, the add buttons end the list: both whole
+    val shortWindow = compose.activity.resources.configuration.screenHeightDp < 480
+    val listShown =
+        compose.onAllNodes(hasTestTag(C.Tag.prescriptions_list)).fetchSemanticsNodes().isNotEmpty()
+    if (shortWindow && listShown && case.state.canAdd) {
+      compose
+          .onNodeWithTag(C.Tag.prescriptions_list)
+          .performScrollToNode(hasTestTag(C.Tag.prescriptions_add_dock))
+      val listEnd =
+          hasClickAction() and
+              inTheList and
+              hasAnyAncestor(hasTestTag(C.Tag.prescriptions_add_dock))
+      compose.onAllNodes(listEnd).assertCountEquals(2)
+      assertActionsWhole("${case.name}, end of the list", listEnd)
+    }
   }
 
   /**
@@ -274,10 +288,7 @@ class PrescriptionsScreenLayoutTest {
     }
   }
 
-  /**
-   * Each action is fully visible once scrolled to; a prescription taller than the list, at the
-   * largest font held sideways, fills it instead.
-   */
+  /** Each action is fully visible once scrolled to. */
   private fun assertActionsWhole(where: String, matcher: SemanticsMatcher) {
     val actions = compose.onAllNodes(matcher)
     for (index in actions.fetchSemanticsNodes().indices) {
@@ -286,13 +297,8 @@ class PrescriptionsScreenLayoutTest {
         action.performScrollTo()
       }
       val label = action.fetchSemanticsNode().config.getOrNull(SemanticsProperties.TestTag)
-      val node = action.fetchSemanticsNode()
-      val list = compose.onAllNodes(hasTestTag(C.Tag.prescriptions_list)).fetchSemanticsNodes()
-      val listHeight = list.singleOrNull()?.boundsInRoot?.height ?: Float.MAX_VALUE
       try {
-        if (node.size.height > listHeight) {
-          assertEquals("$where: $label fills the list", listHeight, node.boundsInRoot.height, 1f)
-        } else action.assertIsFullyVisible()
+        action.assertIsFullyVisible()
       } catch (e: AssertionError) {
         throw AssertionError("$where: ${label ?: "action $index"}: ${e.message}", e)
       }
