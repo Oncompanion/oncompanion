@@ -254,10 +254,51 @@ class SummaryPdfLayoutTest {
     assertEquals(7, dayLabelPositions((0 until 7).associateWith { 40f }, 7, 420f).size)
   }
 
-  /** How many pixels of [bitmap] are drawn on between [top] and [bottom]. */
-  private fun inkIn(bitmap: Bitmap, top: Int, bottom: Int): Int {
+  @Test
+  fun aSliceOfAnEntry_showsOnlyItsOwnLines_withTheTimeOnTheFirstOnly() {
+    val notes = (1..60).joinToString("\n") { "- item $it" }
+    // The day's second entry: a line separates it from the first, not its slices from each other
+    val entry = SummaryPdfEntry("09:00", "Fatigue", notes, null)
+    val layout =
+        SummaryPdfLayout(
+            pdf(days = listOf(day("5 Nov 2026", listOf(entry("08:00"), entry)))),
+            fonts,
+        )
+    val slices = layout.pages.flatten().filterIsInstance<EntryPiece>().filter { it.entry == entry }
+    assertTrue(slices.size > 1)
+
+    slices.forEachIndexed { index, slice ->
+      val bitmap =
+          Bitmap.createBitmap(
+              SummaryPdfLayout.PAGE_WIDTH,
+              SummaryPdfLayout.PAGE_HEIGHT,
+              Bitmap.Config.ARGB_8888,
+          )
+      slice.draw(Canvas(bitmap), 100f)
+
+      // Nothing of the lines before or after it
+      assertEquals(0, inkIn(bitmap, top = 0, bottom = 98))
+      assertEquals(index == 0, inkIn(bitmap, top = 98, bottom = 103) > 0)
+      assertEquals(
+          0,
+          inkIn(bitmap, top = 101 + slice.height.toInt(), bottom = SummaryPdfLayout.PAGE_HEIGHT),
+      )
+      // The time, in the column left of the text, on the first slice only
+      val time = inkIn(bitmap, top = 0, bottom = bitmap.height, left = 0, right = 56 + 52)
+      assertEquals(index == 0, time > 0)
+    }
+  }
+
+  /** How many pixels of [bitmap] are drawn on between [top] and [bottom], [left] and [right]. */
+  private fun inkIn(
+      bitmap: Bitmap,
+      top: Int,
+      bottom: Int,
+      left: Int = 0,
+      right: Int = bitmap.width,
+  ): Int {
     var count = 0
-    for (y in top until bottom) for (x in 0 until bitmap.width) {
+    for (y in top until bottom) for (x in left until right) {
       if (bitmap.getPixel(x, y) != Color.TRANSPARENT) count++
     }
     return count
