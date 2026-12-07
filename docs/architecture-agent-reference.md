@@ -27,6 +27,7 @@ The feature diagrams and their short explanations are in the overview.
 - [Appointment storage](#appointment-storage)
 - [Prescription scan](#prescription-scan)
 - [Medication details](#medication-details)
+- [Prescription list groups](#prescription-list-groups)
 - [Medication reminders](#medication-reminders)
 - [Device settings](#device-settings)
 - [Replacement messages on short windows](#replacement-messages-on-short-windows)
@@ -667,6 +668,18 @@ The read-only page follows appointment details: the standard Material toolbar,
 `DetailWithActions`, theme tokens, `LakeButton` and shared feedback. It uses the standard Material toolbar. It shows recorded fields only, with no inferred intake
 times or unsaved Notes field. View prescription pushes the existing prescription detail, and Back
 pops to the medication and then the original Planning day and scroll position.
+
+## Prescription list groups
+
+`PrescriptionsUiState` groups the list from each medication's recorded start date and duration
+(`MedicationStatus`, `ui/prescription`), counting the start day: 5 days from 29 September end on
+3 October. After the prescriptions waiting for the patient, **Active** holds every prescription that
+is not completed, with no cutoff ahead: one whose medications all start later is Active too, and a
+medication without a duration keeps its prescription Active until it is edited. **Completed** holds
+those whose medications have all ended. The groups describe the recorded dates, not whether doses
+were taken. The list regroups with each change the repository sends, so an edited duration moves a
+prescription at once, and while it is shown the ViewModel moves the date forward at midnight
+(`followToday`).
 
 ## Medication reminders
 

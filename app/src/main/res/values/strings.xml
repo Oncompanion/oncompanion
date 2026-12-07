@@ -871,8 +871,15 @@
     <string name="prescriptions_list_title">My prescriptions</string>
     <string name="prescriptions_back">Back</string>
     <string name="prescriptions_enter_manually">Enter manually</string>
-    <string name="prescriptions_this_month">This month</string>
-    <string name="prescriptions_earlier">Earlier</string>
+    <!-- Group of the prescriptions with a medication whose recorded dates have not ended: running, ongoing or still to start -->
+    <string name="prescriptions_active">Active</string>
+    <!-- Group of the prescriptions whose medications have all ended -->
+    <string name="prescriptions_completed">Completed</string>
+    <!-- How many prescriptions a group holds, next to its name -->
+    <plurals name="prescriptions_count">
+        <item quantity="one">%1$d prescription</item>
+        <item quantity="other">%1$d prescriptions</item>
+    </plurals>
     <!-- Who prescribed it · when, e.g. "Dr. Martin · 29 Sep 2026" -->
     <string name="prescriptions_item_supporting">%1$s · %2$s</string>
     <string name="prescriptions_empty_title">No prescriptions yet</string>

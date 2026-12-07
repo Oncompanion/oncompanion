@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material.icons.Icons
@@ -40,6 +42,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -96,7 +99,7 @@ fun PrescriptionsScreen(
     bottomBar: (@Composable () -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-  // While the list is on screen: keeps "This month" right (refreshed when it comes back, then at
+  // While the list is on screen: keeps what is active right (refreshed when it comes back, then at
   // each midnight), and marks the patient's notifications about what it lists seen
   LifecycleResumeEffect(viewModel) {
     val following = viewModel.followToday()
@@ -323,9 +326,10 @@ internal fun SideBySideOrStacked(modifier: Modifier, content: @Composable () -> 
 }
 
 /**
- * The groups, each under its subheader; a group with nothing in it shows no subheader. Those
- * waiting for the patient come first: "Added by a caregiver" for the patient, "Added by you" for
- * the caregiver who added them ([caregiverOf] set). [addButtons] end the list, when given.
+ * The groups, each under its header with how many it holds; a group with nothing in it shows no
+ * header. Those waiting for the patient come first: "Added by a caregiver" for the patient, "Added
+ * by you" for the caregiver who added them ([caregiverOf] set). [addButtons] end the list, when
+ * given.
  */
 @Composable
 private fun PrescriptionList(
@@ -336,62 +340,62 @@ private fun PrescriptionList(
     onDismiss: (String) -> Unit,
     addButtons: (@Composable () -> Unit)?,
 ) {
-  val waiting = uiState.waiting
-  val thisMonth = uiState.thisMonth
-  val earlier = uiState.earlier
-  LazyColumn(
-      modifier = Modifier.fillMaxSize().testTag(C.Tag.prescriptions_list),
-  ) {
-    if (waiting.isNotEmpty()) {
-      item(key = C.Tag.prescriptions_waiting_header) {
-        Subheader(
-            stringResource(
-                if (caregiverOf != null) R.string.prescriptions_added_by_you
-                else R.string.prescriptions_added_by_a_caregiver
-            ),
-            C.Tag.prescriptions_waiting_header,
-        )
-      }
+  LazyColumn(modifier = Modifier.fillMaxSize().testTag(C.Tag.prescriptions_list)) {
+    group(
+        uiState.waiting,
+        if (caregiverOf != null) R.string.prescriptions_added_by_you
+        else R.string.prescriptions_added_by_a_caregiver,
+        C.Tag.prescriptions_waiting_header,
+    ) {
       // The patient reviews each on a Dawn card: tapping it opens the review
-      items(waiting, key = { it.id }) {
-        if (caregiverOf != null) AddedByYouItem(it, caregiverOf, onOpen, onDismiss)
-        else PrescriptionItem(it, onReview, toReview = true)
-      }
+      if (caregiverOf != null) AddedByYouItem(it, caregiverOf, onOpen, onDismiss)
+      else PrescriptionItem(it, onReview, toReview = true)
     }
-    if (thisMonth.isNotEmpty()) {
-      item(key = C.Tag.prescriptions_this_month_header) {
-        Subheader(
-            stringResource(R.string.prescriptions_this_month),
-            C.Tag.prescriptions_this_month_header,
-        )
-      }
-      items(thisMonth, key = { it.id }) { PrescriptionItem(it, onOpen) }
+    group(uiState.active, R.string.prescriptions_active, C.Tag.prescriptions_active_header) {
+      PrescriptionItem(it, onOpen)
     }
-    if (earlier.isNotEmpty()) {
-      item(key = C.Tag.prescriptions_earlier_header) {
-        Subheader(
-            stringResource(R.string.prescriptions_earlier),
-            C.Tag.prescriptions_earlier_header,
-        )
-      }
-      items(earlier, key = { it.id }) { PrescriptionItem(it, onOpen) }
+    group(
+        uiState.completed,
+        R.string.prescriptions_completed,
+        C.Tag.prescriptions_completed_header,
+    ) {
+      PrescriptionItem(it, onOpen)
     }
     addButtons?.let { item(key = C.Tag.prescriptions_add_dock) { it() } }
   }
 }
 
+/** [prescriptions] under the header [title] and their number, unless there are none. */
+private fun LazyListScope.group(
+    prescriptions: List<Prescription>,
+    title: Int,
+    headerTag: String,
+    card: @Composable (Prescription) -> Unit,
+) {
+  if (prescriptions.isEmpty()) return
+  item(key = headerTag) { GroupHeader(stringResource(title), prescriptions.size, headerTag) }
+  items(prescriptions, key = { it.id }) { card(it) }
+}
+
+/** The name of a group ("Active"), then how many prescriptions it holds ("2 prescriptions"). */
 @Composable
-private fun Subheader(text: String, testTag: String) {
-  Text(
-      text = text,
-      style = MaterialTheme.typography.titleSmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun GroupHeader(title: String, count: Int, testTag: String) {
+  // The count goes under the name when both don't fit on one line
+  FlowRow(
       modifier =
-          Modifier.fillMaxWidth()
-              .padding(horizontal = 16.dp, vertical = 8.dp)
-              .semantics { heading() }
+          Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm)
+              .semantics(mergeDescendants = true) { heading() }
               .testTag(testTag),
-  )
+      horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+  ) {
+    Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.alignByBaseline())
+    Text(
+        pluralStringResource(R.plurals.prescriptions_count, count, count),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.alignByBaseline(),
+    )
+  }
 }
 
 /**
