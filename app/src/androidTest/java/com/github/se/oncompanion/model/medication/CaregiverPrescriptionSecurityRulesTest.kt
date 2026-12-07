@@ -420,6 +420,17 @@ class CaregiverPrescriptionSecurityRulesTest {
   }
 
   @Test
+  fun caregiverAllowedToAddOrEdit_writesANote_signedLikeTheRestOfTheirChange(): Unit = runBlocking {
+    allowed(prescriptions(aliceUid).document().set(carolsPrescription("note" to "With food")))
+    denied(prescriptions(aliceUid).document().set(carolsPrescription("note" to "a".repeat(501))))
+    allowCarolToEdit()
+    val doc = alicesPrescription()
+    // Before her first edit signs it, a note without her signature is refused
+    denied(doc.update(mapOf("note" to "Unsigned")))
+    allowed(doc.update(carolsEdit("note" to "Ask about the side effects")))
+  }
+
+  @Test
   fun removedOrUnrelatedCaregiver_cannotEditOrDelete(): Unit = runBlocking {
     allowCarolToEdit()
     val doc = alicesPrescription()
