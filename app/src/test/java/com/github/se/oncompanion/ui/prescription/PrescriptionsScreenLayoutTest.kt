@@ -100,13 +100,22 @@ class PrescriptionsScreenLayoutTest {
               listOf(medication("injection-0", "Filgrastim injection", today.plusDays(5), 3)),
       )
 
-  /** Taken without an end. */
+  /** No end date recorded; its name is long enough to wrap, even on a phone held sideways. */
   private val pain =
       Prescription(
           id = "pain",
           prescribedBy = "Dr. Dubois",
           prescribedOn = today.minusDays(20),
-          medications = listOf(medication("pain-0", "Paracetamol 1 g", today.minusDays(20), null)),
+          medications =
+              listOf(
+                  medication(
+                      "pain-0",
+                      "Paracetamol 1 g effervescent tablets, dissolved in a glass of water " +
+                          "and taken after meals, up to three times a day",
+                      today.minusDays(20),
+                      null,
+                  )
+              ),
       )
 
   /** Finished last month. */
