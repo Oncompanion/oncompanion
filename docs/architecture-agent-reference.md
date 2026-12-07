@@ -1014,9 +1014,12 @@ overlap and matching appointment IDs from two patients remain distinct.
 `CaregiverAppointmentRemindersProvider` installs a separate caregiver appointment receipt store.
 Sign-out cancels its delivery identities before clearing those receipts. Resume repairs undelivered
 alarms on each patient's first readable snapshot, without repeatedly replacing other patients' alarms.
-The receiver bounds caregiver access resolution to five seconds and checks Planning membership,
-caregiver role, followed-circle identity and the per-patient preference before posting. Unknown
-access fails closed; authentication, the cleanup journal and delivery version are rechecked at posting.
+The receiver waits at most five seconds for the first combined access answer, checking Planning
+membership, caregiver role, followed-circle identity and the per-patient preference before posting.
+An initial unknown or denied answer suppresses delivery immediately: the five-second cap is not a
+waiting period for unknown membership to become confirmed by the server. No answer before the
+deadline also suppresses delivery. Suppressed delivery remains unconsumed and repairable on resume.
+Authentication, the cleanup journal and delivery version are rechecked at posting.
 These checks use the device's available data; remote revocation takes effect when synchronized.
 A tap retains only account and patient/appointment identifiers through sign-in and rotation.
 Live access resolves the patient's name; navigation selects that patient's mode before opening the

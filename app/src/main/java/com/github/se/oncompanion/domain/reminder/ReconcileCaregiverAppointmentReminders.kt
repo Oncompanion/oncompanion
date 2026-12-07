@@ -60,6 +60,8 @@ class ReconcileCaregiverAppointmentReminders(
 
   /**
    * Follows accessible Planning snapshots and per-patient switches, cancelling old subscriptions.
+   * With [repairUndelivered], repairs each patient's undelivered alarms on their first readable
+   * snapshot in this collection; subsequent snapshots keep unchanged alarms intact.
    */
   @OptIn(ExperimentalCoroutinesApi::class)
   fun observe(repairUndelivered: Boolean = false): Flow<AppointmentReminderSync> =
@@ -86,7 +88,7 @@ class ReconcileCaregiverAppointmentReminders(
   private fun observePatients(caregiver: String, repair: Boolean): Flow<AppointmentReminderSync> =
       flow {
         val repaired = mutableSetOf<String>()
-        emitAll(
+        val updates: Flow<AppointmentReminderSync> =
             circles
                 .observeJoinedCircles(caregiver)
                 .map { it.circles.distinctBy { patient -> patient.patientUid } }
@@ -119,14 +121,14 @@ class ReconcileCaregiverAppointmentReminders(
                         .also { repaired += fresh.map { it.patient.patientUid } }
                   }
                 }
-                .catch { error ->
-                  if (error is CancellationException) throw error
-                  SessionAccess.immediate {
-                    if (auth.currentUser?.uid == caregiver)
-                        reconciliation.suspendDelivery(caregiver)
-                  }
-                  emit(AppointmentReminderSync.FAILED)
-                }
+        emitAll(
+            updates.catch { error ->
+              if (error is CancellationException) throw error
+              SessionAccess.immediate {
+                if (auth.currentUser?.uid == caregiver) reconciliation.suspendDelivery(caregiver)
+              }
+              emit(AppointmentReminderSync.FAILED)
+            }
         )
       }
 
@@ -186,13 +188,14 @@ class ReconcileCaregiverAppointmentReminders(
                 sources.map { it.appointment.copy(id = it.id) },
                 complete = true,
                 retained = retained,
+                repairIds =
+                    byId.keys.filter { id -> repair.any { id.startsWith(prefix(it)) } }.toSet(),
             ),
             true,
             repair.isNotEmpty(),
             formatted,
             disabled,
             suspended,
-            byId.keys.filter { id -> repair.any { id.startsWith(prefix(it)) } }.toSet(),
         )
     if (snapshots.any { it.section is CareSection.Failed }) AppointmentReminderSync.FAILED
     else result

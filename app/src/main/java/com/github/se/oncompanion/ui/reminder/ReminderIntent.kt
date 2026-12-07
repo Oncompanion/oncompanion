@@ -57,10 +57,7 @@ internal fun Intent.reminderTarget(): Pair<String, ReminderTarget>? {
         "appointment" -> ReminderTarget(ReminderTarget.Kind.APPOINTMENT, parts[2])
         CaregiverAppointmentReminderAccess.FEATURE ->
             parts[2]
-                .takeIf {
-                  com.github.se.oncompanion.domain.reminder.CaregiverAppointmentReminderAccess
-                      .patientOf(it) != null
-                }
+                .takeIf { CaregiverAppointmentReminderAccess.patientOf(it) != null }
                 ?.let { ReminderTarget(ReminderTarget.Kind.CAREGIVER_APPOINTMENT, it) }
         ReconcileMedicationReminders.FEATURE ->
             ReconcileMedicationReminders.prescriptionOf(parts[2])?.let {

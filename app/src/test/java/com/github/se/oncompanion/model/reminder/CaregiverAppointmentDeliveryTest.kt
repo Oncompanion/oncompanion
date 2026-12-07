@@ -114,9 +114,11 @@ class CaregiverAppointmentDeliveryTest {
                 "error",
                 "stale",
                 "timeout",
+                "unknown",
             )) {
           NotificationPreferencesRepositoryProvider.repository = preferences
           preferences.readFailure = null
+          members.unconfirmedMembers = emptySet()
           circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("patient", "Alex")))
           auth.signInWithGoogle("caregiver")
           members.setMembers(
@@ -132,6 +134,7 @@ class CaregiverAppointmentDeliveryTest {
           val release = kotlinx.coroutines.flow.MutableStateFlow(false)
           when (reason) {
             "permission" -> members.setMembers("patient", emptyList())
+            "unknown" -> members.unconfirmedMembers = setOf("patient" to "caregiver")
             "off" ->
                 preferences.setFollowed(
                     "caregiver",
@@ -163,6 +166,20 @@ class CaregiverAppointmentDeliveryTest {
           org.robolectric.shadows.ShadowLooper.idleMainLooper()
           runCurrent()
           assertTrue(reason, manager.activeNotifications.isEmpty())
+          if (reason == "timeout") {
+            // Checking only the waiting state would miss a notification posted on expiry.
+            advanceTimeBy(4_999)
+            runCurrent()
+            assertTrue(reason, manager.activeNotifications.isEmpty())
+            advanceTimeBy(1)
+            runCurrent()
+          } else if (reason == "unknown") {
+            // The first unknown answer ends delivery; a later grant cannot revive this attempt.
+            members.unconfirmedMembers = emptySet()
+            runCurrent()
+          }
+          assertTrue(reason, manager.activeNotifications.isEmpty())
+          assertFalse(reason, scheduler.wasDelivered(key))
           SessionAccess.reopen()
           scheduler.cancel(key)
         }

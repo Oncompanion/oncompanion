@@ -10,6 +10,10 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -150,6 +154,9 @@ class AppNavHostTest {
 
   private val context: Context = ApplicationProvider.getApplicationContext()
 
+  // Models a notification arriving after the caregiver has already navigated into another care.
+  private var queuedReminder by mutableStateOf<ReminderTarget?>(null)
+
   // The app's repositories, put back after each test
   private val appPlanningRepository = PlanningRepositoryProvider.repository
   private val appCareCircleRepository = CareCircleRepositoryProvider.repository
@@ -232,7 +239,7 @@ class AppNavHostTest {
             startRoute = startRoute ?: Route.AUTH,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderTarget = reminder,
+            reminderTarget = reminder ?: queuedReminder,
             onReminderHandled = onReminderHandled,
         )
       }
@@ -240,16 +247,19 @@ class AppNavHostTest {
     }
     composeTestRule.setContent {
       activity = checkNotNull(LocalActivity.current)
+      val localContext = LocalContext.current
       navController =
-          TestNavHostController(LocalContext.current).apply {
-            navigatorProvider.addNavigator(ComposeNavigator())
+          remember(localContext) {
+            TestNavHostController(localContext).apply {
+              navigatorProvider.addNavigator(ComposeNavigator())
+            }
           }
       if (startRoute == null) {
         AppNavHost(
             navController = navController,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderTarget = reminder,
+            reminderTarget = reminder ?: queuedReminder,
             onReminderHandled = onReminderHandled,
         )
       } else {
@@ -258,7 +268,7 @@ class AppNavHostTest {
             startRoute = startRoute,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderTarget = reminder,
+            reminderTarget = reminder ?: queuedReminder,
             onReminderHandled = onReminderHandled,
         )
       }
@@ -300,7 +310,14 @@ class AppNavHostTest {
   }
 
   @Test
-  fun caregiverReminder_selectsItsPatientBeforeOpeningTheAppointment() {
+  fun caregiverReminder_selectsItsPatientBeforeOpeningTheAppointment() =
+      openCaregiverReminder(anotherPatientOpen = false)
+
+  @Test
+  fun caregiverReminder_switchesPatientAndClearsThePreviousPatientsScreens() =
+      openCaregiverReminder(anotherPatientOpen = true)
+
+  private fun openCaregiverReminder(anotherPatientOpen: Boolean) {
     val (auth, invites, circles) =
         followingCaregiver(
             "p-anne" to "Anne",
@@ -317,6 +334,15 @@ class AppNavHostTest {
             AppointmentType.CONSULTATION,
         ),
     )
+    appointments.seed(
+        "p-anne",
+        Appointment(
+            "visit",
+            "Anne consultation",
+            Instant.now().plusSeconds(7200),
+            AppointmentType.CONSULTATION,
+        ),
+    )
     AppointmentRepositoryProvider.repository = appointments
     var consumed = false
     setNavHost(
@@ -324,8 +350,6 @@ class AppNavHostTest {
         careCircleRepository = circles,
         careCircleInviteRepository = invites,
         authRepository = auth,
-        reminder =
-            ReminderTarget(ReminderTarget.Kind.CAREGIVER_APPOINTMENT, "p-paul/visit", "Paul"),
         onReminderHandled = {
           if (consumed) false
           else {
@@ -334,6 +358,20 @@ class AppNavHostTest {
           }
         },
     )
+    if (anotherPatientOpen) {
+      waitForTag(C.Tag.whoseCarePatient("p-anne"))
+      composeTestRule.onNodeWithTag(C.Tag.whoseCarePatient("p-anne")).performClick()
+      waitForTag(C.Tag.caregiver_overview_screen)
+      composeTestRule.runOnIdle {
+        NavigationActions(navController).navigateTo(Screen.appointmentDetail("visit"))
+      }
+      waitForTag(C.Tag.appointment_detail_content)
+      composeTestRule.onNodeWithText("Anne consultation").assertIsDisplayed()
+    }
+    composeTestRule.runOnIdle {
+      queuedReminder =
+          ReminderTarget(ReminderTarget.Kind.CAREGIVER_APPOINTMENT, "p-paul/visit", "Paul")
+    }
     composeTestRule.waitUntil(5_000) {
       composeTestRule.onAllNodesWithText("Paul consultation").fetchSemanticsNodes().isNotEmpty()
     }
@@ -343,8 +381,12 @@ class AppNavHostTest {
       NavigationActions(navController).goBack()
     }
     waitForTag(C.Tag.caregiver_overview_screen)
+    composeTestRule
+        .onNodeWithTag(C.Tag.caregiver_overview_day_title)
+        .assertTextContains(context.getString(R.string.caregiver_overview_day, "Paul"))
     composeTestRule.runOnIdle {
       assertEquals(Screen.OVERVIEW, navController.currentDestination?.route)
+      assertEquals(null, navController.previousBackStackEntry)
     }
   }
 
