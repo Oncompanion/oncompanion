@@ -51,10 +51,9 @@ internal fun daySegments(
   val start = timing.instant.atZone(zoneId)
   val end = timing.endOrDefault().atZone(zoneId)
   val endMinute = end.minuteOfDay()
-  // An entry that ends at midnight has nothing on the next day
-  val lastDay =
-      if (endMinute == 0 && end.toLocalDate() > start.toLocalDate()) end.toLocalDate().minusDays(1)
-      else end.toLocalDate()
+  // An entry that ends at midnight has nothing on the next day. It always ends after it starts, so
+  // that midnight is never the day it starts on
+  val lastDay = if (endMinute == 0) end.toLocalDate().minusDays(1) else end.toLocalDate()
   val firstShown = maxOf(start.toLocalDate(), from)
   val lastShown = minOf(lastDay, until.minusDays(1))
   return generateSequence(firstShown) { it.plusDays(1) }
