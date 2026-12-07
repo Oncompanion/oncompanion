@@ -26,6 +26,7 @@ import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.awaitDisplayed
+import com.github.se.oncompanion.utils.awaitScrolledTo
 import com.github.se.oncompanion.utils.noonOn
 import java.io.File
 import java.time.LocalDate
@@ -132,6 +133,9 @@ class PlanningNavigationTest {
         OncompanionTheme { AppNavHost(startRoute = Route.PLANNING, clock = clock) }
       }
     }
+    // At this font the header scrolls with the rows and can fill a short screen: scroll to the
+    // medication first
+    compose.awaitScrolledTo(C.Tag.planning_list, hasText("Twice a day"))
     // Today, the patient's medication shows the Overview's doses once they are read: its
     // frequency in words, the bar and where the patient is
     compose.awaitDisplayed(hasText("Twice a day"))

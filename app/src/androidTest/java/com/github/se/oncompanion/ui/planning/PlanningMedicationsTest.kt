@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: Gemini <noreply@google.com>
 
 package com.github.se.oncompanion.ui.planning
 
@@ -27,6 +28,7 @@ import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.awaitDisplayed
 import com.github.se.oncompanion.utils.noonOn
+import com.github.se.oncompanion.utils.scrolledTo
 import com.google.firebase.firestore.Source
 import java.io.File
 import java.time.LocalDate
@@ -107,9 +109,19 @@ class PlanningMedicationsTest {
     }
     awaitMedication(today, a.name)
     compose.onNodeWithText(a.name).assertIsDisplayed()
-    compose.onNodeWithText("Frequency: Mondays and Thursdays").assertIsDisplayed()
-    compose.onNodeWithText("Frequency not specified").assertIsDisplayed()
-    compose.onNodeWithTag(C.Tag.planning_no_set_time).assertIsDisplayed()
+    // The rows can run below the fold on a small phone: scroll to each before checking it
+    for (matcher in
+        listOf(
+            hasText("Frequency: Mondays and Thursdays"),
+            hasText("Frequency not specified"),
+            hasTestTag(C.Tag.planning_no_set_time),
+        )) {
+      compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(matcher)
+      compose.onNode(matcher).assertIsDisplayed()
+    }
+    compose
+        .onNodeWithTag(C.Tag.planning_list)
+        .performScrollToNode(hasTestTag(C.Tag.planning_scheduled))
     compose.onNodeWithTag(C.Tag.planning_scheduled).assertIsDisplayed()
     screenshot("planning-medications-mixed.png")
     compose.onNodeWithTag(C.Tag.planning_next).performClick()
@@ -123,6 +135,7 @@ class PlanningMedicationsTest {
             .fetchSemanticsNode()
             .config[androidx.compose.ui.semantics.SemanticsProperties.Text]
     // Rapid taps must open only one medication detail; Back below returns directly to Planning.
+    compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasText(b.name))
     compose.onNodeWithText(b.name).performTouchInput { doubleClick() }
     compose.waitUntil(10_000) {
       compose
@@ -236,9 +249,12 @@ class PlanningMedicationsTest {
           compose.onAllNodesWithTag(C.Tag.planning_loading).fetchSemanticsNodes().isEmpty() &&
           compose.onAllNodesWithTag(C.Tag.planning_error).fetchSemanticsNodes().isEmpty()
 
+  // The header leaves the list little room on a phone, so the row can sit below the fold: scroll
+  // to it before checking it is shown once.
   private fun awaitMedication(date: LocalDate, name: String) {
     compose.waitUntil("one visible medication on the expected loaded Planning day", 10_000) {
       planningIsReady(date) &&
+          compose.scrolledTo(C.Tag.planning_list, hasText(name)) &&
           compose.onAllNodesWithText(name).fetchSemanticsNodes().size == 1 &&
           compose.onNodeWithText(name).isDisplayed()
     }

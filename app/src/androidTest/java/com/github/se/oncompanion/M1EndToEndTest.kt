@@ -64,6 +64,7 @@ import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.EndToEndTestDriver
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.ScriptedSpeechRecognizer
+import com.github.se.oncompanion.utils.awaitScrolledTo
 import com.github.se.oncompanion.utils.hasRegisteredAlarm
 import com.github.se.oncompanion.utils.registeredAlarmCount
 import com.google.firebase.firestore.Source
@@ -474,6 +475,7 @@ class M1EndToEndTest {
     com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider.install(context)
     MedicationReminderPlansProvider.install(context)
     com.github.se.oncompanion.domain.reminder.EventRemindersProvider.install(context)
+    com.github.se.oncompanion.domain.reminder.CaregiverMedicationRemindersProvider.install(context)
     ReminderCleanupProvider.install(context)
     // AppHostActivity hosts navigation only; start the same observer MainActivity owns.
     compose.runOnUiThread { ViewModelProvider(compose.activity)[RemindersViewModel::class.java] }
@@ -845,11 +847,17 @@ class M1EndToEndTest {
     ui.tag(C.Tag.appointmentReminder("ONE_DAY")).performScrollTo().performClick()
     ui.tag(C.Tag.appointment_reminder).assertTextContains("1 day before")
     // Saving returns to the calendar, on the appointment's day
-    ui.open(
-        C.Tag.appointment_save,
-        hasTestTag(C.Tag.planning_screen) and hasAnyDescendant(hasText(title)),
-    )
+    ui.open(C.Tag.appointment_save, hasTestTag(C.Tag.planning_screen))
+    scrollPlanningTo(title)
+    ui.waitFor(hasText(title)).assertIsDisplayed()
   }
+
+  /**
+   * Scrolls Planning's list to [text] once it is there: the day's medications and the notification
+   * notice can fill a small phone's list, whatever the weekday.
+   */
+  private fun scrollPlanningTo(text: String) =
+      compose.awaitScrolledTo(C.Tag.planning_list, hasText(text), timeoutMillis = 15_000)
 
   /** The link between Planning and the Overview: the new appointment is the next one there. */
   private fun seeNextAppointmentOnOverview(title: String) {
@@ -887,11 +895,10 @@ class M1EndToEndTest {
     ui.open(C.Tag.bottom_navigation_tab_planning, hasTestTag(C.Tag.planning_screen))
     selectTomorrowInPlanning()
 
-    ui.waitFor(
-        hasTestTag(C.Tag.planning_screen) and
-            hasAnyDescendant(hasText(title)) and
-            hasAnyDescendant(hasText(appointment))
-    )
+    for (text in listOf(appointment, title)) {
+      scrollPlanningTo(text)
+      ui.waitFor(hasText(text)).assertIsDisplayed()
+    }
     ui.open(C.Tag.bottom_navigation_tab_overview, hasTestTag(C.Tag.overview_greeting))
   }
 
@@ -1071,7 +1078,7 @@ class M1EndToEndTest {
    * account.
    */
   private fun inviteToCareCircle(firstName: String) {
-    // A new patient's circle is empty: the sailboat's sheet offers to add someone
+    // A new patient's circle is empty: the care circle button's sheet offers to add someone
     ui.open(C.Tag.circle_button, hasTestTag(C.Tag.circle_sheet_add_someone))
     ui.open(C.Tag.circle_sheet_add_someone, hasTestTag(C.Tag.care_circle_form_first_name))
         .typeText(firstName)

@@ -2,6 +2,8 @@
 
 package com.github.se.oncompanion.ui.overview
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.domain.planning.followedPlanning
@@ -16,8 +18,10 @@ import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.model.reminder.FakeNotificationPreferencesRepository
 import com.github.se.oncompanion.model.reminder.NotificationPreferencesRepository
+import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.symptom.DismissedSummaryCards
 import com.github.se.oncompanion.model.symptom.DismissedSummaryCardsInMemory
+import com.github.se.oncompanion.model.symptom.DismissedSummaryCardsPreferences
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.ui.VirtualClock
@@ -39,6 +43,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -99,6 +104,11 @@ class SummaryCardTest {
       )
 
   private fun OverviewViewModel.card() = uiState.value.summaryCard?.appointmentId
+
+  @After
+  fun reopenSession() {
+    SessionAccess.reopen()
+  }
 
   @Test
   fun theCard_isOnByDefault_turningItOffHidesIt_andOnAgainBringsItBack() = runBlocking {
@@ -202,13 +212,22 @@ class SummaryCardTest {
     ShadowLooper.idleMainLooper()
     assertEquals("a", vm.card())
 
+    // Postponed beyond the window: the visible card disappears
+    planning.items.value = listOf(appointment("a", start.plusHours(3)))
+    ShadowLooper.idleMainLooper()
+    assertNull(vm.card())
+
+    planning.items.value = listOf(appointment("a", start.plusMinutes(30)))
+    ShadowLooper.idleMainLooper()
+    assertEquals("a", vm.card())
+
     planning.items.value = emptyList()
     ShadowLooper.idleMainLooper()
     assertNull(vm.card())
   }
 
   @Test
-  fun aDismissedCard_neverComesBackForItsAppointment_evenAfterReopening_butAnotherOneShows() {
+  fun aDismissedCard_neverComesBackForItsAppointment_evenRescheduled_butAnotherOneShows() {
     val dismissed = DismissedSummaryCardsInMemory()
     val clock = TestClock(start)
     val a = appointment("a", start)
@@ -218,6 +237,12 @@ class SummaryCardTest {
     vm.dismissSummaryCard("a")
     ShadowLooper.idleMainLooper()
     assertNull(vm.card())
+
+    // Rescheduled to the next day: it stays dismissed in its new window
+    clock.time = start.plusDays(1)
+    val rescheduled = viewModel(planning(appointment("a", start.plusDays(1))), clock, dismissed)
+    ShadowLooper.idleMainLooper()
+    assertNull(rescheduled.card())
 
     // The Overview opened again, later in the window, with another appointment coming
     clock.time = start.plusMinutes(90)
@@ -229,6 +254,42 @@ class SummaryCardTest {
     reopened.dismissSummaryCard("b")
     ShadowLooper.idleMainLooper()
     assertNull(reopened.card())
+  }
+
+  @Test
+  fun dismissals_stayWithTheirAccountAcrossSignOut_areNotSavedDuringIt_norShownToTheNextAccount() {
+    val dismissed =
+        DismissedSummaryCardsPreferences(
+            ApplicationProvider.getApplicationContext<Context>()
+                .getSharedPreferences("summary_card_test", Context.MODE_PRIVATE)
+                .also { it.edit().clear().commit() }
+        )
+    // "a" at 10:00 and "b" at 10:30: at 9:45, the card is for "a"
+    val planning = planning(appointment("a", start), appointment("b", start.plusMinutes(30)))
+    val clock = TestClock(start.minusMinutes(15))
+    val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = it) })
+    val signIn = { uid: String ->
+      runBlocking { auth.signInWithGoogle(uid) }
+      viewModel(planning, clock, dismissed, auth).also { ShadowLooper.idleMainLooper() }
+    }
+    val anne = signIn("anne")
+    anne.dismissSummaryCard("a")
+    ShadowLooper.idleMainLooper()
+    assertEquals("b", anne.card())
+
+    // Signing out: the screen still open saves no dismissal, and one opening then doesn't crash
+    SessionAccess.block()
+    anne.dismissSummaryCard("b")
+    viewModel(planning, clock, dismissed, auth)
+    ShadowLooper.idleMainLooper()
+    auth.signOut()
+    SessionAccess.reopen()
+
+    // Anne again: only "a" is dismissed
+    assertEquals("b", signIn("anne").card())
+    // Paul has an appointment of the same ID: his card shows, none of Anne's choices
+    auth.signOut()
+    assertEquals("a", signIn("paul").card())
   }
 
   @Test

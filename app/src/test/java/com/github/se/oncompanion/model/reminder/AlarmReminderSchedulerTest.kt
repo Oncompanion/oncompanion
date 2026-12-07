@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.reminder
 
@@ -9,6 +10,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.session.PreferencesCleanupJournal
@@ -90,6 +92,38 @@ class AlarmReminderSchedulerTest {
     assertTrue(tap.extras == null || tap.extras!!.isEmpty)
     scheduler.cancel(key)
     assertFalse(scheduler.wasDelivered(key))
+  }
+
+  @Test
+  fun onlyAPatientsAppointmentReminder_offersToOpenItsSymptomsSummary() {
+    val cases =
+        listOf(
+            "appointment" to true,
+            "caregiver-appointment" to false,
+            "medication" to false,
+            "event" to false,
+        )
+    for ((feature, hasAction) in cases) {
+      val shown = key.copy(feature = feature, itemId = "visit/one")
+      scheduler.schedule(reminder.copy(key = shown))
+      shadowOf(alarms).scheduledAlarms.last().operation!!.send()
+      org.robolectric.shadows.ShadowLooper.idleMainLooper()
+      val notification =
+          notifications.activeNotifications.single { it.tag == shown.uri().toString() }.notification
+      val actions = notification.actions.orEmpty()
+      assertEquals(feature, if (hasAction) 1 else 0, actions.size)
+      if (!hasAction) continue
+      val action = actions.single()
+      assertEquals(context.getString(R.string.reminder_open_symptoms_summary), action.title)
+      val opened = shadowOf(action.actionIntent).savedIntent
+      assertEquals(Intent.ACTION_VIEW, opened.action)
+      assertEquals("com.github.se.oncompanion.MainActivity", opened.component?.className)
+      assertEquals(shown.uri(), opened.data!!.buildUpon().clearQuery().build())
+      assertEquals("symptoms-summary", opened.data!!.getQueryParameter("open"))
+      // The tap still opens the appointment itself, through its own intent
+      assertEquals(shown.uri(), shadowOf(notification.contentIntent).savedIntent.data)
+      assertNotEquals(notification.contentIntent, action.actionIntent)
+    }
   }
 
   @Test

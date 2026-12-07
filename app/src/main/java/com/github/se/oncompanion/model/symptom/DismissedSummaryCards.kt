@@ -3,7 +3,9 @@
 package com.github.se.oncompanion.model.symptom
 
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.core.content.edit
+import com.github.se.oncompanion.model.session.SessionAccess
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -26,7 +28,8 @@ interface DismissedSummaryCards {
 /**
  * [DismissedSummaryCards] in the phone's [preferences]. Each account has its own entry, so the next
  * account to sign in sees none of it; it only holds appointment IDs, which identify nothing outside
- * the app.
+ * the app. Reads and writes go through [SessionAccess], so sign-out stops them; the entries stay,
+ * for when the account signs in again.
  */
 class DismissedSummaryCardsPreferences(private val preferences: SharedPreferences) :
     DismissedSummaryCards {
@@ -34,14 +37,26 @@ class DismissedSummaryCardsPreferences(private val preferences: SharedPreference
   // Changes since the app started, so every screen reading it sees a new one at once
   private val changes = MutableStateFlow(0)
 
-  override fun observe(uid: String): Flow<Set<String>> = changes.map {
-    preferences.getStringSet(uid, null).orEmpty().toSet()
+  override fun observe(uid: String): Flow<Set<String>> = SessionAccess.snapshots {
+    // Never completes: sign-out cancels it with the session's other listeners
+    changes.collect { send(preferences.getStringSet(uid, null).orEmpty().toSet()) }
   }
 
   override fun dismiss(uid: String, appointmentId: String) {
-    val dismissed = preferences.getStringSet(uid, null).orEmpty()
-    preferences.edit { putStringSet(uid, dismissed + appointmentId) }
-    changes.update { it + 1 }
+    try {
+      SessionAccess.immediate {
+        val dismissed = preferences.getStringSet(uid, null).orEmpty()
+        preferences.edit { putStringSet(uid, dismissed + appointmentId) }
+        changes.update { it + 1 }
+      }
+    } catch (e: IllegalStateException) {
+      // Signing out: the account's choices are no longer changed
+      Log.w(TAG, "Not dismissed while signing out: ${e.javaClass.simpleName}")
+    }
+  }
+
+  private companion object {
+    const val TAG = "DismissedSummaryCards"
   }
 }
 
