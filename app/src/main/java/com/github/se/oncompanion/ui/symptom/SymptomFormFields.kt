@@ -3,6 +3,7 @@
 
 package com.github.se.oncompanion.ui.symptom
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -42,13 +43,14 @@ internal enum class WhenPicker {
 
 /**
  * The day and time, "Today" and the current time until the user changes them. Tapping it picks a
- * day, then a time.
+ * day, then a time. Its hint names the patient [caregiverOf] when a caregiver logs for them.
  */
 @Composable
 internal fun WhenField(
     uiState: AddSymptomUiState,
     onDateChange: (LocalDate) -> Unit,
     onTimeChange: (LocalTime) -> Unit,
+    caregiverOf: String? = null,
 ) {
   var picker by rememberSaveable { mutableStateOf(WhenPicker.NONE) }
   val today = uiState.now.toLocalDate()
@@ -73,7 +75,15 @@ internal fun WhenField(
               { Text(stringResource(R.string.symptom_add_in_future)) }
             }
             uiState.isNow -> {
-              { Text(stringResource(R.string.symptom_add_date_time_hint)) }
+              {
+                Text(
+                    textFor(
+                        caregiverOf,
+                        R.string.symptom_add_date_time_hint,
+                        R.string.symptom_add_date_time_hint_for,
+                    )
+                )
+              }
             }
             else -> null
           },
@@ -206,3 +216,29 @@ internal fun AddSymptomError.messageRes(): Int =
       AddSymptomError.NOT_SIGNED_IN -> R.string.symptom_add_error_not_signed_in
       AddSymptomError.SAVE_FAILED -> R.string.symptom_add_error_save_failed
     }
+
+/**
+ * The message of a saving error, naming the patient [caregiverOf] when a caregiver logs for them.
+ */
+@Composable
+internal fun AddSymptomError.message(caregiverOf: String?): String =
+    textFor(
+        caregiverOf,
+        messageRes(),
+        when (this) {
+          AddSymptomError.NOT_SIGNED_IN -> R.string.symptom_add_error_not_signed_in_for
+          AddSymptomError.SAVE_FAILED -> R.string.symptom_add_error_save_failed_for
+        },
+    )
+
+/**
+ * A text of the symptom screens for whoever reads it: [own] in the user's own journal, or
+ * [forPatient] with the first name of the patient [caregiverOf] when a caregiver writes for them
+ * ("What is Alex feeling?" rather than "What are you feeling?").
+ */
+@Composable
+internal fun textFor(
+    caregiverOf: String?,
+    @StringRes own: Int,
+    @StringRes forPatient: Int,
+): String = caregiverOf?.let { stringResource(forPatient, it) } ?: stringResource(own)

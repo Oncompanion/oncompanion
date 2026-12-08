@@ -82,6 +82,7 @@ private val THUMB_TRACK_GAP = 6.dp
  * @param overall the single intensity of an entry logged before strengths, shown as it was
  * @param overallReplaced the strengths set replace [overall]: its line says so, in the same place
  *   so the chips and the slider under it don't move as the user sets the first strength
+ * @param caregiverOf the first name of the patient a caregiver logs for, named by the question
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -96,6 +97,7 @@ fun SymptomStrengths(
     modifier: Modifier = Modifier,
     overall: Int? = null,
     overallReplaced: Boolean = false,
+    caregiverOf: String? = null,
 ) {
   if (strengthOf == null) return
   Column(
@@ -115,7 +117,7 @@ fun SymptomStrengths(
       }
     }
     Text(
-        text = strengthQuestion(strengthOf, otherName),
+        text = strengthQuestion(strengthOf, otherName, caregiverOf),
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.semantics { heading() },
     )

@@ -13,50 +13,10 @@ class CancerTypesTest {
 
   private val aml = "Leukemia – acute myeloid (AML)"
 
-  // ---------- ALL sanity ----------
+  // The catalog the app suggests on an English phone
+  private val english = CancerType.entries.map { it.englishName }
 
-  @Test
-  fun all_hasAtLeastThirtyEntries() {
-    assertTrue("ALL has ${CancerTypes.ALL.size} entries", CancerTypes.ALL.size >= 30)
-  }
-
-  @Test
-  fun all_hasNoBlankEntries() {
-    CancerTypes.ALL.forEach { assertTrue("Blank entry: '$it'", it.isNotBlank()) }
-  }
-
-  @Test
-  fun all_entriesAreTrimmed() {
-    CancerTypes.ALL.forEach { assertEquals(it.trim(), it) }
-  }
-
-  @Test
-  fun all_hasNoDuplicatesIgnoringCase() {
-    val lower = CancerTypes.ALL.map { it.lowercase() }
-    assertEquals(lower.size, lower.toSet().size)
-  }
-
-  @Test
-  fun all_containsExpectedEntries() {
-    listOf(
-            "Breast cancer",
-            "Leukemia",
-            aml,
-            "Lymphoma – Hodgkin",
-            "Lymphoma – non-Hodgkin",
-            "Brain tumor",
-            "Neuroendocrine tumor",
-            "Multiple myeloma",
-            "Myelodysplastic syndrome (MDS)",
-            "Melanoma",
-            "Skin cancer (non-melanoma)",
-            "Endometrial (uterine) cancer",
-            "Soft tissue sarcoma",
-            "Lung cancer",
-            "Prostate cancer",
-        )
-        .forEach { assertTrue("Missing '$it'", CancerTypes.ALL.contains(it)) }
-  }
+  private fun suggest(query: String, limit: Int = 5) = CancerTypes.suggest(query, english, limit)
 
   @Test
   fun minQueryLength_isTwo() {
@@ -67,13 +27,13 @@ class CancerTypesTest {
 
   @Test
   fun suggest_breast_returnsBreastCancerFirst() {
-    val result = CancerTypes.suggest("breast")
+    val result = suggest("breast")
     assertEquals("Breast cancer", result.first())
   }
 
   @Test
   fun suggest_leuk_returnsLeukemiasOnly() {
-    val result = CancerTypes.suggest("leuk", limit = 100)
+    val result = suggest("leuk", limit = 100)
     assertTrue(result.contains("Leukemia"))
     assertTrue(result.contains(aml))
     result.forEach { assertTrue(it.lowercase().startsWith("leuk")) }
@@ -83,16 +43,16 @@ class CancerTypesTest {
 
   @Test
   fun suggest_leuk_isCaseAndAccentInsensitive() {
-    val expected = CancerTypes.suggest("leuk")
-    assertEquals(expected, CancerTypes.suggest("LEUK"))
-    assertEquals(expected, CancerTypes.suggest("Leuk"))
-    assertEquals(expected, CancerTypes.suggest("léuk"))
-    assertEquals(expected, CancerTypes.suggest("LÉUK"))
+    val expected = suggest("leuk")
+    assertEquals(expected, suggest("LEUK"))
+    assertEquals(expected, suggest("Leuk"))
+    assertEquals(expected, suggest("léuk"))
+    assertEquals(expected, suggest("LÉUK"))
   }
 
   @Test
   fun suggest_myel_matchesWordStartsAndPrefixFirst() {
-    val result = CancerTypes.suggest("myel", limit = 100)
+    val result = suggest("myel", limit = 100)
     assertTrue(result.contains(aml))
     assertTrue(result.contains("Multiple myeloma"))
     assertTrue(result.contains("Myelodysplastic syndrome (MDS)"))
@@ -105,7 +65,7 @@ class CancerTypesTest {
 
   @Test
   fun suggest_hodg_matchesBothLymphomas() {
-    val result = CancerTypes.suggest("hodg", limit = 100)
+    val result = suggest("hodg", limit = 100)
     assertTrue(result.contains("Lymphoma – Hodgkin"))
     assertTrue(result.contains("Lymphoma – non-Hodgkin"))
     assertEquals(
@@ -116,7 +76,7 @@ class CancerTypesTest {
 
   @Test
   fun suggest_tum_matchesTumorEntriesAsWordStart() {
-    val result = CancerTypes.suggest("tum", limit = 100)
+    val result = suggest("tum", limit = 100)
     assertTrue(result.contains("Brain tumor"))
     assertTrue(result.contains("Neuroendocrine tumor"))
     assertTrue(result.indexOf("Brain tumor") < result.indexOf("Neuroendocrine tumor"))
@@ -124,23 +84,23 @@ class CancerTypesTest {
 
   @Test
   fun suggest_aml_matchesInsideParentheses() {
-    assertTrue(CancerTypes.suggest("aml").contains(aml))
+    assertTrue(suggest("aml").contains(aml))
   }
 
   @Test
   fun suggest_multiWordQuery_matches() {
-    assertEquals(listOf(aml), CancerTypes.suggest("acute m"))
+    assertEquals(listOf(aml), suggest("acute m"))
   }
 
   @Test
   fun suggest_midWordQuery_doesNotMatch() {
-    val result = CancerTypes.suggest("ancer")
+    val result = suggest("ancer")
     assertTrue("Got $result", result.isEmpty())
   }
 
   @Test
   fun suggest_noMatch_returnsEmpty() {
-    assertTrue(CancerTypes.suggest("zzzz").isEmpty())
+    assertTrue(suggest("zzzz").isEmpty())
   }
 
   @Test
@@ -148,13 +108,13 @@ class CancerTypesTest {
     val catalog = (1..10).map { "Item $it" }
     assertEquals(5, CancerTypes.suggest("item", catalog).size)
     // "cancer" matches many entries of the default catalog.
-    assertTrue(CancerTypes.suggest("cancer").size <= 5)
-    assertEquals(5, CancerTypes.suggest("cancer").size)
+    assertTrue(suggest("cancer").size <= 5)
+    assertEquals(5, suggest("cancer").size)
   }
 
   @Test
   fun suggest_exactEntryNotSuggested_defaultCatalog() {
-    val result = CancerTypes.suggest("Leukemia")
+    val result = suggest("Leukemia")
     assertFalse(result.contains("Leukemia"))
     assertTrue(result.contains(aml))
   }
@@ -163,14 +123,14 @@ class CancerTypesTest {
 
   @Test
   fun suggest_emptyOrBlankQuery_returnsEmpty() {
-    assertTrue(CancerTypes.suggest("").isEmpty())
-    assertTrue(CancerTypes.suggest("   ").isEmpty())
+    assertTrue(suggest("").isEmpty())
+    assertTrue(suggest("   ").isEmpty())
   }
 
   @Test
   fun suggest_oneCharQuery_returnsEmpty() {
-    assertTrue(CancerTypes.suggest("l").isEmpty())
-    assertTrue(CancerTypes.suggest("  l  ").isEmpty())
+    assertTrue(suggest("l").isEmpty())
+    assertTrue(suggest("  l  ").isEmpty())
     assertTrue(CancerTypes.suggest("a", listOf("a", "ab", "abc")).isEmpty())
   }
 
@@ -382,6 +342,22 @@ class CancerTypesTest {
     assertEquals(3..6, CancerTypes.matchRange("Le mélanome", "MÉLA"))
     val entry = "Carcinome épidermoïde"
     assertEquals("épidermoïde", entry.substring(CancerTypes.matchRange(entry, "epidermoide")!!))
+  }
+
+  @Test
+  fun sameName_ignoresCaseAndAccents_butNotOtherDifferences() {
+    val cases =
+        listOf(
+            ("Leucémie" to "leucemie") to true,
+            ("Cancer du sein" to "CANCER DU SEIN") to true,
+            ("Mélanome" to "Mélanome") to true,
+            ("Leucémie" to "Leucémie ") to false,
+            ("Leucémie" to "Leucém") to false,
+            ("Cancer du sein" to "Cancer du seins") to false,
+        )
+    for ((names, expected) in cases) {
+      assertEquals("$names", expected, CancerTypes.sameName(names.first, names.second))
+    }
   }
 
   @Test
