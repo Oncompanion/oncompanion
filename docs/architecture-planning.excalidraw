@@ -8,7 +8,7 @@
       "type": "rectangle",
       "x": 20,
       "y": -2,
-      "width": 2344,
+      "width": 2584,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -37,7 +37,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 178,
-      "width": 2344,
+      "width": 2584,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -66,7 +66,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 358,
-      "width": 2344,
+      "width": 2584,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -95,7 +95,7 @@
       "type": "rectangle",
       "x": 20,
       "y": 538,
-      "width": 2344,
+      "width": 2584,
       "height": 144,
       "angle": 0,
       "strokeColor": "transparent",
@@ -225,6 +225,10 @@
         {
           "type": "arrow",
           "id": "planning_to_header"
+        },
+        {
+          "type": "arrow",
+          "id": "planning_to_grid"
         }
       ],
       "updated": 1794000000000,
@@ -340,6 +344,138 @@
       "containerId": "planning_header",
       "lineHeight": 1.25,
       "autoResize": true
+    },
+    {
+      "id": "planning_grid",
+      "type": "rectangle",
+      "x": 2120,
+      "y": 20,
+      "width": 200,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#7048e8",
+      "backgroundColor": "#e5dbff",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 771301,
+      "version": 1,
+      "versionNonce": 771302,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "planning_grid_t"
+        },
+        {
+          "type": "arrow",
+          "id": "planning_to_grid"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "planning_grid_t",
+      "type": "text",
+      "x": 2130,
+      "y": 32.5,
+      "width": 180,
+      "height": 75,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 771303,
+      "version": 3,
+      "versionNonce": 771304,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "PlanningGrid\nWeek: 7 days of hours,\nside by side, then +n",
+      "originalText": "PlanningGrid\nWeek: 7 days of hours,\nside by side, then +n",
+      "fontSize": 18,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "planning_grid",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "planning_to_grid",
+      "type": "arrow",
+      "x": 1800,
+      "y": 124,
+      "width": 420,
+      "height": 8,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 771305,
+      "version": 1,
+      "versionNonce": 771306,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          420,
+          8
+        ],
+        [
+          420,
+          0
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "planning",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "planning_grid",
+        "focus": 0,
+        "gap": 4
+      }
     },
     {
       "id": "planning_to_header",
