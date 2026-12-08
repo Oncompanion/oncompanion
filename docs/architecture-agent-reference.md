@@ -1141,4 +1141,14 @@ A tap retains only caregiver and patient/event identifiers through sign-in and r
 live access and the registration; the notification category preference does not block an already
 shown notification's tap. Navigation selects that patient, clears the previous patient's screens,
 and opens the existing event detail. Historical taps can open a started event; delivery cannot.
-Caregiver event cache-only reboot restoration is not active.
+`RestoreCaregiverReminders` attempts appointment and event recovery independently through the existing
+bounded boot/daily job. `RestoreCaregiverEventReminders` reads only cached caregiver profile, followed
+patients, Events membership, per-patient choices, confirmations and catalogue entries. Explicit Off
+pauses receipts before private reads. Unknown access, missing choices or unreadable content returns
+RETRY; one patient's failure does not stop another. An absent cached registration list is not proof
+that a saved event was removed. Known cached deleted/started events use the shared event policy.
+Recovery preserves consumed delivery and pause receipts, so repair cannot duplicate a shown reminder
+or catch up a time missed while Events was off. BLOCKED waits for permission repair through the
+foreground observers; cancellation propagates. Existing session fences protect account changes and
+unfinished sign-out cleanup. Cached authorization reflects the last synchronized state; delivery
+still uses the access checks above.
