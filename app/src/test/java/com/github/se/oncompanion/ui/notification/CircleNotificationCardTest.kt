@@ -6,11 +6,18 @@ package com.github.se.oncompanion.ui.notification
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -54,6 +61,7 @@ import com.github.se.oncompanion.ui.colorAt
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.Screen
+import com.github.se.oncompanion.ui.saveScreenshot
 import com.github.se.oncompanion.ui.symptom.label
 import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
@@ -578,6 +586,69 @@ class CircleNotificationCardTest {
         .onNodeWithTag(linkOf(NotificationKind.APPOINTMENT_EDITED, "appt-1"))
         .performScrollTo()
         .assertIsFullyVisible()
+  }
+
+  /** The cards of the "Changed" and "Deleted and removed" frames, as the screenshots show them. */
+  private fun changedAndDeleted(): List<CircleCard> {
+    val bloodTest = appointment("Blood test", october8At10)
+    val nausea =
+        SymptomEntry(
+            id = "sym-1",
+            types = listOf(SymptomType.NAUSEA),
+            strengths = mapOf(SymptomType.NAUSEA to 5),
+            occurredAt = october8At10,
+        )
+    return listOf(
+        CircleCard(
+            notification.copy(kind = NotificationKind.APPOINTMENT_EDITED, itemId = "appt-1"),
+            LocalTime.of(18, 30),
+            CircleItem.OfAppointment(bloodTest),
+        ),
+        CircleCard(
+            notification.copy(kind = NotificationKind.SYMPTOM_EDITED, itemId = "sym-1"),
+            LocalTime.of(17, 5),
+            CircleItem.OfSymptom(nausea),
+        ),
+        deletion(NotificationKind.SYMPTOM_DELETED, listOf("NAUSEA", "FATIGUE"), october8At10),
+        deletion(
+            NotificationKind.PRESCRIPTION_DELETED,
+            listOf("Ondansetron", "Dexamethasone"),
+            october8At10,
+        ),
+        CircleCard(
+            notification.copy(kind = NotificationKind.REGISTRATION_REMOVED, itemId = "yoga"),
+            LocalTime.of(9, 40),
+            CircleItem.OfEvent(yoga),
+        ),
+    )
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w390dp-h844dp-xhdpi")
+  fun changedAndDeletedCards_areRenderedForTheDocs() {
+    var dark by mutableStateOf(false)
+    val cards = changedAndDeleted()
+    compose.setContent {
+      OncompanionTheme(darkTheme = dark) {
+        CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+          Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(
+                Modifier.fillMaxSize().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              for (card in cards) CircleNotificationCard(card, {})
+            }
+          }
+        }
+      }
+    }
+    compose.onNodeWithText("Marc · 09:40 · removed your registration").assertIsDisplayed()
+    compose.saveScreenshot("circle-cards-light")
+    dark = true
+    compose.waitForIdle()
+    compose.onNodeWithText("Marc · 09:40 · removed your registration").assertIsDisplayed()
+    compose.saveScreenshot("circle-cards-dark")
   }
 
   @Test
