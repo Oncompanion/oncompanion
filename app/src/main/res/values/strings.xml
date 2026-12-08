@@ -54,6 +54,15 @@
     <string name="planning_view_coming_soon">This view is coming soon.</string>
     <string name="planning_error_for">Couldn\'t load %1$s\'s planning.</string>
     <string name="planning_error_hint">Please try again.</string>
+    <!-- An entry on the hour grid, read by screen readers: its day, type, title, start and end times -->
+    <string name="planning_grid_entry">%1$s, %2$s, %3$s, %4$s to %5$s</string>
+    <!-- On the hour grid, a block standing for the entries that don't fit beside the others -->
+    <string name="planning_grid_more">+%1$d</string>
+    <!-- The "+n" block read by screen readers: its day, how many entries it holds, then their titles -->
+    <plurals name="planning_grid_more_description">
+        <item quantity="one">%2$s, %1$d more entry: %3$s</item>
+        <item quantity="other">%2$s, %1$d more entries: %3$s</item>
+    </plurals>
 
     <!-- Placeholder titles, replaced when each screen is implemented -->
     <string name="onboarding_role_title">Who are you?</string>
@@ -317,6 +326,8 @@
     <string name="symptom_edit_error_title">Couldn\'t load this entry</string>
     <string name="symptom_detail_edit">Edit entry</string>
     <string name="symptom_edit_error_hint">Please try again.</string>
+    <string name="caregiver_add_error_title">Couldn\'t check permissions</string>
+    <string name="symptom_add_unavailable_hint">You don\'t have permission to add symptoms for this person.</string>
     <string name="symptom_edit_unavailable_title">Editing unavailable</string>
     <string name="symptom_edit_unavailable_hint">You don\'t have permission to edit this entry.</string>
     <!-- Caregiver mode: the journal of the patient they follow, e.g. "Couldn\'t load Anne\'s symptoms" -->
@@ -523,6 +534,19 @@
     <string name="symptom_summary_pdf_page">%1$d / %2$d</string>
     <!-- The name of the shared file, without ".pdf"; %1$s is the period: "Symptoms summary 12 Oct – 7 Nov 2026" -->
     <string name="symptom_summary_pdf_file_name">Symptoms summary %1$s</string>
+    <!-- Caregiver mode: the symptom form names the patient instead of saying "you", e.g. "What is Anne feeling?" -->
+    <string name="symptom_add_types_for">What is %1$s feeling?</string>
+    <string name="symptom_add_when_for">When did %1$s feel it?</string>
+    <string name="symptom_add_date_time_hint_for">Set to now. Change it if %1$s felt it earlier.</string>
+    <string name="symptom_add_notes_title_for">Describe how %1$s feels</string>
+    <string name="symptom_add_error_not_signed_in_for">You\'re signed out. Sign in again to save %1$s\'s symptoms.</string>
+    <string name="symptom_add_error_save_failed_for">Couldn\'t save %1$s\'s symptoms. Please try again.</string>
+    <!-- The question over the slider: the patient's first name, then the symptom, e.g. "How strong is Anne\'s fatigue? (optional)" -->
+    <string name="symptom_add_strength_question_for">How strong is %1$s\'s %2$s? (optional)</string>
+    <!-- The same for a symptom whose name is a plural, e.g. "How strong are Anne\'s sleep problems? (optional)" -->
+    <string name="symptom_add_strength_question_plural_for">How strong are %1$s\'s %2$s? (optional)</string>
+    <!-- Under the week card of the patient's journal, e.g. "Bar height = how hard the day felt for Anne" -->
+    <string name="symptom_week_hint_for">Bar height = how hard the day felt for %1$s</string>
 
     <!-- Sign-in -->
     <string name="sign_in_welcome">Welcome to oncompanion</string>
@@ -553,6 +577,42 @@
     <string name="onboarding_family_name">Family name</string>
     <string name="onboarding_error_not_signed_in">You\'re no longer signed in. Please sign in again.</string>
     <string name="onboarding_error_save_failed">Couldn\'t save your information. Please try again.</string>
+    <!-- Cancer types suggested while typing one, in plain language, sorted by name; the user can also type their own. "Leukemia – acute myeloid (AML)" keeps the abbreviation used in this language -->
+    <string name="cancer_type_bladder">Bladder cancer</string>
+    <string name="cancer_type_bone">Bone cancer</string>
+    <string name="cancer_type_brain">Brain tumor</string>
+    <string name="cancer_type_breast">Breast cancer</string>
+    <string name="cancer_type_cervical">Cervical cancer</string>
+    <string name="cancer_type_colorectal">Colorectal cancer</string>
+    <string name="cancer_type_endometrial">Endometrial (uterine) cancer</string>
+    <string name="cancer_type_esophageal">Esophageal cancer</string>
+    <string name="cancer_type_gallbladder">Gallbladder cancer</string>
+    <string name="cancer_type_head_and_neck">Head and neck cancer</string>
+    <string name="cancer_type_kidney">Kidney cancer</string>
+    <string name="cancer_type_laryngeal">Laryngeal cancer</string>
+    <string name="cancer_type_leukemia">Leukemia</string>
+    <string name="cancer_type_leukemia_all">Leukemia – acute lymphoblastic (ALL)</string>
+    <string name="cancer_type_leukemia_aml">Leukemia – acute myeloid (AML)</string>
+    <string name="cancer_type_leukemia_cll">Leukemia – chronic lymphocytic (CLL)</string>
+    <string name="cancer_type_leukemia_cml">Leukemia – chronic myeloid (CML)</string>
+    <string name="cancer_type_liver">Liver cancer</string>
+    <string name="cancer_type_lung">Lung cancer</string>
+    <string name="cancer_type_hodgkin_lymphoma">Lymphoma – Hodgkin</string>
+    <string name="cancer_type_non_hodgkin_lymphoma">Lymphoma – non-Hodgkin</string>
+    <string name="cancer_type_melanoma">Melanoma</string>
+    <string name="cancer_type_mesothelioma">Mesothelioma</string>
+    <string name="cancer_type_multiple_myeloma">Multiple myeloma</string>
+    <string name="cancer_type_myelodysplastic_syndrome">Myelodysplastic syndrome (MDS)</string>
+    <string name="cancer_type_neuroendocrine_tumor">Neuroendocrine tumor</string>
+    <string name="cancer_type_oral">Oral cancer</string>
+    <string name="cancer_type_ovarian">Ovarian cancer</string>
+    <string name="cancer_type_pancreatic">Pancreatic cancer</string>
+    <string name="cancer_type_prostate">Prostate cancer</string>
+    <string name="cancer_type_skin_non_melanoma">Skin cancer (non-melanoma)</string>
+    <string name="cancer_type_soft_tissue_sarcoma">Soft tissue sarcoma</string>
+    <string name="cancer_type_stomach">Stomach cancer</string>
+    <string name="cancer_type_testicular">Testicular cancer</string>
+    <string name="cancer_type_thyroid">Thyroid cancer</string>
 
     <!-- Bottom navigation bar (Planning, Prescriptions and Events use their screen titles) -->
     <string name="tab_overview">Overview</string>
@@ -1081,6 +1141,9 @@
     <string name="appointment_detail_retry">Retry</string>
     <string name="appointment_detail">Entry details</string>
     <string name="appointment_unavailable">This appointment is unavailable.</string>
+    <string name="caregiver_add_unavailable_title">Adding unavailable</string>
+    <string name="caregiver_add_discarded_draft">Your unsaved changes were discarded.</string>
+    <string name="appointment_add_unavailable_hint">You don\'t have permission to add appointments for this person.</string>
     <string name="appointment_detail_failed">Couldn\'t load your appointment. Please try again.</string>
     <string name="appointment_date_time">Date &amp; time</string>
     <string name="appointment_detail_location">Location</string>
@@ -1242,6 +1305,9 @@
     <string name="settings_text_size">Text size</string>
     <string name="settings_text_size_percent">%1$d%% · Phone setting</string>
     <string name="settings_text_size_unavailable">Couldn\'t open your phone\'s text size settings.</string>
+    <string name="settings_help">Help</string>
+    <string name="settings_tour">Take the tour</string>
+    <string name="settings_tour_summary">See where things are in oncompanion</string>
     <!-- The Notifications settings: one switch per kind of reminder the patient gets -->
     <string name="notification_settings_title">Notifications</string>
     <string name="notification_settings_summary">Choose which reminders you get</string>
@@ -1335,8 +1401,10 @@
     <string name="circle_button_new">Your circle, something new</string>
     <!-- … while nobody is in the circle yet (a "+" on the button) -->
     <string name="circle_button_add">Your circle, add someone</string>
-    <!-- Caregiver appointment reminders -->
+    <!-- Caregiver event reminders -->
+    <!-- Title of a caregiver's event reminder: %1$s is the patient's first name, %2$s the event's title -->
     <string name="caregiver_event_reminder_title">%1$s · %2$s</string>
+    <!-- Caregiver appointment reminders -->
     <string name="caregiver_appointment_reminder_title">%1$s · %2$s</string>
     <!-- Caregiver medication reminders -->
     <!-- Title of a caregiver's medication reminder: %1$s is the patient's first name, %2$s the medication's name -->
@@ -1378,6 +1446,25 @@
     <!-- The last step rings the profile button, for both roles -->
     <string name="tour_profile_title">Profile and Settings</string>
     <string name="tour_patient_profile">Your details, appearance, language and reminders. You can replay this tour from Settings.</string>
+    <!-- The caregiver's tour, in order. Step 1, before anything is ringed -->
+    <string name="tour_caregiver_welcome">A quick tour of what you can see and do for the people you follow. It takes a minute.</string>
+    <!-- Step 2 rings the boats on the lake -->
+    <string name="tour_caregiver_boats_title">The people you follow</string>
+    <string name="tour_caregiver_boats">Each boat is someone who invited you. Tap another boat to see their day.</string>
+    <!-- Step 3 rings the care circles button -->
+    <string name="tour_caregiver_circles_title">Your care circles</string>
+    <string name="tour_caregiver_circles">Tap here to see everyone you follow and switch between them. A dot means something new from one of them.</string>
+    <!-- Step 4 shows "Whose care?" open; its title is the sheet's -->
+    <string name="tour_caregiver_whose_care">Everyone you follow, with their latest news. Tap a name to see their day, or follow someone new with the code they share.</string>
+    <!-- Step 5 rings the cards of the day -->
+    <string name="tour_caregiver_day_title">Their day</string>
+    <string name="tour_caregiver_day">What they share with you today: next up, medications, journal. A lock means they keep it private.</string>
+    <!-- Step 6 rings "Help Alex"; its title is that button's -->
+    <string name="tour_caregiver_help">Log a symptom, add an appointment or send a gentle note. You only see what they allow.</string>
+    <!-- Step 7 rings the Events tab -->
+    <string name="tour_caregiver_events">Support events from the Ligue, to sign them up or go with them.</string>
+    <!-- Step 8 rings the profile button -->
+    <string name="tour_caregiver_profile">Your details and reminders. You can replay this tour from Settings.</string>
     <!-- The tour's sample day: an event coming up, its place, and a note from the circle -->
     <string name="tour_sample_event">Gentle yoga for patients</string>
     <string name="tour_sample_place">Wellness center</string>

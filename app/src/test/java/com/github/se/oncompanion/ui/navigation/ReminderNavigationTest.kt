@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.navigation
 
@@ -26,6 +27,8 @@ class ReminderNavigationTest {
       assertFalse(canOpenReminder(graph))
       assertFalse(canOpenReminder(child))
     }
+    // The guided tour, a single screen: the reminder opens once it is left
+    assertFalse(canOpenReminder(NavDestination("test").apply { this.route = Screen.TOUR }))
     for (route in listOf(Route.OVERVIEW, Route.PLANNING)) {
       assertTrue(canOpenReminder(NavDestination("test").apply { this.route = route }))
     }

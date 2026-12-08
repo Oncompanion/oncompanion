@@ -7,11 +7,14 @@ import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
 import com.github.se.oncompanion.ui.reminder.ReminderTarget
 
-/** A notification waits for a graph and cannot skip account resolution, sign-in or onboarding. */
+/**
+ * A notification waits for a graph and cannot skip account resolution, sign-in, onboarding or the
+ * guided tour: it opens once the tour is left.
+ */
 internal fun canOpenReminder(destination: NavDestination?): Boolean =
     destination != null &&
         destination.hierarchy.none {
-          it.route in setOf(Route.AUTH, Route.ONBOARDING, Route.ACCOUNT_CHECK)
+          it.route in setOf(Route.AUTH, Route.ONBOARDING, Route.ACCOUNT_CHECK, Screen.TOUR)
         }
 
 /** The screen a tapped reminder opens. */

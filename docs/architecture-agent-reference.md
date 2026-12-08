@@ -80,7 +80,7 @@ Logging a symptom has no use case: the add symptom form, and the Overview's chec
 
 ### Symptom summary
 
-`GenerateAppointmentSummary` (`domain/symptom`) gathers the symptoms a patient logged over a period into a `SymptomSummary`, which `SymptomSummaryViewModel` shows for them to hand to their doctor; the symptom journal's "Symptoms summary" button opens it, for the patient only. It combines `SymptomRepository` and `AppointmentRepository`, both read from the cache when offline. By default the period starts at the previous appointment, whatever its type, and runs up to the end of today, or up to the appointment the summary is for once it has started; an entry dated later today (a caregiver's phone a few minutes ahead) still counts, one dated tomorrow doesn't; with no previous appointment it is the last 30 days. The patient can also pick the last 7 or 30 days, or two days, and a period covers at most its last 90 days, so the chart keeps one readable bar per day. It counts each symptom once per entry that names it (an older entry's single intensity counts for each of its symptoms, and each name of "Other" is its own symptom), keeps the highest and latest strength given, the strongest of each day for the chart, and the entries oldest first. It only counts and lists what they logged: it never interprets a symptom or flags a value, and there is no sharing or PDF export. Its "Show to my doctor" button opens a larger, read-only view of the same period for the patient to hand over: a mode of the summary screen, closed with ✕ or Back, that says who logged the entries (the patient's first name from `UserProfileRepository`, or else their Google account's, then the caregivers who added entries) and shows a table of the symptoms. The journal and an appointment detail card open the summary. The optional appointment ID bounds its period. An appointment card is offered only to the patient when eligible logged symptoms exist.
+`GenerateAppointmentSummary` (`domain/symptom`) gathers the symptoms a patient logged over a period into a `SymptomSummary`, which `SymptomSummaryViewModel` shows for them to hand to their doctor; the symptom journal's "Symptoms summary" button opens it, for the patient only. It combines `SymptomRepository` and `AppointmentRepository`, both read from the cache when offline. By default the period starts at the previous appointment, whatever its type, and runs up to the end of today, or up to the appointment the summary is for once it has started; an entry dated later today (a caregiver's phone a few minutes ahead) still counts, one dated tomorrow doesn't; with no previous appointment it is the last 30 days. The patient can also pick the last 7 or 30 days, or two days, and a period covers at most its last 90 days, so the chart keeps one readable bar per day. It counts each symptom once per entry that names it (an older entry's single intensity counts for each of its symptoms, and each name of "Other" is its own symptom), keeps the highest and latest strength given, the strongest of each day for the chart, and the entries oldest first. It only counts and lists what they logged: it never interprets a symptom or flags a value. Its PDF says the same, for the patient to share: `toPdf` (`ui/symptom/pdf`) writes its text with the screen's `Resources`, because below Android 13 only an activity follows the language chosen in Settings; `SummaryPdfLayout` lays it out on A4 pages, cutting only an entry taller than a page, between its lines, and repeating the table's header or the day's heading where they continue; and `SummaryPdfMaker` (`SummaryPdfMakerProvider`) writes it with `PdfDocument` in the app's cache, the only PDF there, which `clear()` deletes once shared. Its "Show to my doctor" button opens a larger, read-only view of the same period for the patient to hand over: a mode of the summary screen, closed with ✕ or Back, that says who logged the entries (the patient's first name from `UserProfileRepository`, or else their Google account's, then the caregivers who added entries) and shows a table of the symptoms. The journal and an appointment detail card open the summary. The optional appointment ID bounds its period. An appointment card is offered only to the patient when eligible logged symptoms exist.
 
 ### Planning sources
 
@@ -353,6 +353,9 @@ Caregiver edits use a shared `CaregiverEditSession` with live access from `Obser
 The prescription, appointment and symptom forms discard drafts when permission is lost and load
 the saved record again on regrant. Symptom deletion and event registration also discard pending
 actions when their grants change. The symptom editor distinguishes unavailable edit access from a missing record.
+The caregiver symptom and appointment add forms use the same live access and session guard for `canAdd`.
+Rechecks and permission loss clear their drafts and stop symptom dictation; regrant starts empty forms. Access is checked
+again after the caregiver name is read, before the repository write begins.
 A stale mutation cannot report a result in a later session.
 Writes already queued offline are still subject to Firestore rules when they sync.
 
@@ -834,6 +837,22 @@ never shows or changes the person's own data. The markers are the components' ow
 step inside the circle draws the "Your circle" sheet open with `SheetPicture`, since a real sheet
 opens in its own window, out of the tour's reach.
 
+`CaregiverTour` is the caregiver's 8 steps (`CAREGIVER_TOUR`) over `CaregiverOverviewContent`: Marc
+follows Alex, whose day is shown, and Anne on the boat behind. Both tours share the sample day in
+`TourSample.kt`. Its markers: the lake's boats (`caregiver_lake_boats`, an area placed like the
+boats, nothing to see or tap), the day's shared cards together (`caregiver_overview_shared_day`),
+"Help Alex", the Events tab, the profile button and, on the "Whose care?" step drawn with
+`SheetPicture`, its people and "Follow someone new" (`whose_care_people`). Sideways or at large
+text the header is a band with no lake, so the boats step rings nothing and its card stands in the
+middle.
+
+Both tours sit on one route, `Screen.TOUR` (`tour/{role}?fromSettings=`), outside the graphs.
+Onboarding's save opens it with the back stack cleared; Skip or Finish then clears it again to
+`firstRouteOf(role)` (Overview, or Join a circle for a caregiver), so Back can't return to the tour.
+Settings › Help › Take the tour opens it with `fromSettings=true`, and leaving goes back to
+Settings. Settings learns the role from Profile (`Screen.settings(role)` fills `tourRole`); opened
+without it, Settings shows no Help row. Reminders wait while the tour shows (`canOpenReminder`).
+
 ## Compact-height Profile, Planning and prescriptions
 
 Both screens reuse `isCompactHeight()` (window height below 480 dp). Planning puts its shared
@@ -946,7 +965,8 @@ No network response or live listener is required. The use case attempts appointm
 and event restoration independently using their reconciliation rules with repair enabled. It
 preserves consumed deliveries, skips elapsed medication times and rechecks the live account
 before scheduling. A read failure never stands for deletion and does not prevent restoration of
-the other reminder categories. Missing profiles, caregivers and signed-out sessions schedule nothing.
+the other reminder categories. Missing profiles and signed-out sessions schedule nothing. Caregiver
+profiles use the separate cached appointment recovery pass.
 
 Cache-only passes preserve scheduling and delivery records for entries missing from the cache: absence
 is not proof of deletion. Entries actually read still apply explicit reminder changes, while live
@@ -1086,8 +1106,14 @@ A tap retains only account and patient/appointment identifiers through sign-in a
 Live access resolves the patient's name; navigation selects that patient's mode before opening the
 existing detail screen and clears another patient's back stack. A different account cannot consume it.
 Disabling reminders does not prohibit opening an already delivered notification while access remains.
-Cache-only caregiver appointment reboot restoration is not active; foreground sign-in/resume uses
-the live coordinator. Android formatting supplies localized time and optional location, with the
+`RestoreCaregiverAppointmentReminders` participates in the existing bounded reboot job. It reads
+followed circles, membership, per-patient choices and appointments through cache-only repository
+methods inside `SessionAccess`. Only readable Planning membership and an available enabled choice
+allow scheduling. Explicit Off or revoked sharing pauses that patient's receipts without reading
+appointments; unknown access/choices request retry. Each patient is attempted independently.
+Missing cached patients/appointments preserve receipts rather than proving deletion. Repair reuses
+the live timing, consumed-delivery and pause rules, rechecks the current account before enqueueing,
+and remains blocked by incomplete sign-out. Foreground sign-in/resume uses the live coordinator. Android formatting supplies localized time and optional location, with the
 patient's name prefixed and notes excluded.
 
 ## Editing diagrams

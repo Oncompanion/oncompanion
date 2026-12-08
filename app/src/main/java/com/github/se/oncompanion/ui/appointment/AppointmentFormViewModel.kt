@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -81,6 +82,8 @@ enum class AppointmentFormLoad {
  * @property completionHandled the screen already reacted to the save, so it doesn't twice
  * @property error why the last save failed, if it did
  * @property isEditing the form corrects a saved appointment instead of adding one
+ * @property discardedDraft unsaved add input was cleared when access changed
+ * @property isAddingForPatient whether this creates an entry under live caregiver add access
  * @property load where reading the appointment to correct is; [AppointmentFormLoad.READY] for a new
  *   one
  */
@@ -100,6 +103,8 @@ data class AppointmentFormUiState(
     val completionHandled: Boolean = false,
     val error: AppointmentFormError? = null,
     val isEditing: Boolean = false,
+    val isAddingForPatient: Boolean = false,
+    val discardedDraft: Boolean = false,
     val load: AppointmentFormLoad = AppointmentFormLoad.READY,
 ) {
   /** Valid offsets distinguish ordinary times, missing spring times and repeated autumn times. */
@@ -117,14 +122,26 @@ data class AppointmentFormUiState(
   val editable: Boolean
     get() = load == AppointmentFormLoad.READY && save == SavePhase.EDITING
 
+  /** Whether the stored title would exceed the appointment schema's limit after trimming. */
+  val titleTooLong: Boolean
+    get() = title.trim().length > Appointment.MAX_TITLE_LENGTH
+
+  /** Whether the stored location would exceed the appointment schema's limit after trimming. */
+  val locationTooLong: Boolean
+    get() = location.trim().length > Appointment.MAX_LOCATION_LENGTH
+
+  /** Whether the stored notes would exceed the appointment schema's limit after trimming. */
+  val notesTooLong: Boolean
+    get() = notes.trim().length > Appointment.MAX_NOTES_LENGTH
+
   /** All patient input fits the existing appointment schema and resolves to a real time. */
   val canSave: Boolean
     get() =
         editable &&
             title.isNotBlank() &&
-            title.trim().length <= Appointment.MAX_TITLE_LENGTH &&
-            location.trim().length <= Appointment.MAX_LOCATION_LENGTH &&
-            notes.trim().length <= Appointment.MAX_NOTES_LENGTH &&
+            !titleTooLong &&
+            !locationTooLong &&
+            !notesTooLong &&
             instant?.let {
               it >= Appointment.MIN_SCHEDULED_AT && it <= Appointment.MAX_SCHEDULED_AT
             } == true
@@ -163,10 +180,10 @@ class AppointmentFormViewModel(
 
   private val notifyThePatient = NotifyThePatient(notificationRepository)
 
+  private val caregiverForm = patientUid != null
   private val state = MutableStateFlow(emptyState(initialDate))
   /** Draft and load/save feedback, shared by creation and editing. */
   val uiState = state.asStateFlow()
-  private val caregiverEdit = patientUid != null && appointmentId != null
   private val editAccess = CaregiverEditSession()
   private val observeSection = ObserveCareSection(resolveSection)
   private var session = 0
@@ -186,7 +203,9 @@ class AppointmentFormViewModel(
           zoneId,
           isEditing = appointmentId != null,
           load =
-              if (appointmentId == null) AppointmentFormLoad.READY else AppointmentFormLoad.LOADING,
+              if (appointmentId == null && !caregiverForm) AppointmentFormLoad.READY
+              else AppointmentFormLoad.LOADING,
+          isAddingForPatient = caregiverForm && appointmentId == null,
       )
 
   private fun observeAuthentication() {
@@ -198,7 +217,7 @@ class AppointmentFormViewModel(
           .catch { resetOwner(null) }
           .collect { uid ->
             if (uid != ownerUid) resetOwner(uid)
-            appointmentId?.let { observeAppointment(uid, it) }
+            if (caregiverForm || appointmentId != null) observeAppointment(uid, appointmentId)
           }
     }
   }
@@ -213,26 +232,27 @@ class AppointmentFormViewModel(
         emptyState(initialDate)
             .copy(
                 load =
-                    if (appointmentId != null && uid == null) AppointmentFormLoad.NOT_SIGNED_IN
+                    if ((caregiverForm || appointmentId != null) && uid == null)
+                        AppointmentFormLoad.NOT_SIGNED_IN
                     else emptyState(initialDate).load,
             )
   }
 
   /** Retries loading an existing appointment without replacing an edited draft. */
   fun load() {
-    if (appointmentId == null || state.value.save != SavePhase.EDITING) return
-    if (caregiverEdit) clearCaregiverDraft(AppointmentFormLoad.LOADING)
+    if ((!caregiverForm && appointmentId == null) || state.value.save != SavePhase.EDITING) return
+    if (caregiverForm) clearCaregiverDraft(AppointmentFormLoad.LOADING)
     else state.update { it.copy(load = AppointmentFormLoad.LOADING) }
     observeAuthentication()
   }
 
-  private fun observeAppointment(uid: String?, id: String) {
+  private fun observeAppointment(uid: String?, id: String?) {
     observation?.cancel()
     if (uid == null) {
       state.update { it.copy(load = AppointmentFormLoad.NOT_SIGNED_IN) }
       return
     }
-    if (caregiverEdit) {
+    if (caregiverForm) {
       observeCaregiverAppointment(uid, id)
       return
     }
@@ -240,7 +260,7 @@ class AppointmentFormViewModel(
     observation = viewModelScope.launch {
       // A caregiver edits the patient's appointment
       val owner = patientUid ?: uid
-      flow { emitAll(repository.observeAppointment(owner, id)) }
+      flow { emitAll(repository.observeAppointment(owner, checkNotNull(id))) }
           .catch {
             if (isCurrentAttempt(uid, attempt))
                 state.update { it.copy(load = AppointmentFormLoad.FAILED) }
@@ -249,33 +269,59 @@ class AppointmentFormViewModel(
     }
   }
 
-  private fun observeCaregiverAppointment(uid: String, id: String) {
+  private fun observeCaregiverAppointment(uid: String, id: String?) {
     observation = viewModelScope.launch {
       observeSection(CarePermission.PLANNING, patientUid) { owner ->
-            repository.observeAppointment(owner, id)
+            if (id == null) flowOf(null) else repository.observeAppointment(owner, id)
           }
           .collect { section ->
-            if (authRepository.signedInUid("AppointmentForm") != uid) return@collect
-            when (section) {
-              is CareSection.Shown ->
-                  if (section.canEditEntries && section.data != null) {
-                    editAccess.grant(uid)
-                    show(section.data)
-                  } else clearCaregiverDraft(AppointmentFormLoad.UNAVAILABLE)
-              is CareSection.Loading -> clearCaregiverDraft(AppointmentFormLoad.LOADING)
-              is CareSection.Failed -> clearCaregiverDraft(AppointmentFormLoad.FAILED)
-              CareSection.NoAccess,
-              CareSection.NotShared -> clearCaregiverDraft(AppointmentFormLoad.UNAVAILABLE)
-            }
+            if (authRepository.signedInUid("AppointmentForm") == uid)
+                applyCaregiverAccess(uid, id, section)
           }
     }
+  }
+
+  private fun applyCaregiverAccess(uid: String, id: String?, section: CareSection<Appointment?>) {
+    when (section) {
+      is CareSection.Shown -> showCaregiverDraft(uid, id, section)
+      is CareSection.Loading ->
+          if (id != null || !section.accessKnown || !section.canAdd)
+              clearCaregiverDraft(AppointmentFormLoad.LOADING)
+      is CareSection.Failed -> clearCaregiverDraft(AppointmentFormLoad.FAILED)
+      else -> clearCaregiverDraft(AppointmentFormLoad.UNAVAILABLE)
+    }
+  }
+
+  private fun showCaregiverDraft(
+      uid: String,
+      id: String?,
+      section: CareSection.Shown<Appointment?>,
+  ) {
+    if (id == null && section.canAdd) {
+      editAccess.grant(uid)
+      state.update { it.copy(load = AppointmentFormLoad.READY, discardedDraft = false) }
+    } else if (id != null && section.canEditEntries && section.data != null) {
+      editAccess.grant(uid)
+      show(section.data)
+    } else clearCaregiverDraft(AppointmentFormLoad.UNAVAILABLE)
   }
 
   // A new grant must start from the saved appointment instead of the discarded draft.
   private fun clearCaregiverDraft(load: AppointmentFormLoad) {
     editAccess.invalidate()
     original = null
-    state.value = emptyState(initialDate).copy(load = load)
+    val old = state.value
+    val discarded =
+        old.discardedDraft ||
+            (old.isAddingForPatient &&
+                (old.title.isNotBlank() ||
+                    old.notes.isNotBlank() ||
+                    old.location.isNotBlank() ||
+                    old.time != null ||
+                    old.date != initialDate ||
+                    old.type != emptyState(initialDate).type ||
+                    old.reminder != emptyState(initialDate).reminder))
+    state.value = emptyState(initialDate).copy(load = load, discardedDraft = discarded)
   }
 
   private fun show(saved: Appointment?) {
@@ -302,7 +348,7 @@ class AppointmentFormViewModel(
               chosenOffset = local.offset,
               isEditing = true,
           )
-    } else state.update { it.copy(load = AppointmentFormLoad.READY) }
+    } else state.update { it.copy(load = AppointmentFormLoad.READY, discardedDraft = false) }
   }
 
   private fun AppointmentFormUiState.matches(saved: Appointment) =
@@ -368,6 +414,7 @@ class AppointmentFormViewModel(
     if (!draft.canSave) return
     val uid = validatedOwner() ?: return
     val attempt = mutationAttempt()
+    if (!isCurrentAttempt(uid, attempt)) return
     val appointment = draft.toAppointment()
     state.update { it.copy(save = SavePhase.SAVING, error = null) }
     viewModelScope.launch { writeAppointment(uid, appointment, attempt) }
@@ -397,11 +444,11 @@ class AppointmentFormViewModel(
           notes = notes.trim().ifEmpty { null },
       )
 
-  private fun mutationAttempt() = if (caregiverEdit) editAccess.generation else session
+  private fun mutationAttempt() = if (caregiverForm) editAccess.generation else session
 
   private fun isCurrentAttempt(uid: String, attempt: Int) =
       runCatching { authRepository.currentUser?.uid }.getOrNull() == uid &&
-          if (caregiverEdit) editAccess.permits(uid, attempt) else attempt == session
+          if (caregiverForm) editAccess.permits(uid, attempt) else attempt == session
 
   // Only the session that submitted the write may receive its completion.
   private suspend fun writeAppointment(uid: String, appointment: Appointment, attempt: Int) {
