@@ -15,6 +15,7 @@ import com.github.se.oncompanion.model.note.NoteRepositoryProvider
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
+import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
@@ -24,11 +25,14 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneOffset
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -201,30 +205,36 @@ class GentleNoteViewModelTest {
 
   @Test
   fun aSendStoppedBySignOut_canBeSentAgain() {
-    // Sign-out cancels only the repository's call; the caregiver may then stay signed in
-    var stopped = false
-    val stoppedOnce =
+    // Sign-out stops just the repository's call; the caregiver may then stay signed in
+    var stop = true
+    val stoppable =
         object : NoteRepository by notes {
-          override suspend fun send(patientUid: String, note: Note) {
-            if (!stopped) {
-              stopped = true
-              throw CancellationException("sign-out started")
-            }
-            notes.send(patientUid, note)
+          override suspend fun send(patientUid: String, note: Note) = SessionAccess.operation {
+            if (stop) awaitCancellation() else notes.send(patientUid, note)
           }
         }
-    val vm = viewModel(stoppedOnce)
+    val vm = viewModel(stoppable)
     vm.open()
     vm.send(words)
     idle()
+    val signOut = MainScope()
+    try {
+      signOut.launch { SessionAccess.freeze() }
+      idle()
 
-    val failed = vm.uiState.value
-    assertTrue(failed.isWriting && failed.failed && failed.canSend)
-
-    vm.send(words)
-    idle()
-    assertEquals(1, sent().size)
-    assertEquals(LocalTime.of(9, 12), vm.uiState.value.sentAt)
+      val failed = vm.uiState.value
+      assertTrue(failed.isWriting && failed.failed && failed.canSend)
+      // "Stay signed in"
+      SessionAccess.resume()
+      stop = false
+      vm.send(words)
+      idle()
+      assertEquals(1, sent().size)
+      assertEquals(LocalTime.of(9, 12), vm.uiState.value.sentAt)
+    } finally {
+      signOut.cancel()
+      SessionAccess.reopen()
+    }
   }
 
   @Test
