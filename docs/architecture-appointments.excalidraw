@@ -217,6 +217,10 @@
         {
           "type": "text",
           "id": "screens_t"
+        },
+        {
+          "type": "arrow",
+          "id": "screens_pdf_maker"
         }
       ],
       "updated": 1794000000000,
@@ -249,8 +253,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "AppointmentFormScreen (add/edit) \u00b7 AppointmentDetailScreen (+ ViewModels) \u00b7 reminder choices\nconfirmed deletion \u00b7 sign-out \u2192 sign-in \u00b7 retry load failures\na caregiver adds, edits, deletes when allowed (US-41, US-46) \u00b7 \"Added by\", \"Edited by\"\nSymptomSummaryScreen (+ ViewModel): period, chart, symptoms \u00b7 from the journal or the detail's card",
-      "originalText": "AppointmentFormScreen (add/edit) \u00b7 AppointmentDetailScreen (+ ViewModels) \u00b7 reminder choices\nconfirmed deletion \u00b7 sign-out \u2192 sign-in \u00b7 retry load failures\na caregiver adds, edits, deletes when allowed (US-41, US-46) \u00b7 \"Added by\", \"Edited by\"\nSymptomSummaryScreen (+ ViewModel): period, chart, symptoms \u00b7 from the journal or the detail's card",
+      "text": "AppointmentFormScreen (add/edit) · AppointmentDetailScreen (+ ViewModels) · reminder choices\nconfirmed deletion · sign-out → sign-in · retry load failures\na caregiver adds, edits, deletes when allowed (US-41, US-46) · \"Added by\", \"Edited by\"\nSymptomSummaryScreen (+ ViewModel): period, chart, symptoms · from the journal or the detail's card",
+      "originalText": "AppointmentFormScreen (add/edit) · AppointmentDetailScreen (+ ViewModels) · reminder choices\nconfirmed deletion · sign-out → sign-in · retry load failures\na caregiver adds, edits, deletes when allowed (US-41, US-46) · \"Added by\", \"Edited by\"\nSymptomSummaryScreen (+ ViewModel): period, chart, symptoms · from the journal or the detail's card",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "center",
@@ -680,6 +684,138 @@
       "autoResize": true
     },
     {
+      "id": "pdf_maker",
+      "type": "rectangle",
+      "x": 1290,
+      "y": 380,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "#d3f9d8",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 731902114,
+      "version": 1,
+      "versionNonce": 1182736451,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "pdf_maker_t"
+        },
+        {
+          "type": "arrow",
+          "id": "screens_pdf_maker"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "pdf_maker_t",
+      "type": "text",
+      "x": 1300,
+      "y": 407.5,
+      "width": 220,
+      "height": 45.0,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 903114577,
+      "version": 1,
+      "versionNonce": 228190345,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "SummaryPdfMaker\nPDF in the app's cache",
+      "originalText": "SummaryPdfMaker\nPDF in the app's cache",
+      "fontSize": 18,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "pdf_maker",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "screens_pdf_maker",
+      "type": "arrow",
+      "x": 1534,
+      "y": 80,
+      "width": 36,
+      "height": 350,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "dashed",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 660214983,
+      "version": 2,
+      "versionNonce": 419927735,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          36,
+          0
+        ],
+        [
+          36,
+          350
+        ],
+        [
+          0,
+          350
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "screens",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "pdf_maker",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
       "id": "proxy",
       "type": "rectangle",
       "x": 210,
@@ -879,8 +1015,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "Cloud Firestore\n/users/{uid}/appointments \u00b7 symptoms",
-      "originalText": "Cloud Firestore\n/users/{uid}/appointments \u00b7 symptoms",
+      "text": "Cloud Firestore\n/users/{uid}/appointments · symptoms",
+      "originalText": "Cloud Firestore\n/users/{uid}/appointments · symptoms",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "center",
@@ -1863,8 +1999,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "The form doesn't use HospitalField yet: searching a hospital there is planned. A caregiver sees the patient's appointment read-only\nwhen the patient shares Planning (ObserveCareSection), and adds, edits or deletes one for them when allowed, signed with CaregiverName (US-41, US-46).\nThe summary only counts and lists the symptoms the patient logged, shown on screen; no sharing or PDF export.\nIt opens from the symptom journal, or from the appointment detail's card that counts its entries, for a period the patient picks\n(since the last appointment by default, the last 30 days without one; 90 days at most).\nIts \"Show to my doctor\" button opens a larger, read-only view of the same period, closed with \u2715, saying who logged the entries (UserProfileRepository).\nUS-48 also opens it from an Overview card, from 1 hour before to 2 hours after the appointment starts (see Planning and Overview),\nand from the \"Open symptoms summary\" action of the appointment reminder (see Reminders).\nThe unshared appointment message uses MessageArea below the toolbar.\nCaregiverEditSession clears the appointment draft on access changes; a renewed grant loads the saved appointment.\nThe shared form composes private field/dialog sections and uses the display preferences. Details format the start in the phone time zone.\nA new appointment a caregiver adds also tells the patient, through NotifyThePatient (see Care circle).\nThe caregiver add form also follows live add access; rechecks clear the draft and invalidate pending saves.\nForm state supplies trimmed length validation to field feedback and Save eligibility.",
-      "originalText": "The form doesn't use HospitalField yet: searching a hospital there is planned. A caregiver sees the patient's appointment read-only\nwhen the patient shares Planning (ObserveCareSection), and adds, edits or deletes one for them when allowed, signed with CaregiverName (US-41, US-46).\nThe summary only counts and lists the symptoms the patient logged, shown on screen; no sharing or PDF export.\nIt opens from the symptom journal, or from the appointment detail's card that counts its entries, for a period the patient picks\n(since the last appointment by default, the last 30 days without one; 90 days at most).\nIts \"Show to my doctor\" button opens a larger, read-only view of the same period, closed with \u2715, saying who logged the entries (UserProfileRepository).\nUS-48 also opens it from an Overview card, from 1 hour before to 2 hours after the appointment starts (see Planning and Overview),\nand from the \"Open symptoms summary\" action of the appointment reminder (see Reminders).\nThe unshared appointment message uses MessageArea below the toolbar.\nCaregiverEditSession clears the appointment draft on access changes; a renewed grant loads the saved appointment.\nThe shared form composes private field/dialog sections and uses the display preferences. Details format the start in the phone time zone.\nA new appointment a caregiver adds also tells the patient, through NotifyThePatient (see Care circle).\nThe caregiver add form also follows live add access; rechecks clear the draft and invalidate pending saves.\nForm state supplies trimmed length validation to field feedback and Save eligibility.",
+      "text": "The form doesn't use HospitalField yet: searching a hospital there is planned. A caregiver sees the patient's appointment read-only\nwhen the patient shares Planning (ObserveCareSection), and adds, edits or deletes one for them when allowed, signed with CaregiverName (US-41, US-46).\nThe summary only counts and lists the symptoms the patient logged; SummaryPdfMaker writes it as a PDF on the phone, to share.\nIt opens from the symptom journal, or from the appointment detail's card that counts its entries, for a period the patient picks\n(since the last appointment by default, the last 30 days without one; 90 days at most).\nIts \"Show to my doctor\" button opens a larger, read-only view of the same period, closed with ✕, saying who logged the entries (UserProfileRepository).\nUS-48 also opens it from an Overview card, from 1 hour before to 2 hours after the appointment starts (see Planning and Overview),\nand from the \"Open symptoms summary\" action of the appointment reminder (see Reminders).\nThe unshared appointment message uses MessageArea below the toolbar.\nCaregiverEditSession clears the appointment draft on access changes; a renewed grant loads the saved appointment.\nThe shared form composes private field/dialog sections and uses the display preferences. Details format the start in the phone time zone.\nA new appointment a caregiver adds also tells the patient, through NotifyThePatient (see Care circle).\nThe caregiver add form also follows live add access; rechecks clear the draft and invalidate pending saves.\nForm state supplies trimmed length validation to field feedback and Save eligibility.",
+      "originalText": "The form doesn't use HospitalField yet: searching a hospital there is planned. A caregiver sees the patient's appointment read-only\nwhen the patient shares Planning (ObserveCareSection), and adds, edits or deletes one for them when allowed, signed with CaregiverName (US-41, US-46).\nThe summary only counts and lists the symptoms the patient logged; SummaryPdfMaker writes it as a PDF on the phone, to share.\nIt opens from the symptom journal, or from the appointment detail's card that counts its entries, for a period the patient picks\n(since the last appointment by default, the last 30 days without one; 90 days at most).\nIts \"Show to my doctor\" button opens a larger, read-only view of the same period, closed with ✕, saying who logged the entries (UserProfileRepository).\nUS-48 also opens it from an Overview card, from 1 hour before to 2 hours after the appointment starts (see Planning and Overview),\nand from the \"Open symptoms summary\" action of the appointment reminder (see Reminders).\nThe unshared appointment message uses MessageArea below the toolbar.\nCaregiverEditSession clears the appointment draft on access changes; a renewed grant loads the saved appointment.\nThe shared form composes private field/dialog sections and uses the display preferences. Details format the start in the phone time zone.\nA new appointment a caregiver adds also tells the patient, through NotifyThePatient (see Care circle).\nThe caregiver add form also follows live add access; rechecks clear the draft and invalidate pending saves.\nForm state supplies trimmed length validation to field feedback and Save eligibility.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
