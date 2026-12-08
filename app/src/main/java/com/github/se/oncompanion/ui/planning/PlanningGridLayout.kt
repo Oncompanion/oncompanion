@@ -206,26 +206,52 @@ private fun groupBlocks(
     laneEnds[lane] = segment.endMinute
     lane
   }
-  val date = group.first().date
   if (laneEnds.size <= maxLanes) {
     return group.mapIndexed { i, segment -> segment.block(laneOf[i], laneEnds.size) }
   }
   val shownLanes = maxOf(maxLanes - 1, 1)
   val lanes = shownLanes + 1
-  val (shown, hidden) = group.indices.partition { laneOf[it] < shownLanes }
-  val hiddenSegments = hidden.map { group[it] }
-  val more =
-      PlanningGridBlock(
-          date = date,
-          items = hiddenSegments.map { it.item },
-          startMinute = hiddenSegments.minOf { it.startMinute },
-          endMinute = hiddenSegments.maxOf { it.endMinute },
-          lane = shownLanes,
-          lanes = lanes,
-          isMore = true,
-      )
-  return shown.map { group[it].block(laneOf[it], lanes) } + more
+  val beyond = group.indices.filter { laneOf[it] >= maxLanes }
+  // The last lane keeps its entries outside the moments that need more lanes than the cap
+  val hidden =
+      group.indices.filter { i ->
+        laneOf[i] >= maxLanes ||
+            (laneOf[i] == shownLanes && beyond.any { group[it].overlaps(group[i]) })
+      }
+  val shown = group.indices - hidden.toSet()
+  return (shown.map { group[it].block(laneOf[it], lanes) } +
+          moreBlocks(hidden.map { group[it] }, shownLanes, lanes))
+      .sortedBy { it.startMinute }
 }
+
+/** One "+n" per run of overlapping [hidden] segments, so a "+n" never spans empty hours. */
+private fun moreBlocks(
+    hidden: List<PlanningDaySegment>,
+    lane: Int,
+    lanes: Int,
+): List<PlanningGridBlock> {
+  val runs = mutableListOf<MutableList<PlanningDaySegment>>()
+  var runEnd = -1
+  for (segment in hidden.sortedBy { it.startMinute }) {
+    if (segment.startMinute >= runEnd) runs += mutableListOf<PlanningDaySegment>()
+    runs.last() += segment
+    runEnd = maxOf(runEnd, segment.endMinute)
+  }
+  return runs.map { run ->
+    PlanningGridBlock(
+        date = run.first().date,
+        items = run.map { it.item },
+        startMinute = run.minOf { it.startMinute },
+        endMinute = run.maxOf { it.endMinute },
+        lane = lane,
+        lanes = lanes,
+        isMore = true,
+    )
+  }
+}
+
+private fun PlanningDaySegment.overlaps(other: PlanningDaySegment) =
+    startMinute < other.endMinute && other.startMinute < endMinute
 
 private fun PlanningDaySegment.block(lane: Int, lanes: Int) =
     PlanningGridBlock(date, listOf(item), startMinute, endMinute, lane, lanes)
