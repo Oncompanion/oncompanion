@@ -838,6 +838,10 @@ object C {
     /** What opens the item of the notification with this ID: its link, or a symptom's row. */
     fun circleSheetOpen(notificationId: String) = "circle_sheet_open_$notificationId"
 
+    /** The title of the deleted item the notification with this ID is about. */
+    fun circleSheetDeletedTitle(notificationId: String) =
+        "circle_sheet_deleted_title_$notificationId"
+
     // The guided tour: its dimmed screen, the ring, the card and its actions
     const val tour_overlay = "tour_overlay"
     const val tour_ring = "tour_ring"

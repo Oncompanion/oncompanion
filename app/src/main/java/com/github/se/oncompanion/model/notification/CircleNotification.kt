@@ -81,7 +81,7 @@ enum class NotificationKind(
 
 /**
  * Something a member of the user's care circle did for them, shown in the "Your circle" sheet. The
- * caregiver's phone creates it right after saving the item, or just before deleting it; the
+ * caregiver's phone creates it right after saving the item, or with the deletion in one write; the
  * recipient reads it and marks it [seen].
  *
  * It holds none of the item's content: the screen reads the item [itemId] live, so it always shows

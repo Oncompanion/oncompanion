@@ -16,9 +16,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -48,6 +54,7 @@ import com.github.se.oncompanion.ui.colorAt
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.Screen
+import com.github.se.oncompanion.ui.symptom.label
 import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Instant
@@ -361,29 +368,56 @@ class CircleNotificationCardTest {
     assertEquals(listOf(Screen.eventDetail("yoga")), opened)
   }
 
+  /** An appointment of the patient's, called [title], at [at]. */
+  private fun appointment(title: String, at: Instant) =
+      Appointment(
+          id = "appt-1",
+          title = title,
+          scheduledAt = at,
+          type = AppointmentType.CONSULTATION,
+      )
+
+  /** The deletion of [kind] by Sam at 18:31, with the [title] and [date] the rules copied. */
+  private fun deletion(kind: NotificationKind, title: List<String>, date: Instant) =
+      CircleCard(
+          notification.copy(
+              kind = kind,
+              itemId = "gone-${kind.name}",
+              actorFirstName = "Sam",
+              title = title,
+              date = date,
+          ),
+          LocalTime.of(18, 31),
+          null,
+      )
+
+  /** Shows [cards] one under the other, scrolling. */
+  private fun showCards(cards: List<CircleCard>) {
+    compose.setContent {
+      OncompanionTheme {
+        CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+          Column(Modifier.verticalScroll(rememberScrollState())) {
+            for (card in cards) CircleNotificationCard(card, { opened += it })
+          }
+        }
+      }
+    }
+  }
+
   /**
-   * An edit, a deletion and a removed registration say what was done; an edit and a removal open
-   * their item as an addition does, a deleted item has nothing to open.
+   * An edit and a removed registration say what was done and open their item as an addition does
+   * (design: M3, "Overview · Patient · Care circle · Changed").
    */
   @Test
-  fun anEditADeletionOrARemoval_saysWhatWasDone() {
+  fun anEditOrARemoval_saysWhatWasDone_andOpensItsItem() {
     val nausea =
         SymptomEntry(id = "sym-1", types = listOf(SymptomType.NAUSEA), occurredAt = Instant.EPOCH)
-    val cards =
+    showCards(
         listOf(
             CircleCard(
                 notification.copy(kind = NotificationKind.SYMPTOM_EDITED, itemId = "sym-1"),
                 LocalTime.of(18, 30),
                 CircleItem.OfSymptom(nausea),
-            ),
-            CircleCard(
-                notification.copy(
-                    kind = NotificationKind.APPOINTMENT_DELETED,
-                    itemId = "appt-1",
-                    actorFirstName = "Sam",
-                ),
-                LocalTime.of(18, 31),
-                null,
             ),
             CircleCard(
                 notification.copy(
@@ -400,42 +434,150 @@ class CircleNotificationCardTest {
                     actorFirstName = "Ana",
                 ),
                 LocalTime.of(18, 33),
-                CircleItem.OfPrescription(prescription(PENDING)),
-            ),
-            CircleCard(
-                notification.copy(
-                    kind = NotificationKind.PRESCRIPTION_DELETED,
-                    actorFirstName = "Ana",
-                ),
-                LocalTime.of(18, 34),
-                null,
+                CircleItem.OfPrescription(prescription(PrescriptionConfirmation.CONFIRMED)),
             ),
         )
-    compose.setContent {
-      OncompanionTheme {
-        CompositionLocalProvider(LocalDateTimeFormats provides formats) {
-          Column(Modifier.verticalScroll(rememberScrollState())) {
-            for (card in cards) CircleNotificationCard(card, { opened += it })
-          }
-        }
-      }
-    }
+    )
 
     compose.onNodeWithText("Marc · 18:30 · changed").assertIsDisplayed()
-    compose.onNodeWithText("Sam · 18:31 · deleted").assertIsDisplayed()
-    compose.onNodeWithText(string(R.string.circle_sheet_appointment_gone)).assertIsDisplayed()
     compose
-        .onNodeWithTag(linkOf(NotificationKind.APPOINTMENT_DELETED, "appt-1"))
-        .assertDoesNotExist()
-    compose.onNodeWithText("Lou · 18:32 · removed").performScrollTo().assertIsDisplayed()
+        .onNodeWithText("Lou · 18:32 · removed your registration")
+        .performScrollTo()
+        .assertIsDisplayed()
     compose.onNodeWithText("Ana · 18:33 · changed").performScrollTo().assertIsDisplayed()
-    compose.onNodeWithText("Ana · 18:34 · deleted").performScrollTo().assertIsDisplayed()
     compose.onNodeWithTag(linkOf(NotificationKind.SYMPTOM_EDITED, "sym-1")).performClick()
     compose
         .onNodeWithTag(linkOf(NotificationKind.REGISTRATION_REMOVED, "yoga"))
         .performScrollTo()
         .performClick()
-    assertEquals(listOf(Screen.symptomDetail("sym-1"), Screen.eventDetail("yoga")), opened)
+    compose
+        .onNodeWithTag(linkOf(NotificationKind.PRESCRIPTION_EDITED, "p1"))
+        .performScrollTo()
+        .performClick()
+    assertEquals(
+        listOf(
+            Screen.symptomDetail("sym-1"),
+            Screen.eventDetail("yoga"),
+            Screen.prescriptionDetail("p1"),
+        ),
+        opened,
+    )
+  }
+
+  /**
+   * A deleted item shows the title and date it had, never what the phone may still have, and has
+   * nothing to open (design: M3, "Overview · Patient · Care circle · Deleted and removed").
+   */
+  @Test
+  fun aDeletion_showsItsItemsTitleAndDate_withNothingToOpen() {
+    val cards =
+        listOf(
+            deletion(NotificationKind.APPOINTMENT_DELETED, listOf("Blood test"), october8At10),
+            deletion(NotificationKind.SYMPTOM_DELETED, listOf("NAUSEA", "FATIGUE"), october8At10),
+            deletion(
+                NotificationKind.PRESCRIPTION_DELETED,
+                listOf("Ondansetron", "Dexamethasone"),
+                october8At10,
+            ),
+        )
+    // The phone still has the appointment: the card shows what was deleted all the same
+    showCards(
+        listOf(
+            cards[0].copy(
+                item = CircleItem.OfAppointment(appointment("Something else", october8At10))
+            )
+        ) + cards.drop(1)
+    )
+
+    compose.onAllNodesWithText("Sam · 18:31 · deleted").assertCountEquals(3)
+    listOf(
+            "Blood test" to "8 Oct 2026 · 10:00",
+            "Nausea, Fatigue" to "8 Oct 2026 · 10:00",
+            // A prescription's day only: it was written on a day, not at a time
+            "Ondansetron, Dexamethasone" to "8 Oct 2026",
+        )
+        .forEachIndexed { i, (title, date) ->
+          val id = cards[i].notification.id
+          compose.onNodeWithTag(C.Tag.circleSheetDeletedTitle(id)).performScrollTo()
+          compose.onNodeWithTag(C.Tag.circleSheetDeletedTitle(id)).assertTextEquals(title)
+          compose
+              .onNode(
+                  hasText(date) and hasAnyAncestor(hasTestTag(C.Tag.circleSheetCard(id))),
+                  useUnmergedTree = true,
+              )
+              .assertExists()
+          compose.onNodeWithTag(C.Tag.circleSheetOpen(id)).assertDoesNotExist()
+        }
+    compose.onNodeWithText("Something else").assertDoesNotExist()
+    compose.onNodeWithText(string(R.string.circle_sheet_appointment_gone)).assertDoesNotExist()
+    assertTrue(opened.isEmpty())
+  }
+
+  /**
+   * A deleted symptom names its types as the journal does, "Other" by the name the patient gave it,
+   * and leaves out a type this version of the app doesn't know.
+   */
+  @Test
+  fun aDeletedSymptom_namesItsTypes_withOthersName() {
+    val cases =
+        listOf(
+            listOf("NAUSEA", "OTHER", "Hiccups") to "Nausea, Hiccups",
+            // A symptom named after a type is still the name the patient gave
+            listOf("OTHER", "NAUSEA") to "NAUSEA",
+            listOf("PAIN", "SOMETHING_NEW") to string(SymptomType.PAIN.label),
+            // "Other" saved without its name, as older entries could be
+            listOf("NAUSEA", "OTHER") to
+                "${string(SymptomType.NAUSEA.label)}, ${string(SymptomType.OTHER.label)}",
+        )
+    showCards(
+        cases.map { (title, _) ->
+          deletion(NotificationKind.SYMPTOM_DELETED, title, october8At10).let {
+            it.copy(notification = it.notification.copy(itemId = title.joinToString("-")))
+          }
+        }
+    )
+    cases.forEach { (title, expected) ->
+      val id = CircleNotification.idOf(NotificationKind.SYMPTOM_DELETED, title.joinToString("-"))
+      compose.onNodeWithTag(C.Tag.circleSheetDeletedTitle(id)).assertTextEquals(expected)
+    }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
+  fun largestFont_onASmallPhone_showsADeletionWhole() {
+    val card =
+        deletion(
+            NotificationKind.PRESCRIPTION_DELETED,
+            listOf("Ondansetron", "Dexamethasone", "Metoclopramide"),
+            october8At10,
+        )
+    showCards(listOf(card))
+    compose
+        .onNodeWithTag(C.Tag.circleSheetDeletedTitle(card.notification.id))
+        .performScrollTo()
+        .assertIsFullyVisible()
+    compose.onNodeWithText("8 Oct 2026").performScrollTo().assertIsFullyVisible()
+  }
+
+  @Test
+  @Config(qualifiers = "w640dp-h360dp")
+  fun inLandscape_aDeletionAndAnEdit_showWhole() {
+    val card = deletion(NotificationKind.APPOINTMENT_DELETED, listOf("Blood test"), october8At10)
+    val edit =
+        CircleCard(
+            notification.copy(kind = NotificationKind.APPOINTMENT_EDITED, itemId = "appt-1"),
+            LocalTime.of(18, 30),
+            CircleItem.OfAppointment(appointment("Blood test", october8At10)),
+        )
+    showCards(listOf(card, edit))
+    compose
+        .onNodeWithTag(C.Tag.circleSheetDeletedTitle(card.notification.id))
+        .assertIsFullyVisible()
+    compose
+        .onNodeWithTag(linkOf(NotificationKind.APPOINTMENT_EDITED, "appt-1"))
+        .performScrollTo()
+        .assertIsFullyVisible()
   }
 
   @Test

@@ -539,45 +539,90 @@ class NotificationRepositoryFirestoreTest {
     return carolUid
   }
 
+  /** Alice's own appointment "Blood test" at [scheduledAt], which carol may delete. */
+  private suspend fun alicesAppointment(scheduledAt: Instant) =
+      db.collection("users")
+          .document(aliceUid)
+          .collection(AppointmentRepositoryFirestore.COLLECTION)
+          .document("appt-1")
+          .also {
+            EmulatorTestData.createRawDocument(
+                "users/$aliceUid/${AppointmentRepositoryFirestore.COLLECTION}",
+                "appt-1",
+                """{"title": {"stringValue": "Blood test"},
+                    "scheduledAt": {"timestampValue": "$scheduledAt"},
+                    "type": {"stringValue": "CONSULTATION"},
+                    "createdAt": {"timestampValue": "$now"}}""",
+            )
+          }
+
   @Test
-  fun aDeletion_sentBeforeTheDeletion_offline_reachesThePatient_withTheItemsTitleAndDate(): Unit =
+  fun aDeletion_inTheSameWriteAsTheDeletion_reachesThePatient_withTheItemsTitleAndDate(): Unit =
       runBlocking {
         val scheduledAt = Instant.parse("2026-10-08T08:00:00Z")
-        val appointment =
-            db.collection("users")
-                .document(aliceUid)
-                .collection(AppointmentRepositoryFirestore.COLLECTION)
-                .document("appt-1")
-        // Alice's own appointment
-        EmulatorTestData.createRawDocument(
-            "users/$aliceUid/${AppointmentRepositoryFirestore.COLLECTION}",
-            "appt-1",
-            """{"title": {"stringValue": "Blood test"},
-                "scheduledAt": {"timestampValue": "$scheduledAt"},
-                "type": {"stringValue": "CONSULTATION"},
-                "createdAt": {"timestampValue": "$now"}}""",
-        )
+        val appointment = alicesAppointment(scheduledAt)
         val carolUid = carolMayEditIn("PLANNING")
-        val deleted =
+        val id = CircleNotification.idOf(NotificationKind.APPOINTMENT_DELETED, "appt-1")
+        val alice = db.collection("users").document(aliceUid)
+        // What carol's phone writes when she deletes it: the deletion, its notification and its
+        // marker, in one write
+        db.batch()
+            .delete(appointment)
+            .set(
+                alice.collection("notifications").document(id),
+                mapOf(
+                    "kind" to NotificationKind.APPOINTMENT_DELETED.name,
+                    "itemId" to "appt-1",
+                    "actorUid" to carolUid,
+                    "actorFirstName" to "Carol",
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "expiresAt" to Timestamp(Instant.now().plus(CircleNotification.KEPT_FOR)),
+                    "seen" to false,
+                    "title" to listOf("Blood test"),
+                    "date" to Timestamp(scheduledAt),
+                ),
+            )
+            .set(alice.collection("notificationsSent").document(id), emptyMap<String, Any>())
+            .commit()
+            .await()
+
+        EmulatorTestData.signIn("alice")
+        val received = repository.observeRecent(aliceUid).awaitFirst { it.isNotEmpty() }.single()
+        assertEquals(
             fromCarol(carolUid)
                 .copy(
                     kind = NotificationKind.APPOINTMENT_DELETED,
                     itemId = "appt-1",
                     title = listOf("Blood test"),
                     date = scheduledAt,
-                )
-        // Offline, both wait on carol's phone and reach the server in this order
-        db.disableNetwork().await()
-        withTimeout(2.seconds) { repository.notify(aliceUid, deleted) }
-        appointment.delete()
-        db.enableNetwork().await()
-        awaitServerAck()
-
-        EmulatorTestData.signIn("alice")
-        val received = repository.observeRecent(aliceUid).awaitFirst { it.isNotEmpty() }.single()
-        assertEquals(deleted.copy(createdAt = received.createdAt), received)
+                    createdAt = received.createdAt,
+                ),
+            received,
+        )
         assertFalse(appointment.get(Source.SERVER).await().exists())
       }
+
+  @Test
+  fun aDeletionSentAlone_whileItsItemIsStillThere_neverReachesThePatient(): Unit = runBlocking {
+    val scheduledAt = Instant.parse("2026-10-08T08:00:00Z")
+    val appointment = alicesAppointment(scheduledAt)
+    val carolUid = carolMayEditIn("PLANNING")
+    repository.notify(
+        aliceUid,
+        fromCarol(carolUid)
+            .copy(
+                kind = NotificationKind.APPOINTMENT_DELETED,
+                itemId = "appt-1",
+                title = listOf("Blood test"),
+                date = scheduledAt,
+            ),
+    )
+    awaitServerAck()
+
+    EmulatorTestData.signIn("alice")
+    assertTrue(repository.observeRecent(aliceUid).awaitFirst().isEmpty())
+    assertTrue(appointment.get(Source.SERVER).await().exists())
+  }
 
   @Test
   fun aNewerEdit_isNotifiedAgain_unseen_butARetryIsnt(): Unit = runBlocking {

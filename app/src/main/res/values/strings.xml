@@ -1316,8 +1316,8 @@
     <string name="circle_sheet_deleted_prescription">%1$s · %2$s · deleted</string>
     <!-- Who deleted a symptom or an appointment and when, e.g. "Sam · 18:31 · deleted" -->
     <string name="circle_sheet_deleted">%1$s · %2$s · deleted</string>
-    <!-- Who removed the patient's registration to an event and when, e.g. "Lou · 18:32 · removed" -->
-    <string name="circle_sheet_registration_removed">%1$s · %2$s · removed</string>
+    <!-- Who removed the patient's registration to an event and when, e.g. "Marc · 09:40 · removed your registration" -->
+    <string name="circle_sheet_registration_removed">%1$s · %2$s · removed your registration</string>
     <string name="circle_sheet_see_appointment">See appointment</string>
     <string name="circle_sheet_see_event">See event</string>
     <string name="circle_sheet_appointment_gone">This appointment no longer exists</string>
