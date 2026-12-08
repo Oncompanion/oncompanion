@@ -229,6 +229,10 @@
         {
           "type": "arrow",
           "id": "planning_to_grid"
+        },
+        {
+          "type": "arrow",
+          "id": "planning_to_month"
         }
       ],
       "updated": 1794000000000,
@@ -473,6 +477,138 @@
       },
       "endBinding": {
         "elementId": "planning_grid",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "planning_month",
+      "type": "rectangle",
+      "x": 2360,
+      "y": 20,
+      "width": 200,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#7048e8",
+      "backgroundColor": "#e5dbff",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 569190785,
+      "version": 1,
+      "versionNonce": 2112421866,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "planning_month_t"
+        },
+        {
+          "type": "arrow",
+          "id": "planning_to_month"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "planning_month_t",
+      "type": "text",
+      "x": 2370,
+      "y": 32.5,
+      "width": 180,
+      "height": 75,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 2049277792,
+      "version": 3,
+      "versionNonce": 1955120537,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "PlanningMonth\nthe month's weeks,\nthe day's List rows",
+      "originalText": "PlanningMonth\nthe month's weeks,\nthe day's List rows",
+      "fontSize": 18,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "planning_month",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "planning_to_month",
+      "type": "arrow",
+      "x": 1790,
+      "y": 124,
+      "width": 670,
+      "height": 20,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 733922028,
+      "version": 1,
+      "versionNonce": 1629150414,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          16
+        ],
+        [
+          670,
+          16
+        ],
+        [
+          670,
+          -4
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "planning",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "planning_month",
         "focus": 0,
         "gap": 4
       }

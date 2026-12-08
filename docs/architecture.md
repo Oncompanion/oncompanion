@@ -117,6 +117,8 @@ sources. These adapt `AppointmentRepository`, `MedicationRepository`, `EventRepo
 `ObserveCarePlanning` filters shared sections for caregivers. Overview also reads symptoms and
 `TakenDosesRepository`; patients can record dose ticks, while caregivers see shared counts read-only.
 A failed optional event source leaves the essential agenda available.
+Planning's Week grid (`PlanningGrid`) and Month (`PlanningMonth`: the month's weeks with a bar per
+kind of entry, above the selected day's List rows) open a day in the List with `openInList`.
 
 ### Appointments and summaries
 
