@@ -135,8 +135,7 @@ class ReminderPermissionScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
-  fun planningNoticeScrollsOnSmallLandscapeWithoutCoveringAdd() =
-      planningLayout()
+  fun planningNoticeScrollsOnSmallLandscapeWithoutCoveringAdd() = planningLayout()
 
   private fun planningLayout() {
     val day = LocalDate.of(2030, 1, 1)

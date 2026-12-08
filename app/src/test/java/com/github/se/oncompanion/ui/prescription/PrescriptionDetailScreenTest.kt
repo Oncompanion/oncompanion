@@ -897,5 +897,4 @@ class PrescriptionDetailScreenTest {
       assertEquals(listOf(chemo), repository.prescriptionsOf("caregiver"))
     }
   }
-
 }
