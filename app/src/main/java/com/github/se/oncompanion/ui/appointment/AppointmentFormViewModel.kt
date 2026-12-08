@@ -122,14 +122,26 @@ data class AppointmentFormUiState(
   val editable: Boolean
     get() = load == AppointmentFormLoad.READY && save == SavePhase.EDITING
 
+  /** Whether the stored title would exceed the appointment schema's limit after trimming. */
+  val titleTooLong: Boolean
+    get() = title.trim().length > Appointment.MAX_TITLE_LENGTH
+
+  /** Whether the stored location would exceed the appointment schema's limit after trimming. */
+  val locationTooLong: Boolean
+    get() = location.trim().length > Appointment.MAX_LOCATION_LENGTH
+
+  /** Whether the stored notes would exceed the appointment schema's limit after trimming. */
+  val notesTooLong: Boolean
+    get() = notes.trim().length > Appointment.MAX_NOTES_LENGTH
+
   /** All patient input fits the existing appointment schema and resolves to a real time. */
   val canSave: Boolean
     get() =
         editable &&
             title.isNotBlank() &&
-            title.trim().length <= Appointment.MAX_TITLE_LENGTH &&
-            location.trim().length <= Appointment.MAX_LOCATION_LENGTH &&
-            notes.trim().length <= Appointment.MAX_NOTES_LENGTH &&
+            !titleTooLong &&
+            !locationTooLong &&
+            !notesTooLong &&
             instant?.let {
               it >= Appointment.MIN_SCHEDULED_AT && it <= Appointment.MAX_SCHEDULED_AT
             } == true

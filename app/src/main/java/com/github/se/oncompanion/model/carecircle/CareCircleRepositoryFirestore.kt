@@ -15,6 +15,7 @@ import com.google.firebase.firestore.MetadataChanges
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.tasks.await
 
 /**
  * [CareCircleRepository] backed by Cloud Firestore, documents at `/users/{ownerUid}/circle/{uid}`.
@@ -38,6 +39,15 @@ class CareCircleRepositoryFirestore(
 
   private val db: FirebaseFirestore
     get() = dbProvider()
+
+  override suspend fun getCachedMembership(
+      ownerUid: String,
+      memberUid: String,
+  ): CareCircleMembership = SessionAccess.operation {
+    membershipOf(
+        circle(ownerUid).document(memberUid).get(com.google.firebase.firestore.Source.CACHE).await()
+    )
+  }
 
   override fun observeMembers(ownerUid: String): Flow<List<CareCircleMember>> =
       SessionAccess.snapshots {

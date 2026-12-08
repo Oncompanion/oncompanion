@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.carecircle
@@ -14,6 +15,9 @@ import kotlinx.coroutines.flow.Flow
  * [com.github.se.oncompanion.model.session.RejectedWrites], which tells the user.
  */
 interface CareCircleRepository {
+
+  /** Reads membership only from the device cache; an absent document is unknown. */
+  suspend fun getCachedMembership(ownerUid: String, memberUid: String): CareCircleMembership
 
   /**
    * Emits the members of [ownerUid]'s care circle now and every time it changes, sorted by name.

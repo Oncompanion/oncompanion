@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.carecircle
@@ -149,6 +150,26 @@ class CareCircleRepositoryFirestoreTest {
 
   private suspend fun firstMember(uid: String): CareCircleMember? =
       withTimeout(10_000) { repository.observeMember(aliceUid, uid).first() }
+
+  @Test
+  fun cachedMembershipNeedsNoServerAndMissingDocumentStaysUnknown(): Unit = runBlocking {
+    addMember(bobUid, "Bob", permissions = listOf("PLANNING"))
+    db.collection("users")
+        .document(aliceUid)
+        .collection(COLLECTION)
+        .document(bobUid)
+        .get(Source.SERVER)
+        .await()
+    db.disableNetwork().await()
+    val cached = repository.getCachedMembership(aliceUid, bobUid)
+    assertTrue(cached is CareCircleMembership.Member)
+    assertTrue(
+        CarePermission.PLANNING in (cached as CareCircleMembership.Member).member.permissions
+    )
+    // A cache miss may throw or be unconfirmed; it must never grant membership.
+    val missing = runCatching { repository.getCachedMembership(aliceUid, "never-fetched") }
+    assertFalse(missing.getOrNull() is CareCircleMembership.Member)
+  }
 
   @Test
   fun constantsMatchTheFirestoreLayout() {

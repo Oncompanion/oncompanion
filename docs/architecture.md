@@ -122,7 +122,10 @@ A failed optional event source leaves the essential agenda available.
 
 ![Appointment forms, details and symptom summaries](architecture-appointments.svg)
 
-Appointment forms and details use `AppointmentRepository`. Planning and Overview open the same
+Appointment forms and details use `AppointmentRepository`. The shared Add/Edit form composes
+private header, feedback, field and time-dialog sections; draft state and save callbacks keep
+their existing owners. The form state supplies the trimmed length checks to both field errors
+and Save eligibility. Planning and Overview open the same
 saved appointment, and live observations reflect edits and deletion. Appointment times represent
 instants displayed in the phone's time zone. The journal and eligible appointment detail cards
 open the symptom summary. It combines appointment dates and logged symptoms to summarize a period
@@ -148,7 +151,8 @@ replay. Taps are checked against the signed-in patient before opening a record. 
 account reminders, and a bounded cache-only job restores eligible alarms after reboot and runs
 once a day to schedule the next days’ medication reminders while the app stays closed.
 Caregiver appointment reminders use shared Planning access and per-patient choices. Delivery and
-taps recheck access; a tap selects the matching patient. Their cache-only reboot recovery is not active.
+taps recheck access; a tap selects the matching patient. Their bounded cache-only reboot recovery
+checks cached Planning membership and per-patient choices.
 
 ## Storage and external services
 

@@ -98,6 +98,14 @@ object C {
 
     fun planningMonth(month: String) = "planning_month_$month"
 
+    const val planning_grid = "planning_grid"
+
+    fun planningGridDay(date: String) = "planning_grid_day_$date"
+
+    fun planningGridBlock(key: String, date: String) = "planning_grid_block_${key}_$date"
+
+    fun planningGridMore(key: String, date: String) = "planning_grid_more_${key}_$date"
+
     const val main_screen_container = "main_screen_container"
 
     const val sign_in_screen = "sign_in_screen"
