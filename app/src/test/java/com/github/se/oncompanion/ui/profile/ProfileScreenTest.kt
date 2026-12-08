@@ -297,6 +297,27 @@ class ProfileScreenTest {
     composeTestRule.runOnIdle { assertEquals(1, edits) }
   }
 
+  @Test
+  fun settings_opensWithTheProfilesRole() {
+    val opened = mutableListOf<Role>()
+    composeTestRule.setContent {
+      ProfileContent(
+          ProfileUiState.Loaded(
+              ProfileDetails("Marc", null, null, null, null, hospital = null, role = Role.CAREGIVER)
+          ),
+          onBack = {},
+          onRetry = {},
+          onEdit = {},
+          onSignOut = {},
+          onCancelSignOut = {},
+          onConfirmSignOut = {},
+          onSettings = { opened += it },
+      )
+    }
+    composeTestRule.onNodeWithTag(C.Tag.profile_settings).performScrollTo().performClick()
+    composeTestRule.runOnIdle { assertEquals(listOf(Role.CAREGIVER), opened) }
+  }
+
   /** Hospital text is displayed only when nonblank, without placeholder patient data. */
   @Test
   fun hospitalShownOnlyWhenPresent() {

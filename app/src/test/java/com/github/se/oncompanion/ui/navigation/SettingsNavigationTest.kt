@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.reminder.FakeNotificationPreferencesRepository
 import com.github.se.oncompanion.model.reminder.NotificationCategory
@@ -221,4 +223,83 @@ class SettingsNavigationTest {
         .performClick()
     compose.onNodeWithTag(C.Tag.settingsDateChoice("YEAR_MONTH_DAY")).assertIsSelected()
   }
+
+  @Test
+  fun aPatientTakesTheTourFromSettings_andFinishingReturnsToSettings() {
+    val nav = openSettingsFromProfile(Role.PATIENT)
+    compose.onNodeWithTag(C.Tag.settings_tour).performScrollTo().performClick()
+    assertTourStep(1, 10)
+    repeat(9) { compose.onNodeWithTag(C.Tag.tour_next).performClick() }
+    assertTourStep(10, 10)
+    compose.onNodeWithTag(C.Tag.tour_next).performClick()
+    compose.onNodeWithTag(C.Tag.settings_screen).assertIsDisplayed()
+    compose.runOnIdle { assertEquals(Screen.SETTINGS, nav.currentDestination?.route) }
+    compose.onNodeWithTag(C.Tag.settings_back).performClick()
+    compose.onNodeWithTag(C.Tag.profile_screen).assertIsDisplayed()
+  }
+
+  @Test
+  fun aCaregiverTakesTheirTourFromSettings_andSkipOrBackReturnsToSettings() {
+    val nav = openSettingsFromProfile(Role.CAREGIVER)
+    compose.onNodeWithTag(C.Tag.settings_tour).performScrollTo().performClick()
+    assertTourStep(1, 8)
+    compose.onNodeWithTag(C.Tag.tour_skip).performClick()
+    compose.onNodeWithTag(C.Tag.settings_screen).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.settings_tour).performScrollTo().performClick()
+    assertTourStep(1, 8)
+    compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    compose.onNodeWithTag(C.Tag.settings_screen).assertIsDisplayed()
+    compose.runOnIdle { assertEquals(Screen.SETTINGS, nav.currentDestination?.route) }
+    compose.onNodeWithTag(C.Tag.settings_back).performClick()
+    compose.onNodeWithTag(C.Tag.profile_screen).assertIsDisplayed()
+  }
+
+  @Test
+  fun settingsOpenedWithoutARole_offersNoTour() {
+    signIn(Role.PATIENT)
+    setHost(Route.SETTINGS)
+    compose.onNodeWithTag(C.Tag.settings_screen).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.settings_tour).assertDoesNotExist()
+  }
+
+  /** Signs in someone with [role] and opens Settings from their Profile. */
+  private fun openSettingsFromProfile(role: Role): TestNavHostController {
+    signIn(role)
+    val nav = setHost(Route.PROFILE)
+    compose.onNodeWithTag(C.Tag.profile_settings).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.settings_screen).assertIsDisplayed()
+    return nav
+  }
+
+  private fun signIn(role: Role) {
+    SettingsRepositoryProvider.repository = FakeSettingsRepository()
+    val auth = FakeAuthRepository()
+    val user = runBlocking { auth.signInWithGoogle("settings") }
+    AuthRepositoryProvider.repository = auth
+    UserProfileRepositoryProvider.repository =
+        FakeUserProfileRepository().apply { seed(UserProfile(user.uid, role, "Alex")) }
+  }
+
+  private fun setHost(startRoute: String): TestNavHostController {
+    lateinit var nav: TestNavHostController
+    compose.setContent {
+      val context = LocalContext.current
+      nav = remember {
+        TestNavHostController(context).apply { navigatorProvider.addNavigator(ComposeNavigator()) }
+      }
+      OncompanionTheme {
+        AppNavHost(
+            navController = nav,
+            startRoute = startRoute,
+            credentialProvider = FakeGoogleCredentialProvider(),
+        )
+      }
+    }
+    return nav
+  }
+
+  private fun assertTourStep(step: Int, count: Int) =
+      compose
+          .onNodeWithTag(C.Tag.tour_progress)
+          .assertTextEquals(compose.activity.getString(R.string.tour_progress, step, count))
 }

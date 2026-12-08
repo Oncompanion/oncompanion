@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 
@@ -10,7 +11,10 @@ import android.content.res.Configuration
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
@@ -76,6 +80,27 @@ class SettingsScreenTest {
         .assertTextContains("Choose which reminders you get")
         .performClick()
     assertEquals(1, opened)
+  }
+
+  @Test
+  fun helpRow_showsOnlyOnceTheTourCanOpen_andOpensIt() {
+    var tours = 0
+    var onTour by mutableStateOf<(() -> Unit)?>(null)
+    compose.setContent {
+      OncompanionTheme {
+        SettingsContent(SettingsUiState(DeviceSettings()), {}, {}, {}, {}, onTour = onTour)
+      }
+    }
+    compose.onNodeWithTag(C.Tag.settings_tour).assertDoesNotExist()
+    compose.onNodeWithText("Help").assertDoesNotExist()
+    onTour = { tours++ }
+    compose.onNodeWithText("Help").performScrollTo().assertIsDisplayed()
+    compose
+        .onNodeWithTag(C.Tag.settings_tour)
+        .performScrollTo()
+        .assertTextContains("See where things are in oncompanion")
+        .performClick()
+    assertEquals(1, tours)
   }
 
   @Test

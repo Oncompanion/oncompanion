@@ -223,7 +223,13 @@ object Screen {
   const val CARE_CIRCLE_MEMBER_UPDATED = "memberUpdated"
 
   // Route.SETTINGS
-  const val SETTINGS = "settings_home"
+  /** The [Role] whose tour Settings reopens, optional argument of [SETTINGS]. */
+  const val SETTINGS_TOUR_ROLE = "tourRole"
+  const val SETTINGS = "settings_home?$SETTINGS_TOUR_ROLE={$SETTINGS_TOUR_ROLE}"
+
+  /** [SETTINGS], offering [role]'s tour under Help. */
+  fun settings(role: Role) = "settings_home?$SETTINGS_TOUR_ROLE=${role.name}"
+
   const val APPEARANCE = "appearance"
   const val LANGUAGE = "language"
   const val DATE_TIME_SETTINGS = "settings_date_time"

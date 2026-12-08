@@ -885,7 +885,18 @@ private fun SessionNavHost(
       }
     }
     navigation(startDestination = Screen.SETTINGS, route = Route.SETTINGS) {
-      composable(Screen.SETTINGS) {
+      composable(
+          Screen.SETTINGS,
+          arguments =
+              listOf(
+                  navArgument(Screen.SETTINGS_TOUR_ROLE) {
+                    type = NavType.StringType
+                    nullable = true
+                  }
+              ),
+      ) { entry ->
+        // The role comes from Profile, which read it: without it, Settings offers no tour
+        val tourRole = entry.arguments?.getString(Screen.SETTINGS_TOUR_ROLE)?.let(Role::valueOf)
         SettingsScreen(
             viewModel { SettingsViewModel() },
             onBack = navigationActions::goBack,
@@ -893,6 +904,10 @@ private fun SessionNavHost(
             onLanguage = { navigationActions.navigateTo(Screen.LANGUAGE) },
             onDateTime = { navigationActions.navigateTo(Screen.DATE_TIME_SETTINGS) },
             onNotifications = { navigationActions.navigateTo(Screen.NOTIFICATION_SETTINGS) },
+            onTour =
+                tourRole?.let { role ->
+                  { navigationActions.navigateTo(Screen.tour(role, fromSettings = true)) }
+                },
         )
       }
       composable(Screen.NOTIFICATION_SETTINGS) {
@@ -933,7 +948,7 @@ private fun SessionNavHost(
         ProfileScreen(
             onBack = navigationActions::goBack,
             onEdit = { navigationActions.navigateTo(Screen.EDIT_PROFILE) },
-            onSettings = { navigationActions.navigateTo(Route.SETTINGS) },
+            onSettings = { role -> navigationActions.navigateTo(Screen.settings(role)) },
             onSignedOut = signOut,
             viewModel = viewModel { ProfileViewModel() },
             credentialProvider = credentialProvider,
