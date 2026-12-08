@@ -2,9 +2,12 @@
 
 package com.github.se.oncompanion.ui.planning
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
 import com.github.se.oncompanion.model.planning.*
@@ -19,6 +22,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,26 +61,29 @@ class PlanningGridTest {
   private val opened = mutableListOf<Pair<LocalDate, Set<String>>>()
 
   private fun show(items: List<PlanningItem>, fontScale: Float = 1f, darkTheme: Boolean = false) {
-    compose.setContent {
-      OncompanionTheme(darkTheme = darkTheme) {
-        val density = LocalDensity.current
-        // Fixed formats, so the descriptions read the same on every machine
-        CompositionLocalProvider(
-            LocalDensity provides Density(density.density, fontScale),
-            LocalDateTimeFormats provides DateTimeFormats(Locale.ENGLISH, "dd/MM/uuuu", true),
-        ) {
-          PlanningGrid(
-              view = PlanningView.WEEK,
-              days = week,
-              itemsByDay = items.groupBy { it.timing.dateIn(zone) },
-              sizes = WeekSizes,
-              today = monday,
-              zoneId = zone,
-              locale = Locale.ENGLISH,
-              nowMinute = 9 * 60,
-              onOpenInList = { date, keys -> opened += date to keys },
-          )
-        }
+    compose.setContent { Grid(items, fontScale, darkTheme) }
+  }
+
+  @Composable
+  private fun Grid(items: List<PlanningItem>, fontScale: Float = 1f, darkTheme: Boolean = false) {
+    OncompanionTheme(darkTheme = darkTheme) {
+      val density = LocalDensity.current
+      // Fixed formats, so the descriptions read the same on every machine
+      CompositionLocalProvider(
+          LocalDensity provides Density(density.density, fontScale),
+          LocalDateTimeFormats provides DateTimeFormats(Locale.ENGLISH, "dd/MM/uuuu", true),
+      ) {
+        PlanningGrid(
+            view = PlanningView.WEEK,
+            days = week,
+            itemsByDay = items.groupBy { it.timing.dateIn(zone) },
+            sizes = WeekSizes,
+            today = monday,
+            zoneId = zone,
+            locale = Locale.ENGLISH,
+            nowMinute = 9 * 60,
+            onOpenInList = { date, keys -> opened += date to keys },
+        )
       }
     }
   }
@@ -177,5 +184,22 @@ class PlanningGridTest {
     show(emptyList())
     compose.onNodeWithText("10:00").assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.planning_grid).assertIsDisplayed()
+  }
+
+  @Test
+  fun theGridKeepsItsScrollWhenTheActivityIsRecreated() {
+    val restoration = StateRestorationTester(compose)
+    restoration.setContent { Grid(listOf(appointment)) }
+    val hours =
+        compose.onNode(hasScrollAction() and hasAnyAncestor(hasTestTag(C.Tag.planning_grid)))
+    fun offset() =
+        hours.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+    val opening = offset()
+    hours.performTouchInput { swipeUp() }
+    compose.waitForIdle()
+    val scrolled = offset()
+    assertNotEquals(opening, scrolled)
+    restoration.emulateSavedInstanceStateRestore()
+    assertEquals(scrolled, offset())
   }
 }
