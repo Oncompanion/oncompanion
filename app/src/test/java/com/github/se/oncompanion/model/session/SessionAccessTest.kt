@@ -62,7 +62,7 @@ class SessionAccessTest {
     SessionAccess.freeze()
     val failure = call.await().exceptionOrNull()
     // Not a cancellation: a caller rethrowing those would stay stuck on its spinner
-    assertTrue(failure is IllegalStateException)
+    assertTrue(failure is IllegalStateException && failure !is CancellationException)
     assertTrue(call.isCompleted && !call.isCancelled)
   }
 
