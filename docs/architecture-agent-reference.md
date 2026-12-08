@@ -181,7 +181,9 @@ coroutine cancellation before accessing Firestore.
 The holder retains navigation and drafts across activity recreation. Its `onCleared` releases the
 store on final activity destruction; composition disposal during rotation never clears it. Root
 caregiver saved state belongs to the holder and is wiped together with the store. A user-id change
-also replaces authenticated memory. Signing in promotes the fresh unauthenticated graph so its
+also replaces authenticated memory. The session's composition is keyed by a random key saved in the
+holder's root state, not by the store, so after process death the same user's navigation and its
+entries' saved state (e.g. a typed invite code) come back; a cleared or new session gets a new key. Signing in promotes the fresh unauthenticated graph so its
 post-sign-in navigation callback remains valid; distinct authenticated users never share a store.
 A session generation counter also destroys the store if a fast cleanup completes between UI
 observations, including signing back into the same account. Listener jobs are cancelled and joined before SDK termination. Old flows reject
