@@ -38,7 +38,7 @@ class CaregiverAppointmentRecoveryTest {
   private val appointments = FakeAppointmentRepository()
   private val scheduler = FakeReminderScheduler()
   private val plans = FakeAppointmentReminderPlans()
-  private val now = Instant.parse("2030-01-01T12:00:00Z")
+  private var now = Instant.parse("2030-01-01T12:00:00Z")
   private val coordinator =
       ReconcileCaregiverAppointmentReminders(
           AndroidCaregiverAppointmentReminderText(
@@ -52,7 +52,13 @@ class CaregiverAppointmentRecoveryTest {
           appointments,
           choices,
           members,
-          Clock.fixed(now, ZoneOffset.UTC),
+          object : Clock() {
+            override fun instant(): Instant = now
+
+            override fun getZone(): ZoneId = ZoneOffset.UTC
+
+            override fun withZone(zone: ZoneId): Clock = this
+          },
           ZoneOffset.UTC,
       )
 
@@ -85,6 +91,11 @@ class CaregiverAppointmentRecoveryTest {
         circles.joinedCircles("caregiver") + JoinedCareCircle(patient, "Alex"),
     )
     choices.join("caregiver", patient)
+    setSharing(patient, sharing)
+    appointments.seed(patient, visit())
+  }
+
+  private fun setSharing(patient: String, sharing: Boolean) {
     members.setMembers(
         patient,
         listOf(
@@ -95,7 +106,6 @@ class CaregiverAppointmentRecoveryTest {
             )
         ),
     )
-    appointments.seed(patient, visit())
   }
 
   @Before
@@ -161,7 +171,7 @@ class CaregiverAppointmentRecoveryTest {
   }
 
   @Test
-  fun pausedMissedTimeDoesNotCatchUpAfterReenabling_orRestoringSharing() = runTest {
+  fun pausedMissedTimeDoesNotCatchUpAfterReenabling() = runTest {
     recovery().restore()
     choices.setFollowed("caregiver", "patient", NotificationCategory.APPOINTMENTS, false)
     members.observeError = IllegalStateException("Unreadable membership")
@@ -172,9 +182,30 @@ class CaregiverAppointmentRecoveryTest {
     appointments.seed("patient", visit(now.plusSeconds(1800)))
     recovery().restore()
     assertFalse(scheduler.reminders.containsKey(key()))
-    follow(sharing = false)
+  }
+
+  @Test
+  fun revokedSharingCancelsOnlyItsActiveAlarm_andRestoringAfterDueDoesNotCatchUp() = runTest {
+    follow("another")
+    appointments.seed("another", visit(now.plusSeconds(14400)))
     assertEquals(ReminderRestoration.COMPLETE, recovery().restore())
-    assertFalse(scheduler.reminders.containsKey(key()))
+    assertEquals(setOf(key(), key("another")), scheduler.reminders.keys)
+    val otherReminder = scheduler.reminders.getValue(key("another"))
+
+    setSharing("patient", false)
+    assertEquals(ReminderRestoration.COMPLETE, recovery().restore())
+    assertEquals(setOf(key("another")), scheduler.reminders.keys)
+    assertEquals(otherReminder, scheduler.reminders[key("another")])
+
+    // Only time advances: the original appointment is still upcoming, but its reminder is missed.
+    now = now.plusSeconds(5400)
+    setSharing("patient", true)
+    repeat(2) {
+      assertEquals(ReminderRestoration.COMPLETE, recovery().restore())
+      assertEquals(setOf(key("another")), scheduler.reminders.keys)
+      assertEquals(otherReminder, scheduler.reminders[key("another")])
+    }
+    assertEquals(1, scheduler.scheduled.count { it.key == key() })
   }
 
   @Test
