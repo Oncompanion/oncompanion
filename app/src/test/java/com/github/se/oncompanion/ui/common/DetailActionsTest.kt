@@ -36,6 +36,7 @@ import com.github.se.oncompanion.ui.colorAt
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.buttonLabel
 import com.github.se.oncompanion.ui.theme.lakeColors
+import com.github.se.oncompanion.ui.yOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -76,13 +77,6 @@ class DetailActionsTest {
 
   private fun row(index: Int) = "row_$index"
 
-  private fun yOf(tag: String) =
-      composeTestRule
-          .onNodeWithTag(tag, useUnmergedTree = true)
-          .fetchSemanticsNode()
-          .positionInRoot
-          .y
-
   @Test
   fun actions_showTheirLabels_editAboveDelete_andCallBack() {
     setContent()
@@ -90,7 +84,7 @@ class DetailActionsTest {
     // A button merges its label into itself
     composeTestRule.onNode(hasTestTag(TAGS.edit) and hasText("Edit item")).assertIsDisplayed()
     composeTestRule.onNode(hasTestTag(TAGS.delete) and hasText("Delete item")).assertIsDisplayed()
-    assertTrue(yOf(TAGS.edit) < yOf(TAGS.delete))
+    assertTrue(composeTestRule.yOf(TAGS.edit) < composeTestRule.yOf(TAGS.delete))
 
     composeTestRule.onNodeWithTag(TAGS.edit).performClick()
     composeTestRule.onNodeWithTag(TAGS.delete).performClick()
@@ -119,7 +113,7 @@ class DetailActionsTest {
 
     composeTestRule.onNodeWithTag(row(29)).assertIsDisplayed()
     composeTestRule.onNodeWithTag(TAGS.delete).assertIsFullyVisible()
-    assertTrue(yOf(row(29)) < yOf(TAGS.edit))
+    assertTrue(composeTestRule.yOf(row(29)) < composeTestRule.yOf(TAGS.edit))
   }
 
   @Test
@@ -134,7 +128,7 @@ class DetailActionsTest {
     composeTestRule.onNodeWithTag(CONTENT).performScrollToNode(hasTestTag(TAGS.delete))
 
     composeTestRule.onNodeWithTag(TAGS.delete).assertIsDisplayed()
-    assertTrue(yOf(row(29)) < yOf(TAGS.edit))
+    assertTrue(composeTestRule.yOf(row(29)) < composeTestRule.yOf(TAGS.edit))
   }
 
   @Test

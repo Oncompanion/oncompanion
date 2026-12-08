@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.theme.DarkLakeColors
 import com.github.se.oncompanion.ui.theme.Horizon
 import com.github.se.oncompanion.ui.theme.HorizonDawnBottomDark
@@ -42,9 +43,7 @@ import com.github.se.oncompanion.ui.theme.HorizonDuskTopLight
 import com.github.se.oncompanion.ui.theme.LightLakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.LocalTime
-import kotlin.math.abs
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -110,14 +109,6 @@ class PaperLakeTest {
   private fun skyColor(): Color {
     val pixels = compose.onNodeWithTag(HEADER).captureToImage().toPixelMap()
     return pixels[4, 4]
-  }
-
-  private fun assertSameColor(message: String, expected: Color, actual: Color) {
-    val close =
-        abs(expected.red - actual.red) < 0.02f &&
-            abs(expected.green - actual.green) < 0.02f &&
-            abs(expected.blue - actual.blue) < 0.02f
-    assertTrue("$message: expected $expected, was $actual", close)
   }
 
   @Test

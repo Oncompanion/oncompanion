@@ -17,7 +17,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -44,6 +43,8 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.showKeyboard
+import com.github.se.oncompanion.ui.waitForNoText
+import com.github.se.oncompanion.ui.waitForText
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -100,18 +101,6 @@ class InformationScreenTest {
             uiState = uiState.copy(error = null)
           },
       )
-    }
-  }
-
-  private fun waitForText(text: String) {
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
-    }
-  }
-
-  private fun waitForNoText(text: String) {
-    composeTestRule.waitUntil(timeoutMillis = 10_000) {
-      composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
     }
   }
 
@@ -337,7 +326,7 @@ class InformationScreenTest {
   @Test
   fun content_notSignedInError_showsItsSnackbar() {
     setContent(OnboardingUiState(firstName = "Alex", error = OnboardingError.NOT_SIGNED_IN))
-    waitForText(string(R.string.onboarding_error_not_signed_in))
+    composeTestRule.waitForText(string(R.string.onboarding_error_not_signed_in))
     composeTestRule.onNodeWithText(string(R.string.onboarding_error_not_signed_in)).assertExists()
     assertTextDoesNotExist(R.string.onboarding_error_save_failed)
   }
@@ -345,7 +334,7 @@ class InformationScreenTest {
   @Test
   fun content_saveFailedError_showsItsSnackbar() {
     setContent(OnboardingUiState(firstName = "Alex", error = OnboardingError.SAVE_FAILED))
-    waitForText(string(R.string.onboarding_error_save_failed))
+    composeTestRule.waitForText(string(R.string.onboarding_error_save_failed))
     composeTestRule.onNodeWithText(string(R.string.onboarding_error_save_failed)).assertExists()
     assertTextDoesNotExist(R.string.onboarding_error_not_signed_in)
   }
@@ -356,19 +345,19 @@ class InformationScreenTest {
     assertTextDoesNotExist(R.string.onboarding_error_save_failed)
 
     uiState = OnboardingUiState(firstName = "Alex", error = OnboardingError.SAVE_FAILED)
-    waitForText(string(R.string.onboarding_error_save_failed))
+    composeTestRule.waitForText(string(R.string.onboarding_error_save_failed))
   }
 
   @Test
   fun content_dismissingSnackbar_callsOnErrorShown() {
     setContent(OnboardingUiState(firstName = "Alex", error = OnboardingError.SAVE_FAILED))
-    waitForText(string(R.string.onboarding_error_save_failed))
+    composeTestRule.waitForText(string(R.string.onboarding_error_save_failed))
 
     composeTestRule
         .onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
         .performSemanticsAction(SemanticsActions.Dismiss)
 
-    waitForNoText(string(R.string.onboarding_error_save_failed))
+    composeTestRule.waitForNoText(string(R.string.onboarding_error_save_failed))
     composeTestRule.runOnIdle {
       assertEquals(listOf("errorShown"), events)
       assertNull(uiState.error)
@@ -378,9 +367,9 @@ class InformationScreenTest {
   @Test
   fun content_snackbarTimingOut_callsOnErrorShown() {
     setContent(OnboardingUiState(firstName = "Alex", error = OnboardingError.NOT_SIGNED_IN))
-    waitForText(string(R.string.onboarding_error_not_signed_in))
+    composeTestRule.waitForText(string(R.string.onboarding_error_not_signed_in))
 
-    waitForNoText(string(R.string.onboarding_error_not_signed_in))
+    composeTestRule.waitForNoText(string(R.string.onboarding_error_not_signed_in))
     composeTestRule.runOnIdle { assertEquals(listOf("errorShown"), events) }
   }
 
@@ -551,7 +540,7 @@ class InformationScreenTest {
     val viewModel = setScreen()
     continueButton().performClick()
 
-    waitForText(string(R.string.onboarding_error_save_failed))
+    composeTestRule.waitForText(string(R.string.onboarding_error_save_failed))
     composeTestRule.runOnIdle {
       assertEquals(0, savedCalls)
       assertTrue(profiles.profiles.isEmpty())
@@ -567,7 +556,7 @@ class InformationScreenTest {
     firstNameField().performTextInput("Sam")
     continueButton().performClick()
 
-    waitForText(string(R.string.onboarding_error_not_signed_in))
+    composeTestRule.waitForText(string(R.string.onboarding_error_not_signed_in))
     composeTestRule.runOnIdle {
       assertEquals(0, savedCalls)
       assertTrue(profiles.profiles.isEmpty())
@@ -580,13 +569,13 @@ class InformationScreenTest {
     val viewModel = setScreen()
     firstNameField().performTextInput("Sam")
     continueButton().performClick()
-    waitForText(string(R.string.onboarding_error_not_signed_in))
+    composeTestRule.waitForText(string(R.string.onboarding_error_not_signed_in))
 
     composeTestRule
         .onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
         .performSemanticsAction(SemanticsActions.Dismiss)
 
-    waitForNoText(string(R.string.onboarding_error_not_signed_in))
+    composeTestRule.waitForNoText(string(R.string.onboarding_error_not_signed_in))
     composeTestRule.runOnIdle { assertNull(viewModel.uiState.value.error) }
   }
 

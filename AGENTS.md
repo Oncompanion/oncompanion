@@ -22,6 +22,7 @@ Humans on the team follow the same rules. See [README.md](README.md) for what th
 3. Look for what already exists before writing something new: fakes in `app/src/test`, test helpers in `app/src/androidTest/.../utils`, shared composables in `ui/common`, repositories in `model/`. In particular:
    - rules tests: `allowed()` / `denied()` in `utils/SecurityRulesAssertions.kt`, and the care circle paths (`circle()`, `member()`, `joined()`) in `model/carecircle/CareCirclePaths.kt`;
    - the scan: what ML Kit read on the fictional test prescriptions (`ScannedSheets.sheet(n)`, `app/src/test`).
+   - shared test helpers: a helper two test classes need is declared once, never copied. Unit and Robolectric helpers go in `app/src/test/.../ui/` (`ComposeQueries.kt` for finding and waiting for text, `KeyboardInsets.kt`, `ComponentStyle.kt`, `VirtualMain.kt`), `signedIn` beside `FakeAuthRepository`, and emulator test helpers in `app/src/androidTest/.../utils`.
 4. Only change files the task needs. No drive-by refactors or reformatting of unrelated code.
 5. Ask the team before adding a dependency, changing the build or CI, or changing a convention in this file.
 

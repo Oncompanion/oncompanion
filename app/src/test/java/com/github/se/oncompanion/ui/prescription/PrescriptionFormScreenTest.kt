@@ -81,6 +81,8 @@ import com.github.se.oncompanion.ui.theme.DarkLakeColors
 import com.github.se.oncompanion.ui.theme.LightLakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.StoneColors
+import com.github.se.oncompanion.ui.waitForNoText
+import com.github.se.oncompanion.ui.waitForText
 import java.io.File
 import java.time.Clock
 import java.time.LocalDate
@@ -249,18 +251,6 @@ class PrescriptionFormScreenTest {
         )
       }
       if (themed) OncompanionTheme { content() } else content()
-    }
-  }
-
-  private fun waitForText(text: String) {
-    composeTestRule.waitUntil(5_000) {
-      composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
-    }
-  }
-
-  private fun waitForNoText(text: String) {
-    composeTestRule.waitUntil(10_000) {
-      composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
     }
   }
 
@@ -627,8 +617,8 @@ class PrescriptionFormScreenTest {
     setContent(filled.copy(error = PrescriptionFormError.SAVE_FAILED))
     val message = string(R.string.prescription_form_error_save_failed)
 
-    waitForText(message)
-    waitForNoText(message)
+    composeTestRule.waitForText(message)
+    composeTestRule.waitForNoText(message)
 
     assertEquals(listOf("errorShown"), events)
   }
@@ -637,7 +627,7 @@ class PrescriptionFormScreenTest {
   fun signedOutErrorHasItsOwnMessage() {
     setContent(filled.copy(error = PrescriptionFormError.NOT_SIGNED_IN))
 
-    waitForText(string(R.string.prescription_form_error_not_signed_in))
+    composeTestRule.waitForText(string(R.string.prescription_form_error_not_signed_in))
   }
 
   // ---------- Edit mode ----------
@@ -1151,7 +1141,7 @@ class PrescriptionFormScreenTest {
             PrescriptionFormError.ALREADY_CONFIRMED to R.string.prescription_form_already_confirmed,
         )) {
       composeTestRule.runOnIdle { uiState = toConfirm.copy(error = error) }
-      waitForText(string(message))
+      composeTestRule.waitForText(string(message))
     }
   }
 

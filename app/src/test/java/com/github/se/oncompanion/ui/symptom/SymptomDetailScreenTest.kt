@@ -53,6 +53,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.DeletePhase
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -127,17 +128,6 @@ class SymptomDetailScreenTest {
     }
   }
 
-  private fun assertTextInside(text: String, parentTag: String) {
-    val found =
-        composeTestRule
-            .onAllNodes(
-                hasText(text) and hasAnyAncestor(hasTestTag(parentTag)),
-                useUnmergedTree = true,
-            )
-            .fetchSemanticsNodes()
-    assertTrue("\"$text\" inside $parentTag", found.isNotEmpty())
-  }
-
   private fun signedInAsAlice() =
       FakeAuthRepository(onSignIn = { AuthUser(uid = "alice") }).also {
         runBlocking { it.signInWithGoogle("token") }
@@ -153,7 +143,10 @@ class SymptomDetailScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.symptom_detail_content).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.symptom_detail_error).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.symptom_detail_not_found).assertDoesNotExist()
-    assertTextInside(context.getString(R.string.symptom_detail_title), C.Tag.symptom_detail_screen)
+    composeTestRule.assertTextInside(
+        context.getString(R.string.symptom_detail_title),
+        C.Tag.symptom_detail_screen,
+    )
   }
 
   @Test
@@ -175,11 +168,14 @@ class SymptomDetailScreenTest {
     setContent(loaded.copy(hasError = true), onRetry = { retries++ })
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_detail_error).assertIsDisplayed()
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.symptom_detail_error_title),
         C.Tag.symptom_detail_error,
     )
-    assertTextInside(context.getString(R.string.symptom_error_hint), C.Tag.symptom_detail_error)
+    composeTestRule.assertTextInside(
+        context.getString(R.string.symptom_error_hint),
+        C.Tag.symptom_detail_error,
+    )
     // A load error isn't a connection problem: offline, Firestore serves its cache
     composeTestRule
         .onNode(hasText("connection", substring = true, ignoreCase = true), useUnmergedTree = true)
@@ -193,7 +189,7 @@ class SymptomDetailScreenTest {
     setContent(loaded)
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_detail_not_found).assertIsDisplayed()
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.symptom_detail_not_found_title),
         C.Tag.symptom_detail_not_found,
     )
@@ -204,16 +200,16 @@ class SymptomDetailScreenTest {
   fun entry_showsTitleDateIntensityAndNotes() {
     setContent(loaded.copy(entry = fatigue))
 
-    assertTextInside("Fatigue", C.Tag.symptom_detail_screen)
-    assertTextInside("Oct 5, 2026 · 2:30 PM", C.Tag.symptom_detail_when)
-    assertTextInside("7/10", C.Tag.symptom_detail_intensity)
+    composeTestRule.assertTextInside("Fatigue", C.Tag.symptom_detail_screen)
+    composeTestRule.assertTextInside("Oct 5, 2026 · 2:30 PM", C.Tag.symptom_detail_when)
+    composeTestRule.assertTextInside("7/10", C.Tag.symptom_detail_intensity)
     composeTestRule
         .onNode(
             hasContentDescription("Intensity 7 out of 10") and
                 hasAnyAncestor(hasTestTag(C.Tag.symptom_detail_intensity))
         )
         .assertExists()
-    assertTextInside("After the walk", C.Tag.symptom_detail_notes)
+    composeTestRule.assertTextInside("After the walk", C.Tag.symptom_detail_notes)
     for (heading in listOf(R.string.symptom_detail_symptoms, R.string.symptom_detail_notes)) {
       composeTestRule.onNode(hasText(context.getString(heading)) and isHeading()).assertExists()
     }
@@ -223,7 +219,7 @@ class SymptomDetailScreenTest {
   @Config(qualifiers = "fr-rCH")
   fun detailDateUsesTheFrenchMonthName() {
     setContent(loaded.copy(entry = fatigue))
-    assertTextInside("5 oct. 2026 · 14:30", C.Tag.symptom_detail_when)
+    composeTestRule.assertTextInside("5 oct. 2026 · 14:30", C.Tag.symptom_detail_when)
   }
 
   @Test
@@ -250,7 +246,10 @@ class SymptomDetailScreenTest {
     for ((value, severity) in cases) {
       intensity = value
 
-      assertTextInside(context.getString(severity.label), C.Tag.symptom_detail_intensity)
+      composeTestRule.assertTextInside(
+          context.getString(severity.label),
+          C.Tag.symptom_detail_intensity,
+      )
       val badge =
           composeTestRule
               .onNode(hasContentDescription("Intensity $value out of 10"))
@@ -318,7 +317,7 @@ class SymptomDetailScreenTest {
         loaded.copy(entry = fatigue.copy(types = listOf(SymptomType.FATIGUE, SymptomType.HEADACHE)))
     )
 
-    assertTextInside("Fatigue, Headache", C.Tag.symptom_detail_screen)
+    composeTestRule.assertTextInside("Fatigue, Headache", C.Tag.symptom_detail_screen)
   }
 
   @Test
@@ -327,7 +326,7 @@ class SymptomDetailScreenTest {
         loaded.copy(entry = fatigue.copy(types = listOf(SymptomType.OTHER), otherName = "Hiccups"))
     )
 
-    assertTextInside("Hiccups", C.Tag.symptom_detail_screen)
+    composeTestRule.assertTextInside("Hiccups", C.Tag.symptom_detail_screen)
     composeTestRule.onNodeWithText("Other", substring = true).assertDoesNotExist()
   }
 
@@ -368,13 +367,13 @@ class SymptomDetailScreenTest {
         )
     setContent(loaded.copy(entry = entry))
 
-    assertTextInside("5/10 · Moderate", C.Tag.symptom_detail_symptoms)
-    assertTextInside("3/10 · Mild", C.Tag.symptom_detail_symptoms)
+    composeTestRule.assertTextInside("5/10 · Moderate", C.Tag.symptom_detail_symptoms)
+    composeTestRule.assertTextInside("3/10 · Mild", C.Tag.symptom_detail_symptoms)
     strengthBar(SymptomType.FATIGUE).assertExists()
     strengthBar(SymptomType.NAUSEA).assertExists()
     // Headache was given no strength: its name alone
     strengthBar(SymptomType.HEADACHE).assertDoesNotExist()
-    assertTextInside("Headache", C.Tag.symptom_detail_symptoms)
+    composeTestRule.assertTextInside("Headache", C.Tag.symptom_detail_symptoms)
     composeTestRule.onNodeWithTag(C.Tag.symptom_detail_intensity).assertDoesNotExist()
     // TalkBack says the value in words, not "5 slash 10"
     composeTestRule
@@ -386,7 +385,7 @@ class SymptomDetailScreenTest {
   fun entryFromBeforeStrengths_listsTheNamesOnly_andKeepsItsIntensity() {
     setContent(loaded.copy(entry = fatigue))
 
-    assertTextInside("Fatigue", C.Tag.symptom_detail_symptoms)
+    composeTestRule.assertTextInside("Fatigue", C.Tag.symptom_detail_symptoms)
     strengthBar(SymptomType.FATIGUE).assertDoesNotExist()
     composeTestRule
         .onNode(
@@ -395,7 +394,7 @@ class SymptomDetailScreenTest {
             useUnmergedTree = true,
         )
         .assertDoesNotExist()
-    assertTextInside("7/10", C.Tag.symptom_detail_intensity)
+    composeTestRule.assertTextInside("7/10", C.Tag.symptom_detail_intensity)
   }
 
   @Test
@@ -404,8 +403,8 @@ class SymptomDetailScreenTest {
         loaded.copy(entry = fatigue.copy(types = listOf(SymptomType.OTHER), notes = "Hiccups"))
     )
 
-    assertTextInside("Other", C.Tag.symptom_detail_screen)
-    assertTextInside("Hiccups", C.Tag.symptom_detail_notes)
+    composeTestRule.assertTextInside("Other", C.Tag.symptom_detail_screen)
+    composeTestRule.assertTextInside("Hiccups", C.Tag.symptom_detail_notes)
   }
 
   @Test
@@ -528,8 +527,11 @@ class SymptomDetailScreenTest {
     )
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_delete_dialog).assertIsDisplayed()
-    assertTextInside(context.getString(R.string.symptom_delete_title), C.Tag.symptom_delete_dialog)
-    assertTextInside(
+    composeTestRule.assertTextInside(
+        context.getString(R.string.symptom_delete_title),
+        C.Tag.symptom_delete_dialog,
+    )
+    composeTestRule.assertTextInside(
         context.getString(R.string.symptom_delete_message),
         C.Tag.symptom_delete_dialog,
     )
