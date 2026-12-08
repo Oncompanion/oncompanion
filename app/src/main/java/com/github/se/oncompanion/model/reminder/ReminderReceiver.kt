@@ -16,9 +16,15 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import com.github.se.oncompanion.MainActivity
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.domain.reminder.CaregiverAppointmentReminderAccess
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.session.PreferencesCleanupJournal
 import com.github.se.oncompanion.model.session.SessionAccess
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Delivers only this account's reminders; permission loss and incomplete sign-out fail closed. */
 class ReminderReceiver : BroadcastReceiver() {
@@ -31,11 +37,40 @@ class ReminderReceiver : BroadcastReceiver() {
     val text = intent.getStringExtra(AlarmReminderScheduler.TEXT) ?: return
     val version = intent.getStringExtra(AlarmReminderScheduler.VERSION) ?: return
     try {
-      deliver(context, uri, parts[0], title, text, version)
+      if (parts[1] == CaregiverAppointmentReminderAccess.FEATURE) {
+        deliverCaregiver(context.applicationContext, uri, parts, title, text, version)
+      } else deliver(context, uri, parts[0], title, text, version)
     } catch (_: IllegalStateException) {
       // Session cleanup or unavailable authentication must not reveal appointment content.
     } catch (_: SecurityException) {
       // Android can revoke notification access between the check and notify.
+    }
+  }
+
+  // A bounded asynchronous access read also works when an alarm cold-starts the process.
+  private fun deliverCaregiver(
+      context: Context,
+      uri: Uri,
+      parts: List<String>,
+      title: String,
+      text: String,
+      version: String,
+  ) {
+    val pending = goAsync()
+    CoroutineScope(Dispatchers.Main.immediate).launch {
+      try {
+        val allowed =
+            withTimeoutOrNull(5_000) {
+              CaregiverAppointmentReminderAccess()
+                  .observe(parts[0], parts[2], delivery = true)
+                  .first() != null
+            }
+        if (allowed == true) deliver(context, uri, parts[0], title, text, version)
+      } catch (_: Exception) {
+        // Unknown access and session changes must not expose patient details.
+      } finally {
+        pending.finish()
+      }
     }
   }
 

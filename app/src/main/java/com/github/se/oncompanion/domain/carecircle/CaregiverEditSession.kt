@@ -2,7 +2,7 @@
 
 package com.github.se.oncompanion.domain.carecircle
 
-/** Tracks the permission under which an editor started a mutation. */
+/** Tracks the permission under which a caregiver started a mutation. */
 internal class CaregiverEditSession {
   private var actor: String? = null
 
@@ -10,7 +10,7 @@ internal class CaregiverEditSession {
   var generation: Int = 0
     private set
 
-  /** Allows edits for the actor whose access was confirmed. */
+  /** Allows mutations for the actor whose access was confirmed. */
   fun grant(uid: String) {
     if (actor != uid) {
       generation++

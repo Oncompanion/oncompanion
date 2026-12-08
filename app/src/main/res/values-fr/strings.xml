@@ -169,6 +169,8 @@
     <string name="symptom_edit_error_title">Impossible de charger cette entrée</string>
     <string name="symptom_detail_edit">Modifier l’entrée</string>
     <string name="symptom_edit_error_hint">Veuillez réessayer.</string>
+    <string name="caregiver_add_error_title">Impossible de vérifier les autorisations</string>
+    <string name="symptom_add_unavailable_hint">Vous n\'avez pas l\'autorisation d\'ajouter des symptômes pour cette personne.</string>
     <string name="symptom_edit_unavailable_title">Modification indisponible</string>
     <string name="symptom_edit_unavailable_hint">Vous n\'avez pas l\'autorisation de modifier cette entrée.</string>
     <string name="symptom_journal_error_title_for">Impossible de charger les symptômes de %1$s</string>
@@ -327,6 +329,15 @@
     <string name="symptom_summary_pdf_footer_no_name">Créé avec oncompanion. Un relevé de ce qui a été noté, pas un avis médical.</string>
     <string name="symptom_summary_pdf_page">%1$d / %2$d</string>
     <string name="symptom_summary_pdf_file_name">Résumé des symptômes %1$s</string>
+    <string name="symptom_add_types_for">Que ressent %1$s\u202F?</string>
+    <string name="symptom_add_when_for">Quand ces symptômes sont-ils apparus chez %1$s\u202F?</string>
+    <string name="symptom_add_date_time_hint_for">Réglé sur maintenant. Modifiez la date ou l’heure si les symptômes de %1$s sont apparus plus tôt.</string>
+    <string name="symptom_add_notes_title_for">Décrivez comment se sent %1$s</string>
+    <string name="symptom_add_error_not_signed_in_for">Vous êtes déconnecté. Reconnectez-vous pour enregistrer les symptômes de %1$s.</string>
+    <string name="symptom_add_error_save_failed_for">Impossible d’enregistrer les symptômes de %1$s. Veuillez réessayer.</string>
+    <string name="symptom_add_strength_question_for">Quelle est l’intensité de ce symptôme chez %1$s (%2$s)\u202F? (facultatif)</string>
+    <string name="symptom_add_strength_question_plural_for">Quelle est l’intensité de ces symptômes chez %1$s (%2$s)\u202F? (facultatif)</string>
+    <string name="symptom_week_hint_for">La hauteur de la barre représente la gêne ressentie par %1$s ce jour-là.</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>
@@ -468,6 +479,9 @@
     <string name="appointment_detail_retry">Réessayer</string>
     <string name="appointment_detail">Détails</string>
     <string name="appointment_unavailable">Ce rendez-vous est indisponible.</string>
+    <string name="caregiver_add_unavailable_title">Ajout indisponible</string>
+    <string name="caregiver_add_discarded_draft">Vos modifications non enregistrées ont été supprimées.</string>
+    <string name="appointment_add_unavailable_hint">Vous n\'avez pas l\'autorisation d\'ajouter des rendez-vous pour cette personne.</string>
     <string name="appointment_detail_failed">Impossible de charger votre rendez-vous. Veuillez réessayer.</string>
     <string name="appointment_date_time">Date et heure</string>
     <string name="appointment_detail_location">Lieu</string>
