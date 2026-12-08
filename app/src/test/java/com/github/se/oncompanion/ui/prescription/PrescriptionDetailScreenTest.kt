@@ -28,6 +28,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
@@ -44,12 +48,14 @@ import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.DeletePhase
+import com.github.se.oncompanion.ui.showNavigationBar
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -808,6 +814,49 @@ class PrescriptionDetailScreenTest {
 
     composeTestRule.onNodeWithText("Anne doesn't share Prescriptions with you").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.prescription_detail_not_found).assertDoesNotExist()
+  }
+
+  // ----- Above the system's navigation -----
+
+  private fun boundsOf(tag: String) =
+      composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+  private fun navigationBar() =
+      with(composeTestRule.density) { 48.dp.roundToPx() }
+          .also { composeTestRule.showNavigationBar(Insets.of(0, 0, 0, it)) }
+
+  @Test
+  fun edit_staysAboveTheNavigation_andTheDockReachesTheBottom() {
+    setContent(shown)
+    val bar = navigationBar()
+
+    val screen = boundsOf(C.Tag.prescription_detail_screen)
+    assertEquals(screen.bottom, boundsOf(C.Tag.prescription_detail_dock).bottom, 1f)
+    assertTrue(boundsOf(C.Tag.prescription_detail_edit_button).bottom <= screen.bottom - bar)
+  }
+
+  @Test
+  fun readOnlyCaregiver_scrolledToTheEnd_seesItAboveTheNavigation() {
+    // Enough medications to scroll, and no dock to keep clear of the navigation
+    val many = (1..8).map { ondansetron.copy(id = "m$it", name = "Ondansetron $it") }
+    setCaregiverContent(
+        shown.copy(prescription = chemo.copy(medications = many), canChange = false)
+    )
+    val bar = navigationBar()
+    composeTestRule.onNodeWithTag(C.Tag.prescription_detail_content).performTouchInput {
+      repeat(5) { swipeUp() }
+    }
+
+    val end =
+        composeTestRule
+            .onAllNodes(
+                hasAnyAncestor(hasTestTag(C.Tag.prescription_detail_content)),
+                useUnmergedTree = true,
+            )
+            .fetchSemanticsNodes()
+            .maxOf { it.boundsInRoot.bottom }
+    val navigationTop = boundsOf(C.Tag.prescription_detail_screen).bottom - bar
+    assertTrue("The end at $end px, the navigation from $navigationTop px", end <= navigationTop)
   }
 
   // ---- a prescription a caregiver added ----

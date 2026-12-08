@@ -137,14 +137,19 @@ fun PrescriptionDetailContent(
     modifier: Modifier = Modifier,
     caregiverOf: String? = null,
 ) {
+  val showsDock =
+      uiState.load == PrescriptionsLoad.SHOWN && uiState.prescription != null && uiState.canEdit
   Scaffold(
       modifier = modifier.testTag(C.Tag.prescription_detail_screen),
       // The cards sit on the stone page, as on the list
       containerColor = MaterialTheme.lakeColors.stone.page,
       contentColor = MaterialTheme.colorScheme.onSurface,
-      // The dock keeps clear of the system's navigation at the bottom itself
+      // The dock keeps clear of the system's navigation at the bottom itself; without it, the
+      // page does
       contentWindowInsets =
-          WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+          if (showsDock)
+              WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
+          else WindowInsets.safeDrawing,
       topBar = {
         LakeTopAppBar(
             title = stringResource(R.string.prescription_detail_title),
