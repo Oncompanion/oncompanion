@@ -10,7 +10,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
@@ -51,7 +51,9 @@ class FakeEventRepository(
   override suspend fun getEvent(id: String): Event? = entries.value.find { it.id == id }
 
   override fun observeEvent(id: String): Flow<EventLookup> =
-      flowOf(events.find { it.id == id }?.let(EventLookup::Found) ?: EventLookup.Gone)
+      entries
+          .map { all -> all.find { it.id == id }?.let(EventLookup::Found) ?: EventLookup.Gone }
+          .distinctUntilChanged()
 
   companion object {
     /** A few sample events, in the days following [today]. */

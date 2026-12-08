@@ -205,7 +205,12 @@ private fun SessionNavHost(
   val currentEntry by navController.currentBackStackEntryAsState()
   LaunchedEffect(reminderTarget, currentEntry, chosenPatient) {
     if (
-        reminderTarget?.kind == ReminderTarget.Kind.CAREGIVER_APPOINTMENT &&
+        reminderTarget != null &&
+            reminderTarget.kind in
+                setOf(
+                    ReminderTarget.Kind.CAREGIVER_APPOINTMENT,
+                    ReminderTarget.Kind.CAREGIVER_EVENT,
+                ) &&
             canOpenReminder(currentEntry?.destination)
     ) {
       val patient = reminderTarget.id.substringBefore('/')
@@ -214,7 +219,11 @@ private fun SessionNavHost(
             FollowedPatient(
                 patient,
                 requireNotNull(reminderTarget.patientFirstName),
-                setOf(CarePermission.PLANNING),
+                setOf(
+                    if (reminderTarget.kind == ReminderTarget.Kind.CAREGIVER_EVENT)
+                        CarePermission.EVENTS
+                    else CarePermission.PLANNING
+                ),
             )
         )
         navigationActions.navigateAndClearBackStack(Route.OVERVIEW)

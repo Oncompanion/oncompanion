@@ -27,6 +27,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -324,6 +325,95 @@ class M1EndToEndTest {
               failure = "The caregiver reminder must open the patient's appointment",
           )
           .assertIsDisplayed()
+    } finally {
+      ReminderSchedulerProvider.scheduler.cancel(key)
+      opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
+      instrumentation.removeMonitor(monitor)
+    }
+  }
+
+  /** A live caregiver event alarm posts and opens the matching patient registration. */
+  @Test
+  fun caregiverEventReminder_activatesAndOpensThePatientsEvent() {
+    val context = compose.activity.applicationContext
+    installReminderRuntime(context)
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    if (Build.VERSION.SDK_INT >= 33)
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    if (Build.VERSION.SDK_INT >= 31)
+        instrumentation.uiAutomation
+            .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+            .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+    val patient = "reminder-patient-$run"
+    val owner = runBlocking {
+      val caregiver = EmulatorTestData.createUser("caregiver-event-reminder")
+      EmulatorTestData.createProfile("CAREGIVER", "Sam")
+      EmulatorTestData.createRawDocument(
+          "users/$patient/circle",
+          caregiver,
+          """{"firstName":{"stringValue":"Sam"},"permissions":{"arrayValue":{"values":[{"stringValue":"EVENTS"}]}}}""",
+      )
+      EmulatorTestData.createRawDocument(
+          "users/$caregiver/patients",
+          patient,
+          """{"patientFirstName":{"stringValue":"Alex"}}""",
+      )
+      EmulatorTestData.createRawDocument(
+          "events",
+          ligueEvent,
+          """{"title":{"stringValue":"Community workshop"},"place":{"stringValue":"Fictional hall"},"summary":{"stringValue":"Fictional workshop"},"description":{"stringValue":"Fictional event for testing"},"startAt":{"timestampValue":"${Instant.now().plusSeconds(1800)}"}}""",
+      )
+      EmulatorTestData.createRawDocument(
+          "users/$patient/eventRegistrations",
+          ligueEvent,
+          """{"confirmedAt":{"timestampValue":"${Instant.now()}"}}""",
+      )
+      caregiver
+    }
+    val key = ReminderKey(owner, "caregiver-event", "$patient/$ligueEvent")
+    val manager = context.getSystemService(NotificationManager::class.java)
+    val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
+    var opened: android.app.Activity? = null
+    try {
+      context.startActivity(
+          android.content
+              .Intent(context, MainActivity::class.java)
+              .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+      )
+      opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
+      assertTrue(opened != null)
+      compose.waitUntil(15_000) {
+        manager.activeNotifications.any { it.tag == key.uri().toString() }
+      }
+      val posted = manager.activeNotifications.single { it.tag == key.uri().toString() }
+      assertTrue(
+          posted.notification.extras
+              .getString(android.app.Notification.EXTRA_TITLE)
+              .orEmpty()
+              .startsWith("Alex")
+      )
+      val device = UiDevice.getInstance(instrumentation)
+      device.openNotification()
+      val notification = device.wait(Until.findObject(By.text("Alex · Community workshop")), 5_000)
+      assertTrue("The Android shade shows the caregiver event notification", notification != null)
+      device.takeScreenshot(File(context.cacheDir, "caregiver-event-notification.png"))
+      notification.click()
+      ui.waitFor(
+              hasTestTag(C.Tag.event_detail_screen),
+              failure = "The caregiver reminder opens the patient's event",
+          )
+          .assertIsDisplayed()
+      compose
+          .onNodeWithText(
+              context.getString(R.string.event_detail_registration_confirmed_by_patient, "Alex")
+          )
+          .performScrollTo()
+          .assertIsDisplayed()
+      UiDevice.getInstance(instrumentation)
+          .takeScreenshot(File(context.cacheDir, "caregiver-event-detail.png"))
     } finally {
       ReminderSchedulerProvider.scheduler.cancel(key)
       opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }

@@ -310,6 +310,81 @@ class AppNavHostTest {
     }
   }
 
+  @Test fun caregiverEventReminderSelectsItsPatient() = openCaregiverEventReminder(false)
+
+  @Test
+  fun caregiverEventReminderSwitchesPatientAndClearsPreviousScreens() =
+      openCaregiverEventReminder(true)
+
+  private fun openCaregiverEventReminder(anotherPatientOpen: Boolean) {
+    val (auth, invites, circles) =
+        followingCaregiver(
+            "p-anne" to "Anne",
+            "p-paul" to "Paul",
+            shared = setOf(CarePermission.EVENTS),
+        )
+    val previous = EventRegistrationRepositoryProvider.repository
+    val registrations = FakeEventRegistrationRepository()
+    registrations.confirm("p-paul", "workshop")
+    EventRegistrationRepositoryProvider.repository = registrations
+    val event =
+        com.github.se.oncompanion.model.event.Event(
+            "workshop",
+            "Community workshop",
+            "Hall",
+            java.time.LocalDateTime.now().plusHours(2),
+            summary = "",
+            description = "",
+        )
+    var consumed = false
+    try {
+      setNavHost(
+          Route.WHOSE_CARE,
+          careCircleRepository = circles,
+          careCircleInviteRepository = invites,
+          eventRepository = FakeEventRepository(listOf(event)),
+          authRepository = auth,
+          onReminderHandled = {
+            if (consumed) false
+            else {
+              consumed = true
+              true
+            }
+          },
+      )
+      if (anotherPatientOpen) {
+        waitForTag(C.Tag.whoseCarePatient("p-anne"))
+        composeTestRule.onNodeWithTag(C.Tag.whoseCarePatient("p-anne")).performClick()
+        waitForTag(C.Tag.caregiver_overview_screen)
+        composeTestRule.runOnIdle {
+          NavigationActions(navController).navigateTo(Screen.eventDetail("workshop"))
+        }
+        waitForTag(C.Tag.event_detail_screen)
+      }
+      composeTestRule.runOnIdle {
+        queuedReminder =
+            ReminderTarget(ReminderTarget.Kind.CAREGIVER_EVENT, "p-paul/workshop", "Paul")
+      }
+      val registered =
+          context.getString(R.string.event_detail_registration_confirmed_by_patient, "Paul")
+      composeTestRule.waitUntil(5_000) {
+        composeTestRule.onAllNodesWithText(registered).fetchSemanticsNodes().isNotEmpty()
+      }
+      composeTestRule.onNodeWithText(registered).assertIsDisplayed()
+      composeTestRule.runOnIdle {
+        assertEquals(Screen.EVENT_DETAIL, navController.currentDestination?.route)
+        assertTrue(consumed)
+        NavigationActions(navController).goBack()
+      }
+      waitForTag(C.Tag.caregiver_overview_screen)
+      composeTestRule
+          .onNodeWithTag(C.Tag.caregiver_overview_day_title)
+          .assertTextContains(context.getString(R.string.caregiver_overview_day, "Paul"))
+    } finally {
+      EventRegistrationRepositoryProvider.repository = previous
+    }
+  }
+
   @Test
   fun caregiverReminder_selectsItsPatientBeforeOpeningTheAppointment() =
       openCaregiverReminder(anotherPatientOpen = false)

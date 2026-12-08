@@ -19,6 +19,7 @@ internal fun ReminderTarget.route(): String =
     when (kind) {
       ReminderTarget.Kind.APPOINTMENT -> Screen.appointmentDetail(id)
       ReminderTarget.Kind.CAREGIVER_APPOINTMENT -> Screen.appointmentDetail(id.substringAfter('/'))
+      ReminderTarget.Kind.CAREGIVER_EVENT -> Screen.eventDetail(id.substringAfter('/'))
       ReminderTarget.Kind.EVENT -> Screen.eventDetail(id)
       ReminderTarget.Kind.PRESCRIPTION -> Screen.prescriptionDetail(id)
       // A deleted appointment gives the default summary: the summary doesn't need it to exist

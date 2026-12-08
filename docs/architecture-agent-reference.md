@@ -1095,3 +1095,24 @@ patient's name prefixed and notes excluded.
 To edit a diagram, open its `.excalidraw` file on [excalidraw.com](https://excalidraw.com) (Menu → Open), make your changes, then save it back to the same file and export it with *Export image → SVG* (keep "Embed scene" off) to overwrite its `.svg`. Coding agents edit the `.excalidraw` JSON directly instead (see [AGENTS.md](../AGENTS.md)) and regenerate the `.svg` files with `npm ci && npm run export` in `scripts/diagrams` (Node 20 or later), which gives the same result as excalidraw.com. Commit both files in the same PR as the code change, and give a planned box its layer's color once it is built.
 
 Follow the element, label and binding rules in [AGENTS.md](../AGENTS.md#pull-requests).
+
+
+## Caregiver event reminder activation
+
+`CaregiverEventRemindersProvider` installs a separate caregiver-event receipt store before the
+Activity's `RemindersViewModel` starts. Its independent collector repairs undelivered alarms on
+sign-in and resume, observing Events sharing, registration confirmations and per-patient choices.
+Sign-out cancels tracked alarms before clearing those account-scoped receipts.
+
+`CaregiverEventReminderAccess` checks caregiver role, confirmed Events membership and followed
+identity before reading the patient's registration. Delivery also requires that patient's Events
+preference and a known upcoming event. The receiver takes the first access answer within a
+five-second bound; unknown, missing, revoked or failed reads suppress the post without consuming
+it. Account identity, sign-out cleanup and delivery version are checked again at posting.
+Remote changes apply once synchronized to the device, including its offline cache.
+
+A tap retains only caregiver and patient/event identifiers through sign-in and rotation. It checks
+live access and the registration; the notification category preference does not block an already
+shown notification's tap. Navigation selects that patient, clears the previous patient's screens,
+and opens the existing event detail. Historical taps can open a started event; delivery cannot.
+Caregiver event cache-only reboot restoration is not active.

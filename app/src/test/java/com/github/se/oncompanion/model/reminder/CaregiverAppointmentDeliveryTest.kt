@@ -9,6 +9,7 @@ import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
 import com.github.se.oncompanion.model.auth.*
 import com.github.se.oncompanion.model.carecircle.*
+import com.github.se.oncompanion.model.event.*
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.user.*
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
@@ -35,6 +36,17 @@ class CaregiverAppointmentDeliveryTest {
   private val members = FakeCareCircleRepository()
   private val circles = FakeCareCircleInviteRepository()
   private val preferences = FakeNotificationPreferencesRepository()
+  private val registrations = FakeEventRegistrationRepository()
+  private val event =
+      Event(
+          "workshop",
+          "Yoga",
+          "Hall",
+          java.time.LocalDateTime.now().plusHours(2),
+          summary = "",
+          description = "",
+      )
+  private val events = FakeEventRepository(listOf(event))
   private val dispatcher = StandardTestDispatcher()
   private val scheduler = AlarmReminderScheduler(context)
   private val alarms = context.getSystemService(AlarmManager::class.java)
@@ -46,6 +58,8 @@ class CaregiverAppointmentDeliveryTest {
           CareCircleRepositoryProvider.repository,
           CareCircleInviteRepositoryProvider.repository,
           NotificationPreferencesRepositoryProvider.repository,
+          EventRegistrationRepositoryProvider.repository,
+          EventRepositoryProvider.repository,
       )
 
   @Before
@@ -55,6 +69,8 @@ class CaregiverAppointmentDeliveryTest {
         SessionAccess.reopen()
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         org.robolectric.shadows.ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        EventRegistrationRepositoryProvider.repository = registrations
+        EventRepositoryProvider.repository = events
         AuthRepositoryProvider.repository = auth
         UserProfileRepositoryProvider.repository = profiles
         CareCircleRepositoryProvider.repository = members
@@ -83,9 +99,78 @@ class CaregiverAppointmentDeliveryTest {
     CareCircleInviteRepositoryProvider.repository = previous[3] as CareCircleInviteRepository
     NotificationPreferencesRepositoryProvider.repository =
         previous[4] as NotificationPreferencesRepository
+    EventRegistrationRepositoryProvider.repository = previous[5] as EventRegistrationRepository
+    EventRepositoryProvider.repository = previous[6] as EventRepository
     Dispatchers.resetMain()
     SessionAccess.reopen()
   }
+
+  @Test
+  fun caregiverEventDeliveryChecksCurrentRegistrationEventAccessAndPermission() =
+      runTest(dispatcher) {
+        val key = ReminderKey("caregiver", "caregiver-event", "patient/workshop")
+        members.setMembers(
+            "patient",
+            listOf(
+                CareCircleMember("caregiver", "Sam", permissions = setOf(CarePermission.EVENTS))
+            ),
+        )
+        registrations.confirm("patient", "workshop")
+        for (reason in
+            listOf(
+                "allowed",
+                "registration",
+                "sharing",
+                "off",
+                "expired",
+                "missing",
+                "unknown",
+                "error",
+                "account",
+                "cleanup",
+            )) {
+          events.seed(event)
+          members.unconfirmedMembers = emptySet()
+          members.setMembers(
+              "patient",
+              listOf(
+                  CareCircleMember("caregiver", "Sam", permissions = setOf(CarePermission.EVENTS))
+              ),
+          )
+          registrations.confirm("patient", "workshop")
+          registrations.observeError = null
+          auth.signInWithGoogle("caregiver")
+          preferences.setFollowed("caregiver", "patient", NotificationCategory.EVENTS, true)
+          scheduler.schedule(Reminder(key, Instant.now(), "Alex · Yoga", "Tomorrow · Hall"))
+          when (reason) {
+            "registration" -> registrations.remove("patient", "workshop")
+            "sharing" -> members.setMembers("patient", emptyList())
+            "off" ->
+                preferences.setFollowed("caregiver", "patient", NotificationCategory.EVENTS, false)
+            "expired" ->
+                events.seed(
+                    event.copy(startDateTime = java.time.LocalDateTime.now().minusMinutes(1))
+                )
+            "missing" -> events.seed()
+            "unknown" -> members.unconfirmedMembers = setOf("patient" to "caregiver")
+            "error" -> registrations.observeError = IllegalStateException()
+            "account" -> auth.signInWithGoogle("another")
+            "cleanup" -> SessionAccess.block()
+          }
+          shadowOf(alarms).scheduledAlarms.last().operation!!.send()
+          org.robolectric.shadows.ShadowLooper.idleMainLooper()
+          runCurrent()
+          assertEquals(reason, reason == "allowed", manager.activeNotifications.isNotEmpty())
+          assertEquals(reason, reason == "allowed", scheduler.wasDelivered(key))
+          if (reason == "allowed") {
+            val posted = manager.activeNotifications.single().notification
+            assertEquals(key.uri(), shadowOf(posted.contentIntent).savedIntent.data)
+            assertTrue(posted.actions.isNullOrEmpty())
+          }
+          SessionAccess.reopen()
+          scheduler.cancel(key)
+        }
+      }
 
   @Test
   fun deliveredReminderHasPatientIdentityAndNoPatientSummaryAction() =
