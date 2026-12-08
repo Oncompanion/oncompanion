@@ -54,6 +54,15 @@
     <string name="planning_view_coming_soon">This view is coming soon.</string>
     <string name="planning_error_for">Couldn\'t load %1$s\'s planning.</string>
     <string name="planning_error_hint">Please try again.</string>
+    <!-- An entry on the hour grid, read by screen readers: its day, type, title, start and end times -->
+    <string name="planning_grid_entry">%1$s, %2$s, %3$s, %4$s to %5$s</string>
+    <!-- On the hour grid, a block standing for the entries that don't fit beside the others -->
+    <string name="planning_grid_more">+%1$d</string>
+    <!-- The "+n" block read by screen readers: its day, how many entries it holds, then their titles -->
+    <plurals name="planning_grid_more_description">
+        <item quantity="one">%2$s, %1$d more entry: %3$s</item>
+        <item quantity="other">%2$s, %1$d more entries: %3$s</item>
+    </plurals>
 
     <!-- Placeholder titles, replaced when each screen is implemented -->
     <string name="onboarding_role_title">Who are you?</string>
