@@ -4,11 +4,14 @@
 
 package com.github.se.oncompanion.ui.appointment
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.text.TextStyle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.model.appointment.*
 import com.github.se.oncompanion.model.settings.DateFormatPreference
@@ -19,6 +22,7 @@ import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.common.SavePhase
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.*
 import java.util.Locale
 import kotlinx.coroutines.test.runTest
@@ -426,5 +430,42 @@ class AppointmentFormScreenTest {
     show(state(), caregiverOf = "Anne")
     compose.onNodeWithText("Add an appointment for Anne").assertIsDisplayed()
     compose.onNodeWithText("Add appointment").assertDoesNotExist()
+  }
+
+  @Test
+  fun loadFailureOnThePageIsReadableInBothThemes() {
+    var dark by mutableStateOf(false)
+    var onSurface = Color.Unspecified
+    var body = TextStyle.Default
+    compose.setContent {
+      OncompanionTheme(darkTheme = dark) {
+        onSurface = MaterialTheme.colorScheme.onSurface
+        body = MaterialTheme.typography.bodyLarge
+        AppointmentFormContent(
+            state().copy(load = AppointmentFormLoad.FAILED),
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+            {},
+        )
+      }
+    }
+    for (theme in listOf(false, true)) {
+      compose.runOnIdle { dark = theme }
+      // The expected colors are read from the recomposed theme
+      compose.waitForIdle()
+      compose
+          .onNodeWithText(
+              "Couldn't load your appointment. Please try again.",
+              useUnmergedTree = true,
+          )
+          .assertTextStyle(body, onSurface)
+    }
   }
 }

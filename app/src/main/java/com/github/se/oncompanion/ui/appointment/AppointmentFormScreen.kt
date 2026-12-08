@@ -141,6 +141,8 @@ fun AppointmentFormContent(
   Scaffold(
       modifier = modifier.testTag(C.Tag.appointment_screen).imePadding(),
       containerColor = MaterialTheme.lakeColors.stone.page,
+      // The default content color is dark: text on the page would vanish in the dark theme
+      contentColor = MaterialTheme.colorScheme.onSurface,
       snackbarHost = { LakeSnackbarHost(snackbar) },
       topBar = { if (!compact || !isReady) FormTopBar(state, caregiverOf, onBack) },
       bottomBar = { if (!compact && isReady) SaveBar(state, onSave) },

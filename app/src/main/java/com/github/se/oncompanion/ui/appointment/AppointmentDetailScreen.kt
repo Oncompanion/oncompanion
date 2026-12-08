@@ -104,6 +104,8 @@ fun AppointmentDetailContent(
   Scaffold(
       modifier = Modifier.testTag(C.Tag.appointment_detail_screen),
       containerColor = MaterialTheme.lakeColors.stone.page,
+      // The default content color is dark: text on the page would vanish in the dark theme
+      contentColor = MaterialTheme.colorScheme.onSurface,
       topBar = {
         LakeTopAppBar(
             title = stringResource(R.string.appointment_detail),
