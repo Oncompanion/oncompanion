@@ -1,6 +1,7 @@
 <!-- Co-authored-by: ChatGPT <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
+<!-- Co-authored-by: GitHub Copilot <copilot@github.com> -->
 <resources>
     <string name="app_name">oncompanion</string>
     <!-- Planning -->
@@ -183,7 +184,7 @@
         <item quantity="one">%1$d of %2$d dose taken today</item>
         <item quantity="other">%1$d of %2$d doses taken today</item>
     </plurals>
-    <!-- The check-in's button to say how you feel instead of tapping a tile -->
+    <!-- Button at the bottom of the Overview check-in card; keep the label short and connected to the question above -->
     <string name="overview_speak">Speak how you feel</string>
     <!-- The check-in's sheet, opened by a tile: what was felt, how strong, when, a note -->
     <string name="overview_check_in_sheet_title">What do you feel?</string>
