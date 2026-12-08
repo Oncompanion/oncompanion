@@ -86,7 +86,6 @@ fun AppointmentFormScreen(
  * @param caregiverOf the patient's first name when a caregiver adds or edits for them: the title
  *   says whose planning it is
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppointmentFormContent(
     state: AppointmentFormUiState,
@@ -129,67 +128,16 @@ fun AppointmentFormContent(
     }
   }
   val compact = isCompactHeight()
-  val topBar: @Composable () -> Unit = {
-    TopAppBar(
-        title = {
-          Text(
-              when {
-                // A caregiver edits the patient's appointment
-                state.isEditing && caregiverOf != null ->
-                    stringResource(R.string.appointment_edit_for, caregiverOf)
-                state.isEditing -> stringResource(R.string.appointment_edit)
-                caregiverOf != null -> stringResource(R.string.appointment_add_for, caregiverOf)
-                else -> stringResource(R.string.appointment_add)
-              }
-          )
-        },
-        navigationIcon = {
-          IconButton(onBack, Modifier.testTag(C.Tag.appointment_back)) {
-            Icon(
-                painterResource(R.drawable.ic_arrow_back),
-                stringResource(R.string.appointment_back),
-            )
-          }
-        },
-    )
-  }
+  val addingUnavailable = state.isAddingForPatient && state.load == AppointmentFormLoad.UNAVAILABLE
+  val topBar: @Composable () -> Unit = { AppointmentFormTopBar(state, caregiverOf, onBack) }
   // Short windows let the header scroll too, leaving room for the focused field.
   Scaffold(
       modifier = modifier.imePadding().testTag(C.Tag.appointment_screen),
       snackbarHost = { LakeSnackbarHost(snackbar) },
-      topBar = { if (!compact) topBar() },
+      topBar = { if (!compact || addingUnavailable) topBar() },
   ) { padding ->
     if (state.load != AppointmentFormLoad.READY) {
-      Column(
-          Modifier.padding(padding)
-              .verticalScroll(rememberScrollState())
-              .padding(24.dp)
-              .testTag(C.Tag.appointment_form_feedback)
-      ) {
-        if (compact) topBar()
-        if (state.load == AppointmentFormLoad.LOADING)
-            CircularProgressIndicator(Modifier.testTag(C.Tag.appointment_form_loading))
-        else {
-          Text(
-              stringResource(
-                  when (state.load) {
-                    AppointmentFormLoad.NOT_SIGNED_IN -> R.string.appointment_edit_signed_out
-                    AppointmentFormLoad.FAILED -> R.string.appointment_detail_failed
-                    else -> R.string.appointment_unavailable
-                  }
-              )
-          )
-          if (state.load == AppointmentFormLoad.FAILED)
-              onRetry?.let { retry ->
-                LakeButton(
-                    text = stringResource(R.string.appointment_detail_retry),
-                    onClick = retry,
-                    style = LakeButtonStyle.Text,
-                    modifier = Modifier.testTag(C.Tag.appointment_form_retry),
-                )
-              }
-        }
-      }
+      AppointmentFormFeedback(state, onRetry, Modifier.padding(padding)) { if (compact) topBar() }
       return@Scaffold
     }
     Column(
@@ -200,130 +148,17 @@ fun AppointmentFormContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       if (compact) topBar()
-      LakeTextField(
-          state.title,
-          onTitleChange,
-          enabled = state.editable,
-          label = { Text(stringResource(R.string.appointment_title)) },
-          singleLine = true,
-          isError =
-              (state.titleTouched && state.title.isBlank()) ||
-                  state.title.trim().length > Appointment.MAX_TITLE_LENGTH,
-          supportingText = {
-            Text(
-                when {
-                  state.title.trim().length > Appointment.MAX_TITLE_LENGTH ->
-                      pluralStringResource(
-                          R.plurals.appointment_text_limit,
-                          Appointment.MAX_TITLE_LENGTH,
-                          Appointment.MAX_TITLE_LENGTH,
-                      )
-                  state.titleTouched && state.title.isBlank() ->
-                      stringResource(R.string.appointment_title_missing)
-                  else -> stringResource(R.string.appointment_required)
-                }
-            )
-          },
-          modifier = Modifier.fillMaxWidth().testTag(C.Tag.appointment_title),
-      )
-      ClickableReadOnlyField(
-          formats.date(state.date),
-          stringResource(R.string.appointment_date),
+      AppointmentTitleField(state, onTitleChange)
+      AppointmentDateTimeFields(
+          state,
           { if (state.editable) dateOpen = true },
-          stringResource(R.string.appointment_pick_date),
-          trailingIcon = {
-            Icon(painterResource(R.drawable.ic_calendar_month), contentDescription = null)
-          },
-          modifier = Modifier.testTag(C.Tag.appointment_date),
-      )
-      ClickableReadOnlyField(
-          state.time?.let { formats.time(it) }.orEmpty(),
-          stringResource(R.string.appointment_time),
           { if (state.editable) timeOpen = true },
-          stringResource(R.string.appointment_pick_time),
-          trailingIcon = {
-            Icon(painterResource(R.drawable.ic_schedule), contentDescription = null)
-          },
-          supportingText = { Text(stringResource(R.string.appointment_required)) },
-          modifier = Modifier.testTag(C.Tag.appointment_time),
+          onOffsetChange,
       )
-      if (state.time != null && state.offsets.isEmpty())
-          Text(
-              stringResource(R.string.appointment_missing_time),
-              color = MaterialTheme.colorScheme.error,
-          )
-      if (state.offsets.size > 1) {
-        Text(stringResource(R.string.appointment_repeated_time))
-        state.offsets.forEach { offset ->
-          LakeFilterChip(
-              selected = state.chosenOffset == offset,
-              enabled = state.editable,
-              onClick = { onOffsetChange(offset) },
-              label = stringResource(R.string.appointment_offset, offset.id),
-              role = Role.RadioButton,
-          )
-        }
-      }
       AppointmentReminderField(state.reminder, state.editable, onReminderChange)
-      // Temporary manual entry: hospital search is deferred until its service is configured.
-      Column {
-        LakeTextField(
-            state.location,
-            onLocationChange,
-            enabled = state.editable,
-            singleLine = true,
-            label = { Text(stringResource(R.string.appointment_location)) },
-            isError = state.location.trim().length > Appointment.MAX_LOCATION_LENGTH,
-            modifier = Modifier.fillMaxWidth().testTag(C.Tag.appointment_location),
-        )
-        if (state.location.trim().length > Appointment.MAX_LOCATION_LENGTH)
-            Text(
-                pluralStringResource(
-                    R.plurals.appointment_text_limit,
-                    Appointment.MAX_LOCATION_LENGTH,
-                    Appointment.MAX_LOCATION_LENGTH,
-                ),
-                color = MaterialTheme.colorScheme.error,
-            )
-      }
-      Text(stringResource(R.string.appointment_type))
-      // Separate choices remain readable with large fonts or a narrow window.
-      AppointmentType.entries.forEach { type ->
-        LakeFilterChip(
-            selected = state.type == type,
-            enabled = state.editable,
-            onClick = { onTypeChange(type) },
-            role = Role.RadioButton,
-            modifier = Modifier.testTag(C.Tag.appointmentType(type.name)),
-            label =
-                stringResource(
-                    when (type) {
-                      AppointmentType.TREATMENT -> R.string.appointment_treatment
-                      AppointmentType.CONSULTATION -> R.string.appointment_consultation
-                      AppointmentType.OTHER -> R.string.appointment_other
-                    }
-                ),
-        )
-      }
-      LakeTextField(
-          state.notes,
-          onNotesChange,
-          enabled = state.editable,
-          minLines = 3,
-          label = { Text(stringResource(R.string.appointment_notes)) },
-          isError = state.notes.trim().length > Appointment.MAX_NOTES_LENGTH,
-          supportingText = {
-            if (state.notes.trim().length > Appointment.MAX_NOTES_LENGTH)
-                Text(
-                    pluralStringResource(
-                        R.plurals.appointment_text_limit,
-                        Appointment.MAX_NOTES_LENGTH,
-                        Appointment.MAX_NOTES_LENGTH,
-                    )
-                )
-          },
-          modifier = Modifier.fillMaxWidth().testTag(C.Tag.appointment_notes),
-      )
+      AppointmentLocationField(state, onLocationChange)
+      AppointmentTypeChoices(state, onTypeChange)
+      AppointmentNotesField(state, onNotesChange)
       SaveButton(
           stringResource(
               if (state.isEditing) R.string.appointment_save_changes else R.string.appointment_save
@@ -353,30 +188,286 @@ fun AppointmentFormContent(
           ),
       )
   if (timeOpen) {
-    val picker = rememberDisplayTimePickerState(state.time ?: LocalTime.NOON, formats.is24Hour)
-    AlertDialog(
-        onDismissRequest = { timeOpen = false },
-        title = { Text(stringResource(R.string.appointment_pick_time)) },
-        text = { key(formats.is24Hour) { TimeInput(picker) } },
-        confirmButton = {
-          LakeButton(
-              text = stringResource(R.string.appointment_confirm),
-              onClick = {
-                onTimeChange(LocalTime.of(picker.hour, picker.minute))
-                timeOpen = false
-              },
-              style = LakeButtonStyle.Text,
-              modifier = Modifier.testTag(C.Tag.appointment_confirm),
+    AppointmentTimeDialog(state.time, formats.is24Hour, onTimeChange) { timeOpen = false }
+  }
+}
+
+// Private sections keep the shared form readable without taking ownership of its draft.
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppointmentFormTopBar(
+    state: AppointmentFormUiState,
+    caregiverOf: String?,
+    onBack: () -> Unit,
+) {
+  TopAppBar(
+      title = {
+        Text(
+            when {
+              // A caregiver edits the patient's appointment
+              state.isEditing && caregiverOf != null ->
+                  stringResource(R.string.appointment_edit_for, caregiverOf)
+              state.isEditing -> stringResource(R.string.appointment_edit)
+              caregiverOf != null -> stringResource(R.string.appointment_add_for, caregiverOf)
+              else -> stringResource(R.string.appointment_add)
+            }
+        )
+      },
+      navigationIcon = {
+        IconButton(onBack, Modifier.testTag(C.Tag.appointment_back)) {
+          Icon(
+              painterResource(R.drawable.ic_arrow_back),
+              stringResource(R.string.appointment_back),
           )
-        },
-        dismissButton = {
-          LakeButton(
-              text = stringResource(R.string.appointment_cancel),
-              onClick = { timeOpen = false },
-              style = LakeButtonStyle.Text,
-              modifier = Modifier.testTag(C.Tag.appointment_cancel),
+        }
+      },
+  )
+}
+
+/** Replacement feedback keeps permission loss distinct from a read failure. */
+@Composable
+private fun AppointmentFormFeedback(
+    state: AppointmentFormUiState,
+    onRetry: (() -> Unit)?,
+    modifier: Modifier,
+    topBar: @Composable () -> Unit,
+) {
+  if (state.isAddingForPatient && state.load == AppointmentFormLoad.UNAVAILABLE) {
+    MessageArea(modifier.testTag(C.Tag.appointment_form_feedback)) {
+      LakeMessageState(
+          title = stringResource(R.string.caregiver_add_unavailable_title),
+          message =
+              stringResource(R.string.appointment_add_unavailable_hint) +
+                  if (state.discardedDraft)
+                      "\n" + stringResource(R.string.caregiver_add_discarded_draft)
+                  else "",
+      )
+    }
+    return
+  }
+  Column(
+      modifier
+          .verticalScroll(rememberScrollState())
+          .padding(24.dp)
+          .testTag(C.Tag.appointment_form_feedback)
+  ) {
+    topBar()
+    if (state.load == AppointmentFormLoad.LOADING)
+        CircularProgressIndicator(Modifier.testTag(C.Tag.appointment_form_loading))
+    else {
+      Text(
+          stringResource(
+              when (state.load) {
+                AppointmentFormLoad.NOT_SIGNED_IN -> R.string.appointment_edit_signed_out
+                AppointmentFormLoad.FAILED ->
+                    if (state.isAddingForPatient) R.string.caregiver_add_error_title
+                    else R.string.appointment_detail_failed
+                else -> R.string.appointment_unavailable
+              }
           )
-        },
+      )
+      if (state.load == AppointmentFormLoad.FAILED)
+          onRetry?.let { retry ->
+            LakeButton(
+                text = stringResource(R.string.appointment_detail_retry),
+                onClick = retry,
+                style = LakeButtonStyle.Text,
+                modifier = Modifier.testTag(C.Tag.appointment_form_retry),
+            )
+          }
+    }
+  }
+}
+
+@Composable
+private fun AppointmentTitleField(
+    state: AppointmentFormUiState,
+    onTitleChange: (String) -> Unit,
+) {
+  LakeTextField(
+      state.title,
+      onTitleChange,
+      enabled = state.editable,
+      label = { Text(stringResource(R.string.appointment_title)) },
+      singleLine = true,
+      isError = (state.titleTouched && state.title.isBlank()) || state.titleTooLong,
+      supportingText = {
+        Text(
+            when {
+              state.titleTooLong ->
+                  pluralStringResource(
+                      R.plurals.appointment_text_limit,
+                      Appointment.MAX_TITLE_LENGTH,
+                      Appointment.MAX_TITLE_LENGTH,
+                  )
+              state.titleTouched && state.title.isBlank() ->
+                  stringResource(R.string.appointment_title_missing)
+              else -> stringResource(R.string.appointment_required)
+            }
+        )
+      },
+      modifier = Modifier.fillMaxWidth().testTag(C.Tag.appointment_title),
+  )
+}
+
+@Composable
+private fun AppointmentDateTimeFields(
+    state: AppointmentFormUiState,
+    onDateClick: () -> Unit,
+    onTimeClick: () -> Unit,
+    onOffsetChange: (ZoneOffset) -> Unit,
+) {
+  val formats = displayDateTimeFormats()
+  ClickableReadOnlyField(
+      formats.date(state.date),
+      stringResource(R.string.appointment_date),
+      onDateClick,
+      stringResource(R.string.appointment_pick_date),
+      trailingIcon = {
+        Icon(painterResource(R.drawable.ic_calendar_month), contentDescription = null)
+      },
+      modifier = Modifier.testTag(C.Tag.appointment_date),
+  )
+  ClickableReadOnlyField(
+      state.time?.let { formats.time(it) }.orEmpty(),
+      stringResource(R.string.appointment_time),
+      onTimeClick,
+      stringResource(R.string.appointment_pick_time),
+      trailingIcon = { Icon(painterResource(R.drawable.ic_schedule), contentDescription = null) },
+      supportingText = { Text(stringResource(R.string.appointment_required)) },
+      modifier = Modifier.testTag(C.Tag.appointment_time),
+  )
+  if (state.time != null && state.offsets.isEmpty())
+      Text(
+          stringResource(R.string.appointment_missing_time),
+          color = MaterialTheme.colorScheme.error,
+      )
+  if (state.offsets.size > 1) {
+    Text(stringResource(R.string.appointment_repeated_time))
+    state.offsets.forEach { offset ->
+      LakeFilterChip(
+          selected = state.chosenOffset == offset,
+          enabled = state.editable,
+          onClick = { onOffsetChange(offset) },
+          label = stringResource(R.string.appointment_offset, offset.id),
+          role = Role.RadioButton,
+      )
+    }
+  }
+}
+
+@Composable
+private fun AppointmentLocationField(
+    state: AppointmentFormUiState,
+    onLocationChange: (String) -> Unit,
+) {
+  // Temporary manual entry: hospital search is deferred until its service is configured.
+  Column {
+    LakeTextField(
+        state.location,
+        onLocationChange,
+        enabled = state.editable,
+        singleLine = true,
+        label = { Text(stringResource(R.string.appointment_location)) },
+        isError = state.locationTooLong,
+        modifier = Modifier.fillMaxWidth().testTag(C.Tag.appointment_location),
+    )
+    if (state.locationTooLong)
+        Text(
+            pluralStringResource(
+                R.plurals.appointment_text_limit,
+                Appointment.MAX_LOCATION_LENGTH,
+                Appointment.MAX_LOCATION_LENGTH,
+            ),
+            color = MaterialTheme.colorScheme.error,
+        )
+  }
+}
+
+@Composable
+private fun AppointmentTypeChoices(
+    state: AppointmentFormUiState,
+    onTypeChange: (AppointmentType) -> Unit,
+) {
+  Text(stringResource(R.string.appointment_type))
+  // Separate choices remain readable with large fonts or a narrow window.
+  AppointmentType.entries.forEach { type ->
+    LakeFilterChip(
+        selected = state.type == type,
+        enabled = state.editable,
+        onClick = { onTypeChange(type) },
+        role = Role.RadioButton,
+        modifier = Modifier.testTag(C.Tag.appointmentType(type.name)),
+        label =
+            stringResource(
+                when (type) {
+                  AppointmentType.TREATMENT -> R.string.appointment_treatment
+                  AppointmentType.CONSULTATION -> R.string.appointment_consultation
+                  AppointmentType.OTHER -> R.string.appointment_other
+                }
+            ),
     )
   }
+}
+
+@Composable
+private fun AppointmentNotesField(
+    state: AppointmentFormUiState,
+    onNotesChange: (String) -> Unit,
+) {
+  LakeTextField(
+      state.notes,
+      onNotesChange,
+      enabled = state.editable,
+      minLines = 3,
+      label = { Text(stringResource(R.string.appointment_notes)) },
+      isError = state.notesTooLong,
+      supportingText = {
+        if (state.notesTooLong)
+            Text(
+                pluralStringResource(
+                    R.plurals.appointment_text_limit,
+                    Appointment.MAX_NOTES_LENGTH,
+                    Appointment.MAX_NOTES_LENGTH,
+                )
+            )
+      },
+      modifier = Modifier.fillMaxWidth().testTag(C.Tag.appointment_notes),
+  )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppointmentTimeDialog(
+    time: LocalTime?,
+    is24Hour: Boolean,
+    onTimeChange: (LocalTime) -> Unit,
+    onDismiss: () -> Unit,
+) {
+  val picker = rememberDisplayTimePickerState(time ?: LocalTime.NOON, is24Hour)
+  AlertDialog(
+      onDismissRequest = onDismiss,
+      title = { Text(stringResource(R.string.appointment_pick_time)) },
+      text = { key(is24Hour) { TimeInput(picker) } },
+      confirmButton = {
+        LakeButton(
+            text = stringResource(R.string.appointment_confirm),
+            onClick = {
+              onTimeChange(LocalTime.of(picker.hour, picker.minute))
+              onDismiss()
+            },
+            style = LakeButtonStyle.Text,
+            modifier = Modifier.testTag(C.Tag.appointment_confirm),
+        )
+      },
+      dismissButton = {
+        LakeButton(
+            text = stringResource(R.string.appointment_cancel),
+            onClick = onDismiss,
+            style = LakeButtonStyle.Text,
+            modifier = Modifier.testTag(C.Tag.appointment_cancel),
+        )
+      },
+  )
 }

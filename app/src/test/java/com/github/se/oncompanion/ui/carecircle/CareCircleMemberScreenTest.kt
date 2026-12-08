@@ -1,21 +1,25 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
 
 import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onChild
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -39,6 +43,7 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -50,10 +55,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [CareCircleMemberScreen]. */
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @RunWith(AndroidJUnit4::class)
 class CareCircleMemberScreenTest {
 
-  @get:Rule val composeTestRule = createComposeRule()
+  @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
   private val context: Context = ApplicationProvider.getApplicationContext()
 
@@ -97,15 +103,17 @@ class CareCircleMemberScreenTest {
   ): MutableState<CareCircleMemberUiState> {
     val state = mutableStateOf(initial)
     composeTestRule.setContent {
-      CareCircleMemberContent(
-          uiState = state.value,
-          onBack = { events.backClicks++ },
-          onEdit = { events.edited += it },
-          onRemove = { events.removed += it },
-          onConfirmRemove = { events.confirms++ },
-          onDismissRemove = { events.dismisses++ },
-          onRetry = { events.retryClicks++ },
-      )
+      OncompanionTheme {
+        CareCircleMemberContent(
+            uiState = state.value,
+            onBack = { events.backClicks++ },
+            onEdit = { events.edited += it },
+            onRemove = { events.removed += it },
+            onConfirmRemove = { events.confirms++ },
+            onDismissRemove = { events.dismisses++ },
+            onRetry = { events.retryClicks++ },
+        )
+      }
     }
     return state
   }
@@ -274,34 +282,63 @@ class CareCircleMemberScreenTest {
   }
 
   @Test
-  fun member_permissionSwitches_matchWhatTheMemberCanSee() {
+  fun member_listsOnlyTheSectionsTheyCanSee() {
     setContent(CareCircleMemberUiState.Member(marc))
     composeTestRule.onNodeWithText(string(R.string.care_circle_member_can_see)).assertIsDisplayed()
-    permissionRow(CarePermission.PLANNING).assertIsOn()
-    permissionRow(CarePermission.EVENTS).assertIsOn()
-    permissionRow(CarePermission.SYMPTOMS).performScrollTo().assertIsOff()
-    permissionRow(CarePermission.PRESCRIPTIONS).performScrollTo().assertIsOff()
+    permissionRow(CarePermission.PLANNING).performScrollTo().assertIsDisplayed()
+    permissionRow(CarePermission.EVENTS).performScrollTo().assertIsDisplayed()
+    permissionRow(CarePermission.SYMPTOMS).assertDoesNotExist()
+    permissionRow(CarePermission.PRESCRIPTIONS).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.care_circle_member_no_permissions).assertDoesNotExist()
   }
 
   @Test
-  fun member_everyPermissionShowsItsNameAndDescription() {
-    setContent(CareCircleMemberUiState.Member(marc))
+  fun member_everyGrantedPermissionShowsItsNameAndDescription() {
+    setContent(
+        CareCircleMemberUiState.Member(marc.copy(permissions = CarePermission.entries.toSet()))
+    )
     CarePermission.entries.forEach { permission ->
       permissionRow(permission).performScrollTo().assertIsDisplayed()
+      permissionRow(permission).assertIsFullyVisible()
       composeTestRule.onNodeWithText(string(permission.label)).assertExists()
       composeTestRule.onNodeWithText(string(permission.description)).assertExists()
     }
-    composeTestRule.onNodeWithText("Treatments & appointments").assertExists()
   }
 
   @Test
-  fun member_permissionSwitches_areReadOnly() {
-    setContent(CareCircleMemberUiState.Member(marc))
-    CarePermission.entries.forEach { permission ->
-      permissionRow(permission).performScrollTo().assertHasNoClickAction()
+  fun member_withoutSharedSections_explainsTheEmptyList() {
+    setContent(CareCircleMemberUiState.Member(marc.copy(permissions = emptySet())))
+    composeTestRule
+        .onNodeWithTag(C.Tag.care_circle_member_no_permissions)
+        .performScrollTo()
+        .assertTextEquals(string(R.string.care_circle_member_no_permissions))
+    CarePermission.entries.forEach { permissionRow(it).assertDoesNotExist() }
+    composeTestRule.onNodeWithTag(C.Tag.care_circle_member_edit_button).assertIsEnabled()
+  }
+
+  @Test
+  fun member_permissionsHaveNoToggleOrClickSemantics() {
+    val all = CarePermission.entries.toSet()
+    setContent(
+        CareCircleMemberUiState.Member(
+            marc.copy(permissions = all, canAdd = all, canEditAndDelete = all)
+        )
+    )
+    CarePermission.entries.forEach { section ->
+      listOf(
+              C.Tag.careCircleMemberPermission(section.name),
+              C.Tag.careCircleMemberCanAdd(section.name),
+              C.Tag.careCircleMemberCanEditAndDelete(section.name),
+          )
+          .forEach { tag ->
+            composeTestRule
+                .onNodeWithTag(tag)
+                .performScrollTo()
+                .assertHasNoClickAction()
+                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
+          }
     }
-    permissionRow(CarePermission.PLANNING).performClick().assertIsOn()
-    permissionRow(CarePermission.SYMPTOMS).performClick().assertIsOff()
+    composeTestRule.assertNoSwitchSemantics()
   }
 
   @Test
@@ -345,6 +382,8 @@ class CareCircleMemberScreenTest {
 
   private val repository = FakeCareCircleRepository()
 
+  private lateinit var showScreen: () -> Unit
+
   private fun setScreen(): RecordingNavigationActions {
     val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = "owner") })
     runBlocking { auth.signInWithGoogle("token") }
@@ -356,10 +395,17 @@ class CareCircleMemberScreenTest {
             auth,
         )
     lateinit var navigationActions: RecordingNavigationActions
-    composeTestRule.setContent {
-      navigationActions = RecordingNavigationActions(TestNavHostController(LocalContext.current))
-      CareCircleMemberScreen(navigationActions = navigationActions, viewModel = viewModel)
+    showScreen = {
+      composeTestRule.activity.setContent {
+        OncompanionTheme {
+          navigationActions =
+              RecordingNavigationActions(TestNavHostController(LocalContext.current))
+          CareCircleMemberScreen(navigationActions = navigationActions, viewModel = viewModel)
+        }
+      }
     }
+    composeTestRule.runOnUiThread(showScreen)
+    composeTestRule.waitForIdle()
     return navigationActions
   }
 
@@ -369,6 +415,17 @@ class CareCircleMemberScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.care_circle_member_name).assertTextEquals("Marc Dubois")
     composeTestRule.onNodeWithTag(C.Tag.care_circle_member_back_button).performClick()
     composeTestRule.runOnIdle { assertEquals(1, navigationActions.backCalls) }
+  }
+
+  @Test
+  fun screen_rotationKeepsTheReadOnlyDetails() {
+    setScreen()
+    permissionRow(CarePermission.PLANNING).performScrollTo().assertIsDisplayed()
+    composeTestRule.activityRule.scenario.recreate()
+    composeTestRule.runOnUiThread(showScreen)
+    permissionRow(CarePermission.PLANNING).performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.care_circle_member_edit_button).assertIsDisplayed()
+    composeTestRule.assertNoSwitchSemantics()
   }
 
   @Test
@@ -412,7 +469,7 @@ class CareCircleMemberScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.careCircleMemberCanAdd(CarePermission.SYMPTOMS.name))
         .performScrollTo()
-        .assertIsOn()
+        .assertIsDisplayed()
   }
 
   @Test
@@ -439,13 +496,13 @@ class CareCircleMemberScreenTest {
     )
 
     for (section in all) {
-      val row =
-          composeTestRule
-              .onNodeWithTag(C.Tag.careCircleMemberCanEditAndDelete(section.name))
-              .performScrollTo()
-              .assertHasNoClickAction()
-      row.assertIsFullyVisible()
-      if (section in allowed) row.assertIsOn() else row.assertIsOff()
+      val row = composeTestRule.onNodeWithTag(C.Tag.careCircleMemberCanEditAndDelete(section.name))
+      if (section in allowed) {
+        row.performScrollTo()
+            .assertHasNoClickAction()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
+        row.assertIsFullyVisible()
+      } else row.assertDoesNotExist()
     }
   }
 }

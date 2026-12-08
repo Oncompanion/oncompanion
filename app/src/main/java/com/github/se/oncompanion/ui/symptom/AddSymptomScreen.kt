@@ -7,7 +7,6 @@ import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -104,7 +103,7 @@ fun AddSymptomScreen(
   }
 
   // Opened from "Speak how you feel" on the Overview: starts dictating once shown
-  LaunchedEffect(viewModel) {
+  LaunchedEffect(viewModel, uiState.isFormShown) {
     viewModel.onOpened(context.hasPermission(Manifest.permission.RECORD_AUDIO))
   }
 
@@ -199,7 +198,7 @@ fun AddSymptomContent(
 
   // Shows each saving error once in a snackbar, then tells the view model it was shown
   val snackbarHostState = remember { SnackbarHostState() }
-  val errorMessage = uiState.error?.let { stringResource(it.messageRes()) }
+  val errorMessage = uiState.error?.let { it.message(caregiverOf) }
   val currentOnErrorShown by rememberUpdatedState(onErrorShown)
   LaunchedEffect(uiState.error) {
     if (errorMessage != null) {
@@ -236,7 +235,11 @@ fun AddSymptomContent(
       uiState.hasLoadError ->
           MessageArea(Modifier.padding(innerPadding)) {
             LakeMessageState(
-                title = stringResource(R.string.symptom_edit_error_title),
+                title =
+                    stringResource(
+                        if (uiState.isAddingForPatient) R.string.caregiver_add_error_title
+                        else R.string.symptom_edit_error_title
+                    ),
                 message = stringResource(R.string.symptom_edit_error_hint),
                 actionLabel = stringResource(R.string.symptom_retry),
                 onAction = onRetry,
@@ -247,8 +250,19 @@ fun AddSymptomContent(
       uiState.isEditUnavailable ->
           MessageArea(Modifier.padding(innerPadding)) {
             LakeMessageState(
-                title = stringResource(R.string.symptom_edit_unavailable_title),
-                message = stringResource(R.string.symptom_edit_unavailable_hint),
+                title =
+                    stringResource(
+                        if (uiState.isAddingForPatient) R.string.caregiver_add_unavailable_title
+                        else R.string.symptom_edit_unavailable_title
+                    ),
+                message =
+                    stringResource(
+                        if (uiState.isAddingForPatient) R.string.symptom_add_unavailable_hint
+                        else R.string.symptom_edit_unavailable_hint
+                    ) +
+                        if (uiState.discardedDraft)
+                            "\n" + stringResource(R.string.caregiver_add_discarded_draft)
+                        else "",
                 modifier = Modifier.testTag(C.Tag.symptom_edit_unavailable),
             )
           }
@@ -397,7 +411,7 @@ private fun SymptomFields(
             modifier = Modifier.testTag(C.Tag.symptom_add_drafted),
         )
       }
-      FormGroup(R.string.symptom_add_types) {
+      FormGroup(textFor(caregiverOf, R.string.symptom_add_types, R.string.symptom_add_types_for)) {
         TypeChips(uiState.types, onToggleType)
         // Under the chips, as soon as "Other" is picked: it can't be saved without a name
         if (uiState.isOtherPicked) OtherNameField(uiState, onOtherNameChange)
@@ -413,9 +427,20 @@ private fun SymptomFields(
           onClear = onClearStrength,
           overall = uiState.overallFromBefore,
           overallReplaced = uiState.isOverallReplaced,
+          caregiverOf = caregiverOf,
       )
-      FormGroup(R.string.symptom_add_when) { WhenField(uiState, onDateChange, onTimeChange) }
-      FormGroup(R.string.symptom_add_notes_title) { NotesField(uiState, onNotesChange) }
+      FormGroup(textFor(caregiverOf, R.string.symptom_add_when, R.string.symptom_add_when_for)) {
+        WhenField(uiState, onDateChange, onTimeChange, caregiverOf)
+      }
+      FormGroup(
+          textFor(
+              caregiverOf,
+              R.string.symptom_add_notes_title,
+              R.string.symptom_add_notes_title_for,
+          )
+      ) {
+        NotesField(uiState, onNotesChange)
+      }
     }
     if (scrollsEverything) FormButtons(uiState, onSpeak, onSave)
   }
@@ -423,10 +448,10 @@ private fun SymptomFields(
 
 /** A question as a heading, with its control right under it. */
 @Composable
-private fun FormGroup(@StringRes title: Int, content: @Composable ColumnScope.() -> Unit) {
+private fun FormGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
     Text(
-        text = stringResource(title),
+        text = title,
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.semantics { heading() },
     )

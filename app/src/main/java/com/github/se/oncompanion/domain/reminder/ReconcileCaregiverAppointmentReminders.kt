@@ -50,13 +50,48 @@ class ReconcileCaregiverAppointmentReminders(
           ResolveSectionAccess(ResolveCareCircleAccess(auth, circle, profiles), auth)
       )
   private val reconciliation =
-      AppointmentReminderReconciliation(scheduler, plans, clock, zoneId, "caregiver-appointment")
+      AppointmentReminderReconciliation(
+          scheduler,
+          plans,
+          clock,
+          zoneId,
+          CaregiverAppointmentReminderAccess.FEATURE,
+      )
+
+  /** Repairs one cached patient's alarms without interpreting other cached gaps as deletions. */
+  fun restore(
+      caregiver: String,
+      patient: JoinedCareCircle,
+      entries: List<Appointment>,
+      enabled: Boolean,
+  ): AppointmentReminderSync = SessionAccess.immediate {
+    if (auth.currentUser?.uid != caregiver) return@immediate AppointmentReminderSync.IDLE
+    val prefix = prefix(patient.patientUid)
+    val saved = plans.read(caregiver).keys.filter { it.startsWith(prefix) }.toSet()
+    if (!enabled) reconciliation.pauseSaved(caregiver, saved)
+    val byId = entries.associateBy { "$prefix${it.id}" }
+    reconciliation.reconcile(
+        caregiver,
+        AppointmentReminderReconciliation.Snapshot(
+            byId.map { (id, appointment) -> appointment.copy(id = id) },
+            complete = false,
+        ),
+        true,
+        true,
+        AppointmentReminderText { appointment, zone ->
+          text.format(patient.patientFirstName, byId.getValue(appointment.id), zone)
+        },
+        disabled = if (enabled) emptySet() else byId.keys,
+    )
+  }
 
   /**
    * Follows accessible Planning snapshots and per-patient switches, cancelling old subscriptions.
+   * With [repairUndelivered], repairs each patient's undelivered alarms on their first readable
+   * snapshot in this collection; subsequent snapshots keep unchanged alarms intact.
    */
   @OptIn(ExperimentalCoroutinesApi::class)
-  fun observe(): Flow<AppointmentReminderSync> =
+  fun observe(repairUndelivered: Boolean = false): Flow<AppointmentReminderSync> =
       auth
           .observeCurrentUser()
           .flatMapLatest { user ->
@@ -68,7 +103,7 @@ class ReconcileCaregiverAppointmentReminders(
                     .distinctUntilChanged()
                     .flatMapLatest { role ->
                       if (role != Role.CAREGIVER) flowOf(AppointmentReminderSync.IDLE)
-                      else observePatients(user.uid)
+                      else observePatients(user.uid, repairUndelivered)
                     }
           }
           .catch { error ->
@@ -77,38 +112,58 @@ class ReconcileCaregiverAppointmentReminders(
           }
 
   @OptIn(ExperimentalCoroutinesApi::class)
-  private fun observePatients(caregiver: String): Flow<AppointmentReminderSync> =
-      circles
-          .observeJoinedCircles(caregiver)
-          .map { it.circles.distinctBy { patient -> patient.patientUid } }
-          .distinctUntilChanged()
-          .flatMapLatest { patients ->
-            val sources = patients.map { patient ->
-              sections(
-                      CarePermission.PLANNING,
-                      patient.patientUid,
-                      appointments::observeAppointments,
-                  )
-                  .map { PatientAppointments(patient, it) }
+  private fun observePatients(caregiver: String, repair: Boolean): Flow<AppointmentReminderSync> =
+      flow {
+        val repaired = mutableSetOf<String>()
+        val updates: Flow<AppointmentReminderSync> =
+            circles
+                .observeJoinedCircles(caregiver)
+                .map { it.circles.distinctBy { patient -> patient.patientUid } }
+                .distinctUntilChanged()
+                .flatMapLatest { patients ->
+                  val sources = patients.map { patient ->
+                    sections(
+                            CarePermission.PLANNING,
+                            patient.patientUid,
+                            appointments::observeAppointments,
+                        )
+                        .map { PatientAppointments(patient, it) }
+                  }
+                  val entries =
+                      if (sources.isEmpty()) flowOf(emptyList())
+                      else combine(sources) { it.toList() }
+                  combine(entries, preferences.observeFollowed(caregiver)) { snapshots, choices ->
+                    val fresh =
+                        if (repair)
+                            snapshots.filter {
+                              it.section is CareSection.Shown && it.patient.patientUid !in repaired
+                            }
+                        else emptyList()
+                    reconcile(
+                            caregiver,
+                            snapshots,
+                            choices,
+                            fresh.map { it.patient.patientUid }.toSet(),
+                        )
+                        .also { repaired += fresh.map { it.patient.patientUid } }
+                  }
+                }
+        emitAll(
+            updates.catch { error ->
+              if (error is CancellationException) throw error
+              SessionAccess.immediate {
+                if (auth.currentUser?.uid == caregiver) reconciliation.suspendDelivery(caregiver)
+              }
+              emit(AppointmentReminderSync.FAILED)
             }
-            val entries =
-                if (sources.isEmpty()) flowOf(emptyList()) else combine(sources) { it.toList() }
-            combine(entries, preferences.observeFollowed(caregiver)) { snapshots, choices ->
-              reconcile(caregiver, snapshots, choices)
-            }
-          }
-          .catch { error ->
-            if (error is CancellationException) throw error
-            SessionAccess.immediate {
-              if (auth.currentUser?.uid == caregiver) reconciliation.suspendDelivery(caregiver)
-            }
-            emit(AppointmentReminderSync.FAILED)
-          }
+        )
+      }
 
   private fun reconcile(
       caregiver: String,
       snapshots: List<PatientAppointments>,
       choices: Map<String, NotificationPreferences>,
+      repair: Set<String>,
   ): AppointmentReminderSync = SessionAccess.immediate {
     if (auth.currentUser?.uid != caregiver) return@immediate AppointmentReminderSync.IDLE
     // Unconfirmed access/read failures suspend only this patient's alarms, never other patients.
@@ -160,9 +215,11 @@ class ReconcileCaregiverAppointmentReminders(
                 sources.map { it.appointment.copy(id = it.id) },
                 complete = true,
                 retained = retained,
+                repairIds =
+                    byId.keys.filter { id -> repair.any { id.startsWith(prefix(it)) } }.toSet(),
             ),
             true,
-            false,
+            repair.isNotEmpty(),
             formatted,
             disabled,
             suspended,

@@ -64,6 +64,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.full
+import com.github.se.oncompanion.ui.tour.tourTarget
 
 /**
  * The top-level destinations reachable from the bottom navigation bar, in display order.
@@ -169,7 +170,7 @@ fun BottomNavigationBar(
               labelStyle = labelStyle,
               indicatorSize = BAR_INDICATOR_SIZE,
               padding = PaddingValues(top = Spacing.md, bottom = Spacing.lg),
-              modifier = Modifier.weight(1f).testTag(tab.testTag),
+              modifier = Modifier.weight(1f).testTag(tab.testTag).tourTarget(tab.testTag),
           )
         }
       }
@@ -217,7 +218,7 @@ fun NavigationRail(
             labelStyle = labelStyle,
             indicatorSize = RAIL_INDICATOR_SIZE,
             padding = PaddingValues(),
-            modifier = Modifier.fillMaxWidth().testTag(tab.testTag),
+            modifier = Modifier.fillMaxWidth().testTag(tab.testTag).tourTarget(tab.testTag),
         )
       }
     }

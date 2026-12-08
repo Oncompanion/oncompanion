@@ -32,6 +32,7 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.github.se.oncompanion.domain.auth.SignOutProvider
+import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.medication.scan.ScanPhotoStore
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.ui.appointment.AppointmentDetailScreen
@@ -55,6 +56,7 @@ import com.github.se.oncompanion.ui.carecircle.CareCircleScreen
 import com.github.se.oncompanion.ui.carecircle.CareCircleViewModel
 import com.github.se.oncompanion.ui.carecircle.CaregiverModeViewModel
 import com.github.se.oncompanion.ui.carecircle.ChosenPatient
+import com.github.se.oncompanion.ui.carecircle.FollowedPatient
 import com.github.se.oncompanion.ui.carecircle.JoinCareCircleScreen
 import com.github.se.oncompanion.ui.carecircle.JoinCareCircleViewModel
 import com.github.se.oncompanion.ui.carecircle.WhoseCareScreen
@@ -201,7 +203,24 @@ private fun SessionNavHost(
   }
 
   val currentEntry by navController.currentBackStackEntryAsState()
-  LaunchedEffect(reminderTarget, currentEntry) {
+  LaunchedEffect(reminderTarget, currentEntry, chosenPatient) {
+    if (
+        reminderTarget?.kind == ReminderTarget.Kind.CAREGIVER_APPOINTMENT &&
+            canOpenReminder(currentEntry?.destination)
+    ) {
+      val patient = reminderTarget.id.substringBefore('/')
+      if (chosenPatient?.uid != patient) {
+        caregiverMode.choose(
+            FollowedPatient(
+                patient,
+                requireNotNull(reminderTarget.patientFirstName),
+                setOf(CarePermission.PLANNING),
+            )
+        )
+        navigationActions.navigateAndClearBackStack(Route.OVERVIEW)
+        return@LaunchedEffect
+      }
+    }
     // Wait until sign-in/onboarding/account resolution has installed the patient's graph.
     if (
         canOpenReminder(currentEntry?.destination) && reminderTarget != null && onReminderHandled()

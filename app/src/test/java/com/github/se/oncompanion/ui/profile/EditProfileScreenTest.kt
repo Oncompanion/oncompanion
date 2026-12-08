@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -26,11 +27,13 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertNoTextIsClipped
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.showKeyboard
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -52,18 +55,20 @@ class EditProfileScreenTest {
   private fun content(initial: EditProfileUiState = state) {
     state = initial
     compose.setContent {
-      EditProfileContent(
-          state,
-          onBack = { backs++ },
-          onRetry = { retries++ },
-          onFirstNameChange = { state = state.copy(firstName = it) },
-          onFamilyNameChange = { state = state.copy(familyName = it) },
-          onDateOfBirthChange = { state = state.copy(dateOfBirth = it) },
-          onDateOfBirthTyped = { _, _ -> },
-          onCancerTypeChange = { state = state.copy(cancerType = it) },
-          onHospitalChange = { state = state.copy(hospital = it) },
-          onSave = { saves++ },
-      )
+      OncompanionTheme {
+        EditProfileContent(
+            state,
+            onBack = { backs++ },
+            onRetry = { retries++ },
+            onFirstNameChange = { state = state.copy(firstName = it) },
+            onFamilyNameChange = { state = state.copy(familyName = it) },
+            onDateOfBirthChange = { state = state.copy(dateOfBirth = it) },
+            onDateOfBirthTyped = { _, _ -> },
+            onCancerTypeChange = { state = state.copy(cancerType = it) },
+            onHospitalChange = { state = state.copy(hospital = it) },
+            onSave = { saves++ },
+        )
+      }
     }
   }
 
@@ -99,7 +104,7 @@ class EditProfileScreenTest {
     content()
     node(C.Tag.cancer_type_field).performTextReplacement("bre")
     compose.onAllNodesWithTag(C.Tag.cancer_type_suggestion)[0].performClick()
-    compose.runOnIdle { assertTrue(state.cancerType.contains("Breast", ignoreCase = true)) }
+    compose.runOnIdle { assertEquals("BREAST", state.cancerType) }
     node(C.Tag.cancer_type_field).performTextClearance()
     node(C.Tag.edit_profile_family_name).performTextClearance()
     compose.runOnIdle {
@@ -206,6 +211,66 @@ class EditProfileScreenTest {
 
     node(C.Tag.edit_profile_back).assertIsDisplayed().performClick()
     assertEquals(1, backs)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun largeTextFormKeepsFieldsAndActionsReachable() {
+    content()
+    for (patient in listOf(true, false)) {
+      compose.runOnIdle { state = state.copy(isPatient = patient, saveFailed = true) }
+      val fields =
+          listOf(
+              C.Tag.edit_profile_first_name,
+              C.Tag.edit_profile_family_name,
+              C.Tag.edit_profile_date_of_birth,
+              C.Tag.edit_profile_save_error,
+              C.Tag.edit_profile_save,
+              C.Tag.edit_profile_cancel,
+              C.Tag.edit_profile_back,
+          ) + if (patient) listOf(C.Tag.cancer_type_field, C.Tag.hospital_field) else emptyList()
+      for (tag in fields) node(tag).performScrollTo().assertIsFullyVisible()
+      compose.assertNoTextIsClipped()
+      if (!patient) {
+        node(C.Tag.cancer_type_field).assertDoesNotExist()
+        node(C.Tag.hospital_field).assertDoesNotExist()
+      }
+      node(C.Tag.edit_profile_save).performScrollTo().performClick()
+      node(C.Tag.edit_profile_cancel).performScrollTo().performClick()
+    }
+    assertEquals(2, saves)
+    assertEquals(2, backs)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun largeTextLandscapeKeyboardKeepsActionsReachable() = checkLargeTextKeyboard(500)
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(fontScale = 2f)
+  fun largeTextPortraitKeyboardKeepsActionsReachable() =
+      checkLargeTextKeyboard(600, scrollsBack = false)
+
+  private fun checkLargeTextKeyboard(keyboardHeight: Int, scrollsBack: Boolean = true) {
+    content()
+    node(C.Tag.edit_profile_family_name).performScrollTo().requestFocus()
+    compose.showKeyboard(keyboardHeight)
+    for (tag in
+        listOf(
+            C.Tag.edit_profile_family_name,
+            C.Tag.edit_profile_save,
+            C.Tag.edit_profile_cancel,
+        )) {
+      node(tag).performScrollTo().assertIsFullyVisible()
+      node(tag).assertIsAboveKeyboard(keyboardHeight)
+    }
+    if (scrollsBack) node(C.Tag.edit_profile_back).performScrollTo()
+    node(C.Tag.edit_profile_back).assertIsFullyVisible()
+    node(C.Tag.edit_profile_back).assertIsAboveKeyboard(keyboardHeight)
+    compose.assertNoTextIsClipped()
   }
 
   private fun model(): Pair<EditProfileViewModel, FakeUserProfileRepository> {

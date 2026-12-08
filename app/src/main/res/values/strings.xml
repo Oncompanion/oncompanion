@@ -54,6 +54,15 @@
     <string name="planning_view_coming_soon">This view is coming soon.</string>
     <string name="planning_error_for">Couldn\'t load %1$s\'s planning.</string>
     <string name="planning_error_hint">Please try again.</string>
+    <!-- An entry on the hour grid, read by screen readers: its day, type, title, start and end times -->
+    <string name="planning_grid_entry">%1$s, %2$s, %3$s, %4$s to %5$s</string>
+    <!-- On the hour grid, a block standing for the entries that don't fit beside the others -->
+    <string name="planning_grid_more">+%1$d</string>
+    <!-- The "+n" block read by screen readers: its day, how many entries it holds, then their titles -->
+    <plurals name="planning_grid_more_description">
+        <item quantity="one">%2$s, %1$d more entry: %3$s</item>
+        <item quantity="other">%2$s, %1$d more entries: %3$s</item>
+    </plurals>
 
     <!-- Placeholder titles, replaced when each screen is implemented -->
     <string name="onboarding_role_title">Who are you?</string>
@@ -317,6 +326,8 @@
     <string name="symptom_edit_error_title">Couldn\'t load this entry</string>
     <string name="symptom_detail_edit">Edit entry</string>
     <string name="symptom_edit_error_hint">Please try again.</string>
+    <string name="caregiver_add_error_title">Couldn\'t check permissions</string>
+    <string name="symptom_add_unavailable_hint">You don\'t have permission to add symptoms for this person.</string>
     <string name="symptom_edit_unavailable_title">Editing unavailable</string>
     <string name="symptom_edit_unavailable_hint">You don\'t have permission to edit this entry.</string>
     <!-- Caregiver mode: the journal of the patient they follow, e.g. "Couldn\'t load Anne\'s symptoms" -->
@@ -523,6 +534,19 @@
     <string name="symptom_summary_pdf_page">%1$d / %2$d</string>
     <!-- The name of the shared file, without ".pdf"; %1$s is the period: "Symptoms summary 12 Oct – 7 Nov 2026" -->
     <string name="symptom_summary_pdf_file_name">Symptoms summary %1$s</string>
+    <!-- Caregiver mode: the symptom form names the patient instead of saying "you", e.g. "What is Anne feeling?" -->
+    <string name="symptom_add_types_for">What is %1$s feeling?</string>
+    <string name="symptom_add_when_for">When did %1$s feel it?</string>
+    <string name="symptom_add_date_time_hint_for">Set to now. Change it if %1$s felt it earlier.</string>
+    <string name="symptom_add_notes_title_for">Describe how %1$s feels</string>
+    <string name="symptom_add_error_not_signed_in_for">You\'re signed out. Sign in again to save %1$s\'s symptoms.</string>
+    <string name="symptom_add_error_save_failed_for">Couldn\'t save %1$s\'s symptoms. Please try again.</string>
+    <!-- The question over the slider: the patient's first name, then the symptom, e.g. "How strong is Anne\'s fatigue? (optional)" -->
+    <string name="symptom_add_strength_question_for">How strong is %1$s\'s %2$s? (optional)</string>
+    <!-- The same for a symptom whose name is a plural, e.g. "How strong are Anne\'s sleep problems? (optional)" -->
+    <string name="symptom_add_strength_question_plural_for">How strong are %1$s\'s %2$s? (optional)</string>
+    <!-- Under the week card of the patient's journal, e.g. "Bar height = how hard the day felt for Anne" -->
+    <string name="symptom_week_hint_for">Bar height = how hard the day felt for %1$s</string>
 
     <!-- Sign-in -->
     <string name="sign_in_welcome">Welcome to oncompanion</string>
@@ -553,6 +577,42 @@
     <string name="onboarding_family_name">Family name</string>
     <string name="onboarding_error_not_signed_in">You\'re no longer signed in. Please sign in again.</string>
     <string name="onboarding_error_save_failed">Couldn\'t save your information. Please try again.</string>
+    <!-- Cancer types suggested while typing one, in plain language, sorted by name; the user can also type their own. "Leukemia – acute myeloid (AML)" keeps the abbreviation used in this language -->
+    <string name="cancer_type_bladder">Bladder cancer</string>
+    <string name="cancer_type_bone">Bone cancer</string>
+    <string name="cancer_type_brain">Brain tumor</string>
+    <string name="cancer_type_breast">Breast cancer</string>
+    <string name="cancer_type_cervical">Cervical cancer</string>
+    <string name="cancer_type_colorectal">Colorectal cancer</string>
+    <string name="cancer_type_endometrial">Endometrial (uterine) cancer</string>
+    <string name="cancer_type_esophageal">Esophageal cancer</string>
+    <string name="cancer_type_gallbladder">Gallbladder cancer</string>
+    <string name="cancer_type_head_and_neck">Head and neck cancer</string>
+    <string name="cancer_type_kidney">Kidney cancer</string>
+    <string name="cancer_type_laryngeal">Laryngeal cancer</string>
+    <string name="cancer_type_leukemia">Leukemia</string>
+    <string name="cancer_type_leukemia_all">Leukemia – acute lymphoblastic (ALL)</string>
+    <string name="cancer_type_leukemia_aml">Leukemia – acute myeloid (AML)</string>
+    <string name="cancer_type_leukemia_cll">Leukemia – chronic lymphocytic (CLL)</string>
+    <string name="cancer_type_leukemia_cml">Leukemia – chronic myeloid (CML)</string>
+    <string name="cancer_type_liver">Liver cancer</string>
+    <string name="cancer_type_lung">Lung cancer</string>
+    <string name="cancer_type_hodgkin_lymphoma">Lymphoma – Hodgkin</string>
+    <string name="cancer_type_non_hodgkin_lymphoma">Lymphoma – non-Hodgkin</string>
+    <string name="cancer_type_melanoma">Melanoma</string>
+    <string name="cancer_type_mesothelioma">Mesothelioma</string>
+    <string name="cancer_type_multiple_myeloma">Multiple myeloma</string>
+    <string name="cancer_type_myelodysplastic_syndrome">Myelodysplastic syndrome (MDS)</string>
+    <string name="cancer_type_neuroendocrine_tumor">Neuroendocrine tumor</string>
+    <string name="cancer_type_oral">Oral cancer</string>
+    <string name="cancer_type_ovarian">Ovarian cancer</string>
+    <string name="cancer_type_pancreatic">Pancreatic cancer</string>
+    <string name="cancer_type_prostate">Prostate cancer</string>
+    <string name="cancer_type_skin_non_melanoma">Skin cancer (non-melanoma)</string>
+    <string name="cancer_type_soft_tissue_sarcoma">Soft tissue sarcoma</string>
+    <string name="cancer_type_stomach">Stomach cancer</string>
+    <string name="cancer_type_testicular">Testicular cancer</string>
+    <string name="cancer_type_thyroid">Thyroid cancer</string>
 
     <!-- Bottom navigation bar (Planning, Prescriptions and Events use their screen titles) -->
     <string name="tab_overview">Overview</string>
@@ -650,6 +710,7 @@
     <string name="care_circle_member_contact">Contact</string>
     <string name="care_circle_member_email">Email</string>
     <string name="care_circle_member_can_see">Can see</string>
+    <string name="care_circle_member_no_permissions">No sections shared</string>
     <string name="care_circle_member_edit">Edit member</string>
     <string name="care_circle_member_remove">Remove from circle</string>
     <string name="care_circle_member_not_found">This person is no longer in your care circle.</string>
@@ -871,10 +932,23 @@
     <string name="prescriptions_list_title">My prescriptions</string>
     <string name="prescriptions_back">Back</string>
     <string name="prescriptions_enter_manually">Enter manually</string>
-    <string name="prescriptions_this_month">This month</string>
-    <string name="prescriptions_earlier">Earlier</string>
-    <!-- Who prescribed it · when, e.g. "Dr. Martin · 29 Sep 2026" -->
-    <string name="prescriptions_item_supporting">%1$s · %2$s</string>
+    <!-- Group of the prescriptions with a medication whose recorded dates have not ended: running, ongoing or still to start -->
+    <string name="prescriptions_active">Active</string>
+    <!-- Group of the prescriptions whose medications have all ended -->
+    <string name="prescriptions_completed">Completed</string>
+    <!-- How many prescriptions a group holds, next to its name -->
+    <plurals name="prescriptions_count">
+        <item quantity="one">%1$d prescription</item>
+        <item quantity="other">%1$d prescriptions</item>
+    </plurals>
+    <!-- Where a medication is today, with its last day, e.g. "Active · until Oct 3" -->
+    <string name="prescriptions_status_active">Active · until %1$s</string>
+    <!-- A medication taken with no end -->
+    <string name="prescriptions_status_ongoing">Ongoing</string>
+    <!-- A medication whose last day is past, with that day -->
+    <string name="prescriptions_status_completed">Completed · %1$s</string>
+    <!-- A medication that starts on a later day -->
+    <string name="prescriptions_status_upcoming">Starts %1$s</string>
     <string name="prescriptions_empty_title">No prescriptions yet</string>
     <string name="prescriptions_empty_hint">Scan a prescription or enter it manually to keep it here.</string>
     <string name="prescriptions_error_title">Couldn\'t load your prescriptions</string>
@@ -970,6 +1044,20 @@
     <string name="prescription_form_prescription_section">Prescription</string>
     <!-- Above the medications, with their number, e.g. "Medications (2)" -->
     <string name="prescription_form_medications_heading">Medications (%1$d)</string>
+    <!-- The patient's optional note on a prescription: the eyebrow of its card in the form, shown in capitals, and its heading on the detail -->
+    <string name="prescription_note_section">Note</string>
+    <string name="prescription_form_note">Note (optional)</string>
+    <!-- Under the note field: who can read it -->
+    <string name="prescription_form_note_helper">Everyone who sees your prescriptions can read it.</string>
+    <!-- The same, for a caregiver writing for the patient, e.g. "Everyone who sees Anne\'s prescriptions can read it." -->
+    <string name="prescription_form_note_helper_for">Everyone who sees %1$s\'s prescriptions can read it.</string>
+    <!-- Under a note longer than it can be saved -->
+    <plurals name="prescription_form_note_too_long">
+        <item quantity="one">At most %1$d character</item>
+        <item quantity="other">At most %1$d characters</item>
+    </plurals>
+    <!-- How many characters the note has of the most it can have, e.g. "64 / 500" -->
+    <string name="prescription_form_note_counter">%1$d / %2$d</string>
 
     <!-- Prescription scan -->
     <string name="prescription_scan_title">Scan prescription</string>
@@ -1053,6 +1141,9 @@
     <string name="appointment_detail_retry">Retry</string>
     <string name="appointment_detail">Entry details</string>
     <string name="appointment_unavailable">This appointment is unavailable.</string>
+    <string name="caregiver_add_unavailable_title">Adding unavailable</string>
+    <string name="caregiver_add_discarded_draft">Your unsaved changes were discarded.</string>
+    <string name="appointment_add_unavailable_hint">You don\'t have permission to add appointments for this person.</string>
     <string name="appointment_detail_failed">Couldn\'t load your appointment. Please try again.</string>
     <string name="appointment_date_time">Date &amp; time</string>
     <string name="appointment_detail_location">Location</string>
@@ -1316,4 +1407,41 @@
     <!-- Event reminders -->
     <!-- Text of an event reminder: %1$s is the event date and time, %2$s is its place. -->
     <string name="event_reminder_with_location">%1$s · %2$s</string>
+
+    <!-- Guided tour: the card of each step. "1 of 10": the step shown, then how many there are -->
+    <string name="tour_progress">%1$d of %2$d</string>
+    <!-- Its actions: Start on the first step, Next, then Finish on the last -->
+    <string name="tour_start">Start</string>
+    <string name="tour_next">Next</string>
+    <string name="tour_finish">Finish</string>
+    <string name="tour_back">Back</string>
+    <string name="tour_skip">Skip</string>
+
+    <!-- Guided tour: the step titles and texts. The first step's title, for both roles -->
+    <string name="tour_welcome_title">Welcome to oncompanion</string>
+    <!-- The patient's tour, in order. Step 1, before anything is ringed -->
+    <string name="tour_patient_welcome">A quick tour of your Overview: what each part does and where to find the rest. It takes a minute.</string>
+    <!-- Step 2 rings "Next up"; its title is that card's -->
+    <string name="tour_patient_next_up">What\'s coming up today, from your planning: appointments, and events you registered for.</string>
+    <!-- Step 3 rings today's medications -->
+    <string name="tour_patient_medications_title">Today\'s medications</string>
+    <string name="tour_patient_medications">Tick a dose when you take it. Planning shows when to take each one.</string>
+    <!-- Step 4 rings "How do you feel?" -->
+    <string name="tour_patient_check_in">Tap a symptom to log it in a few seconds, or speak how you feel. Journal shows everything you logged.</string>
+    <!-- Steps 5 to 7 ring the Planning, Prescriptions and Events tabs; their titles are the tabs' -->
+    <string name="tour_patient_planning">Your appointments, and when to take each medication.</string>
+    <string name="tour_patient_prescriptions">Scan or type in a prescription, and review the ones your circle added for you.</string>
+    <string name="tour_patient_events">Support events from the Ligue: register, and they show in your planning.</string>
+    <!-- Step 8 rings the care circle button; its title is "Your circle" -->
+    <string name="tour_patient_circle">Tap here to open your circle. A dot means something new from the people in it.</string>
+    <!-- Step 9 shows the circle open. "Manage" is the sheet's link -->
+    <string name="tour_patient_inside_circle_title">Inside your circle</string>
+    <string name="tour_patient_inside_circle">What your circle does for you lands here: notes, prescriptions to confirm, symptoms they logged. Manage invites someone and sets what they can see or add.</string>
+    <!-- The last step rings the profile button, for both roles -->
+    <string name="tour_profile_title">Profile and Settings</string>
+    <string name="tour_patient_profile">Your details, appearance, language and reminders. You can replay this tour from Settings.</string>
+    <!-- The tour's sample day: an event coming up, its place, and a note from the circle -->
+    <string name="tour_sample_event">Gentle yoga for patients</string>
+    <string name="tour_sample_place">Wellness center</string>
+    <string name="tour_sample_note">Thinking of you. See you on Saturday!</string>
 </resources>

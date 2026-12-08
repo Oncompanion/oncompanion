@@ -121,6 +121,27 @@ data class PlanningUiState(
   /** Whether the next period is within years 1 to 9999. */
   val canGoToNextPeriod: Boolean
     get() = period.moved(selectedDate, 1) != null
+
+  /** The day Add opens on: in a grid, [today] when the grid shows it, else its first day. */
+  val addDate: LocalDate
+    get() =
+        if (view == PlanningView.LIST) selectedDate
+        else today.takeIf { it in period } ?: period.start
+
+  /** The days a grid shows: its [period], cut at the last supported day of year 9999. */
+  val gridDays: List<LocalDate>
+    get() =
+        generateSequence(period.start) { it.plusDays(1) }
+            .takeWhile { it < period.end }
+            .filter(PlanningDates::isSupported)
+            .toList()
+
+  /**
+   * Whether a grid shows its hours: always once read, and while [isLoading] or after an error when
+   * one of its [gridDays] already has entries; otherwise placeholders or the error stand in for it.
+   */
+  val showsGrid: Boolean
+    get() = gridDays.any { !itemsByDay[it].isNullOrEmpty() } || !(isLoading || hasError)
 }
 
 /**

@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -31,6 +32,7 @@ import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
@@ -42,6 +44,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -51,8 +54,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Every state of [PrescriptionsContent], for the patient and for a caregiver, held sideways and at
- * the largest font: each action can be reached whole, and no text is cut. Then the list after the
- * phone is rotated.
+ * the largest font: each action can be reached whole, and no text is cut. Then the groups' headers
+ * in French, and the list after the phone is rotated.
  */
 @RunWith(AndroidJUnit4::class)
 // Real text widths: the default graphics mode measures text as almost 0 wide
@@ -97,13 +100,22 @@ class PrescriptionsScreenLayoutTest {
               listOf(medication("injection-0", "Filgrastim injection", today.plusDays(5), 3)),
       )
 
-  /** Taken without an end. */
+  /** No end date recorded; its name is long enough to wrap, even on a phone held sideways. */
   private val pain =
       Prescription(
           id = "pain",
           prescribedBy = "Dr. Dubois",
           prescribedOn = today.minusDays(20),
-          medications = listOf(medication("pain-0", "Paracetamol 1 g", today.minusDays(20), null)),
+          medications =
+              listOf(
+                  medication(
+                      "pain-0",
+                      "Paracetamol 1 g effervescent tablets, dissolved in a glass of water " +
+                          "and taken after meals, up to three times a day",
+                      today.minusDays(20),
+                      null,
+                  )
+              ),
       )
 
   /** Finished last month. */
@@ -242,6 +254,7 @@ class PrescriptionsScreenLayoutTest {
       assertActionsWhole(
           "${case.name}, ${prescription.id}",
           hasClickAction() and (hasTestTag(item) or hasAnyAncestor(hasTestTag(item))),
+          card = item,
       )
     }
     // On a short window, the add buttons end the list: both whole
@@ -288,17 +301,26 @@ class PrescriptionsScreenLayoutTest {
     }
   }
 
-  /** Each action is fully visible once scrolled to. */
-  private fun assertActionsWhole(where: String, matcher: SemanticsMatcher) {
+  /**
+   * Each action is fully visible once scrolled to. Only the [card] itself, which opens wherever it
+   * is tapped, may be taller than the list (two medications at the largest font, held sideways): it
+   * then fills the list. The buttons on it are always whole.
+   */
+  private fun assertActionsWhole(where: String, matcher: SemanticsMatcher, card: String? = null) {
     val actions = compose.onAllNodes(matcher)
     for (index in actions.fetchSemanticsNodes().indices) {
       val action = actions[index]
       if (hasAnyAncestor(hasScrollAction()).matches(action.fetchSemanticsNode())) {
         action.performScrollTo()
       }
-      val label = action.fetchSemanticsNode().config.getOrNull(SemanticsProperties.TestTag)
+      val node = action.fetchSemanticsNode()
+      val label = node.config.getOrNull(SemanticsProperties.TestTag)
       try {
-        action.assertIsFullyVisible()
+        val list = compose.onNodeWithTag(C.Tag.prescriptions_list).takeIf { card != null }
+        val listHeight = list?.fetchSemanticsNode()?.boundsInRoot?.height ?: Float.MAX_VALUE
+        if (label == card && node.size.height > listHeight) {
+          assertEquals("fills the list", listHeight, node.boundsInRoot.height, 1f)
+        } else action.assertIsFullyVisible()
       } catch (e: AssertionError) {
         throw AssertionError("$where: ${label ?: "action $index"}: ${e.message}", e)
       }
@@ -312,6 +334,33 @@ class PrescriptionsScreenLayoutTest {
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun everyState_inLandscapeAtTheLargestFont_isWhole() = forEveryCase()
+
+  @Test
+  @Config(qualifiers = "fr-$SMALL_PHONE", fontScale = 2f)
+  fun inFrench_onTheNarrowestPhoneAtTheLargestFont_eachGroupIsNamedAndCountedWhole() {
+    // Two active prescriptions, one completed
+    compose.setContent {
+      PrescriptionsContent(
+          uiState = patientList,
+          onBack = {},
+          onAdd = {},
+          onScan = {},
+          onRetry = {},
+          onOpen = {},
+      )
+    }
+
+    for ((header, texts) in
+        listOf(
+            C.Tag.prescriptions_active_header to listOf("En cours", "2 ordonnances"),
+            C.Tag.prescriptions_completed_header to listOf("Terminées", "1 ordonnance"),
+        )) {
+      compose.onNodeWithTag(C.Tag.prescriptions_list).performScrollToNode(hasTestTag(header))
+      compose.onNodeWithTag(header).assertTextEquals(*texts.toTypedArray())
+      // The count goes under the name when both don't fit, never cut
+      assertTextsWhole(header)
+    }
+  }
 
   @Test
   fun rotated_keepsWhereTheListWasScrolled_andShowsWhatChangesAfter() {
