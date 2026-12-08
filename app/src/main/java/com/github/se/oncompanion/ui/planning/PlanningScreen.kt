@@ -242,9 +242,6 @@ fun PlanningContent(
   var addHeight by remember { mutableStateOf(0.dp) }
   val listEnd = if (floatingAdd) addHeight + Spacing.lg * 2 else Spacing.lg
   val isWeek = state.view == PlanningView.WEEK
-  // A grid adds on today when it shows it, else on its first day
-  val addDate =
-      if (isWeek) today.takeIf { it in state.period } ?: state.period.start else state.selectedDate
   // Only List and Week are built: the other views say they're coming and the current one stays
   val snackbar = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
@@ -282,7 +279,7 @@ fun PlanningContent(
             onSelectView,
             switcherInBar = switcherInBar,
             onBack = onBack,
-            onAdd = actions.onAddAppointment?.takeIf { addInBar }?.let { { it(addDate) } },
+            onAdd = actions.onAddAppointment?.takeIf { addInBar }?.let { { it(state.addDate) } },
         )
       },
       bottomBar = bottomBar,
@@ -349,7 +346,7 @@ fun PlanningContent(
         if (!floatingAdd) return@let
         val addLabel = stringResource(R.string.planning_add)
         FloatingActionButton(
-            onClick = { onAdd(addDate) },
+            onClick = { onAdd(state.addDate) },
             modifier =
                 Modifier.align(Alignment.BottomEnd)
                     .padding(Spacing.lg)
@@ -642,14 +639,8 @@ private fun PlanningWeek(
     modifier: Modifier,
     top: @Composable () -> Unit,
 ) {
-  // The last week of year 9999 stops at its last supported day
-  val days =
-      (0 until DAYS_PER_WEEK)
-          .map { state.period.start.plusDays(it.toLong()) }
-          .filter(PlanningDates::isSupported)
-  val hasItems = days.any { !state.itemsByDay[it].isNullOrEmpty() }
   val notShared = state.isNotShared && caregiverOf != null
-  val showsGrid = !notShared && (hasItems || !(state.isLoading || state.hasError))
+  val showsGrid = !notShared && state.showsGrid
   val errorTitle =
       caregiverOf?.let { stringResource(R.string.planning_error_for, it) }
           ?: stringResource(R.string.planning_error)
@@ -693,7 +684,7 @@ private fun PlanningWeek(
           val local = now.atZone(zoneId)
           PlanningGrid(
               PlanningView.WEEK,
-              days,
+              state.gridDays,
               state.itemsByDay,
               WeekSizes,
               state.today,
@@ -798,6 +789,3 @@ private val ROW_MAX_WIDTH = 512.dp
 
 /** Room kept at the end of a compact row for the floating Add button beside it. */
 private val FLOATING_ADD_ROOM = 88.dp
-
-/** The days the Week grid shows, Monday to Sunday. */
-private const val DAYS_PER_WEEK = 7
