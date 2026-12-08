@@ -59,6 +59,7 @@ import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoTextIsClipped
@@ -1270,7 +1271,7 @@ class SymptomSummaryScreenTest {
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = "w390dp-h844dp-xxhdpi")
+  @Config(qualifiers = PHONE)
   fun portraitAt200Percent_keepsPeriodSymptomsAndDoctorViewReachable() = largeTextSummaryActions()
 
   @Test

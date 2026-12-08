@@ -132,7 +132,7 @@ class CareScreensLargeTextTest {
   }
 
   @Test
-  @Config(qualifiers = "w390dp-h844dp-xxhdpi")
+  @Config(qualifiers = PHONE)
   fun portraitFormAt200Percent_keepsFieldsAndSaveAboveKeyboard() = formActions(600)
 
   @Test
@@ -223,7 +223,7 @@ class CareScreensLargeTextTest {
   }
 
   @Test
-  @Config(qualifiers = "w390dp-h844dp-xxhdpi")
+  @Config(qualifiers = PHONE)
   fun portraitAppointmentAt200Percent_keepsRecordedFieldsAndActionsReachable() = detailActions()
 
   @Test
@@ -284,7 +284,7 @@ class CareScreensLargeTextTest {
   }
 
   @Test
-  @Config(qualifiers = "w390dp-h844dp-xxhdpi")
+  @Config(qualifiers = PHONE)
   fun portraitEventsAt200Percent_keepsCardsAndRetryReachable() = eventsActions()
 
   @Test
@@ -325,7 +325,7 @@ class CareScreensLargeTextTest {
   }
 
   @Test
-  @Config(qualifiers = "w390dp-h844dp-xxhdpi")
+  @Config(qualifiers = PHONE)
   fun portraitMedicationAt200Percent_keepsPrescriptionAndRetryReachable() = medicationActions()
 
   @Test
