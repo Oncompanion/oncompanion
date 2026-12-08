@@ -128,15 +128,16 @@ fun AppointmentFormContent(
     }
   }
   val compact = isCompactHeight()
+  val addingUnavailable = state.isAddingForPatient && state.load == AppointmentFormLoad.UNAVAILABLE
   val topBar: @Composable () -> Unit = { AppointmentFormTopBar(state, caregiverOf, onBack) }
   // Short windows let the header scroll too, leaving room for the focused field.
   Scaffold(
       modifier = modifier.imePadding().testTag(C.Tag.appointment_screen),
       snackbarHost = { LakeSnackbarHost(snackbar) },
-      topBar = { if (!compact) topBar() },
+      topBar = { if (!compact || addingUnavailable) topBar() },
   ) { padding ->
     if (state.load != AppointmentFormLoad.READY) {
-      AppointmentFormFeedback(state.load, onRetry, compact, topBar, Modifier.padding(padding))
+      AppointmentFormFeedback(state, onRetry, Modifier.padding(padding)) { if (compact) topBar() }
       return@Scaffold
     }
     Column(
@@ -224,34 +225,49 @@ private fun AppointmentFormTopBar(
   )
 }
 
+/** Replacement feedback keeps permission loss distinct from a read failure. */
 @Composable
 private fun AppointmentFormFeedback(
-    load: AppointmentFormLoad,
+    state: AppointmentFormUiState,
     onRetry: (() -> Unit)?,
-    compact: Boolean,
-    topBar: @Composable () -> Unit,
     modifier: Modifier,
+    topBar: @Composable () -> Unit,
 ) {
+  if (state.isAddingForPatient && state.load == AppointmentFormLoad.UNAVAILABLE) {
+    MessageArea(modifier.testTag(C.Tag.appointment_form_feedback)) {
+      LakeMessageState(
+          title = stringResource(R.string.caregiver_add_unavailable_title),
+          message =
+              stringResource(R.string.appointment_add_unavailable_hint) +
+                  if (state.discardedDraft)
+                      "\n" + stringResource(R.string.caregiver_add_discarded_draft)
+                  else "",
+      )
+    }
+    return
+  }
   Column(
       modifier
           .verticalScroll(rememberScrollState())
           .padding(24.dp)
           .testTag(C.Tag.appointment_form_feedback)
   ) {
-    if (compact) topBar()
-    if (load == AppointmentFormLoad.LOADING)
+    topBar()
+    if (state.load == AppointmentFormLoad.LOADING)
         CircularProgressIndicator(Modifier.testTag(C.Tag.appointment_form_loading))
     else {
       Text(
           stringResource(
-              when (load) {
+              when (state.load) {
                 AppointmentFormLoad.NOT_SIGNED_IN -> R.string.appointment_edit_signed_out
-                AppointmentFormLoad.FAILED -> R.string.appointment_detail_failed
+                AppointmentFormLoad.FAILED ->
+                    if (state.isAddingForPatient) R.string.caregiver_add_error_title
+                    else R.string.appointment_detail_failed
                 else -> R.string.appointment_unavailable
               }
           )
       )
-      if (load == AppointmentFormLoad.FAILED)
+      if (state.load == AppointmentFormLoad.FAILED)
           onRetry?.let { retry ->
             LakeButton(
                 text = stringResource(R.string.appointment_detail_retry),

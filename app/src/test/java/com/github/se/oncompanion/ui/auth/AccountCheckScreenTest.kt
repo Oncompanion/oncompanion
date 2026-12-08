@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -28,9 +29,12 @@ import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertNoTextIsClipped
 import com.github.se.oncompanion.ui.navigation.Route
 import com.github.se.oncompanion.ui.navigation.StartViewModel
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -91,14 +95,52 @@ class AccountCheckScreenTest {
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = LANDSCAPE_PHONE)
-  fun bothActions_areReachableInLandscape() {
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun bothActions_areReachableAt200PercentInLandscape() {
+    checkLargeTextActions()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(fontScale = 2f)
+  fun bothActions_areReachableAt200PercentInPortrait() = checkLargeTextActions()
+
+  private fun checkLargeTextActions() {
+    var retries = 0
+    var switches = 0
     composeTestRule.setContent {
-      AccountCheckContent(isChecking = false, onRetry = {}, onUseAnotherAccount = {})
+      OncompanionTheme {
+        AccountCheckContent(
+            isChecking = false,
+            onRetry = { retries++ },
+            onUseAnotherAccount = { switches++ },
+        )
+      }
     }
     for (tag in listOf(C.Tag.account_check_retry, C.Tag.account_check_use_another_account)) {
       composeTestRule.onNodeWithTag(tag).performScrollTo().assertIsFullyVisible()
+      composeTestRule.onNodeWithTag(tag).performClick()
     }
+    composeTestRule.assertNoTextIsClipped()
+    assertEquals(1, retries)
+    assertEquals(1, switches)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
+  fun pendingChangesDialogAt200PercentKeepsTheWayOutReachable() {
+    val local = FakeLocalSessionRepository().apply { synchronizeAction = { error("offline") } }
+    setScreen(FakeUserProfileRepository(), local = local)
+    composeTestRule
+        .onNodeWithTag(C.Tag.account_check_use_another_account)
+        .performScrollTo()
+        .performClick()
+    composeTestRule.onNodeWithTag(C.Tag.profile_sign_out_confirm).assertIsFullyVisible()
+    composeTestRule.onNodeWithTag(C.Tag.profile_sign_out_cancel).assertIsFullyVisible()
+    composeTestRule.assertNoTextIsClipped()
+    composeTestRule.onNodeWithTag(C.Tag.profile_sign_out_cancel).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.profile_sign_out_dialog).assertDoesNotExist()
   }
 
   private val auth =
@@ -133,13 +175,15 @@ class AccountCheckScreenTest {
       BackHandler { backsLeft += Unit }
       backDispatcher =
           checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
-      AccountCheckScreen(
-          viewModel = viewModel,
-          switchViewModel = switchViewModel,
-          credentialProvider = FakeGoogleCredentialProvider(),
-          onChecked = { started += it },
-          onSignedOut = { signedOut += Unit },
-      )
+      OncompanionTheme {
+        AccountCheckScreen(
+            viewModel = viewModel,
+            switchViewModel = switchViewModel,
+            credentialProvider = FakeGoogleCredentialProvider(),
+            onChecked = { started += it },
+            onSignedOut = { signedOut += Unit },
+        )
+      }
     }
   }
 

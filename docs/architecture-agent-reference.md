@@ -27,6 +27,7 @@ The feature diagrams and their short explanations are in the overview.
 - [Appointment storage](#appointment-storage)
 - [Prescription scan](#prescription-scan)
 - [Medication details](#medication-details)
+- [Prescription list groups](#prescription-list-groups)
 - [Medication reminders](#medication-reminders)
 - [Device settings](#device-settings)
 - [Replacement messages on short windows](#replacement-messages-on-short-windows)
@@ -226,7 +227,8 @@ See the [Firebase Android lifecycle reference](https://firebase.google.com/docs/
                                       the name of an "Other" symptom (otherName)
 /users/{uid}/prescriptions/{id}       doctor, date and the list of its medications; who added it,
                                       whether the patient confirmed it and when (answeredAt); the
-                                      reminder times the patient chose, by medication
+                                      reminder times the patient chose, by medication; an
+                                      optional note (at most 500 characters)
 /users/{uid}/rejectedPrescriptions/{id}
                                       a caregiver's prescription the patient rejected, for that
                                       caregiver to see
@@ -351,6 +353,9 @@ Caregiver edits use a shared `CaregiverEditSession` with live access from `Obser
 The prescription, appointment and symptom forms discard drafts when permission is lost and load
 the saved record again on regrant. Symptom deletion and event registration also discard pending
 actions when their grants change. The symptom editor distinguishes unavailable edit access from a missing record.
+The caregiver symptom and appointment add forms use the same live access and session guard for `canAdd`.
+Rechecks and permission loss clear their drafts and stop symptom dictation; regrant starts empty forms. Access is checked
+again after the caregiver name is read, before the repository write begins.
 A stale mutation cannot report a result in a later session.
 Writes already queued offline are still subject to Firestore rules when they sync.
 
@@ -668,6 +673,18 @@ The read-only page follows appointment details: the standard Material toolbar,
 times or unsaved Notes field. View prescription pushes the existing prescription detail, and Back
 pops to the medication and then the original Planning day and scroll position.
 
+## Prescription list groups
+
+`PrescriptionsUiState` groups the list from each medication's recorded start date and duration
+(`MedicationStatus`, `ui/prescription`), counting the start day: 5 days from 29 September end on
+3 October. After the prescriptions waiting for the patient, **Active** holds every prescription that
+is not completed, with no cutoff ahead: one whose medications all start later is Active too, and a
+medication without a duration keeps its prescription Active until it is edited. **Completed** holds
+those whose medications have all ended. The groups describe the recorded dates, not whether doses
+were taken. The list regroups with each change the repository sends, so an edited duration moves a
+prescription at once, and while it is shown the ViewModel moves the date forward at midnight
+(`followToday`).
+
 ## Medication reminders
 
 `domain/reminder/ReconcileMedicationReminders` follows the signed-in account's medications
@@ -798,6 +815,27 @@ saved start to the phone time zone before formatting it.
 and lets taller messages scroll to the final line or Retry. `LakeMessageState` supplies the message
 styling. Screens with an existing scroll container, such as Events and Overview, put their messages
 in that container.
+
+## Guided tour
+
+`ui/tour` shows a tour over a screen, step by step: `TourScreen(steps, onSkip, onFinish) { content
+}` dims `content`, rings the part each `TourStep` names and puts a card with "n of N", a title, a
+short text and Skip / Back / Next beside it, on the side with room. A part says it is a step's
+target with `Modifier.tourTarget(key)`, which records where it is drawn through `LocalTourTargets`
+and does nothing outside a tour, so the tour rings the real component rather than a copy of it. A
+target that isn't drawn gets no ring, and the card stands in the middle. The part the step shown
+points at scrolls into view (`TourTargets.shown`), so a step never points below the fold. `content`
+is only a picture: taps and screen readers never reach it. `TourViewModel` keeps the step in its
+`SavedStateHandle`, so it survives a rotation; Back, from the card or the system, goes one step back
+and leaves the tour on the first step, and once the tour ended nothing moves it, so `onSkip` or
+`onFinish` runs once.
+
+`PatientTour` is the patient's 10 steps (`PATIENT_TOUR`) over a sample Overview: the stateless
+`OverviewContent` with a fixed sample day, read from no repository, so the tour works offline and
+never shows or changes the person's own data. The markers are the components' own test tags
+(`C.Tag.overview_next_up`, the tabs', the care circle button's...), one `tourTarget` line each. The
+step inside the circle draws the "Your circle" sheet open with `SheetPicture`, since a real sheet
+opens in its own window, out of the tour's reach.
 
 ## Compact-height Profile, Planning and prescriptions
 
@@ -1020,7 +1058,7 @@ restores events through live observers without calling the bounded recovery help
 
 ## Caregiver appointment reminder policy
 
-`ReconcileCaregiverAppointmentReminders` is not collected by the app. When collected, it follows
+The Activity-owned `RemindersViewModel` collects `ReconcileCaregiverAppointmentReminders`. It follows
 joined patients and reads appointments through `ObserveCareSection`, requiring confirmed Planning
 access. Patient names come from joined-circle links rather than private patient profiles. The
 caregiver's per-patient appointment preference controls only that patient's alarms.
@@ -1037,9 +1075,23 @@ Caregiver keys contain the caregiver account, a separate feature namespace and s
 patient/appointment IDs. Firestore document IDs cannot contain a slash, so patient prefixes cannot
 overlap and matching appointment IDs from two patients remain distinct.
 
-Caregiver delivery, authenticated notification-tap navigation, sign-out receipt-store installation
-and reboot recovery are not active. Android appointment formatting supplies localized time and
-optional location, with the patient's name prefixed and notes excluded.
+`CaregiverAppointmentRemindersProvider` installs a separate caregiver appointment receipt store.
+Sign-out cancels its delivery identities before clearing those receipts. Resume repairs undelivered
+alarms on each patient's first readable snapshot, without repeatedly replacing other patients' alarms.
+The receiver waits at most five seconds for the first combined access answer, checking Planning
+membership, caregiver role, followed-circle identity and the per-patient preference before posting.
+An initial unknown or denied answer suppresses delivery immediately: the five-second cap is not a
+waiting period for unknown membership to become confirmed by the server. No answer before the
+deadline also suppresses delivery. Suppressed delivery remains unconsumed and repairable on resume.
+Authentication, the cleanup journal and delivery version are rechecked at posting.
+These checks use the device's available data; remote revocation takes effect when synchronized.
+A tap retains only account and patient/appointment identifiers through sign-in and rotation.
+Live access resolves the patient's name; navigation selects that patient's mode before opening the
+existing detail screen and clears another patient's back stack. A different account cannot consume it.
+Disabling reminders does not prohibit opening an already delivered notification while access remains.
+Cache-only caregiver appointment reboot restoration is not active; foreground sign-in/resume uses
+the live coordinator. Android formatting supplies localized time and optional location, with the
+patient's name prefixed and notes excluded.
 
 ## Editing diagrams
 

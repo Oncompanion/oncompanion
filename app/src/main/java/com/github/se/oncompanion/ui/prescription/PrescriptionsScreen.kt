@@ -3,10 +3,14 @@
 
 package com.github.se.oncompanion.ui.prescription
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,16 +21,16 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -35,11 +39,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +55,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.carecircle.CarePermission
+import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.resources.C
@@ -60,17 +66,22 @@ import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.StoneCard
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isCompactHeight
+import com.github.se.oncompanion.ui.common.rememberDayFormatter
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.elevation1
+import com.github.se.oncompanion.ui.theme.full
 import com.github.se.oncompanion.ui.theme.lakeColors
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /**
  * The prescriptions list (design: M3, "List and detail · List · Added by a caregiver"): the user's
- * prescriptions, most recently prescribed first, each with the names of its medications, who
- * prescribed it and its date. It is the patient's Prescriptions tab; a caregiver opens it from the
- * Overview.
+ * prescriptions, those still active then those completed, most recently prescribed first, each with
+ * its date, who prescribed it and where each of its medications is today. It is the patient's
+ * Prescriptions tab; a caregiver opens it from the Overview.
  *
  * @param onBack returns to the previous screen; `null` on the patient's tab, which has no back
  *   arrow
@@ -96,7 +107,7 @@ fun PrescriptionsScreen(
     bottomBar: (@Composable () -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-  // While the list is on screen: keeps "This month" right (refreshed when it comes back, then at
+  // While the list is on screen: keeps what is active right (refreshed when it comes back, then at
   // each midnight), and marks the patient's notifications about what it lists seen
   LifecycleResumeEffect(viewModel) {
     val following = viewModel.followToday()
@@ -158,7 +169,7 @@ fun PrescriptionsContent(
           uiState.prescriptions.isNotEmpty()
   Scaffold(
       modifier = modifier.testTag(C.Tag.prescriptions_screen),
-      // On the stone page, as on the Overview
+      // The cards sit on the stone page, as on the Overview
       containerColor = MaterialTheme.lakeColors.stone.page,
       contentColor = MaterialTheme.colorScheme.onSurface,
       topBar = {
@@ -226,14 +237,14 @@ fun PrescriptionsContent(
                     onOpen = onOpen,
                     onReview = onReview,
                     onDismiss = onDismiss,
+                    // The list's padding and spacing already set them apart
                     addButtons =
                         if (addAtListEnd) {
                           {
                             AddButtons(
                                 onAdd,
                                 onScan,
-                                Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)
-                                    .testTag(C.Tag.prescriptions_add_dock),
+                                Modifier.testTag(C.Tag.prescriptions_add_dock),
                             )
                           }
                         } else null,
@@ -323,9 +334,10 @@ internal fun SideBySideOrStacked(modifier: Modifier, content: @Composable () -> 
 }
 
 /**
- * The groups, each under its subheader; a group with nothing in it shows no subheader. Those
- * waiting for the patient come first: "Added by a caregiver" for the patient, "Added by you" for
- * the caregiver who added them ([caregiverOf] set). [addButtons] end the list, when given.
+ * The groups, each under its header with how many it holds; a group with nothing in it shows no
+ * header. Those waiting for the patient come first: "Added by a caregiver" for the patient, "Added
+ * by you" for the caregiver who added them ([caregiverOf] set). [addButtons] end the list, when
+ * given.
  */
 @Composable
 private fun PrescriptionList(
@@ -336,111 +348,318 @@ private fun PrescriptionList(
     onDismiss: (String) -> Unit,
     addButtons: (@Composable () -> Unit)?,
 ) {
-  val waiting = uiState.waiting
-  val thisMonth = uiState.thisMonth
-  val earlier = uiState.earlier
+  val today = uiState.today
   LazyColumn(
       modifier = Modifier.fillMaxSize().testTag(C.Tag.prescriptions_list),
+      contentPadding =
+          PaddingValues(
+              start = Spacing.lg,
+              end = Spacing.lg,
+              top = Spacing.md,
+              bottom = Spacing.lg,
+          ),
+      verticalArrangement = Arrangement.spacedBy(Spacing.lg),
   ) {
-    if (waiting.isNotEmpty()) {
-      item(key = C.Tag.prescriptions_waiting_header) {
-        Subheader(
-            stringResource(
-                if (caregiverOf != null) R.string.prescriptions_added_by_you
-                else R.string.prescriptions_added_by_a_caregiver
-            ),
-            C.Tag.prescriptions_waiting_header,
-        )
-      }
+    group(
+        uiState.waiting,
+        if (caregiverOf != null) R.string.prescriptions_added_by_you
+        else R.string.prescriptions_added_by_a_caregiver,
+        C.Tag.prescriptions_waiting_header,
+    ) {
       // The patient reviews each on a Dawn card: tapping it opens the review
-      items(waiting, key = { it.id }) {
-        if (caregiverOf != null) AddedByYouItem(it, caregiverOf, onOpen, onDismiss)
-        else PrescriptionItem(it, onReview, toReview = true)
-      }
+      if (caregiverOf != null) AddedByYouCard(it, caregiverOf, onOpen, onDismiss)
+      else ToReviewCard(it, onReview)
     }
-    if (thisMonth.isNotEmpty()) {
-      item(key = C.Tag.prescriptions_this_month_header) {
-        Subheader(
-            stringResource(R.string.prescriptions_this_month),
-            C.Tag.prescriptions_this_month_header,
-        )
-      }
-      items(thisMonth, key = { it.id }) { PrescriptionItem(it, onOpen) }
+    group(uiState.active, R.string.prescriptions_active, C.Tag.prescriptions_active_header) {
+      PrescriptionCard(it, today, onOpen)
     }
-    if (earlier.isNotEmpty()) {
-      item(key = C.Tag.prescriptions_earlier_header) {
-        Subheader(
-            stringResource(R.string.prescriptions_earlier),
-            C.Tag.prescriptions_earlier_header,
-        )
-      }
-      items(earlier, key = { it.id }) { PrescriptionItem(it, onOpen) }
+    group(
+        uiState.completed,
+        R.string.prescriptions_completed,
+        C.Tag.prescriptions_completed_header,
+    ) {
+      PrescriptionCard(it, today, onOpen, isCompleted = true)
     }
     addButtons?.let { item(key = C.Tag.prescriptions_add_dock) { it() } }
   }
 }
 
+/** [prescriptions] under the header [title] and their number, unless there are none. */
+private fun LazyListScope.group(
+    prescriptions: List<Prescription>,
+    title: Int,
+    headerTag: String,
+    card: @Composable (Prescription) -> Unit,
+) {
+  if (prescriptions.isEmpty()) return
+  item(key = headerTag) { GroupHeader(stringResource(title), prescriptions.size, headerTag) }
+  items(prescriptions, key = { it.id }) { card(it) }
+}
+
+/** The name of a group ("Active"), then how many prescriptions it holds ("2 prescriptions"). */
 @Composable
-private fun Subheader(text: String, testTag: String) {
-  Text(
-      text = text,
-      style = MaterialTheme.typography.titleSmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun GroupHeader(title: String, count: Int, testTag: String) {
+  // The count goes under the name when both don't fit on one line
+  FlowRow(
       modifier =
-          Modifier.fillMaxWidth()
-              .padding(horizontal = 16.dp, vertical = 8.dp)
-              .semantics { heading() }
+          Modifier.padding(top = Spacing.xs)
+              .semantics(mergeDescendants = true) { heading() }
               .testTag(testTag),
+      horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+  ) {
+    Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.alignByBaseline())
+    Text(
+        pluralStringResource(R.plurals.prescriptions_count, count, count),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.alignByBaseline(),
+    )
+  }
+}
+
+/**
+ * One prescription: its date and who prescribed it (the date alone when the prescriber wasn't
+ * entered), then each of its medications with where it is [today], or its name alone without
+ * [today]. A [isCompleted] one is flat and dimmed, as are the medications that ended. [label] goes
+ * under the prescriber, by default "Added by Sam", and "· Not confirmed" until the patient confirms
+ * it; [action] goes before the chevron. Without [onOpen], the card can't be opened.
+ */
+@Composable
+private fun PrescriptionCard(
+    prescription: Prescription,
+    today: LocalDate?,
+    onOpen: ((String) -> Unit)?,
+    isCompleted: Boolean = false,
+    label: @Composable () -> Unit = {
+      prescription.addedByName?.let { AddedBy(it, isConfirmed = prescription.isConfirmed) }
+    },
+    action: @Composable () -> Unit = {},
+) {
+  val modifier =
+      Modifier.semantics(mergeDescendants = true) {}
+          .then(if (onOpen != null) Modifier.clickable { onOpen(prescription.id) } else Modifier)
+          .testTag(C.Tag.prescriptionsItem(prescription.id))
+  val content: @Composable () -> Unit = {
+    Column(
+        Modifier.padding(
+            start = Spacing.lgPlus,
+            end = Spacing.md,
+            top = Spacing.lg,
+            bottom = Spacing.sm,
+        )
+    ) {
+      CardHeader(prescription, isCompleted, chevron = onOpen != null, label, action)
+      val dayFormat = rememberDayFormatter("MMMd")
+      prescription.medications.forEach { medication ->
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        MedicationRow(medication, today?.let { medication.statusOn(it) }, dayFormat)
+      }
+    }
+  }
+  // A completed prescription only keeps its outline, so the active ones lead
+  StoneCard(
+      modifier,
+      shape = MaterialTheme.shapes.medium,
+      outlined = isCompleted,
+      content = content,
+  )
+}
+
+/** The date, the prescriber and [label], then [action] and the chevron. */
+@Composable
+private fun CardHeader(
+    prescription: Prescription,
+    isCompleted: Boolean,
+    chevron: Boolean,
+    label: @Composable () -> Unit,
+    action: @Composable () -> Unit,
+) {
+  val dimmed = MaterialTheme.colorScheme.onSurfaceVariant
+  Row(
+      modifier = Modifier.padding(bottom = Spacing.sm),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+  ) {
+    Column(Modifier.weight(1f)) {
+      Text(
+          displayDateTimeFormats().date(prescription.prescribedOn),
+          style = MaterialTheme.typography.labelSmall,
+          color = dimmed,
+      )
+      prescription.prescriber?.let {
+        Text(
+            it,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (isCompleted) dimmed else Color.Unspecified,
+        )
+      }
+      label()
+    }
+    action()
+    if (chevron) Chevron()
+  }
+}
+
+/** A medication's name and its [status], if any: dimmed once it ended. */
+@Composable
+private fun MedicationRow(
+    medication: Medication,
+    status: MedicationStatus?,
+    dayFormat: DateTimeFormatter,
+) {
+  val ended = status is MedicationStatus.Completed
+  // The chip goes under the name when both don't fit on one line
+  FlowRow(
+      modifier =
+          Modifier.fillMaxWidth().padding(end = Spacing.sm, top = Spacing.md, bottom = Spacing.md),
+      horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+      verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+  ) {
+    Text(
+        medication.name,
+        style = MaterialTheme.typography.titleMedium,
+        color = if (ended) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+        modifier = Modifier.weight(1f).align(Alignment.CenterVertically),
+    )
+    if (status != null) {
+      StatusChip(
+          status,
+          dayFormat,
+          C.Tag.prescriptionsMedicationStatus(medication.id),
+          Modifier.align(Alignment.CenterVertically),
+      )
+    }
+  }
+}
+
+/**
+ * Where a medication is: a teal chip with a dot while it is in its recorded period, a stone one
+ * before it starts and once it ended. The words say it, not only the color.
+ */
+@Composable
+private fun StatusChip(
+    status: MedicationStatus,
+    dayFormat: DateTimeFormatter,
+    testTag: String,
+    modifier: Modifier = Modifier,
+) {
+  val text =
+      when (status) {
+        is MedicationStatus.Active ->
+            stringResource(R.string.prescriptions_status_active, dayFormat.format(status.until))
+        MedicationStatus.Ongoing -> stringResource(R.string.prescriptions_status_ongoing)
+        is MedicationStatus.Completed ->
+            stringResource(R.string.prescriptions_status_completed, dayFormat.format(status.on))
+        is MedicationStatus.Upcoming ->
+            stringResource(R.string.prescriptions_status_upcoming, dayFormat.format(status.starts))
+      }
+  val running = status is MedicationStatus.Active || status == MedicationStatus.Ongoing
+  Chip(
+      text,
+      modifier = modifier,
+      testTag = testTag,
+      container =
+          if (running) MaterialTheme.colorScheme.primaryContainer
+          else MaterialTheme.lakeColors.stone.chip,
+      content =
+          if (running) MaterialTheme.colorScheme.onPrimaryContainer
+          else MaterialTheme.colorScheme.onSurfaceVariant,
+      dot = if (running) MaterialTheme.colorScheme.primary else null,
+  )
+}
+
+/** A small pill with [text], after an optional [dot] of that color. */
+@Composable
+private fun Chip(
+    text: String,
+    container: Color,
+    content: Color,
+    modifier: Modifier = Modifier,
+    testTag: String? = null,
+    dot: Color? = null,
+) {
+  Surface(
+      shape = MaterialTheme.shapes.full,
+      color = container,
+      contentColor = content,
+      modifier = modifier,
+  ) {
+    Row(
+        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xxs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+      if (dot != null)
+          Surface(
+              shape = MaterialTheme.shapes.full,
+              color = dot,
+              modifier = Modifier.size(DOT_SIZE),
+          ) {}
+      Text(
+          text,
+          style = MaterialTheme.typography.labelMedium,
+          modifier = testTag?.let { Modifier.testTag(it) } ?: Modifier,
+      )
+    }
+  }
+}
+
+@Composable
+private fun Chevron() {
+  Icon(
+      painterResource(R.drawable.ic_chevron_right),
+      contentDescription = null,
+      tint = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.size(CHEVRON_SIZE),
   )
 }
 
 /**
- * One prescription: the names of its medications, then who prescribed it and when ("Dr. Martin · 29
- * Sep 2026"), or the date alone when the prescriber wasn't entered. One the patient has [toReview]
- * is on a Dawn card (`secondaryContainer`), the color of what the app wants checked.
+ * A prescription a caregiver added, waiting for the patient: on a Dawn card, the color of what the
+ * app wants checked, with its date, who prescribed it, its medications and who added it. Tapping it
+ * opens the review.
  */
 @Composable
-private fun PrescriptionItem(
-    prescription: Prescription,
-    onOpen: ((String) -> Unit)?,
-    toReview: Boolean = false,
-    state: String? = null,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-  val date = displayDateTimeFormats().date(prescription.prescribedOn)
-  val prescribedBy = prescription.prescribedBy?.trim().orEmpty()
-  ListItem(
-      headlineContent = {
-        // Every name, on as many lines as it takes: at the largest font, nothing is cut
-        Text(text = prescription.medications.joinToString(", ") { it.name })
-      },
-      supportingContent = {
-        Column {
-          Text(
-              if (prescribedBy.isEmpty()) date
-              else stringResource(R.string.prescriptions_item_supporting, prescribedBy, date)
-          )
-          // The caregiver who added it sees where it is; others see who added it, and whether the
-          // patient confirmed it
-          if (state != null) Text(state, color = MaterialTheme.colorScheme.secondary)
-          else prescription.addedByName?.let { AddedBy(it, isConfirmed = prescription.isConfirmed) }
-        }
-      },
-      colors =
-          if (toReview)
-              ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-          else ListItemDefaults.colors(),
+private fun ToReviewCard(prescription: Prescription, onReview: (String) -> Unit) {
+  val onDawn = MaterialTheme.colorScheme.onSecondaryContainer
+  Surface(
+      shape = MaterialTheme.shapes.medium,
+      color = MaterialTheme.colorScheme.secondaryContainer,
+      contentColor = onDawn,
+      border = BorderStroke(DAWN_BORDER, MaterialTheme.colorScheme.secondary),
       modifier =
-          (if (toReview)
-                  Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs)
-                      .clip(MaterialTheme.shapes.medium)
-              else Modifier)
-              .then(
-                  if (onOpen != null) Modifier.clickable { onOpen(prescription.id) } else Modifier
-              )
+          Modifier.fillMaxWidth()
+              .semantics(mergeDescendants = true) {}
+              .clickable { onReview(prescription.id) }
               .testTag(C.Tag.prescriptionsItem(prescription.id)),
-      trailingContent = trailing,
-  )
+  ) {
+    Row(
+        modifier =
+            Modifier.padding(
+                start = Spacing.lg,
+                end = Spacing.sm,
+                top = Spacing.md,
+                bottom = Spacing.md,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        // The date first, as on the other cards: two from the same prescriber stay apart
+        Text(
+            displayDateTimeFormats().date(prescription.prescribedOn),
+            style = MaterialTheme.typography.labelSmall,
+        )
+        prescription.prescriber?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+        Text(
+            prescription.medications.joinToString(", ") { it.name },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        prescription.addedByName?.let { AddedBy(it, isConfirmed = false) }
+      }
+      Chevron()
+    }
+  }
 }
 
 /**
@@ -449,41 +668,56 @@ private fun PrescriptionItem(
  * rejected one has no detail to open.
  */
 @Composable
-private fun AddedByYouItem(
+private fun AddedByYouCard(
     prescription: Prescription,
     patient: String,
     onOpen: (String) -> Unit,
     onDismiss: (String) -> Unit,
 ) {
   val confirmation = prescription.confirmation
-  val state =
-      stringResource(
-          when (confirmation) {
-            PrescriptionConfirmation.PENDING -> R.string.prescriptions_waiting_for
-            PrescriptionConfirmation.CONFIRMED -> R.string.prescriptions_accepted_by
-            PrescriptionConfirmation.REJECTED -> R.string.prescriptions_rejected_by
-          },
-          patient,
-      )
-  PrescriptionItem(
+  val colors = MaterialTheme.colorScheme
+  val (text, container, content) =
+      when (confirmation) {
+        PrescriptionConfirmation.PENDING ->
+            Triple(
+                R.string.prescriptions_waiting_for,
+                MaterialTheme.lakeColors.stone.chip,
+                colors.onSurfaceVariant,
+            )
+        PrescriptionConfirmation.CONFIRMED ->
+            Triple(
+                R.string.prescriptions_accepted_by,
+                colors.primaryContainer,
+                colors.onPrimaryContainer,
+            )
+        PrescriptionConfirmation.REJECTED ->
+            Triple(
+                R.string.prescriptions_rejected_by,
+                colors.errorContainer,
+                colors.onErrorContainer,
+            )
+      }
+  val state = stringResource(text, patient)
+  PrescriptionCard(
       prescription,
-      onOpen.takeIf { confirmation != PrescriptionConfirmation.REJECTED },
-      state = state,
-      trailing =
-          if (confirmation == PrescriptionConfirmation.PENDING) null
-          else {
-            {
-              IconButton(
-                  onClick = { onDismiss(prescription.id) },
-                  modifier = Modifier.testTag(C.Tag.prescriptionsDismiss(prescription.id)),
-              ) {
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = stringResource(R.string.prescriptions_dismiss),
-                )
-              }
-            }
-          },
+      // Where it is for the patient matters here, not where its medications are
+      today = null,
+      onOpen = onOpen.takeIf { confirmation != PrescriptionConfirmation.REJECTED },
+      // On its own line, so a long prescriber's name isn't cut
+      label = { Chip(state, container, content, modifier = Modifier.padding(top = Spacing.xs)) },
+      action = {
+        if (confirmation != PrescriptionConfirmation.PENDING) {
+          IconButton(
+              onClick = { onDismiss(prescription.id) },
+              modifier = Modifier.testTag(C.Tag.prescriptionsDismiss(prescription.id)),
+          ) {
+            Icon(
+                Icons.Default.Close,
+                contentDescription = stringResource(R.string.prescriptions_dismiss),
+            )
+          }
+        }
+      },
   )
 }
 
@@ -538,3 +772,16 @@ private fun ErrorState(caregiverOf: String?, onRetry: () -> Unit) {
     )
   }
 }
+
+/** Who prescribed it, unless it wasn't entered. */
+private val Prescription.prescriber: String?
+  get() = prescribedBy?.trim()?.takeIf { it.isNotEmpty() }
+
+/** The border of a prescription waiting for the patient, as around a field to check (DESIGN.md). */
+private val DAWN_BORDER = 1.5.dp
+
+/** The dot of a medication's chip while it is in its recorded period (DESIGN.md, Chips). */
+private val DOT_SIZE = 6.dp
+
+/** The chevron of a card that opens its prescription. */
+private val CHEVRON_SIZE = 20.dp

@@ -5,7 +5,9 @@
 package com.github.se.oncompanion.ui.appointment
 
 import androidx.lifecycle.ViewModelStore
+import com.github.se.oncompanion.domain.carecircle.caregiverAddAccess
 import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.carecircle.CarePermission.PLANNING
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
@@ -302,6 +304,7 @@ class AppointmentFormViewModelTest {
                 repo,
                 auth,
                 patientUid = "anne",
+                resolveSection = caregiverAddAccess(auth, "anne", PLANNING),
                 profileRepository = profiles,
             )
         advanceUntilIdle()
@@ -333,6 +336,7 @@ class AppointmentFormViewModelTest {
           appointments,
           auth,
           patientUid = "anne",
+          resolveSection = caregiverAddAccess(auth, "anne", PLANNING),
           profileRepository =
               FakeUserProfileRepository().apply {
                 seed(UserProfile("uid-patient", Role.CAREGIVER, firstName = "Sam"))
@@ -448,6 +452,7 @@ class AppointmentFormViewModelTest {
                 repo,
                 auth,
                 patientUid = "anne",
+                resolveSection = caregiverAddAccess(auth, "anne", PLANNING),
                 profileRepository = profiles,
             )
         advanceUntilIdle()

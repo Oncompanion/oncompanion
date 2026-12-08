@@ -538,6 +538,8 @@ object C {
     fun careCircleMemberCanEditAndDelete(permissionName: String) =
         "care_circle_member_can_edit_and_delete_$permissionName"
 
+    const val care_circle_member_no_permissions = "care_circle_member_no_permissions"
+
     // Add a care circle member
     const val care_circle_form_screen = "care_circle_form_screen"
     const val care_circle_form_back_button = "care_circle_form_back_button"
@@ -573,6 +575,7 @@ object C {
     const val care_circle_form_open_invite = "care_circle_form_open_invite"
 
     // Join a care circle
+    const val join_circle_header = "join_circle_header"
     const val join_circle_screen = "join_circle_screen"
     const val join_circle_code_field = "join_circle_code_field"
     const val join_circle_join_button = "join_circle_join_button"
@@ -693,8 +696,8 @@ object C {
     const val prescriptions_retry_button = "prescriptions_retry_button"
     const val prescriptions_empty = "prescriptions_empty"
     const val prescriptions_list = "prescriptions_list"
-    const val prescriptions_this_month_header = "prescriptions_this_month_header"
-    const val prescriptions_earlier_header = "prescriptions_earlier_header"
+    const val prescriptions_active_header = "prescriptions_active_header"
+    const val prescriptions_completed_header = "prescriptions_completed_header"
     const val prescriptions_add_dock = "prescriptions_add_dock"
     const val prescriptions_enter_manually_button = "prescriptions_enter_manually_button"
     const val prescriptions_scan_button = "prescriptions_scan_button"
@@ -705,6 +708,10 @@ object C {
 
     /** The close button of a prescription the caregiver added, once decided. */
     fun prescriptionsDismiss(prescriptionId: String) = "prescriptions_dismiss_$prescriptionId"
+
+    /** Where a medication of the list is today, e.g. "Active · until Oct 3". */
+    fun prescriptionsMedicationStatus(medicationId: String) =
+        "prescriptions_medication_status_$medicationId"
 
     const val prescription_detail_screen = "prescription_detail_screen"
     const val prescription_detail_back_button = "prescription_detail_back_button"
@@ -744,6 +751,10 @@ object C {
     const val prescription_form_medications_heading = "prescription_form_medications_heading"
     const val prescription_form_medication_card = "prescription_form_medication_card"
     const val prescription_form_save_bar = "prescription_form_save_bar"
+    const val prescription_form_note_card = "prescription_form_note_card"
+    const val prescription_form_note_field = "prescription_form_note_field"
+    const val prescription_form_note_counter = "prescription_form_note_counter"
+    const val prescription_detail_note = "prescription_detail_note"
 
     // Medication detail
     const val medication_detail_screen = "medication_detail_screen"
@@ -813,6 +824,8 @@ object C {
     const val circle_sheet_error = "circle_sheet_error"
     const val circle_sheet_retry = "circle_sheet_retry"
     const val circle_sheet_manage = "circle_sheet_manage"
+    // Its title row, the part the patient's tour rings inside the circle
+    const val circle_sheet_header = "circle_sheet_header"
     const val circle_sheet_members = "circle_sheet_members"
     const val circle_sheet_nobody_yet = "circle_sheet_nobody_yet"
     const val circle_sheet_seats = "circle_sheet_seats"
@@ -824,6 +837,15 @@ object C {
 
     /** What opens the item of the notification with this ID: its link, or a symptom's row. */
     fun circleSheetOpen(notificationId: String) = "circle_sheet_open_$notificationId"
+
+    // The guided tour: its dimmed screen, the ring, the card and its actions
+    const val tour_overlay = "tour_overlay"
+    const val tour_ring = "tour_ring"
+    const val tour_card = "tour_card"
+    const val tour_progress = "tour_progress"
+    const val tour_next = "tour_next"
+    const val tour_back = "tour_back"
+    const val tour_skip = "tour_skip"
 
     // Medication reminders in the prescription form
     const val medication_reminders = "medication_reminders"
