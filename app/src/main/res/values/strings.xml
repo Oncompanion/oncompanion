@@ -1403,7 +1403,7 @@
     <!-- Step 7 rings the Events tab -->
     <string name="tour_caregiver_events">Support events from the Ligue, to sign them up or go with them.</string>
     <!-- Step 8 rings the profile button -->
-    <string name="tour_caregiver_profile">Your details, reminders, and joining another circle with a code. You can replay this tour from Settings.</string>
+    <string name="tour_caregiver_profile">Your details and reminders. You can replay this tour from Settings.</string>
     <!-- The tour's sample day: an event coming up, its place, and a note from the circle -->
     <string name="tour_sample_event">Gentle yoga for patients</string>
     <string name="tour_sample_place">Wellness center</string>
