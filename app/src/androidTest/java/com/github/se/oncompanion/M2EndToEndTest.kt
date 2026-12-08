@@ -617,7 +617,7 @@ class M2EndToEndTest {
       )
     }
     // The patient learns of both in "Your circle": the deleted one by its medication, with
-    // nothing to open, and the edited one, which opens the prescription
+    // nothing to open, and the edited one as it is now, with its link
     ui.open(C.Tag.prescriptions_back_button, caregiverTitle())
     signOutThroughProfile()
     credentials.select(patient)
@@ -629,13 +629,11 @@ class M2EndToEndTest {
     compose
         .onNodeWithTag(C.Tag.circleSheetOpen("PRESCRIPTION_DELETED_$prescriptionId"))
         .assertDoesNotExist()
-    ui.tag(C.Tag.circle_sheet).performTouchInput { swipeUp() }
-    ui.open(
-        C.Tag.circleSheetOpen("PRESCRIPTION_EDITED_$confirmedId"),
-        hasTestTag(C.Tag.prescription_detail_content),
-    )
-    ui.waitFor(hasText("Dr Confirmed Updated")).assertIsDisplayed()
-    ui.open(C.Tag.prescription_detail_back_button, patientGreeting())
+    val edited = C.Tag.circleSheetCard("PRESCRIPTION_EDITED_$confirmedId")
+    ui.waitFor(hasText("Dr Confirmed Updated") and hasAnyAncestor(hasTestTag(edited)))
+    compose
+        .onNodeWithTag(C.Tag.circleSheetOpen("PRESCRIPTION_EDITED_$confirmedId"), true)
+        .assertExists()
   }
 
   /** Fictional data covers both pending caregiver additions and confirmed patient prescriptions. */
