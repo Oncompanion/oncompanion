@@ -256,7 +256,9 @@ private fun GridBlock(
 ) {
   val first = block.items.first()
   val date = block.date.toString()
-  val day = displayDateTimeFormats().date(block.date)
+  // An entry is read with the day it starts, which its times go with, even on the next day's column
+  val day =
+      displayDateTimeFormats().date(if (block.isMore) block.date else first.timing.dateIn(zoneId))
   val colors = MaterialTheme.colorScheme
   val isAppointment = first.source is PlanningSource.Appointment
   val (container, bar) =

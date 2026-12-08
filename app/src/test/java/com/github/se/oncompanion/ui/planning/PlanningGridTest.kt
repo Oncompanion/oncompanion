@@ -165,7 +165,7 @@ class PlanningGridTest {
     val tuesday = monday.plusDays(1)
     compose
         .onNodeWithTag(C.Tag.planningGridBlock(night.key, tuesday.toString()))
-        .assertContentDescriptionEquals("01/12/2026, Support event, Night shift, 22:00 to 02:00")
+        .assertContentDescriptionEquals("30/11/2026, Support event, Night shift, 22:00 to 02:00")
         .performScrollTo()
         .performClick()
     // The List lists an entry under the day it starts
