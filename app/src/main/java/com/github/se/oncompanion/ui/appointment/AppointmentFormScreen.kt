@@ -158,142 +158,17 @@ fun AppointmentFormContent(
           Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md),
           verticalArrangement = Arrangement.spacedBy(Spacing.md),
       ) {
-        FormCard {
-          LakeTextField(
-              state.title,
-              onTitleChange,
-              enabled = state.editable,
-              label = { Text(stringResource(R.string.appointment_title)) },
-              singleLine = true,
-              isError =
-                  (state.titleTouched && state.title.isBlank()) ||
-                      state.title.trim().length > Appointment.MAX_TITLE_LENGTH,
-              supportingText = {
-                Text(
-                    when {
-                      state.title.trim().length > Appointment.MAX_TITLE_LENGTH ->
-                          pluralStringResource(
-                              R.plurals.appointment_text_limit,
-                              Appointment.MAX_TITLE_LENGTH,
-                              Appointment.MAX_TITLE_LENGTH,
-                          )
-                      state.titleTouched && state.title.isBlank() ->
-                          stringResource(R.string.appointment_title_missing)
-                      else -> stringResource(R.string.appointment_required)
-                    }
-                )
-              },
-              modifier = Modifier.fillMaxWidth().testTag(C.Tag.appointment_title),
-          )
-        }
-        // When it takes place and when to be reminded
-        FormCard {
-          ClickableReadOnlyField(
-              formats.date(state.date),
-              stringResource(R.string.appointment_date),
-              { if (state.editable) dateOpen = true },
-              stringResource(R.string.appointment_pick_date),
-              trailingIcon = {
-                Icon(painterResource(R.drawable.ic_calendar_month), contentDescription = null)
-              },
-              modifier = Modifier.testTag(C.Tag.appointment_date),
-          )
-          ClickableReadOnlyField(
-              state.time?.let { formats.time(it) }.orEmpty(),
-              stringResource(R.string.appointment_time),
-              { if (state.editable) timeOpen = true },
-              stringResource(R.string.appointment_pick_time),
-              trailingIcon = {
-                Icon(painterResource(R.drawable.ic_schedule), contentDescription = null)
-              },
-              supportingText = { Text(stringResource(R.string.appointment_required)) },
-              modifier = Modifier.testTag(C.Tag.appointment_time),
-          )
-          if (state.time != null && state.offsets.isEmpty())
-              Text(
-                  stringResource(R.string.appointment_missing_time),
-                  color = MaterialTheme.colorScheme.error,
-              )
-          if (state.offsets.size > 1) {
-            Text(stringResource(R.string.appointment_repeated_time))
-            state.offsets.forEach { offset ->
-              LakeFilterChip(
-                  selected = state.chosenOffset == offset,
-                  enabled = state.editable,
-                  onClick = { onOffsetChange(offset) },
-                  label = stringResource(R.string.appointment_offset, offset.id),
-                  role = Role.RadioButton,
-              )
-            }
-          }
-          AppointmentReminderField(state.reminder, state.editable, onReminderChange)
-        }
-        // Manual entry: the hospital search isn't offered in this form
-        FormCard {
-          LakeTextField(
-              state.location,
-              onLocationChange,
-              enabled = state.editable,
-              singleLine = true,
-              label = { Text(stringResource(R.string.appointment_location)) },
-              isError = state.location.trim().length > Appointment.MAX_LOCATION_LENGTH,
-              modifier = Modifier.fillMaxWidth().testTag(C.Tag.appointment_location),
-          )
-          if (state.location.trim().length > Appointment.MAX_LOCATION_LENGTH)
-              Text(
-                  pluralStringResource(
-                      R.plurals.appointment_text_limit,
-                      Appointment.MAX_LOCATION_LENGTH,
-                      Appointment.MAX_LOCATION_LENGTH,
-                  ),
-                  color = MaterialTheme.colorScheme.error,
-              )
-        }
-        FormCard {
-          Text(
-              stringResource(R.string.appointment_type),
-              style = MaterialTheme.typography.titleMedium,
-          )
-          // Separate choices remain readable with large fonts or a narrow window.
-          AppointmentType.entries.forEach { type ->
-            LakeFilterChip(
-                selected = state.type == type,
-                enabled = state.editable,
-                onClick = { onTypeChange(type) },
-                role = Role.RadioButton,
-                modifier = Modifier.testTag(C.Tag.appointmentType(type.name)),
-                label =
-                    stringResource(
-                        when (type) {
-                          AppointmentType.TREATMENT -> R.string.appointment_treatment
-                          AppointmentType.CONSULTATION -> R.string.appointment_consultation
-                          AppointmentType.OTHER -> R.string.appointment_other
-                        }
-                    ),
-            )
-          }
-        }
-        FormCard {
-          LakeTextField(
-              state.notes,
-              onNotesChange,
-              enabled = state.editable,
-              minLines = 3,
-              label = { Text(stringResource(R.string.appointment_notes)) },
-              isError = state.notes.trim().length > Appointment.MAX_NOTES_LENGTH,
-              supportingText = {
-                if (state.notes.trim().length > Appointment.MAX_NOTES_LENGTH)
-                    Text(
-                        pluralStringResource(
-                            R.plurals.appointment_text_limit,
-                            Appointment.MAX_NOTES_LENGTH,
-                            Appointment.MAX_NOTES_LENGTH,
-                        )
-                    )
-              },
-              modifier = Modifier.fillMaxWidth().testTag(C.Tag.appointment_notes),
-          )
-        }
+        TitleCard(state, onTitleChange)
+        TimingCard(
+            state,
+            { dateOpen = true },
+            { timeOpen = true },
+            onOffsetChange,
+            onReminderChange,
+        )
+        LocationCard(state, onLocationChange)
+        TypeCard(state, onTypeChange)
+        NotesCard(state, onNotesChange)
       }
       if (compact) FormSaveButton(state, onSave)
     }
@@ -463,4 +338,171 @@ private fun FormSaveButton(state: AppointmentFormUiState, onSave: () -> Unit) {
       C.Tag.appointment_saving,
       icon = rememberVectorPainter(Icons.Default.Check),
   )
+}
+
+/** The appointment's title, with why it can't be saved yet. */
+@Composable
+private fun TitleCard(state: AppointmentFormUiState, onTitleChange: (String) -> Unit) {
+  FormCard {
+    LakeTextField(
+        state.title,
+        onTitleChange,
+        enabled = state.editable,
+        label = { Text(stringResource(R.string.appointment_title)) },
+        singleLine = true,
+        isError =
+            (state.titleTouched && state.title.isBlank()) ||
+                state.title.trim().length > Appointment.MAX_TITLE_LENGTH,
+        supportingText = {
+          Text(
+              when {
+                state.title.trim().length > Appointment.MAX_TITLE_LENGTH ->
+                    pluralStringResource(
+                        R.plurals.appointment_text_limit,
+                        Appointment.MAX_TITLE_LENGTH,
+                        Appointment.MAX_TITLE_LENGTH,
+                    )
+                state.titleTouched && state.title.isBlank() ->
+                    stringResource(R.string.appointment_title_missing)
+                else -> stringResource(R.string.appointment_required)
+              }
+          )
+        },
+        modifier = Modifier.fillMaxWidth().testTag(C.Tag.appointment_title),
+    )
+  }
+}
+
+/**
+ * When the appointment takes place and when to be reminded. The pickers open through [onPickDate]
+ * and [onPickTime] only while the form can be edited.
+ */
+@Composable
+private fun TimingCard(
+    state: AppointmentFormUiState,
+    onPickDate: () -> Unit,
+    onPickTime: () -> Unit,
+    onOffsetChange: (ZoneOffset) -> Unit,
+    onReminderChange: (AppointmentReminder) -> Unit,
+) {
+  val formats = displayDateTimeFormats()
+  FormCard {
+    ClickableReadOnlyField(
+        formats.date(state.date),
+        stringResource(R.string.appointment_date),
+        { if (state.editable) onPickDate() },
+        stringResource(R.string.appointment_pick_date),
+        trailingIcon = {
+          Icon(painterResource(R.drawable.ic_calendar_month), contentDescription = null)
+        },
+        modifier = Modifier.testTag(C.Tag.appointment_date),
+    )
+    ClickableReadOnlyField(
+        state.time?.let { formats.time(it) }.orEmpty(),
+        stringResource(R.string.appointment_time),
+        { if (state.editable) onPickTime() },
+        stringResource(R.string.appointment_pick_time),
+        trailingIcon = { Icon(painterResource(R.drawable.ic_schedule), contentDescription = null) },
+        supportingText = { Text(stringResource(R.string.appointment_required)) },
+        modifier = Modifier.testTag(C.Tag.appointment_time),
+    )
+    if (state.time != null && state.offsets.isEmpty())
+        Text(
+            stringResource(R.string.appointment_missing_time),
+            color = MaterialTheme.colorScheme.error,
+        )
+    if (state.offsets.size > 1) {
+      Text(stringResource(R.string.appointment_repeated_time))
+      state.offsets.forEach { offset ->
+        LakeFilterChip(
+            selected = state.chosenOffset == offset,
+            enabled = state.editable,
+            onClick = { onOffsetChange(offset) },
+            label = stringResource(R.string.appointment_offset, offset.id),
+            role = Role.RadioButton,
+        )
+      }
+    }
+    AppointmentReminderField(state.reminder, state.editable, onReminderChange)
+  }
+}
+
+/** Where the appointment takes place, typed by hand: the hospital search isn't offered here. */
+@Composable
+private fun LocationCard(state: AppointmentFormUiState, onLocationChange: (String) -> Unit) {
+  FormCard {
+    LakeTextField(
+        state.location,
+        onLocationChange,
+        enabled = state.editable,
+        singleLine = true,
+        label = { Text(stringResource(R.string.appointment_location)) },
+        isError = state.location.trim().length > Appointment.MAX_LOCATION_LENGTH,
+        modifier = Modifier.fillMaxWidth().testTag(C.Tag.appointment_location),
+    )
+    if (state.location.trim().length > Appointment.MAX_LOCATION_LENGTH)
+        Text(
+            pluralStringResource(
+                R.plurals.appointment_text_limit,
+                Appointment.MAX_LOCATION_LENGTH,
+                Appointment.MAX_LOCATION_LENGTH,
+            ),
+            color = MaterialTheme.colorScheme.error,
+        )
+  }
+}
+
+/** The kind of appointment, one choice at a time. */
+@Composable
+private fun TypeCard(state: AppointmentFormUiState, onTypeChange: (AppointmentType) -> Unit) {
+  FormCard {
+    Text(
+        stringResource(R.string.appointment_type),
+        style = MaterialTheme.typography.titleMedium,
+    )
+    // Separate choices remain readable with large fonts or a narrow window.
+    AppointmentType.entries.forEach { type ->
+      LakeFilterChip(
+          selected = state.type == type,
+          enabled = state.editable,
+          onClick = { onTypeChange(type) },
+          role = Role.RadioButton,
+          modifier = Modifier.testTag(C.Tag.appointmentType(type.name)),
+          label =
+              stringResource(
+                  when (type) {
+                    AppointmentType.TREATMENT -> R.string.appointment_treatment
+                    AppointmentType.CONSULTATION -> R.string.appointment_consultation
+                    AppointmentType.OTHER -> R.string.appointment_other
+                  }
+              ),
+      )
+    }
+  }
+}
+
+/** Free notes about the appointment. */
+@Composable
+private fun NotesCard(state: AppointmentFormUiState, onNotesChange: (String) -> Unit) {
+  FormCard {
+    LakeTextField(
+        state.notes,
+        onNotesChange,
+        enabled = state.editable,
+        minLines = 3,
+        label = { Text(stringResource(R.string.appointment_notes)) },
+        isError = state.notes.trim().length > Appointment.MAX_NOTES_LENGTH,
+        supportingText = {
+          if (state.notes.trim().length > Appointment.MAX_NOTES_LENGTH)
+              Text(
+                  pluralStringResource(
+                      R.plurals.appointment_text_limit,
+                      Appointment.MAX_NOTES_LENGTH,
+                      Appointment.MAX_NOTES_LENGTH,
+                  )
+              )
+        },
+        modifier = Modifier.fillMaxWidth().testTag(C.Tag.appointment_notes),
+    )
+  }
 }
