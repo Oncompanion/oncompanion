@@ -665,10 +665,13 @@ server-confirmed deletion. A read error hides stale content and offers Retry. Pe
 keep their attribution and explicit confirmation state; the patient sees their circle member's
 current name, while a caregiver sees the stored name.
 
-The read-only page follows appointment details: the standard Material toolbar,
-`DetailWithActions`, theme tokens, `LakeButton` and shared feedback. It uses the standard Material toolbar. It shows recorded fields only, with no inferred intake
-times or unsaved Notes field. View prescription pushes the existing prescription detail, and Back
-pops to the medication and then the original Planning day and scroll position.
+The read-only page follows the prescription detail: the lake top bar on the stone page, and the
+same medication card (`MedicationCard`), with a last row for the prescription it is on (its
+prescriber and date, then who added it). The card's chip says where the medication is today, or
+"Not confirmed" while the patient hasn't confirmed its prescription. It shows recorded fields only,
+with no inferred intake times or unsaved Notes field. View prescription, alone in the dock, pushes
+the prescription detail, and Back pops to the medication and then the original Planning day and
+scroll position.
 
 ## Prescription list groups
 

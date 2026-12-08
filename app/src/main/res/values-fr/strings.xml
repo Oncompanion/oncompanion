@@ -613,7 +613,8 @@
     <string name="prescriptions_scan">Scanner</string>
     <string name="medication_detail_title">Médicament</string>
     <string name="medication_detail_view_prescription">Voir l’ordonnance</string>
-    <string name="medication_detail_prescription_date">Date de l’ordonnance</string>
+    <!-- The label of the row that says which prescription a medication is on: its prescriber and date -->
+    <string name="medication_detail_prescription">Ordonnance</string>
     <string name="medication_detail_pending">Non confirmé</string>
     <string name="medication_detail_error">Impossible de charger ce médicament</string>
     <string name="medication_detail_error_hint">Veuillez réessayer.</string>
@@ -647,11 +648,6 @@
     <string name="prescription_delete_confirm">Supprimer</string>
     <string name="prescription_delete_cancel">Annuler</string>
     <string name="prescription_delete_error">Impossible de supprimer cette ordonnance. Réessayez.</string>
-    <plurals name="prescription_detail_duration_days">
-        <item quantity="one">%1$d jour</item>
-        <item quantity="many">%1$d jours</item>
-        <item quantity="other">%1$d jours</item>
-    </plurals>
     <string name="prescription_already_saved_title">Déjà dans vos ordonnances</string>
     <plurals name="prescription_already_saved_by">
         <item quantity="one">L’ordonnance de %1$s du %2$s contient le même médicament et est déjà enregistrée. Enregistrez-la à nouveau uniquement si vous l’avez reçue deux fois.</item>

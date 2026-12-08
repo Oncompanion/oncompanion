@@ -7,7 +7,6 @@ package com.github.se.oncompanion.ui.prescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -21,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,22 +31,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.carecircle.CarePermission
-import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.AddedBy
@@ -69,7 +63,6 @@ import com.github.se.oncompanion.ui.common.rememberDayFormatter
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 private val deleteDialogTags =
     DeleteDialogTags(
@@ -295,7 +288,26 @@ private fun PrescriptionDetail(prescription: Prescription, today: LocalDate?, is
         ),
         Modifier.testTag(C.Tag.prescription_detail_medications_header),
     )
-    prescription.medications.forEach { MedicationCard(it, today?.let(it::statusOn), dayFormat) }
+    prescription.medications.forEach { medication ->
+      val status = today?.let(medication::statusOn)
+      MedicationCard(
+          medication,
+          ended = status is MedicationStatus.Completed,
+          dayFormat = dayFormat,
+          modifier = Modifier.testTag(C.Tag.prescriptionDetailMedication(medication.id)),
+          chip =
+              status?.let {
+                { modifier ->
+                  StatusChip(
+                      it,
+                      dayFormat,
+                      C.Tag.prescriptionDetailMedicationStatus(medication.id),
+                      modifier,
+                  )
+                }
+              },
+      )
+    }
     // The patient's own note, under the medications; no heading without one
     prescription.note?.trim()?.takeIf { it.isNotEmpty() }?.let { NoteCard(it) }
     if (isPatient) PlanningNote()
@@ -353,134 +365,6 @@ private fun Header(prescription: Prescription, today: LocalDate?) {
   }
 }
 
-/**
- * One medication on its card: its name and where it is today ([status]), then each field entered,
- * with its label. A medication that ended is flat and dimmed, as on the list.
- */
-@Composable
-private fun MedicationCard(
-    medication: Medication,
-    status: MedicationStatus?,
-    dayFormat: DateTimeFormatter,
-) {
-  val ended = status is MedicationStatus.Completed
-  val formats = displayDateTimeFormats()
-  val separator = stringResource(R.string.prescription_detail_separator)
-  val times = medication.reminderTimes.joinToString(separator) { formats.time(it) }
-  val fields =
-      listOfNotNull(
-          medication.dosage
-              ?.takeIf { it.isNotBlank() }
-              ?.let { R.string.prescription_form_dosage to listOf(it) },
-          listOfNotNull(
-                  medication.frequency?.takeIf { it.isNotBlank() },
-                  times.takeIf { it.isNotEmpty() },
-              )
-              .takeIf { it.isNotEmpty() }
-              ?.let { R.string.prescription_form_frequency to it },
-          R.string.prescription_form_start_date to listOf(formats.date(medication.startDate)),
-          medication.durationDays?.let { days ->
-            // One piece, so a large font doesn't leave the day alone on the next line
-            val until =
-                dayFormat.format(medication.startDate.plusDays(days - 1L)).replace(' ', '\u00A0')
-            R.string.prescription_form_duration to
-                listOf(
-                    pluralStringResource(
-                        R.plurals.prescription_detail_duration_until,
-                        days,
-                        days,
-                        until,
-                    )
-                )
-          },
-      )
-  StoneCard(
-      Modifier.testTag(C.Tag.prescriptionDetailMedication(medication.id)),
-      shape = MaterialTheme.shapes.medium,
-      outlined = ended,
-  ) {
-    Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs)) {
-      // The chip goes under the name when both don't fit on one line
-      FlowRow(
-          modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.md),
-          horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-          verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-      ) {
-        Text(
-            medication.name,
-            style = MaterialTheme.typography.titleMedium,
-            color = if (ended) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
-            modifier = Modifier.weight(1f).align(Alignment.CenterVertically),
-        )
-        if (status != null) {
-          StatusChip(
-              status,
-              dayFormat,
-              C.Tag.prescriptionDetailMedicationStatus(medication.id),
-              Modifier.align(Alignment.CenterVertically),
-          )
-        }
-      }
-      fields.forEach { (label, lines) ->
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Field(stringResource(label), lines)
-      }
-    }
-  }
-}
-
-/**
- * A [label] beside its value's [lines], the first in bold; above them when the label doesn't fit
- * its column (at a large font), so no word is cut.
- */
-@Composable
-private fun Field(label: String, lines: List<String>) {
-  val content: @Composable () -> Unit = {
-    Text(
-        label,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Column {
-      lines.forEachIndexed { index, line ->
-        Text(
-            line,
-            style =
-                if (index == 0) MaterialTheme.typography.titleSmall
-                else MaterialTheme.typography.bodyMedium,
-            color =
-                if (index == 0) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    }
-  }
-  // TalkBack reads the label with its value, in one stop
-  Layout(
-      content,
-      Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = Spacing.md),
-  ) { measurables, constraints ->
-    val (labelPart, valuePart) = measurables
-    val width = constraints.maxWidth
-    val labelWidth = LABEL_WIDTH.roundToPx()
-    val gap = Spacing.md.roundToPx()
-    if (labelPart.maxIntrinsicWidth(Constraints.Infinity) <= labelWidth) {
-      val labelPlaced = labelPart.measure(Constraints.fixedWidth(labelWidth))
-      val valuePlaced = valuePart.measure(Constraints.fixedWidth(width - labelWidth - gap))
-      layout(width, maxOf(labelPlaced.height, valuePlaced.height)) {
-        labelPlaced.place(0, 0)
-        valuePlaced.place(labelWidth + gap, 0)
-      }
-    } else {
-      val labelPlaced = labelPart.measure(Constraints.fixedWidth(width))
-      val valuePlaced = valuePart.measure(Constraints.fixedWidth(width))
-      layout(width, labelPlaced.height + valuePlaced.height) {
-        labelPlaced.place(0, 0)
-        valuePlaced.place(0, labelPlaced.height)
-      }
-    }
-  }
-}
-
 /** The heading of a part of the page, a little further from what comes before it. */
 @Composable
 private fun SectionHeading(text: String, modifier: Modifier = Modifier) {
@@ -522,9 +406,6 @@ private fun PlanningNote() {
     )
   }
 }
-
-/** The column of the fields' labels, as in Figma. */
-private val LABEL_WIDTH = 108.dp
 
 /** The calendar before the Planning note, as in Figma. */
 private val PLANNING_ICON = 18.dp

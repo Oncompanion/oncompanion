@@ -8,8 +8,14 @@ import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.medication.*
+import com.github.se.oncompanion.ui.VirtualClock
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.*
@@ -48,6 +54,104 @@ class MedicationDetailViewModelTest {
 
   private fun viewModel() =
       MedicationDetailViewModel("p", "m", auth, repository, careCircleRepository = circle)
+
+  @Test
+  fun today_isTheClocksDate_inItsTimeZone() = runTest {
+    auth.signInWithGoogle("patient")
+    repository.seed("patient", prescription)
+    // Still 30 September in UTC, already 1 October in Zurich
+    val clock = Clock.fixed(Instant.parse("2026-09-30T23:30:00Z"), ZoneId.of("Europe/Zurich"))
+    val vm =
+        MedicationDetailViewModel(
+            "p",
+            "m",
+            auth,
+            repository,
+            careCircleRepository = circle,
+            clock = clock,
+        )
+    advanceUntilIdle()
+
+    assertEquals(
+        LocalDate.of(2026, 10, 1),
+        (vm.uiState.value as MedicationDetailUiState.Loaded).today,
+    )
+  }
+
+  @Test
+  fun followToday_movesToTheNextDayAtMidnight() =
+      runTest(dispatcher) {
+        auth.signInWithGoogle("patient")
+        repository.seed("patient", prescription)
+        val clock =
+            VirtualClock(testScheduler, Instant.parse("2026-10-31T23:59:00Z"), ZoneOffset.UTC)
+        val vm =
+            MedicationDetailViewModel(
+                "p",
+                "m",
+                auth,
+                repository,
+                careCircleRepository = circle,
+                clock = clock,
+            )
+        val following = vm.followToday()
+        // Stopped even when a check fails, so the test fails instead of waiting for midnight
+        // forever
+        try {
+          runCurrent()
+          assertEquals(
+              LocalDate.of(2026, 10, 31),
+              (vm.uiState.value as MedicationDetailUiState.Loaded).today,
+          )
+
+          advanceTimeBy(1.minutes)
+          runCurrent()
+
+          assertEquals(
+              LocalDate.of(2026, 11, 1),
+              (vm.uiState.value as MedicationDetailUiState.Loaded).today,
+          )
+        } finally {
+          following.cancel()
+        }
+      }
+
+  /** A medication that shows up after midnight has passed shows the new day. */
+  @Test
+  fun followToday_whileUnavailable_keepsTheDayForWhenTheMedicationComes() =
+      runTest(dispatcher) {
+        auth.signInWithGoogle("patient")
+        val clock =
+            VirtualClock(testScheduler, Instant.parse("2026-10-31T23:59:00Z"), ZoneOffset.UTC)
+        val vm =
+            MedicationDetailViewModel(
+                "p",
+                "m",
+                auth,
+                repository,
+                careCircleRepository = circle,
+                clock = clock,
+            )
+        val following = vm.followToday()
+        // Stopped even when a check fails, so the test fails instead of waiting for midnight
+        // forever
+        try {
+          runCurrent()
+          advanceTimeBy(1.minutes)
+          runCurrent()
+          assertEquals(MedicationDetailUiState.Unavailable, vm.uiState.value)
+
+          repository.seed("patient", prescription)
+          runCurrent()
+
+          assertEquals(
+              LocalDate.of(2026, 11, 1),
+              (vm.uiState.value as MedicationDetailUiState.Loaded).today,
+          )
+        } finally {
+          following.cancel()
+        }
+      }
 
   /** All lookup outcomes use the IDs, including missing and rejected data. */
   @Test
