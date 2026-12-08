@@ -262,7 +262,7 @@ private fun PrivacyNote() {
   )
 }
 
-/** "Share PDF", working while the PDF is made, or "Retry" when it couldn't be. */
+/** "Share PDF", disabled while the PDF is made, or "Retry" when it couldn't be. */
 @Composable
 private fun ShareAction(
     uiState: SummaryShareUiState,
@@ -270,21 +270,37 @@ private fun ShareAction(
     onShare: (SummaryPdfFile) -> Unit,
     modifier: Modifier,
 ) {
-  if (uiState == SummaryShareUiState.Failed) {
-    LakeButton(
-        text = stringResource(R.string.symptom_retry),
-        onClick = onRetry,
-        modifier = modifier.fillMaxWidth().testTag(C.Tag.symptom_share_retry),
-    )
-  } else {
-    LakeButton(
-        text = stringResource(R.string.symptom_share_button),
-        onClick = { (uiState as? SummaryShareUiState.Ready)?.let { onShare(it.pdf) } },
-        enabled = uiState is SummaryShareUiState.Ready,
-        icon = rememberVectorPainter(Icons.Filled.Share),
-        modifier = modifier.fillMaxWidth().testTag(C.Tag.symptom_share_button),
-    )
+  when (uiState) {
+    SummaryShareUiState.Failed ->
+        LakeButton(
+            text = stringResource(R.string.symptom_retry),
+            onClick = onRetry,
+            modifier = modifier.fillMaxWidth().testTag(C.Tag.symptom_share_retry),
+        )
+    is SummaryShareUiState.Ready ->
+        ShareButton(enabled = true, sharing(uiState.pdf, onShare), modifier)
+    else -> ShareButton(enabled = false, onClick = {}, modifier)
   }
+}
+
+/**
+ * Shares [pdf] with [onShare]. Built outside composition, so Compose doesn't remember it: a new PDF
+ * recomposes "Share PDF" anyway.
+ */
+private fun sharing(pdf: SummaryPdfFile, onShare: (SummaryPdfFile) -> Unit): () -> Unit = {
+  onShare(pdf)
+}
+
+/** "Share PDF", which opens the share sheet. */
+@Composable
+private fun ShareButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+  LakeButton(
+      text = stringResource(R.string.symptom_share_button),
+      onClick = onClick,
+      enabled = enabled,
+      icon = rememberVectorPainter(Icons.Filled.Share),
+      modifier = modifier.fillMaxWidth().testTag(C.Tag.symptom_share_button),
+  )
 }
 
 /**

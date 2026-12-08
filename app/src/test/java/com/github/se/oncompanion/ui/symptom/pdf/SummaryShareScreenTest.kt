@@ -6,6 +6,9 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -94,6 +97,23 @@ class SummaryShareScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.symptom_share_button).assertIsEnabled().performClick()
 
     assertEquals(listOf(ready.pdf), shared)
+  }
+
+  @Test
+  fun aNewPdf_isTheOneShared() {
+    val first = FakeSummaryPdfMaker.file(pages = 3, File("first.pdf"))
+    val second = FakeSummaryPdfMaker.file(pages = 2, File("second.pdf"))
+    var state: SummaryShareUiState by mutableStateOf(SummaryShareUiState.Ready(first))
+    val shared = mutableListOf<File>()
+    composeTestRule.setContent {
+      SummaryShareContent(state, onBack = {}, onRetry = {}, onShare = { shared += it.file })
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_share_button).performClick()
+    state = SummaryShareUiState.Ready(second)
+    composeTestRule.onNodeWithTag(C.Tag.symptom_share_button).performClick()
+
+    assertEquals(listOf(File("first.pdf"), File("second.pdf")), shared)
   }
 
   @Test
