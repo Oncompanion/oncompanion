@@ -846,6 +846,13 @@ boats, nothing to see or tap), the day's shared cards together (`caregiver_overv
 text the header is a band with no lake, so the boats step rings nothing and its card stands in the
 middle.
 
+Both tours sit on one route, `Screen.TOUR` (`tour/{role}?fromSettings=`), outside the graphs.
+Onboarding's save opens it with the back stack cleared; Skip or Finish then clears it again to
+`firstRouteOf(role)` (Overview, or Join a circle for a caregiver), so Back can't return to the tour.
+Settings › Help › Take the tour opens it with `fromSettings=true`, and leaving goes back to
+Settings. Settings learns the role from Profile (`Screen.settings(role)` fills `tourRole`); opened
+without it, Settings shows no Help row. Reminders wait while the tour shows (`canOpenReminder`).
+
 ## Compact-height Profile, Planning and prescriptions
 
 Both screens reuse `isCompactHeight()` (window height below 480 dp). Planning puts its shared
