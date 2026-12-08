@@ -353,6 +353,15 @@ class AppointmentFormScreenTest {
     compose.onNodeWithTag(C.Tag.appointment_back).performScrollTo().assertIsDisplayed()
   }
 
+  @Test
+  fun notesOverTheLimitSayHowLongTheyCanBe() {
+    val limit = Appointment.MAX_NOTES_LENGTH
+    // Everything else is valid, so only the notes keep it from being saved
+    show(state().copy(title = "Visit", time = LocalTime.NOON, notes = "x".repeat(limit + 1)))
+    compose.onNodeWithText("Use at most $limit characters").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.appointment_save).assertIsNotEnabled()
+  }
+
   /** A missing title is explained after editing, instead of only coloring its outline. */
   @Test
   fun missingTitleShowsSpecificError() {
