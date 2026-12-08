@@ -80,9 +80,12 @@ fun MedicationDetailContent(
       // The card sits on the stone page, as on the prescription detail
       containerColor = MaterialTheme.lakeColors.stone.page,
       contentColor = MaterialTheme.colorScheme.onSurface,
-      // The dock keeps clear of the system's navigation at the bottom itself
+      // The dock keeps clear of the system's navigation at the bottom itself; without it, the
+      // page does
       contentWindowInsets =
-          WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+          if (state is MedicationDetailUiState.Loaded)
+              WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
+          else WindowInsets.safeDrawing,
       topBar = {
         LakeTopAppBar(
             title = stringResource(R.string.medication_detail_title),
@@ -165,7 +168,7 @@ private fun MedicationDetail(state: MedicationDetailUiState.Loaded) {
   val separator = stringResource(R.string.prescription_detail_separator)
   val prescribed =
       listOfNotNull(
-              prescription.prescribedBy?.trim()?.takeIf { it.isNotEmpty() },
+              prescription.prescriber,
               formats.date(prescription.prescribedOn),
           )
           .joinToString(separator)

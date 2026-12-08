@@ -24,6 +24,7 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.textLayout
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertFalse
@@ -115,7 +116,7 @@ class MedicationDetailScreenLayoutTest {
     var shownCase by mutableStateOf(cases.first())
     compose.setContent {
       val case = shownCase
-      MedicationDetailContent(case.state, {}, {}, {}, case.caregiverOf)
+      OncompanionTheme { MedicationDetailContent(case.state, {}, {}, {}, case.caregiverOf) }
     }
     for (case in cases) {
       shownCase = case

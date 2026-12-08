@@ -116,7 +116,6 @@ class MedicationDetailViewModelTest {
         }
       }
 
-  /** A medication that shows up after midnight has passed shows the new day. */
   @Test
   fun followToday_whileUnavailable_keepsTheDayForWhenTheMedicationComes() =
       runTest(dispatcher) {

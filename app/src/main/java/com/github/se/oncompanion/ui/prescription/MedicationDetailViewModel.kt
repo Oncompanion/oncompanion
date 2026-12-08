@@ -36,6 +36,8 @@ sealed interface MedicationDetailUiState {
   /**
    * The requested medication and its containing prescription, from the same snapshot.
    *
+   * @property medication the medication shown
+   * @property prescription the prescription it is on
    * @property today the current date, which says where the medication is
    */
   data class Loaded(
