@@ -129,8 +129,7 @@ class ReminderPermissionScreenTest {
     }
   }
 
-  @Test
-  fun planningKeepsItsAddActionAvailableBesideTheInvitation() = planningLayout()
+  @Test fun planningKeepsItsAddActionAvailableBesideTheInvitation() = planningLayout()
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
