@@ -1,0 +1,69 @@
+# Co-authored-by: Claude Code <noreply@anthropic.com>
+
+# Prepares the environment of the GitHub Copilot coding agent before it works on an issue, so it
+# can format, build and run the unit tests like the Checks job of ci.yml. GitHub runs only the job
+# named copilot-setup-steps; the agent's firewall starts after these steps, so the downloads here
+# (the pinned JDK, Gradle dependencies, the proxy's npm packages) are always allowed.
+name: Copilot setup steps
+
+# Also runs when this file changes, so a broken setup shows up in its pull request rather than in
+# the agent's first session
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+  pull_request:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    # GitHub stops the setup after 59 minutes at most
+    timeout-minutes: 30
+    # Read only: the agent gets its own token to push its branch
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      # The same JDK as ci.yml; the runner image already has the Android SDK
+      - name: Setup JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+
+      # Downloads the daemon's JDK pinned in gradle/gradle-daemon-jvm.properties into ~/.gradle/jdks
+      - name: Gradle and JDK versions
+        run: ./gradlew --version
+
+      # Downloads the app's dependencies while the network is open, and warms the build cache so
+      # the agent's first testDebugUnitTest starts faster
+      - name: Download dependencies and compile
+        run: ./gradlew compileDebugUnitTestKotlin --build-cache
+
+      # Downloads ktfmt for the agent's ktfmtFormat. Unformatted code on the branch fails this
+      # check, which is the agent's to fix, not a broken setup
+      - name: Download ktfmt
+        continue-on-error: true
+        run: ./gradlew ktfmtCheck
+
+      # For issues on the hospital search proxy in functions/
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Install proxy dependencies
+        run: npm --prefix functions ci
