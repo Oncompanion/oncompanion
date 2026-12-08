@@ -1246,6 +1246,25 @@
     <!-- The last step rings the profile button, for both roles -->
     <string name="tour_profile_title">Profil et paramètres</string>
     <string name="tour_patient_profile">Vos informations, l’apparence, la langue et les rappels. Vous pouvez revoir cette visite depuis les Paramètres.</string>
+    <!-- The caregiver's tour, in order. Step 1, before anything is ringed -->
+    <string name="tour_caregiver_welcome">Une courte visite de ce que vous pouvez voir et faire pour les personnes que vous suivez. Cela prend une minute.</string>
+    <!-- Step 2 rings the boats on the lake -->
+    <string name="tour_caregiver_boats_title">Les personnes que vous suivez</string>
+    <string name="tour_caregiver_boats">Chaque bateau est une personne qui vous a ouvert son cercle. Touchez un autre bateau pour voir sa journée.</string>
+    <!-- Step 3 rings the care circles button -->
+    <string name="tour_caregiver_circles_title">Vos cercles de soins</string>
+    <string name="tour_caregiver_circles">Touchez ici pour voir toutes les personnes que vous suivez et passer de l’une à l’autre. Un point signale du nouveau de la part de l’une d’elles.</string>
+    <!-- Step 4 shows "Whose care?" open; its title is the sheet's -->
+    <string name="tour_caregiver_whose_care">Toutes les personnes que vous suivez, avec leurs dernières nouvelles. Touchez un nom pour voir sa journée, ou suivez une autre personne avec le code qu’elle vous transmet.</string>
+    <!-- Step 5 rings the cards of the day -->
+    <string name="tour_caregiver_day_title">Sa journée</string>
+    <string name="tour_caregiver_day">Ce que la personne partage avec vous aujourd’hui\u00A0: à venir, médicaments, journal. Un cadenas indique ce qu’elle garde privé.</string>
+    <!-- Step 6 rings "Help Alex"; its title is that button's -->
+    <string name="tour_caregiver_help">Notez un symptôme, ajoutez un rendez-vous ou envoyez un petit mot. Vous ne voyez que ce que la personne autorise.</string>
+    <!-- Step 7 rings the Events tab -->
+    <string name="tour_caregiver_events">Les événements de soutien de la Ligue, pour l’y inscrire ou l’accompagner.</string>
+    <!-- Step 8 rings the profile button -->
+    <string name="tour_caregiver_profile">Vos informations et les rappels. Vous pouvez revoir cette visite depuis les Paramètres.</string>
     <!-- The tour's sample day: an event coming up, its place, and a note from the circle -->
     <string name="tour_sample_event">Yoga doux pour patients</string>
     <string name="tour_sample_place">Centre de bien-être</string>

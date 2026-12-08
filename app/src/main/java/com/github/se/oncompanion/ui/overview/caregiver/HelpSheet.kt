@@ -42,6 +42,7 @@ import com.github.se.oncompanion.ui.common.ActionSheet
 import com.github.se.oncompanion.ui.common.ActionSheetRow
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.theme.Spacing
+import com.github.se.oncompanion.ui.tour.tourTarget
 import java.time.LocalDate
 
 /**
@@ -78,6 +79,7 @@ internal fun HelpPill(patientName: String, onWriteNote: () -> Unit, onClick: () 
       )
       Row(
           Modifier.heightIn(min = PILL_HEIGHT)
+              .tourTarget(C.Tag.caregiver_overview_help)
               .clickable(role = Role.Button, onClick = onClick)
               .padding(horizontal = Spacing.md)
               .testTag(C.Tag.caregiver_overview_help),

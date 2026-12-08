@@ -837,6 +837,15 @@ never shows or changes the person's own data. The markers are the components' ow
 step inside the circle draws the "Your circle" sheet open with `SheetPicture`, since a real sheet
 opens in its own window, out of the tour's reach.
 
+`CaregiverTour` is the caregiver's 8 steps (`CAREGIVER_TOUR`) over `CaregiverOverviewContent`: Marc
+follows Alex, whose day is shown, and Anne on the boat behind. Both tours share the sample day in
+`TourSample.kt`. Its markers: the lake's boats (`caregiver_lake_boats`, an area placed like the
+boats, nothing to see or tap), the day's shared cards together (`caregiver_overview_shared_day`),
+"Help Alex", the Events tab, the profile button and, on the "Whose care?" step drawn with
+`SheetPicture`, its people and "Follow someone new" (`whose_care_people`). Sideways or at large
+text the header is a band with no lake, so the boats step rings nothing and its card stands in the
+middle.
+
 ## Compact-height Profile, Planning and prescriptions
 
 Both screens reuse `isCompactHeight()` (window height below 480 dp). Planning puts its shared
