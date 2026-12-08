@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextRange
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
@@ -387,7 +388,7 @@ class JoinCareCircleScreenTest {
         )
     )
     var doneCalls = 0
-    val viewModel = JoinCareCircleViewModel(auth, invites)
+    val viewModel = JoinCareCircleViewModel(SavedStateHandle(), auth, invites)
     composeTestRule.setContent {
       JoinCareCircleScreen(
           viewModel = viewModel,
@@ -410,7 +411,12 @@ class JoinCareCircleScreenTest {
 
   @Test
   fun screen_rotationKeepsTheDraftAndBackAction() {
-    val vm = JoinCareCircleViewModel(FakeAuthRepository(), FakeCareCircleInviteRepository())
+    val vm =
+        JoinCareCircleViewModel(
+            SavedStateHandle(),
+            FakeAuthRepository(),
+            FakeCareCircleInviteRepository(),
+        )
     val screen =
         @androidx.compose.runtime.Composable {
           JoinCareCircleScreen(
@@ -444,9 +450,51 @@ class JoinCareCircleScreenTest {
   }
 
   @Test
+  fun screen_afterAndroidStopsTheApp_showsTheTypedCodeAgain() {
+    val saved = SavedStateHandle()
+    val screen = { vm: JoinCareCircleViewModel ->
+      @androidx.compose.runtime.Composable {
+        JoinCareCircleScreen(viewModel = vm, onDone = {}, onOpenProfile = {}, onSignedOut = {})
+      }
+    }
+    composeTestRule.setContent(
+        screen(
+            JoinCareCircleViewModel(
+                saved,
+                FakeAuthRepository(),
+                FakeCareCircleInviteRepository(),
+            )
+        )
+    )
+    node(C.Tag.join_circle_code_field).performTextInput("abcde-fghjk")
+
+    // A new activity and ViewModel, given only what the old ViewModel saved
+    composeTestRule.activityRule.scenario.recreate()
+    val restored = SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
+    composeTestRule.activity.setContent(
+        content =
+            screen(
+                JoinCareCircleViewModel(
+                    restored,
+                    FakeAuthRepository(),
+                    FakeCareCircleInviteRepository(),
+                )
+            )
+    )
+
+    node(C.Tag.join_circle_code_field).assertTextContains("ABCDEFGHJK")
+    node(C.Tag.join_circle_join_button).assertIsEnabled()
+  }
+
+  @Test
   fun screen_signedOut_joiningSendsToSignIn() {
     var signedOutCalls = 0
-    val viewModel = JoinCareCircleViewModel(FakeAuthRepository(), FakeCareCircleInviteRepository())
+    val viewModel =
+        JoinCareCircleViewModel(
+            SavedStateHandle(),
+            FakeAuthRepository(),
+            FakeCareCircleInviteRepository(),
+        )
     composeTestRule.setContent {
       JoinCareCircleScreen(
           viewModel = viewModel,
