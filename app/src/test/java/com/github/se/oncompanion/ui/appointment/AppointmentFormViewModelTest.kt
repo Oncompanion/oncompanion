@@ -105,16 +105,26 @@ class AppointmentFormViewModelTest {
     assertFalse(vm.uiState.value.canSave)
     valid()
     assertTrue(vm.uiState.value.canSave)
-    for ((limit, change) in
+    for ((field, rule) in
         listOf<Pair<Int, (String) -> Unit>>(
-            Appointment.MAX_TITLE_LENGTH to vm::onTitleChange,
-            Appointment.MAX_LOCATION_LENGTH to vm::onLocationChange,
-            Appointment.MAX_NOTES_LENGTH to vm::onNotesChange,
-        )) {
+                Appointment.MAX_TITLE_LENGTH to vm::onTitleChange,
+                Appointment.MAX_LOCATION_LENGTH to vm::onLocationChange,
+                Appointment.MAX_NOTES_LENGTH to vm::onNotesChange,
+            )
+            .withIndex()) {
+      val (limit, change) = rule
       change("a".repeat(limit))
       assertTrue(vm.uiState.value.canSave)
+      assertEquals(
+          listOf(false, false, false),
+          vm.uiState.value.run { listOf(titleTooLong, locationTooLong, notesTooLong) },
+      )
       change("a".repeat(limit + 1))
       assertFalse(vm.uiState.value.canSave)
+      assertEquals(
+          listOf(field == 0, field == 1, field == 2),
+          vm.uiState.value.run { listOf(titleTooLong, locationTooLong, notesTooLong) },
+      )
       change("valid")
     }
   }
@@ -129,6 +139,10 @@ class AppointmentFormViewModelTest {
         vm.onLocationChange("  " + "l".repeat(Appointment.MAX_LOCATION_LENGTH) + "  ")
         vm.onNotesChange("  " + "n".repeat(Appointment.MAX_NOTES_LENGTH) + "  ")
         assertTrue(vm.uiState.value.canSave)
+        assertEquals(
+            listOf(false, false, false),
+            vm.uiState.value.run { listOf(titleTooLong, locationTooLong, notesTooLong) },
+        )
         vm.save()
         advanceUntilIdle()
         val saved = repo.appointments("uid-patient").single()
