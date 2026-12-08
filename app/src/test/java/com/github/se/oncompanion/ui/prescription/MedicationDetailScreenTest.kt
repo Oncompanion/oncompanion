@@ -1,15 +1,14 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: GitHub Copilot <copilot@github.com>
 
 package com.github.se.oncompanion.ui.prescription
 
-import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -23,7 +22,6 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
-import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.runBlocking
@@ -64,7 +62,6 @@ class MedicationDetailScreenTest {
     compose.setContent {
       OncompanionTheme { MedicationDetailContent(loaded, { backs++ }, {}, { opened = it }) }
     }
-    screenshot("medication-detail-light")
     for (text in
         listOf(
             "Medication A",
@@ -186,7 +183,6 @@ class MedicationDetailScreenTest {
         .performScrollTo()
         .assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.medication_detail_back).assertIsDisplayed()
-    screenshot("medication-detail-landscape")
   }
 
   /** Recreating the activity keeps the same observed medication, including subsequent edits. */
@@ -225,18 +221,5 @@ class MedicationDetailScreenTest {
       OncompanionTheme(darkTheme = true) { MedicationDetailContent(loaded, {}, {}, {}) }
     }
     compose.onNodeWithText("Medication A").assertIsDisplayed()
-    screenshot("medication-detail-dark")
-  }
-
-  private fun screenshot(name: String) {
-    val file = File("build/outputs/screenshots/$name.png")
-    file.parentFile.mkdirs()
-    file.outputStream().use {
-      compose
-          .onRoot()
-          .captureToImage()
-          .asAndroidBitmap()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
-    }
   }
 }

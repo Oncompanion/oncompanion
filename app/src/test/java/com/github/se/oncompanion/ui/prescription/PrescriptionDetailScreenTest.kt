@@ -1,21 +1,19 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: GitHub Copilot <copilot@github.com>
 
 package com.github.se.oncompanion.ui.prescription
 
 import android.content.Context
-import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -44,7 +42,6 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.DeletePhase
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
-import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -769,7 +766,6 @@ class PrescriptionDetailScreenTest {
         )
       }
     }
-    screenshot("caregiver-prescription-detail")
     composeTestRule
         .onNodeWithTag(C.Tag.prescription_detail_edit_button)
         .assertIsDisplayed()
@@ -902,16 +898,4 @@ class PrescriptionDetailScreenTest {
     }
   }
 
-  /** Captures the rendered behavior-test state for review, using the application's theme. */
-  private fun screenshot(name: String) {
-    val file = File("build/outputs/screenshots/$name.png")
-    requireNotNull(file.parentFile).mkdirs()
-    file.outputStream().use {
-      composeTestRule
-          .onRoot()
-          .captureToImage()
-          .asAndroidBitmap()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
-    }
-  }
 }
