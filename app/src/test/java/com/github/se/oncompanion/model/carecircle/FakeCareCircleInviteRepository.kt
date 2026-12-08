@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.carecircle
@@ -100,6 +101,12 @@ class FakeCareCircleInviteRepository(
   /** Replaces the circles [caregiverUid] joined, e.g. to start a test already in a circle. */
   fun setJoinedCircles(caregiverUid: String, circles: List<JoinedCareCircle>) {
     joined.value += caregiverUid to circles
+  }
+
+  /** Returns the seeded cache without starting a listener; read failures remain failures. */
+  override suspend fun getCachedJoinedCircles(caregiverUid: String): List<JoinedCareCircle> {
+    observeError?.let { throw it }
+    return joinedCircles(caregiverUid)
   }
 
   /**

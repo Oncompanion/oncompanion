@@ -148,7 +148,8 @@ replay. Taps are checked against the signed-in patient before opening a record. 
 account reminders, and a bounded cache-only job restores eligible alarms after reboot and runs
 once a day to schedule the next days’ medication reminders while the app stays closed.
 Caregiver appointment reminders use shared Planning access and per-patient choices. Delivery and
-taps recheck access; a tap selects the matching patient. Their cache-only reboot recovery is not active.
+taps recheck access; a tap selects the matching patient. Their bounded cache-only reboot recovery
+checks cached Planning membership and per-patient choices.
 
 ## Storage and external services
 

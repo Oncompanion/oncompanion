@@ -224,6 +224,11 @@ class CareCircleInviteRepositoryFirestore(
     }
   }
 
+  override suspend fun getCachedJoinedCircles(caregiverUid: String): List<JoinedCareCircle> =
+      SessionAccess.operation {
+        patients(caregiverUid).get(Source.CACHE).await().documents.map(::joinedFromDocument)
+      }
+
   override fun observeJoinedCircles(caregiverUid: String): Flow<JoinedCircles> =
       SessionAccess.snapshots {
             // INCLUDE: the server confirming the list without changing it changes only the
