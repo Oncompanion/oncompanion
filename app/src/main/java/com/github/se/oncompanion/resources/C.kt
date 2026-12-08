@@ -339,6 +339,7 @@ object C {
     const val symptom_share_pages = "symptom_share_pages"
     const val symptom_share_error = "symptom_share_error"
     const val symptom_share_note = "symptom_share_note"
+    const val symptom_share_button = "symptom_share_button"
     const val symptom_share_retry = "symptom_share_retry"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"

@@ -9,6 +9,9 @@ import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.core.graphics.createBitmap
+import com.github.se.oncompanion.domain.auth.SessionMemory
+import com.github.se.oncompanion.domain.auth.SignOut
+import com.github.se.oncompanion.domain.auth.SignOutProvider
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -139,9 +142,18 @@ object SummaryPdfMakerProvider {
   /** The maker screens use; [install] must have been called, or a fake set. */
   @Volatile lateinit var maker: SummaryPdfMaker
 
-  /** Uses [AndroidSummaryPdfMaker] with [context]'s app context, unless a test set a fake. */
+  private val registered = mutableSetOf<SignOut>()
+
+  /**
+   * Uses [AndroidSummaryPdfMaker] with [context]'s app context, unless a test set a fake, and has
+   * [signOut] delete the PDF: it holds the patient's health details, which the next account mustn't
+   * find on the phone, even when they signed out before it was shared.
+   */
   @Synchronized
-  fun install(context: Context) {
+  fun install(context: Context, signOut: SignOut = SignOutProvider.signOut) {
     if (!::maker.isInitialized) maker = AndroidSummaryPdfMaker(context)
+    val directory = File(context.applicationContext.cacheDir, AndroidSummaryPdfMaker.DIRECTORY)
+    // Once per sign-out coordinator, though each new activity installs it again
+    if (registered.add(signOut)) signOut.register(SessionMemory { directory.deleteRecursively() })
   }
 }

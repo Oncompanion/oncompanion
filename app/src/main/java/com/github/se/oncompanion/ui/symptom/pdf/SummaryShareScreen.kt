@@ -2,6 +2,9 @@
 
 package com.github.se.oncompanion.ui.symptom.pdf
 
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +20,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -28,11 +33,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.oncompanion.R
@@ -47,11 +55,12 @@ import com.github.se.oncompanion.ui.symptom.BackButton
 import com.github.se.oncompanion.ui.symptom.SymptomSummaryUiState
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.elevation1
+import java.io.File
 
 /**
  * "Share as PDF" (design: M3, "Symptoms · Share as PDF"): the PDF of [summary], made on the phone,
- * with a preview of its first page and its page count, and a note that it holds health details.
- * Back deletes the PDF and returns to the summary.
+ * with a preview of its first page and its page count, a note that it holds health details, and a
+ * button that opens Android's share sheet. Back deletes the PDF and returns to the summary.
  */
 @Composable
 fun SummaryShareScreen(
@@ -66,6 +75,7 @@ fun SummaryShareScreen(
   val formats = displayDateTimeFormats()
   LaunchedEffect(viewModel) { viewModel.open(summary.toPdf(resources, formats)) }
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val context = LocalContext.current
   val leave = {
     viewModel.close()
     onBack()
@@ -75,6 +85,7 @@ fun SummaryShareScreen(
       uiState = uiState,
       onBack = leave,
       onRetry = viewModel::retry,
+      onShare = { context.startActivity(shareIntent(context, it.file)) },
       modifier = modifier,
   )
 }
@@ -85,12 +96,14 @@ fun SummaryShareScreen(
  * "Symptoms · Share as PDF · Landscape").
  *
  * @param onRetry makes the PDF again after it couldn't be made
+ * @param onShare opens the share sheet with the PDF made
  */
 @Composable
 fun SummaryShareContent(
     uiState: SummaryShareUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    onShare: (SummaryPdfFile) -> Unit,
     modifier: Modifier = Modifier,
 ) {
   val compact = isCompactHeight()
@@ -104,7 +117,12 @@ fun SummaryShareContent(
       },
       bottomBar = {
         if (!compact) {
-          ShareAction(uiState, onRetry, Modifier.navigationBarsPadding().padding(Spacing.lg))
+          ShareAction(
+              uiState,
+              onRetry,
+              onShare,
+              Modifier.navigationBarsPadding().padding(Spacing.lg),
+          )
         }
       },
   ) { innerPadding ->
@@ -124,7 +142,7 @@ fun SummaryShareContent(
         ) {
           if (uiState is SummaryShareUiState.Ready) PageCount(uiState.pdf.pages)
           PrivacyNote()
-          ShareAction(uiState, onRetry, Modifier)
+          ShareAction(uiState, onRetry, onShare, Modifier)
         }
       }
     } else {
@@ -244,17 +262,53 @@ private fun PrivacyNote() {
   )
 }
 
-/** "Retry", when the PDF couldn't be made. */
+/** "Share PDF", working while the PDF is made, or "Retry" when it couldn't be. */
 @Composable
-private fun ShareAction(uiState: SummaryShareUiState, onRetry: () -> Unit, modifier: Modifier) {
+private fun ShareAction(
+    uiState: SummaryShareUiState,
+    onRetry: () -> Unit,
+    onShare: (SummaryPdfFile) -> Unit,
+    modifier: Modifier,
+) {
   if (uiState == SummaryShareUiState.Failed) {
     LakeButton(
         text = stringResource(R.string.symptom_retry),
         onClick = onRetry,
         modifier = modifier.fillMaxWidth().testTag(C.Tag.symptom_share_retry),
     )
+  } else {
+    LakeButton(
+        text = stringResource(R.string.symptom_share_button),
+        onClick = { (uiState as? SummaryShareUiState.Ready)?.let { onShare(it.pdf) } },
+        enabled = uiState is SummaryShareUiState.Ready,
+        icon = rememberVectorPainter(Icons.Filled.Share),
+        modifier = modifier.fillMaxWidth().testTag(C.Tag.symptom_share_button),
+    )
   }
 }
+
+/**
+ * Android's share sheet with [file], the PDF: the app the patient picks may read it, through the
+ * app's file provider, and nothing else of the app's files.
+ */
+internal fun shareIntent(context: Context, file: File): Intent {
+  val uri = FileProvider.getUriForFile(context, "${context.packageName}$PROVIDER", file)
+  val send =
+      Intent(Intent.ACTION_SEND).apply {
+        type = PDF
+        putExtra(Intent.EXTRA_STREAM, uri)
+        // Shown by the share sheet above the apps, as the name of what is sent
+        putExtra(Intent.EXTRA_TITLE, file.nameWithoutExtension)
+        // With the file in the clip, the share sheet can show it and pass the grant on
+        clipData = ClipData.newRawUri(file.name, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+  return Intent.createChooser(send, null)
+}
+
+// The file provider's authority after the package name, as in the manifest
+internal const val PROVIDER = ".files"
+private const val PDF = "application/pdf"
 
 // In landscape, the share of the width the preview takes
 private const val PREVIEW_WEIGHT = 0.4f

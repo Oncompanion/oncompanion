@@ -2,9 +2,13 @@
 
 package com.github.se.oncompanion.ui.symptom.pdf
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,6 +26,7 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.symptom.JournalDay
 import com.github.se.oncompanion.ui.symptom.JournalEntry
 import com.github.se.oncompanion.ui.symptom.SymptomSummaryUiState
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -30,6 +35,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Tests of "Share as PDF": [SummaryShareContent] in each state, and [SummaryShareScreen]. */
@@ -44,21 +50,26 @@ class SummaryShareScreenTest {
       state: SummaryShareUiState,
       onBack: () -> Unit = {},
       onRetry: () -> Unit = {},
+      onShare: (SummaryPdfFile) -> Unit = {},
   ) {
-    composeTestRule.setContent { SummaryShareContent(state, onBack = onBack, onRetry = onRetry) }
+    composeTestRule.setContent {
+      SummaryShareContent(state, onBack = onBack, onRetry = onRetry, onShare = onShare)
+    }
   }
 
   @Test
-  fun whileThePdfIsMade_itShowsTheProgress() {
+  fun whileThePdfIsMade_itShowsTheProgress_andShareWaits() {
     setContent(SummaryShareUiState.Making)
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_share_making).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_share_button).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.symptom_share_note).assertIsDisplayed()
   }
 
   @Test
-  fun aPdfMade_showsItsFirstPage_itsPageCount_andTheNote() {
-    setContent(ready)
+  fun aPdfMade_showsItsFirstPage_itsPageCount_andTheNote_thenSharesIt() {
+    val shared = mutableListOf<SummaryPdfFile>()
+    setContent(ready, onShare = { shared += it })
 
     val page =
         composeTestRule
@@ -80,6 +91,9 @@ class SummaryShareScreenTest {
                 "care team."
         )
         .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_share_button).assertIsEnabled().performClick()
+
+    assertEquals(listOf(ready.pdf), shared)
   }
 
   @Test
@@ -101,6 +115,7 @@ class SummaryShareScreenTest {
         .onNodeWithText("Your symptoms are still on your phone. Please try again.")
         .assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.symptom_share_note).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_share_button).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.symptom_share_retry).performClick()
 
     assertEquals(1, retries)
@@ -121,13 +136,13 @@ class SummaryShareScreenTest {
   fun inLandscape_thePreviewIsBesideTheNote_andTheActionIsFullyVisible() {
     val cases =
         listOf(
-            ready to C.Tag.symptom_share_note,
+            ready to C.Tag.symptom_share_button,
             SummaryShareUiState.Failed to C.Tag.symptom_share_retry,
         )
     for ((state, action) in cases) {
       composeTestRule.runOnUiThread {
         composeTestRule.activity.setContent {
-          SummaryShareContent(state, onBack = {}, onRetry = {})
+          SummaryShareContent(state, onBack = {}, onRetry = {}, onShare = {})
         }
       }
       composeTestRule.onNodeWithTag(action).assertIsFullyVisible()
@@ -198,17 +213,35 @@ class SummaryShareScreenTest {
   }
 
   @Test
-  fun screen_makesThePdfOfTheSummary_andShowsIt() {
+  fun screen_makesThePdfOfTheSummary_andSharesItThroughTheShareSheet() {
+    val activity = composeTestRule.activity
+    // In the PDFs' folder of the cache, the only one the file provider shares
+    val file =
+        File(
+            activity.cacheDir,
+            "${AndroidSummaryPdfMaker.DIRECTORY}/Symptoms summary 3 – 5 Nov 2026.pdf",
+        )
     val maker =
-        FakeSummaryPdfMaker().apply { result = Result.success(FakeSummaryPdfMaker.file(pages = 2)) }
+        FakeSummaryPdfMaker().apply { result = Result.success(FakeSummaryPdfMaker.file(2, file)) }
     val viewModel = SummaryShareViewModel(maker)
     composeTestRule.setContent { SummaryShareScreen(summary(), onBack = {}, viewModel = viewModel) }
 
-    composeTestRule.onNodeWithTag(C.Tag.symptom_share_preview).assertIsDisplayed()
-    composeTestRule
-        .onNodeWithTag(C.Tag.symptom_share_pages)
-        .assertTextEquals("2 pages: the chart, the table and every entry with its notes")
+    composeTestRule.onNodeWithTag(C.Tag.symptom_share_button).performClick()
+
     assertEquals("Symptoms summary 3 – 5 Nov 2026", maker.made.single().fileName)
+    val chooser = shadowOf(activity).nextStartedActivity
+    assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+    @Suppress("DEPRECATION") val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+    assertEquals(Intent.ACTION_SEND, send.action)
+    assertEquals("application/pdf", send.type)
+    assertEquals("Symptoms summary 3 – 5 Nov 2026", send.getStringExtra(Intent.EXTRA_TITLE))
+    @Suppress("DEPRECATION") val uri = send.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)!!
+    assertEquals("content", uri.scheme)
+    assertEquals("${activity.packageName}$PROVIDER", uri.authority)
+    assertEquals("Symptoms summary 3 – 5 Nov 2026.pdf", uri.lastPathSegment)
+    assertEquals(uri, send.clipData!!.getItemAt(0).uri)
+    // The app picked may read the PDF, and only read it
+    assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, send.flags and GRANTS)
   }
 
   @Test
@@ -239,5 +272,14 @@ class SummaryShareScreenTest {
         assertEquals(back, 1, maker.clears)
       }
     }
+  }
+
+  private companion object {
+    // Every grant an intent can pass on with its files
+    const val GRANTS =
+        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+            Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
   }
 }
