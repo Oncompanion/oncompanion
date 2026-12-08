@@ -64,8 +64,8 @@ data class JoinCareCircleUiState(
  * Lets a caregiver join a patient's care circle with the invite code the patient shared. A wrong
  * invite code keeps the caregiver on the screen to fix it.
  *
- * @param savedState keeps the typed code, so it survives Android stopping the app in the background
- *   (e.g. while the caregiver reads the code in their messages)
+ * @property savedState keeps the typed code, so it survives Android stopping the app in the
+ *   background (e.g. while the caregiver reads the code in their messages)
  */
 class JoinCareCircleViewModel(
     private val savedState: SavedStateHandle,
