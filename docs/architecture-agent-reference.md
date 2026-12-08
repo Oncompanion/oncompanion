@@ -353,6 +353,9 @@ Caregiver edits use a shared `CaregiverEditSession` with live access from `Obser
 The prescription, appointment and symptom forms discard drafts when permission is lost and load
 the saved record again on regrant. Symptom deletion and event registration also discard pending
 actions when their grants change. The symptom editor distinguishes unavailable edit access from a missing record.
+The caregiver symptom and appointment add forms use the same live access and session guard for `canAdd`.
+Rechecks and permission loss clear their drafts and stop symptom dictation; regrant starts empty forms. Access is checked
+again after the caregiver name is read, before the repository write begins.
 A stale mutation cannot report a result in a later session.
 Writes already queued offline are still subject to Firestore rules when they sync.
 

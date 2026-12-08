@@ -6,6 +6,7 @@ package com.github.se.oncompanion.ui.symptom
 import androidx.lifecycle.ViewModelStore
 import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.domain.carecircle.ResolveSectionAccess
+import com.github.se.oncompanion.domain.carecircle.caregiverAddAccess
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.AuthUser
@@ -1193,17 +1194,19 @@ class AddSymptomViewModelTest {
       }
 
   /** The form of the signed-in caregiver [uid], logging in "patient"'s journal. */
-  private fun caregiverViewModel(
+  private fun TestScope.caregiverViewModel(
       profiles: UserProfileRepository = FakeUserProfileRepository(),
       notifier: NotificationRepository = notifications,
       symptoms: SymptomRepository = repository,
   ) =
       viewModel(
-          patientUid = "patient",
-          profiles = profiles,
-          notifier = notifier,
-          symptoms = symptoms,
-      )
+              patientUid = "patient",
+              resolveSection = caregiverAddAccess(auth, "patient", SYMPTOMS),
+              profiles = profiles,
+              notifier = notifier,
+              symptoms = symptoms,
+          )
+          .also { advanceUntilIdle() }
 
   @Test
   fun caregiver_logsInThePatientsJournal_signedWithTheirUidAndFirstName() =
@@ -1258,7 +1261,7 @@ class AddSymptomViewModelTest {
 
         assertTrue(repository.symptoms("patient").isEmpty())
         assertEquals(SavePhase.EDITING, viewModel.state.save)
-        assertEquals(AddSymptomError.NOT_SIGNED_IN, viewModel.state.error)
+        assertTrue(viewModel.state.hasLoadError)
       }
 
   @Test

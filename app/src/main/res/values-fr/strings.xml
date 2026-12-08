@@ -169,6 +169,8 @@
     <string name="symptom_edit_error_title">Impossible de charger cette entrée</string>
     <string name="symptom_detail_edit">Modifier l’entrée</string>
     <string name="symptom_edit_error_hint">Veuillez réessayer.</string>
+    <string name="caregiver_add_error_title">Impossible de vérifier les autorisations</string>
+    <string name="symptom_add_unavailable_hint">Vous n\'avez pas l\'autorisation d\'ajouter des symptômes pour cette personne.</string>
     <string name="symptom_edit_unavailable_title">Modification indisponible</string>
     <string name="symptom_edit_unavailable_hint">Vous n\'avez pas l\'autorisation de modifier cette entrée.</string>
     <string name="symptom_journal_error_title_for">Impossible de charger les symptômes de %1$s</string>
@@ -468,6 +470,9 @@
     <string name="appointment_detail_retry">Réessayer</string>
     <string name="appointment_detail">Détails</string>
     <string name="appointment_unavailable">Ce rendez-vous est indisponible.</string>
+    <string name="caregiver_add_unavailable_title">Ajout indisponible</string>
+    <string name="caregiver_add_discarded_draft">Vos modifications non enregistrées ont été supprimées.</string>
+    <string name="appointment_add_unavailable_hint">Vous n\'avez pas l\'autorisation d\'ajouter des rendez-vous pour cette personne.</string>
     <string name="appointment_detail_failed">Impossible de charger votre rendez-vous. Veuillez réessayer.</string>
     <string name="appointment_date_time">Date et heure</string>
     <string name="appointment_detail_location">Lieu</string>
