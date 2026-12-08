@@ -131,7 +131,7 @@ class PrescriptionFormViewModelTest {
     advanceUntilIdle()
   }
 
-  /** Starts each case of a test with empty fakes, as a new test would. */
+  /** Starts each case of a test with empty medication fakes; the account stays as it is. */
   private fun freshRepositories() {
     fakeMedications = FakeMedicationRepository()
     medications = GatedMedicationRepository(fakeMedications)
@@ -156,6 +156,13 @@ class PrescriptionFormViewModelTest {
     }
     return viewModel
   }
+
+  /** A draft prescribed today, with medications named [names] that start today. */
+  private fun draft(vararg names: String) =
+      PrescriptionDraft(
+          prescribedOn = today,
+          medications = names.map { MedicationDraft(name = it, startDate = today) },
+      )
 
   // ---------- Starting the form ----------
 
@@ -263,11 +270,7 @@ class PrescriptionFormViewModelTest {
 
   @Test
   fun startDateFollowsThePrescriptionDate_untilTheUserChoosesIt() {
-    val given =
-        PrescriptionDraft(
-            prescribedOn = today,
-            medications = listOf(MedicationDraft(name = "Ondansetron 8 mg", startDate = today)),
-        )
+    val given = draft("Ondansetron 8 mg")
     // How the form starts → its start date once the prescription date moves to 9 days ago
     val cases =
         listOf<Triple<String, () -> PrescriptionFormViewModel, LocalDate>>(
@@ -445,12 +448,7 @@ class PrescriptionFormViewModelTest {
 
   @Test
   fun medicationAddedToAGivenDraftFollowsThePrescriptionDate() {
-    val draft =
-        PrescriptionDraft(
-            prescribedOn = today,
-            medications = listOf(MedicationDraft(name = "Ondansetron", startDate = today)),
-        )
-    val viewModel = viewModel(draft)
+    val viewModel = viewModel(draft("Ondansetron"))
     viewModel.addMedication()
 
     viewModel.onPrescribedOnChange(today.minusDays(4))
@@ -475,16 +473,7 @@ class PrescriptionFormViewModelTest {
 
   @Test
   fun everyStartDateOfAGivenDraftCountsAsChosen() {
-    val draft =
-        PrescriptionDraft(
-            prescribedOn = today,
-            medications =
-                listOf(
-                    MedicationDraft(name = "Ondansetron", startDate = today),
-                    MedicationDraft(name = "Dexamethasone", startDate = today),
-                ),
-        )
-    val viewModel = viewModel(draft)
+    val viewModel = viewModel(draft("Ondansetron", "Dexamethasone"))
     assertEquals(listOf(true, true), viewModel.state.startDateChosen)
 
     viewModel.addMedication()
@@ -493,12 +482,7 @@ class PrescriptionFormViewModelTest {
 
   @Test
   fun stateBuiltFromADraftAloneCountsEveryStartDateAsChosen() {
-    val draft =
-        PrescriptionDraft(
-            prescribedOn = today,
-            medications =
-                listOf(MedicationDraft(startDate = today), MedicationDraft(startDate = today)),
-        )
+    val draft = draft("", "")
 
     assertEquals(listOf(true, true), PrescriptionFormUiState(draft).startDateChosen)
   }
@@ -538,12 +522,7 @@ class PrescriptionFormViewModelTest {
 
   @Test
   fun everyNameOfAGivenDraftCountsAsTouched() {
-    val draft =
-        PrescriptionDraft(
-            prescribedOn = today,
-            medications =
-                listOf(MedicationDraft(startDate = today), MedicationDraft(startDate = today)),
-        )
+    val draft = draft("", "")
 
     assertEquals(listOf(true, true), viewModel(draft).state.nameTouched)
     assertEquals(listOf(true, true), PrescriptionFormUiState(draft).nameTouched)
@@ -812,13 +791,13 @@ class PrescriptionFormViewModelTest {
 
   @Test
   fun whatTheScanLeftOut_andAMissingDate_areKeptForTheReview() {
-    val draft =
-        PrescriptionDraft(
-            prescribedOn = today,
-            medications = listOf(MedicationDraft(name = "Ondansetron 8 mg", startDate = today)),
-        )
     val scan =
-        ScannedPrescription(draft, setOf(ScannedField.PrescribedOn), leftOut = 5, dateFound = false)
+        ScannedPrescription(
+            draft("Ondansetron 8 mg"),
+            setOf(ScannedField.PrescribedOn),
+            leftOut = 5,
+            dateFound = false,
+        )
 
     val viewModel = viewModel(scan = scan)
 
@@ -881,42 +860,49 @@ class PrescriptionFormViewModelTest {
   }
 
   @Test
-  fun removingAMedicationDropsItsDetailsToCheck_andOpeningOneKeepsThem() {
-    val toCheck =
-        setOf(
-            ScannedField.PrescribedBy,
-            of(0, MedicationDetail.NAME),
-            of(1, MedicationDetail.FREQUENCY),
-        )
-    // What the patient does → the first medication, and the details still to check
+  fun removingAMedicationDropsItsDetailsToCheck_andMovesTheNextOnesUp() {
+    // The one removed → the first medication left, and the details still to check
     val cases =
-        listOf<Triple<(PrescriptionFormViewModel) -> Unit, String, Set<ScannedField>>>(
+        listOf(
             // Dexaméthasone moves up: its frequency is still to check, now at position 0
             Triple(
-                {
-                  it.addMedication()
-                  it.removeMedication(0)
-                },
+                0,
                 "Dexaméthasone 4 mg",
                 setOf(ScannedField.PrescribedBy, of(0, MedicationDetail.FREQUENCY)),
             ),
             // A later one: the earlier details stay where they are
             Triple(
-                { it.removeMedication(1) },
+                1,
                 "Ondansetron 8 mg",
                 setOf(ScannedField.PrescribedBy, of(0, MedicationDetail.NAME)),
             ),
-            Triple({ it.openMedication(1) }, "Ondansetron 8 mg", toCheck),
         )
-    for ((index, case) in cases.withIndex()) {
-      val (action, first, expected) = case
-      val viewModel = reviewing(*toCheck.toTypedArray())
+    for ((removed, first, expected) in cases) {
+      val viewModel =
+          reviewing(
+              ScannedField.PrescribedBy,
+              of(0, MedicationDetail.NAME),
+              of(1, MedicationDetail.FREQUENCY),
+          )
+      viewModel.addMedication()
 
-      action(viewModel)
+      viewModel.removeMedication(removed)
 
-      assertEquals("case $index", first, viewModel.medications[0].name)
-      assertEquals("case $index", expected, viewModel.state.toCheck)
+      assertEquals("removed $removed", first, viewModel.medications[0].name)
+      assertEquals("removed $removed", expected, viewModel.state.toCheck)
     }
+  }
+
+  @Test
+  fun openingAnotherMedicationKeepsTheDetailsToCheck() {
+    val viewModel = reviewing(of(0, MedicationDetail.NAME), of(1, MedicationDetail.DOSAGE))
+
+    viewModel.openMedication(1)
+
+    assertEquals(
+        setOf(of(0, MedicationDetail.NAME), of(1, MedicationDetail.DOSAGE)),
+        viewModel.state.toCheck,
+    )
   }
 
   @Test
@@ -1137,8 +1123,13 @@ class PrescriptionFormViewModelTest {
   fun newAndEditForms_cutTextAndBlockSaveTheSameWay() = runTest {
     val tooLong = "a".repeat(200)
     // A new form with one medication named, and the saved prescription with two
-    val forms = listOf("new" to viewModelWith("Ondansetron"), "edit" to loadedEditViewModel())
-    for ((form, viewModel) in forms) {
+    // Each form, and the position of a medication added to it
+    val forms =
+        listOf(
+            Triple("new", viewModelWith("Ondansetron"), 1),
+            Triple("edit", loadedEditViewModel(), 2),
+        )
+    for ((form, viewModel, added) in forms) {
       // Text is cut to the limits
       viewModel.onPrescribedByChange(tooLong)
       viewModel.onMedicationNameChange(tooLong)
@@ -1173,7 +1164,7 @@ class PrescriptionFormViewModelTest {
 
       // An added medication needs a name, and at least one medication stays
       viewModel.addMedication()
-      assertEquals(form, setOf(viewModel.medications.lastIndex), viewModel.state.invalidMedications)
+      assertEquals(form, setOf(added), viewModel.state.invalidMedications)
       assertFalse(form, viewModel.state.canSave)
       repeat(viewModel.medications.size) {
         viewModel.removeMedication(viewModel.medications.lastIndex)
