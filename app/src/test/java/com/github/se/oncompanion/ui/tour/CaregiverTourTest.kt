@@ -131,6 +131,20 @@ class CaregiverTourTest {
   @Test
   fun eachStep_ringsItsPart_onAPhone_withTheCaregiversBar() {
     assertEachStepRingsItsPart()
+    // The ring hugs the people's column: "Follow someone new" must be in it, not below it
+    showStep(titles.indexOf("Whose care?"))
+    val ring = compose.onNodeWithTag(C.Tag.tour_ring).getUnclippedBoundsInRoot()
+    val followNew =
+        compose
+            .onNodeWithTag(C.Tag.whose_care_follow_new, useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+    assertTrue(
+        "ring $ring, Follow someone new $followNew",
+        followNew.left >= ring.left &&
+            followNew.top >= ring.top &&
+            followNew.right <= ring.right &&
+            followNew.bottom <= ring.bottom,
+    )
     // Only Overview and Events: the patient's other tabs aren't the caregiver's
     assertTrue(
         compose
