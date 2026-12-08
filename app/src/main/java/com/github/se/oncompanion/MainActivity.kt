@@ -29,6 +29,7 @@ import com.github.se.oncompanion.ui.navigation.StartViewModel
 import com.github.se.oncompanion.ui.reminder.ReminderTarget
 import com.github.se.oncompanion.ui.reminder.RemindersViewModel
 import com.github.se.oncompanion.ui.reminder.reminderTarget
+import com.github.se.oncompanion.ui.symptom.pdf.SummaryPdfMakerProvider
 import com.github.se.oncompanion.ui.theme.AppAppearanceRoot
 import com.github.se.oncompanion.ui.theme.AppAppearanceViewModel
 
@@ -51,6 +52,8 @@ class MainActivity : AppCompatActivity() {
     ReminderRecovery.renewDaily(applicationContext)
     // The phone's speech recognizer keeps the app's context, so ViewModels never handle one
     SpeechRecognizerProvider.install(applicationContext)
+    // The symptoms summary PDF is written in the app's cache, so ViewModels never handle a context
+    SummaryPdfMakerProvider.install(applicationContext)
     // Which accepted prescriptions a caregiver closed is kept on the phone
     SeenPrescriptionsProvider.store =
         SeenPrescriptionsPreferences(getSharedPreferences("seen_prescriptions", MODE_PRIVATE))

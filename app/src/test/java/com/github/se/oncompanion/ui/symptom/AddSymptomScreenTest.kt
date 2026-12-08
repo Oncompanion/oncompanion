@@ -32,6 +32,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -103,6 +104,9 @@ class AddSymptomScreenTest {
 
   private var uiState by mutableStateOf(empty)
 
+  /** The patient a caregiver logs for, `null` for the patient's own form. */
+  private var caregiverOf by mutableStateOf<String?>(null)
+
   private lateinit var backDispatcher: OnBackPressedDispatcher
 
   /** Shows AddSymptomContent like the real screen does: typing updates the state. */
@@ -146,6 +150,7 @@ class AddSymptomScreenTest {
             events += "otherName=$it"
             uiState = uiState.copy(otherName = it)
           },
+          caregiverOf = caregiverOf,
       )
     }
   }
@@ -413,6 +418,112 @@ class AddSymptomScreenTest {
     setContent(filled.copy(error = AddSymptomError.NOT_SIGNED_IN))
 
     waitForText(string(R.string.symptom_add_error_not_signed_in))
+  }
+
+  @Test
+  fun savingErrors_nameThePatient_forTheirCaregiver() {
+    caregiverOf = "Alex"
+    setContent(filled)
+    val cases =
+        listOf(
+            AddSymptomError.SAVE_FAILED to "Couldn't save Alex's symptoms. Please try again.",
+            AddSymptomError.NOT_SIGNED_IN to
+                "You're signed out. Sign in again to save Alex's symptoms.",
+        )
+
+    for ((error, message) in cases) {
+      composeTestRule.runOnIdle { uiState = filled.copy(error = error) }
+      waitForText(message)
+      waitForNoText(message)
+    }
+  }
+
+  @Test
+  fun everyQuestion_namesThePatient_forTheirCaregiver_andSaysYouToThePatient() {
+    setContent(filled)
+    val patient =
+        listOf(
+            "What are you feeling?",
+            "How strong is your fatigue? (optional)",
+            "When did you feel it?",
+            "Set to now. Change it if you felt it earlier.",
+            "Describe how you feel",
+        )
+    val caregiver =
+        listOf(
+            "What is Alex feeling?",
+            "How strong is Alex's fatigue? (optional)",
+            "When did Alex feel it?",
+            "Set to now. Change it if Alex felt it earlier.",
+            "Describe how Alex feels",
+        )
+    val cases = listOf(null to (patient to caregiver), "Alex" to (caregiver to patient))
+
+    for ((patientName, texts) in cases) {
+      composeTestRule.runOnIdle { caregiverOf = patientName }
+      val (shown, hidden) = texts
+      shown.forEach { composeTestRule.onNodeWithText(it).assertExists() }
+      hidden.forEach { composeTestRule.onNodeWithText(it).assertDoesNotExist() }
+    }
+  }
+
+  @Test
+  @Config(qualifiers = "fr")
+  fun inFrench_theCaregiversQuestionsAndError_nameThePatient_andThePatientsDont() {
+    setContent(filled.copy(error = AddSymptomError.SAVE_FAILED))
+    // French puts a narrow no-break space before "?"
+    val patient =
+        listOf(
+            "Que ressentez-vous ?",
+            "Quelle est l’intensité de ce symptôme (fatigue) ? (facultatif)",
+            "Décrivez comment vous vous sentez",
+        )
+    val caregiver =
+        listOf(
+            "Que ressent Alex ?",
+            "Quelle est l’intensité de ce symptôme chez Alex (fatigue) ? (facultatif)",
+            "Quand ces symptômes sont-ils apparus chez Alex ?",
+            "Décrivez comment se sent Alex",
+        )
+    patient.forEach { composeTestRule.onNodeWithText(it).assertExists() }
+    val patientError = "Impossible d’enregistrer vos symptômes. Veuillez réessayer."
+    waitForText(patientError)
+    waitForNoText(patientError)
+
+    composeTestRule.runOnIdle {
+      caregiverOf = "Alex"
+      uiState = filled.copy(error = AddSymptomError.SAVE_FAILED)
+    }
+
+    caregiver.forEach { composeTestRule.onNodeWithText(it).assertExists() }
+    patient.forEach { composeTestRule.onNodeWithText(it).assertDoesNotExist() }
+    waitForText("Impossible d’enregistrer les symptômes de Alex. Veuillez réessayer.")
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-" + SMALL_PHONE, fontScale = 2f)
+  fun inFrenchAt200Percent_aLongNamesQuestions_sliderAndSave_canBeReachedOnASmallPhone() {
+    val name = "Marie-Christine"
+    caregiverOf = name
+    setContent(filled)
+    val width = composeTestRule.onRoot().getBoundsInRoot().right
+    val questions =
+        listOf(
+            "Que ressent $name ?",
+            "Quelle est l’intensité de ce symptôme chez $name (fatigue) ? (facultatif)",
+            "Quand ces symptômes sont-ils apparus chez $name ?",
+            "Décrivez comment se sent $name",
+        )
+
+    // Each question wraps inside the screen rather than running off its edge
+    for (question in questions) {
+      val shown = composeTestRule.onNodeWithText(question).performScrollTo().assertIsDisplayed()
+      assertTrue(question, shown.getBoundsInRoot().right <= width)
+    }
+    scrolledTo(C.Tag.symptom_add_intensity).assertIsDisplayed()
+    // Save stays pinned under the form
+    node(C.Tag.symptom_add_save).assertIsFullyVisible()
   }
 
   // ----- System Back -----
