@@ -1,0 +1,243 @@
+// Co-authored-by: Claude Code <noreply@anthropic.com>
+
+package com.github.se.oncompanion.ui.symptom.pdf
+
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.espresso.Espresso
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.domain.symptom.SummaryPeriod
+import com.github.se.oncompanion.domain.symptom.summaryOf
+import com.github.se.oncompanion.model.symptom.SymptomEntry
+import com.github.se.oncompanion.model.symptom.SymptomType
+import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.symptom.JournalDay
+import com.github.se.oncompanion.ui.symptom.JournalEntry
+import com.github.se.oncompanion.ui.symptom.SymptomSummaryUiState
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** Tests of "Share as PDF": [SummaryShareContent] in each state, and [SummaryShareScreen]. */
+@RunWith(AndroidJUnit4::class)
+class SummaryShareScreenTest {
+
+  @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
+
+  private val ready = SummaryShareUiState.Ready(FakeSummaryPdfMaker.file(pages = 3))
+
+  private fun setContent(
+      state: SummaryShareUiState,
+      onBack: () -> Unit = {},
+      onRetry: () -> Unit = {},
+  ) {
+    composeTestRule.setContent { SummaryShareContent(state, onBack = onBack, onRetry = onRetry) }
+  }
+
+  @Test
+  fun whileThePdfIsMade_itShowsTheProgress() {
+    setContent(SummaryShareUiState.Making)
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_share_making).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_share_note).assertIsDisplayed()
+  }
+
+  @Test
+  fun aPdfMade_showsItsFirstPage_itsPageCount_andTheNote() {
+    setContent(ready)
+
+    val page =
+        composeTestRule
+            .onNodeWithTag(C.Tag.symptom_share_preview)
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+    val pages =
+        composeTestRule
+            .onNodeWithTag(C.Tag.symptom_share_pages)
+            .assertTextEquals("3 pages: the chart, the table and every entry with its notes")
+            .fetchSemanticsNode()
+            .boundsInRoot
+    // Under the page, not over it
+    assertTrue(page.bottom <= pages.top)
+    composeTestRule
+        .onNodeWithText(
+            "This PDF holds your health details. Send it only to people you trust, like your " +
+                "care team."
+        )
+        .assertIsDisplayed()
+  }
+
+  @Test
+  fun aOnePagePdf_saysOnePage() {
+    setContent(SummaryShareUiState.Ready(FakeSummaryPdfMaker.file(pages = 1)))
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptom_share_pages)
+        .assertTextEquals("1 page: the chart, the table and every entry with its notes")
+  }
+
+  @Test
+  fun aPdfThatCantBeMade_saysSo_andRetryMakesItAgain() {
+    var retries = 0
+    setContent(SummaryShareUiState.Failed, onRetry = { retries++ })
+
+    composeTestRule.onNodeWithText("Couldn't make the PDF").assertIsDisplayed()
+    composeTestRule
+        .onNodeWithText("Your symptoms are still on your phone. Please try again.")
+        .assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_share_note).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_share_retry).performClick()
+
+    assertEquals(1, retries)
+  }
+
+  @Test
+  fun theBackArrow_callsBack() {
+    var backs = 0
+    setContent(ready, onBack = { backs++ })
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_back_button).performClick()
+
+    assertEquals(1, backs)
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun inLandscape_thePreviewIsBesideTheNote_andTheActionIsFullyVisible() {
+    val cases =
+        listOf(
+            ready to C.Tag.symptom_share_note,
+            SummaryShareUiState.Failed to C.Tag.symptom_share_retry,
+        )
+    for ((state, action) in cases) {
+      composeTestRule.runOnUiThread {
+        composeTestRule.activity.setContent {
+          SummaryShareContent(state, onBack = {}, onRetry = {})
+        }
+      }
+      composeTestRule.onNodeWithTag(action).assertIsFullyVisible()
+      composeTestRule.onNodeWithTag(C.Tag.symptom_share_note).assertIsFullyVisible()
+      val card =
+          composeTestRule
+              .onNodeWithTag(
+                  if (state == ready) C.Tag.symptom_share_preview else C.Tag.symptom_share_error
+              )
+              .assertIsDisplayed()
+              .fetchSemanticsNode()
+              .boundsInRoot
+      val note =
+          composeTestRule.onNodeWithTag(C.Tag.symptom_share_note).fetchSemanticsNode().boundsInRoot
+      assertTrue(card.right <= note.left)
+      // Beside the page rather than under it
+      if (state == ready) {
+        val pages =
+            composeTestRule
+                .onNodeWithTag(C.Tag.symptom_share_pages)
+                .assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
+        assertTrue(card.right <= pages.left)
+      }
+    }
+  }
+
+  // ----- With its ViewModel -----
+
+  private val zurich = ZoneId.of("Europe/Zurich")
+
+  /** Two entries from 3 to 5 November, seen on 7 November. */
+  private fun summary(): SymptomSummaryUiState.Shown {
+    val entries =
+        listOf(
+            SymptomEntry(
+                id = "tired",
+                types = listOf(SymptomType.FATIGUE),
+                strengths = mapOf(SymptomType.FATIGUE to 8),
+                occurredAt = Instant.parse("2026-11-03T08:00:00Z"),
+            ),
+            SymptomEntry(
+                id = "nausea",
+                types = listOf(SymptomType.NAUSEA),
+                occurredAt = Instant.parse("2026-11-05T08:00:00Z"),
+            ),
+        )
+    val period = SummaryPeriod.Dates(LocalDate.of(2026, 11, 3), LocalDate.of(2026, 11, 5))
+    val now = Instant.parse("2026-11-07T08:00:00Z")
+    val summary = summaryOf(entries, emptyList(), null, period, now, zurich)
+    return SymptomSummaryUiState.Shown(
+        summary = summary,
+        days =
+            summary.entries
+                .groupBy { it.occurredAt.atZone(zurich).toLocalDate() }
+                .map { (date, dayEntries) ->
+                  JournalDay(
+                      date,
+                      dayEntries.map {
+                        JournalEntry(it, it.occurredAt.atZone(zurich).toLocalTime())
+                      },
+                  )
+                },
+        today = LocalDate.of(2026, 11, 7),
+        patientName = "Alex",
+    )
+  }
+
+  @Test
+  fun screen_makesThePdfOfTheSummary_andShowsIt() {
+    val maker =
+        FakeSummaryPdfMaker().apply { result = Result.success(FakeSummaryPdfMaker.file(pages = 2)) }
+    val viewModel = SummaryShareViewModel(maker)
+    composeTestRule.setContent { SummaryShareScreen(summary(), onBack = {}, viewModel = viewModel) }
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_share_preview).assertIsDisplayed()
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptom_share_pages)
+        .assertTextEquals("2 pages: the chart, the table and every entry with its notes")
+    assertEquals("Symptoms summary 3 – 5 Nov 2026", maker.made.single().fileName)
+  }
+
+  @Test
+  fun screen_backByTheArrowOrTheSystem_deletesThePdf_andCallsBack() {
+    for (back in listOf("arrow", "system")) {
+      val maker = FakeSummaryPdfMaker()
+      val viewModel = SummaryShareViewModel(maker)
+      var backs = 0
+      composeTestRule.runOnUiThread {
+        composeTestRule.activity.setContent {
+          SummaryShareScreen(
+              summary(),
+              onBack = { backs++ },
+              viewModel = viewModel,
+          )
+        }
+      }
+      composeTestRule.onNodeWithTag(C.Tag.symptom_share_preview).assertIsDisplayed()
+
+      if (back == "arrow") {
+        composeTestRule.onNodeWithTag(C.Tag.symptom_back_button).performClick()
+      } else {
+        Espresso.pressBack()
+      }
+
+      composeTestRule.runOnIdle {
+        assertEquals(back, 1, backs)
+        assertEquals(back, 1, maker.clears)
+      }
+    }
+  }
+}

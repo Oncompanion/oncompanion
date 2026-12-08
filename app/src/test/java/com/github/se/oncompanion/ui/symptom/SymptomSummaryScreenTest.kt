@@ -62,6 +62,9 @@ import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.symptom.pdf.AndroidSummaryPdfMaker
+import com.github.se.oncompanion.ui.symptom.pdf.FakeSummaryPdfMaker
+import com.github.se.oncompanion.ui.symptom.pdf.SummaryPdfMakerProvider
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Clock
 import java.time.Instant
@@ -69,8 +72,10 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,6 +90,21 @@ class SymptomSummaryScreenTest {
   @get:Rule val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
   private val zurich = ZoneId.of("Europe/Zurich")
+
+  // The screen makes its PDF with the provider's maker: a fake, so no file is written
+  private val maker = FakeSummaryPdfMaker()
+  private val originalMaker = runCatching { SummaryPdfMakerProvider.maker }.getOrNull()
+
+  @Before
+  fun useAFakeMaker() {
+    SummaryPdfMakerProvider.maker = maker
+  }
+
+  @After
+  fun putTheOriginalMakerBack() {
+    SummaryPdfMakerProvider.maker =
+        originalMaker ?: AndroidSummaryPdfMaker(composeTestRule.activity.applicationContext)
+  }
 
   /** Saturday 7 November 2026, 09:00 in Zurich. */
   private val now = Instant.parse("2026-11-07T08:00:00Z")
@@ -857,6 +877,23 @@ class SymptomSummaryScreenTest {
   }
 
   @Test
+  fun theShareIcon_isOfferedOnlyWhenThePeriodHasEntries() {
+    val cases =
+        listOf(
+            shown() to true,
+            shown(symptoms = emptyList()) to false,
+            SymptomSummaryUiState.Loading to false,
+            SymptomSummaryUiState.Error to false,
+        )
+    for ((state, offered) in cases) {
+      showOnActivity(state)
+      val icon = composeTestRule.onNodeWithTag(C.Tag.symptom_summary_share)
+      if (offered) icon.assertIsDisplayed().assertContentDescriptionEquals("Share as PDF")
+      else icon.assertDoesNotExist()
+    }
+  }
+
+  @Test
   fun backButton_callsBack() {
     var backs = 0
     setContent(shown(), onBack = { backs++ })
@@ -1240,5 +1277,40 @@ class SymptomSummaryScreenTest {
 
     composeTestRule.onNodeWithText("Period · last 30 days").assertIsDisplayed()
     composeTestRule.onNodeWithText("9 Oct – 7 Nov").assertIsDisplayed()
+  }
+
+  @Test
+  fun screen_sharesThePeriodShown_andBackReturnsToIt_deletingThePdf() {
+    val viewModel = viewModel()
+    composeTestRule.setContent { SymptomSummaryScreen(onBack = {}, viewModel = viewModel) }
+    openSheet()
+    composeTestRule.onNodeWithTag(C.Tag.symptomSummaryChoice("LastSevenDays")).performClick()
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_share).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_share_preview).assertIsDisplayed()
+    assertEquals("Symptoms summary 1 – 7 Nov 2026", maker.made.single().fileName)
+    composeTestRule.onNodeWithTag(C.Tag.symptom_back_button).performClick()
+
+    composeTestRule.onNodeWithText("Period · last 7 days").assertIsDisplayed()
+    composeTestRule.runOnIdle { assertEquals(1, maker.clears) }
+  }
+
+  @Test
+  fun screen_keepsSharing_acrossARotation_withoutMakingThePdfAgain() {
+    val viewModel = viewModel()
+    val showScreen = {
+      composeTestRule.activity.setContent {
+        SymptomSummaryScreen(onBack = {}, viewModel = viewModel)
+      }
+    }
+    composeTestRule.runOnUiThread(showScreen)
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_share).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_share_preview).assertIsDisplayed()
+
+    composeTestRule.activityRule.scenario.recreate()
+    composeTestRule.runOnUiThread(showScreen)
+
+    composeTestRule.onNodeWithTag(C.Tag.symptom_share_preview).assertIsDisplayed()
+    assertEquals(1, maker.made.size)
   }
 }
