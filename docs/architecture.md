@@ -66,6 +66,9 @@ leak into another account. Appearance and date/time preferences use a device-loc
 `SettingsRepository`. Language and text size use Android's locale and accessibility facilities.
 Notification preferences belong to the account. Profile hospital search uses `HospitalRepository`
 through the authenticated hospital proxy, while manual entry stays available.
+The guided tour opens once after onboarding, where Skip or Finish clears the back stack to the role's
+first screen, and again from Settings › Help; Profile passes the role to Settings, so the Help row
+shows only once the role is known, and that tour returns to Settings.
 
 ### Care circle
 
