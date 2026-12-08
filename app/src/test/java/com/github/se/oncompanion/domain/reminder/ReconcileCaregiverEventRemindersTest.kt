@@ -4,6 +4,8 @@ package com.github.se.oncompanion.domain.reminder
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.github.se.oncompanion.model.auth.AuthRepository
+import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.*
 import com.github.se.oncompanion.model.event.*
@@ -12,6 +14,7 @@ import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.user.*
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -68,12 +71,13 @@ class ReconcileCaregiverEventRemindersTest {
   private fun coordinator(
       source: EventRepository = events,
       settings: NotificationPreferencesRepository = preferences,
+      account: AuthRepository = auth,
   ) =
       ReconcileCaregiverEventReminders(
           AndroidCaregiverEventReminderText(context),
           scheduler,
           plans,
-          auth,
+          account,
           profiles,
           circles,
           source,
@@ -329,6 +333,136 @@ class ReconcileCaregiverEventRemindersTest {
     watch()
     assertEquals(EventReminderSync.FAILED, states.last())
     assertTrue(scheduler.reminders.isEmpty())
+  }
+
+  @Test
+  fun defaultRepositoriesScheduleFromTheConfiguredProviders() = runTest {
+    signIn()
+    follow()
+    events.seed(event())
+    registrations.confirm("patient", "yoga")
+    val oldAuth = AuthRepositoryProvider.repository
+    val oldProfiles = UserProfileRepositoryProvider.repository
+    val oldCircles = CareCircleInviteRepositoryProvider.repository
+    val oldMembers = CareCircleRepositoryProvider.repository
+    val oldEvents = EventRepositoryProvider.repository
+    val oldRegistrations = EventRegistrationRepositoryProvider.repository
+    val oldPreferences = NotificationPreferencesRepositoryProvider.repository
+    var collection: kotlinx.coroutines.Job? = null
+    try {
+      AuthRepositoryProvider.repository = auth
+      UserProfileRepositoryProvider.repository = profiles
+      CareCircleInviteRepositoryProvider.repository = circles
+      CareCircleRepositoryProvider.repository = members
+      EventRepositoryProvider.repository = events
+      EventRegistrationRepositoryProvider.repository = registrations
+      NotificationPreferencesRepositoryProvider.repository = preferences
+      collection = backgroundScope.launch {
+        ReconcileCaregiverEventReminders(
+                AndroidCaregiverEventReminderText(context),
+                scheduler,
+                plans,
+            )
+            .observe()
+            .collect { states += it }
+      }
+      runCurrent()
+      assertEquals(EventReminderSync.SYNCHRONIZED, states.last())
+      assertEquals(setOf(key()), scheduler.reminders.keys)
+      assertTrue(scheduler.reminders.getValue(key()).title.startsWith("Alex"))
+    } finally {
+      collection?.cancel()
+      runCurrent()
+      AuthRepositoryProvider.repository = oldAuth
+      UserProfileRepositoryProvider.repository = oldProfiles
+      CareCircleInviteRepositoryProvider.repository = oldCircles
+      CareCircleRepositoryProvider.repository = oldMembers
+      EventRepositoryProvider.repository = oldEvents
+      EventRegistrationRepositoryProvider.repository = oldRegistrations
+      NotificationPreferencesRepositoryProvider.repository = oldPreferences
+    }
+  }
+
+  @Test
+  fun cancellationPropagatesWithoutReportingFailureOrSuspendingAlarms() = runTest {
+    signIn()
+    follow()
+    events.seed(event())
+    registrations.confirm("patient", "yoga")
+    watch()
+    val pending = scheduler.reminders.toMap()
+    val receipts = plans.read("caregiver")
+    auth.observeError = CancellationException("Observation cancelled")
+    val results = mutableListOf<EventReminderSync>()
+    val collection = backgroundScope.launch { coordinator().observe().collect { results += it } }
+    runCurrent()
+    assertTrue(collection.isCancelled)
+    assertTrue(results.isEmpty())
+    assertEquals(pending, scheduler.reminders)
+    assertEquals(receipts, plans.read("caregiver"))
+  }
+
+  @Test
+  fun failureAfterSignOutDoesNotSuspendThePreviousAccountsAlarms() = runTest {
+    signIn()
+    follow()
+    events.seed(event())
+    registrations.confirm("patient", "yoga")
+    watch()
+    val pending = scheduler.reminders.toMap()
+    val receipts = plans.read("caregiver")
+    val signedOut =
+        object : AuthRepository by auth {
+          override val currentUser: AuthUser?
+            get() = null
+        }
+    auth.observeError = IllegalStateException()
+    val results = mutableListOf<EventReminderSync>()
+    backgroundScope.launch { coordinator(account = signedOut).observe().collect { results += it } }
+    runCurrent()
+    assertEquals(listOf(EventReminderSync.FAILED), results)
+    assertEquals(pending, scheduler.reminders)
+    assertEquals(receipts, plans.read("caregiver"))
+  }
+
+  @Test
+  fun staleSnapshotsCannotWriteAfterTheCurrentAccountChanges() = runTest {
+    signIn()
+    follow()
+    events.seed(event())
+    registrations.confirm("patient", "yoga")
+    var current: AuthUser? = auth.currentUser
+    // Keep the original observation alive to exercise a late callback before cancellation.
+    val account =
+        object : AuthRepository by auth {
+          override val currentUser: AuthUser?
+            get() = current
+        }
+    backgroundScope.launch { coordinator(account = account).observe().collect { states += it } }
+    runCurrent()
+    val pending = scheduler.reminders.toMap()
+    val receipts = plans.read("caregiver")
+    for (next in listOf(null, AuthUser("other"))) {
+      current = next
+      preferences.followed.value =
+          mapOf("caregiver" to mapOf("patient" to NotificationPreferences(events = next != null)))
+      runCurrent()
+      assertEquals(EventReminderSync.IDLE, states.last())
+      assertEquals(pending, scheduler.reminders)
+      assertEquals(receipts, plans.read("caregiver"))
+    }
+  }
+
+  @Test
+  fun missingPatientPreferencesUseTheEnabledDefault() = runTest {
+    signIn()
+    follow()
+    preferences.followed.value = emptyMap()
+    events.seed(event())
+    registrations.confirm("patient", "yoga")
+    watch()
+    assertEquals(EventReminderSync.SYNCHRONIZED, states.last())
+    assertEquals(setOf(key()), scheduler.reminders.keys)
   }
 
   @Test
