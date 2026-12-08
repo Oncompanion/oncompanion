@@ -1201,6 +1201,9 @@
     <string name="circle_button">Votre cercle</string>
     <string name="circle_button_new">Votre cercle, du nouveau</string>
     <string name="circle_button_add">Votre cercle, ajouter quelqu’un</string>
+    <!-- Caregiver event reminders -->
+    <!-- Title of a caregiver's event reminder: %1$s is the patient's first name, %2$s the event's title -->
+    <string name="caregiver_event_reminder_title">%1$s · %2$s</string>
     <!-- Caregiver appointment reminders -->
     <string name="caregiver_appointment_reminder_title">%1$s · %2$s</string>
     <!-- Caregiver medication reminders -->
