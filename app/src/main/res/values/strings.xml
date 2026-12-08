@@ -525,6 +525,19 @@
     <string name="symptom_summary_pdf_page">%1$d / %2$d</string>
     <!-- The name of the shared file, without ".pdf"; %1$s is the period: "Symptoms summary 12 Oct – 7 Nov 2026" -->
     <string name="symptom_summary_pdf_file_name">Symptoms summary %1$s</string>
+    <!-- Caregiver mode: the symptom form names the patient instead of saying "you", e.g. "What is Anne feeling?" -->
+    <string name="symptom_add_types_for">What is %1$s feeling?</string>
+    <string name="symptom_add_when_for">When did %1$s feel it?</string>
+    <string name="symptom_add_date_time_hint_for">Set to now. Change it if %1$s felt it earlier.</string>
+    <string name="symptom_add_notes_title_for">Describe how %1$s feels</string>
+    <string name="symptom_add_error_not_signed_in_for">You\'re signed out. Sign in again to save %1$s\'s symptoms.</string>
+    <string name="symptom_add_error_save_failed_for">Couldn\'t save %1$s\'s symptoms. Please try again.</string>
+    <!-- The question over the slider: the patient's first name, then the symptom, e.g. "How strong is Anne\'s fatigue? (optional)" -->
+    <string name="symptom_add_strength_question_for">How strong is %1$s\'s %2$s? (optional)</string>
+    <!-- The same for a symptom whose name is a plural, e.g. "How strong are Anne\'s sleep problems? (optional)" -->
+    <string name="symptom_add_strength_question_plural_for">How strong are %1$s\'s %2$s? (optional)</string>
+    <!-- Under the week card of the patient's journal, e.g. "Bar height = how hard the day felt for Anne" -->
+    <string name="symptom_week_hint_for">Bar height = how hard the day felt for %1$s</string>
 
     <!-- Sign-in -->
     <string name="sign_in_welcome">Welcome to oncompanion</string>
