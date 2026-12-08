@@ -6,6 +6,7 @@ package com.github.se.oncompanion.ui.prescription
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.oncompanion.domain.carecircle.CareSection
+import com.github.se.oncompanion.domain.carecircle.CaregiverName
 import com.github.se.oncompanion.domain.carecircle.ObserveCareSection
 import com.github.se.oncompanion.domain.carecircle.ResolveCareCircleAccess
 import com.github.se.oncompanion.domain.carecircle.ResolveSectionAccess
@@ -20,6 +21,8 @@ import com.github.se.oncompanion.model.carecircle.observeMemberNames
 import com.github.se.oncompanion.model.medication.MedicationRepository
 import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
 import com.github.se.oncompanion.model.medication.Prescription
+import com.github.se.oncompanion.model.user.UserProfileRepository
+import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import com.github.se.oncompanion.ui.common.DeleteConfirmation
 import com.github.se.oncompanion.ui.common.DeletePhase
 import com.github.se.oncompanion.ui.common.HasDeletePhase
@@ -89,6 +92,8 @@ internal fun PrescriptionDetailUiState.loadWhileReading(): PrescriptionsLoad =
  *
  * @param patientUid in caregiver mode, the patient whose prescription is shown; null for the user's
  *   own
+ * @param profileRepository the caregiver's profile, for the first name the patient is told deleted
+ *   it
  */
 class PrescriptionDetailViewModel(
     private val prescriptionId: String,
@@ -102,7 +107,10 @@ class PrescriptionDetailViewModel(
         ResolveSectionAccess(ResolveCareCircleAccess(auth = authRepository), authRepository),
     private val careCircleRepository: CareCircleRepository =
         CareCircleRepositoryProvider.repository,
+    profileRepository: UserProfileRepository = UserProfileRepositoryProvider.repository,
 ) : ViewModel() {
+
+  private val caregiverName = CaregiverName(profileRepository, authRepository)
 
   private val observeSection = ObserveCareSection(resolveSection)
 
@@ -218,16 +226,25 @@ class PrescriptionDetailViewModel(
 
   /**
    * Deletes the prescription with its medications, through [ManageMedicationSchedule] like every
-   * medication write. Returns once it is deleted on the device, also offline: the list no longer
-   * shows it and the server deletes it when there is a connection.
+   * medication write; a caregiver's deletion tells the patient. Returns once it is deleted on the
+   * device, also offline: the list no longer shows it and the server deletes it when there is a
+   * connection.
    */
   fun confirmDelete() =
       deletion.confirm(
           signedInUid = { authRepository.signedInUid(TAG) },
           stopObserving = { observation?.cancel() },
           delete = { uid ->
-            // The actor authenticates the write; the prescription belongs to the followed patient.
-            manageMedicationSchedule.delete(patientUid ?: uid, prescriptionId)
+            // The actor authenticates the write; the prescription belongs to the followed patient,
+            // who is told who deleted it
+            if (patientUid == null) manageMedicationSchedule.delete(uid, prescriptionId)
+            else
+                manageMedicationSchedule.delete(
+                    patientUid,
+                    prescriptionId,
+                    deletedBy = uid,
+                    deletedByName = caregiverName(uid),
+                )
           },
           onFailure = { observe() },
       )

@@ -3,13 +3,16 @@
 
 package com.github.se.oncompanion.domain.medication
 
+import com.github.se.oncompanion.model.common.toCalendarDay
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.MedicationRepository
 import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
 import java.io.IOException
 import java.time.LocalDate
@@ -630,17 +633,135 @@ class ManageMedicationScheduleTest {
   }
 
   @Test
-  fun editsAndTheReview_sendNoOtherNotification() = runTest {
+  fun theReview_andThePatientsOwnEdits_notifyNobody() = runTest {
     manageMedicationSchedule.add(uid, draft, addedBy = "caregiver", addedByName = "Sam")
     val saved = repository.prescriptionsOf(uid).single()
     val edited = saved.toDraft().copy(prescribedBy = "Dr. House")
 
-    // The caregiver corrects it, then the patient confirms it by saving the form
-    manageMedicationSchedule.update(uid, saved.id, edited, "caregiver", "Sam")
+    // The patient confirms it by saving the form, then corrects it again
     manageMedicationSchedule.update(uid, saved.id, edited)
+    manageMedicationSchedule.update(uid, saved.id, edited.copy(note = "After meals"))
 
-    // Only the addition asked: the fake, like the server, would ignore a second one anyway
+    // Only the addition asked
     assertEquals(1, notifications.notifyCalls)
+  }
+
+  @Test
+  fun aCaregiversEdit_tellsThePatient_onceItIsSaved() = runTest {
+    manageMedicationSchedule.add(uid, draft)
+    val saved = repository.prescriptionsOf(uid).single()
+    var savedWhenNotified = false
+    val checking =
+        object : NotificationRepository by notifications {
+          override suspend fun notify(recipientUid: String, notification: CircleNotification) {
+            savedWhenNotified = repository.prescriptionsOf(uid).single().editedByName == "Sam"
+            notifications.notify(recipientUid, notification)
+          }
+        }
+
+    ManageMedicationSchedule(repository, checking)
+        .update(uid, saved.id, saved.toDraft().copy(prescribedBy = "Dr. House"), "caregiver", "Sam")
+
+    val notification = notifications.notificationsOf(uid).single()
+    assertEquals(NotificationKind.PRESCRIPTION_EDITED, notification.kind)
+    assertEquals(saved.id, notification.itemId)
+    assertEquals("caregiver", notification.actorUid)
+    assertEquals("Sam", notification.actorFirstName)
+    assertTrue(savedWhenNotified)
+  }
+
+  @Test
+  fun eachCaregiverEdit_asksToNotifyAgain() = runTest {
+    manageMedicationSchedule.add(uid, draft)
+    val saved = repository.prescriptionsOf(uid).single()
+
+    // The server keeps the second only when it is newer than the first (its editedAt)
+    manageMedicationSchedule.update(uid, saved.id, saved.toDraft(), "caregiver", "Sam")
+    manageMedicationSchedule.update(uid, saved.id, saved.toDraft(), "caregiver", "Sam")
+
+    assertEquals(2, notifications.notifyCalls)
+  }
+
+  @Test
+  fun aCaregiversEditThatFails_orOfADeletedPrescription_notifiesNobody() = runTest {
+    manageMedicationSchedule.add(uid, draft)
+    val saved = repository.prescriptionsOf(uid).single()
+
+    repository.writeError = IOException("disk full")
+    runCatching {
+      manageMedicationSchedule.update(uid, saved.id, saved.toDraft(), "caregiver", "Sam")
+    }
+    repository.writeError = null
+    manageMedicationSchedule.delete(uid, saved.id)
+    val updated =
+        manageMedicationSchedule.update(uid, saved.id, saved.toDraft(), "caregiver", "Sam")
+
+    assertFalse(updated)
+    assertEquals(0, notifications.notifyCalls)
+  }
+
+  @Test
+  fun aCaregiversDeletion_carriesItsNotice_withTheMedicationsAndTheDay() = runTest {
+    manageMedicationSchedule.add(uid, draft)
+    val saved = repository.prescriptionsOf(uid).single()
+
+    manageMedicationSchedule.delete(uid, saved.id, deletedBy = "caregiver", deletedByName = "Sam")
+
+    assertTrue(repository.prescriptionsOf(uid).isEmpty())
+    val (patient, notice) = repository.deletionNotices.single()
+    assertEquals(uid, patient)
+    assertEquals(NotificationKind.PRESCRIPTION_DELETED, notice.kind)
+    assertEquals(saved.id, notice.itemId)
+    assertEquals("caregiver", notice.actorUid)
+    assertEquals("Sam", notice.actorFirstName)
+    assertEquals(listOf("Ondansetron 8 mg", "Dexamethasone 4 mg"), notice.title)
+    assertEquals(date, notice.date?.toCalendarDay())
+    // Not sent on its own: the deletion carries it
+    assertEquals(0, notifications.notifyCalls)
+  }
+
+  @Test
+  fun thePatientsDeletion_carriesNoNotice() = runTest {
+    manageMedicationSchedule.add(uid, draft)
+
+    manageMedicationSchedule.delete(uid, repository.prescriptionsOf(uid).single().id)
+
+    assertTrue(repository.prescriptionsOf(uid).isEmpty())
+    assertTrue(repository.deletionNotices.isEmpty())
+  }
+
+  @Test
+  fun aCaregiversDeletion_ofAPrescriptionAlreadyGone_writesNothing() = runTest {
+    manageMedicationSchedule.delete(uid, "gone", deletedBy = "caregiver", deletedByName = "Sam")
+
+    assertTrue(repository.deletionNotices.isEmpty())
+  }
+
+  @Test
+  fun anEditSignedWithOnlyOneOfUidAndName_isRefused() = runTest {
+    manageMedicationSchedule.add(uid, draft)
+    val saved = repository.prescriptionsOf(uid).single()
+
+    for ((by, name) in listOf("caregiver" to null, null to "Sam")) {
+      val result = runCatching {
+        manageMedicationSchedule.update(uid, saved.id, saved.toDraft(), by, name)
+      }
+      assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+    }
+    assertEquals(saved, repository.prescriptionsOf(uid).single())
+    assertEquals(0, notifications.notifyCalls)
+  }
+
+  @Test
+  fun aDeletionSignedWithOnlyOneOfUidAndName_isRefused() = runTest {
+    manageMedicationSchedule.add(uid, draft)
+    val id = repository.prescriptionsOf(uid).single().id
+
+    for ((by, name) in listOf("caregiver" to null, null to "Sam")) {
+      val result = runCatching { manageMedicationSchedule.delete(uid, id, by, name) }
+      assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+    }
+    assertEquals(1, repository.prescriptionsOf(uid).size)
   }
 
   @Test

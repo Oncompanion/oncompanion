@@ -32,6 +32,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -2383,7 +2384,9 @@ class PrescriptionFormViewModelTest {
       advanceUntilIdle()
       if (signOut) access.auth.signOut() else access.auth.signInWithGoogle("another-caregiver")
       advanceUntilIdle()
-      medications.gate!!.complete(Unit)
+      // Once started, the edit and its notification aren't interrupted by the form: signing out
+      // stops the write itself (SessionAccess), which the gate stands for here
+      medications.gate!!.completeExceptionally(CancellationException("signed out"))
       advanceUntilIdle()
 
       assertEquals(saved, fakeMedications.prescriptionsOf("patient").single())

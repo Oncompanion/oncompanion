@@ -411,7 +411,8 @@ class M2EndToEndTest {
   }
 
   /**
-   * Caregiver edits target the patient, keep confirmation pending and delete only after consent.
+   * Caregiver edits target the patient, keep confirmation pending and delete only after consent;
+   * the patient is told of the edit and of the deletion.
    */
   @Test
   fun caregiver_editsAndDeletesThePatientsPrescription() {
@@ -615,6 +616,26 @@ class M2EndToEndTest {
               .exists()
       )
     }
+    // The patient learns of both in "Your circle": the deleted one by its medication, with
+    // nothing to open, and the edited one, which opens the prescription
+    ui.open(C.Tag.prescriptions_back_button, caregiverTitle())
+    signOutThroughProfile()
+    credentials.select(patient)
+    ui.open(C.Tag.google_sign_in_button, patientGreeting())
+    val deleted = C.Tag.circleSheetCard("PRESCRIPTION_DELETED_$prescriptionId")
+    ui.open(C.Tag.circle_button, hasTestTag(deleted))
+    ui.waitFor(hasText("Fictional medication") and hasAnyAncestor(hasTestTag(deleted)))
+        .assertIsDisplayed()
+    compose
+        .onNodeWithTag(C.Tag.circleSheetOpen("PRESCRIPTION_DELETED_$prescriptionId"))
+        .assertDoesNotExist()
+    ui.tag(C.Tag.circle_sheet).performTouchInput { swipeUp() }
+    ui.open(
+        C.Tag.circleSheetOpen("PRESCRIPTION_EDITED_$confirmedId"),
+        hasTestTag(C.Tag.prescription_detail_content),
+    )
+    ui.waitFor(hasText("Dr Confirmed Updated")).assertIsDisplayed()
+    ui.open(C.Tag.prescription_detail_back_button, patientGreeting())
   }
 
   /** Fictional data covers both pending caregiver additions and confirmed patient prescriptions. */
