@@ -408,18 +408,27 @@ class PrescriptionsScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun error_retryCanBeReachedInLandscape() {
+  fun error_retryCanBeReachedAndTappedInLandscape() {
+    var retries = 0
     composeTestRule.setContent {
       OncompanionTheme {
-        PrescriptionsContent(loaded.copy(load = PrescriptionsLoad.FAILED), {}, {}, {}, {}, {})
+        PrescriptionsContent(
+            loaded.copy(load = PrescriptionsLoad.FAILED),
+            {},
+            {},
+            {},
+            { retries++ },
+            {},
+        )
       }
     }
 
-    composeTestRule
-        .onNodeWithTag(C.Tag.prescriptions_retry_button)
-        .performScrollTo()
-        .assertHeightIsAtLeast(LakeButtonDefaults.MinHeight)
-        .assertIsFullyVisible()
+    // Native text can overflow the short viewport; the message intentionally scrolls.
+    val retry = composeTestRule.onNodeWithTag(C.Tag.prescriptions_retry_button)
+    retry.performScrollTo().assertHeightIsAtLeast(LakeButtonDefaults.MinHeight)
+    retry.assertIsFullyVisible()
+    retry.performClick()
+    assertEquals(1, retries)
   }
 
   @Test

@@ -56,6 +56,13 @@
     <string name="planning_view_coming_soon">Cette vue arrive bientôt.</string>
     <string name="planning_error_for">Impossible de charger le planning de %1$s.</string>
     <string name="planning_error_hint">Veuillez réessayer.</string>
+    <string name="planning_grid_entry">%1$s, %2$s, %3$s, de %4$s à %5$s</string>
+    <string name="planning_grid_more">+%1$d</string>
+    <plurals name="planning_grid_more_description">
+        <item quantity="one">%2$s, %1$d autre entrée : %3$s</item>
+        <item quantity="many">%2$s, %1$d autres entrées : %3$s</item>
+        <item quantity="other">%2$s, %1$d autres entrées : %3$s</item>
+    </plurals>
     <string name="planning_title">Planning</string>
     <string name="planning_today_chip">Aujourd’hui · %1$s</string>
     <plurals name="planning_day_doses">
@@ -169,6 +176,8 @@
     <string name="symptom_edit_error_title">Impossible de charger cette entrée</string>
     <string name="symptom_detail_edit">Modifier l’entrée</string>
     <string name="symptom_edit_error_hint">Veuillez réessayer.</string>
+    <string name="caregiver_add_error_title">Impossible de vérifier les autorisations</string>
+    <string name="symptom_add_unavailable_hint">Vous n\'avez pas l\'autorisation d\'ajouter des symptômes pour cette personne.</string>
     <string name="symptom_edit_unavailable_title">Modification indisponible</string>
     <string name="symptom_edit_unavailable_hint">Vous n\'avez pas l\'autorisation de modifier cette entrée.</string>
     <string name="symptom_journal_error_title_for">Impossible de charger les symptômes de %1$s</string>
@@ -327,6 +336,15 @@
     <string name="symptom_summary_pdf_footer_no_name">Créé avec oncompanion. Un relevé de ce qui a été noté, pas un avis médical.</string>
     <string name="symptom_summary_pdf_page">%1$d / %2$d</string>
     <string name="symptom_summary_pdf_file_name">Résumé des symptômes %1$s</string>
+    <string name="symptom_add_types_for">Que ressent %1$s\u202F?</string>
+    <string name="symptom_add_when_for">Quand ces symptômes sont-ils apparus chez %1$s\u202F?</string>
+    <string name="symptom_add_date_time_hint_for">Réglé sur maintenant. Modifiez la date ou l’heure si les symptômes de %1$s sont apparus plus tôt.</string>
+    <string name="symptom_add_notes_title_for">Décrivez comment se sent %1$s</string>
+    <string name="symptom_add_error_not_signed_in_for">Vous êtes déconnecté. Reconnectez-vous pour enregistrer les symptômes de %1$s.</string>
+    <string name="symptom_add_error_save_failed_for">Impossible d’enregistrer les symptômes de %1$s. Veuillez réessayer.</string>
+    <string name="symptom_add_strength_question_for">Quelle est l’intensité de ce symptôme chez %1$s (%2$s)\u202F? (facultatif)</string>
+    <string name="symptom_add_strength_question_plural_for">Quelle est l’intensité de ces symptômes chez %1$s (%2$s)\u202F? (facultatif)</string>
+    <string name="symptom_week_hint_for">La hauteur de la barre représente la gêne ressentie par %1$s ce jour-là.</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>
@@ -468,6 +486,9 @@
     <string name="appointment_detail_retry">Réessayer</string>
     <string name="appointment_detail">Détails</string>
     <string name="appointment_unavailable">Ce rendez-vous est indisponible.</string>
+    <string name="caregiver_add_unavailable_title">Ajout indisponible</string>
+    <string name="caregiver_add_discarded_draft">Vos modifications non enregistrées ont été supprimées.</string>
+    <string name="appointment_add_unavailable_hint">Vous n\'avez pas l\'autorisation d\'ajouter des rendez-vous pour cette personne.</string>
     <string name="appointment_detail_failed">Impossible de charger votre rendez-vous. Veuillez réessayer.</string>
     <string name="appointment_date_time">Date et heure</string>
     <string name="appointment_detail_location">Lieu</string>
@@ -860,6 +881,41 @@
     <string name="onboarding_family_name">Nom de famille</string>
     <string name="onboarding_error_not_signed_in">Vous n’êtes plus connecté. Veuillez vous reconnecter.</string>
     <string name="onboarding_error_save_failed">Impossible d’enregistrer vos informations. Veuillez réessayer.</string>
+    <string name="cancer_type_bladder">Cancer de la vessie</string>
+    <string name="cancer_type_bone">Cancer des os</string>
+    <string name="cancer_type_brain">Tumeur cérébrale</string>
+    <string name="cancer_type_breast">Cancer du sein</string>
+    <string name="cancer_type_cervical">Cancer du col de l’utérus</string>
+    <string name="cancer_type_colorectal">Cancer colorectal</string>
+    <string name="cancer_type_endometrial">Cancer de l’endomètre (utérus)</string>
+    <string name="cancer_type_esophageal">Cancer de l’œsophage</string>
+    <string name="cancer_type_gallbladder">Cancer de la vésicule biliaire</string>
+    <string name="cancer_type_head_and_neck">Cancer de la tête et du cou (ORL)</string>
+    <string name="cancer_type_kidney">Cancer du rein</string>
+    <string name="cancer_type_laryngeal">Cancer du larynx</string>
+    <string name="cancer_type_leukemia">Leucémie</string>
+    <string name="cancer_type_leukemia_all">Leucémie aiguë lymphoblastique (LAL)</string>
+    <string name="cancer_type_leukemia_aml">Leucémie aiguë myéloïde (LAM)</string>
+    <string name="cancer_type_leukemia_cll">Leucémie lymphoïde chronique (LLC)</string>
+    <string name="cancer_type_leukemia_cml">Leucémie myéloïde chronique (LMC)</string>
+    <string name="cancer_type_liver">Cancer du foie</string>
+    <string name="cancer_type_lung">Cancer du poumon</string>
+    <string name="cancer_type_hodgkin_lymphoma">Lymphome de Hodgkin</string>
+    <string name="cancer_type_non_hodgkin_lymphoma">Lymphome non hodgkinien</string>
+    <string name="cancer_type_melanoma">Mélanome</string>
+    <string name="cancer_type_mesothelioma">Mésothéliome</string>
+    <string name="cancer_type_multiple_myeloma">Myélome multiple</string>
+    <string name="cancer_type_myelodysplastic_syndrome">Syndrome myélodysplasique (SMD)</string>
+    <string name="cancer_type_neuroendocrine_tumor">Tumeur neuroendocrine</string>
+    <string name="cancer_type_oral">Cancer de la bouche</string>
+    <string name="cancer_type_ovarian">Cancer de l’ovaire</string>
+    <string name="cancer_type_pancreatic">Cancer du pancréas</string>
+    <string name="cancer_type_prostate">Cancer de la prostate</string>
+    <string name="cancer_type_skin_non_melanoma">Cancer de la peau (hors mélanome)</string>
+    <string name="cancer_type_soft_tissue_sarcoma">Sarcome des tissus mous</string>
+    <string name="cancer_type_stomach">Cancer de l’estomac</string>
+    <string name="cancer_type_testicular">Cancer du testicule</string>
+    <string name="cancer_type_thyroid">Cancer de la thyroïde</string>
 
     <!-- Care circle and sharing -->
     <string name="care_circle_title">Cercle de soins</string>
