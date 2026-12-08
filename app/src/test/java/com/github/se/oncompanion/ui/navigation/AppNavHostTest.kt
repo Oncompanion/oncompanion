@@ -10,7 +10,12 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -150,6 +155,9 @@ class AppNavHostTest {
 
   private val context: Context = ApplicationProvider.getApplicationContext()
 
+  // Models a notification arriving after the caregiver has already navigated into another care.
+  private var queuedReminder by mutableStateOf<ReminderTarget?>(null)
+
   // The app's repositories, put back after each test
   private val appPlanningRepository = PlanningRepositoryProvider.repository
   private val appCareCircleRepository = CareCircleRepositoryProvider.repository
@@ -232,7 +240,7 @@ class AppNavHostTest {
             startRoute = startRoute ?: Route.AUTH,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderTarget = reminder,
+            reminderTarget = reminder ?: queuedReminder,
             onReminderHandled = onReminderHandled,
         )
       }
@@ -240,16 +248,19 @@ class AppNavHostTest {
     }
     composeTestRule.setContent {
       activity = checkNotNull(LocalActivity.current)
+      val localContext = LocalContext.current
       navController =
-          TestNavHostController(LocalContext.current).apply {
-            navigatorProvider.addNavigator(ComposeNavigator())
+          remember(localContext) {
+            TestNavHostController(localContext).apply {
+              navigatorProvider.addNavigator(ComposeNavigator())
+            }
           }
       if (startRoute == null) {
         AppNavHost(
             navController = navController,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderTarget = reminder,
+            reminderTarget = reminder ?: queuedReminder,
             onReminderHandled = onReminderHandled,
         )
       } else {
@@ -258,7 +269,7 @@ class AppNavHostTest {
             startRoute = startRoute,
             credentialProvider = credentialProvider,
             clock = clock,
-            reminderTarget = reminder,
+            reminderTarget = reminder ?: queuedReminder,
             onReminderHandled = onReminderHandled,
         )
       }
@@ -296,6 +307,87 @@ class AppNavHostTest {
     composeTestRule.runOnIdle {
       assertEquals(Screen.OVERVIEW, navController.currentDestination?.route)
       assertEquals(1, consumed)
+    }
+  }
+
+  @Test
+  fun caregiverReminder_selectsItsPatientBeforeOpeningTheAppointment() =
+      openCaregiverReminder(anotherPatientOpen = false)
+
+  @Test
+  fun caregiverReminder_switchesPatientAndClearsThePreviousPatientsScreens() =
+      openCaregiverReminder(anotherPatientOpen = true)
+
+  private fun openCaregiverReminder(anotherPatientOpen: Boolean) {
+    val (auth, invites, circles) =
+        followingCaregiver(
+            "p-anne" to "Anne",
+            "p-paul" to "Paul",
+            shared = setOf(CarePermission.PLANNING),
+        )
+    val appointments = FakeAppointmentRepository()
+    appointments.seed(
+        "p-paul",
+        Appointment(
+            "visit",
+            "Paul consultation",
+            Instant.now().plusSeconds(7200),
+            AppointmentType.CONSULTATION,
+        ),
+    )
+    appointments.seed(
+        "p-anne",
+        Appointment(
+            "visit",
+            "Anne consultation",
+            Instant.now().plusSeconds(7200),
+            AppointmentType.CONSULTATION,
+        ),
+    )
+    AppointmentRepositoryProvider.repository = appointments
+    var consumed = false
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+        onReminderHandled = {
+          if (consumed) false
+          else {
+            consumed = true
+            true
+          }
+        },
+    )
+    if (anotherPatientOpen) {
+      waitForTag(C.Tag.whoseCarePatient("p-anne"))
+      composeTestRule.onNodeWithTag(C.Tag.whoseCarePatient("p-anne")).performClick()
+      waitForTag(C.Tag.caregiver_overview_screen)
+      composeTestRule.runOnIdle {
+        NavigationActions(navController).navigateTo(Screen.appointmentDetail("visit"))
+      }
+      waitForTag(C.Tag.appointment_detail_content)
+      composeTestRule.onNodeWithText("Anne consultation").assertIsDisplayed()
+    }
+    composeTestRule.runOnIdle {
+      queuedReminder =
+          ReminderTarget(ReminderTarget.Kind.CAREGIVER_APPOINTMENT, "p-paul/visit", "Paul")
+    }
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithText("Paul consultation").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.APPOINTMENT_DETAIL, navController.currentDestination?.route)
+      assertTrue(consumed)
+      NavigationActions(navController).goBack()
+    }
+    waitForTag(C.Tag.caregiver_overview_screen)
+    composeTestRule
+        .onNodeWithTag(C.Tag.caregiver_overview_day_title)
+        .assertTextContains(context.getString(R.string.caregiver_overview_day, "Paul"))
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.OVERVIEW, navController.currentDestination?.route)
+      assertEquals(null, navController.previousBackStackEntry)
     }
   }
 
@@ -1027,7 +1119,7 @@ class AppNavHostTest {
     composeTestRule.onNodeWithTag(C.Tag.whose_care_follow_new).performScrollTo().performClick()
     waitForTag(C.Tag.join_circle_screen)
 
-    Espresso.pressBack()
+    composeTestRule.onNodeWithTag(C.Tag.join_circle_back).performScrollTo().performClick()
 
     // Back on Anne's day, the sheet closed rather than opened again over it
     waitForTag(C.Tag.overview_whose_care)
@@ -1491,8 +1583,39 @@ class AppNavHostTest {
     composeTestRule.onNodeWithTag(C.Tag.whose_care_join_another).performClick()
     composeTestRule.onNodeWithTag(C.Tag.join_circle_screen).assertIsDisplayed()
 
-    composeTestRule.runOnIdle { NavigationActions(navController).goBack() }
+    composeTestRule.onNodeWithTag(C.Tag.join_circle_back).performScrollTo().performClick()
     composeTestRule.onNodeWithTag(C.Tag.whose_care_screen).assertIsDisplayed()
+  }
+
+  @Test
+  fun joinAnother_repeatedBackDoesNotPopThePreviousScreen() {
+    val (auth, invites, circles) = followingCaregiver("p-anne" to "Anne")
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+    )
+    waitForTag(C.Tag.overview_whose_care)
+    composeTestRule.runOnIdle { navController.navigate(Screen.WHOSE_CARE_SWITCH) }
+    waitForTag(C.Tag.whose_care_join_another)
+    composeTestRule.onNodeWithTag(C.Tag.whose_care_join_another).performClick()
+    waitForTag(C.Tag.join_circle_back)
+    val back =
+        composeTestRule
+            .onNodeWithTag(C.Tag.join_circle_back)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.OnClick]
+            .action!!
+    // Both taps use the leaving screen's callback, without a frame between them.
+    composeTestRule.runOnUiThread {
+      back()
+      back()
+    }
+    waitForTag(C.Tag.whose_care_screen)
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.WHOSE_CARE, navController.currentDestination?.route)
+    }
   }
 
   @Test
@@ -1546,6 +1669,7 @@ class AppNavHostTest {
   fun joinACareCircle_profileOpensTheProfile_andBackReturnsToJoin() {
     setNavHost(Route.JOIN_CIRCLE)
     composeTestRule.onNodeWithTag(C.Tag.join_circle_screen).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.join_circle_back).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.join_circle_join_button).assertIsNotEnabled()
     composeTestRule.onNodeWithTag(C.Tag.join_circle_profile).performClick()
     composeTestRule.runOnIdle {

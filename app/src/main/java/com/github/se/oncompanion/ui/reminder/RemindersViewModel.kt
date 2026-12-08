@@ -12,16 +12,20 @@ import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.domain.auth.SignOutState
 import com.github.se.oncompanion.domain.reminder.AppointmentReminderSync
 import com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider
+import com.github.se.oncompanion.domain.reminder.CaregiverAppointmentReminderAccess
+import com.github.se.oncompanion.domain.reminder.CaregiverAppointmentRemindersProvider
 import com.github.se.oncompanion.domain.reminder.CaregiverMedicationRemindersProvider
 import com.github.se.oncompanion.domain.reminder.EventReminderSync
 import com.github.se.oncompanion.domain.reminder.EventRemindersProvider
 import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
+import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverAppointmentReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverMedicationReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileEventReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.reminder.ReminderRecovery
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfileRepository
@@ -29,6 +33,7 @@ import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -44,6 +49,7 @@ import kotlinx.coroutines.launch
  * @property eventSync where scheduling the registered event reminders is
  * @property caregiverMedicationSync where scheduling the medication reminders of the patients a
  *   caregiver follows is
+ * @property caregiverAppointmentSync the followed patients' appointment scheduling outcome
  * @property target what a tapped reminder asks to open, once checked against the signed-in account;
  *   `null` when there is none
  */
@@ -53,6 +59,7 @@ data class RemindersUiState(
     val target: ReminderTarget? = null,
     val eventSync: EventReminderSync = EventReminderSync.IDLE,
     val caregiverMedicationSync: MedicationReminderSync = MedicationReminderSync.IDLE,
+    val caregiverAppointmentSync: AppointmentReminderSync = AppointmentReminderSync.IDLE,
 )
 
 /**
@@ -75,6 +82,11 @@ constructor(
     private val eventReminders: ReconcileEventReminders = EventRemindersProvider.coordinator,
     private val caregiverMedicationReminders: ReconcileCaregiverMedicationReminders =
         CaregiverMedicationRemindersProvider.coordinator,
+    private val caregiverAppointments: ReconcileCaregiverAppointmentReminders =
+        CaregiverAppointmentRemindersProvider.coordinator,
+    private val caregiverAccess: CaregiverAppointmentReminderAccess =
+        CaregiverAppointmentReminderAccess(auth, profiles),
+    private val renewals: Flow<Long> = ReminderRecovery.renewals,
 ) : ViewModel(), SessionMemory {
   private val mutable = MutableStateFlow(RemindersUiState())
   /** Current scheduling outcome and a one-shot navigation target. */
@@ -84,11 +96,17 @@ constructor(
   init {
     signOut.register(this)
     viewModelScope.launch {
-      combine(refreshes, signOut.state) { _, phase -> phase }
+      // A daily renewal while the app stays open collects again too, from the live data
+      combine(refreshes, renewals, signOut.state) { _, _, phase -> phase }
           .collectLatest { phase ->
             if (phase == SignOutState.IDLE || phase == SignOutState.COMPLETE) {
               // All categories run independently: a failure in one never stops the others
               coroutineScope {
+                launch {
+                  caregiverAppointments.observe(repairUndelivered = true).collect { result ->
+                    mutable.update { it.copy(caregiverAppointmentSync = result) }
+                  }
+                }
                 launch {
                   appointmentReminders.observe(repairUndelivered = true).collect { result ->
                     mutable.update { it.copy(appointmentSync = result) }
@@ -130,6 +148,17 @@ constructor(
               return@collectLatest
             }
             try {
+              if (wanted.kind == ReminderTarget.Kind.CAREGIVER_APPOINTMENT) {
+                caregiverAccess.observe(user.uid, wanted.id).collect { patient ->
+                  mutable.update {
+                    it.copy(
+                        target =
+                            patient?.let { wanted.copy(patientFirstName = it.patientFirstName) }
+                    )
+                  }
+                }
+                return@collectLatest
+              }
               profiles.observeProfile(user.uid).collect { profile ->
                 val target = SessionAccess.immediate {
                   wanted.takeIf {
@@ -179,7 +208,9 @@ constructor(
           val allowed =
               request != null &&
                   auth.currentUser?.uid == request[0] &&
-                  mutable.value.target?.let { it == targetOf(request) } == true
+                  mutable.value.target?.let {
+                    it.copy(patientFirstName = null) == targetOf(request)
+                  } == true
           handled()
           allowed
         }

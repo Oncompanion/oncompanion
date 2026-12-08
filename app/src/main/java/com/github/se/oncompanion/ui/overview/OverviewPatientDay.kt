@@ -49,15 +49,18 @@ import com.github.se.oncompanion.ui.theme.cardEyebrow
 import com.github.se.oncompanion.ui.theme.cardTitle
 import com.github.se.oncompanion.ui.theme.elevation1
 import com.github.se.oncompanion.ui.theme.lakeColors
+import com.github.se.oncompanion.ui.tour.tourTarget
 import java.time.LocalDate
 
 /** How many medications the card lists before "N more ›", so the cards under it never move. */
 internal const val MEDICATIONS_SHOWN = 2
 
 /**
- * The patient's day on the Overview: "Next up" and "Today's medications", or a single "Nothing
- * planned today" card when there is neither.
+ * The patient's day on the Overview: the symptoms summary card around an appointment, then "Next
+ * up" and "Today's medications", or a single "Nothing planned today" card when there is neither.
  *
+ * @param onOpenSummary opens the symptoms summary of an appointment, by its ID
+ * @param onDismissSummary hides the symptoms summary card of an appointment, by its ID
  * @param onTickDose ticks a dose of a medication, by its ID (see [OverviewViewModel.tickDose])
  * @param onOpenDoses opens the sheet to correct a medication's doses, by its ID
  * @param modifier for the first card, e.g. to overlap the header's lower edge
@@ -71,12 +74,25 @@ internal fun PatientDay(
     modifier: Modifier = Modifier,
     onTickDose: (String) -> Unit = {},
     onOpenDoses: (String) -> Unit = {},
+    onOpenSummary: (String) -> Unit,
+    onDismissSummary: (String) -> Unit,
 ) {
   val nextUp = uiState.nextUp
   val medications = uiState.todayMedications
+  val summary = uiState.summaryCard
+  if (summary != null) {
+    SummaryCardView(
+        summary,
+        onOpen = { onOpenSummary(summary.appointmentId) },
+        onDismiss = { onDismissSummary(summary.appointmentId) },
+        modifier = modifier,
+    )
+  }
+  // Only the first card overlaps the header
+  val first = if (summary == null) modifier else Modifier
   if (nextUp == null && medications.isEmpty()) {
     // Something was planned if today lists anything: it's all behind the patient by now
-    NothingPlannedCard(uiState.todayEntries.isNotEmpty(), onOpenPlanning, modifier)
+    NothingPlannedCard(uiState.todayEntries.isNotEmpty(), onOpenPlanning, first)
     return
   }
   if (nextUp != null) {
@@ -88,7 +104,7 @@ internal fun PatientDay(
           if (nextUp.kind == TodayItemKind.EVENT) onOpenEvent(nextUp.id)
           else onOpenAppointment(nextUp.id)
         },
-        modifier = modifier,
+        modifier = first,
     )
   }
   if (medications.isNotEmpty()) {
@@ -96,7 +112,7 @@ internal fun PatientDay(
         medications,
         onOpenPlanning,
         DoseActions(onTickDose, onOpenDoses),
-        if (nextUp == null) modifier else Modifier,
+        if (nextUp == null) first else Modifier,
     )
   }
 }
@@ -186,7 +202,10 @@ internal fun NextUpCard(
     onOpen: () -> Unit,
     modifier: Modifier,
 ) {
-  DayCard(modifier.testTag(C.Tag.overview_next_up), onClick = onOpen) {
+  DayCard(
+      modifier.testTag(C.Tag.overview_next_up).tourTarget(C.Tag.overview_next_up),
+      onClick = onOpen,
+  ) {
     Row(
         Modifier.padding(
             start = Spacing.lg,
@@ -259,7 +278,7 @@ internal fun MedicationsCard(
     modifier: Modifier,
 ) {
   val readOnly = doseActions == null
-  DayCard(modifier.testTag(C.Tag.overview_medications)) {
+  DayCard(modifier.testTag(C.Tag.overview_medications).tourTarget(C.Tag.overview_medications)) {
     Row(
         Modifier.padding(
             start = Spacing.lg,

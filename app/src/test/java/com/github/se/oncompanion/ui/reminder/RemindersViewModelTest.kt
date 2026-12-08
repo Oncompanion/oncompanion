@@ -9,9 +9,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.domain.reminder.AppointmentReminderSync
+import com.github.se.oncompanion.domain.reminder.CaregiverAppointmentReminderAccess
 import com.github.se.oncompanion.domain.reminder.EventReminderSync
 import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
+import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverAppointmentReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverMedicationReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileEventReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
@@ -34,10 +36,14 @@ import com.github.se.oncompanion.model.session.*
 import com.github.se.oncompanion.model.user.*
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.*
+import java.time.Duration
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.*
 import org.junit.*
 import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -74,6 +80,8 @@ class RemindersViewModelTest {
         override fun instant() = tick
       }
   private val signOutScope = CoroutineScope(SupervisorJob() + dispatcher)
+  // Stands for ReminderRecovery.renewals: a daily job started while the app is open
+  private val renewals = MutableStateFlow(0L)
   private val local = FakeLocalSessionRepository()
   private lateinit var signOut: SignOut
 
@@ -161,6 +169,23 @@ class RemindersViewModelTest {
             medicationReminders,
             eventReminders,
             caregiverMedicationReminders,
+            ReconcileCaregiverAppointmentReminders(
+                AndroidCaregiverAppointmentReminderText(
+                    androidx.test.core.app.ApplicationProvider.getApplicationContext()
+                ),
+                alarms,
+                FakeAppointmentReminderPlans(),
+                account,
+                profiles,
+                circles,
+                appointments,
+                preferences,
+                members,
+                clock,
+                ZoneOffset.UTC,
+            ),
+            CaregiverAppointmentReminderAccess(account, profiles, members, circles, preferences),
+            renewals,
         )
         .also { store.put("reminders", it) }
   }
@@ -300,6 +325,45 @@ class RemindersViewModelTest {
       }
 
   @Test
+  fun dailyRenewal_whileTheAppStaysInTheBackgroundForDays_schedulesTheNextDaysFromTheLiveData() =
+      runTest(dispatcher) {
+        val today = LocalDate.of(2030, 1, 1)
+        medications.seed(
+            "patient",
+            Prescription(
+                "rx",
+                prescribedOn = today,
+                medications =
+                    listOf(
+                        Medication(
+                            "med",
+                            "rx",
+                            "Fictional tablet",
+                            startDate = today,
+                            durationDays = 10,
+                            reminderTimes = listOf(LocalTime.of(18, 0)),
+                        )
+                    ),
+            ),
+        )
+        model()
+        runCurrent()
+        fun at(day: Int) = ReminderKey("patient", "medication", "rx/med@2030-01-0${day}T18:00")
+        assertTrue(at(3) in alarms.reminders)
+        assertFalse(at(4) in alarms.reminders)
+
+        // Four days later, the Activity was never destroyed nor resumed, and nothing changed
+        tick = now.plus(Duration.ofDays(4))
+        runCurrent()
+        assertFalse(at(5) in alarms.reminders)
+        renewals.value++
+        runCurrent()
+
+        assertEquals(tick.plusSeconds(6 * 3600), alarms.reminders[at(5)]?.at)
+        assertTrue(at(7) in alarms.reminders)
+      }
+
+  @Test
   fun aCaregiver_isRemindedOfTheMedicationsOfThePatientTheyFollow() =
       runTest(dispatcher) {
         seedMedication()
@@ -323,6 +387,111 @@ class RemindersViewModelTest {
         val key =
             ReminderKey("caregiver", "caregiver-medication", "patient/rx/med@2030-01-01T18:00")
         assertEquals("Alex · Fictional tablet", alarms.reminders[key]?.title)
+      }
+
+  @Test
+  fun caregiverIntentRequiresBothPatientAndAppointmentIds() {
+    for (item in listOf("visit", "/visit", "patient/", "patient/visit/extra")) {
+      val intent =
+          Intent(Intent.ACTION_VIEW, ReminderKey("caregiver", "caregiver-appointment", item).uri())
+      assertNull(intent.reminderTarget())
+    }
+    val intent =
+        Intent(
+            Intent.ACTION_VIEW,
+            ReminderKey("caregiver", "caregiver-appointment", "patient/visit").uri(),
+        )
+    assertEquals(
+        "caregiver" to ReminderTarget(ReminderTarget.Kind.CAREGIVER_APPOINTMENT, "patient/visit"),
+        intent.reminderTarget(),
+    )
+  }
+
+  @Test
+  fun caregiverAppointments_activateRepairAndStopDuringSignOut() =
+      runTest(dispatcher) {
+        profiles.seed(UserProfile("caregiver", Role.CAREGIVER, "Sam"))
+        circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("patient", "Alex")))
+        preferences.join("caregiver", "patient")
+        members.setMembers(
+            "patient",
+            listOf(
+                CareCircleMember("caregiver", "Sam", permissions = setOf(CarePermission.PLANNING))
+            ),
+        )
+        auth.signInWithGoogle("caregiver")
+        appointments.seed(
+            "patient",
+            Appointment("visit", "Consultation", now.plusSeconds(7200), AppointmentType.OTHER),
+        )
+        val vm = model()
+        runCurrent()
+        val key = ReminderKey("caregiver", "caregiver-appointment", "patient/visit")
+        assertNotNull(alarms.reminders[key])
+        assertEquals(
+            AppointmentReminderSync.SYNCHRONIZED,
+            vm.uiState.value.caregiverAppointmentSync,
+        )
+        alarms.reminders.clear()
+        vm.refresh()
+        runCurrent()
+        assertNotNull(alarms.reminders[key])
+        val count = alarms.scheduled.size
+        appointments.seed(
+            "patient",
+            Appointment("visit", "Consultation", now.plusSeconds(7200), AppointmentType.OTHER),
+        )
+        runCurrent()
+        assertEquals(count, alarms.scheduled.size)
+        local.synchronizeAction = { awaitCancellation() }
+        signOut.begin {}
+        runCurrent()
+        appointments.seed(
+            "patient",
+            Appointment("later", "Other", now.plusSeconds(9000), AppointmentType.OTHER),
+        )
+        runCurrent()
+        assertEquals(count, alarms.scheduled.size)
+      }
+
+  @Test
+  fun caregiverTap_waitsForSignInRestoresNameAndTracksRevocation() =
+      runTest(dispatcher) {
+        auth.signOut()
+        val saved = SavedStateHandle()
+        val vm = model(saved)
+        vm.open(
+            "caregiver",
+            ReminderTarget(ReminderTarget.Kind.CAREGIVER_APPOINTMENT, "patient/visit"),
+        )
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        profiles.seed(UserProfile("caregiver", Role.CAREGIVER, "Sam"))
+        circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("patient", "Alex")))
+        members.setMembers(
+            "patient",
+            listOf(
+                CareCircleMember("caregiver", "Sam", permissions = setOf(CarePermission.PLANNING))
+            ),
+        )
+        auth.signInWithGoogle("caregiver")
+        runCurrent()
+        assertEquals("Alex", vm.uiState.value.target?.patientFirstName)
+        members.setMembers("patient", emptyList())
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        members.setMembers(
+            "patient",
+            listOf(
+                CareCircleMember("caregiver", "Sam", permissions = setOf(CarePermission.PLANNING))
+            ),
+        )
+        runCurrent()
+        val recreated = model(saved)
+        runCurrent()
+        assertEquals("patient/visit", recreated.uiState.value.target?.id)
+        assertTrue(recreated.consume())
+        assertFalse(recreated.consume())
       }
 
   @Test

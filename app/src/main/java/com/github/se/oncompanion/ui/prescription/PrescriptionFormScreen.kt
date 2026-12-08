@@ -63,9 +63,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.medication.MedicationDraft
+import com.github.se.oncompanion.domain.medication.PrescriptionDraft
 import com.github.se.oncompanion.domain.medication.scan.MedicationDetail
 import com.github.se.oncompanion.domain.medication.scan.ScannedField
 import com.github.se.oncompanion.model.medication.Medication
+import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.AddedBy
 import com.github.se.oncompanion.ui.common.ClickableReadOnlyField
@@ -129,6 +131,7 @@ fun PrescriptionFormScreen(
       onClose = onClose,
       onPrescribedByChange = viewModel::onPrescribedByChange,
       onPrescribedOnChange = viewModel::onPrescribedOnChange,
+      onNoteChange = viewModel::onNoteChange,
       onMedicationNameChange = viewModel::onMedicationNameChange,
       onDosageChange = viewModel::onDosageChange,
       onFrequencyChange = viewModel::onFrequencyChange,
@@ -171,6 +174,7 @@ fun PrescriptionFormScreen(
  * @param caregiverOf the patient's first name when a caregiver adds for them: the title says whose
  *   prescriptions it goes to
  * @param reminderActions what the patient does with the open medication's reminders
+ * @param onNoteChange called with the note as the user types it
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -198,6 +202,7 @@ fun PrescriptionFormContent(
     onCancelRejection: () -> Unit = {},
     caregiverOf: String? = null,
     reminderActions: ReminderActions = ReminderActions(),
+    onNoteChange: (String) -> Unit = {},
 ) {
   // Asks before saving a prescription already saved
   uiState.alreadySaved?.let { AlreadySavedDialog(it, onKeepEditing, onSaveAnyway, caregiverOf) }
@@ -324,6 +329,7 @@ fun PrescriptionFormContent(
             icon = rememberVectorPainter(Icons.Default.Add),
             modifier = Modifier.testTag(C.Tag.prescription_form_add_medication_button),
         )
+        NoteCard(uiState.draft, onNoteChange, caregiverOf)
       }
       if (scrollsEverything) FormSaveButton(uiState, onSave, onReject)
     }
@@ -361,6 +367,61 @@ private fun PrescriptionCard(
         onDateChange = onPrescribedOnChange,
         testTag = C.Tag.prescription_form_date_field,
         check = uiState.checkOf(ScannedField.PrescribedOn, "prescribed_on"),
+    )
+  }
+}
+
+/**
+ * The card of the patient's optional note, after the medications, with who can read it and how many
+ * characters it has of the most it can have (design: M3, "Edit · With a note"). A note too long
+ * stays as typed, and the field says why it can't be saved.
+ */
+@Composable
+private fun NoteCard(
+    draft: PrescriptionDraft,
+    onNoteChange: (String) -> Unit,
+    caregiverOf: String?,
+) {
+  val tooLong = draft.isNoteTooLong
+  FormCard(Modifier.testTag(C.Tag.prescription_form_note_card)) {
+    Text(
+        text = stringResource(R.string.prescription_note_section).uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    LakeTextField(
+        value = draft.note,
+        onValueChange = onNoteChange,
+        label = { Text(stringResource(R.string.prescription_form_note)) },
+        isError = tooLong,
+        supportingText = {
+          Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Text(
+                if (tooLong)
+                    pluralStringResource(
+                        R.plurals.prescription_form_note_too_long,
+                        Prescription.MAX_NOTE_LENGTH,
+                        Prescription.MAX_NOTE_LENGTH,
+                    )
+                else if (caregiverOf != null)
+                    stringResource(R.string.prescription_form_note_helper_for, caregiverOf)
+                else stringResource(R.string.prescription_form_note_helper),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                stringResource(
+                    R.string.prescription_form_note_counter,
+                    draft.noteLength,
+                    Prescription.MAX_NOTE_LENGTH,
+                ),
+                modifier = Modifier.testTag(C.Tag.prescription_form_note_counter),
+            )
+          }
+        },
+        minLines = 3,
+        // Several lines: Enter starts a new line rather than moving on
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier.fillMaxWidth().testTag(C.Tag.prescription_form_note_field),
     )
   }
 }

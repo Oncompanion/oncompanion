@@ -14,12 +14,24 @@ import java.time.LocalTime
  * @property prescribedBy optional, empty when not filled in
  * @property prescribedOn the date written on the prescription
  * @property medications the medications listed so far
+ * @property note the patient's own note, empty when not filled in; a scan never fills it in
  */
 data class PrescriptionDraft(
     val prescribedBy: String = "",
     val prescribedOn: LocalDate,
     val medications: List<MedicationDraft>,
+    val note: String = "",
 ) {
+  /** How long the note is once saved, without the spaces around it, which don't count. */
+  val noteLength: Int
+    get() = note.trim().length
+
+  /**
+   * Whether the note is longer than a prescription can store, so the form says why it can't save.
+   */
+  val isNoteTooLong: Boolean
+    get() = noteLength > Prescription.MAX_NOTE_LENGTH
+
   /**
    * Whether the draft can be saved: the prescription it makes must be valid. The rules live only in
    * [Prescription.isValid].
@@ -41,6 +53,7 @@ data class PrescriptionDraft(
           prescribedBy = prescribedBy.trim().ifEmpty { null },
           prescribedOn = prescribedOn,
           medications = medications.map { it.toMedication(it.id ?: newId(), id) },
+          note = note.trim().ifEmpty { null },
       )
 }
 
@@ -100,6 +113,7 @@ fun Prescription.toDraft(): PrescriptionDraft =
     PrescriptionDraft(
         prescribedBy = prescribedBy.orEmpty(),
         prescribedOn = prescribedOn,
+        note = note.orEmpty(),
         medications =
             medications.map {
               MedicationDraft(

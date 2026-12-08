@@ -22,6 +22,8 @@ import com.github.se.oncompanion.model.reminder.ReminderNotifications
 import com.github.se.oncompanion.model.reminder.ReminderRecovery
 import com.github.se.oncompanion.model.settings.SettingsRepositoryProvider
 import com.github.se.oncompanion.model.speech.SpeechRecognizerProvider
+import com.github.se.oncompanion.model.symptom.DismissedSummaryCardsPreferences
+import com.github.se.oncompanion.model.symptom.DismissedSummaryCardsProvider
 import com.github.se.oncompanion.ui.navigation.AppNavHost
 import com.github.se.oncompanion.ui.navigation.StartViewModel
 import com.github.se.oncompanion.ui.reminder.ReminderTarget
@@ -42,8 +44,12 @@ class MainActivity : AppCompatActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     // Android's splash screen stays until we know where to start (sign-in, onboarding or Overview)
     val splashScreen = installSplashScreen()
+    // Its reminder collectors keep the alarms up to date until it is destroyed: no cached pass runs
+    ReminderRecovery.opened()
     ReminderRecovery.foreground(applicationContext)
     val journal = installReminderRuntime(applicationContext)
+    // Medication reminders are scheduled a few days ahead: a daily job schedules the next days
+    ReminderRecovery.renewDaily(applicationContext)
     // The phone's speech recognizer keeps the app's context, so ViewModels never handle one
     SpeechRecognizerProvider.install(applicationContext)
     // The symptoms summary PDF is written in the app's cache, so ViewModels never handle a context
@@ -51,6 +57,11 @@ class MainActivity : AppCompatActivity() {
     // Which accepted prescriptions a caregiver closed is kept on the phone
     SeenPrescriptionsProvider.store =
         SeenPrescriptionsPreferences(getSharedPreferences("seen_prescriptions", MODE_PRIVATE))
+    // So are the symptoms summary cards the patient dismissed on the Overview
+    DismissedSummaryCardsProvider.store =
+        DismissedSummaryCardsPreferences(
+            getSharedPreferences("dismissed_summary_cards", MODE_PRIVATE)
+        )
     // Never restore an authenticated navigation stack after interrupted or completed sign-out.
     val restore =
         !journal.pending &&
@@ -88,6 +99,11 @@ class MainActivity : AppCompatActivity() {
     super.onResume()
     ReminderRecovery.foreground(applicationContext)
     reminders.refresh()
+  }
+
+  override fun onDestroy() {
+    ReminderRecovery.closed()
+    super.onDestroy()
   }
 
   override fun onNewIntent(intent: Intent) {

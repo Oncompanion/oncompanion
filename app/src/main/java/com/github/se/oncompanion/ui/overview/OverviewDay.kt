@@ -31,11 +31,13 @@ private val LOOKAHEAD: Period = Period.ofYears(1)
 private const val NANOS_PER_MILLI = 1_000_000L
 
 /**
- * The planning the Overview reads in [zoneId]: from [today] to [LOOKAHEAD] later, so the next
- * appointment is found even months ahead, as between two oncology check-ups.
+ * The planning the Overview reads in [zoneId]: from [from] to [LOOKAHEAD] after [today], so the
+ * next appointment is found even months ahead, as between two oncology check-ups. The patient's
+ * starts the day before, so an appointment late yesterday evening keeps its symptoms summary card
+ * after midnight.
  */
-internal fun overviewRange(today: LocalDate, zoneId: ZoneId) =
-    PlanningRange(today, today.plus(LOOKAHEAD), zoneId)
+internal fun overviewRange(today: LocalDate, zoneId: ZoneId, from: LocalDate = today) =
+    PlanningRange(from, today.plus(LOOKAHEAD), zoneId)
 
 /**
  * Keeps the day right while the Overview is open: calls [refreshNow] now, then each time what it
@@ -62,14 +64,15 @@ internal fun CoroutineScope.followDay(
 
 /**
  * The next moment the Overview's content changes after [now]: an entry starts (Next up moves on, an
- * entry is happening), an entry ends (it is done), or midnight (the new day loads). Midnight is
- * always one of them, so it is never more than a day away. In instants, so the hour repeated when
- * the clocks go back can't give a moment already past.
+ * entry is happening), an entry ends (it is done), a symptoms summary card appears or disappears,
+ * or midnight (the new day loads). Midnight is always one of them, so it is never more than a day
+ * away. In instants, so the hour repeated when the clocks go back can't give a moment already past.
  */
 private fun nextChangeAfter(planned: List<PlanningItem>, now: Instant, zoneId: ZoneId): Instant =
     (planned
             .mapNotNull { it.timing as? PlanningTiming.Timed }
             .flatMap { listOf(it.instant, it.endOrDefault()) } +
+            summaryCardChanges(planned) +
             now.atZone(zoneId).toLocalDate().plusDays(1).atStartOfDay(zoneId).toInstant())
         .filter { it.isAfter(now) }
         .min()

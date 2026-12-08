@@ -45,6 +45,7 @@ import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
+import com.github.se.oncompanion.ui.tour.tourTarget
 
 /**
  * The "Your circle" sheet over the Overview, opened from the care circle button in its header.
@@ -151,7 +152,10 @@ private fun Circle(
 ) {
   val colors = MaterialTheme.colorScheme
   val manageDescription = stringResource(R.string.circle_sheet_manage_description)
-  Row(verticalAlignment = Alignment.CenterVertically) {
+  Row(
+      Modifier.testTag(C.Tag.circle_sheet_header).tourTarget(C.Tag.circle_sheet_header),
+      verticalAlignment = Alignment.CenterVertically,
+  ) {
     Title(Modifier.weight(1f))
     CardLink(
         stringResource(R.string.circle_sheet_manage),

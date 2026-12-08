@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -13,13 +14,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -45,6 +48,7 @@ import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.Screen
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -62,8 +66,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Tests of [CareCircleInviteScreen]. */
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @RunWith(AndroidJUnit4::class)
 class CareCircleInviteScreenTest {
 
@@ -105,18 +111,20 @@ class CareCircleInviteScreenTest {
   private fun setContent(uiState: CareCircleInviteUiState): Events {
     val events = Events()
     composeTestRule.setContent {
-      CareCircleInviteContent(
-          uiState = uiState,
-          onBack = { events.back++ },
-          onSendEmail = { events.emails += it },
-          onShare = { events.shares += it },
-          onCopy = { events.copies += it },
-          onRenew = { events.renew++ },
-          onCancel = { events.cancel++ },
-          onConfirmCancel = { events.confirmCancel++ },
-          onDismissCancel = { events.dismissCancel++ },
-          onRetry = { events.retry++ },
-      )
+      OncompanionTheme {
+        CareCircleInviteContent(
+            uiState = uiState,
+            onBack = { events.back++ },
+            onSendEmail = { events.emails += it },
+            onShare = { events.shares += it },
+            onCopy = { events.copies += it },
+            onRenew = { events.renew++ },
+            onCancel = { events.cancel++ },
+            onConfirmCancel = { events.confirmCancel++ },
+            onDismissCancel = { events.dismissCancel++ },
+            onRetry = { events.retry++ },
+        )
+      }
     }
     return events
   }
@@ -188,6 +196,7 @@ class CareCircleInviteScreenTest {
 
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun joined_staysReachable_sideways_withLargeText_andALongName() {
     val member =
         CareCircleMember(
@@ -197,12 +206,14 @@ class CareCircleInviteScreenTest {
             permissions = CarePermission.entries.toSet(),
         )
     composeTestRule.setContent {
-      DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) {
-        CareCircleInviteContent(
-            uiState = CareCircleInviteUiState.Joined(member),
-            onBack = {},
-            onRetry = {},
-        )
+      OncompanionTheme {
+        DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) {
+          CareCircleInviteContent(
+              uiState = CareCircleInviteUiState.Joined(member),
+              onBack = {},
+              onRetry = {},
+          )
+        }
       }
     }
     // The message scrolls, so its button can still be reached
@@ -235,11 +246,29 @@ class CareCircleInviteScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.careCircleMemberPermission(CarePermission.PLANNING.name))
         .performScrollTo()
-        .assertIsOn()
+        .assertIsDisplayed()
+        .assertHasNoClickAction()
     composeTestRule
         .onNodeWithTag(C.Tag.careCircleMemberPermission(CarePermission.EVENTS.name))
+        .assertDoesNotExist()
+    composeTestRule.assertNoSwitchSemantics()
+  }
+
+  @Test
+  fun pendingInvite_withoutSharedSections_explainsTheEmptyList() {
+    setContent(
+        CareCircleInviteUiState.Invite(
+            julie.copy(details = julie.details.copy(permissions = emptySet())),
+            expired = false,
+        )
+    )
+    composeTestRule
+        .onNodeWithTag(C.Tag.care_circle_member_no_permissions)
         .performScrollTo()
-        .assertIsOff()
+        .assertTextEquals(string(R.string.care_circle_member_no_permissions))
+    CarePermission.entries.forEach {
+      composeTestRule.onNodeWithTag(C.Tag.careCircleMemberPermission(it.name)).assertDoesNotExist()
+    }
   }
 
   @Test
@@ -361,7 +390,7 @@ class CareCircleInviteScreenTest {
 
   @Test
   fun preview_showsAPendingInvite() {
-    composeTestRule.setContent { CareCircleInviteScreenPreview() }
+    composeTestRule.setContent { OncompanionTheme { CareCircleInviteScreenPreview() } }
     composeTestRule.onNodeWithTag(C.Tag.care_circle_member_name).assertTextEquals("Julie Martin")
     composeTestRule.onNodeWithTag(C.Tag.care_circle_invite_code).assertTextEquals("K7M2P-Q9XRT")
   }
@@ -393,12 +422,14 @@ class CareCircleInviteScreenTest {
     val backs = mutableListOf<Unit>()
     val renewed = mutableListOf<String>()
     composeTestRule.setContent {
-      CompositionLocalProvider(LocalDateTimeFormats provides formats) {
-        CareCircleInviteScreen(
-            onBack = { backs += Unit },
-            onRenewed = { renewed += it },
-            viewModel = viewModel,
-        )
+      OncompanionTheme {
+        CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+          CareCircleInviteScreen(
+              onBack = { backs += Unit },
+              onRenewed = { renewed += it },
+              viewModel = viewModel,
+          )
+        }
       }
     }
     return backs to renewed
@@ -591,25 +622,30 @@ class CareCircleInviteScreenTest {
     val canAdd = julie.copy(details = julie.details.copy(canAdd = setOf(CarePermission.SYMPTOMS)))
     var invite by mutableStateOf(canAdd)
     composeTestRule.setContent {
-      CareCircleInviteContent(
-          uiState = CareCircleInviteUiState.Invite(invite, expired = false),
-          onBack = {},
-          onSendEmail = {},
-          onShare = {},
-          onCopy = {},
-          onRenew = {},
-          onCancel = {},
-          onConfirmCancel = {},
-          onDismissCancel = {},
-          onRetry = {},
-      )
+      OncompanionTheme {
+        CareCircleInviteContent(
+            uiState = CareCircleInviteUiState.Invite(invite, expired = false),
+            onBack = {},
+            onSendEmail = {},
+            onShare = {},
+            onCopy = {},
+            onRenew = {},
+            onCancel = {},
+            onConfirmCancel = {},
+            onDismissCancel = {},
+            onRetry = {},
+        )
+      }
     }
     val row =
         composeTestRule.onNodeWithTag(C.Tag.careCircleMemberCanAdd(CarePermission.SYMPTOMS.name))
 
-    row.performScrollTo().assertIsOn()
+    row.performScrollTo()
+        .assertIsDisplayed()
+        .assertHasNoClickAction()
+        .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
     composeTestRule.onNodeWithText(string(R.string.permission_symptoms_add)).assertIsDisplayed()
     invite = julie
-    row.performScrollTo().assertIsOff()
+    row.assertDoesNotExist()
   }
 }

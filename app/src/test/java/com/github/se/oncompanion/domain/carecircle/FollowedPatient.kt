@@ -1,7 +1,9 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.domain.carecircle
 
+import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CarePermission
@@ -86,3 +88,31 @@ fun followedPatientAccess(
     canEditAndDelete: Set<CarePermission> = emptySet(),
 ): ResolveSectionAccess =
     FollowedPatient(*shared, canAdd = canAdd, canEditAndDelete = canEditAndDelete).sectionAccess
+
+/** Cached add access for the signed-in [auth] account to [section] of [patientUid]. */
+fun caregiverAddAccess(
+    auth: AuthRepository,
+    patientUid: String,
+    section: CarePermission,
+): ResolveSectionAccess {
+  val actor = checkNotNull(auth.currentUser).uid
+  val circle =
+      FakeCareCircleRepository().apply {
+        setMembers(
+            patientUid,
+            listOf(
+                CareCircleMember(
+                    uid = actor,
+                    firstName = "Sam",
+                    permissions = setOf(section),
+                    canAdd = setOf(section),
+                )
+            ),
+        )
+      }
+  val profiles =
+      FakeUserProfileRepository().apply {
+        seed(UserProfile(actor, Role.CAREGIVER, firstName = "Sam"))
+      }
+  return ResolveSectionAccess(ResolveCareCircleAccess(auth, circle, profiles), auth)
+}

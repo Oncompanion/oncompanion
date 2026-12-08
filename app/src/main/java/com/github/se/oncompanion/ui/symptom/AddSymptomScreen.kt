@@ -104,7 +104,7 @@ fun AddSymptomScreen(
   }
 
   // Opened from "Speak how you feel" on the Overview: starts dictating once shown
-  LaunchedEffect(viewModel) {
+  LaunchedEffect(viewModel, uiState.isFormShown) {
     viewModel.onOpened(context.hasPermission(Manifest.permission.RECORD_AUDIO))
   }
 
@@ -236,7 +236,11 @@ fun AddSymptomContent(
       uiState.hasLoadError ->
           MessageArea(Modifier.padding(innerPadding)) {
             LakeMessageState(
-                title = stringResource(R.string.symptom_edit_error_title),
+                title =
+                    stringResource(
+                        if (uiState.isAddingForPatient) R.string.caregiver_add_error_title
+                        else R.string.symptom_edit_error_title
+                    ),
                 message = stringResource(R.string.symptom_edit_error_hint),
                 actionLabel = stringResource(R.string.symptom_retry),
                 onAction = onRetry,
@@ -247,8 +251,19 @@ fun AddSymptomContent(
       uiState.isEditUnavailable ->
           MessageArea(Modifier.padding(innerPadding)) {
             LakeMessageState(
-                title = stringResource(R.string.symptom_edit_unavailable_title),
-                message = stringResource(R.string.symptom_edit_unavailable_hint),
+                title =
+                    stringResource(
+                        if (uiState.isAddingForPatient) R.string.caregiver_add_unavailable_title
+                        else R.string.symptom_edit_unavailable_title
+                    ),
+                message =
+                    stringResource(
+                        if (uiState.isAddingForPatient) R.string.symptom_add_unavailable_hint
+                        else R.string.symptom_edit_unavailable_hint
+                    ) +
+                        if (uiState.discardedDraft)
+                            "\n" + stringResource(R.string.caregiver_add_discarded_draft)
+                        else "",
                 modifier = Modifier.testTag(C.Tag.symptom_edit_unavailable),
             )
           }
