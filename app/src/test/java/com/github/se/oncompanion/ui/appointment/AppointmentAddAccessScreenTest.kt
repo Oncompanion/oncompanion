@@ -90,7 +90,7 @@ class AppointmentAddAccessScreenTest {
     val message =
         compose.activity.resources.getQuantityString(R.plurals.appointment_text_limit, limit, limit)
     compose.onNodeWithText(message).performScrollTo().assertIsFullyVisible()
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsNotEnabled()
+    compose.onNodeWithTag(C.Tag.appointment_save).assertIsNotEnabled()
   }
 
   @Test

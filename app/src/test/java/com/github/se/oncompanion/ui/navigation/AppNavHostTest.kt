@@ -1356,7 +1356,7 @@ class AppNavHostTest {
     composeTestRule.onNodeWithTag(C.Tag.appointment_title).performTextInput("Oncology check-up")
     composeTestRule.onNodeWithTag(C.Tag.appointment_time).performClick()
     composeTestRule.onNodeWithTag(C.Tag.appointment_confirm).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.appointment_save).performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.appointment_save).performClick()
 
     // Back on Anne's planning: the appointment is hers, signed by the caregiver
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
