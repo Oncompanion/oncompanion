@@ -531,15 +531,31 @@ class CareCircleScreenTest {
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-rFR-" + SMALL_PHONE, fontScale = 2f)
+  fun wrappedAddAction_keepsLastInvitationClear() = largeTextCircle(wrappedAction = true)
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun largestTextLandscape_keepsCircleActionsReadable() = largeTextCircle()
 
-  private fun largeTextCircle() {
+  private fun largeTextCircle(wrappedAction: Boolean = false) {
     var state by mutableStateOf<CareCircleUiState>(CareCircleUiState.Loading)
     var clicks = 0
     composeTestRule.setContent {
       OncompanionTheme {
-        CareCircleContent(state, {}, { clicks++ }, { clicks++ }, { clicks++ }, { clicks++ })
+        CareCircleContent(
+            state,
+            {},
+            { clicks++ },
+            { clicks++ },
+            { clicks++ },
+            { clicks++ },
+            addMemberLabel =
+                if (wrappedAction)
+                    "Add a member to this care circle and share appointments and updates"
+                else string(R.string.care_circle_add_member),
+        )
       }
     }
     composeTestRule.assertReadable(C.Tag.care_circle_back_button)
@@ -581,6 +597,10 @@ class CareCircleScreenTest {
             .onNodeWithTag(C.Tag.care_circle_add_member_fab)
             .fetchSemanticsNode()
             .boundsInRoot
+    if (wrappedAction) {
+      val heightDp = action.height / context.resources.displayMetrics.density
+      assertTrue("The action must grow beyond the old 88 dp spacing", heightDp > 88f)
+    }
     assertTrue(
         "Add covers the last invitation: last=$last action=$action",
         last.bottom <= action.top,

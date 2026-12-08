@@ -106,6 +106,7 @@ fun CareCircleContent(
     onAddMember: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    addMemberLabel: String = stringResource(R.string.care_circle_add_member),
 ) {
   val density = LocalDensity.current
   val windowWidth = LocalWindowInfo.current.containerSize.width
@@ -133,7 +134,7 @@ fun CareCircleContent(
         // In the empty state, the add button is part of the content instead
         if (uiState is CareCircleUiState.CareCircleMembers) {
           ExtendedFloatingActionButton(
-              text = { Text(stringResource(R.string.care_circle_add_member)) },
+              text = { Text(addMemberLabel) },
               icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
               onClick = onAddMember,
               modifier =
