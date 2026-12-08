@@ -12,6 +12,7 @@ import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.notification.NotificationRepository
+import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
@@ -21,6 +22,7 @@ import com.github.se.oncompanion.ui.common.SavePhase
 import java.io.IOException
 import java.time.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.*
@@ -87,6 +89,7 @@ class AppointmentFormViewModelTest {
   @After
   fun teardown() {
     Dispatchers.resetMain()
+    SessionAccess.reopen()
   }
 
   private fun valid() {
@@ -186,6 +189,47 @@ class AppointmentFormViewModelTest {
         val saved = repo.appointments("uid-patient").single()
         assertNull(saved.location)
         assertNull(saved.notes)
+      }
+
+  /** A save sign-out stops unlocks the form; once the user stays signed in, it saves. */
+  @Test
+  fun aSaveSignOutStopsUnlocksTheFormAndSavesOnceStillSignedIn() =
+      runTest(dispatcher) {
+        var stop = true
+        // Waits in the real session fence, like a write sign-out catches in flight
+        val stoppable =
+            object : AppointmentRepository by repo {
+              override suspend fun addAppointment(uid: String, appointment: Appointment): String =
+                  SessionAccess.operation {
+                    if (stop) awaitCancellation() else repo.addAppointment(uid, appointment)
+                  }
+            }
+        vm =
+            AppointmentFormViewModel(
+                day,
+                ZoneId.of("Europe/Zurich"),
+                stoppable,
+                auth,
+                notificationRepository = notifications,
+            )
+        advanceUntilIdle()
+        valid()
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(SavePhase.SAVING, vm.uiState.value.save)
+
+        SessionAccess.freeze()
+        advanceUntilIdle()
+
+        assertEquals(SavePhase.EDITING, vm.uiState.value.save)
+        assertEquals(AppointmentFormError.SAVE_FAILED, vm.uiState.value.error)
+        // "Stay signed in"
+        SessionAccess.resume()
+        stop = false
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(SavePhase.SAVED, vm.uiState.value.save)
+        assertEquals("Consultation", repo.appointments("uid-patient").single().title)
       }
 
   /** Sign-out clears private input and cannot write under the previous patient. */

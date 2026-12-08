@@ -121,7 +121,12 @@ Firestore's local cache is the offline store: writes are applied locally right a
 saved so the user can pick another Google account; both show the same `SignOutDialog`
 (`ui/auth/`) when changes may be discarded, and onboarding only follows a sign-out it started itself. Confirmation freezes
 repository entry points and cancels/drains their active child jobs, including operations that
-suspended before enqueueing a write. SDK transactions are tracked separately because cancelling
+suspended before enqueueing a write. A call stopped this way fails with an
+`IllegalStateException`, like one started during sign-out, not with a cancellation: the screen
+that waited on it shows its usual error and can try again after **Stay signed in**, so a
+ViewModel only rethrows `CancellationException` (its own scope ending). A server transaction may
+still finish after its wait was stopped, so a retry can answer "already joined" rather than create a
+duplicate. SDK transactions are tracked separately because cancelling
 `Task.await()` does not cancel the task. The coordinator waits for transactions, then calls
 `waitForPendingWrites()` with a 10-second deadline while authentication is unchanged. This is an
 acknowledgement barrier for a closed queue, including writes from previous processes, rather

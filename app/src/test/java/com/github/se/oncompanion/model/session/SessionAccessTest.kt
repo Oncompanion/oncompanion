@@ -1,9 +1,12 @@
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 
 package com.github.se.oncompanion.model.session
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.android.gms.tasks.TaskCompletionSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -30,11 +33,13 @@ class SessionAccessTest {
   fun freezeDrainsActiveWorkAndRejectsNewWritesUntilUserCancels() = runTest {
     var drained = false
     val operation = backgroundScope.launch {
-      SessionAccess.operation {
-        try {
-          awaitCancellation()
-        } finally {
-          drained = true
+      runCatching {
+        SessionAccess.operation {
+          try {
+            awaitCancellation()
+          } finally {
+            drained = true
+          }
         }
       }
     }
@@ -48,6 +53,46 @@ class SessionAccessTest {
     } catch (_: IllegalStateException) {}
     SessionAccess.resume()
     assertEquals("preserved", SessionAccess.operation { "preserved" })
+  }
+
+  @Test
+  fun aCallSignOutStopsFailsAsAnError_soTheCallerCanRecover() = runTest {
+    val call = async { runCatching { SessionAccess.operation { awaitCancellation() } } }
+    runCurrent()
+    SessionAccess.freeze()
+    val failure = call.await().exceptionOrNull()
+    // Not a cancellation: a caller rethrowing those would stay stuck on its spinner
+    assertTrue(failure is IllegalStateException)
+    assertTrue(call.isCompleted && !call.isCancelled)
+  }
+
+  @Test
+  fun leavingTheScreenStillCancelsTheCall_evenWhileSignOutStopsIt() = runTest {
+    var failure: Throwable? = null
+    val caller = launch {
+      try {
+        SessionAccess.operation { awaitCancellation() }
+      } catch (e: Throwable) {
+        failure = e
+        throw e
+      }
+    }
+    runCurrent()
+    // Sign-out stops the call, then the screen is left before the call resumes
+    val freezing = launch(start = CoroutineStart.UNDISPATCHED) { SessionAccess.freeze() }
+    caller.cancel()
+    freezing.join()
+    caller.join()
+    assertTrue(caller.isCancelled)
+    assertTrue(failure is CancellationException)
+  }
+
+  @Test
+  fun aCancellationNotFromSignOut_staysACancellation() = runTest {
+    val failure = runCatching {
+      SessionAccess.operation { throw CancellationException("timed out inside the call") }
+    }
+    assertTrue(failure.exceptionOrNull() is CancellationException)
   }
 
   @Test
