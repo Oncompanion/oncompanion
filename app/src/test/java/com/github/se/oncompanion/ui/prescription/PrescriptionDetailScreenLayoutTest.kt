@@ -33,6 +33,7 @@ import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.DeletePhase
 import com.github.se.oncompanion.ui.textLayout
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
@@ -156,16 +157,19 @@ class PrescriptionDetailScreenLayoutTest {
     var shownCase by mutableStateOf(cases.first())
     compose.setContent {
       val case = shownCase
-      PrescriptionDetailContent(
-          uiState = case.state,
-          onBack = {},
-          onRetry = {},
-          onEdit = {},
-          onDelete = {},
-          onConfirmDelete = {},
-          onCancelDelete = {},
-          caregiverOf = case.caregiverOf,
-      )
+      // The app's fonts and sizes, so nothing is cut at the sizes the patient sees
+      OncompanionTheme {
+        PrescriptionDetailContent(
+            uiState = case.state,
+            onBack = {},
+            onRetry = {},
+            onEdit = {},
+            onDelete = {},
+            onConfirmDelete = {},
+            onCancelDelete = {},
+            caregiverOf = case.caregiverOf,
+        )
+      }
     }
     for (case in cases) {
       shownCase = case
