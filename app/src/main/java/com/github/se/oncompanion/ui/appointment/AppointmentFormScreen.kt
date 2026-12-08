@@ -350,13 +350,11 @@ private fun TitleCard(state: AppointmentFormUiState, onTitleChange: (String) -> 
         enabled = state.editable,
         label = { Text(stringResource(R.string.appointment_title)) },
         singleLine = true,
-        isError =
-            (state.titleTouched && state.title.isBlank()) ||
-                state.title.trim().length > Appointment.MAX_TITLE_LENGTH,
+        isError = (state.titleTouched && state.title.isBlank()) || state.titleTooLong,
         supportingText = {
           Text(
               when {
-                state.title.trim().length > Appointment.MAX_TITLE_LENGTH ->
+                state.titleTooLong ->
                     pluralStringResource(
                         R.plurals.appointment_text_limit,
                         Appointment.MAX_TITLE_LENGTH,
@@ -437,10 +435,10 @@ private fun LocationCard(state: AppointmentFormUiState, onLocationChange: (Strin
         enabled = state.editable,
         singleLine = true,
         label = { Text(stringResource(R.string.appointment_location)) },
-        isError = state.location.trim().length > Appointment.MAX_LOCATION_LENGTH,
+        isError = state.locationTooLong,
         modifier = Modifier.fillMaxWidth().testTag(C.Tag.appointment_location),
     )
-    if (state.location.trim().length > Appointment.MAX_LOCATION_LENGTH)
+    if (state.locationTooLong)
         Text(
             pluralStringResource(
                 R.plurals.appointment_text_limit,
@@ -491,9 +489,9 @@ private fun NotesCard(state: AppointmentFormUiState, onNotesChange: (String) -> 
         enabled = state.editable,
         minLines = 3,
         label = { Text(stringResource(R.string.appointment_notes)) },
-        isError = state.notes.trim().length > Appointment.MAX_NOTES_LENGTH,
+        isError = state.notesTooLong,
         supportingText = {
-          if (state.notes.trim().length > Appointment.MAX_NOTES_LENGTH)
+          if (state.notesTooLong)
               Text(
                   pluralStringResource(
                       R.plurals.appointment_text_limit,
