@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.carecircle
@@ -100,6 +101,16 @@ class FakeCareCircleRepository(rejectedWrites: RejectedWrites = RejectedWrites()
 
   /** The members of [ownerUid]'s circle, unsorted. */
   fun members(ownerUid: String): List<CareCircleMember> = circles.value[ownerUid].orEmpty()
+
+  override suspend fun getCachedMembership(
+      ownerUid: String,
+      memberUid: String,
+  ): CareCircleMembership {
+    observeError?.let { throw it }
+    if ((ownerUid to memberUid) in unconfirmedMembers) return CareCircleMembership.Unconfirmed
+    return members(ownerUid).find { it.uid == memberUid }?.let(CareCircleMembership::Member)
+        ?: CareCircleMembership.NotMember
+  }
 
   override fun observeMembers(ownerUid: String): Flow<List<CareCircleMember>> =
       tracked(ownerUid) {

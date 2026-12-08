@@ -259,6 +259,85 @@ class M1EndToEndTest {
     }
   }
 
+  /** A boot broadcast restores a real caregiver alarm offline without opening MainActivity. */
+  @Test
+  fun caregiverAppointmentReminders_restoreOfflineThroughTheBootJob() {
+    val context = compose.activity.applicationContext
+    installReminderRuntime(context)
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    if (Build.VERSION.SDK_INT >= 33)
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    if (Build.VERSION.SDK_INT >= 31)
+        instrumentation.uiAutomation
+            .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+            .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+    val patient = "recovery-patient-$run"
+    val owner = runBlocking {
+      val caregiver = EmulatorTestData.createUser("caregiver-recovery")
+      EmulatorTestData.createProfile("CAREGIVER", "Sam")
+      EmulatorTestData.createRawDocument(
+          "users/$patient/circle",
+          caregiver,
+          """{"firstName":{"stringValue":"Sam"},"permissions":{"arrayValue":{"values":[{"stringValue":"PLANNING"}]}}}""",
+      )
+      EmulatorTestData.createRawDocument(
+          "users/$caregiver/patients",
+          patient,
+          """{"patientFirstName":{"stringValue":"Alex"},"remindAppointments":{"booleanValue":true}}""",
+      )
+      EmulatorTestData.createRawDocument(
+          "users/$patient/appointments",
+          "visit",
+          """{"title":{"stringValue":"Cached recovery visit"},"createdAt":{"timestampValue":"${Instant.now()}"},"scheduledAt":{"timestampValue":"${Instant.now().plusSeconds(7200)}"},"type":{"stringValue":"OTHER"},"reminder":{"stringValue":"ONE_HOUR"}}""",
+      )
+      // Prime exactly the data a prior foreground session synchronized, then go fully offline.
+      val db = FirebaseEmulator.firestore
+      for (path in listOf("users/$caregiver", "users/$patient/circle/$caregiver")) db.document(path)
+          .get(com.google.firebase.firestore.Source.SERVER)
+          .await()
+      for (path in listOf("users/$caregiver/patients", "users/$patient/appointments")) db
+          .collection(path)
+          .get(com.google.firebase.firestore.Source.SERVER)
+          .await()
+      caregiver
+    }
+    val key = ReminderKey(owner, "caregiver-appointment", "$patient/visit")
+    try {
+      runBlocking {
+        assertEquals(
+            com.github.se.oncompanion.domain.reminder.ReminderRestoration.COMPLETE,
+            com.github.se.oncompanion.domain.reminder.RestoreReminders().restore(),
+        )
+      }
+      assertEquals(1, registeredAlarmCount(key))
+      ReminderSchedulerProvider.scheduler.cancel(key)
+      assertEquals(0, registeredAlarmCount(key))
+      runBlocking { FirebaseEmulator.firestore.disableNetwork().await() }
+      com.github.se.oncompanion.model.reminder
+          .ReminderBootReceiver()
+          .onReceive(
+              context,
+              android.content.Intent(android.content.Intent.ACTION_BOOT_COMPLETED),
+          )
+      compose.waitUntil(15_000) { registeredAlarmCount(key) == 1 }
+      // Repeated boot work replaces the same identity, rather than creating a second alarm.
+      runBlocking {
+        assertEquals(
+            com.github.se.oncompanion.domain.reminder.ReminderRestoration.COMPLETE,
+            com.github.se.oncompanion.domain.reminder.RestoreReminders().restore(),
+        )
+      }
+      assertEquals(1, registeredAlarmCount(key))
+    } finally {
+      com.github.se.oncompanion.model.reminder.ReminderRecovery.foreground(context)
+      ReminderSchedulerProvider.scheduler.cancel(key)
+      runBlocking { FirebaseEmulator.firestore.enableNetwork().await() }
+    }
+  }
+
   /** Real caregiver startup schedules and delivers without a manually collected coordinator. */
   @Test
   fun caregiverAppointmentReminder_activatesAndOpensThePatientsAppointment() {
