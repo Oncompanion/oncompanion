@@ -175,9 +175,7 @@ class ReconcileEventReminders(
       for ((id, plan) in saved.toMap()) {
         scheduler.cancel(key(owner, id))
         saved[id] =
-            plan.copy(
-                timing = "paused:${plan.timing.removePrefix("paused:").removePrefix("skipped:")}"
-            )
+            plan.copy(timing = PAUSED + plan.timing.removePrefix(PAUSED).removePrefix(SKIPPED))
         plans.write(owner, saved)
       }
     }
@@ -188,9 +186,9 @@ class ReconcileEventReminders(
     if (auth.currentUser?.uid != owner) return@immediate EventReminderSync.IDLE
     val saved = plans.read(owner).toMutableMap()
     for ((id, plan) in saved.toMap()) {
-      if (plan.timing.startsWith("paused:")) continue
+      if (plan.timing.startsWith(PAUSED)) continue
       if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
-      saved[id] = plan.copy(timing = "paused:${plan.timing.removePrefix("skipped:")}")
+      saved[id] = plan.copy(timing = PAUSED + plan.timing.removePrefix(SKIPPED))
       plans.write(owner, saved)
     }
     EventReminderSync.SYNCHRONIZED
@@ -214,11 +212,11 @@ class ReconcileEventReminders(
       !enabled -> {
         // Disabling reminders must keep notifications that were already displayed.
         if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
-        saved[id] = next.copy(timing = "paused:${next.timing}")
+        saved[id] = next.copy(timing = PAUSED + next.timing)
       }
-      previous?.timing?.startsWith("paused:") == true && next.due <= now ->
-          saved[id] = next.copy(timing = "skipped:${next.timing}")
-      previous?.timing == "skipped:${next.timing}" -> return false
+      previous?.timing?.startsWith(PAUSED) == true && next.due <= now ->
+          saved[id] = next.copy(timing = SKIPPED + next.timing)
+      previous?.timing == SKIPPED + next.timing -> return false
       needsUpdate(previous, next, now, repair, key(owner, id)) ->
           blocked = !schedule(owner, id, content, next, now, saved)
       else -> return false
@@ -278,6 +276,9 @@ class ReconcileEventReminders(
       }
 
   companion object {
+    private const val PAUSED = "paused:"
+    private const val SKIPPED = "skipped:"
+
     /** Namespace keeps an event distinct from an appointment with the same document ID. */
     const val FEATURE = "event"
   }
