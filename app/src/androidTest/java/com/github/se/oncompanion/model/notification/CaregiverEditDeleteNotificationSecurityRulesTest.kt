@@ -29,9 +29,9 @@ import org.junit.runner.RunWith
  * patient they changed or deleted one of her symptoms, appointments or prescriptions, or removed
  * one of her event registrations:
  * - an edit only when they made the item's last edit, again for each newer edit;
- * - a deletion with the item's title and date, checked against the item while it still exists;
- * - a removal again for each newer confirmation. alice is the patient, carol her caregiver, dave
- *   another member.
+ * - a deletion with the item's title and date, in the same write as the deletion;
+ * - a removal again for each newer confirmation, in the same write as the removal. alice is the
+ *   patient, carol her caregiver, dave another member.
  */
 @RunWith(AndroidJUnit4::class)
 class CaregiverEditDeleteNotificationSecurityRulesTest {
@@ -87,27 +87,40 @@ class CaregiverEditDeleteNotificationSecurityRulesTest {
     aliceUid = EmulatorTestData.createUser("editdel-alice")
     carolUid = EmulatorTestData.createUser("editdel-carol") // carol stays signed in
     letCarolEdit(sections)
-    // Alice's items, as she logged them herself (bypassing the rules)
-    raw(
-        symptoms,
-        "item",
-        """"types": {"arrayValue": {"values": [
-              {"stringValue": "NAUSEA"}, {"stringValue": "OTHER"}]}},
-           "otherName": {"stringValue": "Dizziness"},
-           "occurredAt": {"timestampValue": "$occurredAt"}""",
-    )
-    raw(
-        appointments,
-        "item",
-        """"title": {"stringValue": "Blood test"},
-           "scheduledAt": {"timestampValue": "$scheduledAt"},
-           "type": {"stringValue": "CONSULTATION"}""",
-    )
-    raw(prescriptions, "item", prescription("Ondansetron", "Dexamethasone", "Paracetamol"))
-    raw(registrations, "item", """"confirmedAt": {"timestampValue": "${Instant.now()}"}""")
+    for (collection in listOf(symptoms, appointments, prescriptions, registrations)) {
+      createItem(collection)
+    }
   }
 
   @After fun tearDown(): Unit = runBlocking { EmulatorTestData.signOut() }
+
+  /** When alice's registration was confirmed: before any removal carol sends. */
+  private val confirmedAt = Instant.now()
+
+  /** Alice's item in [collection], as she logged it herself (bypassing the rules). */
+  private suspend fun createItem(collection: String) =
+      when (collection) {
+        symptoms ->
+            raw(
+                symptoms,
+                "item",
+                """"types": {"arrayValue": {"values": [
+                      {"stringValue": "NAUSEA"}, {"stringValue": "OTHER"}]}},
+                   "otherName": {"stringValue": "Dizziness"},
+                   "occurredAt": {"timestampValue": "$occurredAt"}""",
+            )
+        appointments ->
+            raw(
+                appointments,
+                "item",
+                """"title": {"stringValue": "Blood test"},
+                   "scheduledAt": {"timestampValue": "$scheduledAt"},
+                   "type": {"stringValue": "CONSULTATION"}""",
+            )
+        prescriptions ->
+            raw(prescriptions, "item", prescription("Ondansetron", "Dexamethasone", "Paracetamol"))
+        else -> raw(registrations, "item", """"confirmedAt": {"timestampValue": "$confirmedAt"}""")
+      }
 
   /**
    * Alice lets carol see, add to and edit and delete in [edit], and see and add to the other
@@ -173,7 +186,7 @@ class CaregiverEditDeleteNotificationSecurityRulesTest {
    * Carol's notification of [kind] about item [itemId], with its marker, as the app sends it: a
    * deletion copies [title] and [date] (by default, what [copies] says) and has an empty marker; an
    * edit's and a removal's marker keeps when it was sent ([sentAt], the server's time unless
-   * given).
+   * given). A deletion and a removal also delete the item, unless [deletes] is false.
    */
   private fun send(
       kind: Kind,
@@ -182,6 +195,7 @@ class CaregiverEditDeleteNotificationSecurityRulesTest {
       date: Instant? = copies[kind]?.second,
       sentAt: Any = FieldValue.serverTimestamp(),
       emptyMarker: Boolean = kind in deletions,
+      deletes: Boolean = kind in deletions || kind == registrationRemoved,
   ) =
       db.batch()
           .set(
@@ -202,6 +216,7 @@ class CaregiverEditDeleteNotificationSecurityRulesTest {
               marker(idOf(kind, itemId)),
               if (emptyMarker) emptyMap() else mapOf("sentAt" to sentAt),
           )
+          .apply { if (deletes) delete(item(kind.collection, itemId)) }
           .commit()
 
   /**
@@ -310,11 +325,10 @@ class CaregiverEditDeleteNotificationSecurityRulesTest {
   // ---------- Deletions ----------
 
   @Test
-  fun aDeletion_copiesTheItemsTitleAndDate_whileItStillExists(): Unit = runBlocking {
+  fun aDeletion_copiesTheItemsTitleAndDate_inTheSameWrite(): Unit = runBlocking {
     for (kind in deletions) {
+      denied(send(kind, deletes = false), "${kind.name} while the item stays")
       allowed(send(kind))
-      // Then carol deletes it, as the app does
-      allowed(item(kind.collection).delete())
     }
   }
 
@@ -406,6 +420,8 @@ class CaregiverEditDeleteNotificationSecurityRulesTest {
     for (kind in deletions) {
       denied(send(kind, emptyMarker = false), "${kind.name} with a time of sending")
       allowed(send(kind))
+      // The item back with the same ID: its deletion was already sent
+      createItem(kind.collection)
       denied(send(kind), "${kind.name} again")
     }
   }
@@ -416,12 +432,14 @@ class CaregiverEditDeleteNotificationSecurityRulesTest {
   fun aRemovedRegistration_notifiesAgainAfterEachNewerConfirmation(): Unit = runBlocking {
     // Alice confirmed it herself: carol may remove it all the same
     allowed(send(registrationRemoved))
+    // The same confirmation back: its removal was already sent
+    createItem(registrations)
     denied(send(registrationRemoved), "the same removal retried")
 
-    // Carol removes it, alice's circle confirms it again, then carol removes it again
-    allowed(item(registrations).delete())
+    // Alice's circle confirms it again, then carol removes it again
     confirmAgain()
     allowed(send(registrationRemoved))
+    createItem(registrations)
     denied(send(registrationRemoved), "the new removal retried")
   }
 
@@ -431,6 +449,7 @@ class CaregiverEditDeleteNotificationSecurityRulesTest {
     denied(send(registrationRemoved, date = scheduledAt), "a removal with a date")
     denied(send(registrationRemoved, emptyMarker = true), "a removal with an empty marker")
     denied(send(registrationRemoved, itemId = "none"), "a removal of no registration")
+    denied(send(registrationRemoved, deletes = false), "a removal while it stays")
     allowed(send(registrationRemoved))
   }
 

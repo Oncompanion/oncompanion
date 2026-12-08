@@ -684,8 +684,9 @@ service cloud.firestore {
           return /databases/$(database)/documents/users/$(uid)/$(kind[1])/$(data.itemId);
         }
         // The item exists, in the collection of the notification's kind. The phone writes the item
-        // it adds or changes first, and the notification of a deletion before the deletion: the
-        // server applies its writes in that order.
+        // it adds or changes first: the server applies its writes in that order. A deletion or a
+        // removal is in the same write as its notification, so the notification is only kept if
+        // the item is gone.
         // - Added: the caregiver's own item; a prescription must still wait for the patient.
         // - Edited: any item, whose last edit is the caregiver's, with its time (isValidEditor).
         // - Deleted: any item, whose title and date the notification copies.
@@ -701,7 +702,8 @@ service cloud.firestore {
               && (action != 'EDITED'
                   || (get(path).data.get('editedBy', null) == request.auth.uid
                       && get(path).data.get('editedAt', null) is timestamp))
-              && (action != 'DELETED' || copiesItsItem(data, get(path).data));
+              && (action != 'DELETED' || copiesItsItem(data, get(path).data))
+              && (action in ['ADDED', 'EDITED'] || !existsAfter(path));
         }
         // The deleted item's title and date, as the patient knew them: an appointment's title and
         // time; a symptom's types, then the name of "Other" when it is one of them, and when it
