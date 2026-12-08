@@ -61,7 +61,6 @@ class MedicationDetailScreenTest {
 
   /** The correct prescription ID is passed, and fields use the same labels as the form. */
   @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun loaded_showsRecordedFieldsAndNavigation() {
     var opened = ""
     var backs = 0

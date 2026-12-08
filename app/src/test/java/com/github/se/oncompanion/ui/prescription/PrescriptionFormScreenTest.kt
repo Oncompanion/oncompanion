@@ -1534,7 +1534,6 @@ class PrescriptionFormScreenTest {
   private val caregiverEditing = filled.copy(isEditing = true, pendingAddedByName = "Marc")
 
   @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun caregiverEdit_usesPatientTitleAndSave_withoutPatientConfirmationActions() {
     setContent(caregiverEditing, caregiverOf = "Anne", themed = true)
     composeTestRule
@@ -1866,7 +1865,6 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun withoutAFrequency_timesCanBeAddedAndRemoved() {
     setContent(reminded(hours(9, 20), frequency = ""), themed = true)
     node(C.Tag.medication_reminders_add_time).performScrollTo()

@@ -748,7 +748,6 @@ class PrescriptionDetailScreenTest {
   private val editablePatientPrescription = shown.copy(canChange = true)
 
   @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun authorizedCaregiver_usesExistingEditAndDeleteActions() {
     var edits = 0
     var deletes = 0
