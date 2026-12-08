@@ -95,6 +95,7 @@ import com.github.se.oncompanion.ui.theme.Shapes
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.elevation1
 import com.github.se.oncompanion.ui.theme.lakeColors
+import com.github.se.oncompanion.ui.tour.tourTarget
 import java.time.LocalDateTime
 import kotlinx.coroutines.launch
 
@@ -519,7 +520,10 @@ private fun OverviewHeader(
       // Just before the profile (design: M3, "Something from the circle")
       circleButton?.invoke()
       val profile = OverviewShortcut.PROFILE
-      IconButton(onClick = onProfileClick, modifier = Modifier.testTag(profile.testTag)) {
+      IconButton(
+          onClick = onProfileClick,
+          modifier = Modifier.testTag(profile.testTag).tourTarget(profile.testTag),
+      ) {
         Icon(
             painter = painterResource(profile.icon),
             contentDescription = stringResource(profile.label),

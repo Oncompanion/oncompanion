@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -106,10 +107,10 @@ class JoinCareCircleViewModelTest {
   // --- onCodeChange ---
 
   @Test
-  fun onCodeChange_storesTheCodeAsTyped() {
+  fun onCodeChange_normalizesFormattedClipboardCode() {
     val vm = viewModel()
     vm.onCodeChange("abcde-fghjk")
-    assertEquals("abcde-fghjk", vm.state.code)
+    assertEquals("ABCDEFGHJK", vm.state.code)
     assertTrue(vm.state.canJoin)
   }
 
@@ -117,7 +118,22 @@ class JoinCareCircleViewModelTest {
   fun onCodeChange_cutsVeryLongInput() {
     val vm = viewModel()
     vm.onCodeChange("A".repeat(40))
-    assertEquals(16, vm.state.code.length)
+    assertEquals(10, vm.state.code.length)
+  }
+
+  @Test
+  fun onCodeChange_normalizesBeforeLimitingAndAllowsCorrection() {
+    val vm = viewModel()
+    vm.onCodeChange("  abcde-fghjk  EXTRA")
+    assertEquals("ABCDEFGHJK", vm.state.code)
+    vm.onCodeChange("ABCDEFGHJ")
+    assertFalse(vm.state.canJoin)
+    vm.onCodeChange("ABCDEFGHJM")
+    assertEquals("ABCDEFGHJM", vm.state.code)
+    assertTrue(vm.state.canJoin)
+    vm.onCodeChange("")
+    assertEquals("", vm.state.code)
+    assertFalse(vm.state.canJoin)
   }
 
   @Test
@@ -141,7 +157,7 @@ class JoinCareCircleViewModelTest {
     vm.join()
     advanceUntilIdle()
 
-    assertEquals(listOf(Triple("abcde-fghjk", "caregiver", "sam@example.com")), invites.redeemed)
+    assertEquals(listOf(Triple("ABCDEFGHJK", "caregiver", "sam@example.com")), invites.redeemed)
     assertEquals("Marie", vm.state.joinedPatientFirstName)
     assertFalse(vm.state.wasAlreadyMember)
     assertFalse(vm.state.isJoining)

@@ -99,7 +99,6 @@ class AlarmReminderSchedulerTest {
     val cases =
         listOf(
             "appointment" to true,
-            "caregiver-appointment" to false,
             "medication" to false,
             "event" to false,
         )

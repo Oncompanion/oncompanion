@@ -146,7 +146,7 @@ fun AppointmentFormContent(
       bottomBar = { if (!compact && isReady) SaveBar(state, onSave) },
   ) { padding ->
     if (!isReady) {
-      FormFeedback(state.load, onRetry, Modifier.padding(padding))
+      FormFeedback(state, onRetry, Modifier.padding(padding))
       return@Scaffold
     }
     Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
@@ -361,13 +361,30 @@ private fun FormTopBar(
   )
 }
 
-/** The loading spinner, or why the appointment can't be edited, with a retry after a failure. */
+/**
+ * The loading spinner, or why the appointment can't be edited, with a retry after a failure. A
+ * caregiver who lost the right to add for the patient is told so apart from a read failure.
+ */
 @Composable
 private fun FormFeedback(
-    load: AppointmentFormLoad,
+    state: AppointmentFormUiState,
     onRetry: (() -> Unit)?,
     modifier: Modifier,
 ) {
+  val load = state.load
+  if (state.isAddingForPatient && load == AppointmentFormLoad.UNAVAILABLE) {
+    MessageArea(modifier.testTag(C.Tag.appointment_form_feedback)) {
+      LakeMessageState(
+          title = stringResource(R.string.caregiver_add_unavailable_title),
+          message =
+              stringResource(R.string.appointment_add_unavailable_hint) +
+                  if (state.discardedDraft)
+                      "\n" + stringResource(R.string.caregiver_add_discarded_draft)
+                  else "",
+      )
+    }
+    return
+  }
   Column(
       modifier
           .verticalScroll(rememberScrollState())
@@ -382,7 +399,9 @@ private fun FormFeedback(
         stringResource(
             when (load) {
               AppointmentFormLoad.NOT_SIGNED_IN -> R.string.appointment_edit_signed_out
-              AppointmentFormLoad.FAILED -> R.string.appointment_detail_failed
+              AppointmentFormLoad.FAILED ->
+                  if (state.isAddingForPatient) R.string.caregiver_add_error_title
+                  else R.string.appointment_detail_failed
               else -> R.string.appointment_unavailable
             }
         )

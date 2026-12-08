@@ -73,6 +73,8 @@ through the authenticated hospital proxy, while manual entry stays available.
 
 `CareCircleInviteRepository` owns invitations, and `CareCircleRepository` owns accepted memberships,
 permissions and the caregiver's followed-patient links. Joining redeems an invitation atomically.
+Member and invitation details share a read-only list of granted permissions; switches belong to
+the member form, which keeps its draft in its ViewModel across rotation.
 `LastOpened` records which activity a caregiver has seen. Shared access operations provide the same
 permission decisions to journals, prescriptions, appointments and caregiver Overview.
 The patient's "Your circle" sheet lists care-circle activity. Symptom, appointment, event
@@ -144,8 +146,9 @@ reconciliation. These use saved records, notification preferences and `ReminderS
 Android alarms synchronized. Device-local receipts and delivery identities prevent ordinary
 replay. Taps are checked against the signed-in patient before opening a record. Sign-out clears
 account reminders, and a bounded cache-only job restores eligible alarms after reboot and runs
-once a day to schedule the next days' medication reminders while the app stays closed.
-The caregiver appointment coordinator exists but is not collected by the app.
+once a day to schedule the next days’ medication reminders while the app stays closed.
+Caregiver appointment reminders use shared Planning access and per-patient choices. Delivery and
+taps recheck access; a tap selects the matching patient. Their cache-only reboot recovery is not active.
 
 ## Storage and external services
 

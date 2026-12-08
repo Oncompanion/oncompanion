@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -48,6 +49,7 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.showKeyboard
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -854,12 +856,14 @@ class CareCircleMemberFormScreenTest {
         )
     val show = {
       compose.activity.setContent {
-        CareCircleMemberFormScreen(
-            onBack = {},
-            onSaved = {},
-            onOpenInvite = {},
-            viewModel = viewModel,
-        )
+        OncompanionTheme {
+          CareCircleMemberFormScreen(
+              onBack = {},
+              onSaved = {},
+              onOpenInvite = {},
+              viewModel = viewModel,
+          )
+        }
       }
     }
     compose.runOnUiThread(show)

@@ -40,6 +40,7 @@ class ReminderCleanupTest {
             "medication_reminder_plans",
             "caregiver_medication_reminder_plans",
             "event_reminder_plans",
+            "caregiver_appointment_reminder_plans",
             "cleanup-test",
         )) prefs(name).edit().clear().commit()
     for (key in listOf(one, tablet, other)) prefs("reminder_deliveries")
@@ -52,6 +53,7 @@ class ReminderCleanupTest {
             "medication_reminder_plans",
             "caregiver_medication_reminder_plans",
             "event_reminder_plans",
+            "caregiver_appointment_reminder_plans",
         )) prefs(name)
         .edit()
         .putString("one", "receipts")
@@ -79,6 +81,7 @@ class ReminderCleanupTest {
             "medication_reminder_plans",
             "caregiver_medication_reminder_plans",
             "event_reminder_plans",
+            "caregiver_appointment_reminder_plans",
         )) {
       assertFalse(prefs(name).contains("one"))
       assertEquals("other receipts", prefs(name).getString("two", null))
@@ -251,6 +254,7 @@ class ReminderCleanupTest {
             "appointment_reminder_plans",
             "medication_reminder_plans",
             "event_reminder_plans",
+            "caregiver_appointment_reminder_plans",
         )) {
       assertTrue(name, prefs(name).all.isEmpty())
     }
