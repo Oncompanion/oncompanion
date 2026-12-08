@@ -84,7 +84,7 @@ class PlanningLandscapeTest {
                   {},
                   { added = it },
               ),
-              bottomBar = navigationBar,
+              bottomBar = navigationBar ?: {},
               now = day.atTime(12, 0).atZone(zone).toInstant(),
           )
         }
@@ -203,7 +203,7 @@ class PlanningLandscapeTest {
                 day,
                 zone,
                 PlanningActions({}, { previous++ }, { next++ }, { today++ }, { retries++ }, {}),
-                bottomBar = navigationBar,
+                bottomBar = navigationBar ?: {},
                 now = day.atTime(12, 0).atZone(zone).toInstant(),
             )
           }

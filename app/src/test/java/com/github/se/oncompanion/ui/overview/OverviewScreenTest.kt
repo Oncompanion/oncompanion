@@ -377,7 +377,7 @@ class OverviewScreenTest {
               onOpenPlanning = {},
               onOpenAppointment = {},
               onRetry = {},
-              bottomBar = navigationBar,
+              bottomBar = navigationBar ?: {},
           )
         }
       }

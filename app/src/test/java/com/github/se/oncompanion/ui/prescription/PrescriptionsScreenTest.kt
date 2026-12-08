@@ -757,6 +757,40 @@ class PrescriptionsScreenTest {
 
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE)
+  fun dock_besideTheRail_keepsItsButtonsAboveTheNavigation() {
+    // The patient's tab sideways: no tab bar under the pinned add bar to keep clear of it
+    var state by mutableStateOf(loaded)
+    composeTestRule.setContent {
+      TopLevelNavigation(Tab.PRESCRIPTIONS, {}) { navigationBar ->
+        PrescriptionsContent(
+            uiState = state,
+            onBack = null,
+            onAdd = {},
+            onScan = {},
+            onRetry = {},
+            onOpen = {},
+            bottomBar = navigationBar,
+        )
+      }
+    }
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
+    for (shown in listOf(loaded, filled.copy(load = PrescriptionsLoad.LOADING))) {
+      composeTestRule.runOnIdle { state = shown }
+      composeTestRule.showNavigationBar(Insets.of(0, 0, 0, px(48)))
+
+      val navigationTop = boundsOf(C.Tag.prescriptions_screen).bottom - px(48)
+      for (tag in
+          listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
+        assertTrue(
+            "${shown.load}: $tag is under the navigation",
+            boundsOf(tag).bottom <= navigationTop,
+        )
+      }
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
   fun shortWindow_listEndsWithTheAddButtons_soThePrescriptionsKeepTheRoom() {
     val many =
         (1..10).map { prescription("p$it", today.minusDays(it.toLong()).toString(), "Med $it") }

@@ -226,17 +226,18 @@ fun NavigationRail(
 
 /**
  * Puts a top-level screen beside its navigation: the [NavigationRail] on a short window
- * ([isCompactHeight]), with an empty bottom bar, or else the [BottomNavigationBar] that [content]
- * passes to its Scaffold. Both show [selectedTab] and [state], and call [onTabSelected].
+ * ([isCompactHeight]), or else the [BottomNavigationBar] that [content] passes to its Scaffold.
+ * Both show [selectedTab] and [state], and call [onTabSelected].
  *
- * @param content the screen, given the bottom bar to show
+ * @param content the screen, given the bottom bar to show, or `null` beside the rail: like a screen
+ *   without a tab bar, it then keeps clear of the system's navigation at the bottom itself
  */
 @Composable
 fun TopLevelNavigation(
     selectedTab: Tab,
     onTabSelected: (Tab) -> Unit,
     state: BottomBarUiState = BottomBarUiState(),
-    content: @Composable (bottomBar: @Composable () -> Unit) -> Unit,
+    content: @Composable (bottomBar: (@Composable () -> Unit)?) -> Unit,
 ) {
   val isRail = isCompactHeight()
   // The screen stays at the same place whichever is shown, so it keeps its state when the window
@@ -255,7 +256,7 @@ fun TopLevelNavigation(
             )
     ) {
       content(
-          if (isRail) NoBottomBar
+          if (isRail) null
           else {
             { BottomNavigationBar(selectedTab, onTabSelected, state = state) }
           }
@@ -263,9 +264,6 @@ fun TopLevelNavigation(
     }
   }
 }
-
-/** The empty bottom bar a screen gets beside the rail. */
-private val NoBottomBar: @Composable () -> Unit = {}
 
 /**
  * labelMedium at the user's font size, made smaller when the widest of [tabs]' labels wouldn't fit

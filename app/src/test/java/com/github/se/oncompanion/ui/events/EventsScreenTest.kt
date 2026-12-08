@@ -194,7 +194,7 @@ class EventsScreenTest {
           EventsContent(
               uiState = EventsUiState(isLoading = false, hasError = true),
               onRetry = {},
-              bottomBar = navigationBar,
+              bottomBar = navigationBar ?: {},
           )
         }
       }

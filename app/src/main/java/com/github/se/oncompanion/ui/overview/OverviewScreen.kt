@@ -225,7 +225,7 @@ fun OverviewScreen(
         modifier = modifier,
         caregiverOf = caregiverOf,
         onSwitchPatient = onSwitchPatient,
-        bottomBar = navigationBar,
+        bottomBar = navigationBar ?: {},
         circleButton = circleState.circleButton,
         lakeBoat = circleState.lakeBoat,
         onOpenCircle = { isCircleOpen = true },

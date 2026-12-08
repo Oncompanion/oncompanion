@@ -322,7 +322,9 @@ class BottomNavigationBarTest {
   private fun setTopLevelScreen() {
     composeTestRule.setContent {
       TopLevelNavigation(selectedTab = Tab.OVERVIEW, onTabSelected = {}) { bottomBar ->
-        Scaffold(bottomBar = bottomBar) { padding -> Text("Screen", Modifier.padding(padding)) }
+        Scaffold(bottomBar = bottomBar ?: {}) { padding ->
+          Text("Screen", Modifier.padding(padding))
+        }
       }
     }
   }
@@ -360,7 +362,7 @@ class BottomNavigationBarTest {
     composeTestRule.setContent {
       CompositionLocalProvider(LocalWindowInfo provides window, LocalDensity provides Density(1f)) {
         TopLevelNavigation(selectedTab = Tab.OVERVIEW, onTabSelected = {}) { bottomBar ->
-          Scaffold(bottomBar = bottomBar) { padding ->
+          Scaffold(bottomBar = bottomBar ?: {}) { padding ->
             var taps by remember { mutableIntStateOf(0) }
             Text("Taps: $taps", Modifier.padding(padding).clickable { taps++ })
           }

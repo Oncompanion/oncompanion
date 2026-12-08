@@ -595,7 +595,7 @@ class CaregiverOverviewScreenTest {
             state,
             "Alex",
             CaregiverOverviewActions(),
-            bottomBar = navigationBar,
+            bottomBar = navigationBar ?: {},
         )
       }
     }

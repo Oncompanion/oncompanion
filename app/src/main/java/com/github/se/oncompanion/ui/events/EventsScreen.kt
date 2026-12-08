@@ -77,7 +77,7 @@ fun EventsScreen(
         onRetry = viewModel::loadEvents,
         onEventClick = { event -> navigationActions.navigateTo(Screen.eventDetail(event.id)) },
         modifier = modifier,
-        bottomBar = navigationBar,
+        bottomBar = navigationBar ?: {},
     )
   }
 }

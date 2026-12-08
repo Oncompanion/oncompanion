@@ -161,7 +161,7 @@ fun PlanningScreen(
                 doseActions = DoseActions(viewModel::tickDose, viewModel::openDoses),
             ),
         modifier = modifier,
-        bottomBar = navigationBar,
+        bottomBar = navigationBar ?: {},
         caregiverOf = caregiverOf,
         reminderNotice = reminderNotice,
         onBack = onBack,

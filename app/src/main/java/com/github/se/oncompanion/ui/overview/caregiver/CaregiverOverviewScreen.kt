@@ -140,7 +140,7 @@ fun CaregiverOverviewScreen(
             ),
         modifier = modifier,
         noteSentAt = noteState.sentAt,
-        bottomBar = navigationBar,
+        bottomBar = navigationBar ?: {},
     )
   }
   if (isWhoseCareOpen) {

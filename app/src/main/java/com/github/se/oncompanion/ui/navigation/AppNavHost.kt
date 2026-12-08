@@ -494,12 +494,12 @@ private fun SessionNavHost(
     navigation(startDestination = Screen.SYMPTOMS, route = Route.SYMPTOMS) {
       composable(Screen.SYMPTOMS) {
         // In caregiver mode, the chosen patient's journal, read-only, when they share it
-        val journal: @Composable (@Composable () -> Unit) -> Unit = { navigationBar ->
+        val journal: @Composable ((@Composable () -> Unit)?) -> Unit = { navigationBar ->
           SymptomJournalScreen(
               navigationActions,
               viewModel = viewModel { SymptomJournalViewModel(patientUid = chosenPatient?.uid) },
               caregiverOf = chosenPatient?.firstName,
-              bottomBar = navigationBar,
+              bottomBar = navigationBar ?: {},
           )
         }
         // A caregiver's journal is a page of the patient's day, under their Overview tab
@@ -511,7 +511,7 @@ private fun SessionNavHost(
               content = journal,
           )
         } else {
-          journal {}
+          journal(null)
         }
       }
       composable(
