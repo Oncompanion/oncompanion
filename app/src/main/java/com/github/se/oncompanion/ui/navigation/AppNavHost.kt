@@ -323,8 +323,8 @@ private fun NavGraphBuilder.accountGraphs(graph: SessionGraph) =
               credentialProvider = credentialProvider,
               onSignedIn = { next ->
                 SignOutProvider.signOut.sessionStarted()
-                // Whoever signs in starts in patient mode; a caregiver chooses again in "Whose
-                // care?"
+                // Whoever signs in starts in patient mode; a caregiver chooses again in
+                // "Whose care?"
                 caregiverMode.leave()
                 navigationActions.navigateAndClearBackStack(
                     when (next) {
@@ -546,8 +546,8 @@ private fun NavGraphBuilder.eventsGraph(graph: SessionGraph) =
               eventId = eventId,
               // A second tap during the exit animation must not pop the screen below as well
               onBack = dropUnlessResumed { navigationActions.goBack() },
-              // In caregiver mode, the chosen patient's registration, read-only, when they share
-              // Events
+              // In caregiver mode, the chosen patient's registration, read-only, when they
+              // share Events
               viewModel =
                   viewModel {
                     EventDetailViewModel(eventId, clock = clock, patientUid = chosenPatient?.uid)
@@ -615,9 +615,8 @@ private fun NavGraphBuilder.symptomsGraph(graph: SessionGraph) =
                       defaultValue = false
                     },
         ) { entry ->
-          // Speak instead in the Overview's check-in sheet keeps what was filled in there; what
-          // can't
-          // be read is left out
+          // Speak instead in the Overview's check-in sheet keeps what was filled in there;
+          // what can't be read is left out
           val args = entry.arguments
           val picked =
               PickedSymptoms.fromArgs(
@@ -698,11 +697,11 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
       navigation(startDestination = Screen.PRESCRIPTIONS, route = Route.PRESCRIPTIONS) {
         composable(Screen.PRESCRIPTIONS) {
           PrescriptionsScreen(
-              // In caregiver mode, the chosen patient's prescriptions, read-only, when they share
-              // them
+              // In caregiver mode, the chosen patient's prescriptions, read-only, when they
+              // share them
               viewModel = viewModel { PrescriptionsViewModel(patientUid = chosenPatient?.uid) },
-              // The patient's tab has the bottom bar; a caregiver came from the Overview and goes
-              // back
+              // The patient's tab has the bottom bar; a caregiver came from the Overview and
+              // goes back
               onBack = navigationActions::goBack.takeIf { chosenPatient != null },
               // A second tap while the form is already opening is dropped, so it opens once
               onAdd = dropUnlessResumed { navigationActions.navigateTo(Screen.PRESCRIPTION_ADD) },
@@ -711,8 +710,8 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
               caregiverOf = chosenPatient?.firstName,
               // The patient reviews a prescription a caregiver added in the form
               onReview = { id -> navigationActions.navigateTo(Screen.prescriptionEdit(id)) },
-              // The patient's tab, or a page of the patient's day under the caregiver's Overview
-              // tab
+              // The patient's tab, or a page of the patient's day under the caregiver's
+              // Overview tab
               bottomBar = {
                 BottomNavigationBar(
                     if (chosenPatient == null) Tab.PRESCRIPTIONS else Tab.OVERVIEW,
@@ -819,9 +818,8 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
                         patientUid = chosenPatient?.uid,
                     )
                   },
-              // A second tap while the form is already leaving is dropped, so Back happens once.
-              // The
-              // scan's photo is no longer needed once the form is done
+              // A second tap while the form is already leaving is dropped, so Back happens
+              // once. The scan's photo is no longer needed once the form is done
               onClose =
                   dropUnlessResumed {
                     handoff.finish()
@@ -1049,8 +1047,8 @@ private fun CareCircleAddRoute(graph: SessionGraph, entry: NavBackStackEntry) =
     with(graph) {
       CareCircleMemberFormScreen(
           onBack = dropUnlessResumed { navigationActions.goBack() },
-          // Saving shows the new invite code in place of the form: Back then returns to the
-          // list
+          // Saving shows the new invite code in place of the form: Back then returns to
+          // the list
           onSaved = { inviteCode ->
             // A save finishing after the patient left must not replace the screen they are on
             if (navController.currentBackStackEntry == entry) {
