@@ -1,9 +1,15 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: ChatGPT <noreply@openai.com>
 
 package com.github.se.oncompanion.ui.carecircle
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,26 +27,30 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeButton
-import com.github.se.oncompanion.ui.common.LakeTextField
+import com.github.se.oncompanion.ui.common.LakeTopAppBar
+import com.github.se.oncompanion.ui.common.PaperLakeStatusBar
+import com.github.se.oncompanion.ui.theme.Spacing
+import java.time.LocalTime
 
 /**
  * "Join a care circle": a caregiver enters the invite code the patient shared, then sees whose
  * circle they joined. It is also where a caregiver without a circle waits for a code: opened at the
  * end of their onboarding, and each time they open the app until they join one.
  *
+ * @param onBack returns to the previous screen, or `null` when joining is the first screen
  * @param onDone called with Continue, once joined
  * @param onOpenProfile opens the profile, from which the caregiver can also sign out
  * @param onSignedOut called when nobody is signed in anymore (e.g. the session expired), to sign in
@@ -56,6 +66,7 @@ fun JoinCareCircleScreen(
     onSignedOut: () -> Unit,
     removedFrom: String? = null,
     onRemovalShown: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   // Signed out: Join can't work, so the caregiver goes to sign in instead of tapping it again
@@ -70,10 +81,11 @@ fun JoinCareCircleScreen(
       onOpenProfile = onOpenProfile,
       removedFrom = removedFrom,
       onRemovalShown = onRemovalShown,
+      onBack = onBack,
   )
 }
 
-/** Stateless content of the "Join a care circle" screen. */
+/** Stateless join form; [onBack] is absent when there is no previous screen. */
 @Composable
 fun JoinCareCircleContent(
     uiState: JoinCareCircleUiState,
@@ -84,41 +96,71 @@ fun JoinCareCircleContent(
     modifier: Modifier = Modifier,
     removedFrom: String? = null,
     onRemovalShown: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
+  val openedAt = remember { LocalTime.now() }
+  val direction = LocalLayoutDirection.current
   Scaffold(
       // Ends the screen at the keyboard (the activity is adjustResize): Join can be scrolled to
       modifier = modifier.testTag(C.Tag.join_circle_screen).imePadding(),
       // Why the caregiver is here after a removal; as the bottom bar, it never covers Join
       bottomBar = { RemovedFromCircleSnackbar(removedFrom, onRemovalShown) },
   ) { innerPadding ->
-    Column(
-        modifier =
-            Modifier.fillMaxSize()
-                .padding(innerPadding)
-                // The margins scroll with the content, so a phone held sideways keeps the field
-                // visible above the keyboard
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp)
-    ) {
-      // The profile, so a caregiver waiting for a code can still sign out. It scrolls with the
-      // content instead of a fixed top bar, which would take the room left above the keyboard
-      IconButton(
-          onClick = onOpenProfile,
-          modifier = Modifier.align(Alignment.End).testTag(C.Tag.join_circle_profile),
+    Box(Modifier.fillMaxSize()) {
+      Column(
+          modifier =
+              Modifier.fillMaxSize()
+                  .padding(
+                      start = innerPadding.calculateStartPadding(direction),
+                      end = innerPadding.calculateEndPadding(direction),
+                      bottom = innerPadding.calculateBottomPadding(),
+                      top = innerPadding.calculateTopPadding(),
+                  )
+                  // The margins scroll with the content, so a phone held sideways keeps the field
+                  // visible above the keyboard
+                  .verticalScroll(rememberScrollState())
       ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_profile),
-            contentDescription = stringResource(R.string.profile_title),
+        // The shared band scrolls away with the form when the keyboard leaves little height.
+        LakeTopAppBar(
+            title = stringResource(R.string.join_circle_title),
+            navigationIcon = {
+              onBack?.let { back ->
+                IconButton(onClick = back, modifier = Modifier.testTag(C.Tag.join_circle_back)) {
+                  Icon(
+                      painterResource(R.drawable.ic_arrow_back),
+                      contentDescription = stringResource(R.string.care_circle_back),
+                  )
+                }
+              }
+            },
+            modifier = Modifier.testTag(C.Tag.join_circle_header),
+            time = openedAt,
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            actions = {
+              IconButton(
+                  onClick = onOpenProfile,
+                  modifier = Modifier.testTag(C.Tag.join_circle_profile),
+              ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_profile),
+                    contentDescription = stringResource(R.string.profile_title),
+                )
+              }
+            },
         )
+        Column(Modifier.padding(Spacing.xl)) {
+          val joinedName = uiState.joinedPatientFirstName
+          if (joinedName != null) Joined(joinedName, uiState.wasAlreadyMember, onDone)
+          else CodeForm(uiState, onCodeChange, onJoin)
+        }
       }
-      val joinedName = uiState.joinedPatientFirstName
-      if (joinedName != null) Joined(joinedName, uiState.wasAlreadyMember, onDone)
-      else CodeForm(uiState, onCodeChange, onJoin)
+      // Keep scrolling content beneath a sky-colored status bar.
+      PaperLakeStatusBar(openedAt)
     }
   }
 }
 
-/** The title, the invite code field, Join, and what to do without a code yet. */
+/** The invite code field, Join, and what to do without a code yet. */
 @Composable
 private fun CodeForm(
     uiState: JoinCareCircleUiState,
@@ -126,28 +168,19 @@ private fun CodeForm(
     onJoin: () -> Unit,
 ) {
   Text(
-      text = stringResource(R.string.join_circle_title),
-      style = MaterialTheme.typography.headlineMedium,
-  )
-  Spacer(Modifier.height(8.dp))
-  Text(
       text = stringResource(R.string.join_circle_subtitle),
       style = MaterialTheme.typography.bodyLarge,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
-  Spacer(Modifier.height(32.dp))
+  Spacer(Modifier.height(Spacing.xxl))
   // The invite code: an example below it, or why the last try failed
   val error = uiState.error
-  LakeTextField(
+  InviteCodeField(
       value = uiState.code,
       onValueChange = onCodeChange,
-      label = { Text(stringResource(R.string.join_circle_code)) },
-      supportingText = {
-        Text(stringResource(error?.messageRes() ?: R.string.join_circle_code_hint))
-      },
+      supportingText = stringResource(error?.messageRes() ?: R.string.join_circle_code_hint),
       isError = error != null,
       enabled = !uiState.isJoining,
-      singleLine = true,
       keyboardOptions =
           KeyboardOptions(
               capitalization = KeyboardCapitalization.Characters,
@@ -155,10 +188,10 @@ private fun CodeForm(
               keyboardType = KeyboardType.Ascii,
               imeAction = ImeAction.Done,
           ),
-      keyboardActions = KeyboardActions(onDone = { onJoin() }),
+      keyboardActions = KeyboardActions(onDone = { if (uiState.canJoin) onJoin() }),
       modifier = Modifier.fillMaxWidth().testTag(C.Tag.join_circle_code_field),
   )
-  Spacer(Modifier.height(24.dp))
+  Spacer(Modifier.height(Spacing.xl))
   // Join: a spinner while the server checks the code, same button size
   LakeButton(
       text = stringResource(R.string.join_circle_join),
@@ -168,7 +201,7 @@ private fun CodeForm(
       workingTestTag = C.Tag.join_circle_joining,
       modifier = Modifier.fillMaxWidth().testTag(C.Tag.join_circle_join_button),
   )
-  Spacer(Modifier.height(24.dp))
+  Spacer(Modifier.height(Spacing.xl))
   // Without a code yet, the caregiver waits here: the app opens this screen until they join
   Text(
       text = stringResource(R.string.join_circle_no_code_hint),
@@ -195,13 +228,13 @@ private fun Joined(patientFirstName: String, wasAlreadyMember: Boolean, onContin
       style = MaterialTheme.typography.headlineMedium,
       modifier = Modifier.testTag(C.Tag.join_circle_joined),
   )
-  Spacer(Modifier.height(8.dp))
+  Spacer(Modifier.height(Spacing.sm))
   Text(
       text = stringResource(R.string.join_circle_joined_hint),
       style = MaterialTheme.typography.bodyLarge,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
   )
-  Spacer(Modifier.height(32.dp))
+  Spacer(Modifier.height(Spacing.xxl))
   LakeButton(
       text = stringResource(R.string.join_circle_continue),
       onClick = onContinue,

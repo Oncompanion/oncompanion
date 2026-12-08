@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.domain.reminder
 
@@ -35,7 +36,17 @@ class RestoreRemindersTest {
   private val visits = FakeAppointmentReminderPlans()
   private val tablets = FakeMedicationReminderPlans()
   private val noon = Instant.parse("2030-01-01T12:00:00Z")
-  private val clock = Clock.fixed(noon, ZoneOffset.UTC)
+  // The daily renewal runs on later days, so the tests can move the clock forward
+  private val clock =
+      object : Clock() {
+        var now = noon
+
+        override fun instant() = now
+
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+
+        override fun withZone(zone: ZoneId) = this
+      }
   private val appointmentCoordinator =
       ReconcileAppointmentReminders(
           AppointmentReminderText { appointment, _ ->
@@ -151,6 +162,52 @@ class RestoreRemindersTest {
     restore()()
     assertEquals(2, scheduler.reminders.size)
   }
+
+  @Test
+  fun dailyRenewal_ringsForTheWholePrescription_withoutOpeningTheApp_catchingUpOrDuplicating() =
+      runTest {
+        val start = LocalDate.of(2030, 1, 1)
+        val times = listOf(LocalTime.of(9, 0), LocalTime.of(18, 0))
+        medications.seed(
+            "patient",
+            Prescription(
+                "rx",
+                prescribedOn = start,
+                medications =
+                    listOf(
+                        Medication(
+                            "med",
+                            "rx",
+                            "Fictional tablet",
+                            startDate = start,
+                            durationDays = 7,
+                            reminderTimes = times,
+                        )
+                    ),
+            ),
+        )
+        val firstTimes = mutableMapOf<ReminderKey, Instant>()
+        // One renewal a day, from the day the prescription starts to past its end
+        for (day in 0L..8L) {
+          clock.now = noon.plus(Duration.ofDays(day))
+          val before = scheduler.scheduled.size
+          assertEquals(ReminderRestoration.COMPLETE, restore()())
+          val renewed =
+              scheduler.scheduled.drop(before).filter {
+                it.key.feature == ReconcileMedicationReminders.FEATURE
+              }
+          assertTrue(renewed.all { it.at > clock.now })
+          // A reminder scheduled again keeps its time, so the phone keeps one alarm for it
+          renewed.forEach { assertEquals(firstTimes.getOrPut(it.key) { it.at }, it.at) }
+        }
+        val expected =
+            (0L until 7L)
+                .flatMap { day ->
+                  times.map { start.plusDays(day).atTime(it).toInstant(ZoneOffset.UTC) }
+                }
+                .filter { it > noon }
+        assertEquals(expected, firstTimes.values.sorted())
+      }
 
   @Test
   fun cancelledAlarmsAndClearedReceipts_areRebuiltAfterSameAccountSignsInAgain() = runTest {

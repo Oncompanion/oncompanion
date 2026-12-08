@@ -52,6 +52,7 @@ import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.full
+import com.github.se.oncompanion.ui.tour.tourTarget
 
 /**
  * The top-level destinations reachable from the bottom navigation bar, in display order.
@@ -155,7 +156,7 @@ fun BottomNavigationBar(
               onClick = { onTabSelected(tab) },
               badge = state.badge(tab),
               labelStyle = labelStyle,
-              modifier = Modifier.weight(1f).testTag(tab.testTag),
+              modifier = Modifier.weight(1f).testTag(tab.testTag).tourTarget(tab.testTag),
           )
         }
       }

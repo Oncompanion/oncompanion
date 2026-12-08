@@ -7,18 +7,23 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
 /**
- * Which kinds of reminders the patient wants, saved with their account so they follow them to
- * another phone. All on by default: turning reminders on was already the patient's choice for each
- * appointment or medication.
+ * Which kinds of reminders the patient wants, and whether the Overview offers their symptoms
+ * summary before an appointment, saved with their account so they follow them to another phone. All
+ * on by default: turning reminders on was already the patient's choice for each appointment or
+ * medication.
  *
  * @property appointments reminders before appointments
  * @property events reminders before the events the patient registered for
  * @property medications reminders at the medication times
+ * @property summaryCard the symptoms summary card on the Overview around an appointment. Not a
+ *   reminder, so not a [NotificationCategory]: it changes neither the reminders nor what Android
+ *   must allow, and only the patient has it, never a caregiver for the patients they follow
  */
 data class NotificationPreferences(
     val appointments: Boolean = true,
     val events: Boolean = true,
     val medications: Boolean = true,
+    val summaryCard: Boolean = true,
 ) {
   /** Whether the reminders of [category] are on. */
   fun isOn(category: NotificationCategory): Boolean =
@@ -58,6 +63,12 @@ interface NotificationPreferencesRepository {
 
   /** Reads per-patient choices from cache only; absent patients remain unknown. */
   suspend fun getCachedFollowed(caregiverUid: String): Map<String, NotificationPreferences>
+
+  /**
+   * Turns [uid]'s symptoms summary card on or off, as [enabled] says, leaving the reminder choices
+   * alone. It returns once saved on the device, also offline.
+   */
+  suspend fun setSummaryCard(uid: String, enabled: Boolean)
 
   /**
    * The caregiver [caregiverUid]'s choices for each patient they follow, by the patient's uid, now

@@ -21,8 +21,8 @@ import org.junit.runner.RunWith
 
 /**
  * Tests that firestore.rules let only the patient read and write their notification preferences, as
- * up to three Booleans and the server's time. alice is the patient, carol her caregiver, dave a
- * stranger.
+ * up to four Booleans (three kinds of reminders and the summary card) and the server's time. alice
+ * is the patient, carol her caregiver, dave a stranger.
  */
 @RunWith(AndroidJUnit4::class)
 class NotificationPreferencesSecurityRulesTest {
@@ -56,6 +56,7 @@ class NotificationPreferencesSecurityRulesTest {
           "appointments" to true,
           "events" to false,
           "medications" to true,
+          "summaryCard" to false,
           "updatedAt" to FieldValue.serverTimestamp(),
       ) + extra
 
@@ -63,30 +64,33 @@ class NotificationPreferencesSecurityRulesTest {
   fun patient_savesChangesReadsAndDeletesTheirPreferences(): Unit = runBlocking {
     allowed(preferences().set(valid()))
     allowed(preferences().set(valid(mapOf("events" to true, "medications" to false))))
-    // As the app saves a choice: only its category, merged
-    allowed(
-        preferences()
-            .set(
-                mapOf("events" to false, "updatedAt" to FieldValue.serverTimestamp()),
-                SetOptions.merge(),
-            )
-    )
+    // As the app saves a choice: only that one, merged
+    for (choice in listOf("events", "summaryCard")) {
+      allowed(
+          preferences()
+              .set(
+                  mapOf(choice to true, "updatedAt" to FieldValue.serverTimestamp()),
+                  SetOptions.merge(),
+              )
+      )
+    }
     allowed(preferences().get())
     allowed(preferences().delete())
   }
 
   @Test
   fun aCategory_isMissingUntilFirstChanged(): Unit = runBlocking {
-    allowed(preferences().set(valid() - "appointments" - "events"))
+    allowed(preferences().set(valid() - "appointments" - "events" - "summaryCard"))
   }
 
   @Test
-  fun preferences_areThreeBooleans_andTheServersTime(): Unit = runBlocking {
+  fun preferences_areBooleans_andTheServersTime(): Unit = runBlocking {
     val cases =
         listOf(
             valid(mapOf("appointments" to "yes")),
             valid(mapOf("events" to 1)),
             valid(mapOf("medications" to null)),
+            valid(mapOf("summaryCard" to "off")),
             valid(mapOf("symptoms" to true)),
             valid(mapOf("updatedAt" to forgedTime)),
             valid() - "updatedAt",

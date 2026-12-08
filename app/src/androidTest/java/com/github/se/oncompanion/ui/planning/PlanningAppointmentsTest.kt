@@ -4,24 +4,17 @@
 
 package com.github.se.oncompanion.ui.planning
 
-import android.content.Context
-import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.github.se.oncompanion.model.appointment.Appointment
 import com.github.se.oncompanion.model.appointment.AppointmentRepositoryFirestore
 import com.github.se.oncompanion.model.appointment.AppointmentType
@@ -35,7 +28,6 @@ import com.github.se.oncompanion.utils.awaitDisplayed
 import com.github.se.oncompanion.utils.awaitScrolledTo
 import com.github.se.oncompanion.utils.noonOn
 import com.google.firebase.firestore.Source
-import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
@@ -101,27 +93,11 @@ class PlanningAppointmentsTest {
     compose.onNodeWithText("Offline consultation").assertIsDisplayed()
     // The clock says noon, when it starts: its row says so instead of its place
     compose.onNodeWithText("Happening now", substring = true).assertIsDisplayed()
-    // Keep the populated offline agenda as a device-rendered artifact for the PR review.
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    File(context.cacheDir, "planning-appointments-offline.png").outputStream().use {
-      compose
-          .onRoot()
-          .captureToImage()
-          .asAndroidBitmap()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
-    }
     // The same cached document remains readable in details without reconnecting.
     compose.onNodeWithText("Offline consultation").performClick()
     compose.awaitDisplayed(hasText("Bring appointment documents"))
     compose.onNodeWithTag(C.Tag.appointment_detail_screen).assertIsDisplayed()
     compose.onNodeWithText("Bring appointment documents").assertIsDisplayed()
-    File(context.cacheDir, "appointment-details-offline.png").outputStream().use {
-      compose
-          .onRoot()
-          .captureToImage()
-          .asAndroidBitmap()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
-    }
     compose.onNodeWithTag(C.Tag.appointment_back).performClick()
     awaitPlanning()
     awaitRow("Offline consultation")
@@ -131,13 +107,6 @@ class PlanningAppointmentsTest {
     compose.onNodeWithTag(C.Tag.appointment_detail_delete_button).performClick()
     compose.awaitDisplayed(hasTestTag(C.Tag.appointment_delete_dialog))
     compose.onNodeWithTag(C.Tag.appointment_delete_dialog).assertIsDisplayed()
-    // Keep an unmodified native screenshot of the destructive-action confirmation for review.
-    File(context.cacheDir, "appointment-delete-confirmation.png").outputStream().use {
-      InstrumentationRegistry.getInstrumentation()
-          .uiAutomation
-          .takeScreenshot()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
-    }
     compose.onNodeWithTag(C.Tag.appointment_delete_cancel).performClick()
     compose.awaitDisplayed(hasText("Bring appointment documents"))
     compose.onNodeWithText("Bring appointment documents").assertIsDisplayed()

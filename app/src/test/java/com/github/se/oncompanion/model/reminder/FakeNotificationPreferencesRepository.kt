@@ -43,6 +43,12 @@ class FakeNotificationPreferencesRepository : NotificationPreferencesRepository 
     return followed.value[caregiverUid].orEmpty()
   }
 
+  override suspend fun setSummaryCard(uid: String, enabled: Boolean) {
+    saved.update { all ->
+      all + (uid to (all[uid] ?: NotificationPreferences()).copy(summaryCard = enabled))
+    }
+  }
+
   override fun observeFollowed(caregiverUid: String): Flow<Map<String, NotificationPreferences>> {
     readFailure?.let { failure ->
       return flow { throw failure }

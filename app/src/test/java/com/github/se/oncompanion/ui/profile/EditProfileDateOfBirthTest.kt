@@ -40,6 +40,7 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertNoTextIsClipped
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.auth.FakeGoogleCredentialProvider
 import com.github.se.oncompanion.ui.common.DateTimeFormats
@@ -59,6 +60,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The date of birth of Edit profile, typed or picked. In British English: DD/MM/YYYY. */
 @RunWith(AndroidJUnit4::class)
@@ -309,6 +311,7 @@ class EditProfileDateOfBirthTest {
   // ----- Landscape and keyboard -----
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "+$LANDSCAPE_PHONE")
   fun landscape_theFieldAndSaveAreFullyVisible() {
     content(state.copy(dateOfBirth = born))
@@ -329,16 +332,34 @@ class EditProfileDateOfBirthTest {
   @Test fun portrait_typing_staysAboveTheKeyboard() = assertTypedFieldIsAboveTheKeyboard(300)
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "+$LANDSCAPE_PHONE")
   fun landscape_typing_staysAboveTheKeyboard() = assertTypedFieldIsAboveTheKeyboard(500)
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "+$SMALL_LANDSCAPE_PHONE")
   fun smallLandscape_thePickerButtonsAreFullyVisible() {
     content()
     node(C.Tag.edit_profile_date_of_birth_pick).performScrollTo().performClick()
     node(C.Tag.edit_profile_date_of_birth_confirm).assertIsFullyVisible()
     node(C.Tag.edit_profile_date_of_birth_cancel).assertIsFullyVisible()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "+$SMALL_LANDSCAPE_PHONE", fontScale = 2f)
+  fun largeTextPickerKeepsConfirmAndCancelFullyVisible() {
+    content(state.copy(dateOfBirth = born))
+    node(C.Tag.edit_profile_date_of_birth_pick).performScrollTo().performClick()
+    node(C.Tag.edit_profile_date_of_birth_confirm).assertIsFullyVisible()
+    compose.assertNoTextIsClipped()
+    node(C.Tag.edit_profile_date_of_birth_confirm).performClick()
+    assertEquals(born, state.dateOfBirth)
+    node(C.Tag.edit_profile_date_of_birth_pick).performScrollTo().performClick()
+    node(C.Tag.edit_profile_date_of_birth_cancel).assertIsFullyVisible()
+    node(C.Tag.edit_profile_date_of_birth_cancel).performClick()
+    node(C.Tag.edit_profile_date_of_birth_cancel).assertDoesNotExist()
   }
 
   // ----- With the ViewModel -----

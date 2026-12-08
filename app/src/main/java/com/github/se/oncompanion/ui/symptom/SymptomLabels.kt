@@ -4,10 +4,11 @@
 
 package com.github.se.oncompanion.ui.symptom
 
+import android.content.res.Resources
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.symptom.Severity
@@ -79,7 +80,14 @@ fun dayLabel(date: LocalDate, today: LocalDate): String =
 /** What [type] is called: for "Other", the name the user gave it, if any; otherwise its label. */
 @Composable
 fun symptomName(type: SymptomType, otherName: String?): String =
-    otherName?.takeIf { type == SymptomType.OTHER } ?: stringResource(type.label)
+    symptomName(type, otherName, LocalResources.current)
+
+/**
+ * What [type] is called, read from [resources]: for text made outside a composable, such as the
+ * summary PDF.
+ */
+fun symptomName(type: SymptomType, otherName: String?, resources: Resources): String =
+    otherName?.takeIf { type == SymptomType.OTHER } ?: resources.getString(type.label)
 
 /**
  * What [type] is called inside a sentence: the label in lower case ("fatigue"), but the name of
@@ -87,52 +95,71 @@ fun symptomName(type: SymptomType, otherName: String?): String =
  */
 @Composable
 fun nameInSentence(type: SymptomType, otherName: String?): String =
+    nameInSentence(type, otherName, LocalResources.current)
+
+/** What [type] is called inside a sentence, read from [resources]. */
+private fun nameInSentence(type: SymptomType, otherName: String?, resources: Resources): String =
     otherName?.takeIf { type == SymptomType.OTHER }
-        ?: stringResource(type.label).lowercase(Locale.ENGLISH)
+        ?: resources.getString(type.label).lowercase(Locale.ENGLISH)
 
 /**
  * The question over the slider for [type]: "How strong is your fatigue? (optional)", "How strong
  * are your sleep problems? (optional)", or "How strong is it? (optional)" for "Other" not named yet
- * (design: M3, "Check-in · Other, not named yet"). A name the user gave "Other" takes "is".
+ * (design: M3, "Check-in · Other, not named yet"). A name the user gave "Other" takes "is". When a
+ * caregiver logs for the patient [caregiverOf], it names them: "How strong is Alex's nausea?"
+ * (design: M3, "Log for Alex").
  */
 @Composable
-fun strengthQuestion(type: SymptomType, otherName: String?): String =
-    when {
-      type == SymptomType.OTHER && otherName == null ->
-          stringResource(R.string.symptom_add_strength_question_other)
-      type in PLURAL_LABELS ->
-          stringResource(
-              R.string.symptom_add_strength_question_plural,
-              nameInSentence(type, otherName),
-          )
-      else ->
-          stringResource(R.string.symptom_add_strength_question, nameInSentence(type, otherName))
-    }
+fun strengthQuestion(type: SymptomType, otherName: String?, caregiverOf: String? = null): String {
+  if (type == SymptomType.OTHER && otherName == null) {
+    return stringResource(R.string.symptom_add_strength_question_other)
+  }
+  val name = nameInSentence(type, otherName)
+  val plural = type in PLURAL_LABELS
+  return when {
+    caregiverOf == null && plural ->
+        stringResource(R.string.symptom_add_strength_question_plural, name)
+    caregiverOf == null -> stringResource(R.string.symptom_add_strength_question, name)
+    plural -> stringResource(R.string.symptom_add_strength_question_plural_for, caregiverOf, name)
+    else -> stringResource(R.string.symptom_add_strength_question_for, caregiverOf, name)
+  }
+}
 
 /** The symptoms whose label is a plural ("Sleep problems"), so a sentence says "are" about them. */
 private val PLURAL_LABELS = setOf(SymptomType.SLEEP_PROBLEMS)
 
 /** What the entry is about: the names of its symptoms, e.g. "Fatigue, Hiccups". */
-@Composable fun SymptomEntry.title(): String = types.map { nameOf(it) }.joinToString(", ")
+@Composable fun SymptomEntry.title(): String = title(LocalResources.current)
+
+/** What the entry is about, read from [resources]: for text made outside a composable. */
+fun SymptomEntry.title(resources: Resources): String =
+    types.joinToString(", ") { symptomName(it, otherName, resources) }
 
 /**
  * The symptoms given a strength, said in words in the order they were picked: "Moderate fatigue ·
  * mild nausea" (design: M3, "Journal · My symptoms"). The name of "Other" is kept as the user typed
  * it. `null` for an entry without strengths, as one saved before them.
  */
-@Composable
-fun SymptomEntry.strengthsInWords(): String? {
+@Composable fun SymptomEntry.strengthsInWords(): String? = strengthsInWords(LocalResources.current)
+
+/**
+ * The symptoms given a strength, said in words, read from [resources] and in their language: for
+ * text made outside a composable.
+ */
+fun SymptomEntry.strengthsInWords(resources: Resources): String? {
   // French begins with the symptom label, which may be a name entered by the user.
-  val symptomFirst = LocalConfiguration.current.locales[0].language == Locale.FRENCH.language
+  val symptomFirst = resources.configuration.locales[0].language == Locale.FRENCH.language
   val phrases =
       strengthsInOrder().map { (type, strength) ->
-        val name = if (symptomFirst) nameOf(type) else nameInSentence(type, otherName)
-        val severity = stringResource(Severity.of(strength).label).lowercase(Locale.ENGLISH)
-        stringResource(R.string.symptom_strength_in_words, severity, name)
+        val name =
+            if (symptomFirst) symptomName(type, otherName, resources)
+            else nameInSentence(type, otherName, resources)
+        val severity = resources.getString(Severity.of(strength).label).lowercase(Locale.ENGLISH)
+        resources.getString(R.string.symptom_strength_in_words, severity, name)
       }
   if (phrases.isEmpty()) return null
   val joined = phrases.reduce { all, phrase ->
-    stringResource(R.string.symptom_journal_summary, all, phrase)
+    resources.getString(R.string.symptom_journal_summary, all, phrase)
   }
   if (symptomFirst) return joined
   return joined.replaceFirstChar { it.titlecase(Locale.ENGLISH) }

@@ -24,6 +24,9 @@ import java.time.LocalDate
  * @property answeredAt when the patient confirmed or rejected a caregiver's prescription, by the
  *   server's clock; `null` before they answer, before the server has it, and for prescriptions
  *   answered before this was recorded
+ * @property note the patient's own free text about it, like "take with food"; `null` when there is
+ *   none. The app only shows it: it never sorts by it, reminds from it or logs it, as it can hold
+ *   health details
  */
 data class Prescription(
     val id: String,
@@ -37,6 +40,7 @@ data class Prescription(
     val editedBy: String? = null,
     val editedByName: String? = null,
     val answeredAt: Instant? = null,
+    val note: String? = null,
 ) {
   /** Whether the patient confirmed it: theirs always are, a caregiver's once they confirm it. */
   val isConfirmed: Boolean
@@ -50,6 +54,7 @@ data class Prescription(
   fun isValid(): Boolean =
       id.isNotBlank() &&
           (prescribedBy == null || prescribedBy.length <= MAX_PRESCRIBED_BY_LENGTH) &&
+          (note == null || note.length <= MAX_NOTE_LENGTH) &&
           medications.size in 1..MAX_MEDICATIONS &&
           medications.all { it.isValid() && it.prescriptionId == id } &&
           medications.distinctBy { it.id }.size == medications.size &&
@@ -71,6 +76,8 @@ data class Prescription(
     const val MAX_MEDICATIONS = 20
     /** Keep in sync with `firestore.rules` (isValidAttribution). */
     const val MAX_ADDED_BY_NAME_LENGTH = 50
+    /** Keep in sync with `firestore.rules`. */
+    const val MAX_NOTE_LENGTH = 500
   }
 }
 
