@@ -182,7 +182,11 @@ Run these before every push and make sure they pass:
 
 ## Pull requests
 
-- Never push to `main`. Work on a branch and open a pull request. Merge only with one approving review and a green CI (tests + SonarCloud): a team rule, since `main`'s branch protection doesn't require the checks.
+- Never push to `main`. Work on a branch and open a pull request. `main`'s branch protection enforces one approving review and the required CI checks, including for administrators.
+  - Required GitHub Actions checks: `Hospital proxy`, `Checks`, `Lint`, `Release build`, `Build APKs`, all six `Connected tests (1/6)` through `Connected tests (6/6)`, and `SonarCloud analysis`.
+  - `SonarCloud Code Analysis`, supplied by the SonarQube Cloud app, must also pass: it is the quality-gate result, separate from the Actions job that uploads the analysis. Existing SonarCloud thresholds still apply.
+  - Pending, failed or cancelled required checks block merging. Use the existing failed-job rerun procedure for flakes; never bypass or remove a required check to merge a failing PR.
+  - When CI check names or the shard count change, update main's required checks and this list together, or GitHub can wait for a check that no longer runs.
 - Branch names: `feature/<short-name>`, `fix/<short-name>`, `chore/<short-name>`, `ci/<short-name>`, `docs/<short-name>`. Never rename the branch of an open PR: GitHub closes the PR.
 - PR titles follow the same convention as commit titles.
 - Fill in the [PR template](.github/PULL_REQUEST_TEMPLATE.md). Put `Closes #<issue>` in the description so the issue closes on merge. When a task takes several PRs, the earlier ones write `Part of #<issue>` instead, and the issue stays In Development until the last one, which writes `Closes #<issue>` and moves it to In review. GitHub doesn't close a parent when its last sub-issue closes: if the PR finishes a story's last task, also write `Closes #<story>` after ticking its acceptance criteria.

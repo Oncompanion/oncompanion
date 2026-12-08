@@ -11,19 +11,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
@@ -71,8 +66,6 @@ import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.common.rememberDayFormatter
 import com.github.se.oncompanion.ui.theme.Spacing
-import com.github.se.oncompanion.ui.theme.elevation1
-import com.github.se.oncompanion.ui.theme.full
 import com.github.se.oncompanion.ui.theme.lakeColors
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -262,23 +255,12 @@ fun PrescriptionsContent(
  */
 @Composable
 private fun AddDock(onAdd: () -> Unit, onScan: () -> Unit, aboveTabBar: Boolean) {
-  val shape =
-      MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0))
+  // 3-button navigation sits on a side when the phone is held sideways, and at the bottom unless
+  // the tab bar is there
   val sides =
       if (aboveTabBar) WindowInsetsSides.Horizontal
       else WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-  Surface(
-      color = MaterialTheme.lakeColors.stone.card,
-      shape = shape,
-      modifier = Modifier.fillMaxWidth().elevation1(shape).testTag(C.Tag.prescriptions_add_dock),
-  ) {
-    AddButtons(
-        onAdd,
-        onScan,
-        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
-            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
-    )
-  }
+  Dock(C.Tag.prescriptions_add_dock, sides) { AddButtons(onAdd, onScan, it) }
 }
 
 /** The two ways to add a prescription: Scan, the main action, then Enter manually. */
@@ -532,78 +514,6 @@ private fun MedicationRow(
   }
 }
 
-/**
- * Where a medication is: a teal chip with a dot while it is in its recorded period, a stone one
- * before it starts and once it ended. The words say it, not only the color.
- */
-@Composable
-private fun StatusChip(
-    status: MedicationStatus,
-    dayFormat: DateTimeFormatter,
-    testTag: String,
-    modifier: Modifier = Modifier,
-) {
-  val text =
-      when (status) {
-        is MedicationStatus.Active ->
-            stringResource(R.string.prescriptions_status_active, dayFormat.format(status.until))
-        MedicationStatus.Ongoing -> stringResource(R.string.prescriptions_status_ongoing)
-        is MedicationStatus.Completed ->
-            stringResource(R.string.prescriptions_status_completed, dayFormat.format(status.on))
-        is MedicationStatus.Upcoming ->
-            stringResource(R.string.prescriptions_status_upcoming, dayFormat.format(status.starts))
-      }
-  val running = status is MedicationStatus.Active || status == MedicationStatus.Ongoing
-  Chip(
-      text,
-      modifier = modifier,
-      testTag = testTag,
-      container =
-          if (running) MaterialTheme.colorScheme.primaryContainer
-          else MaterialTheme.lakeColors.stone.chip,
-      content =
-          if (running) MaterialTheme.colorScheme.onPrimaryContainer
-          else MaterialTheme.colorScheme.onSurfaceVariant,
-      dot = if (running) MaterialTheme.colorScheme.primary else null,
-  )
-}
-
-/** A small pill with [text], after an optional [dot] of that color. */
-@Composable
-private fun Chip(
-    text: String,
-    container: Color,
-    content: Color,
-    modifier: Modifier = Modifier,
-    testTag: String? = null,
-    dot: Color? = null,
-) {
-  Surface(
-      shape = MaterialTheme.shapes.full,
-      color = container,
-      contentColor = content,
-      modifier = modifier,
-  ) {
-    Row(
-        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xxs),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-    ) {
-      if (dot != null)
-          Surface(
-              shape = MaterialTheme.shapes.full,
-              color = dot,
-              modifier = Modifier.size(DOT_SIZE),
-          ) {}
-      Text(
-          text,
-          style = MaterialTheme.typography.labelMedium,
-          modifier = testTag?.let { Modifier.testTag(it) } ?: Modifier,
-      )
-    }
-  }
-}
-
 @Composable
 private fun Chevron() {
   Icon(
@@ -773,15 +683,8 @@ private fun ErrorState(caregiverOf: String?, onRetry: () -> Unit) {
   }
 }
 
-/** Who prescribed it, unless it wasn't entered. */
-private val Prescription.prescriber: String?
-  get() = prescribedBy?.trim()?.takeIf { it.isNotEmpty() }
-
 /** The border of a prescription waiting for the patient, as around a field to check (DESIGN.md). */
 private val DAWN_BORDER = 1.5.dp
-
-/** The dot of a medication's chip while it is in its recorded period (DESIGN.md, Chips). */
-private val DOT_SIZE = 6.dp
 
 /** The chevron of a card that opens its prescription. */
 private val CHEVRON_SIZE = 20.dp

@@ -117,6 +117,8 @@ import com.github.se.oncompanion.ui.symptom.SymptomJournalViewModel
 import com.github.se.oncompanion.ui.symptom.SymptomSummaryScreen
 import com.github.se.oncompanion.ui.symptom.SymptomSummaryViewModel
 import com.github.se.oncompanion.ui.symptom.label
+import com.github.se.oncompanion.ui.tour.CaregiverTour
+import com.github.se.oncompanion.ui.tour.PatientTour
 import java.time.Clock
 import java.time.LocalDate
 
@@ -314,7 +316,7 @@ private class SessionGraph(
   }
 }
 
-/** Signing in, checking the account at startup, and onboarding. */
+/** Signing in, checking the account at startup, onboarding, and the tour that follows it. */
 private fun NavGraphBuilder.accountGraphs(graph: SessionGraph) =
     with(graph) {
       navigation(startDestination = Screen.SIGN_IN, route = Route.AUTH) {
@@ -364,17 +366,47 @@ private fun NavGraphBuilder.accountGraphs(graph: SessionGraph) =
         composable(Screen.ONBOARDING_INFORMATION) { entry ->
           InformationScreen(
               viewModel = onboardingViewModel(navController, entry),
-              // Onboarding is done: Back must not return to it. A caregiver then joins a circle
-              onSaved = { role ->
-                navigationActions.navigateAndClearBackStack(
-                    if (role == Role.CAREGIVER) Route.JOIN_CIRCLE else Route.OVERVIEW
-                )
-              },
+              // Onboarding is done: Back must not return to it. The tour comes first
+              onSaved = { role -> navigationActions.navigateAndClearBackStack(Screen.tour(role)) },
               onSignedOut = signOut,
               credentialProvider = credentialProvider,
           )
         }
       }
+
+      composable(
+          Screen.TOUR,
+          arguments =
+              listOf(
+                  navArgument(Screen.TOUR_ROLE) { type = NavType.StringType },
+                  navArgument(Screen.TOUR_FROM_SETTINGS) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                  },
+              ),
+      ) { entry ->
+        TourRoute(graph, entry)
+      }
+    }
+
+/** The tour after onboarding or from Settings, which leaves for the role's first screen or back. */
+@Composable
+private fun TourRoute(graph: SessionGraph, entry: NavBackStackEntry) =
+    with(graph) {
+      // The route always carries both: its role is required, fromSettings has a default
+      val args = entry.savedStateHandle
+      val role =
+          if (args.get<String>(Screen.TOUR_ROLE) == Role.CAREGIVER.name) Role.CAREGIVER
+          else Role.PATIENT
+      val fromSettings = args.get<Boolean>(Screen.TOUR_FROM_SETTINGS) == true
+      // Skip and Finish lead to the same place: back to Settings, or the role's first screen,
+      // which Back can't leave for the tour
+      val leave = {
+        if (fromSettings) navigationActions.goBack()
+        else navigationActions.navigateAndClearBackStack(firstRouteOf(role))
+      }
+      if (role == Role.CAREGIVER) CaregiverTour(onSkip = leave, onFinish = leave)
+      else PatientTour(onSkip = leave, onFinish = leave)
     }
 
 /** Where a caregiver starts: joining a circle, then choosing whose care to follow. */
@@ -908,7 +940,19 @@ private fun NavGraphBuilder.careCircleGraph(graph: SessionGraph) =
 private fun NavGraphBuilder.settingsAndProfileGraphs(graph: SessionGraph) =
     with(graph) {
       navigation(startDestination = Screen.SETTINGS, route = Route.SETTINGS) {
-        composable(Screen.SETTINGS) {
+        composable(
+            Screen.SETTINGS,
+            arguments =
+                listOf(
+                    navArgument(Screen.SETTINGS_TOUR_ROLE) {
+                      type = NavType.StringType
+                      nullable = true
+                    }
+                ),
+        ) { entry ->
+          // The role comes from Profile, which read it: without it, Settings offers no tour
+          val tourRole =
+              entry.savedStateHandle.get<String>(Screen.SETTINGS_TOUR_ROLE)?.let(Role::valueOf)
           SettingsScreen(
               viewModel { SettingsViewModel() },
               onBack = navigationActions::goBack,
@@ -916,6 +960,10 @@ private fun NavGraphBuilder.settingsAndProfileGraphs(graph: SessionGraph) =
               onLanguage = { navigationActions.navigateTo(Screen.LANGUAGE) },
               onDateTime = { navigationActions.navigateTo(Screen.DATE_TIME_SETTINGS) },
               onNotifications = { navigationActions.navigateTo(Screen.NOTIFICATION_SETTINGS) },
+              onTour =
+                  tourRole?.let { role ->
+                    { navigationActions.navigateTo(Screen.tour(role, fromSettings = true)) }
+                  },
           )
         }
         composable(Screen.NOTIFICATION_SETTINGS) {
@@ -957,7 +1005,7 @@ private fun NavGraphBuilder.settingsAndProfileGraphs(graph: SessionGraph) =
           ProfileScreen(
               onBack = navigationActions::goBack,
               onEdit = { navigationActions.navigateTo(Screen.EDIT_PROFILE) },
-              onSettings = { navigationActions.navigateTo(Route.SETTINGS) },
+              onSettings = { role -> navigationActions.navigateTo(Screen.settings(role)) },
               onSignedOut = signOut,
               viewModel = viewModel { ProfileViewModel() },
               credentialProvider = credentialProvider,
