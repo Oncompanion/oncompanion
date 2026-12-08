@@ -111,7 +111,8 @@ service cloud.firestore {
           && confirmationOf(data) in ['CONFIRMED', 'PENDING', 'REJECTED']
           && (data.get('addedBy', null) != null || confirmationOf(data) == 'CONFIRMED')
           // Editor metadata is optional on old records and is always stored as a complete pair.
-          && (isNotEdited(data)
+          // The time of an edit may stay without it: the patient's edit removes only the pair.
+          && (!data.keys().hasAny(['editedBy', 'editedByName'])
               || (data.get('editedBy', null) is string
                   && data.editedBy.size() > 0
                   && data.get('editedByName', null) is string
@@ -166,9 +167,10 @@ service cloud.firestore {
           && data.addedBy == get(path).data.addedBy
           && data.addedByName == get(path).data.addedByName
           // Rejection moves the last caregiver editor with the prescription, without forging it.
+          // The time of the edit may be left out: the app doesn't keep it.
           && data.get('editedBy', null) == get(path).data.get('editedBy', null)
           && data.get('editedByName', null) == get(path).data.get('editedByName', null)
-          && data.get('editedAt', null) == get(path).data.get('editedAt', null);
+          && keepsEditTime(data, get(path).data);
     }
 
     // Keep the limits in sync with SymptomEntry (MIN_INTENSITY, MAX_INTENSITY, MAX_NOTES_LENGTH,
