@@ -122,10 +122,13 @@ data class PlanningUiState(
   val canGoToNextPeriod: Boolean
     get() = period.moved(selectedDate, 1) != null
 
-  /** The day Add opens on: in a grid, [today] when the grid shows it, else its first day. */
+  /**
+   * The day Add opens on: the selected day in List and Month, which show it; in an hour grid,
+   * [today] when the grid shows it, else its first day.
+   */
   val addDate: LocalDate
     get() =
-        if (view == PlanningView.LIST) selectedDate
+        if (view == PlanningView.LIST || view == PlanningView.MONTH) selectedDate
         else today.takeIf { it in period } ?: period.start
 
   /** The days a grid shows: its [period], cut at the last supported day of year 9999. */

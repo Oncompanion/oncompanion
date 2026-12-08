@@ -234,20 +234,22 @@ fun PlanningContent(
   // The bar keeps a fixed height: at a large font the switcher's labels wouldn't fit in it, so on a
   // short window it scrolls with the calendar instead
   val switcherInBar = compact && !largeText
+  val isMonth = state.view == PlanningView.MONTH
   // On portrait windows, large text keeps Add in the bar and leaves the full width for labels.
-  val addInBar = showAdd && largeText && !isCompactHeight()
-  val floatingAdd = showAdd && !addInBar
+  // Month puts its own + beside the month's arrows
+  val addInBar = showAdd && largeText && !isCompactHeight() && !isMonth
+  val floatingAdd = showAdd && !addInBar && !isMonth
   // The Add button grows with the font: the list ends that far below it, so its last row can scroll
   // clear of the button (a floating action never covers another one)
   var addHeight by remember { mutableStateOf(0.dp) }
   val listEnd = if (floatingAdd) addHeight + Spacing.lg * 2 else Spacing.lg
   val isWeek = state.view == PlanningView.WEEK
-  // Only List and Week are built: the other views say they're coming and the current one stays
+  // Three days isn't built: it says it's coming and the current view stays
   val snackbar = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
   val comingSoon = stringResource(R.string.planning_view_coming_soon)
   val onSelectView: (PlanningView) -> Unit = { view ->
-    if (view == PlanningView.LIST || view == PlanningView.WEEK) {
+    if (view != PlanningView.THREE_DAYS) {
       actions.onSelectView(view)
     } else {
       scope.launch {
@@ -304,6 +306,33 @@ fun PlanningContent(
               caregiverOf,
               gridEnd = listEnd,
               scrollsTop = compact || largeFont || reminderNotice != null,
+              modifier = Modifier.weight(1f),
+          ) {
+            PlanningHeader(
+                state,
+                today,
+                locale,
+                actions,
+                caregiverOf,
+                showSwitcher = !switcherInBar,
+                onSelectView = onSelectView,
+                withDays = false,
+            )
+            reminderNotice?.invoke()
+          }
+          return@Column
+        }
+        if (isMonth) {
+          PlanningMonth(
+              state,
+              zoneId,
+              locale,
+              now,
+              actions,
+              caregiverOf,
+              sideBySide = isCompactHeight(),
+              pinsTop = !compact && !largeFont,
+              listEnd = listEnd,
               modifier = Modifier.weight(1f),
           ) {
             PlanningHeader(

@@ -1034,6 +1034,7 @@ class M1EndToEndTest {
       scrollPlanningTo(text)
       ui.waitFor(hasText(text)).assertIsDisplayed()
     }
+    openConfirmedEventFromMonth(title)
     ui.open(C.Tag.bottom_navigation_tab_overview, hasTestTag(C.Tag.overview_greeting))
   }
 
@@ -1261,6 +1262,24 @@ class M1EndToEndTest {
     )
     // The waitFor above is the check: nothing clicks through onboarding, so reaching the greeting
     // means it was skipped
+  }
+
+  /**
+   * In Planning's Month, tomorrow lists the confirmed event, and its row opens it; back on
+   * Planning, the List is shown again. Tomorrow is in this month's grid unless the month ends on a
+   * Sunday.
+   */
+  private fun openConfirmedEventFromMonth(title: String) {
+    ui.tag(C.Tag.planning_view_month).performClick()
+    ui.tag(C.Tag.planning_month_grid)
+    val tomorrow = C.Tag.planningMonthDay(LocalDate.now().plusDays(1).toString())
+    if (!ui.exists(hasTestTag(tomorrow))) ui.tag(C.Tag.planning_next).performClick()
+    ui.waitFor(hasTestTag(tomorrow)).performClick()
+    scrollPlanningTo(title)
+    ui.open(hasText(title), hasTestTag(C.Tag.event_detail_back))
+    // Back on Month: the grid scrolled away with the rows, the switcher stays
+    ui.open(C.Tag.event_detail_back, hasTestTag(C.Tag.planning_view_month) and isSelected())
+    ui.tag(C.Tag.planning_view_list).performClick()
   }
 
   // ---- helpers ----
