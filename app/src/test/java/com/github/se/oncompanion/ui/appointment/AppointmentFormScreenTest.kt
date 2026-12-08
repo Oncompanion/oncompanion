@@ -402,6 +402,7 @@ class AppointmentFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeKeepsCloseAndSaveFullyVisible() {
     show(state().copy(title = "Visit", time = LocalTime.NOON))
@@ -410,6 +411,7 @@ class AppointmentFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun timeDialogActionsFitASmallLandscapePhone() {
     show(state().copy(time = LocalTime.of(9, 15)))
