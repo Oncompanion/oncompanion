@@ -1336,6 +1336,7 @@
     <!-- … while nobody is in the circle yet (a "+" on the button) -->
     <string name="circle_button_add">Your circle, add someone</string>
     <!-- Caregiver appointment reminders -->
+    <string name="caregiver_event_reminder_title">%1$s · %2$s</string>
     <string name="caregiver_appointment_reminder_title">%1$s · %2$s</string>
     <!-- Caregiver medication reminders -->
     <!-- Title of a caregiver's medication reminder: %1$s is the patient's first name, %2$s the medication's name -->
