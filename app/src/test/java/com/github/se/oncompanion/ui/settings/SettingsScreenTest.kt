@@ -209,12 +209,14 @@ class SettingsScreenTest {
               {},
               onDateTime = {},
               textSizePercent = 200,
+              onTour = {},
           )
         }
       }
     }
     compose.onNodeWithTag(C.Tag.settings_appearance).performScrollTo().assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.settings_text_size).performScrollTo().assertIsFullyVisible()
+    compose.onNodeWithTag(C.Tag.settings_tour).performScrollTo().assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.settings_back).assertIsFullyVisible()
   }
 }
