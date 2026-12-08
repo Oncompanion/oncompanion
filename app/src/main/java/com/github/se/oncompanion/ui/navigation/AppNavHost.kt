@@ -896,7 +896,8 @@ private fun SessionNavHost(
               ),
       ) { entry ->
         // The role comes from Profile, which read it: without it, Settings offers no tour
-        val tourRole = entry.arguments?.getString(Screen.SETTINGS_TOUR_ROLE)?.let(Role::valueOf)
+        val tourRole =
+            entry.savedStateHandle.get<String>(Screen.SETTINGS_TOUR_ROLE)?.let(Role::valueOf)
         SettingsScreen(
             viewModel { SettingsViewModel() },
             onBack = navigationActions::goBack,
