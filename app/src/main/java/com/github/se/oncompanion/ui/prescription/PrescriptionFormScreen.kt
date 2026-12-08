@@ -122,7 +122,7 @@ fun PrescriptionFormScreen(
   val currentOnRejected by rememberUpdatedState(onRejected)
   LaunchedEffect(uiState.save) {
     if (uiState.save == SavePhase.SAVED) {
-      if (uiState.wasRejected) currentOnRejected() else currentOnSaved()
+      if (uiState.review == PrescriptionReview.REJECTED) currentOnRejected() else currentOnSaved()
     }
   }
 

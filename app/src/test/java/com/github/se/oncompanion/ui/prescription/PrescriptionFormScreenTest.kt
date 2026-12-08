@@ -211,12 +211,12 @@ class PrescriptionFormScreenTest {
             onSaveAnyway = { events += "saveAnyway" },
             onReject = {
               events += "reject"
-              uiState = uiState.copy(isConfirmingRejection = true)
+              uiState = uiState.copy(review = PrescriptionReview.CONFIRMING_REJECTION)
             },
             onConfirmRejection = { events += "confirmRejection" },
             onCancelRejection = {
               events += "cancelRejection"
-              uiState = uiState.copy(isConfirmingRejection = false)
+              uiState = uiState.copy(review = PrescriptionReview.TO_CONFIRM)
             },
             caregiverOf = caregiverOf,
             reminderActions =
@@ -1117,7 +1117,7 @@ class PrescriptionFormScreenTest {
 
   // ---------- The patient reviews a caregiver's prescription ----------
 
-  private val toConfirm = filled.copy(isEditing = true, isToConfirm = true)
+  private val toConfirm = filled.copy(isEditing = true, review = PrescriptionReview.TO_CONFIRM)
 
   @Test
   fun toConfirm_asksToCheckIt_thenConfirmOrReject() {
@@ -1195,7 +1195,7 @@ class PrescriptionFormScreenTest {
   }
 
   private fun rejectDialog_isFullyVisible() {
-    setContent(toConfirm.copy(isConfirmingRejection = true))
+    setContent(toConfirm.copy(review = PrescriptionReview.CONFIRMING_REJECTION))
 
     node(C.Tag.prescription_reject_confirm).assertIsFullyVisible()
     node(C.Tag.prescription_reject_cancel).assertIsFullyVisible()
