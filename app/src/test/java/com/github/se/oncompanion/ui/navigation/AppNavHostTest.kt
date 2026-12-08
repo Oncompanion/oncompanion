@@ -564,30 +564,132 @@ class AppNavHostTest {
   }
 
   @Test
-  fun caregiverOnboarding_endsOnJoinACareCircle_whichBackCantLeave() {
-    val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = "caregiver") })
-    runBlocking { auth.signInWithGoogle("token") }
-    val profiles = FakeUserProfileRepository()
-    UserProfileRepositoryProvider.repository = profiles
-    setNavHost(Route.ONBOARDING, authRepository = auth)
-
-    composeTestRule.onNodeWithTag(C.Tag.onboarding_role_caregiver).performScrollTo().performClick()
-    composeTestRule.onNodeWithTag(C.Tag.onboarding_continue_button).performScrollTo().performClick()
-    composeTestRule.onNodeWithTag(C.Tag.onboarding_first_name_field).performTextInput("Sam")
-    composeTestRule.onNodeWithTag(C.Tag.onboarding_save_button).performScrollTo().performClick()
-
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodesWithTag(C.Tag.join_circle_screen).fetchSemanticsNodes().isNotEmpty()
-    }
+  fun caregiverOnboarding_offersTheTour_thenSkipJoinsACircle_whichBackCantLeave() {
+    val profiles = onboardUntilTheTour("caregiver", Role.CAREGIVER)
+    assertTourStep(1, 8)
     composeTestRule.runOnIdle {
       assertEquals(Role.CAREGIVER, profiles.profiles["caregiver"]?.role)
-      assertEquals(Screen.JOIN_CIRCLE, NavigationActions(navController).currentRoute())
-      // Onboarding is done: Back doesn't return to it
+      assertEquals(Screen.TOUR, NavigationActions(navController).currentRoute())
+    }
+
+    composeTestRule.onNodeWithTag(C.Tag.tour_skip).performClick()
+
+    waitForTag(C.Tag.join_circle_screen)
+    // Onboarding and its tour are done: Back returns to neither
+    composeTestRule.runOnIdle {
+      assertNull(navController.previousBackStackEntry)
       NavigationActions(navController).goBack()
     }
     composeTestRule.onNodeWithTag(C.Tag.join_circle_screen).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.onboarding_information_screen).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.tour_overlay).assertDoesNotExist()
   }
+
+  @Test
+  fun patientOnboarding_offersTheTour_thenFinishingItOpensTheOverview() {
+    onboardUntilTheTour("patient", Role.PATIENT)
+    assertTourStep(1, 10)
+
+    repeat(10) { composeTestRule.onNodeWithTag(C.Tag.tour_next).performClick() }
+
+    waitForTag(C.Tag.overview_screen)
+    composeTestRule.onNodeWithTag(C.Tag.tour_overlay).assertDoesNotExist()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.OVERVIEW, NavigationActions(navController).currentRoute())
+      assertNull(navController.previousBackStackEntry)
+    }
+  }
+
+  @Test
+  fun backOnTheTourFirstStep_leavesItLikeSkip() {
+    onboardUntilTheTour("patient", Role.PATIENT)
+
+    Espresso.pressBack()
+
+    waitForTag(C.Tag.overview_screen)
+    composeTestRule.runOnIdle { assertNull(navController.previousBackStackEntry) }
+  }
+
+  @Test
+  fun theTourAfterOnboarding_keepsItsStepWhenRestored_thenStillLeavesForTheOverview() {
+    val restoration = StateRestorationTester(composeTestRule)
+    onboardUntilTheTour("patient", Role.PATIENT, restoration)
+    repeat(2) { composeTestRule.onNodeWithTag(C.Tag.tour_next).performClick() }
+    assertTourStep(3, 10)
+
+    restoration.emulateSavedInstanceStateRestore()
+
+    assertTourStep(3, 10)
+    composeTestRule.onNodeWithTag(C.Tag.tour_skip).performClick()
+    waitForTag(C.Tag.overview_screen)
+    composeTestRule.onNodeWithTag(C.Tag.tour_overlay).assertDoesNotExist()
+  }
+
+  @Test
+  fun aReminderTappedDuringTheTour_opensOnceTheTourIsLeft() {
+    var handled = 0
+    onboardUntilTheTour(
+        "patient",
+        Role.PATIENT,
+        reminder = ReminderTarget(ReminderTarget.Kind.APPOINTMENT, "a1"),
+        // Like the activity, it hands the reminder over once
+        onReminderHandled = { handled++ == 0 },
+    )
+    // Not even asked while the tour shows
+    composeTestRule.runOnIdle { assertEquals(0, handled) }
+
+    composeTestRule.onNodeWithTag(C.Tag.tour_skip).performClick()
+
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      NavigationActions(navController).currentRoute() == Screen.APPOINTMENT_DETAIL
+    }
+    composeTestRule.runOnIdle {
+      assertEquals(
+          "a1",
+          navController.currentBackStackEntry?.arguments?.getString(Screen.APPOINTMENT_ID),
+      )
+    }
+  }
+
+  /**
+   * Signs [uid] in and onboards them as [role], named Sam, until their tour shows. The saved
+   * profiles are returned.
+   */
+  private fun onboardUntilTheTour(
+      uid: String,
+      role: Role,
+      restoration: StateRestorationTester? = null,
+      reminder: ReminderTarget? = null,
+      onReminderHandled: () -> Boolean = { true },
+  ): FakeUserProfileRepository {
+    val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = uid) })
+    runBlocking { auth.signInWithGoogle("token") }
+    val profiles = FakeUserProfileRepository()
+    UserProfileRepositoryProvider.repository = profiles
+    setNavHost(
+        Route.ONBOARDING,
+        authRepository = auth,
+        restoration = restoration,
+        reminder = reminder,
+        onReminderHandled = onReminderHandled,
+    )
+    if (role == Role.CAREGIVER) {
+      composeTestRule
+          .onNodeWithTag(C.Tag.onboarding_role_caregiver)
+          .performScrollTo()
+          .performClick()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.onboarding_continue_button).performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.onboarding_first_name_field).performTextInput("Sam")
+    composeTestRule.onNodeWithTag(C.Tag.onboarding_save_button).performScrollTo().performClick()
+    waitForTag(C.Tag.tour_overlay)
+    return profiles
+  }
+
+  /** The tour shows its step [step] of [count]. */
+  private fun assertTourStep(step: Int, count: Int) =
+      composeTestRule
+          .onNodeWithTag(C.Tag.tour_progress)
+          .assertTextEquals(context.getString(R.string.tour_progress, step, count))
 
   @Test
   fun joinACareCircle_withAValidCode_joinsThenOpensTheirCare() {
