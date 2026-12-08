@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.notification.CircleItem
 import com.github.se.oncompanion.model.carecircle.CarePermission
+import com.github.se.oncompanion.model.common.toCalendarDay
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.notification.CircleNotification
@@ -215,12 +216,15 @@ private fun DeletedLines(notification: CircleNotification) {
       style = MaterialTheme.typography.cardTitle,
       modifier = Modifier.testTag(C.Tag.circleSheetDeletedTitle(notification.id)),
   )
-  notification.date?.atZone(ZoneId.systemDefault())?.let { at ->
+  notification.date?.let { date ->
     Detail(
-        if (notification.section == CarePermission.PRESCRIPTIONS) formats.date(at.toLocalDate())
+        // A prescription's day is stored as a calendar day, the same wherever the phone is
+        if (notification.section == CarePermission.PRESCRIPTIONS) formats.date(date.toCalendarDay())
         else
-            listOf(formats.date(at.toLocalDate()), formats.time(at.toLocalTime()))
-                .joinToString(SEPARATOR)
+            date.atZone(ZoneId.systemDefault()).let { at ->
+              listOf(formats.date(at.toLocalDate()), formats.time(at.toLocalTime()))
+                  .joinToString(SEPARATOR)
+            }
     )
   }
 }

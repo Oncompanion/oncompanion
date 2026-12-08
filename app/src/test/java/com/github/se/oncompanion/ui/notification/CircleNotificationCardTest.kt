@@ -43,6 +43,7 @@ import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.notification.CircleItem
 import com.github.se.oncompanion.model.appointment.Appointment
 import com.github.se.oncompanion.model.appointment.AppointmentType
+import com.github.se.oncompanion.model.common.toCalendarDayInstant
 import com.github.se.oncompanion.model.event.Event
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
@@ -71,6 +72,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -547,6 +549,25 @@ class CircleNotificationCardTest {
     cases.forEach { (title, expected) ->
       val id = CircleNotification.idOf(NotificationKind.SYMPTOM_DELETED, title.joinToString("-"))
       compose.onNodeWithTag(C.Tag.circleSheetDeletedTitle(id)).assertTextEquals(expected)
+    }
+  }
+
+  @Test
+  fun aDeletedPrescription_saysTheDayItWasWritten_whereverThePhoneIs() {
+    val before = TimeZone.getDefault()
+    // Lisbon is an hour behind Zurich, where the day is stored at midnight
+    TimeZone.setDefault(TimeZone.getTimeZone("Europe/Lisbon"))
+    try {
+      val card =
+          deletion(
+              NotificationKind.PRESCRIPTION_DELETED,
+              listOf("Ondansetron"),
+              LocalDate.of(2026, 10, 3).toCalendarDayInstant(),
+          )
+      showCards(listOf(card))
+      compose.onNodeWithText("3 Oct 2026").assertIsDisplayed()
+    } finally {
+      TimeZone.setDefault(before)
     }
   }
 
