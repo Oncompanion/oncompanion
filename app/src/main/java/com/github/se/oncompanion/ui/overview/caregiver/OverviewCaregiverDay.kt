@@ -51,9 +51,13 @@ internal fun CaregiverDay(
     uiState: CaregiverOverviewUiState,
     patientName: String,
     actions: CaregiverOverviewActions,
+    modifier: Modifier = Modifier,
 ) {
   Column(
-      Modifier.padding(horizontal = Spacing.lg).padding(top = Spacing.lg, bottom = Spacing.lg),
+      modifier
+          .fillMaxWidth()
+          .padding(horizontal = Spacing.lg)
+          .padding(top = Spacing.lg, bottom = Spacing.lg),
       verticalArrangement = Arrangement.spacedBy(Spacing.md),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
