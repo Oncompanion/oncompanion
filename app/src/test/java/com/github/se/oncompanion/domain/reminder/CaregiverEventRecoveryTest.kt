@@ -40,12 +40,14 @@ class CaregiverEventRecoveryTest {
   private val scheduler = FakeReminderScheduler()
   private val plans = FakeAppointmentReminderPlans()
   private var now = Instant.parse("2030-01-01T12:00:00Z")
-  private val coordinator =
+  private val coordinator = eventCoordinator()
+
+  private fun eventCoordinator(account: AuthRepository = auth) =
       ReconcileCaregiverEventReminders(
           AndroidCaregiverEventReminderText(ApplicationProvider.getApplicationContext<Context>()),
           scheduler,
           plans,
-          auth,
+          account,
           profiles,
           circles,
           events,
@@ -290,6 +292,80 @@ class CaregiverEventRecoveryTest {
         }
     assertEquals(ReminderRestoration.IDLE, recovery(changed).restore())
     assertTrue(scheduler.reminders.isEmpty())
+  }
+
+  @Test
+  fun directRestoreAfterSwitchingAccountsCannotChangeThePreviousOwnersReceipts() = runTest {
+    recovery().restore()
+    scheduler.reminders.clear()
+    scheduler.scheduled.clear()
+    val saved = plans.read("caregiver")
+    for (other in listOf<String?>(null, "other")) {
+      if (other == null) auth.signOut() else auth.signInWithGoogle(other)
+      for (enabled in listOf(true, false)) {
+        assertEquals(
+            "account=$other, enabled=$enabled",
+            EventReminderSync.IDLE,
+            coordinator.restore(
+                "caregiver",
+                JoinedCareCircle("patient", "Alex"),
+                listOf(visit()),
+                setOf("visit"),
+                enabled,
+            ),
+        )
+        assertEquals(saved, plans.read("caregiver"))
+        assertTrue(scheduler.reminders.isEmpty())
+        assertTrue(scheduler.scheduled.isEmpty())
+      }
+    }
+  }
+
+  @Test
+  fun rejectedEntryCannotResumeIfThePreviousAccountReturnsDuringOffRecovery() = runTest {
+    recovery().restore()
+    scheduler.reminders.clear()
+    scheduler.scheduled.clear()
+    val saved = plans.read("caregiver")
+    for (rejectedIdentity in listOf(null, AuthUser("other"))) {
+      var snapshot = rejectedIdentity
+      val changingAccount =
+          object : AuthRepository by auth {
+            // Auth may switch again just after a read; an entry already rejected must stay
+            // rejected.
+            override val currentUser: AuthUser?
+              get() = snapshot.also { snapshot = auth.currentUser }
+          }
+      assertEquals(
+          EventReminderSync.IDLE,
+          eventCoordinator(changingAccount)
+              .restore(
+                  "caregiver",
+                  JoinedCareCircle("patient", "Alex"),
+                  listOf(visit()),
+                  setOf("visit"),
+                  false,
+              ),
+      )
+      assertEquals(saved, plans.read("caregiver"))
+      assertTrue(scheduler.reminders.isEmpty())
+      assertTrue(scheduler.scheduled.isEmpty())
+    }
+  }
+
+  @Test
+  fun patientRecoveryRetriesTakePriorityOverBlockedAlarmsInEitherPatientOrder() = runTest {
+    follow("another")
+    members.unconfirmedMembers = setOf("patient" to "caregiver")
+    scheduler.result = ReminderScheduleResult.EXACT_ALARMS_BLOCKED
+    val patients = circles.joinedCircles("caregiver")
+    for (order in listOf(patients, patients.reversed())) {
+      circles.setJoinedCircles("caregiver", order)
+      scheduler.scheduled.clear()
+      assertEquals(ReminderRestoration.RETRY, recovery().restore())
+      assertEquals(listOf(key("another")), scheduler.scheduled.map { it.key })
+      assertTrue(scheduler.reminders.isEmpty())
+    }
   }
 
   @Test

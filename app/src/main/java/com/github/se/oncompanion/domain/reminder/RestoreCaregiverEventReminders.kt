@@ -51,8 +51,7 @@ class RestoreCaregiverEventReminders(
                 patient.patientUid.isNotBlank() &&
                 patient.patientFirstName.isNotBlank()
         )
-        // Explicit Off applies without reading private data, even when cached membership is
-        // missing.
+        // An explicit Off applies even when membership is unavailable in the cache.
         val enabled =
             if (choice?.events == false) false
             else {
@@ -65,8 +64,7 @@ class RestoreCaregiverEventReminders(
                       CarePermission.EVENTS in membership.member.permissions
               shared && checkNotNull(choice) { "Cached choices unavailable" }.events
             }
-        // Pausing precedes registration/catalogue reads; missing access never reads private
-        // confirmations.
+        // Off pauses receipts without reading private confirmations or event details.
         if (!enabled) coordinator.restore(owner, patient, emptyList(), emptySet(), false).outcome()
         else {
           val ids = registrations.getCachedRegisteredEventIds(patient.patientUid)
