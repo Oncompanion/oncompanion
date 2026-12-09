@@ -180,6 +180,7 @@ fun SymptomJournalContent(
                 hasAddButton = uiState.canAdd,
                 onEntryClick = onEntryClick,
                 onSummaryClick = onSummaryClick.takeIf { uiState.canOpenSummary },
+                caregiverOf = caregiverOf,
             )
       }
     }
@@ -217,7 +218,8 @@ private fun EmptyJournal(hint: String, modifier: Modifier = Modifier) {
 /**
  * The days, newest first, each under its header with its entries in one white card, below the
  * week's card and "Symptoms summary" when [onSummaryClick] is given. Each entry stays its own lazy
- * item, so a long day still loads only what is on screen.
+ * item, so a long day still loads only what is on screen. The week's card names the patient
+ * [caregiverOf] in their caregiver's view.
  */
 @Composable
 private fun JournalList(
@@ -226,6 +228,7 @@ private fun JournalList(
     hasAddButton: Boolean,
     onEntryClick: (String) -> Unit,
     onSummaryClick: (() -> Unit)?,
+    caregiverOf: String?,
 ) {
   // The week's summary, if something was logged this week
   val week = remember(days, today) { weekSummaryOf(days, today) }
@@ -241,7 +244,9 @@ private fun JournalList(
                   if (hasAddButton) LakeButtonDefaults.MinHeight + Spacing.lg * 2 else Spacing.lg,
           ),
   ) {
-    week?.let { item(key = "week") { WeekCard(it, Modifier.padding(top = Spacing.sm)) } }
+    week?.let {
+      item(key = "week") { WeekCard(it, Modifier.padding(top = Spacing.sm), caregiverOf) }
+    }
     onSummaryClick?.let {
       item(key = "summary") {
         LakeButton(

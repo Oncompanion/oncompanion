@@ -176,7 +176,7 @@ class PrescriptionNoteTest {
             filled,
             filled.copy(isEditing = true),
             filled.copy(isScanned = true),
-            filled.copy(isEditing = true, isToConfirm = true),
+            filled.copy(isEditing = true, review = PrescriptionReview.TO_CONFIRM),
         )) {
       uiState = state
       if (state == filled) setContent(state)

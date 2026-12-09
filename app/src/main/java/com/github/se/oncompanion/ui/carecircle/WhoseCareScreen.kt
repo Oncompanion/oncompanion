@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,20 +28,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
+import com.github.se.oncompanion.ui.theme.Spacing
 
 /**
  * "Whose care?" (design: M2, "Whose care?"): the patients a caregiver follows, with what each one
@@ -119,6 +127,10 @@ fun WhoseCareContent(
     removedFrom: String? = null,
     onRemovalShown: () -> Unit = {},
 ) {
+  val density = LocalDensity.current
+  val windowWidth = LocalWindowInfo.current.containerSize.width
+  val actionWidth = with(density) { windowWidth.toDp() } - Spacing.lg * 2
+  var actionHeight by remember { mutableStateOf(0.dp) }
   Scaffold(
       modifier = modifier.testTag(C.Tag.whose_care_screen),
       // Why the caregiver is here after a removal; as the bottom bar, it never covers the list
@@ -145,7 +157,10 @@ fun WhoseCareContent(
               text = { Text(stringResource(R.string.whose_care_join_another)) },
               icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
               onClick = onJoinAnother,
-              modifier = Modifier.testTag(C.Tag.whose_care_join_another),
+              modifier =
+                  Modifier.widthIn(max = actionWidth)
+                      .onSizeChanged { actionHeight = with(density) { it.height.toDp() } }
+                      .testTag(C.Tag.whose_care_join_another),
           )
         }
       },
@@ -184,7 +199,13 @@ fun WhoseCareContent(
               tag = C.Tag.whose_care_empty,
               modifier = contentModifier,
           )
-      else -> PatientList(uiState.patients, onPatientClick, contentModifier)
+      else ->
+          PatientList(
+              uiState.patients,
+              onPatientClick,
+              contentModifier,
+              actionHeight + Spacing.lg * 2,
+          )
     }
   }
 }
@@ -195,9 +216,10 @@ private fun PatientList(
     patients: List<FollowedPatient>,
     onPatientClick: (FollowedPatient) -> Unit,
     modifier: Modifier,
+    actionRoom: Dp,
 ) {
-  // Room at the bottom for the button, so it never hides the last patient
-  LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = 88.dp)) {
+  // Reserve the measured action height, including labels that wrap at large text sizes.
+  LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = actionRoom)) {
     item {
       Text(
           text = stringResource(R.string.whose_care_intro),

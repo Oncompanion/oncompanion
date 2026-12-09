@@ -5,11 +5,14 @@
 package com.github.se.oncompanion.ui.appointment
 
 import androidx.lifecycle.ViewModelStore
+import com.github.se.oncompanion.domain.carecircle.caregiverAddAccess
 import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.carecircle.CarePermission.PLANNING
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.notification.NotificationRepository
+import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
@@ -19,6 +22,7 @@ import com.github.se.oncompanion.ui.common.SavePhase
 import java.io.IOException
 import java.time.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.*
@@ -85,6 +89,7 @@ class AppointmentFormViewModelTest {
   @After
   fun teardown() {
     Dispatchers.resetMain()
+    SessionAccess.reopen()
   }
 
   private fun valid() {
@@ -103,16 +108,26 @@ class AppointmentFormViewModelTest {
     assertFalse(vm.uiState.value.canSave)
     valid()
     assertTrue(vm.uiState.value.canSave)
-    for ((limit, change) in
+    for ((field, rule) in
         listOf<Pair<Int, (String) -> Unit>>(
-            Appointment.MAX_TITLE_LENGTH to vm::onTitleChange,
-            Appointment.MAX_LOCATION_LENGTH to vm::onLocationChange,
-            Appointment.MAX_NOTES_LENGTH to vm::onNotesChange,
-        )) {
+                Appointment.MAX_TITLE_LENGTH to vm::onTitleChange,
+                Appointment.MAX_LOCATION_LENGTH to vm::onLocationChange,
+                Appointment.MAX_NOTES_LENGTH to vm::onNotesChange,
+            )
+            .withIndex()) {
+      val (limit, change) = rule
       change("a".repeat(limit))
       assertTrue(vm.uiState.value.canSave)
+      assertEquals(
+          listOf(false, false, false),
+          vm.uiState.value.run { listOf(titleTooLong, locationTooLong, notesTooLong) },
+      )
       change("a".repeat(limit + 1))
       assertFalse(vm.uiState.value.canSave)
+      assertEquals(
+          listOf(field == 0, field == 1, field == 2),
+          vm.uiState.value.run { listOf(titleTooLong, locationTooLong, notesTooLong) },
+      )
       change("valid")
     }
   }
@@ -127,6 +142,10 @@ class AppointmentFormViewModelTest {
         vm.onLocationChange("  " + "l".repeat(Appointment.MAX_LOCATION_LENGTH) + "  ")
         vm.onNotesChange("  " + "n".repeat(Appointment.MAX_NOTES_LENGTH) + "  ")
         assertTrue(vm.uiState.value.canSave)
+        assertEquals(
+            listOf(false, false, false),
+            vm.uiState.value.run { listOf(titleTooLong, locationTooLong, notesTooLong) },
+        )
         vm.save()
         advanceUntilIdle()
         val saved = repo.appointments("uid-patient").single()
@@ -184,6 +203,47 @@ class AppointmentFormViewModelTest {
         val saved = repo.appointments("uid-patient").single()
         assertNull(saved.location)
         assertNull(saved.notes)
+      }
+
+  /** A save sign-out stops unlocks the form; once the user stays signed in, it saves. */
+  @Test
+  fun aSaveSignOutStopsUnlocksTheFormAndSavesOnceStillSignedIn() =
+      runTest(dispatcher) {
+        var stop = true
+        // Waits in the real session fence, like a write sign-out catches in flight
+        val stoppable =
+            object : AppointmentRepository by repo {
+              override suspend fun addAppointment(uid: String, appointment: Appointment): String =
+                  SessionAccess.operation {
+                    if (stop) awaitCancellation() else repo.addAppointment(uid, appointment)
+                  }
+            }
+        vm =
+            AppointmentFormViewModel(
+                day,
+                ZoneId.of("Europe/Zurich"),
+                stoppable,
+                auth,
+                notificationRepository = notifications,
+            )
+        advanceUntilIdle()
+        valid()
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(SavePhase.SAVING, vm.uiState.value.save)
+
+        SessionAccess.freeze()
+        advanceUntilIdle()
+
+        assertEquals(SavePhase.EDITING, vm.uiState.value.save)
+        assertEquals(AppointmentFormError.SAVE_FAILED, vm.uiState.value.error)
+        // "Stay signed in"
+        SessionAccess.resume()
+        stop = false
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(SavePhase.SAVED, vm.uiState.value.save)
+        assertEquals("Consultation", repo.appointments("uid-patient").single().title)
       }
 
   /** Sign-out clears private input and cannot write under the previous patient. */
@@ -302,6 +362,7 @@ class AppointmentFormViewModelTest {
                 repo,
                 auth,
                 patientUid = "anne",
+                resolveSection = caregiverAddAccess(auth, "anne", PLANNING),
                 profileRepository = profiles,
             )
         advanceUntilIdle()
@@ -333,6 +394,7 @@ class AppointmentFormViewModelTest {
           appointments,
           auth,
           patientUid = "anne",
+          resolveSection = caregiverAddAccess(auth, "anne", PLANNING),
           profileRepository =
               FakeUserProfileRepository().apply {
                 seed(UserProfile("uid-patient", Role.CAREGIVER, firstName = "Sam"))
@@ -448,6 +510,7 @@ class AppointmentFormViewModelTest {
                 repo,
                 auth,
                 patientUid = "anne",
+                resolveSection = caregiverAddAccess(auth, "anne", PLANNING),
                 profileRepository = profiles,
             )
         advanceUntilIdle()

@@ -1,6 +1,7 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: GitHub Copilot <copilot@github.com>
 
 package com.github.se.oncompanion.ui.prescription
 
@@ -34,8 +35,11 @@ import com.github.se.oncompanion.ui.assertTextStyle
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.colorAt
 import com.github.se.oncompanion.ui.showNavigationBar
+import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.LakeColors
+import com.github.se.oncompanion.ui.theme.OnSurfaceDark
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import com.github.se.oncompanion.ui.theme.StonePageDark
 import com.github.se.oncompanion.ui.theme.lakeColors
 import java.io.File
 import java.time.Clock
@@ -326,7 +330,15 @@ class MedicationDetailScreenTest {
     compose.setContent {
       OncompanionTheme(darkTheme = true) { MedicationDetailContent(loaded, {}, {}, {}) }
     }
-    compose.onNodeWithText("Medication A").assertIsDisplayed()
+    val name = compose.onNodeWithText("Medication A", useUnmergedTree = true).assertIsDisplayed()
+    assertSameColor("name", OnSurfaceDark, name.textLayout().layoutInput.style.color)
+    // In the page's gutter, level with the name
+    val top = name.getUnclippedBoundsInRoot().top
+    assertSameColor(
+        "page",
+        StonePageDark,
+        compose.onNodeWithTag(C.Tag.medication_detail_screen).colorAt(4.dp, top + 8.dp),
+    )
     screenshot("medication-detail-dark")
   }
 

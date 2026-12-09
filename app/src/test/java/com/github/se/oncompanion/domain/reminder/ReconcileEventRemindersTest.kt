@@ -59,6 +59,21 @@ class ReconcileEventRemindersTest {
   }
 
   @Test
+  fun suspendingAnotherAccountsReceiptsDoesNothingWhenSignedOutOrSwitched() = runTest {
+    auth.signInWithGoogle("patient")
+    val engine = coordinator()
+    engine.reconcile("patient", listOf(event()), true)
+    val pending = scheduler.reminders.toMap()
+    val receipts = plans.read("patient")
+    for (account in listOf(null, "other")) {
+      if (account == null) auth.signOut() else auth.signInWithGoogle(account)
+      engine.suspendSaved("patient")
+      assertEquals(pending, scheduler.reminders)
+      assertEquals(receipts, plans.read("patient"))
+    }
+  }
+
+  @Test
   fun startingAnEventKeepsItsShownNotification_butRemovalStillCancels() = runTest {
     auth.signInWithGoogle("patient")
     for ((delivered, stillConfirmed) in listOf(true to true, false to true, true to false)) {

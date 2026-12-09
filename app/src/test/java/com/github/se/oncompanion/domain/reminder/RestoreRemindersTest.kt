@@ -75,6 +75,7 @@ class RestoreRemindersTest {
       repo: AppointmentRepository = appointments,
       meds: MedicationRepository = medications,
       settings: NotificationPreferencesRepository = preferences,
+      caregiver: ReminderRestorer? = null,
   ) =
       RestoreReminders(
           repo,
@@ -95,6 +96,7 @@ class RestoreRemindersTest {
               FakeAppointmentReminderPlans(),
               clock,
           ),
+          caregiverReminders = caregiver,
       )
 
   @Before
@@ -129,6 +131,22 @@ class RestoreRemindersTest {
   @After
   fun after() {
     SessionAccess.reopen()
+  }
+
+  @Test
+  fun caregiverProfileUsesCaregiverRecoveryWithoutPatientScheduling() = runTest {
+    profiles.seed(UserProfile("patient", Role.CAREGIVER, "Sam"))
+    var calls = 0
+    val caregiver =
+        object : ReminderRestorer {
+          override suspend fun restore(): ReminderRestoration {
+            calls++
+            return ReminderRestoration.BLOCKED
+          }
+        }
+    assertEquals(ReminderRestoration.BLOCKED, restore(caregiver = caregiver)())
+    assertEquals(1, calls)
+    assertTrue(scheduler.scheduled.isEmpty())
   }
 
   @Test
