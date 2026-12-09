@@ -6,7 +6,6 @@ package com.github.se.oncompanion.ui.overview
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -15,8 +14,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.navigation.NavHostController
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -32,10 +29,12 @@ import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertTextIsNotClipped
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
+import com.github.se.oncompanion.ui.textLayout
 import java.io.IOException
 import java.time.Clock
 import java.time.LocalDateTime
@@ -186,14 +185,6 @@ class OverviewSavedCheckInTest {
     assertTrue("$undo after $summary", undo.left >= summary.right)
     assertTrue("$undo beside $summary", undo.top < summary.bottom)
     assertEquals(undo.top, edit.top)
-    // Undo and Edit leave the summary room for a whole symptom per line: "Nausea 7/10 ·"
-    val layouts = mutableListOf<TextLayoutResult>()
-    composeTestRule
-        .onNodeWithText("Nausea\u00A07/10 · Fatigue\u00A06/10", useUnmergedTree = true)
-        .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-    val layout = layouts.single()
-    val firstLine = layout.layoutInput.text.text.substring(0, layout.getLineEnd(0))
-    assertTrue(firstLine, layout.lineCount <= 2 && firstLine.trimEnd().endsWith("·"))
   }
 
   @Test
@@ -372,4 +363,58 @@ class OverviewSavedCheckInTest {
     /** Long enough for the snackbar to appear, well before it goes. */
     const val SNACKBAR_SHOWN_MS = 1_000L
   }
+
+  // ----- Many symptoms (#952) -----
+
+  /** Four symptoms, more than one line holds next to Undo and Edit. */
+  private val many =
+      saved.copy(
+          savedToday =
+              entry
+                  .copy(
+                      types =
+                          listOf(
+                              SymptomType.NAUSEA,
+                              SymptomType.FATIGUE,
+                              SymptomType.PAIN,
+                              SymptomType.HEADACHE,
+                          ),
+                      strengths =
+                          mapOf(
+                              SymptomType.NAUSEA to 4,
+                              SymptomType.FATIGUE to 6,
+                              SymptomType.PAIN to 3,
+                              SymptomType.HEADACHE to 5,
+                          ),
+                  )
+                  .toLatestEntry(ZoneOffset.UTC)
+      )
+
+  /** The entry is cut on one line, and Undo and Edit stay whole on screen. */
+  private fun assertCutOnOneLine() {
+    showContent(many)
+    node(C.Tag.overview_saved).performScrollTo()
+    val layout =
+        composeTestRule
+            .onNodeWithText("Nausea 4/10", substring = true, useUnmergedTree = true)
+            .textLayout()
+    assertEquals(1, layout.lineCount)
+    assertTrue("the entry is cut with an ellipsis", layout.isLineEllipsized(0))
+    listOf(R.string.overview_saved_undo, R.string.overview_saved_edit).forEach {
+      composeTestRule
+          .onNodeWithText(context.getString(it), useUnmergedTree = true)
+          .assertIsDisplayed()
+          .assertTextIsNotClipped()
+    }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w360dp-h740dp")
+  fun manySymptoms_stayOnOneLine_besideUndoAndEdit() = assertCutOnOneLine()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w360dp-h740dp", fontScale = 2f)
+  fun manySymptoms_stayOnOneLine_atALargeFont() = assertCutOnOneLine()
 }
