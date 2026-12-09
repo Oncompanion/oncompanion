@@ -224,12 +224,12 @@ private fun AddBadge(modifier: Modifier) {
 }
 
 /** How many times the glow pulses when something new arrives: enough to be seen, then it stops. */
-internal const val PULSES = 3
+internal const val PULSES = 5
 
 /** One way of a pulse, so a whole pulse (up and down) takes twice this. */
 internal const val PULSE_MILLIS = 600
 
-// A 48 dp touch target around a 44 dp disc, a 14 dp dot, a 20 dp "+" and a 60 dp glow
+// A 48 dp touch target around a 44 dp disc, a 14 dp dot, a 20 dp "+" and a 68 dp glow
 private val TOUCH_TARGET = 48.dp
 private val DISC = 44.dp
 private val HALO_WIDTH = 5.dp
@@ -240,5 +240,5 @@ private val ADD = 20.dp
 private val ADD_ICON = 14.dp
 private val ADD_OVERHANG = 2.dp
 private val BADGE_BORDER = 2.dp
-private val GLOW = 60.dp
-private const val GLOW_ALPHA = 0.35f
+private val GLOW = 68.dp
+private const val GLOW_ALPHA = 0.55f
