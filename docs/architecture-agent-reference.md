@@ -1107,11 +1107,12 @@ overlap and matching appointment IDs from two patients remain distinct.
 `CaregiverAppointmentRemindersProvider` installs a separate caregiver appointment receipt store.
 Sign-out cancels its delivery identities before clearing those receipts. Resume repairs undelivered
 alarms on each patient's first readable snapshot, without repeatedly replacing other patients' alarms.
-The receiver waits at most five seconds for the first combined access answer, checking Planning
-membership, caregiver role, followed-circle identity and the per-patient preference before posting.
-An initial unknown or denied answer suppresses delivery immediately: the five-second cap is not a
-waiting period for unknown membership to become confirmed by the server. No answer before the
-deadline also suppresses delivery. Suppressed delivery remains unconsumed and repairable on resume.
+`CaregiverReminderAccess` shares the caregiver account, membership, followed-circle and category
+choice checks. Appointments use Planning/APPOINTMENTS; events use Events/EVENTS and then check the
+private registration and event eligibility. The receiver waits at most five seconds for a confirmed
+allowed answer. An initial unknown answer may become confirmed within that bound; a refusal or
+continued uncertainty posts nothing at the deadline. Suppressed delivery remains unconsumed and
+repairable on resume.
 Authentication, the cleanup journal and delivery version are rechecked at posting.
 These checks use the device's available data; remote revocation takes effect when synchronized.
 A tap retains only account and patient/appointment identifiers through sign-in and rotation.
@@ -1127,6 +1128,27 @@ Missing cached patients/appointments preserve receipts rather than proving delet
 the live timing, consumed-delivery and pause rules, rechecks the current account before enqueueing,
 and remains blocked by incomplete sign-out. Foreground sign-in/resume uses the live coordinator. Android formatting supplies localized time and optional location, with the
 patient's name prefixed and notes excluded.
+
+## Caregiver event reminder activation
+
+`CaregiverEventRemindersProvider` installs a separate caregiver-event receipt store before the
+Activity's `RemindersViewModel` starts. Its independent collector repairs undelivered alarms on
+sign-in and resume, observing Events sharing, registration confirmations and per-patient choices.
+Sign-out cancels tracked alarms before clearing those account-scoped receipts.
+
+`CaregiverEventReminderAccess` checks caregiver role, confirmed Events membership and followed
+identity before reading the patient's registration. Delivery also requires that patient's Events
+preference and a known upcoming event. The receiver waits up to five seconds for confirmed allowed
+access; unknown, missing or
+revoked access posts nothing at the deadline, and failed reads also suppress the post without
+consuming it. Account identity, sign-out cleanup and delivery version are checked again at posting.
+Remote changes apply once synchronized to the device, including its offline cache.
+
+A tap retains only caregiver and patient/event identifiers through sign-in and rotation. It checks
+live access and the registration; the notification category preference does not block an already
+shown notification's tap. Navigation selects that patient, clears the previous patient's screens,
+and opens the existing event detail. Historical taps can open a started event; delivery cannot.
+Caregiver event cache-only reboot restoration is not active.
 
 ## Editing diagrams
 

@@ -17,11 +17,14 @@ import androidx.core.net.toUri
 import com.github.se.oncompanion.MainActivity
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.reminder.CaregiverAppointmentReminderAccess
+import com.github.se.oncompanion.domain.reminder.CaregiverEventReminderAccess
+import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverEventReminders
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.session.PreferencesCleanupJournal
 import com.github.se.oncompanion.model.session.SessionAccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -37,11 +40,17 @@ class ReminderReceiver : BroadcastReceiver() {
     val text = intent.getStringExtra(AlarmReminderScheduler.TEXT) ?: return
     val version = intent.getStringExtra(AlarmReminderScheduler.VERSION) ?: return
     try {
-      if (parts[1] == CaregiverAppointmentReminderAccess.FEATURE) {
+      if (
+          parts[1] in
+              setOf(
+                  CaregiverAppointmentReminderAccess.FEATURE,
+                  ReconcileCaregiverEventReminders.FEATURE,
+              )
+      ) {
         deliverCaregiver(context.applicationContext, uri, parts, title, text, version)
       } else deliver(context, uri, parts[0], title, text, version)
     } catch (_: IllegalStateException) {
-      // Session cleanup or unavailable authentication must not reveal appointment content.
+      // Session cleanup or unavailable authentication must not reveal patient content.
     } catch (_: SecurityException) {
       // Android can revoke notification access between the check and notify.
     }
@@ -61,9 +70,14 @@ class ReminderReceiver : BroadcastReceiver() {
       try {
         val allowed =
             withTimeoutOrNull(5_000) {
-              CaregiverAppointmentReminderAccess()
-                  .observe(parts[0], parts[2], delivery = true)
-                  .first() != null
+              val access =
+                  if (parts[1] == ReconcileCaregiverEventReminders.FEATURE)
+                      CaregiverEventReminderAccess().observe(parts[0], parts[2], delivery = true)
+                  else
+                      CaregiverAppointmentReminderAccess()
+                          .observe(parts[0], parts[2], delivery = true)
+              access.filterNotNull().first()
+              true
             }
         if (allowed == true) deliver(context, uri, parts[0], title, text, version)
       } catch (_: Exception) {
