@@ -166,9 +166,10 @@ once a day to schedule the next days’ medication reminders while the app stays
 Caregiver appointment reminders use shared Planning access and per-patient choices. Delivery and
 taps recheck access; a tap selects the matching patient. Their bounded cache-only reboot recovery
 checks cached Planning membership and per-patient choices.
-`ReconcileCaregiverEventReminders` provides an uncollected policy for Events-sharing patients and
-per-patient choices. It reuses patient event timing with patient-qualified caregiver identities;
-runtime collection, delivery checks, taps and recovery are not active.
+`ReconcileCaregiverEventReminders` is collected for Events-sharing patients and per-patient choices,
+with separate receipts and sign-out cleanup. Before delivery, current access, registration, preference
+and an upcoming event are required. Taps select the matching patient and reuse the event detail screen.
+Cache-only caregiver event reboot recovery is not active.
 
 ## Storage and external services
 

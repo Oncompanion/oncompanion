@@ -1,6 +1,7 @@
 <!-- Co-authored-by: ChatGPT <noreply@openai.com> -->
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
+<!-- Co-authored-by: GitHub Copilot <copilot@github.com> -->
 <resources>
     <string name="settings_language">Langue</string>
     <string name="settings_title">Paramètres</string>
@@ -452,7 +453,7 @@
         <item quantity="many">%1$d doses prises sur %2$d aujourd’hui</item>
         <item quantity="other">%1$d doses prises sur %2$d aujourd’hui</item>
     </plurals>
-    <string name="overview_speak">Dire comment vous vous sentez</string>
+    <string name="overview_speak">Le dire à voix haute</string>
     <string name="caregiver_overview_day">Journée de %1$s</string>
     <string name="caregiver_overview_shared_only">Vous voyez ce que %1$s a choisi de partager. Seule cette personne peut modifier ces informations.</string>
     <string name="caregiver_overview_journal">Journal</string>
