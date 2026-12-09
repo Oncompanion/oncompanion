@@ -233,6 +233,10 @@
         {
           "type": "arrow",
           "id": "planning_to_month"
+        },
+        {
+          "type": "arrow",
+          "id": "planning_views_arrow"
         }
       ],
       "updated": 1794000000000,
@@ -2695,7 +2699,7 @@
       "x": 20,
       "y": 700,
       "width": 2074,
-      "height": 227.5,
+      "height": 247.5,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -2715,8 +2719,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "Planning and Overview share appointments, medications and the events the patient confirmed through ObservePlanning.\nEvents are optional: if they can't be read, appointments and medications still show. A caregiver gets medications and events only if the patient also shares Prescriptions and Events.\nAppointment rows and the Overview's next appointment open AppointmentDetailScreen, event rows and its next event open EventDetailScreen; Back returns to the origin.\nUS-35: Planning \u2192 MedicationDetailScreen \u2192 PrescriptionDetailScreen; Back keeps the selected day.\nUS-50: the Overview's circle button opens the \"Your circle\" sheet (#457), which reads NotificationRepository; the caregiver's phone writes them right after the prescription (#458).\nFrom 1 hour before to 2 hours after an appointment starts, the patient's Overview shows a card that opens its symptoms summary (see Appointments); a dismissed card stays hidden.\nThe unshared Planning message scrolls with its available content. Overview messages use its existing scroll.\nPlanning and Overview use saved formats for dates and times. Overview keeps the localized weekday.\nWhile the patient's Planning is on screen, it marks seen their news about the appointments and confirmed events it lists (NotificationRepository, through unseenListedIn).\nThe Overview hides the symptoms summary card while the patient turned it off in the Notifications settings (summaryCard in NotificationPreferencesRepository, see Reminders).",
-      "originalText": "Planning and Overview share appointments, medications and the events the patient confirmed through ObservePlanning.\nEvents are optional: if they can't be read, appointments and medications still show. A caregiver gets medications and events only if the patient also shares Prescriptions and Events.\nAppointment rows and the Overview's next appointment open AppointmentDetailScreen, event rows and its next event open EventDetailScreen; Back returns to the origin.\nUS-35: Planning \u2192 MedicationDetailScreen \u2192 PrescriptionDetailScreen; Back keeps the selected day.\nUS-50: the Overview's circle button opens the \"Your circle\" sheet (#457), which reads NotificationRepository; the caregiver's phone writes them right after the prescription (#458).\nFrom 1 hour before to 2 hours after an appointment starts, the patient's Overview shows a card that opens its symptoms summary (see Appointments); a dismissed card stays hidden.\nThe unshared Planning message scrolls with its available content. Overview messages use its existing scroll.\nPlanning and Overview use saved formats for dates and times. Overview keeps the localized weekday.\nWhile the patient's Planning is on screen, it marks seen their news about the appointments and confirmed events it lists (NotificationRepository, through unseenListedIn).\nThe Overview hides the symptoms summary card while the patient turned it off in the Notifications settings (summaryCard in NotificationPreferencesRepository, see Reminders).",
+      "text": "Planning and Overview share appointments, medications and the events the patient confirmed through ObservePlanning.\nEvents are optional: if they can't be read, appointments and medications still show. A caregiver gets medications and events only if the patient also shares Prescriptions and Events.\nAppointment rows and the Overview's next appointment open AppointmentDetailScreen, event rows and its next event open EventDetailScreen; Back returns to the origin.\nUS-35: Planning \u2192 MedicationDetailScreen \u2192 PrescriptionDetailScreen; Back keeps the selected day.\nUS-50: the Overview's circle button opens the \"Your circle\" sheet (#457), which reads NotificationRepository; the caregiver's phone writes them right after the prescription (#458).\nFrom 1 hour before to 2 hours after an appointment starts, the patient's Overview shows a card that opens its symptoms summary (see Appointments); a dismissed card stays hidden.\nThe unshared Planning message scrolls with its available content. Overview messages use its existing scroll.\nPlanning and Overview use saved formats for dates and times. Overview keeps the localized weekday.\nWhile the patient's Planning is on screen, it marks seen their news about the appointments and confirmed events it lists (NotificationRepository, through unseenListedIn).\nThe Overview hides the symptoms summary card while the patient turned it off in the Notifications settings (summaryCard in NotificationPreferencesRepository, see Reminders).\nPlanning opens on the view the account used last (PlanningViewRepository, in the phone's preferences); sign-out clears it, so the List opens first.",
+      "originalText": "Planning and Overview share appointments, medications and the events the patient confirmed through ObservePlanning.\nEvents are optional: if they can't be read, appointments and medications still show. A caregiver gets medications and events only if the patient also shares Prescriptions and Events.\nAppointment rows and the Overview's next appointment open AppointmentDetailScreen, event rows and its next event open EventDetailScreen; Back returns to the origin.\nUS-35: Planning \u2192 MedicationDetailScreen \u2192 PrescriptionDetailScreen; Back keeps the selected day.\nUS-50: the Overview's circle button opens the \"Your circle\" sheet (#457), which reads NotificationRepository; the caregiver's phone writes them right after the prescription (#458).\nFrom 1 hour before to 2 hours after an appointment starts, the patient's Overview shows a card that opens its symptoms summary (see Appointments); a dismissed card stays hidden.\nThe unshared Planning message scrolls with its available content. Overview messages use its existing scroll.\nPlanning and Overview use saved formats for dates and times. Overview keeps the localized weekday.\nWhile the patient's Planning is on screen, it marks seen their news about the appointments and confirmed events it lists (NotificationRepository, through unseenListedIn).\nThe Overview hides the symptoms summary card while the patient turned it off in the Notifications settings (summaryCard in NotificationPreferencesRepository, see Reminders).\nPlanning opens on the view the account used last (PlanningViewRepository, in the phone's preferences); sign-out clears it, so the List opens first.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -2868,6 +2872,268 @@
       "containerId": "notifications",
       "lineHeight": 1.25,
       "autoResize": true
+    },
+    {
+      "id": "planning_views",
+      "type": "rectangle",
+      "x": 2100,
+      "y": 380,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "#d3f9d8",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 471300002,
+      "version": 1,
+      "versionNonce": 471300003,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "planning_views_t"
+        },
+        {
+          "type": "arrow",
+          "id": "planning_views_arrow"
+        },
+        {
+          "type": "arrow",
+          "id": "planning_views_prefs"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "planning_views_t",
+      "type": "text",
+      "x": 2110,
+      "y": 405.0,
+      "width": 220,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 471300004,
+      "version": 1,
+      "versionNonce": 471300005,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "PlanningView\nRepository",
+      "originalText": "PlanningView\nRepository",
+      "fontSize": 18,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "planning_views",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "phone_prefs",
+      "type": "rectangle",
+      "x": 2100,
+      "y": 560,
+      "width": 240,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#495057",
+      "backgroundColor": "#e9ecef",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 471300006,
+      "version": 1,
+      "versionNonce": 471300007,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "phone_prefs_t"
+        },
+        {
+          "type": "arrow",
+          "id": "planning_views_prefs"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "phone_prefs_t",
+      "type": "text",
+      "x": 2110,
+      "y": 585.0,
+      "width": 220,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 471300008,
+      "version": 1,
+      "versionNonce": 471300009,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "Phone\npreferences",
+      "originalText": "Phone\npreferences",
+      "fontSize": 18,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "phone_prefs",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "planning_views_arrow",
+      "type": "arrow",
+      "x": 1740,
+      "y": 120,
+      "width": 550,
+      "height": 260,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 471300012,
+      "version": 1,
+      "versionNonce": 471300013,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          40
+        ],
+        [
+          550,
+          40
+        ],
+        [
+          550,
+          260
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "planning",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "planning_views",
+        "focus": 0,
+        "gap": 4
+      }
+    },
+    {
+      "id": "planning_views_prefs",
+      "type": "arrow",
+      "x": 2220,
+      "y": 480,
+      "width": 0.0,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 471300010,
+      "version": 1,
+      "versionNonce": 471300011,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0.0,
+          80
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "planning_views",
+        "focus": 0,
+        "gap": 4
+      },
+      "endBinding": {
+        "elementId": "phone_prefs",
+        "focus": 0,
+        "gap": 4
+      }
     }
   ],
   "appState": {

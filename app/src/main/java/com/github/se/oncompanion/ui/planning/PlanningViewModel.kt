@@ -22,6 +22,8 @@ import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningRange
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
+import com.github.se.oncompanion.model.planning.PlanningViewRepository
+import com.github.se.oncompanion.model.planning.PlanningViewRepositoryProvider
 import com.github.se.oncompanion.ui.common.DoseTicks
 import com.github.se.oncompanion.ui.common.DosesSheet
 import com.github.se.oncompanion.ui.common.TodayMedication
@@ -176,6 +178,9 @@ data class PlanningListJump(val date: LocalDate, val keys: Set<String>)
  *   appointments listed is marked seen ([markSeenWhileShown])
  * @param takenDosesRepository the doses ticked each day, shared with the Overview
  * @property notificationRepository the patient's news from their circle
+ * @property planningViewRepository the view the signed-in account used last: Planning opens on it
+ *   (List when there is none, or it is no view the app knows). Only a view picked in the switcher
+ *   ([selectView]) is saved: a day a grid opens in the List ([openInList]) keeps the grid saved
  */
 class PlanningViewModel(
     private val observePlanning: ObserveCarePlanning = ObserveCarePlanning(),
@@ -187,6 +192,8 @@ class PlanningViewModel(
     takenDosesRepository: TakenDosesRepository = TakenDosesRepositoryProvider.repository,
     private val notificationRepository: NotificationRepository =
         NotificationRepositoryProvider.repository,
+    private val planningViewRepository: PlanningViewRepository =
+        PlanningViewRepositoryProvider.repository,
 ) : ViewModel() {
   private val today = LocalDate.now(clock.withZone(zoneId))
   private val initialSelection = restoreSelection()
@@ -234,8 +241,13 @@ class PlanningViewModel(
     select(date, period.takeIf { date in it } ?: PlanningPeriod.of(period.view, date))
   }
 
-  /** Shows [view], keeping the selected day; three days then start on it. */
+  /**
+   * Shows [view], picked in the switcher, keeping the selected day; three days then start on it. It
+   * becomes the view Planning opens on at the next launch, also when it is already shown (List
+   * after a grid opened a day in it).
+   */
   fun selectView(view: PlanningView) {
+    keepView(view)
     val state = mutableState.value
     if (view != state.view) select(state.selectedDate, PlanningPeriod.of(view, state.selectedDate))
   }
@@ -255,7 +267,7 @@ class PlanningViewModel(
   /**
    * Shows [date] in the List, from a grid, and asks the List, through
    * [PlanningUiState.pendingJump], to scroll to it and flash the entries with [keys]. A newer jump
-   * replaces one not played yet.
+   * replaces one not played yet. The grid stays the view Planning opens on at the next launch.
    */
   fun openInList(date: LocalDate, keys: Set<String>) {
     require(PlanningDates.isSupported(date)) { "Date must have a four-digit positive year" }
@@ -371,11 +383,11 @@ class PlanningViewModel(
 
   /**
    * The selected day and period saved before the activity was recreated, as a whole: if any part
-   * can't be used, List and today. A save from the previous version, with the date only, shows that
-   * date in List.
+   * can't be used, or nothing was saved (a new launch), today in the view the account used last. A
+   * save from the previous version, with the date only, shows that date in List.
    */
   private fun restoreSelection(): Pair<LocalDate, PlanningPeriod> {
-    val fallback = today to PlanningPeriod.of(PlanningView.LIST, today)
+    val fallback = today to PlanningPeriod.of(lastView(), today)
     val date =
         savedStateHandle.get<String>(SELECTED_DATE)?.let {
           runCatching { LocalDate.parse(it) }.getOrNull()?.takeIf(PlanningDates::isSupported)
@@ -389,6 +401,17 @@ class PlanningViewModel(
             runCatching { PlanningPeriod(PlanningView.valueOf(view), LocalDate.parse(start)) }
                 .getOrNull()
     return if (period != null && date in period) date to period else fallback
+  }
+
+  /** The view the signed-in account used last; List without one, or for a name it doesn't know. */
+  private fun lastView(): PlanningView {
+    val saved = authRepository.signedInUid(TAG)?.let(planningViewRepository::lastView)
+    return PlanningView.entries.find { it.name == saved } ?: PlanningView.LIST
+  }
+
+  /** Saves [view] as the one the signed-in account used last, for the next launch. */
+  private fun keepView(view: PlanningView) {
+    authRepository.signedInUid(TAG)?.let { planningViewRepository.save(it, view.name) }
   }
 
   private fun move(steps: Int) {
