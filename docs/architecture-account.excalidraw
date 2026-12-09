@@ -151,6 +151,10 @@
         {
           "id": "profile_settings_navigation",
           "type": "arrow"
+        },
+        {
+          "type": "arrow",
+          "id": "screens_tour"
         }
       ],
       "updated": 1794000000000,
@@ -2021,7 +2025,7 @@
       "x": 20,
       "y": 700,
       "width": 1534,
-      "height": 225,
+      "height": 275,
       "angle": 0,
       "strokeColor": "#495057",
       "backgroundColor": "transparent",
@@ -2041,8 +2045,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "SignOut fences repository work, then clears the local Firestore cache. Remote documents stay intact.\nSessionStores clears navigation and root saved state on sign-out or account change. A caregiver who has joined a circle\nstarts on Whose care. Notification preferences (US-37) are drawn in the Reminders diagram.\nWhen the role can't be read at startup, AccountCheckScreen offers Retry, or \"Use another account\" through SignOut.\nProfile errors scroll below the toolbar. Sign-in keeps the lake visible and scrolls a tall welcome.\nThe app language selects the French resources and the weekday and month names used across the app (#560).\nOwnerless signed-out recovery cancels all tracked accounts with durable retry.\nMissing cleanup installation keeps sign-out failed.\nProfile formats the saved birthday and preserves the day or unfinished date order across format changes.",
-      "originalText": "SignOut fences repository work, then clears the local Firestore cache. Remote documents stay intact.\nSessionStores clears navigation and root saved state on sign-out or account change. A caregiver who has joined a circle\nstarts on Whose care. Notification preferences (US-37) are drawn in the Reminders diagram.\nWhen the role can't be read at startup, AccountCheckScreen offers Retry, or \"Use another account\" through SignOut.\nProfile errors scroll below the toolbar. Sign-in keeps the lake visible and scrolls a tall welcome.\nThe app language selects the French resources and the weekday and month names used across the app (#560).\nOwnerless signed-out recovery cancels all tracked accounts with durable retry.\nMissing cleanup installation keeps sign-out failed.\nProfile formats the saved birthday and preserves the day or unfinished date order across format changes.",
+      "text": "SignOut fences repository work, then clears the local Firestore cache. Remote documents stay intact.\nSessionStores clears navigation and root saved state on sign-out or account change. A caregiver who has joined a circle\nstarts on Whose care. Notification preferences (US-37) are drawn in the Reminders diagram.\nWhen the role can't be read at startup, AccountCheckScreen offers Retry, or \"Use another account\" through SignOut.\nProfile errors scroll below the toolbar. Sign-in keeps the lake visible and scrolls a tall welcome.\nThe app language selects the French resources and the weekday and month names used across the app (#560).\nOwnerless signed-out recovery cancels all tracked accounts with durable retry.\nMissing cleanup installation keeps sign-out failed.\nProfile formats the saved birthday and preserves the day or unfinished date order across format changes.\nThe tour opens once after onboarding (Skip or Finish clears the back stack to the role's first screen),\nand again from Settings \u203a Help, which gets the role from Profile and returns to Settings.",
+      "originalText": "SignOut fences repository work, then clears the local Firestore cache. Remote documents stay intact.\nSessionStores clears navigation and root saved state on sign-out or account change. A caregiver who has joined a circle\nstarts on Whose care. Notification preferences (US-37) are drawn in the Reminders diagram.\nWhen the role can't be read at startup, AccountCheckScreen offers Retry, or \"Use another account\" through SignOut.\nProfile errors scroll below the toolbar. Sign-in keeps the lake visible and scrolls a tall welcome.\nThe app language selects the French resources and the weekday and month names used across the app (#560).\nOwnerless signed-out recovery cancels all tracked accounts with durable retry.\nMissing cleanup installation keeps sign-out failed.\nProfile formats the saved birthday and preserves the day or unfinished date order across format changes.\nThe tour opens once after onboarding (Skip or Finish clears the back stack to the role's first screen),\nand again from Settings \u203a Help, which gets the role from Profile and returns to Settings.",
       "fontSize": 18,
       "fontFamily": 2,
       "textAlign": "left",
@@ -2299,6 +2303,10 @@
         {
           "id": "settings_observe",
           "type": "arrow"
+        },
+        {
+          "type": "arrow",
+          "id": "settings_tour"
         }
       ],
       "updated": 1794000000000,
@@ -2331,8 +2339,8 @@
       "updated": 1794000000000,
       "link": null,
       "locked": false,
-      "text": "Settings \u00b7 Appearance \u00b7 Language\nDate and time formats\nApp root shares the formatter",
-      "originalText": "Settings \u00b7 Appearance \u00b7 Language\nDate and time formats\nApp root shares the formatter",
+      "text": "Settings \u00b7 Appearance \u00b7 Language\nDate and time formats \u00b7 Help\nApp root shares the formatter",
+      "originalText": "Settings \u00b7 Appearance \u00b7 Language\nDate and time formats \u00b7 Help\nApp root shares the formatter",
       "fontSize": 20,
       "fontFamily": 2,
       "textAlign": "center",
@@ -2340,6 +2348,194 @@
       "containerId": "settings_ui",
       "lineHeight": 1.25,
       "autoResize": true
+    },
+    {
+      "id": "tour",
+      "type": "rectangle",
+      "x": 1550,
+      "y": 20,
+      "width": 150,
+      "height": 100,
+      "angle": 0,
+      "strokeColor": "#7048e8",
+      "backgroundColor": "#e5dbff",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 842001,
+      "version": 1,
+      "versionNonce": 842001,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "tour_t"
+        },
+        {
+          "type": "arrow",
+          "id": "screens_tour"
+        },
+        {
+          "type": "arrow",
+          "id": "settings_tour"
+        }
+      ],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "tour_t",
+      "type": "text",
+      "x": 1555,
+      "y": 30,
+      "width": 140,
+      "height": 80,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 842002,
+      "version": 1,
+      "versionNonce": 842002,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "text": "TourScreen\n+ TourViewModel\nafter onboarding\nor from Settings",
+      "originalText": "TourScreen\n+ TourViewModel\nafter onboarding\nor from Settings",
+      "fontSize": 16,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "tour",
+      "lineHeight": 1.25,
+      "autoResize": true
+    },
+    {
+      "id": "screens_tour",
+      "type": "arrow",
+      "x": 1150,
+      "y": 120,
+      "width": 475,
+      "height": 14,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 842003,
+      "version": 1,
+      "versionNonce": 842003,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          14
+        ],
+        [
+          475,
+          14
+        ],
+        [
+          475,
+          0
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "screens",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "tour",
+        "focus": 0,
+        "gap": 1
+      }
+    },
+    {
+      "id": "settings_tour",
+      "type": "arrow",
+      "x": 1720,
+      "y": 70,
+      "width": 20,
+      "height": 0,
+      "angle": 0,
+      "strokeColor": "#868e96",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 2
+      },
+      "seed": 842003,
+      "version": 1,
+      "versionNonce": 842003,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1794000000000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          -20,
+          0
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "settings_ui",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "tour",
+        "focus": 0,
+        "gap": 1
+      }
     },
     {
       "id": "profile_settings_navigation",

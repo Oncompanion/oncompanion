@@ -415,11 +415,12 @@ class HospitalProxyClientTest {
             StandardTestDispatcher(testScheduler),
             clock,
         )
-    val pending = async { client.search("Genève") }
+    val pending = async { runCatching { client.search("Genève") } }
     runCurrent()
     try {
       SessionAccess.freeze()
-      assertTrue(pending.isCancelled)
+      // Stopped by sign-out: it fails like a call refused during sign-out
+      assertTrue(pending.await().exceptionOrNull() is IllegalStateException)
       assertTrue(transport.requests.isEmpty())
     } finally {
       SessionAccess.resume()
@@ -446,7 +447,7 @@ class HospitalProxyClientTest {
               StandardTestDispatcher(testScheduler),
               clock,
           )
-      val pending = async { client.search("Genève").also { delivered = true } }
+      val pending = async { runCatching { client.search("Genève").also { delivered = true } } }
       started.await()
       try {
         val stopping = async { if (freeze) SessionAccess.freeze() else pending.cancel() }
@@ -455,7 +456,8 @@ class HospitalProxyClientTest {
         release.complete(Unit)
         stopping.await()
         pending.join()
-        assertTrue(pending.isCancelled)
+        if (freeze) assertTrue(pending.await().exceptionOrNull() is IllegalStateException)
+        else assertTrue(pending.isCancelled)
         assertFalse(delivered)
       } finally {
         release.complete(Unit)

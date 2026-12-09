@@ -103,7 +103,8 @@ internal constructor(
   }
 
   /**
-   * Explicit public hospital/location text only. Cancellation propagates through session cleanup.
+   * Explicit public hospital/location text only. Cancellation propagates; a search sign-out stops
+   * fails with an [IllegalStateException] ([SessionAccess.operation]).
    */
   suspend fun search(text: String): HospitalProxyResult = SessionAccess.operation {
     withContext(dispatcher) {
