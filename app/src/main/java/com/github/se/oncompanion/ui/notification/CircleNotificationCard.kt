@@ -230,16 +230,15 @@ private fun DeletedLines(notification: CircleNotification) {
 }
 
 /**
- * A deleted symptom's names, from its copied title: its types, then the name of "Other" when it is
- * one of them. A type this version of the app doesn't know is left out.
+ * A deleted symptom's names, from its copied title: its types, then, when "Other" is one of them,
+ * its name, "" when it has none. A type this version of the app doesn't know is left out.
  */
 @Composable
 private fun symptomTitle(title: List<String>): String {
-  val other = SymptomType.OTHER.name
-  // The name of "Other" comes last, after the types, only when "Other" is one of them
-  val named = title.size > 1 && other in title.dropLast(1)
+  // When "Other" is one of the types, its name always comes last, so a type can't be taken for it
+  val named = SymptomType.OTHER.name in title.dropLast(1)
   val types = if (named) title.dropLast(1) else title
-  val otherName = if (named) title.last() else null
+  val otherName = if (named) title.last().ifEmpty { null } else null
   return types
       .mapNotNull { name -> SymptomType.entries.find { it.name == name } }
       .map { symptomName(it, otherName) }

@@ -95,8 +95,9 @@ enum class NotificationKind(
  * @property createdAt when the server received it
  * @property seen whether the user has seen it: the care circle button shows a dot while one is
  *   unseen
- * @property title a deleted item's title: an appointment's title; a symptom's types, then the name
- *   of "Other" when it is one of them; a prescription's medications' names. Empty for other kinds
+ * @property title a deleted item's title: an appointment's title; a symptom's types, then, when
+ *   "Other" is one of them, its name ("" when it has none), always last; a prescription's
+ *   medications' names. Empty for other kinds
  * @property date a deleted item's date: when the appointment was, when the symptom occurred, or the
  *   day the prescription was written. `null` for other kinds
  */

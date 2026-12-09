@@ -535,9 +535,12 @@ class CircleNotificationCardTest {
             // A symptom named after a type is still the name the patient gave
             listOf("OTHER", "NAUSEA") to "NAUSEA",
             listOf("PAIN", "SOMETHING_NEW") to string(SymptomType.PAIN.label),
-            // "Other" saved without its name, as older entries could be
-            listOf("NAUSEA", "OTHER") to
+            // "Other" saved without its name, as older entries could be: its name is ""
+            listOf("NAUSEA", "OTHER", "") to
                 "${string(SymptomType.NAUSEA.label)}, ${string(SymptomType.OTHER.label)}",
+            // Tapped first, unnamed: not "Other" named "NAUSEA"
+            listOf("OTHER", "NAUSEA", "") to
+                "${string(SymptomType.OTHER.label)}, ${string(SymptomType.NAUSEA.label)}",
         )
     showCards(
         cases.map { (title, _) ->
