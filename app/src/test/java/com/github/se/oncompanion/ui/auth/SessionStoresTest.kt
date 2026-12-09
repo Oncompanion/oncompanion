@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.auth
 
@@ -36,6 +37,46 @@ class SessionStoresTest {
     stores.clear()
     assertTrue(state.keys().isEmpty())
     assertNotSame(first, stores.owner(0, "two"))
+  }
+
+  @Test
+  fun compositionKey_comesBackForTheSameUser_andChangesAfterClearingOrForAnotherAccount() {
+    val state = SavedStateHandle()
+    val stores = SessionStores(signOut, state)
+    stores.owner(0, null)
+    val key = stores.compositionKey
+    // Signing in keeps the graph the user signed in from
+    stores.owner(0, "one")
+    assertEquals(key, stores.compositionKey)
+
+    // Android stops the app: a new holder, given only what was saved
+    val restored = SavedStateHandle(state.keys().associateWith { state.get<Any>(it) })
+    val afterRestore = SessionStores(signOut, restored)
+    afterRestore.owner(0, "one")
+    assertEquals(key, afterRestore.compositionKey)
+
+    val forAnother =
+        SessionStores(
+            signOut,
+            SavedStateHandle(restored.keys().associateWith { restored.get<Any>(it) }),
+        )
+    forAnother.owner(0, "two")
+    assertNotEquals(key, forAnother.compositionKey)
+
+    afterRestore.clear()
+    afterRestore.owner(1, "one")
+    assertNotEquals(key, afterRestore.compositionKey)
+  }
+
+  @Test
+  fun compositionKey_isOnlyThereOnceTheSessionHasAStore() {
+    val stores = SessionStores(signOut, SavedStateHandle())
+    assertThrows(IllegalStateException::class.java) { stores.compositionKey }
+
+    stores.owner(0, "one")
+    stores.clear()
+    // Cleared for sign-out: the next session gets its key with its store
+    assertThrows(IllegalStateException::class.java) { stores.compositionKey }
   }
 
   @Test

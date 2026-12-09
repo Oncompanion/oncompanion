@@ -968,11 +968,22 @@
     <string name="prescription_detail_title">Prescription</string>
     <string name="prescription_detail_back">Back</string>
     <string name="prescription_detail_prescribed_by">Prescribed by</string>
-    <string name="prescription_detail_date">Date</string>
-    <string name="prescription_detail_medications">Medications</string>
-    <!-- Between the dosage, frequency and duration of a medication: "1 tablet · Twice a day · 5 days" -->
+    <!-- The heading of the medications, with how many there are: "Medications (2)" -->
+    <string name="prescription_detail_medications_count">Medications (%1$d)</string>
+    <!-- Between a medication's reminder times: "08:00 · 20:00" -->
     <string name="prescription_detail_separator">" · "</string>
-    <string name="prescription_detail_starts">Starts %1$s</string>
+    <!-- Under the prescription's date: how many of its medications are in their recorded period today, of how many. A prescription of one medication says only "1 medication active" -->
+    <plurals name="prescription_detail_active">
+        <item quantity="one">%1$d medication active</item>
+        <item quantity="other">%1$d of %2$d medications active</item>
+    </plurals>
+    <!-- A medication's duration and its last day: "5 days, until Oct 3" -->
+    <plurals name="prescription_detail_duration_until">
+        <item quantity="one">%1$d day, until %2$s</item>
+        <item quantity="other">%1$d days, until %2$s</item>
+    </plurals>
+    <!-- Under a patient's prescription: where they tick the doses of its active medications -->
+    <string name="prescription_detail_planning_note">While a medication is active, its doses for the day appear in your Planning, where you tick each one.</string>
     <string name="prescription_detail_error_title">Couldn\'t load this prescription</string>
     <string name="prescription_detail_error_hint">Please try again.</string>
     <string name="prescription_detail_retry">Retry</string>
