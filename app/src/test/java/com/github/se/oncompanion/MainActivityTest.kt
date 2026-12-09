@@ -25,6 +25,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.planning.PlanningViewRepositoryPreferences
+import com.github.se.oncompanion.model.planning.PlanningViewRepositoryProvider
 import com.github.se.oncompanion.model.reminder.ReminderCleanupProvider
 import com.github.se.oncompanion.model.reminder.ReminderNotifications
 import com.github.se.oncompanion.model.reminder.ReminderRecovery
@@ -66,6 +68,7 @@ class MainActivityTest {
   private val deviceSettings = FakeSettingsRepository()
   private val originalAuth = AuthRepositoryProvider.repository
   private val originalSignOut = SignOutProvider.signOut
+  private val originalPlanningViews = PlanningViewRepositoryProvider.repository
 
   @get:Rule(order = 0)
   val providers =
@@ -83,12 +86,19 @@ class MainActivityTest {
           SettingsRepositoryProvider.repository = originalSettings
           AuthRepositoryProvider.repository = originalAuth
           SignOutProvider.signOut = originalSignOut
+          // The activity installs the phone's: the next tests keep their own
+          PlanningViewRepositoryProvider.repository = originalPlanningViews
           SpeechRecognizerProvider.reset()
           ReminderCleanupProvider.reset()
         }
       }
 
   @get:Rule(order = 1) val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+  @Test
+  fun launch_keepsThePlanningViewOnThePhone() {
+    assertTrue(PlanningViewRepositoryProvider.repository is PlanningViewRepositoryPreferences)
+  }
 
   @Test
   fun creationCancelsQueuedRecoveryBeforeTheActivityResumes() {

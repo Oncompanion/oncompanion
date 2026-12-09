@@ -17,10 +17,16 @@ import com.github.se.oncompanion.model.medication.MedicationRepository
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.session.RejectedWrites
+import com.github.se.oncompanion.ui.VirtualClock
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.auth.signedIn
 import com.github.se.oncompanion.ui.common.DeletePhase
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,8 +35,10 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -97,6 +105,38 @@ class PrescriptionDetailViewModelTest {
       it.requestDelete()
     }
   }
+
+  @Test
+  fun today_isTheClocksDate_inItsTimeZone() {
+    // Still 30 September in UTC, already 1 October in Zurich
+    val clock = Clock.fixed(Instant.parse("2026-09-30T23:30:00Z"), ZoneId.of("Europe/Zurich"))
+
+    val viewModel = PrescriptionDetailViewModel("chemo", signedIn(), repository, clock = clock)
+
+    assertEquals(LocalDate.of(2026, 10, 1), viewModel.uiState.value.today)
+  }
+
+  @Test
+  fun followToday_movesToTheNextDayAtMidnight() =
+      runTest(dispatcher) {
+        val clock =
+            VirtualClock(testScheduler, Instant.parse("2026-10-31T23:59:00Z"), ZoneOffset.UTC)
+        val viewModel = PrescriptionDetailViewModel("chemo", signedIn(), repository, clock = clock)
+        val following = viewModel.followToday()
+        // Stopped even when a check fails, so the test fails instead of waiting for midnight
+        // forever
+        try {
+          runCurrent()
+          assertEquals(LocalDate.of(2026, 10, 31), viewModel.uiState.value.today)
+
+          advanceTimeBy(1.minutes)
+          runCurrent()
+
+          assertEquals(LocalDate.of(2026, 11, 1), viewModel.uiState.value.today)
+        } finally {
+          following.cancel()
+        }
+      }
 
   @Test
   fun beforeTheFirstRead_isLoading_andNeitherNotFoundNorError() {

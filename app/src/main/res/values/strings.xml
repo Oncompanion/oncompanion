@@ -1,6 +1,7 @@
 <!-- Co-authored-by: ChatGPT <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
+<!-- Co-authored-by: GitHub Copilot <copilot@github.com> -->
 <resources>
     <string name="app_name">oncompanion</string>
     <!-- Planning -->
@@ -63,6 +64,20 @@
         <item quantity="one">%2$s, %1$d more entry: %3$s</item>
         <item quantity="other">%2$s, %1$d more entries: %3$s</item>
     </plurals>
+    <!-- The ‹ › buttons in Month, read by screen readers -->
+    <string name="planning_previous_month">Previous month</string>
+    <string name="planning_next_month">Next month</string>
+    <!-- What a day of the Month grid holds, read by screen readers after its date: "2 appointments, 1 event" -->
+    <plurals name="planning_month_appointments">
+        <item quantity="one">%d appointment</item>
+        <item quantity="other">%d appointments</item>
+    </plurals>
+    <plurals name="planning_month_events">
+        <item quantity="one">%d event</item>
+        <item quantity="other">%d events</item>
+    </plurals>
+    <!-- The action on the selected day's line in Month, read by screen readers: it shows the day in List -->
+    <string name="planning_month_open_in_list">Show in List</string>
 
     <!-- Placeholder titles, replaced when each screen is implemented -->
     <string name="onboarding_role_title">Who are you?</string>
@@ -192,7 +207,7 @@
         <item quantity="one">%1$d of %2$d dose taken today</item>
         <item quantity="other">%1$d of %2$d doses taken today</item>
     </plurals>
-    <!-- The check-in's button to say how you feel instead of tapping a tile -->
+    <!-- Button at the bottom of the Overview check-in card; keep the label short and connected to the question above -->
     <string name="overview_speak">Speak how you feel</string>
     <!-- The check-in's sheet, opened by a tile: what was felt, how strong, when, a note -->
     <string name="overview_check_in_sheet_title">What do you feel?</string>
@@ -547,6 +562,18 @@
     <string name="symptom_add_strength_question_plural_for">How strong are %1$s\'s %2$s? (optional)</string>
     <!-- Under the week card of the patient's journal, e.g. "Bar height = how hard the day felt for Anne" -->
     <string name="symptom_week_hint_for">Bar height = how hard the day felt for %1$s</string>
+    <!-- The summary's share icon, and the title of the screen it opens to share the summary as a PDF -->
+    <string name="symptom_share_title">Share as PDF</string>
+    <!-- What screen readers say for the preview of the PDF's first page -->
+    <string name="symptom_share_preview_description">First page of the PDF</string>
+    <!-- Under the preview: how many pages the PDF has, and what it holds -->
+    <plurals name="symptom_share_pages">
+        <item quantity="one">%1$d page: the chart, the table and every entry with its notes</item>
+        <item quantity="other">%1$d pages: the chart, the table and every entry with its notes</item>
+    </plurals>
+    <string name="symptom_share_note">This PDF holds your health details. Send it only to people you trust, like your care team.</string>
+    <string name="symptom_share_error_title">Couldn\'t make the PDF</string>
+    <string name="symptom_share_error_message">Your symptoms are still on your phone. Please try again.</string>
 
     <!-- Sign-in -->
     <string name="sign_in_welcome">Welcome to oncompanion</string>
@@ -968,11 +995,22 @@
     <string name="prescription_detail_title">Prescription</string>
     <string name="prescription_detail_back">Back</string>
     <string name="prescription_detail_prescribed_by">Prescribed by</string>
-    <string name="prescription_detail_date">Date</string>
-    <string name="prescription_detail_medications">Medications</string>
-    <!-- Between the dosage, frequency and duration of a medication: "1 tablet · Twice a day · 5 days" -->
+    <!-- The heading of the medications, with how many there are: "Medications (2)" -->
+    <string name="prescription_detail_medications_count">Medications (%1$d)</string>
+    <!-- Between a medication's reminder times: "08:00 · 20:00" -->
     <string name="prescription_detail_separator">" · "</string>
-    <string name="prescription_detail_starts">Starts %1$s</string>
+    <!-- Under the prescription's date: how many of its medications are in their recorded period today, of how many. A prescription of one medication says only "1 medication active" -->
+    <plurals name="prescription_detail_active">
+        <item quantity="one">%1$d medication active</item>
+        <item quantity="other">%1$d of %2$d medications active</item>
+    </plurals>
+    <!-- A medication's duration and its last day: "5 days, until Oct 3" -->
+    <plurals name="prescription_detail_duration_until">
+        <item quantity="one">%1$d day, until %2$s</item>
+        <item quantity="other">%1$d days, until %2$s</item>
+    </plurals>
+    <!-- Under a patient's prescription: where they tick the doses of its active medications -->
+    <string name="prescription_detail_planning_note">While a medication is active, its doses for the day appear in your Planning, where you tick each one.</string>
     <string name="prescription_detail_error_title">Couldn\'t load this prescription</string>
     <string name="prescription_detail_error_hint">Please try again.</string>
     <string name="prescription_detail_retry">Retry</string>

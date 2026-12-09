@@ -277,11 +277,14 @@ jobs:
         with:
           node-version: "22"
 
+      # The Auth emulator keeps idle connections open for the app to reuse (emulator-keep-alive.cjs).
       - name: Start Firebase emulators
         run: |
           npm install -g firebase-tools
-          firebase emulators:start --only auth,firestore --project oncompanion-c4144 > firebase-emulators.log 2>&1 &
+          NODE_OPTIONS="--require $PWD/.github/scripts/emulator-keep-alive.cjs" \
+            firebase emulators:start --only auth,firestore --project oncompanion-c4144 > firebase-emulators.log 2>&1 &
           timeout 180 bash -c 'until curl -s localhost:8080 > /dev/null && curl -s localhost:9099 > /dev/null; do sleep 2; done'
+          python3 .github/scripts/check_emulator_keep_alive.py
 
       # Checks often fails early (ktfmt after about a minute): then stop here, rather than after
       # several minutes of connected tests whose run can't reach SonarCloud anyway. Checks still

@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.ui.symptom.pdf
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
@@ -85,6 +86,19 @@ class AndroidSummaryPdfMakerTest {
     PdfRenderer(ParcelFileDescriptor.open(made.file, ParcelFileDescriptor.MODE_READ_ONLY)).use {
       assertEquals(pages, it.pageCount)
     }
+  }
+
+  @Test
+  fun thePreview_isTheFirstPageReadBack_onWhite() = runTest {
+    val page = maker().make(pdf()).getOrThrow().firstPage
+
+    // A4 at one and a half pixels per point
+    assertEquals(892, page.width)
+    assertEquals(1263, page.height)
+    // The margin is white; the title, at its top left, is drawn
+    assertEquals(Color.WHITE, page.getPixel(10, 10))
+    val title = (84 until 400).flatMap { x -> (84 until 120).map { y -> page.getPixel(x, y) } }
+    assertTrue(title.any { it != Color.WHITE })
   }
 
   @Test
