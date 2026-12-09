@@ -666,7 +666,6 @@
     <string name="medication_detail_unavailable_hint">Il a peut-être été retiré, ou son ordonnance n’est peut-être pas enregistrée sur cet appareil.</string>
     <string name="prescription_detail_title">Ordonnance</string>
     <string name="prescription_detail_back">Retour</string>
-    <string name="prescription_detail_prescribed_by">Prescrit par</string>
     <string name="prescription_detail_separator">" · "</string>
     <string name="prescription_detail_medications_count">Médicaments (%1$d)</string>
     <plurals name="prescription_detail_active">

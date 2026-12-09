@@ -994,7 +994,6 @@
 
     <string name="prescription_detail_title">Prescription</string>
     <string name="prescription_detail_back">Back</string>
-    <string name="prescription_detail_prescribed_by">Prescribed by</string>
     <!-- The heading of the medications, with how many there are: "Medications (2)" -->
     <string name="prescription_detail_medications_count">Medications (%1$d)</string>
     <!-- Between a medication's reminder times: "08:00 · 20:00" -->
