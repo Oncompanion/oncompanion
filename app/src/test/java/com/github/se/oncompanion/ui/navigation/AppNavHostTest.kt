@@ -380,6 +380,10 @@ class AppNavHostTest {
       composeTestRule
           .onNodeWithTag(C.Tag.caregiver_overview_day_title)
           .assertTextContains(context.getString(R.string.caregiver_overview_day, "Paul"))
+      composeTestRule.runOnIdle {
+        assertEquals(Screen.OVERVIEW, navController.currentDestination?.route)
+        assertEquals(null, navController.previousBackStackEntry)
+      }
     } finally {
       EventRegistrationRepositoryProvider.repository = previous
     }

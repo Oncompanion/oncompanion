@@ -160,6 +160,10 @@ class CaregiverAppointmentDeliveryTest {
           shadowOf(alarms).scheduledAlarms.last().operation!!.send()
           org.robolectric.shadows.ShadowLooper.idleMainLooper()
           runCurrent()
+          if (reason != "allowed") {
+            advanceTimeBy(5_000)
+            runCurrent()
+          }
           assertEquals(reason, reason == "allowed", manager.activeNotifications.isNotEmpty())
           assertEquals(reason, reason == "allowed", scheduler.wasDelivered(key))
           if (reason == "allowed") {
@@ -259,14 +263,58 @@ class CaregiverAppointmentDeliveryTest {
             advanceTimeBy(1)
             runCurrent()
           } else if (reason == "unknown") {
-            // The first unknown answer ends delivery; a later grant cannot revive this attempt.
+            advanceTimeBy(5_000)
+            runCurrent()
+            // Permission arriving after the deadline cannot revive a finished receiver.
             members.unconfirmedMembers = emptySet()
+            runCurrent()
+          } else {
+            advanceTimeBy(5_000)
             runCurrent()
           }
           assertTrue(reason, manager.activeNotifications.isEmpty())
           assertFalse(reason, scheduler.wasDelivered(key))
           SessionAccess.reopen()
           scheduler.cancel(key)
+        }
+      }
+
+  @Test
+  fun unknownAccessWaitsForConfirmationWithinFiveSeconds_forAppointmentsAndEvents() =
+      runTest(dispatcher) {
+        for ((feature, permission) in
+            listOf(
+                "caregiver-appointment" to CarePermission.PLANNING,
+                "caregiver-event" to CarePermission.EVENTS,
+            )) {
+          for (confirm in listOf(true, false)) {
+            val case = "$feature / confirmation=$confirm"
+            val key = ReminderKey("caregiver", feature, "patient/workshop")
+            members.setMembers(
+                "patient",
+                listOf(CareCircleMember("caregiver", "Sam", permissions = setOf(permission))),
+            )
+            members.unconfirmedMembers = setOf("patient" to "caregiver")
+            registrations.confirm("patient", "workshop")
+            scheduler.schedule(Reminder(key, Instant.now(), "Alex", "Fictional reminder"))
+            shadowOf(alarms).scheduledAlarms.last().operation!!.send()
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            runCurrent()
+            assertTrue(case, manager.activeNotifications.isEmpty())
+            advanceTimeBy(1_000)
+            if (confirm) members.unconfirmedMembers = emptySet()
+            runCurrent()
+            assertEquals(case, confirm, manager.activeNotifications.isNotEmpty())
+            advanceTimeBy(4_000)
+            runCurrent()
+            assertEquals(case, confirm, scheduler.wasDelivered(key))
+            assertEquals(case, confirm, manager.activeNotifications.isNotEmpty())
+            // A grant after the timeout must not restart the completed attempt.
+            members.unconfirmedMembers = emptySet()
+            runCurrent()
+            assertEquals(case, confirm, manager.activeNotifications.isNotEmpty())
+            scheduler.cancel(key)
+          }
         }
       }
 }
