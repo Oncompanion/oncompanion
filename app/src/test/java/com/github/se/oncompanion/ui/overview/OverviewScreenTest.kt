@@ -566,6 +566,29 @@ class OverviewScreenTest {
           taken = taken,
       )
 
+  /** A long frequency: the dose bar and "0 of 3" go under the chip, never beside it. */
+  private fun assertTheDosesSitUnderTheChip() {
+    val frequency = "Three times a day, after meals"
+    setContent(loaded.copy(todayMedications = listOf(medication("a", frequency, dosesPerDay = 3))))
+    val chip =
+        composeTestRule.onNodeWithText(frequency, useUnmergedTree = true).getUnclippedBoundsInRoot()
+    val count =
+        composeTestRule
+            .onNodeWithText(
+                context.getString(R.string.overview_doses_taken, 0, 3),
+                useUnmergedTree = true,
+            )
+            .getUnclippedBoundsInRoot()
+    assertTrue("the count (${count.top}) under the chip (${chip.bottom})", count.top >= chip.bottom)
+  }
+
+  @Test fun medications_longFrequency_putsTheDosesUnderTheChip() = assertTheDosesSitUnderTheChip()
+
+  @Test
+  @Config(fontScale = 2f)
+  fun medications_longFrequency_atLargeText_putsTheDosesUnderTheChip() =
+      assertTheDosesSitUnderTheChip()
+
   @Test
   fun medications_showTheFirstTwo_andMoreOpensPlanning_onlyWhenThereAreMore() {
     var state by mutableStateOf(loaded)
