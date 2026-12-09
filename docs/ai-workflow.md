@@ -16,8 +16,8 @@ that true.
 
 | Tool | What we use it for |
 |---|---|
-| [Claude Code](https://claude.com/claude-code), [Codex](https://openai.com/codex/) | Coding agents in the terminal: plan, write code and tests, run Gradle, read CI failures, draft and review pull requests through `gh`. Both read [AGENTS.md](../AGENTS.md). |
-| ChatGPT | Questions and explanations outside the repository: an API, an error message, a concept. |
+| [Claude Code](https://claude.com/claude-code), [Codex](https://openai.com/codex/), [Gemini in Android Studio](https://developer.android.com/studio/gemini/overview) | Coding agents, in a terminal or in the IDE (Android Studio, or Cursor with Claude Code's extension): plan, write code and tests, run Gradle, read CI failures, draft and review pull requests through `gh`. All of them read [AGENTS.md](../AGENTS.md). |
+| ChatGPT, Gemini, Claude | Questions and explanations outside the repository: an API, an error message, a concept. Gemini also makes quick previews of a screen. |
 | Figma MCP server | Lets the agent read and draw frames in our Figma file, so screens are designed before they are coded. |
 | Agent skills | Instructions the agent loads for one kind of task (see [Skills](#skills)). |
 
