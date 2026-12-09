@@ -50,6 +50,7 @@ import com.github.se.oncompanion.ui.common.boatRipples
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.full
 import com.github.se.oncompanion.ui.theme.lakeColors
+import com.github.se.oncompanion.ui.tour.tourTarget
 
 /**
  * The people a caregiver follows, sailing on the lifted lake of their Overview's header (design:
@@ -134,6 +135,13 @@ internal fun CaregiverLake(
         )
     // One loop keyed by person, so a boat keeps its state, and sails, when its place changes
     sailing.forEach { boat -> key(boat.uid) { SailingBoat(boat, lake, animate) } }
+    // Nothing to see or tap: where the guided tour rings the boats
+    Box(
+        Modifier.placedAt(lake.x(BOATS.x), lake.y(BOATS.y))
+            .size(lake.size(BOATS.width), lake.size(BOATS.height))
+            .testTag(C.Tag.caregiver_lake_boats)
+            .tourTarget(C.Tag.caregiver_lake_boats)
+    )
     Notch(lake)
   }
 }
@@ -297,6 +305,9 @@ private enum class Slot(
   // Without ripples, as in the Figma: far back, the water is calm
   FAR(44f, 164f, 40f, 64.5f, 208f, FigmaRect(32f, 160f, 65f, 74f), rippleAlpha = 0f),
 }
+
+/** Around the boat shown and the one behind it (design: M3, "Tour · Caregiver", step 2). */
+private val BOATS = FigmaRect(144f, 172f, 230f, 118f)
 
 private val LAKE_WIDTH = 390.dp
 private val LAKE_HEIGHT = 315.dp

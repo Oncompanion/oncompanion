@@ -61,6 +61,9 @@ interface NotificationPreferencesRepository {
    */
   suspend fun set(uid: String, category: NotificationCategory, enabled: Boolean)
 
+  /** Reads per-patient choices from cache only; absent patients remain unknown. */
+  suspend fun getCachedFollowed(caregiverUid: String): Map<String, NotificationPreferences>
+
   /**
    * Turns [uid]'s symptoms summary card on or off, as [enabled] says, leaving the reminder choices
    * alone. It returns once saved on the device, also offline.

@@ -44,6 +44,7 @@ import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
@@ -876,5 +877,72 @@ class CareCircleMemberFormScreenTest {
     editDelete.performScrollTo().assertIsOn()
     node(C.Tag.care_circle_form_save_button).performScrollTo().performClick()
     compose.runOnIdle { assertEquals(symptoms, circle.updated.single().second.canEditAndDelete) }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-rFR-" + SMALL_PHONE, fontScale = 2f)
+  fun largestTextFrenchPortrait_keepsMemberFormsUsableAboveKeyboard() = largeTextForm()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun largestTextLandscape_keepsMemberFormsUsableAboveKeyboard() = largeTextForm()
+
+  private fun largeTextForm() {
+    var draft by mutableStateOf(complete)
+    var saved = 0
+    compose.setContent {
+      OncompanionTheme {
+        CareCircleMemberFormContent(
+            draft,
+            { draft = draft.copy(firstName = it) },
+            {},
+            {},
+            {},
+            { _, _ -> },
+            { saved++ },
+            {},
+        )
+      }
+    }
+    for (editing in listOf(false, true)) {
+      compose.runOnIdle {
+        draft =
+            complete.copy(
+                isEditing = editing,
+                permissions = CarePermission.entries.toSet(),
+                canAdd = CareCircleMemberDetails.ADDABLE_SECTIONS,
+                canEditAndDelete = CareCircleMemberDetails.ADDABLE_SECTIONS,
+            )
+      }
+      for (permission in CarePermission.entries) {
+        val tag = C.Tag.careCircleFormPermission(permission.name)
+        node(tag).revealForLargeText()
+        compose.assertReadable(tag)
+      }
+      for (section in CareCircleMemberDetails.ADDABLE_SECTIONS) {
+        val tags =
+            listOf(C.Tag.careCircleFormCanAdd(section.name)) +
+                if (editing) listOf(C.Tag.careCircleFormCanEditAndDelete(section.name))
+                else emptyList()
+        for (tag in tags) {
+          node(tag).revealForLargeText()
+          compose.assertReadable(tag, wholeContainer = false)
+          node(tag).performClick()
+        }
+      }
+      node(C.Tag.care_circle_form_first_name).revealForLargeText().requestFocus()
+      compose.showKeyboard(180)
+      node(C.Tag.care_circle_form_first_name).revealForLargeText().performTextInput("a")
+      node(C.Tag.care_circle_form_first_name).assertIsAboveKeyboard(180)
+      node(C.Tag.care_circle_form_save_button).revealForLargeText()
+      compose.assertReadable(C.Tag.care_circle_form_save_button)
+      node(C.Tag.care_circle_form_save_button).assertIsAboveKeyboard(180)
+      node(C.Tag.care_circle_form_save_button).performClick()
+      node(C.Tag.care_circle_form_back_button).revealForLargeText().assertIsFullyVisible()
+      compose.showKeyboard(0)
+    }
+    compose.runOnIdle { assertEquals(2, saved) }
   }
 }

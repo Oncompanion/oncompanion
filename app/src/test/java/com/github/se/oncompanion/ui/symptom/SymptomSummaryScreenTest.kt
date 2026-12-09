@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -58,9 +59,12 @@ import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertNoTextIsClipped
 import com.github.se.oncompanion.ui.assertNoWordIsCut
+import com.github.se.oncompanion.ui.assertTextIsNotClipped
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Clock
@@ -1240,5 +1244,65 @@ class SymptomSummaryScreenTest {
 
     composeTestRule.onNodeWithText("Period · last 30 days").assertIsDisplayed()
     composeTestRule.onNodeWithText("9 Oct – 7 Nov").assertIsDisplayed()
+  }
+
+  private fun largeTextSummaryActions(landscape: Boolean = false) {
+    showThemed(shown(), 2f)
+    scrollTo(C.Tag.symptom_summary_period).assertIsFullyVisible()
+    scrollTo(C.Tag.symptomSummarySymptom("NAUSEA")).assertIsFullyVisible()
+    composeTestRule.assertNoTextIsClipped()
+    scrollTo(C.Tag.symptomSummaryEntry("evening")).assertIsFullyVisible()
+    if (landscape) scrollTo(C.Tag.symptom_summary_show_doctor)
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_show_doctor).assertIsFullyVisible()
+    composeTestRule.assertNoTextIsClipped()
+    openDoctorView()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_close).assertIsFullyVisible()
+    scrollDoctorTo(C.Tag.symptomSummarySymptom("NAUSEA")).assertIsFullyVisible()
+    composeTestRule.assertNoTextIsClipped()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_close).performClick()
+    scrollTo(C.Tag.symptom_summary_period).performClick()
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptomSummaryChoice("LastSevenDays"))
+        .performScrollTo()
+        .assertIsFullyVisible()
+    composeTestRule.onNodeWithTag(C.Tag.symptomSummaryChoice("LastSevenDays")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_sheet).assertDoesNotExist()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE)
+  fun portraitAt200Percent_keepsPeriodSymptomsAndDoctorViewReachable() = largeTextSummaryActions()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscapeAt200Percent_keepsPeriodSymptomsAndDoctorViewReachable() =
+      largeTextSummaryActions(landscape = true)
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun smallLandscapeAt200Percent_keepsPeriodChoicesAndBothDatePickersReachable() {
+    showThemed(shown(), 2f)
+    scrollTo(C.Tag.symptom_summary_period).performClick()
+    for (choice in listOf("SinceLastAppointment", "LastSevenDays", "LastThirtyDays", "Dates")) {
+      composeTestRule
+          .onNodeWithTag(C.Tag.symptomSummaryChoice(choice))
+          .performScrollTo()
+          .assertIsFullyVisible()
+    }
+    composeTestRule.assertNoTextIsClipped()
+    composeTestRule.onNodeWithTag(C.Tag.symptomSummaryChoice("Dates")).performClick()
+    repeat(2) {
+      composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker_cancel).assertIsFullyVisible()
+      composeTestRule.onNodeWithText("Cancel", useUnmergedTree = true).assertTextIsNotClipped()
+      composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker_confirm).assertIsFullyVisible()
+      composeTestRule
+          .onNodeWithText(if (it == 0) "Next" else "Show", useUnmergedTree = true)
+          .assertTextIsNotClipped()
+      composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker_confirm).performClick()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.symptom_summary_picker).assertDoesNotExist()
   }
 }
