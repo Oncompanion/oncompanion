@@ -108,7 +108,9 @@ import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.PlannedDay
+import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.auth.FakeGoogleCredentialProvider
 import com.github.se.oncompanion.ui.auth.GoogleCredentialProvider
@@ -141,6 +143,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 /** Tests of [AppNavHost]. */
 @RunWith(AndroidJUnit4::class)
@@ -1941,18 +1944,39 @@ class AppNavHostTest {
     }
   }
 
+  @Test fun profileBackArrow_returnsToOverview_withTheBar() = checkProfileRoundTrip(rail = false)
+
   @Test
-  fun profileBackArrow_returnsToOverview() {
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun profileBackArrow_inLandscape_returnsToOverview_withTheRail() =
+      checkProfileRoundTrip(rail = true)
+
+  /**
+   * Overview, then Profile, then Back: the [rail] or the bar leaves with the Overview, covers
+   * nothing of Profile, and comes back alone with its tabs still working.
+   */
+  private fun checkProfileRoundTrip(rail: Boolean) {
+    val navigation = if (rail) C.Tag.navigation_rail else C.Tag.bottom_navigation_bar
+    val other = if (rail) C.Tag.bottom_navigation_bar else C.Tag.navigation_rail
     setNavHost(Route.OVERVIEW)
+    composeTestRule.onNodeWithTag(navigation).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(other).assertDoesNotExist()
+
     composeTestRule.onNodeWithTag(OverviewShortcut.PROFILE.testTag).performClick()
     composeTestRule.onNodeWithTag(C.Tag.profile_screen).assertIsDisplayed()
-
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.profile_back).assertIsFullyVisible()
     composeTestRule.onNodeWithTag(C.Tag.profile_back).performClick()
 
-    composeTestRule.onNodeWithTag(C.Tag.overview_screen).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(navigation).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(other).assertDoesNotExist()
+    assertOnTab(Tab.OVERVIEW, C.Tag.overview_screen)
     composeTestRule.runOnIdle {
       assertEquals(Screen.OVERVIEW, NavigationActions(navController).currentRoute())
     }
+    composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).performClick()
+    assertOnTab(Tab.EVENTS, C.Tag.events_screen)
   }
 
   @Test
