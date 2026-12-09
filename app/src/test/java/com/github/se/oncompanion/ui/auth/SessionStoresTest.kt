@@ -69,6 +69,17 @@ class SessionStoresTest {
   }
 
   @Test
+  fun compositionKey_isOnlyThereOnceTheSessionHasAStore() {
+    val stores = SessionStores(signOut, SavedStateHandle())
+    assertThrows(IllegalStateException::class.java) { stores.compositionKey }
+
+    stores.owner(0, "one")
+    stores.clear()
+    // Cleared for sign-out: the next session gets its key with its store
+    assertThrows(IllegalStateException::class.java) { stores.compositionKey }
+  }
+
+  @Test
   fun freshSignInRetainsItsNavigationWhileDistinctAuthenticatedUsersNeverShare() {
     val stores = SessionStores(signOut, SavedStateHandle())
     val login = stores.owner(0, null)
