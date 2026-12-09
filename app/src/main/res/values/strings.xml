@@ -572,6 +572,8 @@
         <item quantity="other">%1$d pages: the chart, the table and every entry with its notes</item>
     </plurals>
     <string name="symptom_share_note">This PDF holds your health details. Send it only to people you trust, like your care team.</string>
+    <!-- Opens Android's share sheet, where the patient picks the app to send the PDF with -->
+    <string name="symptom_share_button">Share PDF</string>
     <string name="symptom_share_error_title">Couldn\'t make the PDF</string>
     <string name="symptom_share_error_message">Your symptoms are still on your phone. Please try again.</string>
 

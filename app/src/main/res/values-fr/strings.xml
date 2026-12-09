@@ -367,6 +367,7 @@
         <item quantity="other">%1$d pages\u00A0: le graphique, le tableau et chaque entrée avec ses notes</item>
     </plurals>
     <string name="symptom_share_note">Ce PDF contient vos données de santé. Envoyez-le seulement à des personnes de confiance, comme votre équipe de soins.</string>
+    <string name="symptom_share_button">Partager le PDF</string>
     <string name="symptom_share_error_title">Impossible de créer le PDF</string>
     <string name="symptom_share_error_message">Vos symptômes sont toujours sur votre téléphone. Veuillez réessayer.</string>
 
