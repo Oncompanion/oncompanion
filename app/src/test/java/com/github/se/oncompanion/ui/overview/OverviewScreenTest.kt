@@ -2017,7 +2017,7 @@ class OverviewScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.circle_sheet).assertIsDisplayed()
   }
 
-  // ----- Fitting the screen (#952) -----
+  // ----- Fitting the screen -----
 
   /** The patient's Overview over an 80 dp bar, as the app's bottom navigation. */
   private fun setFitted(state: OverviewUiState, caregiverOf: String? = null) =

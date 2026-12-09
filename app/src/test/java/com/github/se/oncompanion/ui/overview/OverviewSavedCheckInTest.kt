@@ -364,7 +364,7 @@ class OverviewSavedCheckInTest {
     const val SNACKBAR_SHOWN_MS = 1_000L
   }
 
-  // ----- Many symptoms (#952) -----
+  // ----- Many symptoms -----
 
   /** Four symptoms, more than one line holds next to Undo and Edit. */
   private val many =
