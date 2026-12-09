@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
@@ -101,8 +102,33 @@ class ScanStepsTest {
           .fetchSemanticsNodes()
           .isNotEmpty()
 
+  @Test fun eachScreen_showsItsStep_toScreenReadersToo() = eachScreen_showsItsStep()
+
   @Test
-  fun eachScreen_showsItsStep_toScreenReadersToo() {
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun onAShortScreen_eachScreen_showsItsStep_toScreenReadersToo() = eachScreen_showsItsStep()
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun onAShortScreen_theStepsStandBesideThePhoto_oneUnderTheOther() {
+    showing(screens.first { it.second == ScanStep.CHECK }.first)
+    fun bounds(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().boundsInRoot
+    val steps = bounds(compose.onNodeWithTag(C.Tag.prescription_scan_steps))
+    val photo = bounds(compose.onNodeWithTag(C.Tag.prescription_scan_photo))
+    val each = (1..3).map { bounds(stepNode(it)) }
+
+    // Beside the photo, at the same height, not above it
+    assertTrue(steps.right <= photo.left)
+    assertTrue(photo.top < steps.bottom)
+    // One under the other, lined up on the left
+    each.zipWithNext { above, below ->
+      assertEquals(above.left, below.left, 1f)
+      assertTrue(above.bottom < below.top)
+    }
+  }
+
+  private fun eachScreen_showsItsStep() {
     val show = showing(screens.first().first)
     screens.forEach { (state, step) ->
       show(state)

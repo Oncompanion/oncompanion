@@ -8,9 +8,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -27,6 +29,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
@@ -58,11 +61,12 @@ fun ScanUiState.step(): ScanStep? =
 /**
  * "Photo · Check · Review" under the top bar (design: M3, "Prescriptions · Scan · …"): the steps
  * done ticked, [current] filled, the ones to come outlined. Screen readers hear it as one sentence,
- * "Step 2 of 3: Check". The steps wrap onto more lines when large text doesn't fit on one.
+ * "Step 2 of 3: Check". The steps wrap onto more lines when large text doesn't fit on one; when
+ * [vertical], they are one under the other, for a column beside the photo on a short screen.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ScanSteps(current: ScanStep, modifier: Modifier = Modifier) {
+fun ScanSteps(current: ScanStep, modifier: Modifier = Modifier, vertical: Boolean = false) {
   val steps = ScanStep.entries
   val announced =
       stringResource(
@@ -71,26 +75,51 @@ fun ScanSteps(current: ScanStep, modifier: Modifier = Modifier) {
           steps.size,
           stringResource(current.label),
       )
-  FlowRow(
-      modifier =
-          modifier.testTag(C.Tag.prescription_scan_steps).clearAndSetSemantics {
-            contentDescription = announced
-          },
-      horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
-      verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-      itemVerticalAlignment = Alignment.CenterVertically,
-  ) {
-    steps.forEach { step ->
-      // Each connector stays with the step after it, so a wrapped line never ends with one
-      Row(
-          horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-          verticalAlignment = Alignment.CenterVertically,
-      ) {
-        if (step != steps.first()) Connector()
+  val described =
+      modifier.testTag(C.Tag.prescription_scan_steps).clearAndSetSemantics {
+        contentDescription = announced
+      }
+  if (vertical) {
+    // One under the other, each connector under the middle of the circle above it
+    val connectorStart = (stepSize() - 1.dp) / 2
+    Column(described, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+      steps.forEach { step ->
+        if (step != steps.first()) {
+          Connector(
+              width = 1.dp,
+              height = CONNECTOR_SHORT,
+              modifier = Modifier.padding(start = connectorStart),
+          )
+        }
         Step(step, step.ordinal.compareTo(current.ordinal))
       }
     }
+  } else {
+    FlowRow(
+        modifier = described,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+      steps.forEach { step ->
+        // Each connector stays with the step after it, so a wrapped line never ends with one
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+          if (step != steps.first()) Connector(width = CONNECTOR_LENGTH, height = 1.dp)
+          Step(step, step.ordinal.compareTo(current.ordinal))
+        }
+      }
+    }
   }
+}
+
+/** A step's circle: 20 dp at the usual font size, growing with the number inside it. */
+@Composable
+private fun stepSize(): Dp {
+  val style = MaterialTheme.typography.labelMedium
+  return with(LocalDensity.current) { maxOf(STEP_SIZE, style.lineHeight.toDp() + 4.dp) }
 }
 
 /**
@@ -101,8 +130,7 @@ fun ScanSteps(current: ScanStep, modifier: Modifier = Modifier) {
 private fun Step(step: ScanStep, order: Int) {
   val colors = MaterialTheme.colorScheme
   val style = MaterialTheme.typography.labelMedium
-  // 20 dp at the usual font size, growing with the number inside it
-  val size = with(LocalDensity.current) { maxOf(STEP_SIZE, style.lineHeight.toDp() + 4.dp) }
+  val size = stepSize()
   Row(
       modifier = Modifier.testTag(C.Tag.prescriptionScanStep(step.ordinal + 1)),
       horizontalArrangement = Arrangement.spacedBy(STEP_LABEL_GAP),
@@ -142,21 +170,23 @@ private fun Step(step: ScanStep, order: Int) {
   }
 }
 
-/** The thin line between two steps. */
+/** The thin line between two steps, [width] by [height]. */
 @Composable
-private fun Connector() {
+private fun Connector(width: Dp, height: Dp, modifier: Modifier = Modifier) {
   Box(
-      Modifier.size(width = CONNECTOR_LENGTH, height = 1.dp)
+      modifier
+          .size(width = width, height = height)
           .alpha(CONNECTOR_ALPHA)
           .background(MaterialTheme.colorScheme.onSurface)
   )
 }
 
-// The steps as in the Figma: 20 dp circles, 6 dp from their names, 24 dp connectors; the steps
-// done and to come dimmed so the current one stands out
+// The steps as in the Figma: 20 dp circles, 6 dp from their names, 24 dp connectors (12 dp one
+// under the other); the steps done and to come dimmed so the current one stands out
 private val STEP_SIZE = 20.dp
 private val STEP_LABEL_GAP = 6.dp
 private val CONNECTOR_LENGTH = 24.dp
+private val CONNECTOR_SHORT = 12.dp
 private const val CHECK_SCALE = 0.7f
 private const val UPCOMING_CIRCLE_ALPHA = 0.6f
 private const val OTHER_LABEL_ALPHA = 0.7f

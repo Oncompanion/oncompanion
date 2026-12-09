@@ -22,14 +22,17 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Checkbox
@@ -93,6 +96,7 @@ import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.appSettingsIntent
 import com.github.se.oncompanion.ui.common.hasPermission
+import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.io.File
@@ -335,22 +339,11 @@ fun ScanContent(
           }
         },
     ) { padding ->
-      Column(Modifier.fillMaxSize().padding(padding)) {
-        uiState.step()?.let {
-          ScanSteps(
-              it,
-              Modifier.fillMaxWidth()
-                  .padding(
-                      start = Spacing.lg,
-                      end = Spacing.lg,
-                      top = Spacing.xs,
-                      bottom = Spacing.sm,
-                  ),
-          )
-        }
+      val step = uiState.step()
+      val content: @Composable (Modifier) -> Unit = {
         ScanStateContent(
             uiState,
-            Modifier.weight(1f).fillMaxWidth(),
+            it,
             onEnterManually,
             onCapture,
             onRetake,
@@ -358,6 +351,35 @@ fun ScanContent(
             viewfinder,
             photoDispatcher,
         )
+      }
+      if (step != null && isCompactHeight()) {
+        // A phone held sideways has width to spare, not height: the steps go beside the photo,
+        // which keeps its whole height to be checked
+        Row(Modifier.fillMaxSize().padding(padding)) {
+          ScanSteps(
+              step,
+              Modifier.verticalScroll(rememberScrollState())
+                  .padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm),
+              vertical = true,
+          )
+          content(Modifier.weight(1f).fillMaxHeight())
+        }
+      } else {
+        Column(Modifier.fillMaxSize().padding(padding)) {
+          step?.let {
+            ScanSteps(
+                it,
+                Modifier.fillMaxWidth()
+                    .padding(
+                        start = Spacing.lg,
+                        end = Spacing.lg,
+                        top = Spacing.xs,
+                        bottom = Spacing.sm,
+                    ),
+            )
+          }
+          content(Modifier.weight(1f).fillMaxWidth())
+        }
       }
     }
   }
