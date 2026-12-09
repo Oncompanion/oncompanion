@@ -1833,11 +1833,11 @@ class PrescriptionFormViewModelTest {
     viewModel.reject()
     assertEquals(PrescriptionConfirmation.PENDING, savedConfirmation())
     viewModel.requestRejection()
-    assertTrue(viewModel.state.isConfirmingRejection)
+    assertEquals(PrescriptionReview.CONFIRMING_REJECTION, viewModel.state.review)
     viewModel.cancelRejection()
     viewModel.reject()
     advanceUntilIdle()
-    assertFalse(viewModel.state.isConfirmingRejection)
+    assertEquals(PrescriptionReview.TO_CONFIRM, viewModel.state.review)
     assertEquals(PrescriptionConfirmation.PENDING, savedConfirmation())
 
     viewModel.requestRejection()
@@ -1846,7 +1846,7 @@ class PrescriptionFormViewModelTest {
 
     assertEquals(PrescriptionConfirmation.REJECTED, savedConfirmation())
     assertEquals(SavePhase.SAVED, viewModel.state.save)
-    assertFalse(viewModel.state.isConfirmingRejection)
+    assertEquals(PrescriptionReview.REJECTED, viewModel.state.review)
   }
 
   @Test
@@ -1883,8 +1883,11 @@ class PrescriptionFormViewModelTest {
     assertFalse(viewModel.state.isToConfirm)
 
     viewModel.requestRejection()
+    assertEquals(PrescriptionReview.NONE, viewModel.state.review)
 
-    assertFalse(viewModel.state.isConfirmingRejection)
+    // Nor can a question that wasn't asked be cancelled into a review
+    viewModel.cancelRejection()
+    assertEquals(PrescriptionReview.NONE, viewModel.state.review)
   }
 
   @Test
@@ -1934,12 +1937,42 @@ class PrescriptionFormViewModelTest {
       viewModel.reject()
       advanceUntilIdle()
 
-      assertFalse(name, viewModel.state.isConfirmingRejection)
+      assertNotEquals(name, PrescriptionReview.CONFIRMING_REJECTION, viewModel.state.review)
       check(viewModel.state)
       assertTrue(name, before.isToConfirm)
       assertTrue(name, fakeMedications.rejectedOf(uid).isEmpty())
     }
   }
+
+  @Test
+  fun confirmedElsewhere_whileAskedAboutRejecting_closesTheQuestion_andLeavesNothingToReject() =
+      runTest {
+        val viewModel = reviewing()
+        viewModel.requestRejection()
+
+        fakeMedications.seed(uid, sams.copy(confirmation = PrescriptionConfirmation.CONFIRMED))
+        advanceUntilIdle()
+        assertEquals(PrescriptionReview.NONE, viewModel.state.review)
+
+        viewModel.reject()
+        advanceUntilIdle()
+        assertEquals(SavePhase.EDITING, viewModel.state.save)
+        assertTrue(fakeMedications.rejectedOf(uid).isEmpty())
+      }
+
+  @Test
+  fun stillWaiting_whenItChangesElsewhere_keepsTheRejectionQuestionAndWhatThePatientTyped() =
+      runTest {
+        val viewModel = reviewing()
+        viewModel.onPrescribedByChange("Dr. House")
+        viewModel.requestRejection()
+
+        fakeMedications.seed(uid, sams.copy(prescribedBy = "Dr. Rossi"))
+        advanceUntilIdle()
+
+        assertEquals(PrescriptionReview.CONFIRMING_REJECTION, viewModel.state.review)
+        assertEquals("Dr. House", viewModel.state.draft.prescribedBy)
+      }
 
   @Test
   fun rejectedPrescription_isNotFound_andOneConfirmedElsewhere_isNoLongerToConfirm() = runTest {
@@ -2118,7 +2151,7 @@ class PrescriptionFormViewModelTest {
       )
       viewModel.requestRejection()
       viewModel.reject()
-      assertFalse(viewModel.state.isConfirmingRejection)
+      assertEquals(PrescriptionReview.NONE, viewModel.state.review)
       viewModel.onPrescribedByChange("Dr. Rossi")
       save(viewModel)
 

@@ -1,11 +1,11 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: GitHub Copilot <copilot@github.com>
 
 package com.github.se.oncompanion.ui.prescription
 
 import android.content.Context
-import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -13,7 +13,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -28,7 +27,6 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -82,7 +80,6 @@ import com.github.se.oncompanion.ui.theme.DarkLakeColors
 import com.github.se.oncompanion.ui.theme.LightLakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.StoneColors
-import java.io.File
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
@@ -215,12 +212,12 @@ class PrescriptionFormScreenTest {
             onSaveAnyway = { events += "saveAnyway" },
             onReject = {
               events += "reject"
-              uiState = uiState.copy(isConfirmingRejection = true)
+              uiState = uiState.copy(review = PrescriptionReview.CONFIRMING_REJECTION)
             },
             onConfirmRejection = { events += "confirmRejection" },
             onCancelRejection = {
               events += "cancelRejection"
-              uiState = uiState.copy(isConfirmingRejection = false)
+              uiState = uiState.copy(review = PrescriptionReview.TO_CONFIRM)
             },
             caregiverOf = caregiverOf,
             reminderActions =
@@ -954,7 +951,7 @@ class PrescriptionFormScreenTest {
 
   // ---------- The patient reviews a caregiver's prescription ----------
 
-  private val toConfirm = filled.copy(isEditing = true, isToConfirm = true)
+  private val toConfirm = filled.copy(isEditing = true, review = PrescriptionReview.TO_CONFIRM)
 
   @Test
   fun toConfirm_asksToCheckIt_thenConfirmOrReject() {
@@ -1032,7 +1029,7 @@ class PrescriptionFormScreenTest {
   }
 
   private fun rejectDialog_isFullyVisible() {
-    setContent(toConfirm.copy(isConfirmingRejection = true))
+    setContent(toConfirm.copy(review = PrescriptionReview.CONFIRMING_REJECTION))
 
     node(C.Tag.prescription_reject_confirm).assertIsFullyVisible()
     node(C.Tag.prescription_reject_cancel).assertIsFullyVisible()
@@ -1379,10 +1376,8 @@ class PrescriptionFormScreenTest {
   private val caregiverEditing = filled.copy(isEditing = true, pendingAddedByName = "Marc")
 
   @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun caregiverEdit_usesPatientTitleAndSave_withoutPatientConfirmationActions() {
     setContent(caregiverEditing, caregiverOf = "Anne", themed = true)
-    screenshot("caregiver-prescription-edit")
     composeTestRule
         .onNodeWithText(context.getString(R.string.prescription_form_edit_title_for, "Anne"))
         .assertIsDisplayed()
@@ -1635,19 +1630,6 @@ class PrescriptionFormScreenTest {
     node(C.Tag.prescription_form_save_button).performScrollTo().assertIsFullyVisible()
   }
 
-  /** Captures the rendered behavior-test state for review, using the application's theme. */
-  private fun screenshot(name: String) {
-    val file = File("build/outputs/screenshots/$name.png")
-    requireNotNull(file.parentFile).mkdirs()
-    file.outputStream().use {
-      composeTestRule
-          .onRoot()
-          .captureToImage()
-          .asAndroidBitmap()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
-    }
-  }
-
   // ---------- Reminders ----------
 
   private fun hours(vararg hours: Int) = hours.map { LocalTime.of(it, 0) }
@@ -1708,12 +1690,9 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun withoutAFrequency_timesCanBeAddedAndRemoved() {
     setContent(reminded(hours(9, 20), frequency = ""), themed = true)
     node(C.Tag.medication_reminders_add_time).performScrollTo()
-    screenshot("prescription-reminders")
-
     node(C.Tag.medication_reminders_add_time).performScrollTo().performClick()
     // TalkBack says which one it removes
     node(C.Tag.medicationReminderRemove(1))

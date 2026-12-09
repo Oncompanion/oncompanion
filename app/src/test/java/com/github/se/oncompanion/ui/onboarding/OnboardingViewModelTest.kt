@@ -20,12 +20,14 @@ import com.github.se.oncompanion.ui.common.SavePhase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -403,6 +405,37 @@ class OnboardingViewModelTest {
     assertNull(s.error)
     assertEquals(SavePhase.SAVED, s.save)
     assertEquals(2, profiles.created.size)
+    assertTrue(fakeProfiles.profiles.containsKey(user.uid))
+  }
+
+  @Test
+  fun aSaveSignOutStops_unlocksOnboarding_andSavesOnceStillSignedIn() = runTest {
+    var stop = true
+    val stoppable =
+        object : UserProfileRepository by profiles {
+          override suspend fun createProfile(profile: UserProfile) = SessionAccess.operation {
+            if (stop) awaitCancellation()
+            profiles.createProfile(profile)
+          }
+        }
+    val vm = OnboardingViewModel(auth, stoppable)
+    vm.saveProfile()
+    runCurrent()
+
+    SessionAccess.freeze()
+    runCurrent()
+
+    val stopped = state(vm)
+    assertEquals(OnboardingError.SAVE_FAILED, stopped.error)
+    assertEquals(SavePhase.EDITING, stopped.save)
+    assertTrue(stopped.canSave)
+    assertTrue(fakeProfiles.profiles.isEmpty())
+
+    SessionAccess.resume()
+    stop = false
+    vm.saveProfile()
+    advanceUntilIdle()
+    assertEquals(SavePhase.SAVED, state(vm).save)
     assertTrue(fakeProfiles.profiles.containsKey(user.uid))
   }
 

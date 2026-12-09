@@ -3,16 +3,19 @@
 
 package com.github.se.oncompanion.ui.carecircle
 
+import androidx.lifecycle.SavedStateHandle
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CareCircleInvite
 import com.github.se.oncompanion.model.carecircle.CareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.CareCircleMemberDetails
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.RedeemResult
+import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -40,7 +43,8 @@ private class ControlledInviteRepository(private val delegate: FakeCareCircleInv
       caregiverEmail: String?,
   ): RedeemResult {
     redeemed += Triple(inviteCode, caregiverUid, caregiverEmail)
-    gate?.await()
+    // Inside the real session fence, so sign-out can stop a join held at the gate
+    gate?.let { SessionAccess.operation { it.await() } }
     error?.let { throw it }
     return delegate.redeem(inviteCode, caregiverUid, caregiverEmail)
   }
@@ -53,6 +57,7 @@ class JoinCareCircleViewModelTest {
   private val dispatcher = StandardTestDispatcher()
   private val caregiver = AuthUser(uid = "caregiver", email = "sam@example.com")
   private val code = "ABCDEFGHJK"
+  private val marieJoined = JoinPhase.Joined("Marie", wasAlreadyMember = false)
   private val invite =
       CareCircleInvite(
           inviteCode = code,
@@ -78,9 +83,15 @@ class JoinCareCircleViewModelTest {
   @After
   fun tearDown() {
     Dispatchers.resetMain()
+    SessionAccess.reopen()
   }
 
-  private fun viewModel() = JoinCareCircleViewModel(auth, invites)
+  private fun viewModel(saved: SavedStateHandle = SavedStateHandle()) =
+      JoinCareCircleViewModel(saved, auth, invites)
+
+  /** What Android gives a new ViewModel after stopping the app: the values [saved] held. */
+  private fun restored(saved: SavedStateHandle) =
+      SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
 
   private val JoinCareCircleViewModel.state
     get() = uiState.value
@@ -98,9 +109,9 @@ class JoinCareCircleViewModelTest {
 
   @Test
   fun canJoin_isFalseWhileJoiningAndOnceJoined() {
-    assertFalse(JoinCareCircleUiState(code = code, isJoining = true).canJoin)
-    assertFalse(JoinCareCircleUiState(code = code, joinedPatientFirstName = "Marie").canJoin)
-    assertTrue(JoinCareCircleUiState(joinedPatientFirstName = "Marie").hasJoined)
+    assertFalse(JoinCareCircleUiState(code = code, phase = JoinPhase.Joining).canJoin)
+    assertFalse(JoinCareCircleUiState(code = code, phase = marieJoined).canJoin)
+    assertTrue(JoinCareCircleUiState(phase = marieJoined).hasJoined)
     assertFalse(JoinCareCircleUiState().hasJoined)
   }
 
@@ -112,6 +123,35 @@ class JoinCareCircleViewModelTest {
     vm.onCodeChange("abcde-fghjk")
     assertEquals("ABCDEFGHJK", vm.state.code)
     assertTrue(vm.state.canJoin)
+  }
+
+  @Test
+  fun typedCode_comesBackAfterAndroidStopsTheApp_withoutAnErrorOrAJoin() {
+    val saved = SavedStateHandle()
+    val vm = viewModel(saved)
+    vm.onCodeChange("abcde-fghj")
+
+    val after = viewModel(restored(saved)).state
+
+    assertEquals("ABCDEFGHJ", after.code)
+    assertNull(after.error)
+    assertFalse(after.isJoining)
+    assertFalse(after.hasJoined)
+    assertTrue(invites.redeemed.isEmpty())
+  }
+
+  @Test
+  fun typedCode_keepsWhatTheFieldShows_notWhatWasIgnoredWhileJoining() = runTest {
+    val saved = SavedStateHandle()
+    val vm = viewModel(saved)
+    invites.gate = CompletableDeferred()
+    vm.onCodeChange(code)
+    vm.join()
+    vm.onCodeChange("ZZZZZ")
+
+    assertEquals(code, viewModel(restored(saved)).state.code)
+    invites.gate?.complete(Unit)
+    advanceUntilIdle()
   }
 
   @Test
@@ -158,8 +198,7 @@ class JoinCareCircleViewModelTest {
     advanceUntilIdle()
 
     assertEquals(listOf(Triple("ABCDEFGHJK", "caregiver", "sam@example.com")), invites.redeemed)
-    assertEquals("Marie", vm.state.joinedPatientFirstName)
-    assertFalse(vm.state.wasAlreadyMember)
+    assertEquals(marieJoined, vm.state.phase)
     assertFalse(vm.state.isJoining)
     assertNull(vm.state.error)
     assertEquals("patient", fakeInvites.joinedCircles("caregiver").single().patientUid)
@@ -178,8 +217,7 @@ class JoinCareCircleViewModelTest {
     vm.join()
     advanceUntilIdle()
 
-    assertEquals("Marie", vm.state.joinedPatientFirstName)
-    assertTrue(vm.state.wasAlreadyMember)
+    assertEquals(JoinPhase.Joined("Marie", wasAlreadyMember = true), vm.state.phase)
     assertTrue(vm.state.hasJoined)
   }
 
@@ -209,7 +247,64 @@ class JoinCareCircleViewModelTest {
     vm.join()
     advanceUntilIdle()
     assertNull(vm.state.error)
-    assertEquals("Marie", vm.state.joinedPatientFirstName)
+    assertEquals(marieJoined, vm.state.phase)
+  }
+
+  @Test
+  fun join_signOutStopsIt_showsFailed_andCanBeRetriedOnceStillSignedIn() = runTest {
+    invites.gate = CompletableDeferred()
+    val vm = viewModel()
+    vm.onCodeChange(code)
+    vm.join()
+    advanceUntilIdle()
+    assertTrue(vm.state.isJoining)
+
+    SessionAccess.freeze()
+    advanceUntilIdle()
+
+    assertFalse(vm.state.isJoining)
+    assertEquals(JoinCareCircleError.FAILED, vm.state.error)
+    // "Stay signed in"
+    SessionAccess.resume()
+    invites.gate = null
+    vm.join()
+    advanceUntilIdle()
+    assertEquals(marieJoined, vm.state.phase)
+  }
+
+  @Test
+  fun join_signOutStopsTheWaitAfterTheServerJoined_retryCountsAsAlreadyJoined() = runTest {
+    var stop = true
+    val joinsThenWaits =
+        object : CareCircleInviteRepository by fakeInvites {
+          override suspend fun redeem(
+              inviteCode: String,
+              caregiverUid: String,
+              caregiverEmail: String?,
+          ): RedeemResult = SessionAccess.operation {
+            val result = fakeInvites.redeem(inviteCode, caregiverUid, caregiverEmail)
+            if (stop) awaitCancellation()
+            result
+          }
+        }
+    val vm = JoinCareCircleViewModel(SavedStateHandle(), auth, joinsThenWaits)
+    vm.onCodeChange(code)
+    vm.join()
+    advanceUntilIdle()
+
+    SessionAccess.freeze()
+    advanceUntilIdle()
+    assertEquals(JoinCareCircleError.FAILED, vm.state.error)
+
+    SessionAccess.resume()
+    stop = false
+    // Like the real transaction, the invite was used up: put it back so the retry gets the
+    // "already a member" answer rather than "invalid code"
+    fakeInvites.setInvites(listOf(invite))
+    vm.join()
+    advanceUntilIdle()
+    assertEquals(JoinPhase.Joined("Marie", wasAlreadyMember = true), vm.state.phase)
+    assertNull(vm.state.error)
   }
 
   @Test

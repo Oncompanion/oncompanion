@@ -26,11 +26,13 @@ import com.github.se.oncompanion.ui.theme.lakeColors
  * @property target the key the part marks itself with ([tourTarget]); [NO_TARGET] for none
  * @property title the card's title
  * @property text the card's text
+ * @property titleArgs what the title's placeholders say, e.g. the name in "Help Alex"
  */
 internal data class TourCopy(
     val target: String,
     @StringRes val title: Int,
     @StringRes val text: Int,
+    val titleArgs: List<String> = emptyList(),
 )
 
 /** The key of the welcome step: nothing marks itself with it, so the card stands in the middle. */
@@ -39,7 +41,11 @@ internal const val NO_TARGET = "tour_welcome"
 /** These steps in the person's language. */
 @Composable
 internal fun List<TourCopy>.inWords(): List<TourStep> = map {
-  TourStep(it.target, stringResource(it.title), stringResource(it.text))
+  TourStep(
+      it.target,
+      stringResource(it.title, *it.titleArgs.toTypedArray()),
+      stringResource(it.text),
+  )
 }
 
 /**

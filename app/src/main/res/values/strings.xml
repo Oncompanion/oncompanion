@@ -968,11 +968,22 @@
     <string name="prescription_detail_title">Prescription</string>
     <string name="prescription_detail_back">Back</string>
     <string name="prescription_detail_prescribed_by">Prescribed by</string>
-    <string name="prescription_detail_date">Date</string>
-    <string name="prescription_detail_medications">Medications</string>
-    <!-- Between the dosage, frequency and duration of a medication: "1 tablet · Twice a day · 5 days" -->
+    <!-- The heading of the medications, with how many there are: "Medications (2)" -->
+    <string name="prescription_detail_medications_count">Medications (%1$d)</string>
+    <!-- Between a medication's reminder times: "08:00 · 20:00" -->
     <string name="prescription_detail_separator">" · "</string>
-    <string name="prescription_detail_starts">Starts %1$s</string>
+    <!-- Under the prescription's date: how many of its medications are in their recorded period today, of how many. A prescription of one medication says only "1 medication active" -->
+    <plurals name="prescription_detail_active">
+        <item quantity="one">%1$d medication active</item>
+        <item quantity="other">%1$d of %2$d medications active</item>
+    </plurals>
+    <!-- A medication's duration and its last day: "5 days, until Oct 3" -->
+    <plurals name="prescription_detail_duration_until">
+        <item quantity="one">%1$d day, until %2$s</item>
+        <item quantity="other">%1$d days, until %2$s</item>
+    </plurals>
+    <!-- Under a patient's prescription: where they tick the doses of its active medications -->
+    <string name="prescription_detail_planning_note">While a medication is active, its doses for the day appear in your Planning, where you tick each one.</string>
     <string name="prescription_detail_error_title">Couldn\'t load this prescription</string>
     <string name="prescription_detail_error_hint">Please try again.</string>
     <string name="prescription_detail_retry">Retry</string>
@@ -1305,6 +1316,9 @@
     <string name="settings_text_size">Text size</string>
     <string name="settings_text_size_percent">%1$d%% · Phone setting</string>
     <string name="settings_text_size_unavailable">Couldn\'t open your phone\'s text size settings.</string>
+    <string name="settings_help">Help</string>
+    <string name="settings_tour">Take the tour</string>
+    <string name="settings_tour_summary">See where things are in oncompanion</string>
     <!-- The Notifications settings: one switch per kind of reminder the patient gets -->
     <string name="notification_settings_title">Notifications</string>
     <string name="notification_settings_summary">Choose which reminders you get</string>
@@ -1443,6 +1457,25 @@
     <!-- The last step rings the profile button, for both roles -->
     <string name="tour_profile_title">Profile and Settings</string>
     <string name="tour_patient_profile">Your details, appearance, language and reminders. You can replay this tour from Settings.</string>
+    <!-- The caregiver's tour, in order. Step 1, before anything is ringed -->
+    <string name="tour_caregiver_welcome">A quick tour of what you can see and do for the people you follow. It takes a minute.</string>
+    <!-- Step 2 rings the boats on the lake -->
+    <string name="tour_caregiver_boats_title">The people you follow</string>
+    <string name="tour_caregiver_boats">Each boat is someone who invited you. Tap another boat to see their day.</string>
+    <!-- Step 3 rings the care circles button -->
+    <string name="tour_caregiver_circles_title">Your care circles</string>
+    <string name="tour_caregiver_circles">Tap here to see everyone you follow and switch between them. A dot means something new from one of them.</string>
+    <!-- Step 4 shows "Whose care?" open; its title is the sheet's -->
+    <string name="tour_caregiver_whose_care">Everyone you follow, with their latest news. Tap a name to see their day, or follow someone new with the code they share.</string>
+    <!-- Step 5 rings the cards of the day -->
+    <string name="tour_caregiver_day_title">Their day</string>
+    <string name="tour_caregiver_day">What they share with you today: next up, medications, journal. A lock means they keep it private.</string>
+    <!-- Step 6 rings "Help Alex"; its title is that button's -->
+    <string name="tour_caregiver_help">Log a symptom, add an appointment or send a gentle note. You only see what they allow.</string>
+    <!-- Step 7 rings the Events tab -->
+    <string name="tour_caregiver_events">Support events from the Ligue, to sign them up or go with them.</string>
+    <!-- Step 8 rings the profile button -->
+    <string name="tour_caregiver_profile">Your details and reminders. You can replay this tour from Settings.</string>
     <!-- The tour's sample day: an event coming up, its place, and a note from the circle -->
     <string name="tour_sample_event">Gentle yoga for patients</string>
     <string name="tour_sample_place">Wellness center</string>

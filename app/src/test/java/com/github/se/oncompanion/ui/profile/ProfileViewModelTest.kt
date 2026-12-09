@@ -150,6 +150,7 @@ class ProfileViewModelTest {
     val details = (vm.uiState.value as ProfileUiState.Loaded).details
     assertNull(details.cancerType)
     assertEquals("Alex", details.firstName)
+    assertEquals(Role.CAREGIVER, details.role)
   }
 
   @Test
