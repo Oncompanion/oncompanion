@@ -4,6 +4,9 @@
 package com.github.se.oncompanion.ui.reminder
 
 import android.content.Intent
+import com.github.se.oncompanion.domain.reminder.CaregiverAppointmentReminderAccess
+import com.github.se.oncompanion.domain.reminder.CaregiverEventReminderAccess
+import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverEventReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileEventReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
 import com.github.se.oncompanion.model.reminder.REMINDER_OPEN
@@ -14,15 +17,18 @@ import com.github.se.oncompanion.model.reminder.REMINDER_OPEN_SYMPTOM_SUMMARY
  * reminder, or the symptoms summary of an appointment from its reminder's action.
  *
  * @property kind which screen opens
- * @property id the appointment's, event's, or prescription's ID
+ * @property id the record ID, or patient/item for a caregiver
+ * @property patientFirstName the live joined-circle name, never retained in the saved request
  */
-data class ReminderTarget(val kind: Kind, val id: String) {
+data class ReminderTarget(val kind: Kind, val id: String, val patientFirstName: String? = null) {
   /** The screens a reminder can open. */
   enum class Kind {
     APPOINTMENT,
     PRESCRIPTION,
     EVENT,
     SYMPTOM_SUMMARY,
+    CAREGIVER_APPOINTMENT,
+    CAREGIVER_EVENT,
   }
 }
 
@@ -50,8 +56,16 @@ internal fun Intent.reminderTarget(): Pair<String, ReminderTarget>? {
   }
   val target =
       when (parts[1]) {
+        ReconcileCaregiverEventReminders.FEATURE ->
+            parts[2]
+                .takeIf { CaregiverEventReminderAccess.patientOf(it) != null }
+                ?.let { ReminderTarget(ReminderTarget.Kind.CAREGIVER_EVENT, it) }
         ReconcileEventReminders.FEATURE -> ReminderTarget(ReminderTarget.Kind.EVENT, parts[2])
         "appointment" -> ReminderTarget(ReminderTarget.Kind.APPOINTMENT, parts[2])
+        CaregiverAppointmentReminderAccess.FEATURE ->
+            parts[2]
+                .takeIf { CaregiverAppointmentReminderAccess.patientOf(it) != null }
+                ?.let { ReminderTarget(ReminderTarget.Kind.CAREGIVER_APPOINTMENT, it) }
         ReconcileMedicationReminders.FEATURE ->
             ReconcileMedicationReminders.prescriptionOf(parts[2])?.let {
               ReminderTarget(ReminderTarget.Kind.PRESCRIPTION, it)

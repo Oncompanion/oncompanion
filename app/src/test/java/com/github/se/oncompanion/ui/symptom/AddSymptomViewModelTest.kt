@@ -6,6 +6,7 @@ package com.github.se.oncompanion.ui.symptom
 import androidx.lifecycle.ViewModelStore
 import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.domain.carecircle.ResolveSectionAccess
+import com.github.se.oncompanion.domain.carecircle.caregiverAddAccess
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.AuthUser
@@ -15,6 +16,7 @@ import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.session.RejectedWrites
+import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.speech.DeclinedDownloads
 import com.github.se.oncompanion.model.speech.FakeSpeechRecognizer
 import com.github.se.oncompanion.model.speech.OfflineSpeech
@@ -45,6 +47,7 @@ import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
@@ -125,6 +128,7 @@ class AddSymptomViewModelTest {
   @After
   fun tearDown() {
     Dispatchers.resetMain()
+    SessionAccess.reopen()
   }
 
   /**
@@ -652,6 +656,36 @@ class AddSymptomViewModelTest {
         save(viewModel)
 
         assertNull(viewModel.state.error)
+        assertEquals(SavePhase.SAVED, viewModel.state.save)
+        assertEquals(listOf(SymptomType.FATIGUE), savedEntry().types)
+      }
+
+  @Test
+  fun aSaveSignOutStops_unlocksTheForm_andSavesOnceTheUserStaysSignedIn() =
+      runTest(dispatcher) {
+        var stop = true
+        // Waits in the real session fence, like a write sign-out catches in flight
+        val stoppable =
+            object : SymptomRepository by repository {
+              override suspend fun addSymptom(uid: String, entry: SymptomEntry): String =
+                  SessionAccess.operation {
+                    if (stop) awaitCancellation() else repository.addSymptom(uid, entry)
+                  }
+            }
+        val viewModel = viewModel(symptoms = stoppable)
+        viewModel.toggleType(SymptomType.FATIGUE)
+        save(viewModel)
+        assertEquals(SavePhase.SAVING, viewModel.state.save)
+
+        SessionAccess.freeze()
+        advanceUntilIdle()
+
+        assertEquals(SavePhase.EDITING, viewModel.state.save)
+        assertEquals(AddSymptomError.SAVE_FAILED, viewModel.state.error)
+        // "Stay signed in"
+        SessionAccess.resume()
+        stop = false
+        save(viewModel)
         assertEquals(SavePhase.SAVED, viewModel.state.save)
         assertEquals(listOf(SymptomType.FATIGUE), savedEntry().types)
       }
@@ -1193,17 +1227,19 @@ class AddSymptomViewModelTest {
       }
 
   /** The form of the signed-in caregiver [uid], logging in "patient"'s journal. */
-  private fun caregiverViewModel(
+  private fun TestScope.caregiverViewModel(
       profiles: UserProfileRepository = FakeUserProfileRepository(),
       notifier: NotificationRepository = notifications,
       symptoms: SymptomRepository = repository,
   ) =
       viewModel(
-          patientUid = "patient",
-          profiles = profiles,
-          notifier = notifier,
-          symptoms = symptoms,
-      )
+              patientUid = "patient",
+              resolveSection = caregiverAddAccess(auth, "patient", SYMPTOMS),
+              profiles = profiles,
+              notifier = notifier,
+              symptoms = symptoms,
+          )
+          .also { advanceUntilIdle() }
 
   @Test
   fun caregiver_logsInThePatientsJournal_signedWithTheirUidAndFirstName() =
@@ -1258,7 +1294,7 @@ class AddSymptomViewModelTest {
 
         assertTrue(repository.symptoms("patient").isEmpty())
         assertEquals(SavePhase.EDITING, viewModel.state.save)
-        assertEquals(AddSymptomError.NOT_SIGNED_IN, viewModel.state.error)
+        assertTrue(viewModel.state.hasLoadError)
       }
 
   @Test

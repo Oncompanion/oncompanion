@@ -706,8 +706,9 @@ service cloud.firestore {
               && (action in ['ADDED', 'EDITED'] || !existsAfter(path));
         }
         // The deleted item's title and date, as the patient knew them: an appointment's title and
-        // time; a symptom's types, then the name of "Other" when it is one of them, and when it
-        // occurred; a prescription's medications' names, in order, and its date.
+        // time; a symptom's types, then, when "Other" is one of them, its name ('' if it has none, so
+        // the name is always last), and when it occurred; a prescription's medications' names, in
+        // order, and its date.
         function copiesItsItem(data, item) {
           return data.get('title', null) is list
               && data.get('date', null) is timestamp
@@ -718,8 +719,8 @@ service cloud.firestore {
                       : namesOf(data.title, item.medications) && data.date == item.prescribedOn);
         }
         function symptomTitle(item) {
-          return 'OTHER' in item.types && item.get('otherName', null) != null
-              ? item.types.concat([item.otherName])
+          return 'OTHER' in item.types
+              ? item.types.concat([item.get('otherName', null) == null ? '' : item.otherName])
               : item.types;
         }
         // [names] are the names of [medications], in order. Rules have no loops: a prescription

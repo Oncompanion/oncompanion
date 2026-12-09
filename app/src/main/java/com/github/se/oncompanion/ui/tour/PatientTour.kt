@@ -13,7 +13,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.oncompanion.R
-import com.github.se.oncompanion.domain.medication.DailyDoses
 import com.github.se.oncompanion.domain.notification.CircleItem
 import com.github.se.oncompanion.model.note.Note
 import com.github.se.oncompanion.model.notification.CircleNotification
@@ -21,21 +20,17 @@ import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonSide
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
-import com.github.se.oncompanion.ui.common.TodayMedication
 import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.notification.CircleCard
 import com.github.se.oncompanion.ui.notification.CircleDay
 import com.github.se.oncompanion.ui.notification.CircleSheetContent
 import com.github.se.oncompanion.ui.notification.CircleSheetUiState
-import com.github.se.oncompanion.ui.overview.NextUp
 import com.github.se.oncompanion.ui.overview.OverviewContent
 import com.github.se.oncompanion.ui.overview.OverviewShortcut
 import com.github.se.oncompanion.ui.overview.OverviewUiState
-import com.github.se.oncompanion.ui.overview.TodayItemKind
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 
 /** The patient's tour, in order (design: M3, "Tutorial (#838)", "Tour · Patient"). */
 internal val PATIENT_TOUR =
@@ -117,33 +112,8 @@ private fun samplePatientDay(today: LocalDate) =
         now = today.atTime(MORNING),
         firstName = SAMPLE_PATIENT,
         isLoading = false,
-        nextUp =
-            NextUp(
-                TodayItemKind.EVENT,
-                SAMPLE,
-                stringResource(R.string.tour_sample_event),
-                today.atTime(MORNING.plusMinutes(30)),
-                stringResource(R.string.tour_sample_place),
-            ),
-        // Drug names and doses read the same in every language, unlike the event and its place
-        todayMedications =
-            listOf(
-                TodayMedication(
-                    "$SAMPLE-1",
-                    "$SAMPLE-1",
-                    "Ondansetron 8 mg",
-                    dailyDoses = DailyDoses(2, null),
-                    dosesPerDay = 2,
-                ),
-                TodayMedication(
-                    "$SAMPLE-2",
-                    "$SAMPLE-2",
-                    "Dexamethasone 4 mg",
-                    dailyDoses = DailyDoses(1, null),
-                    dosesPerDay = 1,
-                    taken = 1,
-                ),
-            ),
+        nextUp = sampleNextUp(today),
+        todayMedications = SAMPLE_MEDICATIONS,
         canSpeak = true,
     )
 
@@ -178,13 +148,5 @@ private fun sampleCircle(today: LocalDate): CircleSheetUiState {
   )
 }
 
-// The sample circle: names read the same in every language
-private const val SAMPLE_PATIENT = "Alex"
-private val SAMPLE_MEMBERS = listOf("Marc", "Sophie")
+/** Who Alex invited, still to join. */
 private const val SAMPLE_INVITED = "Julie"
-
-/** The ID of everything sample: never a real document's. */
-private const val SAMPLE = "tour-sample"
-
-// The Overview's light at the time of the sample day
-private val MORNING = LocalTime.of(9, 30)
