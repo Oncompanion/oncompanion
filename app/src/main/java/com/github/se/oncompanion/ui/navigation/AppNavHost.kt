@@ -415,7 +415,7 @@ private fun NavGraphBuilder.caregiverStartGraphs(graph: SessionGraph) =
       navigation(startDestination = Screen.JOIN_CIRCLE, route = Route.JOIN_CIRCLE) {
         composable(Screen.JOIN_CIRCLE) {
           JoinCareCircleScreen(
-              viewModel = viewModel { JoinCareCircleViewModel() },
+              viewModel = viewModel { JoinCareCircleViewModel(createSavedStateHandle()) },
               onBack =
                   dropUnlessResumed { navigationActions.goBack() }
                       .takeIf { navController.previousBackStackEntry != null },

@@ -1818,6 +1818,12 @@ class PlanningViewModelTest {
             "a week with today adds on today" to (week(wednesday) to LocalDate.parse("2026-12-08")),
             "another week adds on its Monday" to
                 (week(LocalDate.parse("2026-12-16")) to LocalDate.parse("2026-12-14")),
+            "Month adds on the selected day" to
+                (PlanningUiState(
+                    wednesday,
+                    period = PlanningPeriod.of(PlanningView.MONTH, wednesday),
+                    today = LocalDate.parse("2026-12-08"),
+                ) to wednesday),
         )
     for ((name, case) in addCases) assertEquals(name, case.second, case.first.addDate)
 

@@ -65,6 +65,20 @@
     </plurals>
     <!-- A caregiver's day with nothing they can see while the patient keeps medications or events private: the day may not be free, so never "Nothing planned" -->
     <string name="planning_empty_shared">Nothing shared for this day</string>
+    <!-- The ‹ › buttons in Month, read by screen readers -->
+    <string name="planning_previous_month">Previous month</string>
+    <string name="planning_next_month">Next month</string>
+    <!-- What a day of the Month grid holds, read by screen readers after its date: "2 appointments, 1 event" -->
+    <plurals name="planning_month_appointments">
+        <item quantity="one">%d appointment</item>
+        <item quantity="other">%d appointments</item>
+    </plurals>
+    <plurals name="planning_month_events">
+        <item quantity="one">%d event</item>
+        <item quantity="other">%d events</item>
+    </plurals>
+    <!-- The action on the selected day's line in Month, read by screen readers: it shows the day in List -->
+    <string name="planning_month_open_in_list">Show in List</string>
 
     <!-- Placeholder titles, replaced when each screen is implemented -->
     <string name="onboarding_role_title">Who are you?</string>
