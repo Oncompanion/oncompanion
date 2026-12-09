@@ -59,6 +59,9 @@
     <string name="planning_grid_entry">%1$s, %2$s, %3$s, de %4$s à %5$s</string>
     <string name="planning_grid_past">Passé</string>
     <string name="planning_grid_entry_state">%1$s, %2$s</string>
+    <string name="planning_grid_nothing_three_days">Rien de prévu ces 3 jours</string>
+    <string name="planning_grid_nothing_week">Rien de prévu cette semaine</string>
+    <string name="planning_grid_next">Prochain : %1$s, %2$s à %3$s.</string>
     <string name="planning_previous_three_days">3 jours précédents</string>
     <string name="planning_next_three_days">3 jours suivants</string>
     <string name="planning_grid_more">+%1$d</string>

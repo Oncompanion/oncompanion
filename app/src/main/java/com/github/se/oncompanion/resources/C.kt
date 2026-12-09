@@ -108,6 +108,8 @@ object C {
 
     const val planning_grid_now = "planning_grid_now"
 
+    const val planning_grid_empty = "planning_grid_empty"
+
     const val planning_period_title = "planning_period_title"
 
     const val planning_month_grid = "planning_month_grid"

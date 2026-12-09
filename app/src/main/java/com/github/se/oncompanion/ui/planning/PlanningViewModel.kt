@@ -112,9 +112,39 @@ data class PlanningUiState(
   val view: PlanningView
     get() = period.view
 
-  /** The days loaded in [zoneId]: the [listWindow] in List, else the [period]'s range. */
+  /**
+   * The days loaded in [zoneId]: the [listWindow] in List, the [period]'s range in Month, and in an
+   * hour grid its days and the [NEXT_ENTRY_WEEKS] weeks after them, so an empty period can say what
+   * comes next ([nextEntry]).
+   */
   fun loadedRange(zoneId: ZoneId): PlanningRange =
-      if (view == PlanningView.LIST) listWindow.range(zoneId) else period.range(zoneId)
+      when (view) {
+        PlanningView.LIST -> listWindow.range(zoneId)
+        PlanningView.MONTH -> period.range(zoneId)
+        PlanningView.THREE_DAYS,
+        PlanningView.WEEK ->
+            PlanningRange(
+                period.loadStart,
+                minOf(nextEntryEnd, PlanningDates.END_OF_MAX_DAY),
+                zoneId,
+            )
+      }
+
+  /** The day after the last one [nextEntry] looks at. */
+  private val nextEntryEnd: LocalDate
+    get() = minOf(period.end, PlanningDates.END_OF_MAX_DAY).plusWeeks(NEXT_ENTRY_WEEKS)
+
+  /**
+   * In an hour grid, the first appointment or event that starts after its days, within
+   * [NEXT_ENTRY_WEEKS] weeks, which its empty card names; null when there is none.
+   */
+  val nextEntry: PlanningItem?
+    get() =
+        itemsByDay
+            .filterKeys { it >= period.end && it < nextEntryEnd }
+            .values
+            .flatten()
+            .firstOrNull { it.timing is PlanningTiming.Timed }
 
   /** The Monday of the selected day's week, which the List view's strip shows. */
   val weekStart: LocalDate
@@ -613,6 +643,9 @@ internal fun List<PlanningItem>.groupedByDay(zoneId: ZoneId): Map<LocalDate, Lis
       .toSortedMap()
       .mapValues { (_, items) -> items.sortedWith(agendaOrder) }
 }
+
+/** How many weeks after an empty 3 days or week its card looks for the next entry. */
+internal const val NEXT_ENTRY_WEEKS = 8L
 
 /** Keeps the minute ticking through a rotation instead of starting it again. */
 private const val STOP_TIMEOUT_MS = 5_000L
