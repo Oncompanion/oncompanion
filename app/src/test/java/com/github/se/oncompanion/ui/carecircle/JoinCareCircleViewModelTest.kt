@@ -57,6 +57,7 @@ class JoinCareCircleViewModelTest {
   private val dispatcher = StandardTestDispatcher()
   private val caregiver = AuthUser(uid = "caregiver", email = "sam@example.com")
   private val code = "ABCDEFGHJK"
+  private val marieJoined = JoinPhase.Joined("Marie", wasAlreadyMember = false)
   private val invite =
       CareCircleInvite(
           inviteCode = code,
@@ -108,9 +109,9 @@ class JoinCareCircleViewModelTest {
 
   @Test
   fun canJoin_isFalseWhileJoiningAndOnceJoined() {
-    assertFalse(JoinCareCircleUiState(code = code, isJoining = true).canJoin)
-    assertFalse(JoinCareCircleUiState(code = code, joinedPatientFirstName = "Marie").canJoin)
-    assertTrue(JoinCareCircleUiState(joinedPatientFirstName = "Marie").hasJoined)
+    assertFalse(JoinCareCircleUiState(code = code, phase = JoinPhase.Joining).canJoin)
+    assertFalse(JoinCareCircleUiState(code = code, phase = marieJoined).canJoin)
+    assertTrue(JoinCareCircleUiState(phase = marieJoined).hasJoined)
     assertFalse(JoinCareCircleUiState().hasJoined)
   }
 
@@ -197,8 +198,7 @@ class JoinCareCircleViewModelTest {
     advanceUntilIdle()
 
     assertEquals(listOf(Triple("ABCDEFGHJK", "caregiver", "sam@example.com")), invites.redeemed)
-    assertEquals("Marie", vm.state.joinedPatientFirstName)
-    assertFalse(vm.state.wasAlreadyMember)
+    assertEquals(marieJoined, vm.state.phase)
     assertFalse(vm.state.isJoining)
     assertNull(vm.state.error)
     assertEquals("patient", fakeInvites.joinedCircles("caregiver").single().patientUid)
@@ -217,8 +217,7 @@ class JoinCareCircleViewModelTest {
     vm.join()
     advanceUntilIdle()
 
-    assertEquals("Marie", vm.state.joinedPatientFirstName)
-    assertTrue(vm.state.wasAlreadyMember)
+    assertEquals(JoinPhase.Joined("Marie", wasAlreadyMember = true), vm.state.phase)
     assertTrue(vm.state.hasJoined)
   }
 
@@ -248,7 +247,7 @@ class JoinCareCircleViewModelTest {
     vm.join()
     advanceUntilIdle()
     assertNull(vm.state.error)
-    assertEquals("Marie", vm.state.joinedPatientFirstName)
+    assertEquals(marieJoined, vm.state.phase)
   }
 
   @Test

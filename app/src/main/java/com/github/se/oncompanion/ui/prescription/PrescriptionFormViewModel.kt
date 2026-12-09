@@ -88,6 +88,20 @@ enum class PrescriptionFormLoad {
   NOT_ALLOWED,
 }
 
+/** Where the patient is in reviewing a prescription that a caregiver added for them. */
+enum class PrescriptionReview {
+  /** Nothing to review: a new prescription, the patient's own, or one a caregiver is editing. */
+  NONE,
+  /**
+   * Added by a caregiver and waiting for the patient: saving confirms it, or it can be rejected.
+   */
+  TO_CONFIRM,
+  /** The patient asked to reject it and hasn't confirmed or cancelled yet. */
+  CONFIRMING_REJECTION,
+  /** The patient rejected it, which ends the form: it no longer exists, not even its detail. */
+  REJECTED,
+}
+
 /**
  * What the prescription form shows.
  *
@@ -110,15 +124,10 @@ enum class PrescriptionFormLoad {
  *   looks like its renewal, said above the form
  * @property alreadySaved a saved prescription this one is the same as: Save asked first whether to
  *   save it anyway
- * @property isToConfirm the saved prescription was added by a caregiver and waits for the patient:
- *   saving it confirms it, and it can be rejected instead
- * @property isConfirmingRejection the patient asked to reject it and hasn't confirmed or cancelled
- *   yet
+ * @property review where the patient is in reviewing a prescription a caregiver added
  * @property canChange whether editing and saving are currently authorized
  * @property pendingAddedByName who added a pending prescription the caregiver is editing; this
  *   keeps its status visible without offering patient-only Confirm or Reject
- * @property wasRejected the form is done because the patient rejected it: it no longer exists
- *   anywhere, not even its detail
  */
 data class PrescriptionFormUiState(
     val draft: PrescriptionDraft,
@@ -135,12 +144,18 @@ data class PrescriptionFormUiState(
     val dateFound: Boolean = true,
     val renewalOf: Prescription? = null,
     val alreadySaved: Prescription? = null,
-    val isToConfirm: Boolean = false,
-    val isConfirmingRejection: Boolean = false,
-    val wasRejected: Boolean = false,
+    val review: PrescriptionReview = PrescriptionReview.NONE,
     val canChange: Boolean = true,
     val pendingAddedByName: String? = null,
 ) {
+  /** The prescription was added by a caregiver and the patient is reviewing it. */
+  val isToConfirm: Boolean
+    get() = review != PrescriptionReview.NONE
+
+  /** The patient asked to reject the prescription and hasn't confirmed or cancelled yet. */
+  val isConfirmingRejection: Boolean
+    get() = review == PrescriptionReview.CONFIRMING_REJECTION
+
   /** Another medication can be added: the prescription isn't full. */
   val canAddMedication: Boolean
     get() = draft.medications.size < Prescription.MAX_MEDICATIONS
@@ -432,15 +447,16 @@ class PrescriptionFormViewModel(
     }
     val draft = saved.toDraft().cutToLimits()
     val isPending = saved.confirmation == PrescriptionConfirmation.PENDING
-    val isToConfirm = patientUid == null && isPending
     val pendingAddedByName = saved.addedByName.takeIf { patientUid != null && isPending }
     // A form in use is left alone if the user changed it, and also if the same content arrives
     // again (e.g. the server confirmed it), which would close the medication they opened
     val ready = state.load == PrescriptionFormLoad.READY
     if (ready && (state.draft != shownDraft || draft == state.draft)) {
-      // Confirmed on another device meanwhile: nothing left to reject
       _uiState.value =
-          state.copy(isToConfirm = isToConfirm, pendingAddedByName = pendingAddedByName)
+          state.copy(
+              review = reviewOf(isPending, asked = state.isConfirmingRejection),
+              pendingAddedByName = pendingAddedByName,
+          )
       return
     }
     // Anything typed before a deletion or a failure is dropped: the form starts from what is saved
@@ -450,10 +466,22 @@ class PrescriptionFormViewModel(
             draft,
             isEditing = true,
             error = state.error,
-            isToConfirm = isToConfirm,
+            review = reviewOf(isPending, asked = false),
             pendingAddedByName = pendingAddedByName,
         )
   }
+
+  /**
+   * Where the patient is in reviewing the prescription, given whether it [isPending] and whether
+   * they were [asked] about rejecting it. Only the patient reviews it; once it is confirmed (e.g.
+   * on another device), nothing is left to reject, so a question they were asked closes too.
+   */
+  private fun reviewOf(isPending: Boolean, asked: Boolean): PrescriptionReview =
+      when {
+        patientUid != null || !isPending -> PrescriptionReview.NONE
+        asked -> PrescriptionReview.CONFIRMING_REJECTION
+        else -> PrescriptionReview.TO_CONFIRM
+      }
 
   /** Text longer than the prescription can store is cut. */
   fun onPrescribedByChange(value: String) {
@@ -804,14 +832,16 @@ class PrescriptionFormViewModel(
     if (patientUid != null) return
     _uiState.update {
       if (it.isToConfirm && it.load == PrescriptionFormLoad.READY && it.save == SavePhase.EDITING)
-          it.copy(isConfirmingRejection = true)
+          it.copy(review = PrescriptionReview.CONFIRMING_REJECTION)
       else it
     }
   }
 
   /** Closes the rejection question: the patient keeps reviewing the prescription. */
   fun cancelRejection() {
-    _uiState.update { it.copy(isConfirmingRejection = false) }
+    _uiState.update {
+      if (it.isConfirmingRejection) it.copy(review = PrescriptionReview.TO_CONFIRM) else it
+    }
   }
 
   /**
@@ -828,7 +858,7 @@ class PrescriptionFormViewModel(
     val uid = authRepository.signedInUid(TAG)
     if (uid == null) {
       _uiState.update {
-        it.copy(isConfirmingRejection = false, error = PrescriptionFormError.NOT_SIGNED_IN)
+        it.copy(review = PrescriptionReview.TO_CONFIRM, error = PrescriptionFormError.NOT_SIGNED_IN)
       }
       return
     }
@@ -836,21 +866,7 @@ class PrescriptionFormViewModel(
     viewModelScope.launch {
       try {
         val rejected = manageMedicationSchedule.reject(uid, id)
-        _uiState.update {
-          // Not rejected: it was confirmed elsewhere, which the patient is told (a deletion shows
-          // as
-          // not found by itself)
-          it.copy(
-              save = if (rejected) SavePhase.SAVED else SavePhase.EDITING,
-              isConfirmingRejection = false,
-              isToConfirm = rejected,
-              wasRejected = rejected,
-              error =
-                  if (!rejected && it.load == PrescriptionFormLoad.READY)
-                      PrescriptionFormError.ALREADY_CONFIRMED
-                  else null,
-          )
-        }
+        _uiState.update { if (rejected) it.rejected() else it.confirmedElsewhere() }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
@@ -858,13 +874,29 @@ class PrescriptionFormViewModel(
         _uiState.update {
           it.copy(
               save = SavePhase.EDITING,
-              isConfirmingRejection = false,
+              review = PrescriptionReview.TO_CONFIRM,
               error = PrescriptionFormError.REJECT_FAILED,
           )
         }
       }
     }
   }
+
+  /** The patient rejected the prescription: the form is done. */
+  private fun PrescriptionFormUiState.rejected() =
+      copy(save = SavePhase.SAVED, review = PrescriptionReview.REJECTED, error = null)
+
+  /**
+   * Nothing was rejected, as the prescription was confirmed elsewhere: the patient is told, unless
+   * it was deleted meanwhile, which shows as not found by itself.
+   */
+  private fun PrescriptionFormUiState.confirmedElsewhere() =
+      copy(
+          save = SavePhase.EDITING,
+          review = PrescriptionReview.NONE,
+          error =
+              PrescriptionFormError.ALREADY_CONFIRMED.takeIf { load == PrescriptionFormLoad.READY },
+      )
 
   /** The error has been shown. */
   fun clearError() {

@@ -123,7 +123,7 @@ class JoinCareCircleScreenTest {
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun content_joinedWithLargeText_keepsContinueAndProfileReachable() {
-    setContent(JoinCareCircleUiState(joinedPatientFirstName = "Marie"))
+    setContent(JoinCareCircleUiState(phase = JoinPhase.Joined("Marie", wasAlreadyMember = false)))
     node(C.Tag.join_circle_continue).performScrollTo().assertIsFullyVisible()
     node(C.Tag.join_circle_profile).performScrollTo().assertIsFullyVisible()
     node(C.Tag.join_circle_header).assertExists()
@@ -234,8 +234,8 @@ class JoinCareCircleScreenTest {
         listOf(
             JoinCareCircleUiState(code = "ABCDE"),
             JoinCareCircleUiState(error = JoinCareCircleError.INVALID_CODE),
-            JoinCareCircleUiState(isJoining = true),
-            JoinCareCircleUiState(joinedPatientFirstName = "Anne"),
+            JoinCareCircleUiState(phase = JoinPhase.Joining),
+            JoinCareCircleUiState(phase = JoinPhase.Joined("Anne", wasAlreadyMember = false)),
         )
     for (state in states) {
       uiState = state
@@ -261,7 +261,7 @@ class JoinCareCircleScreenTest {
 
   @Test
   fun content_joined_stillOffersTheProfile_butNotTheNoCodeHint() {
-    setContent(JoinCareCircleUiState(joinedPatientFirstName = "Marie"))
+    setContent(JoinCareCircleUiState(phase = JoinPhase.Joined("Marie", wasAlreadyMember = false)))
     node(C.Tag.join_circle_profile).assertIsEnabled()
     node(C.Tag.join_circle_no_code_hint).assertDoesNotExist()
   }
@@ -286,7 +286,7 @@ class JoinCareCircleScreenTest {
 
   @Test
   fun content_joining_showsASpinner_andDisablesEverything() {
-    setContent(JoinCareCircleUiState(code = "ABCDEFGHJK", isJoining = true))
+    setContent(JoinCareCircleUiState(code = "ABCDEFGHJK", phase = JoinPhase.Joining))
     node(C.Tag.join_circle_joining).assertExists()
     node(C.Tag.join_circle_join_button).assertIsNotEnabled()
     node(C.Tag.join_circle_code_field).assertIsNotEnabled()
@@ -294,7 +294,12 @@ class JoinCareCircleScreenTest {
 
   @Test
   fun content_joined_showsWhoseCircle_andContinueCallsOnDone() {
-    setContent(JoinCareCircleUiState(code = "ABCDEFGHJK", joinedPatientFirstName = "Marie"))
+    setContent(
+        JoinCareCircleUiState(
+            code = "ABCDEFGHJK",
+            phase = JoinPhase.Joined("Marie", wasAlreadyMember = false),
+        )
+    )
     node(C.Tag.join_circle_joined).assertIsDisplayed()
     assertText(string(R.string.join_circle_joined, "Marie"))
     assertText(string(R.string.join_circle_joined_hint))
@@ -306,20 +311,20 @@ class JoinCareCircleScreenTest {
 
   @Test
   fun content_alreadyMember_saysSo() {
-    setContent(JoinCareCircleUiState(joinedPatientFirstName = "Marie", wasAlreadyMember = true))
+    setContent(JoinCareCircleUiState(phase = JoinPhase.Joined("Marie", wasAlreadyMember = true)))
     assertText(string(R.string.join_circle_already_member, "Marie"))
   }
 
   @Test
   fun content_joined_withoutTheirName_namesNobody() {
-    setContent(JoinCareCircleUiState(joinedPatientFirstName = ""))
+    setContent(JoinCareCircleUiState(phase = JoinPhase.Joined("", wasAlreadyMember = false)))
     assertText(string(R.string.join_circle_joined_unnamed))
     composeTestRule.onNodeWithText("'s care circle", substring = true).assertDoesNotExist()
   }
 
   @Test
   fun content_alreadyMember_withoutTheirName_namesNobody() {
-    setContent(JoinCareCircleUiState(joinedPatientFirstName = " ", wasAlreadyMember = true))
+    setContent(JoinCareCircleUiState(phase = JoinPhase.Joined(" ", wasAlreadyMember = true)))
     assertText(string(R.string.join_circle_already_member_unnamed))
   }
 
@@ -444,7 +449,7 @@ class JoinCareCircleScreenTest {
     composeTestRule.runOnIdle {
       assertEquals("ABCDEFGHJK", vm.uiState.value.code)
       assertEquals(null, vm.uiState.value.error)
-      assertEquals(null, vm.uiState.value.joinedPatientFirstName)
+      assertEquals(JoinPhase.Typing, vm.uiState.value.phase)
       assertTrue(events.isEmpty())
     }
     node(C.Tag.join_circle_back).performScrollTo().performClick()
