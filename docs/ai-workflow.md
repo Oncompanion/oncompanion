@@ -178,8 +178,8 @@ personal habit. The agent then checks it every time.
 
 ## Tips
 
-- `gh pr edit --body-file` fails on our repository (GitHub's Projects classic deprecation). Update a body
-  with `gh api -X PATCH repos/Oncompanion/oncompanion/pulls/<n> -F body=@body.md` instead.
+- With an older `gh`, `gh pr edit --body-file` fails (GitHub's Projects classic deprecation): update `gh`, or
+  update the body with `gh api -X PATCH repos/Oncompanion/oncompanion/pulls/<n> -F body=@body.md`.
 - SonarCloud's coverage of one file in a pull request:
   `https://sonarcloud.io/api/sources/lines?key=Oncompanion_Oncompanion:src/main/java/<path>&pullRequest=<n>`
   (the path starts at `src/`, not `app/src/`). The gate's status:
