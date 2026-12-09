@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.symptom.SummaryPeriod
 import com.github.se.oncompanion.domain.symptom.summaryOf
 import com.github.se.oncompanion.model.symptom.SymptomEntry
@@ -40,6 +41,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.xmlpull.v1.XmlPullParser
 
 /** Tests of "Share as PDF": [SummaryShareContent] in each state, and [SummaryShareScreen]. */
 @RunWith(AndroidJUnit4::class)
@@ -262,6 +264,21 @@ class SummaryShareScreenTest {
     assertEquals(uri, send.clipData!!.getItemAt(0).uri)
     // The app picked may read the PDF, and only read it
     assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, send.flags and GRANTS)
+  }
+
+  @Test
+  fun theFileProvider_sharesOnlyThePdfFolder() {
+    // Read from the configuration: FileProvider caches its folders across tests, under each test's
+    // own cache folder, so asking it for a file's address can pass whatever the file says
+    val parser = composeTestRule.activity.resources.getXml(R.xml.shared_files)
+    val shared = mutableListOf<String>()
+    while (parser.next() != XmlPullParser.END_DOCUMENT) {
+      if (parser.eventType == XmlPullParser.START_TAG && parser.name != "paths") {
+        shared += "${parser.name} ${parser.getAttributeValue(null, "path")}"
+      }
+    }
+
+    assertEquals(listOf("cache-path ${AndroidSummaryPdfMaker.DIRECTORY}/"), shared)
   }
 
   @Test

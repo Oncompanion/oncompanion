@@ -13,6 +13,7 @@ import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.io.File
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -48,8 +49,9 @@ class SummaryPdfMakerProviderTest {
     assertSame(fake, SummaryPdfMakerProvider.maker)
   }
 
+  @OptIn(ExperimentalCoroutinesApi::class)
   @Test
-  fun signingOut_deletesThePdf_evenWhenItWasntShared() = runTest {
+  fun signingOut_deletesThePdf_andNothingElseOfTheCache() = runTest {
     val auth = FakeAuthRepository().apply { signInWithGoogle("alex") }
     val signOut =
         SignOut(
@@ -62,6 +64,8 @@ class SummaryPdfMakerProviderTest {
     val pdf = File(context.cacheDir, "${AndroidSummaryPdfMaker.DIRECTORY}/Symptoms summary.pdf")
     pdf.parentFile!!.mkdirs()
     pdf.writeText("%PDF")
+    // Another feature's file, beside the PDF's folder
+    val other = File(context.cacheDir, "other.txt").apply { writeText("kept") }
     // Installed again, as each new activity does
     SummaryPdfMakerProvider.install(context, signOut)
     SummaryPdfMakerProvider.install(context, signOut)
@@ -71,5 +75,7 @@ class SummaryPdfMakerProviderTest {
 
     assertEquals(SignOutState.COMPLETE, signOut.state.value)
     assertFalse(pdf.parentFile!!.exists())
+    assertTrue(other.exists())
+    other.delete()
   }
 }
