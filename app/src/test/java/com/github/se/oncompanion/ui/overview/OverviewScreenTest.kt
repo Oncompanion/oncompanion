@@ -1890,6 +1890,21 @@ class OverviewScreenTest {
   }
 
   @Test
+  @Config(qualifiers = "w360dp-h640dp")
+  fun circleSheet_opensAsTallAsItsContent_soAllOfItShows() {
+    // More than half the screen, less than all of it: half open would cut the last cards
+    val added = listOf("p1", "p2").map { id -> waitingPrescription.copy(id = id) }
+    val members = listOf("Marc", "Léa", "Paul").map { CareCircleMember(it.lowercase(), it) }
+    setOverviewScreen(circle = circle(added = added, members = members))
+    composeTestRule.onNodeWithTag(C.Tag.circle_button).performClick()
+
+    added.forEach {
+      val card = CircleNotification.idOf(NotificationKind.PRESCRIPTION_ADDED, it.id)
+      composeTestRule.onNodeWithTag(C.Tag.circleSheetOpen(card)).assertIsDisplayed()
+    }
+  }
+
+  @Test
   fun nobodyInTheCircle_theButtonOffersToAdd_andAddSomeoneOpensTheFormOverTheCircle() {
     val navigation = setOverviewScreen(circle = circle(members = emptyList()))
     composeTestRule

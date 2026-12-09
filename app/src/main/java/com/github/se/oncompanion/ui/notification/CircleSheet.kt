@@ -1,3 +1,4 @@
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -20,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -65,6 +67,8 @@ fun CircleSheet(
 ) {
   ModalBottomSheet(
       onDismissRequest = onDismiss,
+      // Opens as tall as its content, so all of it shows without scrolling when it fits
+      sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
       containerColor = MaterialTheme.lakeColors.stone.page,
   ) {
     CircleSheetScreen(viewModel, onManage, onAddSomeone, onOpen)
