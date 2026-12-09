@@ -1,21 +1,19 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: GitHub Copilot <copilot@github.com>
 
 package com.github.se.oncompanion.ui.prescription
 
 import android.content.Context
-import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -50,7 +48,6 @@ import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.DeletePhase
 import com.github.se.oncompanion.ui.showNavigationBar
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
-import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.runBlocking
@@ -900,7 +897,6 @@ class PrescriptionDetailScreenTest {
   private val editablePatientPrescription = shown.copy(canChange = true)
 
   @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun authorizedCaregiver_usesExistingEditAndDeleteActions() {
     var edits = 0
     var deletes = 0
@@ -918,7 +914,6 @@ class PrescriptionDetailScreenTest {
         )
       }
     }
-    screenshot("caregiver-prescription-detail")
     composeTestRule
         .onNodeWithTag(C.Tag.prescription_detail_edit_button)
         .assertIsDisplayed()
@@ -1048,19 +1043,6 @@ class PrescriptionDetailScreenTest {
       assertEquals(1, leaves)
       assertEquals(emptyList<Prescription>(), repository.prescriptionsOf("patient"))
       assertEquals(listOf(chemo), repository.prescriptionsOf("caregiver"))
-    }
-  }
-
-  /** Captures the rendered behavior-test state for review, using the application's theme. */
-  private fun screenshot(name: String) {
-    val file = File("build/outputs/screenshots/$name.png")
-    requireNotNull(file.parentFile).mkdirs()
-    file.outputStream().use {
-      composeTestRule
-          .onRoot()
-          .captureToImage()
-          .asAndroidBitmap()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
     }
   }
 }
