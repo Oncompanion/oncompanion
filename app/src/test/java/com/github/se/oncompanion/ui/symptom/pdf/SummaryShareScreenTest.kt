@@ -265,7 +265,7 @@ class SummaryShareScreenTest {
   }
 
   @Test
-  fun screen_backByTheArrowOrTheSystem_deletesThePdf_andCallsBack() {
+  fun screen_backByTheArrowOrTheSystem_closesIt_andCallsBack() {
     for (back in listOf("arrow", "system")) {
       val maker = FakeSummaryPdfMaker()
       val viewModel = SummaryShareViewModel(maker)
@@ -289,7 +289,7 @@ class SummaryShareScreenTest {
 
       composeTestRule.runOnIdle {
         assertEquals(back, 1, backs)
-        assertEquals(back, 1, maker.clears)
+        assertEquals(back, SummaryShareUiState.Closed, viewModel.uiState.value)
       }
     }
   }

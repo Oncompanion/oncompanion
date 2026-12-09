@@ -27,12 +27,6 @@ interface SummaryPdfMaker {
 
   /** Writes [pdf] to a file, or says why it couldn't, so the screen can offer to retry. */
   suspend fun make(pdf: SummaryPdf): Result<SummaryPdfFile>
-
-  /**
-   * Deletes the PDFs made, once shared: the app keeps no copy of the patient's health details.
-   * Returns whether none is left.
-   */
-  suspend fun clear(): Boolean
 }
 
 /**
@@ -58,15 +52,11 @@ class AndroidSummaryPdfMaker(
   private val context = context.applicationContext
   private val directory = File(this.context.cacheDir, DIRECTORY)
 
-  // A cancelled make still finishes writing: a clear asked meanwhile waits, so it deletes the file
+  // A cancelled make still finishes writing: the next one waits, so both don't write the folder
   private val files = Mutex()
 
   override suspend fun make(pdf: SummaryPdf): Result<SummaryPdfFile> = files.withLock {
     withContext(dispatcher) { written(pdf) }
-  }
-
-  override suspend fun clear(): Boolean = files.withLock {
-    withContext(dispatcher) { directory.deleteRecursively() }
   }
 
   /**

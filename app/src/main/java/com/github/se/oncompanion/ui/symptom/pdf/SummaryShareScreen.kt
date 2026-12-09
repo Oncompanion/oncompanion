@@ -60,7 +60,7 @@ import java.io.File
 /**
  * "Share as PDF" (design: M3, "Symptoms · Share as PDF"): the PDF of [summary], made on the phone,
  * with a preview of its first page and its page count, a note that it holds health details, and a
- * button that opens Android's share sheet. Back deletes the PDF and returns to the summary.
+ * button that opens Android's share sheet. Back returns to the summary.
  */
 @Composable
 fun SummaryShareScreen(
