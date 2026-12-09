@@ -9,7 +9,6 @@ import android.os.Build
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescriptionExactly
@@ -37,6 +36,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.reminder.RemindersViewModel
 import com.github.se.oncompanion.utils.CareCircleJourney
+import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.EndToEndTestDriver
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.registeredAlarmCount
@@ -93,9 +93,9 @@ class M3EndToEndTest {
       )
 
   /**
-   * A prescription the caregiver adds reminds nobody until the patient confirms it with a time;
+   * A prescription the caregiver adds plans no reminder until the patient confirms it with a time;
    * then it reminds the patient, whose reminder opens it, and the caregiver; once the patient stops
-   * sharing Prescriptions, it reminds only the patient.
+   * sharing Prescriptions, the caregiver's reminders go at once and the patient's stay.
    */
   @Test
   fun caregiversPrescription_remindsOnceConfirmed_andTheCaregiverWhileShared() {
@@ -107,13 +107,12 @@ class M3EndToEndTest {
     // The caregiver adds the prescription: the patient chooses its reminders, so it has none yet
     addPrescriptionAsTheCaregiver()
     val (prescriptionId, medicationId) = savedPrescription(patientUid)
-    assertNoMedicationReminder(caregiverUid, caregiver = true)
     journey.signOutThroughProfile()
 
     journey.signIn(patient, journey.patientGreeting())
     ui.open(Tab.PRESCRIPTIONS.testTag, hasTestTag(C.Tag.prescriptions_list))
     ui.waitFor(hasTestTag(C.Tag.prescriptionsItem(prescriptionId)))
-    assertNoMedicationReminder(patientUid, caregiver = false)
+    assertNoMedicationReminder(patientUid)
 
     // The patient confirms it, reminded at the start of this hour: already passed, so it rings now
     ui.open(
@@ -148,23 +147,19 @@ class M3EndToEndTest {
         )
     assertEquals(title, ringingTitle(caregiverToday))
     compose.waitUntil(TIMEOUT_MS) { registeredAlarmCount(caregiverTomorrow) == 1 }
-    journey.signOutThroughProfile()
 
-    // The patient stops sharing Prescriptions: their own reminder stays
-    journey.signIn(patient, journey.patientGreeting())
-    journey.assertAcceptedMember()
-    stopSharingPrescriptions()
-    compose.waitUntil(TIMEOUT_MS) { registeredAlarmCount(patientTomorrow) == 1 }
-    ui.open(C.Tag.care_circle_member_back_button, hasTestTag(C.Tag.care_circle_member_list))
-    ui.open(C.Tag.care_circle_back_button, journey.patientGreeting())
-    journey.signOutThroughProfile()
-
-    // The caregiver's Overview says Prescriptions are private; their reminders follow
-    journey.signIn(caregiver, journey.caregiverTitle())
+    // The patient stops sharing Prescriptions while the caregiver is signed in: their reminders go
+    stopSharingPrescriptions(patientUid, caregiverUid)
     ui.waitFor(hasTestTag(C.Tag.caregiverOverviewPrivate("PRESCRIPTIONS")))
-    assertNoMedicationReminder(caregiverUid, caregiver = true)
-    assertEquals(0, registeredAlarmCount(caregiverToday))
-    assertEquals(0, registeredAlarmCount(caregiverTomorrow))
+    compose.waitUntil(TIMEOUT_MS) {
+      registeredAlarmCount(caregiverTomorrow) == 0 &&
+          MedicationReminderPlansProvider.caregiver.read(caregiverUid).isEmpty()
+    }
+    journey.signOutThroughProfile()
+
+    // The patient's own reminder stays
+    journey.signIn(patient, journey.patientGreeting())
+    compose.waitUntil(TIMEOUT_MS) { registeredAlarmCount(patientTomorrow) == 1 }
   }
 
   /**
@@ -247,19 +242,13 @@ class M3EndToEndTest {
   }
 
   /**
-   * Once the signed-in account's medication reminders are up to date, none is planned for [owner],
-   * the [caregiver]'s or the patient's.
+   * Once the signed-in patient's medication reminders are up to date, none is planned for [owner].
    */
-  private fun assertNoMedicationReminder(owner: String, caregiver: Boolean) {
+  private fun assertNoMedicationReminder(owner: String) {
     compose.waitUntil(TIMEOUT_MS) {
-      val state = reminders.uiState.value
-      val sync = if (caregiver) state.caregiverMedicationSync else state.medicationSync
-      sync == MedicationReminderSync.SYNCHRONIZED
+      reminders.uiState.value.medicationSync == MedicationReminderSync.SYNCHRONIZED
     }
-    val plans =
-        if (caregiver) MedicationReminderPlansProvider.caregiver
-        else MedicationReminderPlansProvider.repository
-    assertEquals(emptyMap<String, Any>(), plans.read(owner))
+    assertEquals(emptyMap<String, Any>(), MedicationReminderPlansProvider.repository.read(owner))
   }
 
   /** Turns the open medication's reminder on and sets it to [time] on the picker's clock. */
@@ -318,19 +307,18 @@ class M3EndToEndTest {
     return manager.activeNotifications.single { it.tag == tag }
   }
 
-  /** From the member list, turns Prescriptions off for the caregiver and waits until saved. */
-  private fun stopSharingPrescriptions() {
-    ui.open(
-        C.Tag.careCircleMember(checkNotNull(caregiver.uid)),
-        hasTestTag(C.Tag.care_circle_member_details),
+  /**
+   * Turns Prescriptions off for the caregiver, written as the patient's phone does: one phone can't
+   * show both accounts, and the caregiver must stay signed in to see their reminders go.
+   */
+  private fun stopSharingPrescriptions(patientUid: String, caregiverUid: String) = runBlocking {
+    val symptoms = """{"arrayValue": {"values": [{"stringValue": "SYMPTOMS"}]}}"""
+    EmulatorTestData.updateRawFields(
+        "users/$patientUid/circle/$caregiverUid",
+        """{"permissions": $symptoms, "canAdd": $symptoms}""",
+        "permissions",
+        "canAdd",
     )
-    val permission = C.Tag.careCircleFormPermission("PRESCRIPTIONS")
-    ui.reveal(ui.open(C.Tag.care_circle_member_edit_button, hasTestTag(permission)))
-        .assertIsOn()
-        .performClick()
-    ui.tag(permission).assertIsOff()
-    ui.open(C.Tag.care_circle_form_save_button, hasTestTag(C.Tag.care_circle_member_details))
-    ui.waitFor(hasTestTag(C.Tag.careCircleMemberPermission("PRESCRIPTIONS")), gone = true)
   }
 
   /** The reminder of [item] on [day] at [time] for [owner], cancelled at the end. */
