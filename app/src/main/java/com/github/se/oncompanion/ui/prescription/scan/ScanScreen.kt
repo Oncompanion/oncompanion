@@ -385,7 +385,7 @@ fun ScanContent(
   }
 }
 
-/** What the scan shows under its steps in [uiState]: the camera, the photo, or why neither. */
+/** What the scan shows with its steps in [uiState]: the camera, the photo, or why neither. */
 @Composable
 private fun ScanStateContent(
     uiState: ScanUiState,
