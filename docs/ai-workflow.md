@@ -104,8 +104,8 @@ An agent writes tests that pass easily; we check that they can also fail. The ru
 - For each new test, break the code on purpose (or ask the agent to) and check that the test fails.
 - A test never depends on today's date: it passes a fixed `Clock` instead of calling `LocalDate.now()`, the
   way the screens share "now" in tests ([agent reference](architecture-agent-reference.md#appointment-form)).
-- A fake is tested through the ViewModel that uses it, never on its own; the real repository is tested on the
-  Firestore emulator.
+- A fake is tested through the production code that uses it, such as a ViewModel or use case, never on its
+  own; the real repository is tested on the Firestore emulator.
 - Aim for every new line and branch covered: in a small pull request, one uncovered `?:` can drop it below
   SonarCloud's quality gate. Checking partly covered branches is a good job for the agent.
 
