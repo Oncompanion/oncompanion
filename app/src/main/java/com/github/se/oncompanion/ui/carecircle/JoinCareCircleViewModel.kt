@@ -4,6 +4,7 @@
 package com.github.se.oncompanion.ui.carecircle
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.oncompanion.model.auth.AuthRepository
@@ -62,14 +63,19 @@ data class JoinCareCircleUiState(
 /**
  * Lets a caregiver join a patient's care circle with the invite code the patient shared. A wrong
  * invite code keeps the caregiver on the screen to fix it.
+ *
+ * @property savedState keeps the typed code, so it survives Android stopping the app in the
+ *   background (e.g. while the caregiver reads the code in their messages)
  */
 class JoinCareCircleViewModel(
+    private val savedState: SavedStateHandle,
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
     private val inviteRepository: CareCircleInviteRepository =
         CareCircleInviteRepositoryProvider.repository,
 ) : ViewModel() {
 
-  private val _uiState = MutableStateFlow(JoinCareCircleUiState())
+  private val _uiState =
+      MutableStateFlow(JoinCareCircleUiState(code = savedState.get<String>(CODE).orEmpty()))
   val uiState: StateFlow<JoinCareCircleUiState> = _uiState.asStateFlow()
 
   /**
@@ -87,6 +93,7 @@ class JoinCareCircleViewModel(
               error = null,
           )
     }
+    savedState[CODE] = _uiState.value.code
   }
 
   /**
@@ -133,5 +140,6 @@ class JoinCareCircleViewModel(
 
   private companion object {
     const val TAG = "JoinCareCircleViewModel"
+    const val CODE = "code"
   }
 }

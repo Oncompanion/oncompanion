@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextRange
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
@@ -389,7 +390,7 @@ class JoinCareCircleScreenTest {
         )
     )
     var doneCalls = 0
-    val viewModel = JoinCareCircleViewModel(auth, invites)
+    val viewModel = JoinCareCircleViewModel(SavedStateHandle(), auth, invites)
     composeTestRule.setContent {
       JoinCareCircleScreen(
           viewModel = viewModel,
@@ -412,7 +413,12 @@ class JoinCareCircleScreenTest {
 
   @Test
   fun screen_rotationKeepsTheDraftAndBackAction() {
-    val vm = JoinCareCircleViewModel(FakeAuthRepository(), FakeCareCircleInviteRepository())
+    val vm =
+        JoinCareCircleViewModel(
+            SavedStateHandle(),
+            FakeAuthRepository(),
+            FakeCareCircleInviteRepository(),
+        )
     val screen =
         @androidx.compose.runtime.Composable {
           JoinCareCircleScreen(
@@ -448,7 +454,12 @@ class JoinCareCircleScreenTest {
   @Test
   fun screen_signedOut_joiningSendsToSignIn() {
     var signedOutCalls = 0
-    val viewModel = JoinCareCircleViewModel(FakeAuthRepository(), FakeCareCircleInviteRepository())
+    val viewModel =
+        JoinCareCircleViewModel(
+            SavedStateHandle(),
+            FakeAuthRepository(),
+            FakeCareCircleInviteRepository(),
+        )
     composeTestRule.setContent {
       JoinCareCircleScreen(
           viewModel = viewModel,

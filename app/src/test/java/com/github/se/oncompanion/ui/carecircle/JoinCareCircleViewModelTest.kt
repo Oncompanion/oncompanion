@@ -3,6 +3,7 @@
 
 package com.github.se.oncompanion.ui.carecircle
 
+import androidx.lifecycle.SavedStateHandle
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CareCircleInvite
 import com.github.se.oncompanion.model.carecircle.CareCircleInviteRepository
@@ -84,7 +85,12 @@ class JoinCareCircleViewModelTest {
     SessionAccess.reopen()
   }
 
-  private fun viewModel() = JoinCareCircleViewModel(auth, invites)
+  private fun viewModel(saved: SavedStateHandle = SavedStateHandle()) =
+      JoinCareCircleViewModel(saved, auth, invites)
+
+  /** What Android gives a new ViewModel after stopping the app: the values [saved] held. */
+  private fun restored(saved: SavedStateHandle) =
+      SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
 
   private val JoinCareCircleViewModel.state
     get() = uiState.value
@@ -116,6 +122,35 @@ class JoinCareCircleViewModelTest {
     vm.onCodeChange("abcde-fghjk")
     assertEquals("ABCDEFGHJK", vm.state.code)
     assertTrue(vm.state.canJoin)
+  }
+
+  @Test
+  fun typedCode_comesBackAfterAndroidStopsTheApp_withoutAnErrorOrAJoin() {
+    val saved = SavedStateHandle()
+    val vm = viewModel(saved)
+    vm.onCodeChange("abcde-fghj")
+
+    val after = viewModel(restored(saved)).state
+
+    assertEquals("ABCDEFGHJ", after.code)
+    assertNull(after.error)
+    assertFalse(after.isJoining)
+    assertFalse(after.hasJoined)
+    assertTrue(invites.redeemed.isEmpty())
+  }
+
+  @Test
+  fun typedCode_keepsWhatTheFieldShows_notWhatWasIgnoredWhileJoining() = runTest {
+    val saved = SavedStateHandle()
+    val vm = viewModel(saved)
+    invites.gate = CompletableDeferred()
+    vm.onCodeChange(code)
+    vm.join()
+    vm.onCodeChange("ZZZZZ")
+
+    assertEquals(code, viewModel(restored(saved)).state.code)
+    invites.gate?.complete(Unit)
+    advanceUntilIdle()
   }
 
   @Test
@@ -253,7 +288,7 @@ class JoinCareCircleViewModelTest {
             result
           }
         }
-    val vm = JoinCareCircleViewModel(auth, joinsThenWaits)
+    val vm = JoinCareCircleViewModel(SavedStateHandle(), auth, joinsThenWaits)
     vm.onCodeChange(code)
     vm.join()
     advanceUntilIdle()
