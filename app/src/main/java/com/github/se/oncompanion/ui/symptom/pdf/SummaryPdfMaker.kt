@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
  * Makes the PDF of a symptoms summary on the phone, so it works offline, for the patient to share
  * it. ViewModels take it in their constructor, so their tests pass a fake rather than write files.
  */
-interface SummaryPdfMaker {
+fun interface SummaryPdfMaker {
 
   /** Writes [pdf] to a file, or says why it couldn't, so the screen can offer to retry. */
   suspend fun make(pdf: SummaryPdf): Result<SummaryPdfFile>
