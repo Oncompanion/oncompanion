@@ -377,7 +377,7 @@ class CaregiverEditDeleteNotificationSecurityRulesTest {
   }
 
   @Test
-  fun aSymptomsTitle_isItsTypes_withItsOtherName_onlyForOther(): Unit = runBlocking {
+  fun aSymptomsTitle_isItsTypes_thenItsOtherName_alwaysLastForOther(): Unit = runBlocking {
     // No "Other": its name, kept by an older app version, isn't part of the title
     raw(
         symptoms,
@@ -396,7 +396,17 @@ class CaregiverEditDeleteNotificationSecurityRulesTest {
            "notes": {"stringValue": "Dizzy all morning"},
            "occurredAt": {"timestampValue": "$occurredAt"}""",
     )
-    allowed(send(symptomDeleted, itemId = "other-in-notes", title = listOf("OTHER")))
+    denied(send(symptomDeleted, itemId = "other-in-notes", title = listOf("OTHER")))
+    allowed(send(symptomDeleted, itemId = "other-in-notes", title = listOf("OTHER", "")))
+    // An unnamed "Other" tapped first: the empty name tells it from "Other" named "NAUSEA"
+    raw(
+        symptoms,
+        "other-first",
+        """"types": {"arrayValue": {"values": [{"stringValue": "OTHER"}, {"stringValue": "NAUSEA"}]}},
+           "occurredAt": {"timestampValue": "$occurredAt"}""",
+    )
+    denied(send(symptomDeleted, itemId = "other-first", title = listOf("OTHER", "NAUSEA")))
+    allowed(send(symptomDeleted, itemId = "other-first", title = listOf("OTHER", "NAUSEA", "")))
   }
 
   @Test
