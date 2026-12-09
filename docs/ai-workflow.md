@@ -16,13 +16,16 @@ that true.
 | Tool | What we use it for |
 |---|---|
 | [Claude Code](https://claude.com/claude-code), [Codex](https://openai.com/codex/) | Coding agents in the terminal: plan, write code and tests, run Gradle, read CI failures, draft and review pull requests through `gh`. Both read [AGENTS.md](../AGENTS.md). |
+| GitHub Copilot coding agent | Starts a small task on its own from an issue, on a `copilot/...` branch (see below). |
 | ChatGPT | Questions and explanations outside the repository: an API, an error message, a concept. |
 | Figma MCP server | Lets the agent read and draw frames in our Figma file, so screens are designed before they are coded. |
 | Agent skills | Instructions the agent loads for one kind of task (see [Skills](#skills)). |
 
-We don't use agents that open pull requests on their own from an issue: they skipped formatting, tests and
-the pull request template, and nobody on the team could own the result. An agent works in a developer's
-session, and the developer decides what gets committed.
+An agent that works on its own from an issue, like Copilot's coding agent, only starts the work. Its branch
+can skip formatting, tests and the pull request template, so the person who assigned it takes the branch
+over before asking for a review: they run `./gradlew ktfmtFormat check`, fill in the template, and own the
+pull request like one they wrote. Copilot's coding agent suits small, well-defined tasks (removing unused
+code, a wording fix); anything bigger goes through the workflow below.
 
 ## What the agent reads
 
