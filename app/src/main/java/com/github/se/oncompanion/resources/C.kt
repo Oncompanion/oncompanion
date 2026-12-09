@@ -835,6 +835,10 @@ object C {
         "prescription_scan_nothing_read_enter_manually_button"
     const val prescription_scan_nothing_read_retake_button =
         "prescription_scan_nothing_read_retake_button"
+    const val prescription_scan_steps = "prescription_scan_steps"
+    const val prescription_scan_step_done = "prescription_scan_step_done"
+
+    fun prescriptionScanStep(step: Int) = "prescription_scan_step_$step"
 
     // Reviewing the scanned prescription in the prescription form
     const val prescription_review_notice = "prescription_review_notice"

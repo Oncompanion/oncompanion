@@ -1111,6 +1111,12 @@
     <string name="prescription_scan_camera_unavailable_explanation">oncompanion couldn\'t turn on your phone\'s camera. You can enter the prescription yourself instead.</string>
     <string name="prescription_scan_take_photo">Take a photo</string>
     <string name="prescription_scan_check_title">Check the photo</string>
+    <!-- The scan's steps, at the top of each scan screen -->
+    <string name="prescription_scan_step_photo">Photo</string>
+    <string name="prescription_scan_step_check">Check</string>
+    <string name="prescription_scan_step_review">Review</string>
+    <!-- What screen readers say for the steps, e.g. "Step 2 of 3: Check" -->
+    <string name="prescription_scan_step_of">Step %1$d of %2$d: %3$s</string>
     <string name="prescription_scan_check_hint">Is all the text sharp and inside the photo?</string>
     <string name="prescription_scan_retake">Retake</string>
     <string name="prescription_scan_use_photo">Use this photo</string>

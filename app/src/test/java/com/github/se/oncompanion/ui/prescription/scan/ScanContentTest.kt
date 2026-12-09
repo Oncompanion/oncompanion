@@ -603,10 +603,12 @@ class ScanContentTest {
       compose.waitForIdle()
       val content = boundsDp(compose.onNodeWithTag(C.Tag.prescription_scan_photo_preview))
       val image = boundsDp(compose.onNodeWithTag(C.Tag.prescription_scan_photo))
-      // 45 dp from each side, 12 dp under the top bar
+      val steps = boundsDp(compose.onNodeWithTag(C.Tag.prescription_scan_steps))
+      // 45 dp from each side, 16 dp under the steps
       assertEquals(45f, image.left, 1f)
       assertEquals(screen.right - 45f, image.right, 1f)
-      assertEquals(content.top + 12f, image.top, 1f)
+      assertEquals(steps.bottom + 8f, content.top, 1f)
+      assertEquals(steps.bottom + 16f, image.top, 1f)
       assertEquals(image.bottom + case.gap, boundsDp(case.under()).top, 1f)
       case.buttons?.let { (primary, secondary) ->
         val first = boundsDp(compose.onNodeWithTag(primary))
@@ -656,10 +658,10 @@ class ScanContentTest {
 
   /**
    * At 200% font scale, what the patient reads and acts on in each state stays whole on screen: the
-   * shutter, even when the viewfinder takes the space, the buttons, and the message that explains
-   * each state.
+   * shutter, even when the viewfinder takes the space, the buttons, the message that explains each
+   * state, and the scan's steps. With [onlyWithSteps], only the states that show the steps.
    */
-  private fun eachState_staysWholeAtTwiceTheFontSize() {
+  private fun eachState_staysWholeAtTwiceTheFontSize(onlyWithSteps: Boolean = false) {
     val photo = photoFile(300, 424)
     fun tag(tag: String) = hasTestTag(tag)
     fun text(id: Int) = hasText(string(id))
@@ -693,7 +695,8 @@ class ScanContentTest {
                     tag(C.Tag.prescription_scan_enter_manually_button),
                 ),
         )
-    var state by mutableStateOf(cases.first().first)
+    val shownCases = cases.filter { !onlyWithSteps || it.first.step() != null }
+    var state by mutableStateOf(shownCases.first().first)
     compose.setContent {
       val density = LocalDensity.current
       CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
@@ -707,9 +710,10 @@ class ScanContentTest {
       }
     }
     val screen = compose.onNodeWithTag(C.Tag.prescription_scan_screen).fetchSemanticsNode()
-    cases.forEach { (case, matchers) ->
+    shownCases.forEach { (case, shown) ->
       state = case
       compose.waitForIdle()
+      val matchers = if (case.step() == null) shown else shown + tag(C.Tag.prescription_scan_steps)
       matchers.forEach { matcher ->
         val node = compose.onNode(matcher).fetchSemanticsNode()
         val name = matcher.description
@@ -719,6 +723,8 @@ class ScanContentTest {
         assertTrue("$name at $bounds is off the screen", bounds.top >= 0f)
         assertTrue("$name at $bounds is off the screen", bounds.bottom <= screen.size.height)
         assertEquals("$name is cut", node.size.height.toFloat(), bounds.height, 1f)
+        assertTrue("$name at $bounds is off the screen", bounds.left >= 0f)
+        assertTrue("$name at $bounds is off the screen", bounds.right <= screen.size.width)
       }
       if (case.permission == CameraPermission.REFUSED) {
         // The explanation can exceed the viewport while the bottom actions stay pinned.
@@ -741,6 +747,12 @@ class ScanContentTest {
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun atTwiceTheFontSize_eachStateStaysWhole_inLandscape() =
       eachState_staysWholeAtTwiceTheFontSize()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun atTwiceTheFontSize_eachStateWithSteps_staysWhole_onASmallPhoneInLandscape() =
+      eachState_staysWholeAtTwiceTheFontSize(onlyWithSteps = true)
 
   /** The tip's checkbox and button stay whole on screen, and Back closes it. */
   private fun tip_staysWhole(fontScale: Float = 1f) {
