@@ -63,12 +63,14 @@ the agent never decides the design alone.
 
 ### 2. Plan before code
 
-The developer writes the plan, and the agent critiques it, not the other way around:
+The agent drafts the plan from the issue and AGENTS.md; the developer corrects it and approves it. Nothing
+is coded until the developer has read and agreed to the plan. It covers:
 
-- which files change, which data and states, which edge cases;
+- which files change, which data and states, which edge cases and failure paths;
 - the list of test cases, which becomes the spec the code is written against;
 - how the closest existing feature already does it (the agent looks it up, so the new code follows the same
-  pattern).
+  pattern);
+- how the work splits into pull requests.
 
 Key design decisions (a new collection, a state model, a rule) are the developer's. For the hardest part
 (security rules, parsing, tricky logic), writing it yourself first and asking the agent to review it is the
@@ -161,8 +163,8 @@ personal habit. The agent then checks it every time.
 
 ## Prompts that work
 
-- "Here is my plan for the issue: … Critique it against AGENTS.md and the way the appointments feature does
-  it. Don't write code yet."
+- "Draft a plan for this issue from AGENTS.md and the way the appointments feature does it: files, states,
+  edge cases, tests and the pull request split. Don't write code until I approve it."
 - "Implement only the repository and its emulator tests."
 - "Break this function on purpose and run its tests: which test fails?"
 - "Which new lines and branches of this branch aren't covered?"
