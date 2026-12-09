@@ -288,9 +288,20 @@ class PrescriptionFormScreenTest {
     field(C.Tag.prescription_form_add_medication_button).assertIsEnabled()
     node(C.Tag.prescription_form_save_button).assertIsNotEnabled()
     node(C.Tag.prescription_form_saving).assertDoesNotExist()
-    node(C.Tag.prescription_form_close_button).assertIsEnabled()
-    // The only medication can't be removed
+  }
+
+  @Test
+  fun theOnlyMedicationHasNoRemoveButton() {
+    setContent(empty)
+
     node(C.Tag.prescription_form_remove_medication_button).assertDoesNotExist()
+  }
+
+  @Test
+  fun closeIsEnabledWhileTheFormIsBeingFilled() {
+    setContent(empty)
+
+    node(C.Tag.prescription_form_close_button).assertIsEnabled()
   }
 
   // ---------- Filled form ----------
@@ -497,16 +508,17 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun eachButton_reportsItsClick() {
-    setContent(twoMedications)
+    // The last one open, so the middle row is closed and neither first nor last
+    setContent(filledWith(ondansetron, dexamethasone, ondansetron, open = 2))
 
-    field(C.Tag.prescriptionFormMedicationRow(0)).performClick()
+    field(C.Tag.prescriptionFormMedicationRow(1)).performClick()
     field(C.Tag.prescription_form_remove_medication_button).performClick()
     field(C.Tag.prescription_form_add_medication_button).performClick()
     node(C.Tag.prescription_form_save_button).performClick()
     node(C.Tag.prescription_form_close_button).performClick()
 
     // The row reports its position, Remove the open medication's
-    assertEquals(listOf("open=0", "remove=1", "add", "save", "close"), events)
+    assertEquals(listOf("open=1", "remove=2", "add", "save", "close"), events)
   }
 
   @Test
@@ -519,14 +531,18 @@ class PrescriptionFormScreenTest {
   // ---------- Saving and errors ----------
 
   @Test
-  fun savingShowsASpinnerAndDisablesSave_andCloseStaysDisabledOnceSaved() {
+  fun savingShowsASpinnerAndDisablesSaveAndClose() {
     setContent(filled.copy(save = SavePhase.SAVING))
 
     node(C.Tag.prescription_form_saving).assertExists()
     node(C.Tag.prescription_form_save_button).assertIsNotEnabled()
     node(C.Tag.prescription_form_close_button).assertIsNotEnabled()
+  }
 
-    composeTestRule.runOnIdle { uiState = filled.copy(save = SavePhase.SAVED) }
+  @Test
+  fun closeIsDisabledOnceSaved() {
+    setContent(filled.copy(save = SavePhase.SAVED))
+
     node(C.Tag.prescription_form_close_button).assertIsNotEnabled()
   }
 
@@ -574,14 +590,20 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
-  fun loadingShowsASpinnerInsteadOfTheForm_andCloseStillLeaves() {
+  fun loadingShowsASpinnerInsteadOfTheForm() {
     setContent(editing(PrescriptionFormLoad.LOADING))
 
     node(C.Tag.prescription_form_loading).assertExists()
     composeTestRule.onNodeWithText(string(R.string.prescription_form_edit_title)).assertExists()
     assertNoForm()
+  }
+
+  @Test
+  fun closeLeavesWhileLoading() {
+    setContent(editing(PrescriptionFormLoad.LOADING))
 
     node(C.Tag.prescription_form_close_button).assertIsEnabled().performClick()
+
     assertEquals(listOf("close"), events)
   }
 
@@ -902,7 +924,7 @@ class PrescriptionFormScreenTest {
   // ---------- Keyboard ----------
 
   /** Focuses the duration field, then opens a keyboard [keyboardHeight] pixels tall. */
-  private fun typeTheDuration(keyboardHeight: Int): SemanticsNodeInteraction {
+  private fun focusDurationWithKeyboard(keyboardHeight: Int): SemanticsNodeInteraction {
     val duration = node(C.Tag.prescription_form_duration_field)
     // Focus without a tap: a tap can open the text handle, a window of its own
     duration.performScrollTo().requestFocus()
@@ -913,12 +935,19 @@ class PrescriptionFormScreenTest {
   @Test
   fun keyboardOpenOnDurationKeepsTheFieldAndSaveAboveIt() {
     setContent(filled)
-    val duration = typeTheDuration(keyboardHeight = 600)
+    val keyboardHeight = 600
+    val duration = focusDurationWithKeyboard(keyboardHeight)
 
-    // Without scrolling, the field being typed is whole between the top bar and Save
+    // Without scrolling, the field being typed is whole between the top bar and Save: they
+    // overlap the form rather than clip it, so being fully visible isn't enough
     duration.assertIsFullyVisible()
-    duration.assertIsAboveKeyboard(600)
-    node(C.Tag.prescription_form_save_button).assertIsAboveKeyboard(600)
+    val field = duration.fetchSemanticsNode().boundsInRoot
+    val topBar = node(C.Tag.prescription_form_band).fetchSemanticsNode().boundsInRoot
+    val save = node(C.Tag.prescription_form_save_button)
+    save.assertIsAboveKeyboard(keyboardHeight)
+    assertTrue("Field top ${field.top}, top bar ends ${topBar.bottom}", field.top >= topBar.bottom)
+    val saveTop = save.fetchSemanticsNode().boundsInRoot.top
+    assertTrue("Field bottom ${field.bottom}, Save starts $saveTop", field.bottom <= saveTop)
   }
 
   @Test
@@ -939,13 +968,14 @@ class PrescriptionFormScreenTest {
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeKeyboardOpenOnDuration_theFieldSaveAndCloseCanBeReachedWhole() {
     setContent(filled)
-    val duration = typeTheDuration(keyboardHeight = 500)
+    val keyboardHeight = 500
+    val duration = focusDurationWithKeyboard(keyboardHeight)
 
     duration.performScrollTo().assertIsFullyVisible()
-    duration.assertIsAboveKeyboard(500)
+    duration.assertIsAboveKeyboard(keyboardHeight)
     val save = node(C.Tag.prescription_form_save_button)
     save.performScrollTo().assertIsFullyVisible()
-    save.assertIsAboveKeyboard(500)
+    save.assertIsAboveKeyboard(keyboardHeight)
     node(C.Tag.prescription_form_close_button).performScrollTo().assertIsFullyVisible()
   }
 
@@ -1338,7 +1368,7 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun phoneRotated_whileAskingAboutAPrescriptionAlreadySaved_stillAsks() {
-    val medications = FakeMedicationRepository().apply { seed("patient-1", savedBefore) }
+    val medications = FakeMedicationRepository().apply { seed(uid, savedBefore) }
     val draft =
         savedBefore.toDraft().let {
           it.copy(medications = it.medications.map { m -> m.copy(id = null) })
@@ -1352,7 +1382,7 @@ class PrescriptionFormScreenTest {
     rotate()
 
     composeTestRule.onNodeWithTag(C.Tag.prescription_already_saved_dialog).assertIsDisplayed()
-    assertEquals(listOf(savedBefore), medications.prescriptionsOf("patient-1"))
+    assertEquals(listOf(savedBefore), medications.prescriptionsOf(uid))
   }
 
   @Test
@@ -1438,7 +1468,7 @@ class PrescriptionFormScreenTest {
   fun caregiverEdit_keyboardOpen_keepsFieldAndSaveVisible() {
     setContent(caregiverEditing, caregiverOf = "Anne")
     val keyboardHeight = 600
-    val duration = typeTheDuration(keyboardHeight)
+    val duration = focusDurationWithKeyboard(keyboardHeight)
     duration.performScrollTo().assertIsFullyVisible()
     duration.assertIsAboveKeyboard(keyboardHeight)
     node(C.Tag.prescription_form_save_button).assertIsFullyVisible()
@@ -1451,7 +1481,7 @@ class PrescriptionFormScreenTest {
   fun caregiverEdit_landscapeKeyboardOpen_fieldTitleCloseAndSaveRemainReachable() {
     setContent(caregiverEditing, caregiverOf = "Anne")
     val keyboardHeight = 500
-    val duration = typeTheDuration(keyboardHeight)
+    val duration = focusDurationWithKeyboard(keyboardHeight)
     duration.performScrollTo().assertIsFullyVisible()
     duration.assertIsAboveKeyboard(keyboardHeight)
     composeTestRule
