@@ -1,9 +1,11 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.session
 
 import com.google.android.gms.tasks.Task
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.coroutineScope
@@ -41,20 +43,34 @@ object SessionAccess {
         block()
       }
 
-  /** Runs one repository call in a child job that sign-out can stop and drain. */
-  suspend fun <T> operation(block: suspend () -> T): T = coroutineScope {
-    currentCoroutineContext().ensureActive()
-    val job = currentCoroutineContext()[Job]!!
-    synchronized(lock) {
-      check(accepting && !sealed) { "Sign-out is in progress" }
-      operations.add(job)
-    }
-    try {
-      block()
-    } finally {
-      synchronized(lock) { operations.remove(job) }
-    }
-  }
+  /**
+   * Runs one repository call in a child job that sign-out can stop and drain.
+   *
+   * A call sign-out stops fails like one started during sign-out, with an [IllegalStateException],
+   * so the caller shows its usual error and can try again if the user stays signed in. Only the
+   * caller's own cancellation, such as leaving the screen, still cancels it.
+   */
+  suspend fun <T> operation(block: suspend () -> T): T =
+      try {
+        coroutineScope {
+          currentCoroutineContext().ensureActive()
+          val job = currentCoroutineContext()[Job]!!
+          synchronized(lock) {
+            check(accepting && !sealed) { "Sign-out is in progress" }
+            operations.add(job)
+          }
+          try {
+            block()
+          } finally {
+            synchronized(lock) { operations.remove(job) }
+          }
+        }
+      } catch (e: CancellationException) {
+        // The caller's own cancellation wins over sign-out's
+        currentCoroutineContext().ensureActive()
+        if (generateSequence<Throwable>(e) { it.cause }.none { it is SessionStopped }) throw e
+        throw IllegalStateException("Sign-out stopped the call", e)
+      }
 
   /** Tracks server transactions, whose SDK tasks survive cancellation of a coroutine await. */
   fun <T> transaction(start: () -> Task<T>): Task<T> = track(transactions, start)
@@ -80,7 +96,7 @@ object SessionAccess {
           accepting = false
           operations.toList()
         }
-    jobs.forEach { it.cancel() }
+    jobs.forEach { it.cancel(SessionStopped()) }
     jobs.joinAll()
   }
 
@@ -143,3 +159,6 @@ object SessionAccess {
     }
   }
 }
+
+/** Why sign-out cancelled a repository call: told apart from the caller's own cancellation. */
+private class SessionStopped : CancellationException("Sign-out stopped the call")

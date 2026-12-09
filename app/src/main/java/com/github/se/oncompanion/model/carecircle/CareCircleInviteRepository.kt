@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -16,6 +17,9 @@ import kotlinx.coroutines.flow.Flow
  * exception: it needs the server and returns its answer, so it reports nothing.
  */
 interface CareCircleInviteRepository {
+
+  /** Reads followed patients from the device cache only; missing entries are not removals. */
+  suspend fun getCachedJoinedCircles(caregiverUid: String): List<JoinedCareCircle>
 
   /**
    * Creates an invitation to [ownerUid]'s circle for [details], to be sent to [email], and returns

@@ -57,7 +57,7 @@ com.github.se.oncompanion/
   - **Theme tokens, never raw values**: colors from `MaterialTheme.colorScheme` / `lakeColors`, text from `MaterialTheme.typography`, corners from `MaterialTheme.shapes`, spacing from `Spacing`, the shadow from `Modifier.elevation1()`. The values and where each one is used are in [DESIGN.md](DESIGN.md).
   - **Keyboard**: `MainActivity` is `adjustResize`, so a screen with text fields puts `imePadding()` on its Scaffold, or the keyboard covers its bottom. If it also pins a top bar or a button, it lets them scroll on short windows (`isCompactHeight()` in `ui/common`), so the field being typed stays visible in landscape.
     - A screen with text fields that leaves out `imePadding()` on purpose says why in a comment on its Scaffold. `adjustResize` is set once for the whole app; a screen can't opt out of it.
-- **Navigation**: each feature is a nested graph. Add its route to `Route`, its screens to `Screen` (`ui/navigation/NavigationActions.kt`), and a `navigation(...)` block in `ui/navigation/AppNavHost.kt`.
+- **Navigation**: each feature is a nested graph. Add its route to `Route`, its screens to `Screen` (`ui/navigation/NavigationActions.kt`), and a `navigation(...)` block in its feature's graph function in `ui/navigation/AppNavHost.kt` (e.g. `planningGraph`; a new feature gets its own function, called from `SessionNavHost`). What the routes share (the chosen patient, the bottom bar, `navigationActions`, `signOut`...) comes from `SessionGraph`.
   - Screens receive callbacks (`onBack`, `onSaved`...) or a `NavigationActions`, never the `NavController`.
   - A screen opened from another screen has a back arrow in its top bar (`onBack = navigationActions::goBack`).
   - Use `navigateAndClearBackStack` when Back must not return to the previous flow (e.g. after sign-in or onboarding).
@@ -182,7 +182,11 @@ Run these before every push and make sure they pass:
 
 ## Pull requests
 
-- Never push to `main`. Work on a branch and open a pull request. Merge only with one approving review and a green CI (tests + SonarCloud): a team rule, since `main`'s branch protection doesn't require the checks.
+- Never push to `main`. Work on a branch and open a pull request. `main`'s branch protection enforces one approving review and the required CI checks, including for administrators.
+  - Required GitHub Actions checks: `Hospital proxy`, `Checks`, `Lint`, `Release build`, `Build APKs`, all six `Connected tests (1/6)` through `Connected tests (6/6)`, and `SonarCloud analysis`.
+  - `SonarCloud Code Analysis`, supplied by the SonarQube Cloud app, must also pass: it is the quality-gate result, separate from the Actions job that uploads the analysis. Existing SonarCloud thresholds still apply.
+  - Pending, failed or cancelled required checks block merging. Use the existing failed-job rerun procedure for flakes; never bypass or remove a required check to merge a failing PR.
+  - When CI check names or the shard count change, update main's required checks and this list together, or GitHub can wait for a check that no longer runs.
 - Branch names: `feature/<short-name>`, `fix/<short-name>`, `chore/<short-name>`, `ci/<short-name>`, `docs/<short-name>`. Never rename the branch of an open PR: GitHub closes the PR.
 - PR titles follow the same convention as commit titles.
 - Fill in the [PR template](.github/PULL_REQUEST_TEMPLATE.md). Put `Closes #<issue>` in the description so the issue closes on merge. When a task takes several PRs, the earlier ones write `Part of #<issue>` instead, and the issue stays In Development until the last one, which writes `Closes #<issue>` and moves it to In review. GitHub doesn't close a parent when its last sub-issue closes: if the PR finishes a story's last task, also write `Closes #<story>` after ticking its acceptance criteria.

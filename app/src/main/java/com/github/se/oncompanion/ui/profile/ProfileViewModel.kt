@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
  * @property memberSince when the profile was created, if known
  * @property hospital the patient's hospital, if they gave it
  * @property dateOfBirth a calendar day, shown as is (no time zone conversion); null when not set
+ * @property role the user's role, which Settings needs to reopen the right tour
  */
 data class ProfileDetails(
     val firstName: String,
@@ -49,6 +50,7 @@ data class ProfileDetails(
     val memberSince: Instant?,
     val hospital: String?,
     val dateOfBirth: LocalDate? = null,
+    val role: Role = Role.PATIENT,
 )
 
 /** What the Profile screen displays while resolving the signed-in user's profile. */
@@ -206,6 +208,7 @@ class ProfileViewModel(
             email = email,
             memberSince = profile.createdAt,
             dateOfBirth = profile.dateOfBirth,
+            role = profile.role,
         )
     )
   }

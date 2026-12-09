@@ -1,5 +1,6 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.settings
 
@@ -39,7 +40,7 @@ import kotlin.math.roundToInt
 
 /**
  * Opens the device preferences; unfinished categories remain hidden. The Notifications row shows
- * only when [onNotifications] is given.
+ * only when [onNotifications] is given, and Help's "Take the tour" only when [onTour] is.
  */
 @Composable
 fun SettingsScreen(
@@ -50,6 +51,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onLanguage: () -> Unit = {},
     onNotifications: (() -> Unit)? = null,
+    onTour: (() -> Unit)? = null,
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
@@ -72,6 +74,7 @@ fun SettingsScreen(
       textSizePercent = textSizePercent,
       onTextSize = { openTextSizeSettings(context) },
       onNotifications = onNotifications,
+      onTour = onTour,
   )
 }
 
@@ -89,6 +92,7 @@ internal fun SettingsContent(
     textSizePercent: Int = 100,
     onTextSize: () -> Unit = {},
     onNotifications: (() -> Unit)? = null,
+    onTour: (() -> Unit)? = null,
 ) {
   SettingsLayout(
       stringResource(R.string.settings_title),
@@ -177,6 +181,24 @@ internal fun SettingsContent(
           onTextSize,
           Modifier.testTag(C.Tag.settings_text_size),
       )
+    }
+    if (onTour != null) {
+      Text(
+          stringResource(R.string.settings_help),
+          modifier = Modifier.semantics { heading() },
+          style = MaterialTheme.typography.titleMedium,
+      )
+      Surface(
+          shape = MaterialTheme.shapes.large,
+          color = MaterialTheme.colorScheme.surfaceContainerLowest,
+      ) {
+        SettingsLinkRow(
+            stringResource(R.string.settings_tour),
+            stringResource(R.string.settings_tour_summary),
+            onTour,
+            Modifier.testTag(C.Tag.settings_tour),
+        )
+      }
     }
   }
 }
