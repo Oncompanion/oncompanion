@@ -112,6 +112,8 @@ object C {
 
     const val planning_period_title = "planning_period_title"
 
+    fun planningListFlash(key: String) = "planning_list_flash_$key"
+
     const val planning_month_grid = "planning_month_grid"
 
     fun planningMonthDay(date: String) = "planning_month_day_$date"

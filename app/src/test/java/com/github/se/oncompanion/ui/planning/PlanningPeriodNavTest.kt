@@ -12,10 +12,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.core.app.ApplicationProvider
@@ -48,8 +50,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Tests of moving between the periods of the hour grids: the range in the header, swiping, and the
- * card of a period with nothing planned.
+ * Tests of moving between the periods of the hour grids: the range in the header, swiping, the card
+ * of a period with nothing planned, and the List's flash on the entries a grid opened.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
@@ -102,6 +104,7 @@ class PlanningPeriodNavTest {
           onToday = {},
           onRetry = {},
           onAddAppointment = {},
+          onJumpShown = { calls += "shown ${it.keys}" },
       )
 
   // Set once: later renders change what it shows, since a test can set its content only once
@@ -329,7 +332,78 @@ class PlanningPeriodNavTest {
         )
     for ((state, range) in cases) assertEquals("${state.view}", range, state.loadedRange(zone))
   }
+
+  // The List's flash on the entries a grid opened
+
+  @Test
+  fun theListFlashesTheEntriesAGridOpenedThenStops() {
+    val opened = entry("o", "Oncology check-up", today, 16)
+    val other = entry("x", "Blood test", today, 9)
+    val jump = PlanningListJump(today, setOf(opened.key))
+    compose.mainClock.autoAdvance = false
+    render(state(PlanningView.LIST, listOf(other, opened)).copy(pendingJump = jump))
+    compose.mainClock.advanceTimeBy(FLASH_HOLD_MS / 2)
+    compose.onNodeWithTag(C.Tag.planningListFlash(opened.key)).assertExists()
+    compose.onNodeWithTag(C.Tag.planningListFlash(other.key)).assertDoesNotExist()
+    assertEquals(listOf("shown ${setOf(opened.key)}"), calls)
+    compose.mainClock.advanceTimeBy(FLASH_HOLD_MS + FLASH_FADE_MS + 100)
+    compose.onNodeWithTag(C.Tag.planningListFlash(opened.key)).assertDoesNotExist()
+  }
+
+  @Test
+  fun theFlashBringsTheOpenedEntryToTheTopOfTheList() {
+    // Every kind of row before it: the header (at 200 %), the error card, both sections
+    val note =
+        PlanningItem(PlanningSource.Medication("p", "m"), PlanningTiming.DateOnly(today), "Med")
+    val rows = (1..20).map { entry("e$it", "Entry $it", today, it, it + 1) }
+    compose.mainClock.autoAdvance = false
+    for ((fontScale, opened) in listOf(1f to rows[7], 2f to rows[9])) {
+      render(
+          state(PlanningView.LIST, rows + note, hasError = true)
+              .copy(pendingJump = PlanningListJump(today, setOf(opened.key))),
+          fontScale,
+      )
+      repeat(FLASH_STEPS) {
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(FLASH_HOLD_MS / 2 / FLASH_STEPS)
+      }
+      val listTop = compose.onNodeWithTag(C.Tag.planning_list).fetchSemanticsNode().positionInRoot.y
+      val rowTop =
+          compose
+              .onNodeWithTag(C.Tag.planningListFlash(opened.key))
+              .fetchSemanticsNode()
+              .positionInRoot
+              .y
+      // A row off by one would leave the row before it on top, a whole row higher
+      val tolerance = with(compose.density) { ROW_SPACING_TOLERANCE.toPx() }
+      assertTrue("at $fontScale: $rowTop vs $listTop", rowTop - listTop in 0f..tolerance)
+    }
+  }
+
+  @Test
+  fun aJumpWaitsForTheDayToBeReadAndSkipsEntriesNoLongerListed() {
+    val gone = PlanningListJump(today, setOf("deleted"))
+    render(state(PlanningView.LIST, isLoading = true).copy(pendingJump = gone))
+    assertEquals(emptyList<String>(), calls)
+    render(
+        state(PlanningView.LIST, listOf(entry("x", "Blood test", today, 9)))
+            .copy(pendingJump = gone)
+    )
+    assertEquals(listOf("shown [deleted]"), calls)
+    compose.onAllNodes(hasTestTagStartingWith("planning_list_flash_")).assertCountEquals(0)
+  }
+
+  private fun hasTestTagStartingWith(prefix: String) =
+      SemanticsMatcher("test tag starts with $prefix") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
+      }
 }
+
+/** Steps of virtual time the screen test takes into the flash, so each read in between answers. */
+private const val FLASH_STEPS = 5
+
+/** At most the space above a row in the List, less than one row. */
+private val ROW_SPACING_TOLERANCE = 24.dp
 
 /** Tests of moving between periods on [PlanningScreen], with its ViewModel. */
 @RunWith(RobolectricTestRunner::class)
@@ -383,5 +457,19 @@ class PlanningPeriodNavScreenTest {
     repeat(2) { compose.onNodeWithTag(C.Tag.planning_grid).performTouchInput { swipeLeft() } }
     compose.runOnIdle { assertEquals(today.plusWeeks(2), vm.uiState.value.selectedDate) }
     compose.onNodeWithTag(C.Tag.planning_grid_empty).assertDoesNotExist()
+    // The block opens the List on it, which flashes it once
+    val block =
+        compose.onNodeWithTag(C.Tag.planningGridBlock(checkUp.key, today.plusWeeks(2).toString()))
+    block.performScrollTo()
+    compose.mainClock.autoAdvance = false
+    block.performClick()
+    // The List reads its days, then plays the jump: half way through the flash, it is lit
+    repeat(FLASH_STEPS) {
+      compose.waitForIdle()
+      compose.mainClock.advanceTimeBy(FLASH_HOLD_MS / 2 / FLASH_STEPS)
+    }
+    compose.onNodeWithTag(C.Tag.planningListFlash(checkUp.key)).assertExists()
+    compose.mainClock.autoAdvance = true
+    compose.runOnIdle { assertEquals(null, vm.uiState.value.pendingJump) }
   }
 }

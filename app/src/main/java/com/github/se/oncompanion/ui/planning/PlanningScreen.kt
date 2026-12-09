@@ -81,6 +81,8 @@ import java.util.Locale
  * @property canOpenItem whether an entry can be opened
  * @property onSelectView shows another view
  * @property onOpenInList shows a day of a grid in the List, with the keys of the entries tapped
+ * @property onJumpShown the List scrolled to and flashed the entries a grid opened
+ *   ([PlanningUiState.pendingJump])
  * @property doseActions ticks today's doses and opens their sheet; `null` shows no dose button. A
  *   caregiver's planning gets them too, but lists no medication to tick, so it shows none
  */
@@ -95,6 +97,7 @@ data class PlanningActions(
     val canOpenItem: (PlanningItem) -> Boolean = { true },
     val onSelectView: (PlanningView) -> Unit = {},
     val onOpenInList: (LocalDate, Set<String>) -> Unit = { _, _ -> },
+    val onJumpShown: (PlanningListJump) -> Unit = {},
     val doseActions: DoseActions? = null,
 )
 
@@ -157,6 +160,7 @@ fun PlanningScreen(
               onItemClick = openItem,
               onSelectView = viewModel::selectView,
               onOpenInList = viewModel::openInList,
+              onJumpShown = viewModel::jumpShown,
               doseActions = DoseActions(viewModel::tickDose, viewModel::openDoses),
           ),
       modifier = modifier,
@@ -393,6 +397,7 @@ private fun ColumnScope.SelectedView(
           listEnd = listEnd,
           canOpenItem = actions.canOpenItem,
           doseActions = actions.doseActions,
+          onJumpShown = actions.onJumpShown,
           header =
               if (compact || largeFont || reminderNotice != null) {
                 {
@@ -507,6 +512,7 @@ internal fun PlanningAgenda(
     doseActions: DoseActions? = null,
     header: (@Composable () -> Unit)? = null,
     caregiverOf: String? = null,
+    onJumpShown: (PlanningListJump) -> Unit = {},
 ) {
   // Save scrolling with the tab, but start at the top when a different day is selected.
   val listState =
@@ -553,7 +559,7 @@ internal fun PlanningAgenda(
       !hasItems && (state.isLoading || state.hasError) ->
           PlaceholderAgenda(header, state.hasError, errorCard)
       !hasItems -> EmptyAgenda(header, canAdd)
-      else -> CachedAgenda(state, listState, listEnd, header, errorCard, row)
+      else -> CachedAgenda(state, listState, listEnd, header, errorCard, onJumpShown, row)
     }
   }
 }
@@ -619,6 +625,7 @@ private fun CachedAgenda(
     listEnd: Dp,
     header: (@Composable () -> Unit)?,
     errorCard: @Composable () -> Unit,
+    onJumpShown: (PlanningListJump) -> Unit,
     row: @Composable (PlanningItem) -> Unit,
 ) {
   // The list keeps its first row in place when the card appears above it, which would leave the
@@ -629,6 +636,13 @@ private fun CachedAgenda(
     if (state.hasError && !errorShown) listState.animateScrollToItem(errorIndex)
     errorShown = state.hasError
   }
+  val flash = rememberJumpFlash(state, listState, header != null, onJumpShown)
+  val flashed =
+      @Composable { item: PlanningItem ->
+        RowSpacing {
+          if (item.key in flash.keys) FlashedRow(item, flash.alpha) { row(item) } else row(item)
+        }
+      }
   if (state.isLoading) {
     val label = stringResource(R.string.planning_loading)
     LinearProgressIndicator(
@@ -651,13 +665,13 @@ private fun CachedAgenda(
       item(key = "section:no-time") {
         AgendaHeading(R.string.planning_no_set_time, C.Tag.planning_no_set_time)
       }
-      items(state.untimedItems, key = { it.key }) { item -> RowSpacing { row(item) } }
+      items(state.untimedItems, key = { it.key }) { item -> flashed(item) }
     }
     if (state.scheduledItems.isNotEmpty()) {
       item(key = "section:scheduled") {
         AgendaHeading(R.string.planning_scheduled, C.Tag.planning_scheduled)
       }
-      items(state.scheduledItems, key = { it.key }) { item -> RowSpacing { row(item) } }
+      items(state.scheduledItems, key = { it.key }) { item -> flashed(item) }
     }
   }
 }
