@@ -38,8 +38,9 @@ import org.junit.runner.RunWith
 
 /**
  * Tests that firestore.rules let a caregiver's edit of a symptom, an appointment or a prescription
- * say when it was made, by the server's clock (`editedAt`), and that nobody else can set it. alice
- * is the patient, carol her caregiver, allowed to add, edit and delete in every section.
+ * say when it was made, by the server's clock (`editedAt`), so a newer edit can notify the patient
+ * again; and that nobody else can set it. alice is the patient, carol her caregiver, allowed to
+ * add, edit and delete in every section.
  */
 @RunWith(AndroidJUnit4::class)
 class EditedAtSecurityRulesTest {
