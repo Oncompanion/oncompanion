@@ -306,15 +306,45 @@ private fun GridBlock(
   ) {
     Row(Modifier.clearAndSetSemantics {}) {
       if (!block.isMore) Box(Modifier.width(Spacing.xxs).fillMaxHeight().background(bar))
+      if (block.isMore) {
+        BlockLabel(stringResource(R.string.planning_grid_more, block.items.size), whole = true)
+      } else {
+        BlockLabel(first.title, whole = false)
+      }
+    }
+  }
+}
+
+/**
+ * A block's one line of [text], or nothing when its lane is too narrow, so the block keeps only its
+ * color: a "+n" needs its [whole] count, a title its first [MIN_TITLE_CHARACTERS] characters before
+ * the ellipsis. TalkBack reads the block in full either way.
+ */
+@Composable
+private fun RowScope.BlockLabel(text: String, whole: Boolean) {
+  val style = MaterialTheme.typography.labelSmall
+  val measurer = rememberTextMeasurer()
+  BoxWithConstraints(Modifier.weight(1f).padding(horizontal = Spacing.xxs)) {
+    val needed =
+        if (whole || text.length <= MIN_TITLE_CHARACTERS) text
+        else text.take(MIN_TITLE_CHARACTERS) + "…"
+    val fits =
+        remember(needed, style, maxWidth, measurer) {
+          measurer.measure(needed, style, maxLines = 1, softWrap = false).size.width <=
+              constraints.maxWidth
+        }
+    if (fits) {
       Text(
-          if (block.isMore) stringResource(R.string.planning_grid_more, block.items.size)
-          else first.title,
-          style = MaterialTheme.typography.labelSmall,
-          textAlign = if (block.isMore) TextAlign.Center else TextAlign.Start,
+          text,
+          style = style,
+          textAlign = if (whole) TextAlign.Center else TextAlign.Start,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
-          modifier = Modifier.weight(1f).padding(horizontal = Spacing.xxs),
+          modifier = Modifier.fillMaxWidth(),
       )
     }
   }
 }
+
+/** A title shows when this many of its first characters fit before the ellipsis. */
+private const val MIN_TITLE_CHARACTERS = 3
