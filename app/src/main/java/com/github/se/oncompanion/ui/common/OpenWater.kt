@@ -37,6 +37,7 @@ internal fun OpenWater(lake: Color, drawing: Float, modifier: Modifier = Modifie
   val behind = painterResource(R.drawable.paper_lake_header)
   val mountains = painterResource(R.drawable.paper_lake_header_mountains)
   val light = colorResource(R.color.paper_lake_light)
+  val fishColor = colorResource(R.color.paper_lake_fish)
   val front = painterResource(R.drawable.paper_lake_header_front)
   val fishRight = remember { PathParser().parsePathString(FISH_RIGHT).toPath() }
   val fishLeft = remember { PathParser().parsePathString(FISH_LEFT).toPath() }
@@ -92,7 +93,7 @@ internal fun OpenWater(lake: Color, drawing: Float, modifier: Modifier = Modifie
         .forEach { fish ->
           translate(left + fish.x * unit, waterline + fish.top * unit) {
             scale(fish.scale * unit, pivot = Offset.Zero) {
-              drawPath(if (fish.facesLeft) fishLeft else fishRight, FISH_COLOR)
+              drawPath(if (fish.facesLeft) fishLeft else fishRight, fishColor)
             }
           }
         }
@@ -163,7 +164,6 @@ private val RIPPLES =
 /** The caregiver's lake's fish (paper_lake_lifted_front), facing right and left. */
 private const val FISH_RIGHT = "M1,6L6,2.5V9.5L1,6ZM5,6C8,1.5 15,1.5 19,6C15,10.5 8,10.5 5,6Z"
 private const val FISH_LEFT = "M19,6L14,2.5V9.5L19,6ZM15,6C12,1.5 5,1.5 1,6C5,10.5 12,10.5 15,6Z"
-private val FISH_COLOR = Color(0xFF0E3640)
 private const val FISH_HEIGHT = 12f
 private val FISH =
     listOf(

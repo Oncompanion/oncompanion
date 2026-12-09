@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHeightIsEqualTo
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.theme.AppAppearanceTheme
 import com.github.se.oncompanion.ui.theme.DarkLakeColors
 import com.github.se.oncompanion.ui.theme.Horizon
 import com.github.se.oncompanion.ui.theme.HorizonDawnBottomDark
@@ -363,10 +365,10 @@ class PaperLakeTest {
     compose.waitForIdle()
   }
 
-  // ----- Open water (#952) -----
+  // ----- Open water -----
 
   @Test
-  fun header_givenMoreRoom_opensTheLake_inItsColour() {
+  fun header_givenMoreRoom_opensTheLake_inItsColor() {
     compose.setContent {
       OncompanionTheme(darkTheme = false) {
         PaperLakeHeader(LocalTime.parse("08:00"), Modifier.testTag(HEADER).heightIn(min = 500.dp)) {
@@ -378,7 +380,7 @@ class PaperLakeTest {
     compose.onNodeWithTag(HEADER).assertHeightIsEqualTo(500.dp)
     compose.onNodeWithTag(C.Tag.paper_lake_open_water, useUnmergedTree = true).assertExists()
     // The drawing keeps its place: the sky above the mountains, the water under them is lighter
-    // than the lake, and halfway down to the shore it is the lake's own colour, clear of the fish
+    // than the lake, and halfway down to the shore it is the lake's own color, clear of the fish
     assertSameColor("sky", HorizonDawnTopLight, skyColor())
     val underTheMountains = colorAt(20f, OPEN_WATERLINE_Y + 4f)
     assertTrue(
@@ -386,6 +388,31 @@ class PaperLakeTest {
         underTheMountains.red > HorizonDawnBottomLight.red,
     )
     assertSameColor("open water", HorizonDawnBottomLight, colorAt(20f, OPEN_MIDDLE_Y))
+  }
+
+  @Test
+  @Config(qualifiers = "w390dp-h900dp")
+  fun openWater_fishStandOutFromTheWater_inBothThemes() {
+    var dark by mutableStateOf(false)
+    compose.setContent {
+      AppAppearanceTheme(darkTheme = dark) {
+        PaperLakeHeader(
+            LocalTime.parse(if (dark) "21:00" else "08:00"),
+            Modifier.testTag(HEADER).heightIn(min = 500.dp),
+        ) {
+          Text(TITLE)
+        }
+      }
+    }
+    for (isDark in listOf(false, true)) {
+      dark = isDark
+      compose.waitForIdle()
+      // A fish 150 units in and 62 under the waterline, and the water 30 units to its right
+      val fish = colorAt(158f, 224f).luminance()
+      val water = colorAt(188f, 224f).luminance()
+      assertTrue("dark=$isDark: fish $fish, water $water", abs(fish - water) > 0.1f)
+      if (isDark) assertTrue("the fish are lighter than the night water", fish > water)
+    }
   }
 
   @Test
@@ -402,7 +429,7 @@ class PaperLakeTest {
     const val FAR_WATER_Y = 165f
     /** The waterline in a 500 dp header on this 411 dp window: its drawing is 411 × 221 dp. */
     const val OPEN_WATERLINE_Y = 164f
-    /** Where the open water is the lake's colour: 55 % of the way down to the bottom. */
+    /** Where the open water is the lake's color: 55 % of the way down to the bottom. */
     const val OPEN_MIDDLE_Y = 349f
     const val TITLE = "Good morning, Anne"
   }

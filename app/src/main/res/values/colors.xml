@@ -16,4 +16,6 @@
     <!-- The Paper lake header's light on the water, the white of its sun and Jet d'eau (paper_lake_header_front):
          the glitter and ripples of OpenWater.kt -->
     <color name="paper_lake_light">#FFFBF8F4</color>
+    <!-- The open water's fish (OpenWater.kt): dark teal, as the lifted lake's fish (paper_lake_lifted_front) -->
+    <color name="paper_lake_fish">#FF0E3640</color>
 </resources>
