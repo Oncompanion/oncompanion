@@ -63,6 +63,19 @@
         <item quantity="many">%2$s, %1$d autres entrées : %3$s</item>
         <item quantity="other">%2$s, %1$d autres entrées : %3$s</item>
     </plurals>
+    <string name="planning_previous_month">Mois précédent</string>
+    <string name="planning_next_month">Mois suivant</string>
+    <plurals name="planning_month_appointments">
+        <item quantity="one">%d rendez-vous</item>
+        <item quantity="many">%d rendez-vous</item>
+        <item quantity="other">%d rendez-vous</item>
+    </plurals>
+    <plurals name="planning_month_events">
+        <item quantity="one">%d événement</item>
+        <item quantity="many">%d événements</item>
+        <item quantity="other">%d événements</item>
+    </plurals>
+    <string name="planning_month_open_in_list">Afficher dans la liste</string>
     <string name="planning_title">Planning</string>
     <string name="planning_today_chip">Aujourd’hui · %1$s</string>
     <plurals name="planning_day_doses">
