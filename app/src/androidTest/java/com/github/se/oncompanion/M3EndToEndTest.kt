@@ -12,7 +12,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -281,8 +281,9 @@ class M3EndToEndTest {
     )
   }
 
+  // Exactly: the selected hour's chip above the clock says it too, after "Select hour"
   private fun clockNumber(description: String): SemanticsMatcher =
-      hasContentDescription(description) and hasClickAction()
+      hasContentDescriptionExactly(description) and hasClickAction()
 
   /** Waits for the notification of [key] and opens it: it shows the prescription it reminds of. */
   private fun openTheRingingReminder(key: ReminderKey) {
