@@ -4,6 +4,8 @@ package com.github.se.oncompanion.ui.navigation
 
 import android.content.Context
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -381,6 +383,41 @@ class BottomNavigationBarTest {
     }
   }
 
+  /** Shows the patient's tabs with [selected], in a [window] where the rail can't fit them all. */
+  private fun setShortWindowScreen(window: ResizableWindow, selected: Tab) {
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalWindowInfo provides window, LocalDensity provides Density(1f)) {
+        Box(Modifier.height(window.height.toDp())) {
+          TopLevelNavigation(selectedTab = selected, onTabSelected = {}) { bottomBar ->
+            Scaffold(bottomBar = bottomBar ?: {}) { padding ->
+              Text("Screen", Modifier.padding(padding))
+            }
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  fun rail_tooShortForItsTabs_showsTheSelectedOne_fromTheStart() {
+    setShortWindowScreen(ResizableWindow(height = SHORT_SPLIT_SCREEN), Tab.EVENTS)
+
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).assertIsFullyVisible()
+  }
+
+  @Test
+  fun rail_tooShortForItsTabs_showsTheSelectedOne_afterTheBar() {
+    val window = ResizableWindow(height = 2000)
+    setShortWindowScreen(window, Tab.EVENTS)
+    composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).assertIsDisplayed()
+
+    window.height = SHORT_SPLIT_SCREEN
+
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).assertIsFullyVisible()
+  }
+
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun rail_showsEveryTab_highlightsOnlyTheSelectedOne_andReportsClicks() {
@@ -471,5 +508,12 @@ class BottomNavigationBarTest {
         .onNodeWithTag(C.Tag.bottom_navigation_prescriptions_badge, useUnmergedTree = true)
         .performScrollTo()
         .assertIsDisplayed()
+  }
+
+  private fun Int.toDp() = with(Density(1f)) { this@toDp.toDp() }
+
+  private companion object {
+    /** A split-screen window, in pixels at density 1, shorter than the rail's four tabs. */
+    const val SHORT_SPLIT_SCREEN = 200
   }
 }

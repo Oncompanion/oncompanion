@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -39,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -185,7 +188,8 @@ fun BottomNavigationBar(
  *
  * It shows [state]'s tabs with [selectedTab] selected, and reports a tap with [onTabSelected]. It
  * sits on Surface, as Material's rail does, where the bar is on Surface Container, and scrolls when
- * its tabs are taller than the window, e.g. at a large font size.
+ * its tabs are taller than the window, e.g. at a large font size: then it scrolls to the selected
+ * tab, so the user always sees where they are.
  */
 @Composable
 fun NavigationRail(
@@ -210,15 +214,23 @@ fun NavigationRail(
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
       state.tabs.forEach { tab ->
+        val selected = tab == selectedTab
+        val reveal = remember { BringIntoViewRequester() }
+        // When the rail appears or the selection changes
+        LaunchedEffect(selected) { if (selected) reveal.bringIntoView() }
         TabItem(
             tab = tab,
-            selected = tab == selectedTab,
+            selected = selected,
             onClick = { onTabSelected(tab) },
             badge = state.badge(tab),
             labelStyle = labelStyle,
             indicatorSize = RAIL_INDICATOR_SIZE,
             padding = PaddingValues(),
-            modifier = Modifier.fillMaxWidth().testTag(tab.testTag).tourTarget(tab.testTag),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .bringIntoViewRequester(reveal)
+                    .testTag(tab.testTag)
+                    .tourTarget(tab.testTag),
         )
       }
     }
