@@ -13,7 +13,9 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -41,11 +43,13 @@ import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoTextIsClipped
 import com.github.se.oncompanion.ui.navigation.NavigationActions
+import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -210,6 +214,26 @@ class PlanningMonthTest {
     day(date).assertIsNotSelected()
     // A day isn't read as a tab
     assertTrue(SemanticsProperties.Role !in day(date).fetchSemanticsNode().config)
+  }
+
+  @Test
+  fun pastDaysAndTheDaysOfTheMonthsAroundAreMuted() {
+    render(month())
+    fun numberColor(day: LocalDate) =
+        compose
+            .onNode(
+                hasText(day.dayOfMonth.toString()) and
+                    hasAnyAncestor(hasTestTag(C.Tag.planningMonthDay(day.toString()))),
+                useUnmergedTree = true,
+            )
+            .textLayout()
+            .layoutInput
+            .style
+            .color
+    val past = numberColor(date.minusDays(7))
+    assertNotEquals(past, numberColor(date.plusDays(7)))
+    // After today, but outside November: muted like a past day
+    assertEquals(past, numberColor(LocalDate.of(2026, 12, 3)))
   }
 
   @Test
