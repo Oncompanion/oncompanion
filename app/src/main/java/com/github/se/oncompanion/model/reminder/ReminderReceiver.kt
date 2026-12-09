@@ -24,6 +24,7 @@ import com.github.se.oncompanion.model.session.PreferencesCleanupJournal
 import com.github.se.oncompanion.model.session.SessionAccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -75,7 +76,8 @@ class ReminderReceiver : BroadcastReceiver() {
                   else
                       CaregiverAppointmentReminderAccess()
                           .observe(parts[0], parts[2], delivery = true)
-              access.first() != null
+              access.filterNotNull().first()
+              true
             }
         if (allowed == true) deliver(context, uri, parts[0], title, text, version)
       } catch (_: Exception) {

@@ -31,6 +31,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -50,6 +51,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -1887,6 +1890,41 @@ class OverviewScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.circle_sheet_manage).performClick()
     assertEquals(Screen.CARE_CIRCLE, navigation.openedRoutes.last())
     composeTestRule.onNodeWithTag(C.Tag.circle_sheet).assertDoesNotExist()
+  }
+
+  @Test
+  @Config(qualifiers = "w360dp-h640dp")
+  fun circleSheet_opensAsTallAsItsContent_soAllOfItShows() {
+    // More than half the screen, less than all of it: half open would cut the last cards
+    val added = listOf("p1", "p2").map { id -> waitingPrescription.copy(id = id) }
+    val members = listOf("Marc", "Léa", "Paul").map { CareCircleMember(it.lowercase(), it) }
+    setOverviewScreen(circle = circle(added = added, members = members))
+    composeTestRule.onNodeWithTag(C.Tag.circle_button).performClick()
+
+    added.forEach {
+      val card = CircleNotification.idOf(NotificationKind.PRESCRIPTION_ADDED, it.id)
+      composeTestRule.onNodeWithTag(C.Tag.circleSheetOpen(card)).assertIsDisplayed()
+    }
+  }
+
+  @Test
+  @Config(qualifiers = "w320dp-h640dp")
+  fun aLongCircleSheet_opensToTheTop_andScrollsToItsEnd_withoutMoving() {
+    // More cards than the screen holds, on a small phone
+    val added = (1..6).map { waitingPrescription.copy(id = "p$it") }
+    setOverviewScreen(circle = circle(added = added))
+    composeTestRule.onNodeWithTag(C.Tag.circle_button).performClick()
+    val sheet = composeTestRule.onNodeWithTag(C.Tag.circle_sheet)
+    val top = sheet.getUnclippedBoundsInRoot().top
+
+    val last = CircleNotification.idOf(NotificationKind.PRESCRIPTION_ADDED, "p6")
+    composeTestRule.onNodeWithTag(C.Tag.circleSheetOpen(last)).assertIsNotDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.circleSheetOpen(last)).performScrollTo().assertIsDisplayed()
+    // At its end, a swipe up moves neither the sheet nor its content
+    sheet.performTouchInput { swipeUp() }
+    composeTestRule.waitForIdle()
+    assertEquals(top, sheet.getUnclippedBoundsInRoot().top)
+    composeTestRule.onNodeWithTag(C.Tag.circleSheetOpen(last)).assertIsDisplayed()
   }
 
   @Test

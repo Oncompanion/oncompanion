@@ -22,14 +22,17 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Checkbox
@@ -93,6 +96,7 @@ import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.appSettingsIntent
 import com.github.se.oncompanion.ui.common.hasPermission
+import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.io.File
@@ -335,51 +339,106 @@ fun ScanContent(
           }
         },
     ) { padding ->
-      val content = Modifier.fillMaxSize().padding(padding)
-      when {
-        // Android's dialog is on top: nothing to show behind it. Behind the tip, the camera
-        // being turned on
-        uiState.permission == CameraPermission.UNKNOWN && !uiState.showUprightTip ->
-            Box(content.testTag(C.Tag.prescription_scan_permission_pending))
-        uiState.permission == CameraPermission.REFUSED ->
-            CameraOff(
-                content,
-                R.string.prescription_scan_camera_off_title,
-                R.string.prescription_scan_camera_off_explanation,
+      val step = uiState.step()
+      val content: @Composable (Modifier) -> Unit = {
+        ScanStateContent(
+            uiState,
+            it,
+            onEnterManually,
+            onCapture,
+            onRetake,
+            onUsePhoto,
+            viewfinder,
+            photoDispatcher,
+        )
+      }
+      if (step != null && isCompactHeight()) {
+        // A phone held sideways has width to spare, not height: the steps go beside the photo,
+        // which keeps its whole height to be checked
+        Row(Modifier.fillMaxSize().padding(padding)) {
+          ScanSteps(
+              step,
+              Modifier.verticalScroll(rememberScrollState())
+                  .padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.sm),
+              vertical = true,
+          )
+          content(Modifier.weight(1f).fillMaxHeight())
+        }
+      } else {
+        Column(Modifier.fillMaxSize().padding(padding)) {
+          step?.let {
+            ScanSteps(
+                it,
+                Modifier.fillMaxWidth()
+                    .padding(
+                        start = Spacing.lg,
+                        end = Spacing.lg,
+                        top = Spacing.xs,
+                        bottom = Spacing.sm,
+                    ),
             )
-        uiState.camera == CameraStatus.UNAVAILABLE ->
-            CameraOff(
-                content,
-                R.string.prescription_scan_camera_unavailable_title,
-                R.string.prescription_scan_camera_unavailable_explanation,
-            )
-        uiState.photo != null ->
-            PhotoPreview(
-                uiState.photo,
-                photoDispatcher,
-                content,
-                dimmed = uiState.isReading,
-                message = {
-                  when {
-                    uiState.isReading -> Reading()
-                    uiState.nothingRead != null -> NothingRead(uiState.nothingRead)
-                    else -> CheckPhoto()
-                  }
-                },
-                actions =
-                    when {
-                      uiState.isReading -> null
-                      uiState.nothingRead != null -> {
-                        { NothingReadActions(onEnterManually, onRetake) }
-                      }
-                      else -> {
-                        { CheckPhotoActions(onUsePhoto, onRetake) }
-                      }
-                    },
-            )
-        else -> CameraView(uiState, onCapture, viewfinder, content)
+          }
+          content(Modifier.weight(1f).fillMaxWidth())
+        }
       }
     }
+  }
+}
+
+/** What the scan shows with its steps in [uiState]: the camera, the photo, or why neither. */
+@Composable
+private fun ScanStateContent(
+    uiState: ScanUiState,
+    modifier: Modifier,
+    onEnterManually: () -> Unit,
+    onCapture: () -> Unit,
+    onRetake: () -> Unit,
+    onUsePhoto: () -> Unit,
+    viewfinder: @Composable (Modifier) -> Unit,
+    photoDispatcher: CoroutineDispatcher,
+) {
+  when {
+    // Android's dialog is on top: nothing to show behind it. Behind the tip, the camera
+    // being turned on
+    uiState.permission == CameraPermission.UNKNOWN && !uiState.showUprightTip ->
+        Box(modifier.testTag(C.Tag.prescription_scan_permission_pending))
+    uiState.permission == CameraPermission.REFUSED ->
+        CameraOff(
+            modifier,
+            R.string.prescription_scan_camera_off_title,
+            R.string.prescription_scan_camera_off_explanation,
+        )
+    uiState.camera == CameraStatus.UNAVAILABLE ->
+        CameraOff(
+            modifier,
+            R.string.prescription_scan_camera_unavailable_title,
+            R.string.prescription_scan_camera_unavailable_explanation,
+        )
+    uiState.photo != null ->
+        PhotoPreview(
+            uiState.photo,
+            photoDispatcher,
+            modifier,
+            dimmed = uiState.isReading,
+            message = {
+              when {
+                uiState.isReading -> Reading()
+                uiState.nothingRead != null -> NothingRead(uiState.nothingRead)
+                else -> CheckPhoto()
+              }
+            },
+            actions =
+                when {
+                  uiState.isReading -> null
+                  uiState.nothingRead != null -> {
+                    { NothingReadActions(onEnterManually, onRetake) }
+                  }
+                  else -> {
+                    { CheckPhotoActions(onUsePhoto, onRetake) }
+                  }
+                },
+        )
+    else -> CameraView(uiState, onCapture, viewfinder, modifier)
   }
 }
 
@@ -564,7 +623,7 @@ private fun PhotoPreview(
     ) {
       Box(
           Modifier.weight(1f, fill = false)
-              .padding(start = PHOTO_INSET, end = PHOTO_INSET, top = Spacing.md),
+              .padding(start = PHOTO_INSET, end = PHOTO_INSET, top = Spacing.sm),
           contentAlignment = Alignment.Center,
       ) {
         when (val image = rememberPhoto(photo, photoDispatcher)) {

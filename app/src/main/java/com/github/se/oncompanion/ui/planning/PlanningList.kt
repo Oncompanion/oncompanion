@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.ui.planning
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -242,10 +243,12 @@ private fun MonthHeading(line: PlanningListLine.Month) {
 
 /**
  * A day's line: "Mon 30 Nov", a rule, and its doses on other days than today; today is teal, with
- * its pill and full date, and past days are muted.
+ * its pill and full date, and past days are muted. With [onClick] (Month's selected day), tapping
+ * it shows the day in the List.
  */
 @Composable
-private fun DayLine(line: PlanningListLine.Day) {
+internal fun DayLine(line: PlanningListLine.Day, onClick: (() -> Unit)? = null) {
+  val openLabel = stringResource(R.string.planning_month_open_in_list)
   val color =
       when {
         line.isToday -> MaterialTheme.colorScheme.primary
@@ -254,6 +257,12 @@ private fun DayLine(line: PlanningListLine.Day) {
       }
   Row(
       Modifier.fillMaxWidth()
+          .then(
+              if (onClick != null)
+                  Modifier.minimumInteractiveComponentSize()
+                      .clickable(onClickLabel = openLabel, onClick = onClick)
+              else Modifier
+          )
           .padding(horizontal = Spacing.lg, vertical = Spacing.sm)
           .testTag(C.Tag.planningDayLine(line.date.toString()))
           .semantics(mergeDescendants = true) { heading() },

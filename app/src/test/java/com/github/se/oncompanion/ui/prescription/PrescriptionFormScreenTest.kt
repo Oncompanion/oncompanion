@@ -1,11 +1,11 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: GitHub Copilot <copilot@github.com>
 
 package com.github.se.oncompanion.ui.prescription
 
 import android.content.Context
-import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -13,11 +13,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -27,7 +27,6 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -81,7 +80,6 @@ import com.github.se.oncompanion.ui.theme.DarkLakeColors
 import com.github.se.oncompanion.ui.theme.LightLakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.StoneColors
-import java.io.File
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
@@ -136,10 +134,13 @@ class PrescriptionFormScreenTest {
               medications = listOf(ondansetron),
           )
       )
-  private val twoMedications =
+  private val twoMedications = filledWith(ondansetron, dexamethasone, open = 1)
+
+  /** [filled] with [medications], the one at [open] open. */
+  private fun filledWith(vararg medications: MedicationDraft, open: Int = 0) =
       filled.copy(
-          draft = filled.draft.copy(medications = listOf(ondansetron, dexamethasone)),
-          openMedication = 1,
+          draft = filled.draft.copy(medications = medications.toList()),
+          openMedication = open,
       )
 
   private var uiState by mutableStateOf(empty)
@@ -211,12 +212,12 @@ class PrescriptionFormScreenTest {
             onSaveAnyway = { events += "saveAnyway" },
             onReject = {
               events += "reject"
-              uiState = uiState.copy(isConfirmingRejection = true)
+              uiState = uiState.copy(review = PrescriptionReview.CONFIRMING_REJECTION)
             },
             onConfirmRejection = { events += "confirmRejection" },
             onCancelRejection = {
               events += "cancelRejection"
-              uiState = uiState.copy(isConfirmingRejection = false)
+              uiState = uiState.copy(review = PrescriptionReview.TO_CONFIRM)
             },
             caregiverOf = caregiverOf,
             reminderActions =
@@ -294,6 +295,13 @@ class PrescriptionFormScreenTest {
     setContent(empty)
 
     node(C.Tag.prescription_form_remove_medication_button).assertDoesNotExist()
+  }
+
+  @Test
+  fun closeIsEnabledWhileTheFormIsBeingFilled() {
+    setContent(empty)
+
+    node(C.Tag.prescription_form_close_button).assertIsEnabled()
   }
 
   // ---------- Filled form ----------
@@ -401,15 +409,7 @@ class PrescriptionFormScreenTest {
   fun closedMedicationThatCannotBeSavedSaysWhy() {
     val unnamed = MedicationDraft(startDate = date)
     val wrongDuration = ondansetron.copy(durationDays = 0)
-    setContent(
-        twoMedications.copy(
-            draft =
-                twoMedications.draft.copy(
-                    medications = listOf(unnamed, wrongDuration, dexamethasone)
-                ),
-            openMedication = 2,
-        )
-    )
+    setContent(filledWith(unnamed, wrongDuration, dexamethasone, open = 2))
 
     field(C.Tag.prescriptionFormMedicationRow(0))
         .assertTextContains(string(R.string.prescription_form_name_missing))
@@ -417,60 +417,34 @@ class PrescriptionFormScreenTest {
         .assertTextContains(string(R.string.prescription_form_duration_check))
   }
 
-  @Test
-  fun saveAndCloseReportTheirClicks() {
-    setContent(filled)
-
-    node(C.Tag.prescription_form_save_button).performClick()
-    node(C.Tag.prescription_form_close_button).performClick()
-
-    assertEquals(listOf("save", "close"), events)
-  }
-
   // ---------- Dates ----------
 
   @Test
-  fun confirmingTheDatePickerReportsThePrescriptionDate() {
+  fun datePickers_reportTheDayConfirmed_andCancelReportsNothing() {
     setContent(filled)
 
     field(C.Tag.prescription_form_date_field).performClick()
+    node(C.Tag.prescription_form_date_picker_cancel).performClick()
+    node(C.Tag.prescription_form_date_picker).assertDoesNotExist()
+    assertTrue(events.isEmpty())
+
+    // Confirmed as it opens: the field's day
+    field(C.Tag.prescription_form_date_field).performClick()
     node(C.Tag.prescription_form_date_picker).assertExists()
     node(C.Tag.prescription_form_date_picker_confirm).performClick()
-
-    assertEquals(listOf("prescribedOn=2026-09-29"), events)
     node(C.Tag.prescription_form_date_picker).assertDoesNotExist()
-  }
-
-  @Test
-  fun choosingAnotherDayInTheDatePickerReportsThatDay() {
-    setContent(filled)
 
     field(C.Tag.prescription_form_date_field).performClick()
     composeTestRule.onNodeWithText("Thursday, September 17, 2026").performClick()
     node(C.Tag.prescription_form_date_picker_confirm).performClick()
 
-    assertEquals(listOf("prescribedOn=2026-09-17"), events)
-  }
-
-  @Test
-  fun confirmingTheDatePickerReportsTheStartDate() {
-    setContent(filled)
-
     field(C.Tag.prescription_form_start_date_field).performClick()
     node(C.Tag.prescription_form_date_picker_confirm).performClick()
 
-    assertEquals(listOf("startDate=2026-09-30"), events)
-  }
-
-  @Test
-  fun cancellingTheDatePickerReportsNothing() {
-    setContent(filled)
-
-    field(C.Tag.prescription_form_date_field).performClick()
-    node(C.Tag.prescription_form_date_picker_cancel).performClick()
-
-    assertTrue(events.isEmpty())
-    node(C.Tag.prescription_form_date_picker).assertDoesNotExist()
+    assertEquals(
+        listOf("prescribedOn=2026-09-29", "prescribedOn=2026-09-17", "startDate=2026-09-30"),
+        events,
+    )
   }
 
   // ---------- Several medications ----------
@@ -485,54 +459,30 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
-  fun closedMedicationShowsItsNameAndASummary() {
+  fun closedMedication_showsItsNameOrNumber_andASummaryOfWhatIsFilled() {
     setContent(twoMedications)
-
-    field(C.Tag.prescriptionFormMedicationRow(0)).assertExists()
-    composeTestRule.onNodeWithText("Ondansetron 8 mg").assertExists()
-    // The start date is in the row too, short like the rest of it
-    composeTestRule
-        .onNodeWithText("1 tablet · Twice a day · from Sep 30, 2026 · 5 days")
-        .assertExists()
-  }
-
-  @Test
-  fun closedMedicationSummaryLeavesOutEmptyFields() {
-    val state =
-        twoMedications.copy(
-            draft =
-                twoMedications.draft.copy(
-                    medications =
-                        listOf(ondansetron.copy(dosage = " ", durationDays = 1), dexamethasone)
-                )
+    // The closed medication → what its row says. The start date is in it, short like the rest
+    val cases =
+        listOf(
+            ondansetron to
+                listOf("Ondansetron 8 mg", "1 tablet · Twice a day · from Sep 30, 2026 · 5 days"),
+            // Empty fields are left out
+            ondansetron.copy(dosage = " ", durationDays = 1) to
+                listOf("Twice a day · from Sep 30, 2026 · 1 day"),
+            // Without a name, its number
+            MedicationDraft(startDate = date) to listOf("Medication 1"),
         )
-    setContent(state)
-
-    composeTestRule.onNodeWithText("Twice a day · from Sep 30, 2026 · 1 day").assertExists()
-  }
-
-  @Test
-  fun closedMedicationWithoutANameShowsItsNumber() {
-    val state =
-        twoMedications.copy(
-            draft =
-                twoMedications.draft.copy(
-                    medications = listOf(MedicationDraft(startDate = date), dexamethasone)
-                )
-        )
-    setContent(state)
-
-    composeTestRule.onNode(hasText("Medication 1")).assertExists()
+    for ((closed, said) in cases) {
+      composeTestRule.runOnIdle { uiState = filledWith(closed, dexamethasone, open = 1) }
+      field(C.Tag.prescriptionFormMedicationRow(0)).assertExists()
+      for (text in said) composeTestRule.onNode(hasText(text)).assertExists()
+    }
   }
 
   @Test
   fun closedMedicationBlockedByAnotherFieldDoesNotBlameTheDuration() {
     val longDosage = ondansetron.copy(dosage = "a".repeat(Medication.MAX_TEXT_LENGTH + 1))
-    setContent(
-        twoMedications.copy(
-            draft = twoMedications.draft.copy(medications = listOf(longDosage, dexamethasone))
-        )
-    )
+    setContent(filledWith(longDosage, dexamethasone, open = 1))
 
     field(C.Tag.prescriptionFormMedicationRow(0))
         .assertTextContains(string(R.string.prescription_form_medication_check))
@@ -557,36 +507,23 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
-  fun tappingAClosedMedicationReportsItsPosition() {
-    setContent(twoMedications)
+  fun eachButton_reportsItsClick() {
+    // The last one open, so the middle row is closed and neither first nor last
+    setContent(filledWith(ondansetron, dexamethasone, ondansetron, open = 2))
 
-    field(C.Tag.prescriptionFormMedicationRow(0)).performClick()
-
-    assertEquals(listOf("open=0"), events)
-  }
-
-  @Test
-  fun removeButtonReportsTheOpenMedication() {
-    setContent(twoMedications)
-
+    field(C.Tag.prescriptionFormMedicationRow(1)).performClick()
     field(C.Tag.prescription_form_remove_medication_button).performClick()
-
-    assertEquals(listOf("remove=1"), events)
-  }
-
-  @Test
-  fun addMedicationReportsItsClick() {
-    setContent(filled)
-
     field(C.Tag.prescription_form_add_medication_button).performClick()
+    node(C.Tag.prescription_form_save_button).performClick()
+    node(C.Tag.prescription_form_close_button).performClick()
 
-    assertEquals(listOf("add"), events)
+    // The row reports its position, Remove the open medication's
+    assertEquals(listOf("open=1", "remove=2", "add", "save", "close"), events)
   }
 
   @Test
   fun addMedicationIsDisabledWhenThePrescriptionIsFull() {
-    val full = List(Prescription.MAX_MEDICATIONS) { ondansetron }
-    setContent(filled.copy(draft = filled.draft.copy(medications = full)))
+    setContent(filledWith(*Array(Prescription.MAX_MEDICATIONS) { ondansetron }))
 
     field(C.Tag.prescription_form_add_medication_button).assertIsNotEnabled()
   }
@@ -594,17 +531,11 @@ class PrescriptionFormScreenTest {
   // ---------- Saving and errors ----------
 
   @Test
-  fun savingShowsASpinnerAndDisablesSave() {
+  fun savingShowsASpinnerAndDisablesSaveAndClose() {
     setContent(filled.copy(save = SavePhase.SAVING))
 
     node(C.Tag.prescription_form_saving).assertExists()
     node(C.Tag.prescription_form_save_button).assertIsNotEnabled()
-  }
-
-  @Test
-  fun closeIsDisabledWhileSaving() {
-    setContent(filled.copy(save = SavePhase.SAVING))
-
     node(C.Tag.prescription_form_close_button).assertIsNotEnabled()
   }
 
@@ -616,28 +547,20 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
-  fun closeIsEnabledWhileTheFormIsBeingFilled() {
-    setContent(empty)
+  fun eachSaveError_isShownOnce_withItsOwnMessage() {
+    setContent(filled)
+    val cases =
+        listOf(
+            PrescriptionFormError.SAVE_FAILED to R.string.prescription_form_error_save_failed,
+            PrescriptionFormError.NOT_SIGNED_IN to R.string.prescription_form_error_not_signed_in,
+        )
+    for ((error, message) in cases) {
+      composeTestRule.runOnIdle { uiState = filled.copy(error = error) }
+      waitForText(string(message))
+      waitForNoText(string(message))
+    }
 
-    node(C.Tag.prescription_form_close_button).assertIsEnabled()
-  }
-
-  @Test
-  fun saveFailureIsShownOnce() {
-    setContent(filled.copy(error = PrescriptionFormError.SAVE_FAILED))
-    val message = string(R.string.prescription_form_error_save_failed)
-
-    waitForText(message)
-    waitForNoText(message)
-
-    assertEquals(listOf("errorShown"), events)
-  }
-
-  @Test
-  fun signedOutErrorHasItsOwnMessage() {
-    setContent(filled.copy(error = PrescriptionFormError.NOT_SIGNED_IN))
-
-    waitForText(string(R.string.prescription_form_error_not_signed_in))
+    assertEquals(listOf("errorShown", "errorShown"), events)
   }
 
   // ---------- Edit mode ----------
@@ -650,9 +573,13 @@ class PrescriptionFormScreenTest {
     node(C.Tag.prescription_form_save_button).assertDoesNotExist()
   }
 
+  /** [filled] as a saved prescription being corrected, read as far as [load]. */
+  private fun editing(load: PrescriptionFormLoad = PrescriptionFormLoad.READY) =
+      filled.copy(isEditing = true, load = load)
+
   @Test
   fun editingShowsTheEditTitleAndTheSavedPrescription() {
-    setContent(filled.copy(isEditing = true))
+    setContent(editing())
 
     composeTestRule.onNodeWithText(string(R.string.prescription_form_edit_title)).assertExists()
     composeTestRule
@@ -664,7 +591,7 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun loadingShowsASpinnerInsteadOfTheForm() {
-    setContent(filled.copy(isEditing = true, load = PrescriptionFormLoad.LOADING))
+    setContent(editing(PrescriptionFormLoad.LOADING))
 
     node(C.Tag.prescription_form_loading).assertExists()
     composeTestRule.onNodeWithText(string(R.string.prescription_form_edit_title)).assertExists()
@@ -673,7 +600,7 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun closeLeavesWhileLoading() {
-    setContent(filled.copy(isEditing = true, load = PrescriptionFormLoad.LOADING))
+    setContent(editing(PrescriptionFormLoad.LOADING))
 
     node(C.Tag.prescription_form_close_button).assertIsEnabled().performClick()
 
@@ -681,31 +608,55 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
-  fun everyLoadMessage_isTheSharedMessageState() {
-    // The app's shared message state, as on the list and the detail: its tile shows in each
-    setContent(filled.copy(isEditing = true, load = PrescriptionFormLoad.NOT_FOUND))
+  fun eachLoadMessage_saysWhyThereIsNoForm_andOnlyAFailureOffersToTryAgain() {
+    setContent(editing(PrescriptionFormLoad.NOT_FOUND))
+    // What stops the form → the message shown and its title
     val cases =
         listOf(
-            PrescriptionFormLoad.NOT_FOUND to C.Tag.prescription_form_not_found,
-            PrescriptionFormLoad.NOT_SIGNED_IN to C.Tag.prescription_form_not_signed_in,
-            PrescriptionFormLoad.FAILED to C.Tag.prescription_form_load_error,
+            Triple(
+                PrescriptionFormLoad.NOT_FOUND,
+                C.Tag.prescription_form_not_found,
+                R.string.prescription_form_not_found_title,
+            ),
+            Triple(
+                PrescriptionFormLoad.NOT_SIGNED_IN,
+                C.Tag.prescription_form_not_signed_in,
+                R.string.prescriptions_signed_out_title,
+            ),
+            Triple(
+                PrescriptionFormLoad.FAILED,
+                C.Tag.prescription_form_load_error,
+                R.string.prescription_form_load_error_title,
+            ),
         )
-    for ((load, tag) in cases) {
-      composeTestRule.runOnIdle { uiState = uiState.copy(load = load) }
+    for ((load, tag, title) in cases) {
+      composeTestRule.runOnIdle { uiState = editing(load) }
+      // The app's shared message state, as on the list and the detail: its tile shows in each
       composeTestRule
           .onNode(
               hasTestTag(C.Tag.message_state_icon) and hasAnyAncestor(hasTestTag(tag)),
               useUnmergedTree = true,
           )
           .assertExists()
+      composeTestRule.onNodeWithText(string(title)).assertExists()
+      node(C.Tag.prescription_form_loading).assertDoesNotExist()
+      assertNoForm()
+      // Nothing to retry when it is missing: the form fills in by itself if it arrives later
+      val retry = node(C.Tag.prescription_form_retry_button)
+      if (load == PrescriptionFormLoad.FAILED) retry.assertExists() else retry.assertDoesNotExist()
     }
+
+    // A Firestore error isn't a connection problem: offline, the cache answers
+    composeTestRule.onNodeWithText("connection", substring = true).assertDoesNotExist()
+    node(C.Tag.prescription_form_retry_button).performClick()
+    assertEquals(listOf("retry"), events)
   }
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun loadFailure_retryIsFullyVisibleInLandscape() {
-    setContent(filled.copy(isEditing = true, load = PrescriptionFormLoad.FAILED))
+    setContent(editing(PrescriptionFormLoad.FAILED))
 
     node(C.Tag.prescription_form_retry_button).assertIsFullyVisible()
   }
@@ -715,7 +666,7 @@ class PrescriptionFormScreenTest {
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun error_retryCanBeReached_onASmallPhoneSidewaysWithTheLargestFont() {
     // Taller than the screen there: the message scrolls so Retry can still be tapped
-    setContent(filled.copy(isEditing = true, load = PrescriptionFormLoad.FAILED))
+    setContent(editing(PrescriptionFormLoad.FAILED))
     composeTestRule
         .onNodeWithTag(C.Tag.prescription_form_retry_button)
         .performScrollTo()
@@ -725,7 +676,7 @@ class PrescriptionFormScreenTest {
   @Test
   fun error_spansTheWholeWidth_soItWrapsLikeOnTheOtherPrescriptionScreens() {
     // The message state brings its own side padding: nothing is added around it
-    setContent(filled.copy(isEditing = true, load = PrescriptionFormLoad.FAILED))
+    setContent(editing(PrescriptionFormLoad.FAILED))
     val screen = composeTestRule.onRoot().fetchSemanticsNode().boundsInRoot
     val message =
         composeTestRule
@@ -736,51 +687,16 @@ class PrescriptionFormScreenTest {
     assertEquals(screen.right, message.right)
   }
 
-  @Test
-  fun notFoundSaysThePrescriptionNoLongerExists() {
-    setContent(filled.copy(isEditing = true, load = PrescriptionFormLoad.NOT_FOUND))
-
-    node(C.Tag.prescription_form_not_found).assertExists()
-    composeTestRule
-        .onNodeWithText(string(R.string.prescription_form_not_found_title))
-        .assertExists()
-    // Nothing to retry: the form fills in by itself if the prescription arrives later
-    node(C.Tag.prescription_form_retry_button).assertDoesNotExist()
-    node(C.Tag.prescription_form_loading).assertDoesNotExist()
-    assertNoForm()
-  }
-
-  @Test
-  fun signedOutWhileLoadingAsksToSignInAgain() {
-    setContent(filled.copy(isEditing = true, load = PrescriptionFormLoad.NOT_SIGNED_IN))
-
-    node(C.Tag.prescription_form_not_signed_in).assertExists()
-    composeTestRule.onNodeWithText(string(R.string.prescriptions_signed_out_title)).assertExists()
-    node(C.Tag.prescription_form_retry_button).assertDoesNotExist()
-    assertNoForm()
-  }
-
-  @Test
-  fun loadFailureOffersToTryAgain() {
-    setContent(filled.copy(isEditing = true, load = PrescriptionFormLoad.FAILED))
-
-    node(C.Tag.prescription_form_load_error).assertExists()
-    composeTestRule
-        .onNodeWithText(string(R.string.prescription_form_load_error_title))
-        .assertExists()
-    // A Firestore error isn't a connection problem: offline, the cache answers
-    composeTestRule.onNodeWithText("connection", substring = true).assertDoesNotExist()
-    assertNoForm()
-
-    node(C.Tag.prescription_form_retry_button).performClick()
-
-    assertEquals(listOf("retry"), events)
-  }
-
   // ---------- Reviewing a scan ----------
 
   private fun of(position: Int, detail: MedicationDetail) =
       ScannedField.OfMedication(position, detail)
+
+  /** [state] read from a scan, with the details [toCheck] left to check. */
+  private fun scanned(
+      vararg toCheck: ScannedField,
+      state: PrescriptionFormUiState = twoMedications,
+  ) = state.copy(isScanned = true, toCheck = toCheck.toSet())
 
   private fun notice() = node(C.Tag.prescription_review_notice)
 
@@ -828,12 +744,7 @@ class PrescriptionFormScreenTest {
   @Test
   fun aScanIsReviewedWithWhatToCheckInTheNotice() {
     // Dexamethasone is open; Ondansetron's frequency, on its closed row, is to check
-    setContent(
-        twoMedications.copy(
-            isScanned = true,
-            toCheck = setOf(ScannedField.PrescribedOn, of(0, MedicationDetail.FREQUENCY)),
-        )
-    )
+    setContent(scanned(ScannedField.PrescribedOn, of(0, MedicationDetail.FREQUENCY)))
 
     composeTestRule.onNodeWithText(string(R.string.prescription_review_title)).assertExists()
     notice().assertTextContains(string(R.string.prescription_review_read), substring = true)
@@ -852,11 +763,13 @@ class PrescriptionFormScreenTest {
   fun detailsTheScanDidNotFindAreSaidToBeMissing() {
     // No doctor, and Dexamethasone (closed, second) has no dosage
     setContent(
-        twoMedications.copy(
-            draft = twoMedications.draft.copy(prescribedBy = ""),
-            openMedication = 0,
-            isScanned = true,
-            toCheck = setOf(ScannedField.PrescribedBy, of(1, MedicationDetail.DOSAGE)),
+        scanned(
+            ScannedField.PrescribedBy,
+            of(1, MedicationDetail.DOSAGE),
+            state =
+                filledWith(ondansetron, dexamethasone).let {
+                  it.copy(draft = it.draft.copy(prescribedBy = ""))
+                },
         )
     )
 
@@ -867,13 +780,7 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun aDateTheScanDidNotFindSaysTodayIsUsed() {
-    setContent(
-        twoMedications.copy(
-            isScanned = true,
-            toCheck = setOf(ScannedField.PrescribedOn),
-            dateFound = false,
-        )
-    )
+    setContent(scanned(ScannedField.PrescribedOn).copy(dateFound = false))
 
     // Today's date stands in for the missing one: only part of the prescription was read
     notice().assertTextContains(string(R.string.prescription_review_partly_read), substring = true)
@@ -883,12 +790,7 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun everyDetailOfTheOpenMedicationCanBeToCheck() {
-    setContent(
-        filled.copy(
-            isScanned = true,
-            toCheck = MedicationDetail.entries.map { of(0, it) }.toSet(),
-        )
-    )
+    setContent(scanned(*MedicationDetail.entries.map { of(0, it) }.toTypedArray(), state = filled))
     val mayDiffer = string(R.string.prescription_review_may_differ)
 
     for (detail in listOf("name", "dosage", "frequency", "duration")) {
@@ -904,10 +806,9 @@ class PrescriptionFormScreenTest {
   @Test
   fun anEmptyDurationToCheckWasNotFound() {
     setContent(
-        filled.copy(
-            draft = filled.draft.copy(medications = listOf(ondansetron.copy(durationDays = null))),
-            isScanned = true,
-            toCheck = setOf(of(0, MedicationDetail.DURATION)),
+        scanned(
+            of(0, MedicationDetail.DURATION),
+            state = filledWith(ondansetron.copy(durationDays = null)),
         )
     )
 
@@ -918,14 +819,10 @@ class PrescriptionFormScreenTest {
   fun theNoticeCountsTheDetailsOfEveryMedication_andTheOpenOneHasNoRowLine() {
     // Dexamethasone is open: its frequency is on its field, Ondansetron's dosage on its row
     setContent(
-        twoMedications.copy(
-            isScanned = true,
-            toCheck =
-                setOf(
-                    ScannedField.PrescribedBy,
-                    of(0, MedicationDetail.DOSAGE),
-                    of(1, MedicationDetail.FREQUENCY),
-                ),
+        scanned(
+            ScannedField.PrescribedBy,
+            of(0, MedicationDetail.DOSAGE),
+            of(1, MedicationDetail.FREQUENCY),
         )
     )
 
@@ -937,12 +834,7 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun detailsToCheckDoNotBlockSave() {
-    setContent(
-        filled.copy(
-            isScanned = true,
-            toCheck = setOf(ScannedField.PrescribedOn, of(0, MedicationDetail.DOSAGE)),
-        )
-    )
+    setContent(scanned(ScannedField.PrescribedOn, of(0, MedicationDetail.DOSAGE), state = filled))
 
     node(C.Tag.prescription_form_save_button).assertIsEnabled().performClick()
 
@@ -951,12 +843,7 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun aRowWithSeveralDetailsToCheckSaysHowMany() {
-    setContent(
-        twoMedications.copy(
-            isScanned = true,
-            toCheck = setOf(of(0, MedicationDetail.DOSAGE), of(0, MedicationDetail.DURATION)),
-        )
-    )
+    setContent(scanned(of(0, MedicationDetail.DOSAGE), of(0, MedicationDetail.DURATION)))
 
     rowCheck(0).assertTextContains("Please check 2 details")
   }
@@ -964,13 +851,10 @@ class PrescriptionFormScreenTest {
   @Test
   fun aMissingNameOrAnInvalidDurationComesBeforeTheDetailToCheck() {
     setContent(
-        filled.copy(
-            draft =
-                filled.draft.copy(
-                    medications = listOf(ondansetron.copy(name = "", durationDays = 0))
-                ),
-            isScanned = true,
-            toCheck = setOf(of(0, MedicationDetail.NAME), of(0, MedicationDetail.DURATION)),
+        scanned(
+            of(0, MedicationDetail.NAME),
+            of(0, MedicationDetail.DURATION),
+            state = filledWith(ondansetron.copy(name = "", durationDays = 0)),
         )
     )
 
@@ -991,13 +875,9 @@ class PrescriptionFormScreenTest {
   @Test
   fun aClosedMedicationThatBlocksSaveShowsItsProblemNotWhatToCheck() {
     setContent(
-        twoMedications.copy(
-            draft =
-                twoMedications.draft.copy(
-                    medications = listOf(ondansetron.copy(name = ""), dexamethasone)
-                ),
-            isScanned = true,
-            toCheck = setOf(of(0, MedicationDetail.FREQUENCY)),
+        scanned(
+            of(0, MedicationDetail.FREQUENCY),
+            state = filledWith(ondansetron.copy(name = ""), dexamethasone, open = 1),
         )
     )
 
@@ -1021,24 +901,16 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun theNoticeSaysHowManyMedicationsWereLeftOut() {
-    setContent(filled.copy(isScanned = true, leftOut = 5))
-
-    notice()
-        .assertTextContains(
-            "5 more medications were read but not added: a prescription holds 20 at most.",
-            substring = true,
+    setContent(filled.copy(isScanned = true))
+    val cases =
+        listOf(
+            5 to "5 more medications were read but not added: a prescription holds 20 at most.",
+            1 to "1 more medication was read but not added: a prescription holds 20 at most.",
         )
-  }
-
-  @Test
-  fun theNoticeSaysWhenOneMedicationWasLeftOut() {
-    setContent(filled.copy(isScanned = true, leftOut = 1))
-
-    notice()
-        .assertTextContains(
-            "1 more medication was read but not added: a prescription holds 20 at most.",
-            substring = true,
-        )
+    for ((leftOut, said) in cases) {
+      composeTestRule.runOnIdle { uiState = filled.copy(isScanned = true, leftOut = leftOut) }
+      notice().assertTextContains(said, substring = true)
+    }
   }
 
   @Test
@@ -1051,29 +923,38 @@ class PrescriptionFormScreenTest {
 
   // ---------- Keyboard ----------
 
+  /** Focuses the duration field, then opens a keyboard [keyboardHeight] pixels tall. */
+  private fun focusDurationWithKeyboard(keyboardHeight: Int): SemanticsNodeInteraction {
+    val duration = node(C.Tag.prescription_form_duration_field)
+    // Focus without a tap: a tap can open the text handle, a window of its own
+    duration.performScrollTo().requestFocus()
+    composeTestRule.showKeyboard(keyboardHeight)
+    return duration
+  }
+
   @Test
   fun keyboardOpenOnDurationKeepsTheFieldAndSaveAboveIt() {
     setContent(filled)
     val keyboardHeight = 600
+    val duration = focusDurationWithKeyboard(keyboardHeight)
 
-    // Focus without a tap: a tap can open the text handle, a window of its own
-    composeTestRule.onNodeWithTag(C.Tag.prescription_form_duration_field).performScrollTo()
-    composeTestRule.onNodeWithTag(C.Tag.prescription_form_duration_field).requestFocus()
-    composeTestRule.showKeyboard(keyboardHeight)
-
-    val save = composeTestRule.onNodeWithTag(C.Tag.prescription_form_save_button)
+    // Without scrolling, the field being typed is whole between the top bar and Save: they
+    // overlap the form rather than clip it, so being fully visible isn't enough
+    duration.assertIsFullyVisible()
+    val field = duration.fetchSemanticsNode().boundsInRoot
+    val topBar = node(C.Tag.prescription_form_band).fetchSemanticsNode().boundsInRoot
+    val save = node(C.Tag.prescription_form_save_button)
     save.assertIsAboveKeyboard(keyboardHeight)
-    // The field being typed is scrolled into what is left between the top bar and Save
+    assertTrue("Field top ${field.top}, top bar ends ${topBar.bottom}", field.top >= topBar.bottom)
     val saveTop = save.fetchSemanticsNode().boundsInRoot.top
-    val duration = composeTestRule.onNodeWithTag(C.Tag.prescription_form_duration_field)
-    assertTrue(duration.fetchSemanticsNode().boundsInRoot.bottom <= saveTop)
+    assertTrue("Field bottom ${field.bottom}, Save starts $saveTop", field.bottom <= saveTop)
   }
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscapeLoadingKeepsTheTitleAndCloseOnScreen() {
-    setContent(filled.copy(isEditing = true, load = PrescriptionFormLoad.LOADING))
+    setContent(editing(PrescriptionFormLoad.LOADING))
 
     composeTestRule
         .onNodeWithText(string(R.string.prescription_form_edit_title))
@@ -1085,39 +966,22 @@ class PrescriptionFormScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun landscapeKeyboardOpenOnDurationKeepsTheWholeFieldVisible() {
+  fun landscapeKeyboardOpenOnDuration_theFieldSaveAndCloseCanBeReachedWhole() {
     setContent(filled)
     val keyboardHeight = 500
-    val duration = composeTestRule.onNodeWithTag(C.Tag.prescription_form_duration_field)
-
-    // Focus without a tap: a tap can open the text handle, a window of its own
-    duration.performScrollTo().requestFocus()
-    composeTestRule.showKeyboard(keyboardHeight)
+    val duration = focusDurationWithKeyboard(keyboardHeight)
 
     duration.performScrollTo().assertIsFullyVisible()
     duration.assertIsAboveKeyboard(keyboardHeight)
-  }
-
-  @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = LANDSCAPE_PHONE)
-  fun landscapeKeyboardOpenSaveAndCloseCanBeScrolledTo() {
-    setContent(filled)
-    val keyboardHeight = 500
-    composeTestRule.showKeyboard(keyboardHeight)
-
-    val save = composeTestRule.onNodeWithTag(C.Tag.prescription_form_save_button)
+    val save = node(C.Tag.prescription_form_save_button)
     save.performScrollTo().assertIsFullyVisible()
     save.assertIsAboveKeyboard(keyboardHeight)
-    composeTestRule
-        .onNodeWithTag(C.Tag.prescription_form_close_button)
-        .performScrollTo()
-        .assertIsFullyVisible()
+    node(C.Tag.prescription_form_close_button).performScrollTo().assertIsFullyVisible()
   }
 
   // ---------- The patient reviews a caregiver's prescription ----------
 
-  private val toConfirm = filled.copy(isEditing = true, isToConfirm = true)
+  private val toConfirm = filled.copy(isEditing = true, review = PrescriptionReview.TO_CONFIRM)
 
   @Test
   fun toConfirm_asksToCheckIt_thenConfirmOrReject() {
@@ -1195,7 +1059,7 @@ class PrescriptionFormScreenTest {
   }
 
   private fun rejectDialog_isFullyVisible() {
-    setContent(toConfirm.copy(isConfirmingRejection = true))
+    setContent(toConfirm.copy(review = PrescriptionReview.CONFIRMING_REJECTION))
 
     node(C.Tag.prescription_reject_confirm).assertIsFullyVisible()
     node(C.Tag.prescription_reject_cancel).assertIsFullyVisible()
@@ -1236,16 +1100,20 @@ class PrescriptionFormScreenTest {
   private val clock = Clock.fixed(date.atTime(9, 30).atZone(zone).toInstant(), zone)
   private val medications = FakeMedicationRepository()
 
+  /** An auth repository with [uid] signed in. */
+  private fun signedIn() =
+      FakeAuthRepository(onSignIn = { AuthUser(uid = uid) }).also {
+        runBlocking { it.signInWithGoogle("token") }
+      }
+
   /**
    * Shows PrescriptionFormScreen with its view model, for a signed-in user, correcting the saved
    * prescription [prescriptionId] if given.
    */
   private fun setScreen(prescriptionId: String? = null) {
-    val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = uid) })
-    runBlocking { auth.signInWithGoogle("token") }
     val viewModel =
         PrescriptionFormViewModel(
-            auth,
+            signedIn(),
             medications,
             clock = clock,
             prescriptionId = prescriptionId,
@@ -1256,6 +1124,23 @@ class PrescriptionFormScreenTest {
           onClose = { events += "close" },
           onSaved = { events += "saved" },
       )
+    }
+  }
+
+  /**
+   * Shows PrescriptionFormScreen with [viewModel] in the activity itself, and returns how to rotate
+   * the phone: the activity is recreated, and the screen shown again with the same ViewModel.
+   */
+  private fun showRotatable(viewModel: PrescriptionFormViewModel): () -> Unit {
+    val show = {
+      composeTestRule.activity.setContent {
+        PrescriptionFormScreen(viewModel = viewModel, onClose = {}, onSaved = {})
+      }
+    }
+    composeTestRule.runOnUiThread(show)
+    return {
+      composeTestRule.activityRule.scenario.recreate()
+      composeTestRule.runOnUiThread(show)
     }
   }
 
@@ -1483,49 +1368,33 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun phoneRotated_whileAskingAboutAPrescriptionAlreadySaved_stillAsks() {
-    val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = "patient-1") })
-    runBlocking { auth.signInWithGoogle("token") }
-    val medications = FakeMedicationRepository().apply { seed("patient-1", savedBefore) }
+    val medications = FakeMedicationRepository().apply { seed(uid, savedBefore) }
     val draft =
         savedBefore.toDraft().let {
           it.copy(medications = it.medications.map { m -> m.copy(id = null) })
         }
-    val viewModel = PrescriptionFormViewModel(auth, medications, initialDraft = draft)
-    val show = {
-      composeTestRule.activity.setContent {
-        PrescriptionFormScreen(viewModel = viewModel, onClose = {}, onSaved = {})
-      }
-    }
-    composeTestRule.runOnUiThread(show)
+    val viewModel = PrescriptionFormViewModel(signedIn(), medications, initialDraft = draft)
+    val rotate = showRotatable(viewModel)
     composeTestRule.onNodeWithTag(C.Tag.prescription_form_save_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.prescription_already_saved_dialog).assertIsDisplayed()
 
     // Rotating recreates the activity; the form's ViewModel survives it
-    composeTestRule.activityRule.scenario.recreate()
-    composeTestRule.runOnUiThread(show)
+    rotate()
 
     composeTestRule.onNodeWithTag(C.Tag.prescription_already_saved_dialog).assertIsDisplayed()
-    assertEquals(listOf(savedBefore), medications.prescriptionsOf("patient-1"))
+    assertEquals(listOf(savedBefore), medications.prescriptionsOf(uid))
   }
 
   @Test
   fun phoneRotated_whileTyping_keepsWhatWasTyped() {
-    val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = "patient-1") })
-    runBlocking { auth.signInWithGoogle("token") }
-    val viewModel = PrescriptionFormViewModel(auth, FakeMedicationRepository())
-    val show = {
-      composeTestRule.activity.setContent {
-        PrescriptionFormScreen(viewModel = viewModel, onClose = {}, onSaved = {})
-      }
-    }
-    composeTestRule.runOnUiThread(show)
+    val viewModel = PrescriptionFormViewModel(signedIn(), FakeMedicationRepository())
+    val rotate = showRotatable(viewModel)
     field(C.Tag.prescription_form_prescribed_by_field).performTextInput("Dr. Martin")
     field(C.Tag.prescription_form_medication_name_field).performTextInput("Ondansetron 8 mg")
     field(C.Tag.prescription_form_duration_field).performTextInput("5")
 
     // Rotating recreates the activity; what was typed is in the ViewModel, which survives it
-    composeTestRule.activityRule.scenario.recreate()
-    composeTestRule.runOnUiThread(show)
+    rotate()
 
     field(C.Tag.prescription_form_prescribed_by_field).assertTextContains("Dr. Martin")
     field(C.Tag.prescription_form_medication_name_field).assertTextContains("Ondansetron 8 mg")
@@ -1537,10 +1406,8 @@ class PrescriptionFormScreenTest {
   private val caregiverEditing = filled.copy(isEditing = true, pendingAddedByName = "Marc")
 
   @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun caregiverEdit_usesPatientTitleAndSave_withoutPatientConfirmationActions() {
     setContent(caregiverEditing, caregiverOf = "Anne", themed = true)
-    screenshot("caregiver-prescription-edit")
     composeTestRule
         .onNodeWithText(context.getString(R.string.prescription_form_edit_title_for, "Anne"))
         .assertIsDisplayed()
@@ -1601,9 +1468,7 @@ class PrescriptionFormScreenTest {
   fun caregiverEdit_keyboardOpen_keepsFieldAndSaveVisible() {
     setContent(caregiverEditing, caregiverOf = "Anne")
     val keyboardHeight = 600
-    val duration = node(C.Tag.prescription_form_duration_field)
-    duration.performScrollTo().requestFocus()
-    composeTestRule.showKeyboard(keyboardHeight)
+    val duration = focusDurationWithKeyboard(keyboardHeight)
     duration.performScrollTo().assertIsFullyVisible()
     duration.assertIsAboveKeyboard(keyboardHeight)
     node(C.Tag.prescription_form_save_button).assertIsFullyVisible()
@@ -1616,9 +1481,7 @@ class PrescriptionFormScreenTest {
   fun caregiverEdit_landscapeKeyboardOpen_fieldTitleCloseAndSaveRemainReachable() {
     setContent(caregiverEditing, caregiverOf = "Anne")
     val keyboardHeight = 500
-    val duration = node(C.Tag.prescription_form_duration_field)
-    duration.performScrollTo().requestFocus()
-    composeTestRule.showKeyboard(keyboardHeight)
+    val duration = focusDurationWithKeyboard(keyboardHeight)
     duration.performScrollTo().assertIsFullyVisible()
     duration.assertIsAboveKeyboard(keyboardHeight)
     composeTestRule
@@ -1724,15 +1587,8 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun aDurationWithAMessage_goesUnderTheDate_soTheMessageHasTheWholeWidth() {
-    val invalid =
-        filled.copy(
-            draft = filled.draft.copy(medications = listOf(ondansetron.copy(durationDays = 0)))
-        )
-    val toCheck =
-        filled.copy(
-            isScanned = true,
-            toCheck = setOf(of(0, MedicationDetail.DURATION)),
-        )
+    val invalid = filledWith(ondansetron.copy(durationDays = 0))
+    val toCheck = scanned(of(0, MedicationDetail.DURATION), state = filled)
     setContent(invalid)
     for (state in listOf(invalid, toCheck)) {
       uiState = state
@@ -1804,32 +1660,13 @@ class PrescriptionFormScreenTest {
     node(C.Tag.prescription_form_save_button).performScrollTo().assertIsFullyVisible()
   }
 
-  /** Captures the rendered behavior-test state for review, using the application's theme. */
-  private fun screenshot(name: String) {
-    val file = File("build/outputs/screenshots/$name.png")
-    requireNotNull(file.parentFile).mkdirs()
-    file.outputStream().use {
-      composeTestRule
-          .onRoot()
-          .captureToImage()
-          .asAndroidBitmap()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
-    }
-  }
-
   // ---------- Reminders ----------
 
   private fun hours(vararg hours: Int) = hours.map { LocalTime.of(it, 0) }
 
   /** [filled] with the open medication taken [frequency], reminded at [times]. */
   private fun reminded(times: List<LocalTime>, frequency: String = "Twice a day") =
-      filled.copy(
-          draft =
-              filled.draft.copy(
-                  medications =
-                      listOf(ondansetron.copy(frequency = frequency, reminderTimes = times))
-              )
-      )
+      filledWith(ondansetron.copy(frequency = frequency, reminderTimes = times))
 
   private fun reminderTime(index: Int) = node(C.Tag.medicationReminderTime(index)).performScrollTo()
 
@@ -1883,12 +1720,9 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun withoutAFrequency_timesCanBeAddedAndRemoved() {
     setContent(reminded(hours(9, 20), frequency = ""), themed = true)
     node(C.Tag.medication_reminders_add_time).performScrollTo()
-    screenshot("prescription-reminders")
-
     node(C.Tag.medication_reminders_add_time).performScrollTo().performClick()
     // TalkBack says which one it removes
     node(C.Tag.medicationReminderRemove(1))
@@ -1954,15 +1788,7 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun aClosedMedication_saysWhenItIsReminded() {
-    setContent(
-        twoMedications.copy(
-            draft =
-                twoMedications.draft.copy(
-                    medications =
-                        listOf(ondansetron.copy(reminderTimes = hours(9, 18)), dexamethasone)
-                )
-        )
-    )
+    setContent(filledWith(ondansetron.copy(reminderTimes = hours(9, 18)), dexamethasone, open = 1))
 
     composeTestRule
         .onNodeWithText("Reminders 9:00 AM, 6:00 PM", substring = true)
@@ -2029,9 +1855,7 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun eachChange_reachesTheViewModel() {
-    val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = "patient-1") })
-    runBlocking { auth.signInWithGoogle("token") }
-    val viewModel = PrescriptionFormViewModel(auth, FakeMedicationRepository())
+    val viewModel = PrescriptionFormViewModel(signedIn(), FakeMedicationRepository())
     composeTestRule.setContent {
       PrescriptionFormScreen(viewModel = viewModel, onClose = {}, onSaved = {})
     }
@@ -2054,20 +1878,12 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun phoneRotated_keepsTheReminders() {
-    val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = "patient-1") })
-    runBlocking { auth.signInWithGoogle("token") }
-    val viewModel = PrescriptionFormViewModel(auth, FakeMedicationRepository())
-    val show = {
-      composeTestRule.activity.setContent {
-        PrescriptionFormScreen(viewModel = viewModel, onClose = {}, onSaved = {})
-      }
-    }
-    composeTestRule.runOnUiThread(show)
+    val viewModel = PrescriptionFormViewModel(signedIn(), FakeMedicationRepository())
+    val rotate = showRotatable(viewModel)
     field(C.Tag.prescription_form_frequency_field).performTextInput("Twice a day")
     node(C.Tag.medication_reminders_switch).performScrollTo().performClick()
 
-    composeTestRule.activityRule.scenario.recreate()
-    composeTestRule.runOnUiThread(show)
+    rotate()
 
     node(C.Tag.medication_reminders_switch).performScrollTo().assertIsOn()
     reminderTime(1).assertTextContains("6:00 PM")

@@ -23,6 +23,9 @@ import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.ui.common.DeleteConfirmation
 import com.github.se.oncompanion.ui.common.DeletePhase
 import com.github.se.oncompanion.ui.common.HasDeletePhase
+import com.github.se.oncompanion.ui.common.currentDay
+import java.time.Clock
+import java.time.LocalDate
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,12 +43,14 @@ import kotlinx.coroutines.launch
  * @property load where reading it is at: shown with no [prescription] means it doesn't exist
  * @property delete where the deletion of the prescription is at
  * @property canChange whether edit and delete are allowed in this section
+ * @property today the current date, which says where each medication is; `null` when unknown
  */
 data class PrescriptionDetailUiState(
     val prescription: Prescription? = null,
     val load: PrescriptionsLoad = PrescriptionsLoad.LOADING,
     override val delete: DeletePhase = DeletePhase.IDLE,
     val canChange: Boolean = true,
+    val today: LocalDate? = null,
 ) : HasDeletePhase {
   /**
    * The prescription is shown and can be corrected: not after a read error, when what is on screen
@@ -89,6 +94,7 @@ internal fun PrescriptionDetailUiState.loadWhileReading(): PrescriptionsLoad =
  *
  * @param patientUid in caregiver mode, the patient whose prescription is shown; null for the user's
  *   own
+ * @param clock the current date, which says where each medication is
  */
 class PrescriptionDetailViewModel(
     private val prescriptionId: String,
@@ -102,11 +108,12 @@ class PrescriptionDetailViewModel(
         ResolveSectionAccess(ResolveCareCircleAccess(auth = authRepository), authRepository),
     private val careCircleRepository: CareCircleRepository =
         CareCircleRepositoryProvider.repository,
+    private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
 
   private val observeSection = ObserveCareSection(resolveSection)
 
-  private val _uiState = MutableStateFlow(PrescriptionDetailUiState())
+  private val _uiState = MutableStateFlow(PrescriptionDetailUiState(today = LocalDate.now(clock)))
   val uiState: StateFlow<PrescriptionDetailUiState> = _uiState.asStateFlow()
 
   private var observation: Job? = null
@@ -122,6 +129,14 @@ class PrescriptionDetailViewModel(
 
   init {
     load()
+  }
+
+  /**
+   * Keeps [PrescriptionDetailUiState.today] the current date: now, then at each midnight, until the
+   * returned job is cancelled. The screen runs it while it is shown.
+   */
+  fun followToday(): Job = viewModelScope.launch {
+    currentDay(clock).collect { today -> _uiState.update { it.copy(today = today) } }
   }
 
   /** Starts (or, after an error, restarts) observing the prescription. */

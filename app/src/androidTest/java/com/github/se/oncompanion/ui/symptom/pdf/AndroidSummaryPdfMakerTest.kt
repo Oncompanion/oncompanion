@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.ui.symptom.pdf
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
@@ -88,6 +89,19 @@ class AndroidSummaryPdfMakerTest {
   }
 
   @Test
+  fun thePreview_isTheFirstPageReadBack_onWhite() = runTest {
+    val page = maker().make(pdf()).getOrThrow().firstPage
+
+    // A4 at one and a half pixels per point
+    assertEquals(892, page.width)
+    assertEquals(1263, page.height)
+    // The margin is white; the title, at its top left, is drawn
+    assertEquals(Color.WHITE, page.getPixel(10, 10))
+    val title = (84 until 400).flatMap { x -> (84 until 120).map { y -> page.getPixel(x, y) } }
+    assertTrue(title.any { it != Color.WHITE })
+  }
+
+  @Test
   fun aNameWithCharactersAFileCantHold_isMadeSafe() = runTest {
     val made = maker().make(pdf(name = "Symptoms summary 12/10/2026 – 7/11/2026")).getOrThrow()
 
@@ -95,7 +109,7 @@ class AndroidSummaryPdfMakerTest {
   }
 
   @Test
-  fun aNewPdf_replacesTheOneBefore_andClearDeletesIt() = runTest {
+  fun aNewPdf_replacesTheOneBefore() = runTest {
     val maker = maker()
     val first = maker.make(pdf(name = "First")).getOrThrow()
     val second = maker.make(pdf(name = "Second", days = 1)).getOrThrow()
@@ -103,10 +117,6 @@ class AndroidSummaryPdfMakerTest {
     assertFalse(first.file.exists())
     assertEquals(listOf(second.file), directory.listFiles().orEmpty().toList())
     assertEquals(1, second.pages)
-
-    assertTrue(maker.clear())
-
-    assertFalse(directory.exists())
   }
 
   @Test

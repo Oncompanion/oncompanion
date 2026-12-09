@@ -380,6 +380,10 @@ class AppNavHostTest {
       composeTestRule
           .onNodeWithTag(C.Tag.caregiver_overview_day_title)
           .assertTextContains(context.getString(R.string.caregiver_overview_day, "Paul"))
+      composeTestRule.runOnIdle {
+        assertEquals(Screen.OVERVIEW, navController.currentDestination?.route)
+        assertEquals(null, navController.previousBackStackEntry)
+      }
     } finally {
       EventRegistrationRepositoryProvider.repository = previous
     }
@@ -3256,12 +3260,8 @@ class AppNavHostTest {
     // Saving returns to the detail, which shows the correction
     composeTestRule.onNodeWithTag(C.Tag.prescription_detail_content).assertIsDisplayed()
     composeTestRule
-        .onNode(
-            hasText("Dr. Dubois") and
-                hasAnyAncestor(hasTestTag(C.Tag.prescription_detail_prescribed_by)),
-            useUnmergedTree = true,
-        )
-        .assertExists()
+        .onNodeWithTag(C.Tag.prescription_detail_prescribed_by)
+        .assertTextEquals("Dr. Dubois")
     composeTestRule.runOnIdle {
       assertEquals(Screen.PRESCRIPTION_DETAIL, NavigationActions(navController).currentRoute())
       assertEquals("Dr. Dubois", repository.prescriptionsOf("owner").single().prescribedBy)

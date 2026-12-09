@@ -120,6 +120,16 @@ sources. These adapt `AppointmentRepository`, `MedicationRepository`, `EventRepo
 `ObserveCarePlanning` filters shared sections for caregivers. Overview also reads symptoms and
 `TakenDosesRepository`; patients can record dose ticks, while caregivers see shared counts read-only.
 A failed optional event source leaves the essential agenda available.
+Planning's Week grid (`PlanningGrid`) and Month (`PlanningMonth`: the month's weeks with a bar per
+kind of entry, above the selected day's List rows) open a day in the List with `openInList`.
+Planning opens on the view the account used last: `PlanningViewRepository`
+(`PlanningViewRepositoryProvider`) keeps its name in the phone's preferences, one entry per uid,
+so it works offline. Only a view picked in the switcher is saved: a day a grid opens in the List
+keeps the grid for the next launch. It goes through `SessionAccess`, and sign-out clears it
+(`ForgetPlanningViews`, registered with `SignOut`), so the first launch and every session after
+a sign-out open on the List. A saved name the app doesn't know opens the List too, so a new view
+needs no change to it. Within one launch, `SavedStateHandle` keeps the selected day and view
+across rotation.
 
 ### Appointments and summaries
 

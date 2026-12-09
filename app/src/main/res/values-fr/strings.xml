@@ -1,6 +1,7 @@
 <!-- Co-authored-by: ChatGPT <noreply@openai.com> -->
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
+<!-- Co-authored-by: GitHub Copilot <copilot@github.com> -->
 <resources>
     <string name="settings_language">Langue</string>
     <string name="settings_title">Paramètres</string>
@@ -63,6 +64,19 @@
         <item quantity="many">%2$s, %1$d autres entrées : %3$s</item>
         <item quantity="other">%2$s, %1$d autres entrées : %3$s</item>
     </plurals>
+    <string name="planning_previous_month">Mois précédent</string>
+    <string name="planning_next_month">Mois suivant</string>
+    <plurals name="planning_month_appointments">
+        <item quantity="one">%d rendez-vous</item>
+        <item quantity="many">%d rendez-vous</item>
+        <item quantity="other">%d rendez-vous</item>
+    </plurals>
+    <plurals name="planning_month_events">
+        <item quantity="one">%d événement</item>
+        <item quantity="many">%d événements</item>
+        <item quantity="other">%d événements</item>
+    </plurals>
+    <string name="planning_month_open_in_list">Afficher dans la liste</string>
     <string name="planning_title">Planning</string>
     <string name="planning_today_chip">Aujourd’hui · %1$s</string>
     <plurals name="planning_day_doses">
@@ -345,6 +359,17 @@
     <string name="symptom_add_strength_question_for">Quelle est l’intensité de ce symptôme chez %1$s (%2$s)\u202F? (facultatif)</string>
     <string name="symptom_add_strength_question_plural_for">Quelle est l’intensité de ces symptômes chez %1$s (%2$s)\u202F? (facultatif)</string>
     <string name="symptom_week_hint_for">La hauteur de la barre représente la gêne ressentie par %1$s ce jour-là.</string>
+    <string name="symptom_share_title">Partager en PDF</string>
+    <string name="symptom_share_preview_description">Première page du PDF</string>
+    <plurals name="symptom_share_pages">
+        <item quantity="one">%1$d page\u00A0: le graphique, le tableau et chaque entrée avec ses notes</item>
+        <item quantity="many">%1$d pages\u00A0: le graphique, le tableau et chaque entrée avec ses notes</item>
+        <item quantity="other">%1$d pages\u00A0: le graphique, le tableau et chaque entrée avec ses notes</item>
+    </plurals>
+    <string name="symptom_share_note">Ce PDF contient vos données de santé. Envoyez-le seulement à des personnes de confiance, comme votre équipe de soins.</string>
+    <string name="symptom_share_button">Partager le PDF</string>
+    <string name="symptom_share_error_title">Impossible de créer le PDF</string>
+    <string name="symptom_share_error_message">Vos symptômes sont toujours sur votre téléphone. Veuillez réessayer.</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>
@@ -429,7 +454,7 @@
         <item quantity="many">%1$d doses prises sur %2$d aujourd’hui</item>
         <item quantity="other">%1$d doses prises sur %2$d aujourd’hui</item>
     </plurals>
-    <string name="overview_speak">Dire comment vous vous sentez</string>
+    <string name="overview_speak">Le dire à voix haute</string>
     <string name="caregiver_overview_day">Journée de %1$s</string>
     <string name="caregiver_overview_shared_only">Vous voyez ce que %1$s a choisi de partager. Seule cette personne peut modifier ces informations.</string>
     <string name="caregiver_overview_journal">Journal</string>
@@ -643,10 +668,19 @@
     <string name="prescription_detail_title">Ordonnance</string>
     <string name="prescription_detail_back">Retour</string>
     <string name="prescription_detail_prescribed_by">Prescrit par</string>
-    <string name="prescription_detail_date">Date</string>
-    <string name="prescription_detail_medications">Médicaments</string>
     <string name="prescription_detail_separator">" · "</string>
-    <string name="prescription_detail_starts">Commence le %1$s</string>
+    <string name="prescription_detail_medications_count">Médicaments (%1$d)</string>
+    <plurals name="prescription_detail_active">
+        <item quantity="one">%1$d médicament en cours</item>
+        <item quantity="many">%1$d sur %2$d médicaments en cours</item>
+        <item quantity="other">%1$d sur %2$d médicaments en cours</item>
+    </plurals>
+    <plurals name="prescription_detail_duration_until">
+        <item quantity="one">%1$d jour, jusqu’au %2$s</item>
+        <item quantity="many">%1$d jours, jusqu’au %2$s</item>
+        <item quantity="other">%1$d jours, jusqu’au %2$s</item>
+    </plurals>
+    <string name="prescription_detail_planning_note">Tant qu’un médicament est en cours, ses prises du jour apparaissent dans votre Planning, où vous cochez chacune.</string>
     <string name="prescription_detail_error_title">Impossible de charger cette ordonnance</string>
     <string name="prescription_detail_error_hint">Veuillez réessayer.</string>
     <string name="prescription_detail_retry">Réessayer</string>
@@ -736,6 +770,12 @@
     <string name="prescription_scan_camera_unavailable_explanation">oncompanion n’a pas pu ouvrir l’appareil photo de votre téléphone. Vous pouvez saisir l’ordonnance manuellement.</string>
     <string name="prescription_scan_take_photo">Prendre une photo</string>
     <string name="prescription_scan_check_title">Vérifier la photo</string>
+    <!-- The scan's steps, at the top of each scan screen -->
+    <string name="prescription_scan_step_photo">Photo</string>
+    <string name="prescription_scan_step_check">Vérification</string>
+    <string name="prescription_scan_step_review">Relecture</string>
+    <!-- What screen readers say for the steps, e.g. "Step 2 of 3: Check" -->
+    <string name="prescription_scan_step_of">Étape %1$d sur %2$d : %3$s</string>
     <string name="prescription_scan_check_hint">Tout le texte est-il net et visible sur la photo\u202F?</string>
     <string name="prescription_scan_retake">Reprendre</string>
     <string name="prescription_scan_use_photo">Utiliser cette photo</string>

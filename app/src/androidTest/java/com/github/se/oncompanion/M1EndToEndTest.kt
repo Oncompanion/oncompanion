@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: GitHub Copilot <copilot@github.com>
 
 package com.github.se.oncompanion
 
@@ -8,9 +9,7 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.os.Build
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,7 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -28,7 +27,6 @@ import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
@@ -69,7 +67,6 @@ import com.github.se.oncompanion.utils.awaitScrolledTo
 import com.github.se.oncompanion.utils.hasRegisteredAlarm
 import com.github.se.oncompanion.utils.registeredAlarmCount
 import com.google.firebase.firestore.Source
-import java.io.File
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -565,7 +562,6 @@ class M1EndToEndTest {
       device.openNotification()
       val notification = device.wait(Until.findObject(By.text("Alex · Community workshop")), 5_000)
       assertTrue("The Android shade shows the caregiver event notification", notification != null)
-      device.takeScreenshot(File(context.cacheDir, "caregiver-event-notification.png"))
       notification.click()
       ui.waitFor(
               hasTestTag(C.Tag.event_detail_screen),
@@ -578,8 +574,6 @@ class M1EndToEndTest {
           )
           .performScrollTo()
           .assertIsDisplayed()
-      UiDevice.getInstance(instrumentation)
-          .takeScreenshot(File(context.cacheDir, "caregiver-event-detail.png"))
     } finally {
       ReminderSchedulerProvider.scheduler.cancel(key)
       opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
@@ -1016,18 +1010,15 @@ class M1EndToEndTest {
     signInAndOnboard(firstName = "Sam")
     ui.open(C.Tag.overview_shortcut_profile, hasTestTag(C.Tag.profile_edit))
     ui.tag(C.Tag.profile_settings).reveal().fullyVisible()
-    captureSettings("settings-profile-portrait.png")
     try {
       for (systemBack in listOf(false, true)) {
         rotate(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, Configuration.ORIENTATION_PORTRAIT)
         ui.open(C.Tag.profile_settings, hasTestTag(C.Tag.settings_screen))
         ui.tag(C.Tag.settings_appearance).reveal().assertIsDisplayed()
-        captureSettings("settings-portrait.png")
         rotate(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, Configuration.ORIENTATION_LANDSCAPE)
         ui.tag(C.Tag.settings_screen).assertIsDisplayed()
         ui.tag(C.Tag.settings_appearance).reveal().fullyVisible()
         ui.tag(C.Tag.settings_back).reveal().fullyVisible()
-        captureSettings("settings-landscape.png")
         if (systemBack) {
           compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
           ui.waitFor(hasTestTag(C.Tag.profile_screen))
@@ -1041,7 +1032,6 @@ class M1EndToEndTest {
             .reveal()
             .assertIsDisplayed()
         ui.tag(C.Tag.profile_settings).reveal().fullyVisible()
-        captureSettings("settings-profile-landscape.png")
       }
     } finally {
       rotate(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, Configuration.ORIENTATION_PORTRAIT)
@@ -1057,14 +1047,16 @@ class M1EndToEndTest {
     ui.open(hasText(name), hasTestTag(C.Tag.medication_detail_prescription))
     ui.waitFor(hasText("20 mg")).assertIsDisplayed()
     ui.open(C.Tag.medication_detail_prescription, hasTestTag(C.Tag.prescription_detail_screen))
-    // The prescription heading may repeat its only medication's name; target the medication row.
+    // The prescription heading may repeat its only medication's name; target the medication card.
     ui.waitFor(
             hasText(name) and
-                SemanticsMatcher("is a prescription medication row") {
-                  it.config
-                      .getOrNull(SemanticsProperties.TestTag)
-                      ?.startsWith(C.Tag.prescriptionDetailMedication("")) == true
-                }
+                hasAnyAncestor(
+                    SemanticsMatcher("is a prescription medication card") {
+                      it.config
+                          .getOrNull(SemanticsProperties.TestTag)
+                          ?.startsWith(C.Tag.prescriptionDetailMedication("")) == true
+                    }
+                )
         )
         .reveal()
         .assertIsDisplayed()
@@ -1211,6 +1203,7 @@ class M1EndToEndTest {
       scrollPlanningTo(text)
       ui.waitFor(hasText(text)).assertIsDisplayed()
     }
+    openConfirmedEventFromMonth(title)
     ui.open(C.Tag.bottom_navigation_tab_overview, hasTestTag(C.Tag.overview_greeting))
   }
 
@@ -1321,26 +1314,20 @@ class M1EndToEndTest {
 
   /** Settings is reachable from the real patient Profile and Back retains that profile. */
   private fun openSettingsAndReturnToProfile() {
-    captureSettings("settings-profile-entry.png")
     ui.open(C.Tag.profile_settings, hasTestTag(C.Tag.settings_screen))
-    captureSettings("settings-appearance-category.png")
     ui.open(C.Tag.settings_appearance, hasTestTag(C.Tag.appearance_dark))
     ui.tag(C.Tag.appearance_light).reveal().performClick()
     ui.waitFor(hasTestTag(C.Tag.appearance_light) and isSelected())
-    captureSettings("settings-appearance-light.png")
     ui.open(C.Tag.settings_back, hasTestTag(C.Tag.settings_appearance))
-    captureSettings("settings-light.png")
     ui.open(C.Tag.settings_appearance, hasTestTag(C.Tag.appearance_dark))
     ui.tag(C.Tag.appearance_dark).reveal().performClick()
     ui.waitFor(hasTestTag(C.Tag.appearance_dark) and isSelected())
-    captureSettings("settings-appearance-dark.png")
     ui.open(C.Tag.settings_back, hasTestTag(C.Tag.settings_appearance))
     ui.waitFor(
         hasTestTag(C.Tag.settings_appearance) and
             (hasText(string(R.string.appearance_dark), substring = true) or
                 hasAnyDescendant(hasText(string(R.string.appearance_dark))))
     )
-    captureSettings("settings-dark.png")
     saveDateAndTimeFormatsAndReopen()
     ui.open(C.Tag.settings_back, hasTestTag(C.Tag.profile_screen))
   }
@@ -1372,16 +1359,6 @@ class M1EndToEndTest {
         .reveal()
         .assertTextContains("2026-11-18", substring = true)
     ui.open(C.Tag.settings_back, hasTestTag(C.Tag.settings_screen))
-  }
-
-  private fun captureSettings(name: String) {
-    File(compose.activity.cacheDir, name).outputStream().use {
-      compose
-          .onRoot()
-          .captureToImage()
-          .asAndroidBitmap()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
-    }
   }
 
   /**
@@ -1438,6 +1415,24 @@ class M1EndToEndTest {
     )
     // The waitFor above is the check: nothing clicks through onboarding, so reaching the greeting
     // means it was skipped
+  }
+
+  /**
+   * In Planning's Month, tomorrow lists the confirmed event, and its row opens it; back on
+   * Planning, the List is shown again. Tomorrow is in this month's grid unless the month ends on a
+   * Sunday.
+   */
+  private fun openConfirmedEventFromMonth(title: String) {
+    ui.tag(C.Tag.planning_view_month).performClick()
+    ui.tag(C.Tag.planning_month_grid)
+    val tomorrow = C.Tag.planningMonthDay(LocalDate.now().plusDays(1).toString())
+    if (!ui.exists(hasTestTag(tomorrow))) ui.tag(C.Tag.planning_next).performClick()
+    ui.waitFor(hasTestTag(tomorrow)).performClick()
+    scrollPlanningTo(title)
+    ui.open(hasText(title), hasTestTag(C.Tag.event_detail_back))
+    // Back on Month: the grid scrolled away with the rows, the switcher stays
+    ui.open(C.Tag.event_detail_back, hasTestTag(C.Tag.planning_view_month) and isSelected())
+    ui.tag(C.Tag.planning_view_list).performClick()
   }
 
   // ---- helpers ----

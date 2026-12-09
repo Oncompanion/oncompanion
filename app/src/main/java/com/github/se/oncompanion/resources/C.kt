@@ -106,6 +106,14 @@ object C {
 
     fun planningGridMore(key: String, date: String) = "planning_grid_more_${key}_$date"
 
+    const val planning_month_grid = "planning_month_grid"
+
+    fun planningMonthDay(date: String) = "planning_month_day_$date"
+
+    fun planningMonthAppointments(date: String) = "planning_month_appointments_$date"
+
+    fun planningMonthEvents(date: String) = "planning_month_events_$date"
+
     const val main_screen_container = "main_screen_container"
 
     const val sign_in_screen = "sign_in_screen"
@@ -342,6 +350,15 @@ object C {
     const val symptom_summary_doctor_heading = "symptom_summary_doctor_heading"
     const val symptom_summary_doctor_table = "symptom_summary_doctor_table"
     const val symptom_summary_doctor_empty = "symptom_summary_doctor_empty"
+    const val symptom_summary_share = "symptom_summary_share"
+    const val symptom_share_screen = "symptom_share_screen"
+    const val symptom_share_making = "symptom_share_making"
+    const val symptom_share_preview = "symptom_share_preview"
+    const val symptom_share_pages = "symptom_share_pages"
+    const val symptom_share_error = "symptom_share_error"
+    const val symptom_share_note = "symptom_share_note"
+    const val symptom_share_button = "symptom_share_button"
+    const val symptom_share_retry = "symptom_share_retry"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"
     // Settings
@@ -763,6 +780,16 @@ object C {
     fun prescriptionDetailMedication(medicationId: String) =
         "prescription_detail_medication_$medicationId"
 
+    /** Where one medication of the prescription detail is today. */
+    fun prescriptionDetailMedicationStatus(medicationId: String) =
+        "prescription_detail_medication_status_$medicationId"
+
+    /** How many of the prescription's medications are active today, under its date. */
+    const val prescription_detail_status = "prescription_detail_status"
+
+    /** The dock at the bottom of the prescription detail, with Edit. */
+    const val prescription_detail_dock = "prescription_detail_dock"
+
     const val prescription_form_not_allowed = "prescription_form_not_allowed"
     const val prescription_form_prescription_card = "prescription_form_prescription_card"
     const val prescription_form_medications_heading = "prescription_form_medications_heading"
@@ -808,6 +835,10 @@ object C {
         "prescription_scan_nothing_read_enter_manually_button"
     const val prescription_scan_nothing_read_retake_button =
         "prescription_scan_nothing_read_retake_button"
+    const val prescription_scan_steps = "prescription_scan_steps"
+    const val prescription_scan_step_done = "prescription_scan_step_done"
+
+    fun prescriptionScanStep(step: Int) = "prescription_scan_step_$step"
 
     // Reviewing the scanned prescription in the prescription form
     const val prescription_review_notice = "prescription_review_notice"

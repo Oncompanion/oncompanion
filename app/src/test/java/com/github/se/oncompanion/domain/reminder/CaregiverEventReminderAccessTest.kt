@@ -10,7 +10,10 @@ import com.github.se.oncompanion.model.user.*
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
@@ -29,24 +32,163 @@ class CaregiverEventReminderAccessTest {
   }
 
   @Test
-  fun deliveryRequiresConfirmedSharedUpcomingEventButHistoricalTapIgnoresPreference() = runTest {
+  fun namedCasesCheckDeliveryAndHistoricalTapsIndependently() = runTest {
+    val cases =
+        listOf(
+            Triple("allowed delivery", true, true),
+            Triple("events off", true, false),
+            Triple("tap with events off", false, true),
+            Triple("started", true, false),
+            Triple("past", true, false),
+            Triple("historical tap", false, true),
+            Triple("missing event", true, false),
+            Triple("no confirmation", true, false),
+            Triple("not shared", true, false),
+            Triple("wrong permission", true, false),
+            Triple("appointment choice off", true, true),
+            Triple("unknown membership", true, false),
+            Triple("not followed", true, false),
+            Triple("other account", true, false),
+            Triple("patient role", true, false),
+            Triple("signed out", true, false),
+            Triple("own identity", true, false),
+            Triple("malformed identity", true, false),
+        )
+    for ((name, delivery, expected) in cases) {
+      val auth = FakeAuthRepository { AuthUser(it) }
+      val profiles = FakeUserProfileRepository()
+      val members = FakeCareCircleRepository()
+      val circles = FakeCareCircleInviteRepository()
+      val preferences = FakeNotificationPreferencesRepository()
+      val registrations = FakeEventRegistrationRepository()
+      val now = Instant.parse("2030-01-01T12:00:00Z")
+      val event =
+          Event(
+              "yoga",
+              "Yoga",
+              "Hall",
+              LocalDateTime.of(2030, 1, 1, 14, 0),
+              summary = "",
+              description = "",
+          )
+      val events = FakeEventRepository(listOf(event))
+      val access =
+          CaregiverEventReminderAccess(
+              auth,
+              profiles,
+              members,
+              circles,
+              preferences,
+              registrations,
+              events,
+              Clock.fixed(now, ZoneOffset.UTC),
+          )
+      profiles.seed(UserProfile("caregiver", Role.CAREGIVER, "Sam"))
+      auth.signInWithGoogle("caregiver")
+      circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("patient", "Alex")))
+      members.setMembers(
+          "patient",
+          listOf(CareCircleMember("caregiver", "Sam", permissions = setOf(CarePermission.EVENTS))),
+      )
+      preferences.join("caregiver", "patient")
+      registrations.confirm("patient", "yoga")
+      when (name) {
+        "events off",
+        "tap with events off" ->
+            preferences.setFollowed("caregiver", "patient", NotificationCategory.EVENTS, false)
+        "started" ->
+            events.seed(event.copy(startDateTime = LocalDateTime.ofInstant(now, ZoneOffset.UTC)))
+        "past",
+        "historical tap" ->
+            events.seed(
+                event.copy(
+                    startDateTime = LocalDateTime.ofInstant(now.minusSeconds(60), ZoneOffset.UTC)
+                )
+            )
+        "missing event" -> events.seed()
+        "no confirmation" -> registrations.remove("patient", "yoga")
+        "not shared",
+        "wrong permission" -> {
+          members.setMembers(
+              "patient",
+              listOf(
+                  CareCircleMember(
+                      "caregiver",
+                      "Sam",
+                      permissions =
+                          if (name == "wrong permission") setOf(CarePermission.PLANNING)
+                          else emptySet(),
+                  )
+              ),
+          )
+          registrations.observeError = IllegalStateException("Must not read private confirmations")
+        }
+        "appointment choice off" ->
+            preferences.setFollowed(
+                "caregiver",
+                "patient",
+                NotificationCategory.APPOINTMENTS,
+                false,
+            )
+        "unknown membership" -> members.unconfirmedMembers = setOf("patient" to "caregiver")
+        "not followed" -> circles.setJoinedCircles("caregiver", emptyList())
+        "other account" -> auth.signInWithGoogle("other")
+        "patient role" -> profiles.seed(UserProfile("caregiver", Role.PATIENT, "Sam"))
+        "signed out" -> auth.signOut()
+      }
+      val item =
+          when (name) {
+            "own identity" -> "caregiver/yoga"
+            "malformed identity" -> "bad"
+            else -> "patient/yoga"
+          }
+      assertEquals(
+          name,
+          if (expected) "Alex" else null,
+          access.observe("caregiver", item, delivery).first()?.patientFirstName,
+      )
+    }
+  }
+
+  @Test
+  fun registrationArrivingAfterTheEventStartsCannotAuthorizeDelivery() = runTest {
     val auth = FakeAuthRepository { AuthUser(it) }
     val profiles = FakeUserProfileRepository()
     val members = FakeCareCircleRepository()
     val circles = FakeCareCircleInviteRepository()
     val preferences = FakeNotificationPreferencesRepository()
     val registrations = FakeEventRegistrationRepository()
-    val now = Instant.parse("2030-01-01T12:00:00Z")
-    val event =
-        Event(
-            "yoga",
-            "Yoga",
-            "Hall",
-            LocalDateTime.of(2030, 1, 1, 14, 0),
-            summary = "",
-            description = "",
+    var now = Instant.parse("2030-01-01T12:00:00Z")
+    val events =
+        FakeEventRepository(
+            listOf(
+                Event(
+                    "yoga",
+                    "Yoga",
+                    "Hall",
+                    LocalDateTime.ofInstant(now.plusSeconds(1), ZoneOffset.UTC),
+                    summary = "",
+                    description = "",
+                )
+            )
         )
-    val events = FakeEventRepository(listOf(event))
+    val clock =
+        object : Clock() {
+          override fun instant() = now
+
+          override fun getZone(): ZoneId = ZoneOffset.UTC
+
+          override fun withZone(zone: ZoneId): Clock = this
+        }
+    profiles.seed(UserProfile("caregiver", Role.CAREGIVER, "Sam"))
+    auth.signInWithGoogle("caregiver")
+    circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("patient", "Alex")))
+    members.setMembers(
+        "patient",
+        listOf(CareCircleMember("caregiver", "Sam", permissions = setOf(CarePermission.EVENTS))),
+    )
+    preferences.join("caregiver", "patient")
+    val answers = mutableListOf<JoinedCareCircle?>()
     val access =
         CaregiverEventReminderAccess(
             auth,
@@ -56,49 +198,19 @@ class CaregiverEventReminderAccessTest {
             preferences,
             registrations,
             events,
-            Clock.fixed(now, ZoneOffset.UTC),
+            clock,
         )
-    profiles.seed(UserProfile("caregiver", Role.CAREGIVER, "Sam"))
-    auth.signInWithGoogle("caregiver")
-    circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("patient", "Alex")))
-    preferences.join("caregiver", "patient")
-    registrations.observeError = IllegalStateException("Must not read private confirmations")
-    assertNull(access.observe("caregiver", "patient/yoga", true).first())
-    registrations.observeError = null
-    members.setMembers(
-        "patient",
-        listOf(CareCircleMember("caregiver", "Sam", permissions = setOf(CarePermission.EVENTS))),
-    )
-    assertNull(access.observe("caregiver", "patient/yoga", true).first())
-    registrations.confirm("patient", "yoga")
-    assertEquals(
-        "Alex",
-        access.observe("caregiver", "patient/yoga", true).first()?.patientFirstName,
-    )
-    preferences.setFollowed("caregiver", "patient", NotificationCategory.EVENTS, false)
-    assertNull(access.observe("caregiver", "patient/yoga", true).first())
-    assertNotNull(access.observe("caregiver", "patient/yoga").first())
-    preferences.setFollowed("caregiver", "patient", NotificationCategory.EVENTS, true)
-    for (seconds in listOf(0L, -60L)) {
-      events.seed(
-          event.copy(
-              startDateTime = LocalDateTime.ofInstant(now.plusSeconds(seconds), ZoneOffset.UTC)
-          )
-      )
-      assertNull(access.observe("caregiver", "patient/yoga", true).first())
-      assertNotNull(access.observe("caregiver", "patient/yoga").first())
+    backgroundScope.launch {
+      access.observe("caregiver", "patient/yoga", true).collect { answers += it }
     }
-    events.seed()
-    assertNull(access.observe("caregiver", "patient/yoga", true).first())
-    registrations.remove("patient", "yoga")
-    assertNull(access.observe("caregiver", "patient/yoga").first())
-    assertNull(access.observe("caregiver", "caregiver/yoga").first())
-    assertNull(access.observe("caregiver", "bad").first())
-    assertNull(access.observe("other", "patient/yoga").first())
+    runCurrent()
+    now = now.plusSeconds(2)
     registrations.confirm("patient", "yoga")
-    profiles.seed(UserProfile("caregiver", Role.PATIENT, "Sam"))
-    assertNull(access.observe("caregiver", "patient/yoga").first())
-    auth.signOut()
-    assertNull(access.observe("caregiver", "patient/yoga").first())
+    runCurrent()
+    assertTrue("The waiting check must have emitted", answers.isNotEmpty())
+    assertTrue(
+        "A late confirmation cannot authorize an already-started event",
+        answers.all { it == null },
+    )
   }
 }
