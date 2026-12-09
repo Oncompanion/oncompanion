@@ -367,7 +367,7 @@ fun ScanContent(
 @Composable
 private fun ScanStateContent(
     uiState: ScanUiState,
-    content: Modifier,
+    modifier: Modifier,
     onEnterManually: () -> Unit,
     onCapture: () -> Unit,
     onRetake: () -> Unit,
@@ -379,16 +379,16 @@ private fun ScanStateContent(
     // Android's dialog is on top: nothing to show behind it. Behind the tip, the camera
     // being turned on
     uiState.permission == CameraPermission.UNKNOWN && !uiState.showUprightTip ->
-        Box(content.testTag(C.Tag.prescription_scan_permission_pending))
+        Box(modifier.testTag(C.Tag.prescription_scan_permission_pending))
     uiState.permission == CameraPermission.REFUSED ->
         CameraOff(
-            content,
+            modifier,
             R.string.prescription_scan_camera_off_title,
             R.string.prescription_scan_camera_off_explanation,
         )
     uiState.camera == CameraStatus.UNAVAILABLE ->
         CameraOff(
-            content,
+            modifier,
             R.string.prescription_scan_camera_unavailable_title,
             R.string.prescription_scan_camera_unavailable_explanation,
         )
@@ -396,7 +396,7 @@ private fun ScanStateContent(
         PhotoPreview(
             uiState.photo,
             photoDispatcher,
-            content,
+            modifier,
             dimmed = uiState.isReading,
             message = {
               when {
@@ -416,7 +416,7 @@ private fun ScanStateContent(
                   }
                 },
         )
-    else -> CameraView(uiState, onCapture, viewfinder, content)
+    else -> CameraView(uiState, onCapture, viewfinder, modifier)
   }
 }
 
