@@ -70,7 +70,7 @@ class AppointmentEditScreenTest {
     compose.onNodeWithTag(C.Tag.appointment_form_loading).assertIsDisplayed()
     compose.runOnIdle { load = AppointmentFormLoad.READY }
     compose.onNodeWithTag(C.Tag.appointment_title).assertTextContains("Visit")
-    compose.onNodeWithText("Save changes").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("Save changes").assertIsDisplayed()
   }
 
   /** An unavailable appointment explains the absence and lets the patient leave without retry. */
@@ -128,7 +128,7 @@ class AppointmentEditScreenTest {
     }
     compose.onNodeWithTag(C.Tag.appointment_title).performTextClearance()
     compose.onNodeWithTag(C.Tag.appointment_title).performTextInput("Corrected")
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.appointment_save).performClick()
     compose.runOnIdle {
       assertEquals(1, completions)
       assertEquals("Corrected", repository.appointments("uid-patient").single().title)
@@ -161,7 +161,7 @@ class AppointmentEditScreenTest {
     compose.showKeyboard(700)
     compose.onNodeWithTag(C.Tag.appointment_reminder).performScrollTo().assertIsAboveKeyboard(700)
     compose.onNodeWithTag(C.Tag.appointment_location).performScrollTo().assertIsAboveKeyboard(700)
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsAboveKeyboard(700)
+    compose.onNodeWithTag(C.Tag.appointment_save).assertIsAboveKeyboard(700)
   }
 
   /** Compact landscape editing keeps input and Save reachable by scrolling. */
@@ -173,7 +173,10 @@ class AppointmentEditScreenTest {
     compose.showKeyboard(280)
     compose.onNodeWithTag(C.Tag.appointment_reminder).performScrollTo().assertIsAboveKeyboard(280)
     compose.onNodeWithTag(C.Tag.appointment_location).performScrollTo().assertIsAboveKeyboard(280)
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsAboveKeyboard(280)
+    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().apply {
+      assertIsAboveKeyboard(280)
+      assertIsFullyVisible()
+    }
   }
 
   /** Compact read feedback keeps Back reachable rather than trapping the patient. */
@@ -198,7 +201,7 @@ class AppointmentEditScreenTest {
           onRetry = {},
       )
     }
-    compose.onNodeWithTag(C.Tag.appointment_back).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.appointment_back).performClick()
     assertEquals(1, backs)
   }
 
@@ -209,6 +212,6 @@ class AppointmentEditScreenTest {
       AppointmentFormContent(draft(), {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, caregiverOf = "Anne")
     }
     compose.onNodeWithText("Edit Anne's appointment").assertIsDisplayed()
-    compose.onNodeWithText("Save changes").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("Save changes").assertIsDisplayed()
   }
 }

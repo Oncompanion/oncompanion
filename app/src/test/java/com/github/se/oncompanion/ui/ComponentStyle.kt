@@ -91,14 +91,19 @@ fun SemanticsNodeInteraction.assertTextIsNotClipped() {
   }
 }
 
-/** Checks every text node, including dialog content, for lost or clipped lines. */
-fun ComposeTestRule.assertNoTextIsClipped() {
+/**
+ * Checks every text node, including dialog content, for lost or clipped lines, but the texts in
+ * [except]: the shared top app bar keeps its title on one line, like Material's, so a title beside
+ * an action can be cut at the largest font.
+ */
+fun ComposeTestRule.assertNoTextIsClipped(except: Set<String> = emptySet()) {
   val texts =
       onAllNodes(
           SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
           useUnmergedTree = true,
       )
   for (index in 0 until texts.fetchSemanticsNodes().size) {
+    if (texts[index].textLayout().layoutInput.text.text in except) continue
     texts[index].assertTextIsNotClipped()
   }
 }

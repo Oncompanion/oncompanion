@@ -11,12 +11,14 @@ import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.carecircle.Relationship
 import com.github.se.oncompanion.model.session.RejectedWrites
+import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -63,6 +65,7 @@ class CareCircleMemberViewModelTest {
 
   @After
   fun tearDown() {
+    SessionAccess.reopen()
     Dispatchers.resetMain()
   }
 
@@ -211,6 +214,44 @@ class CareCircleMemberViewModelTest {
     assertEquals(marc, state.member)
 
     repository.removeError = null
+    viewModel.askRemove()
+    viewModel.confirmRemove()
+    advanceUntilIdle()
+    assertEquals(CareCircleMemberUiState.Removed, viewModel.uiState.value)
+  }
+
+  @Test
+  fun aRemovalSignOutStops_keepsTheMember_andCanBeConfirmedAgain() = runTest {
+    repository.setMembers(ownerUid, listOf(marc))
+    var stop = true
+    val stoppable =
+        object : CareCircleRepository by repository {
+          override suspend fun removeMember(ownerUid: String, memberUid: String) =
+              SessionAccess.operation {
+                if (stop) awaitCancellation() else repository.removeMember(ownerUid, memberUid)
+              }
+        }
+    val viewModel =
+        CareCircleMemberViewModel(
+            SavedStateHandle(mapOf(Screen.CARE_CIRCLE_MEMBER_ARG to marc.uid)),
+            stoppable,
+            auth,
+        )
+    advanceUntilIdle()
+    viewModel.askRemove()
+    viewModel.confirmRemove()
+    runCurrent()
+
+    SessionAccess.freeze()
+    runCurrent()
+
+    val stopped = viewModel.memberState()
+    assertTrue(stopped.removeFailed)
+    assertFalse(stopped.isRemoving)
+    assertEquals(marc, stopped.member)
+
+    SessionAccess.resume()
+    stop = false
     viewModel.askRemove()
     viewModel.confirmRemove()
     advanceUntilIdle()

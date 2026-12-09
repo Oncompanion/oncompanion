@@ -15,8 +15,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -49,6 +52,7 @@ import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isCompactHeight
+import com.github.se.oncompanion.ui.symptom.pdf.SummaryShareScreen
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDate
 
@@ -63,12 +67,20 @@ fun SymptomSummaryScreen(
     viewModel: SymptomSummaryViewModel = viewModel { SymptomSummaryViewModel() },
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  // "Share as PDF" is a mode of this screen too, so Back returns to the period shown
+  var isSharing by rememberSaveable { mutableStateOf(false) }
+  val shown = uiState as? SymptomSummaryUiState.Shown
+  if (isSharing && shown != null) {
+    SummaryShareScreen(shown, onBack = { isSharing = false }, modifier = modifier)
+    return
+  }
   SymptomSummaryContent(
       uiState = uiState,
       onBack = onBack,
       onRetry = viewModel::load,
       onChoose = viewModel::choose,
       onChooseDates = viewModel::chooseDates,
+      onShare = { isSharing = true },
       modifier = modifier,
   )
 }
@@ -81,6 +93,7 @@ fun SymptomSummaryScreen(
  * @param onRetry reloads the summary after an error
  * @param onChoose shows the summary over the period chosen in the sheet
  * @param onChooseDates shows it over the days picked with "Choose dates…"
+ * @param onShare opens "Share as PDF", offered only when the period has entries
  */
 @Composable
 fun SymptomSummaryContent(
@@ -90,6 +103,7 @@ fun SymptomSummaryContent(
     onChoose: (SummaryPeriod) -> Unit,
     onChooseDates: (LocalDate, LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    onShare: () -> Unit = {},
 ) {
   var isChoosing by rememberSaveable { mutableStateOf(false) }
   var isPickingDates by rememberSaveable { mutableStateOf(false) }
@@ -113,6 +127,20 @@ fun SymptomSummaryContent(
         LakeTopAppBar(
             title = stringResource(R.string.symptom_summary_title),
             navigationIcon = { BackButton(onBack) },
+            actions = {
+              // An empty period has nothing to share
+              if (uiState is SymptomSummaryUiState.Shown && uiState.summary.entries.isNotEmpty()) {
+                IconButton(
+                    onClick = onShare,
+                    modifier = Modifier.testTag(C.Tag.symptom_summary_share),
+                ) {
+                  Icon(
+                      Icons.Filled.Share,
+                      contentDescription = stringResource(R.string.symptom_share_title),
+                  )
+                }
+              }
+            },
         )
       },
       bottomBar = {
