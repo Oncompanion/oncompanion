@@ -5,6 +5,7 @@ package com.github.se.oncompanion.model.notification
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /** Tests what [CircleNotification] derives from what the server stored. */
@@ -128,5 +129,35 @@ class CircleNotificationTest {
     for ((notification, expected) in cases) {
       assertEquals(notification.toString(), expected, notification.isValid())
     }
+  }
+
+  @Test
+  fun isValid_acceptsAnEmptyName_onlyForADeletedSymptomsUnnamedOther() {
+    val symptom =
+        added("symptom-1")
+            .copy(
+                kind = NotificationKind.SYMPTOM_DELETED,
+                date = Instant.parse("2026-10-08T08:00:00Z"),
+            )
+    val cases =
+        listOf(
+            listOf("OTHER", "NAUSEA", "") to true,
+            listOf("NAUSEA", "OTHER", "") to true,
+            listOf("NAUSEA", "OTHER", "Hiccups") to true,
+            // A name is never only spaces, and "" is the name of "Other" only
+            listOf("NAUSEA", "OTHER", " ") to false,
+            listOf("NAUSEA", "") to false,
+            listOf("OTHER", "", "") to false,
+            listOf("") to false,
+        )
+    for ((title, expected) in cases) {
+      assertEquals(title.toString(), expected, symptom.copy(title = title).isValid())
+    }
+    // Another kind's title has no name of "Other"
+    assertFalse(
+        symptom
+            .copy(kind = NotificationKind.APPOINTMENT_DELETED, title = listOf("OTHER", ""))
+            .isValid()
+    )
   }
 }
