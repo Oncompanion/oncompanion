@@ -19,7 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -279,7 +280,10 @@ fun CaregiverOverviewContent(
             patientName,
             actions,
             Modifier.overLake()
-                .background(MaterialTheme.lakeColors.stone.page, DAY_SHAPE)
+                .background(
+                    MaterialTheme.lakeColors.stone.page,
+                    MaterialTheme.shapes.extraLarge.top(),
+                )
                 .testTag(C.Tag.caregiver_overview_day),
         )
         if (noteSentAt != null) {
@@ -349,5 +353,5 @@ private fun Modifier.overLake(): Modifier = layout { measurable, constraints ->
 /** How far "Alex's day" reaches up over the lake (design: M3, header 315, day at 303). */
 private val DAY_OVER_LAKE = 12.dp
 
-/** The day's rounded top, on the lake (design: M3, "Alex's day", 28 dp). */
-private val DAY_SHAPE = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+/** [this] with square bottom corners, for a page that rises over the lake. */
+private fun CornerBasedShape.top() = copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize)

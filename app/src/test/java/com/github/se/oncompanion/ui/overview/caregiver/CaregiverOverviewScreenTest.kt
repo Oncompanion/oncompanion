@@ -1383,9 +1383,9 @@ class CaregiverOverviewScreenTest {
       dark = isDark
       compose.waitForIdle()
       val width = with(compose.density) { day.fetchSemanticsNode().size.width.toDp() }
-      // The page across the top, but the lake in its corners
+      // The page across the top, but the lake in its 28 dp corners (an 8 dp one would cover 6, 6)
       assertSameColor("top of the day, dark=$isDark", page, day.colorAt(width / 2, 2.dp))
-      val corner = day.colorAt(1.dp, 1.dp)
+      val corner = day.colorAt(6.dp, 6.dp)
       assertTrue("lake in the corner, dark=$isDark: $corner", corner != page)
     }
   }
