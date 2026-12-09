@@ -367,6 +367,7 @@
         <item quantity="other">%1$d pages\u00A0: le graphique, le tableau et chaque entrée avec ses notes</item>
     </plurals>
     <string name="symptom_share_note">Ce PDF contient vos données de santé. Envoyez-le seulement à des personnes de confiance, comme votre équipe de soins.</string>
+    <string name="symptom_share_button">Partager le PDF</string>
     <string name="symptom_share_error_title">Impossible de créer le PDF</string>
     <string name="symptom_share_error_message">Vos symptômes sont toujours sur votre téléphone. Veuillez réessayer.</string>
 
@@ -769,6 +770,12 @@
     <string name="prescription_scan_camera_unavailable_explanation">oncompanion n’a pas pu ouvrir l’appareil photo de votre téléphone. Vous pouvez saisir l’ordonnance manuellement.</string>
     <string name="prescription_scan_take_photo">Prendre une photo</string>
     <string name="prescription_scan_check_title">Vérifier la photo</string>
+    <!-- The scan's steps, at the top of each scan screen -->
+    <string name="prescription_scan_step_photo">Photo</string>
+    <string name="prescription_scan_step_check">Vérification</string>
+    <string name="prescription_scan_step_review">Relecture</string>
+    <!-- What screen readers say for the steps, e.g. "Step 2 of 3: Check" -->
+    <string name="prescription_scan_step_of">Étape %1$d sur %2$d : %3$s</string>
     <string name="prescription_scan_check_hint">Tout le texte est-il net et visible sur la photo\u202F?</string>
     <string name="prescription_scan_retake">Reprendre</string>
     <string name="prescription_scan_use_photo">Utiliser cette photo</string>
@@ -1215,6 +1222,11 @@
     <string name="circle_sheet_added_appointment">%1$s · %2$s · ajouté</string>
     <string name="circle_sheet_logged_for_you">%1$s · %2$s · noté pour vous</string>
     <string name="circle_sheet_confirmed_for_you">%1$s · %2$s · inscription confirmée</string>
+    <string name="circle_sheet_changed_prescription">%1$s · %2$s · modifiée</string>
+    <string name="circle_sheet_changed">%1$s · %2$s · modifié</string>
+    <string name="circle_sheet_deleted_prescription">%1$s · %2$s · supprimée</string>
+    <string name="circle_sheet_deleted">%1$s · %2$s · supprimé</string>
+    <string name="circle_sheet_registration_removed">%1$s · %2$s · inscription retirée</string>
     <string name="circle_sheet_see_appointment">Voir le rendez-vous</string>
     <string name="circle_sheet_see_event">Voir l’événement</string>
     <string name="circle_sheet_appointment_gone">Ce rendez-vous n’existe plus</string>

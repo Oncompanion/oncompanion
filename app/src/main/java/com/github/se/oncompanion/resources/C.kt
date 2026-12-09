@@ -357,6 +357,7 @@ object C {
     const val symptom_share_pages = "symptom_share_pages"
     const val symptom_share_error = "symptom_share_error"
     const val symptom_share_note = "symptom_share_note"
+    const val symptom_share_button = "symptom_share_button"
     const val symptom_share_retry = "symptom_share_retry"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"
@@ -834,6 +835,10 @@ object C {
         "prescription_scan_nothing_read_enter_manually_button"
     const val prescription_scan_nothing_read_retake_button =
         "prescription_scan_nothing_read_retake_button"
+    const val prescription_scan_steps = "prescription_scan_steps"
+    const val prescription_scan_step_done = "prescription_scan_step_done"
+
+    fun prescriptionScanStep(step: Int) = "prescription_scan_step_$step"
 
     // Reviewing the scanned prescription in the prescription form
     const val prescription_review_notice = "prescription_review_notice"
@@ -880,6 +885,10 @@ object C {
 
     /** What opens the item of the notification with this ID: its link, or a symptom's row. */
     fun circleSheetOpen(notificationId: String) = "circle_sheet_open_$notificationId"
+
+    /** The title of the deleted item the notification with this ID is about. */
+    fun circleSheetDeletedTitle(notificationId: String) =
+        "circle_sheet_deleted_title_$notificationId"
 
     // The guided tour: its dimmed screen, the ring, the card and its actions
     const val tour_overlay = "tour_overlay"
