@@ -4,7 +4,8 @@
 
 Most of oncompanion's code is written with a coding agent. This page explains how we use one, from the
 first Figma frame to the merged pull request, so that a newcomer (a person or an agent) works the same way.
-The rules themselves are in [AGENTS.md](../AGENTS.md); this page is the workflow around them.
+The rules themselves are in [AGENTS.md](../AGENTS.md); this page is the workflow around them. Where it goes
+further than AGENTS.md, it describes our habits, not rules.
 
 One principle comes before everything else: **the developer owns every line they merge**. An agent can
 write the code, the tests and the pull request description, but the author must be able to explain every
@@ -91,11 +92,12 @@ best way to own it.
 
 ### 4. Tests that can fail
 
-An agent writes tests that pass easily; we check that they can also fail:
+An agent writes tests that pass easily; we check that they can also fail. The rules are in
+[Tests](../AGENTS.md#tests) (virtual time, never real delays); our habits on top of them:
 
 - For each new test, break the code on purpose (or ask the agent to) and check that the test fails.
-- No wall-clock time and no `LocalDate.now()` in tests: a fixed `Clock` and virtual time
-  ([Tests](../AGENTS.md#tests)).
+- A test never depends on today's date: it passes a fixed `Clock` instead of calling `LocalDate.now()`, the
+  way the screens share "now" in tests ([agent reference](architecture-agent-reference.md#appointment-form)).
 - A fake is tested through the ViewModel that uses it, never on its own; the real repository is tested on the
   Firestore emulator.
 - Aim for every new line and branch covered: in a small pull request, one uncovered `?:` can drop it below
@@ -127,19 +129,20 @@ SonarCloud's new issues, then proposes a fix.
 
 ### 7. Reviewing with AI
 
-An agent is a good first reader of a pull request, but its findings are leads, not verdicts:
+An agent is a good first reader of a pull request, but its findings are leads, not verdicts. The rules are in
+[Reviews](../AGENTS.md#reviews): *Request changes* for bugs, missing tests and broken conventions, *Comment*
+for suggestions. Our habits on top of them:
 
 1. Run `/code-review` (or ask the agent to review the diff against AGENTS.md).
 2. **Check every finding yourself** against the code, the issue's definition of done and the matching
    existing feature. Many "bugs" turn out to be what the issue asked for or the pattern the app already
    uses. Post only what survives.
 3. Run the branch and try the flows it changes: running the app finds the bugs that reading doesn't.
-4. Post each finding as an inline comment on its line, so the author can answer on its thread. Use
-   *Request changes* for bugs, missing tests and broken conventions, *Comment* for suggestions
-   ([Reviews](../AGENTS.md#reviews)). `suggestion` blocks are for small fixes (wording, a constant); a logic
-   fix is described in words and the author writes it.
-5. An approval says what was checked: which flows were run, in which orientation, which tests were read.
-   Never a bare "LGTM".
+4. Post each finding as an inline comment on its line, so the author can answer on its thread. Keep
+   `suggestion` blocks for small fixes (wording, a constant); describe a logic fix in words and let the
+   author write it.
+5. Say in the approval what was checked: which flows were run, in which orientation, which tests were read,
+   rather than a bare "LGTM".
 
 ## Credit
 
