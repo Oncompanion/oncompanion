@@ -852,7 +852,10 @@ class AppNavHostTest {
     return circles
   }
 
-  /** The caregiver's bar: Overview selected, Events, and no Planning nor Prescriptions tab. */
+  /**
+   * The caregiver's tabs, in the bar or the rail: Overview selected, Events, and no Planning nor
+   * Prescriptions.
+   */
   private fun assertCaregiverBarOnOverview() {
     composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).assertIsSelected()
     composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).assertIsNotSelected()
@@ -917,6 +920,10 @@ class AppNavHostTest {
 
   private fun assertBackOnAnnesDay(page: AnnesPage) {
     waitForTag(C.Tag.caregiver_overview_day_title)
+    // Still Anne's day: the tabs never switch the patient chosen
+    composeTestRule
+        .onNodeWithTag(C.Tag.caregiver_overview_day_title)
+        .assertTextEquals(context.getString(R.string.caregiver_overview_day, "Anne"))
     composeTestRule.onNodeWithTag(page.page).assertDoesNotExist()
     composeTestRule.runOnIdle {
       assertEquals(Screen.OVERVIEW, NavigationActions(navController).currentRoute())
@@ -924,11 +931,31 @@ class AppNavHostTest {
   }
 
   @Test
-  fun caregiverMode_annesEmptyDay_opensEachPageUnderTheOverviewTab_andTheTabsBringTheDayBack() {
+  fun caregiverMode_annesEmptyDay_opensEachPageUnderTheOverviewTab_andTheTabsBringTheDayBack() =
+      checkAnnesPagesAndTabs(rail = false)
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun caregiverMode_inLandscape_annesPagesAndTheRailsTabs_bringTheDayBackTheSameWay() =
+      checkAnnesPagesAndTabs(rail = true)
+
+  /**
+   * Each of Anne's pages, opened from her day, with the [rail] or the bar beside it: its Overview
+   * tab brings the day back, and so does Events then Overview, never the page left for Events.
+   */
+  private fun checkAnnesPagesAndTabs(rail: Boolean) {
+    val (shown, hidden) =
+        if (rail) C.Tag.navigation_rail to C.Tag.bottom_navigation_bar
+        else C.Tag.bottom_navigation_bar to C.Tag.navigation_rail
+    val assertNavigation = {
+      composeTestRule.onNodeWithTag(shown).assertExists()
+      composeTestRule.onNodeWithTag(hidden).assertDoesNotExist()
+    }
     onAnnesDay()
     for (page in annesPages()) {
       openAnnes(page)
       page.title?.let { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
+      assertNavigation()
       assertCaregiverBarOnOverview()
 
       // The Overview tab brings back Anne's day
@@ -939,10 +966,12 @@ class AppNavHostTest {
       openAnnes(page)
       composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).performClick()
       waitForTag(C.Tag.events_screen)
+      assertNavigation()
       composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).assertIsSelected()
       // ...and the Overview tab from Events is Anne's day, not the page left for Events
       composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).performClick()
       assertBackOnAnnesDay(page)
+      assertNavigation()
     }
   }
 
@@ -1952,8 +1981,8 @@ class AppNavHostTest {
       checkProfileRoundTrip(rail = true)
 
   /**
-   * Overview, then Profile, then Back: the [rail] or the bar leaves with the Overview, covers
-   * nothing of Profile, and comes back alone with its tabs still working.
+   * Overview, then Profile, then Back: the [rail] or the bar is gone on Profile, so it covers
+   * nothing of it, and comes back alone with its tabs still working.
    */
   private fun checkProfileRoundTrip(rail: Boolean) {
     val navigation = if (rail) C.Tag.navigation_rail else C.Tag.bottom_navigation_bar
