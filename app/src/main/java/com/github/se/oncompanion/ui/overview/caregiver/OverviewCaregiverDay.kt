@@ -38,6 +38,7 @@ import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.cardDetail
 import com.github.se.oncompanion.ui.theme.cardEyebrow
 import com.github.se.oncompanion.ui.theme.lakeColors
+import com.github.se.oncompanion.ui.tour.tourTarget
 
 /**
  * "Alex's day" and what Alex shares of it: Next up while they share their planning, today's
@@ -95,9 +96,26 @@ internal fun CaregiverDay(
   }
 }
 
-/** The sections of the day in their order: what is shared, or a locked card in its place. */
+/**
+ * The sections of the day in their order: what is shared, or a locked card in its place. Together,
+ * so the guided tour rings them as one.
+ */
 @Composable
 private fun SharedDay(
+    uiState: CaregiverOverviewUiState,
+    patientName: String,
+    actions: CaregiverOverviewActions,
+) =
+    Column(
+        Modifier.testTag(C.Tag.caregiver_overview_shared_day)
+            .tourTarget(C.Tag.caregiver_overview_shared_day),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+      SharedSections(uiState, patientName, actions)
+    }
+
+@Composable
+private fun SharedSections(
     uiState: CaregiverOverviewUiState,
     patientName: String,
     actions: CaregiverOverviewActions,

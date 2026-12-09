@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextRange
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
@@ -41,10 +42,12 @@ import com.github.se.oncompanion.model.carecircle.CareCircleMemberDetails
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.showKeyboard
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -120,7 +123,7 @@ class JoinCareCircleScreenTest {
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun content_joinedWithLargeText_keepsContinueAndProfileReachable() {
-    setContent(JoinCareCircleUiState(joinedPatientFirstName = "Marie"))
+    setContent(JoinCareCircleUiState(phase = JoinPhase.Joined("Marie", wasAlreadyMember = false)))
     node(C.Tag.join_circle_continue).performScrollTo().assertIsFullyVisible()
     node(C.Tag.join_circle_profile).performScrollTo().assertIsFullyVisible()
     node(C.Tag.join_circle_header).assertExists()
@@ -231,8 +234,8 @@ class JoinCareCircleScreenTest {
         listOf(
             JoinCareCircleUiState(code = "ABCDE"),
             JoinCareCircleUiState(error = JoinCareCircleError.INVALID_CODE),
-            JoinCareCircleUiState(isJoining = true),
-            JoinCareCircleUiState(joinedPatientFirstName = "Anne"),
+            JoinCareCircleUiState(phase = JoinPhase.Joining),
+            JoinCareCircleUiState(phase = JoinPhase.Joined("Anne", wasAlreadyMember = false)),
         )
     for (state in states) {
       uiState = state
@@ -258,7 +261,7 @@ class JoinCareCircleScreenTest {
 
   @Test
   fun content_joined_stillOffersTheProfile_butNotTheNoCodeHint() {
-    setContent(JoinCareCircleUiState(joinedPatientFirstName = "Marie"))
+    setContent(JoinCareCircleUiState(phase = JoinPhase.Joined("Marie", wasAlreadyMember = false)))
     node(C.Tag.join_circle_profile).assertIsEnabled()
     node(C.Tag.join_circle_no_code_hint).assertDoesNotExist()
   }
@@ -283,7 +286,7 @@ class JoinCareCircleScreenTest {
 
   @Test
   fun content_joining_showsASpinner_andDisablesEverything() {
-    setContent(JoinCareCircleUiState(code = "ABCDEFGHJK", isJoining = true))
+    setContent(JoinCareCircleUiState(code = "ABCDEFGHJK", phase = JoinPhase.Joining))
     node(C.Tag.join_circle_joining).assertExists()
     node(C.Tag.join_circle_join_button).assertIsNotEnabled()
     node(C.Tag.join_circle_code_field).assertIsNotEnabled()
@@ -291,7 +294,12 @@ class JoinCareCircleScreenTest {
 
   @Test
   fun content_joined_showsWhoseCircle_andContinueCallsOnDone() {
-    setContent(JoinCareCircleUiState(code = "ABCDEFGHJK", joinedPatientFirstName = "Marie"))
+    setContent(
+        JoinCareCircleUiState(
+            code = "ABCDEFGHJK",
+            phase = JoinPhase.Joined("Marie", wasAlreadyMember = false),
+        )
+    )
     node(C.Tag.join_circle_joined).assertIsDisplayed()
     assertText(string(R.string.join_circle_joined, "Marie"))
     assertText(string(R.string.join_circle_joined_hint))
@@ -303,20 +311,20 @@ class JoinCareCircleScreenTest {
 
   @Test
   fun content_alreadyMember_saysSo() {
-    setContent(JoinCareCircleUiState(joinedPatientFirstName = "Marie", wasAlreadyMember = true))
+    setContent(JoinCareCircleUiState(phase = JoinPhase.Joined("Marie", wasAlreadyMember = true)))
     assertText(string(R.string.join_circle_already_member, "Marie"))
   }
 
   @Test
   fun content_joined_withoutTheirName_namesNobody() {
-    setContent(JoinCareCircleUiState(joinedPatientFirstName = ""))
+    setContent(JoinCareCircleUiState(phase = JoinPhase.Joined("", wasAlreadyMember = false)))
     assertText(string(R.string.join_circle_joined_unnamed))
     composeTestRule.onNodeWithText("'s care circle", substring = true).assertDoesNotExist()
   }
 
   @Test
   fun content_alreadyMember_withoutTheirName_namesNobody() {
-    setContent(JoinCareCircleUiState(joinedPatientFirstName = " ", wasAlreadyMember = true))
+    setContent(JoinCareCircleUiState(phase = JoinPhase.Joined(" ", wasAlreadyMember = true)))
     assertText(string(R.string.join_circle_already_member_unnamed))
   }
 
@@ -387,7 +395,7 @@ class JoinCareCircleScreenTest {
         )
     )
     var doneCalls = 0
-    val viewModel = JoinCareCircleViewModel(auth, invites)
+    val viewModel = JoinCareCircleViewModel(SavedStateHandle(), auth, invites)
     composeTestRule.setContent {
       JoinCareCircleScreen(
           viewModel = viewModel,
@@ -410,7 +418,12 @@ class JoinCareCircleScreenTest {
 
   @Test
   fun screen_rotationKeepsTheDraftAndBackAction() {
-    val vm = JoinCareCircleViewModel(FakeAuthRepository(), FakeCareCircleInviteRepository())
+    val vm =
+        JoinCareCircleViewModel(
+            SavedStateHandle(),
+            FakeAuthRepository(),
+            FakeCareCircleInviteRepository(),
+        )
     val screen =
         @androidx.compose.runtime.Composable {
           JoinCareCircleScreen(
@@ -436,7 +449,7 @@ class JoinCareCircleScreenTest {
     composeTestRule.runOnIdle {
       assertEquals("ABCDEFGHJK", vm.uiState.value.code)
       assertEquals(null, vm.uiState.value.error)
-      assertEquals(null, vm.uiState.value.joinedPatientFirstName)
+      assertEquals(JoinPhase.Typing, vm.uiState.value.phase)
       assertTrue(events.isEmpty())
     }
     node(C.Tag.join_circle_back).performScrollTo().performClick()
@@ -446,7 +459,12 @@ class JoinCareCircleScreenTest {
   @Test
   fun screen_signedOut_joiningSendsToSignIn() {
     var signedOutCalls = 0
-    val viewModel = JoinCareCircleViewModel(FakeAuthRepository(), FakeCareCircleInviteRepository())
+    val viewModel =
+        JoinCareCircleViewModel(
+            SavedStateHandle(),
+            FakeAuthRepository(),
+            FakeCareCircleInviteRepository(),
+        )
     composeTestRule.setContent {
       JoinCareCircleScreen(
           viewModel = viewModel,
@@ -461,5 +479,58 @@ class JoinCareCircleScreenTest {
 
     composeTestRule.waitUntil(timeoutMillis = 5_000) { signedOutCalls > 0 }
     composeTestRule.runOnIdle { assertEquals(1, signedOutCalls) }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-rFR-" + SMALL_PHONE, fontScale = 2f)
+  fun largestTextFrenchPortrait_keepsJoinAndSuccessActionsReadable() = largeTextJoin()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun largestTextLandscape_keepsJoinAndSuccessActionsReadable() = largeTextJoin()
+
+  private fun largeTextJoin() {
+    var state by
+        mutableStateOf(
+            JoinCareCircleUiState(code = "K7M2PQ9XRT", error = JoinCareCircleError.INVALID_CODE)
+        )
+    var clicks = 0
+    composeTestRule.setContent {
+      OncompanionTheme {
+        JoinCareCircleContent(
+            state,
+            { state = state.copy(code = it) },
+            { clicks++ },
+            { clicks++ },
+            { clicks++ },
+        )
+      }
+    }
+    node(C.Tag.join_circle_code_field).revealForLargeText().requestFocus()
+    composeTestRule.showKeyboard(180)
+    for (tag in
+        listOf(
+            C.Tag.join_circle_code_field,
+            C.Tag.join_circle_join_button,
+            C.Tag.join_circle_profile,
+        )) {
+      node(tag).revealForLargeText()
+      // The ten-cell editor intentionally scrolls horizontally instead of shrinking its letters.
+      if (tag == C.Tag.join_circle_code_field)
+          node(tag).assertIsDisplayed().assertTextContains("K7M2PQ9XRT")
+      else composeTestRule.assertReadable(tag)
+      node(tag).assertIsAboveKeyboard(180)
+    }
+    node(C.Tag.join_circle_join_button).revealForLargeText().performClick()
+    composeTestRule.showKeyboard(0)
+    composeTestRule.runOnIdle {
+      state = JoinCareCircleUiState(joinedPatientFirstName = "Anne-Marie")
+    }
+    node(C.Tag.join_circle_continue).revealForLargeText()
+    composeTestRule.assertReadable(C.Tag.join_circle_continue)
+    node(C.Tag.join_circle_continue).performClick()
+    composeTestRule.runOnIdle { assertEquals(2, clicks) }
   }
 }
