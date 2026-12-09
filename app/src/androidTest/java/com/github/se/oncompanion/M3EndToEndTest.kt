@@ -93,6 +93,8 @@ class M3EndToEndTest {
   fun tearDown() =
       journey.cleanUp(
           { compose.runOnUiThread { reminderStore.clear() } },
+          // A lambda, not `scheduler::cancel`: the scheduler is read only when there is an alarm to
+          // cancel, since a journey without reminders never installs it
           { keys.forEach { ReminderSchedulerProvider.scheduler.cancel(it) } },
       )
 
