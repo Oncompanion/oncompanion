@@ -3,15 +3,19 @@
 package com.github.se.oncompanion.ui.common
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.model.session.SessionAccess
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,6 +60,11 @@ class DeleteConfirmationTest {
           },
           onFailure = { events += "resume observing for $it" },
       )
+
+  @After
+  fun reopenSession() {
+    SessionAccess.reopen()
+  }
 
   // ----- Asking and cancelling -----
 
@@ -253,6 +262,37 @@ class DeleteConfirmationTest {
     deletion().request()
 
     assertEquals(ItemState(isShown = true, delete = DeletePhase.CONFIRMING), uiState.value)
+  }
+
+  @Test
+  fun aDeletionSignOutStops_keepsTheItemWithAnError_andCanBeConfirmedAgain() = runTest {
+    var stop = true
+    val deletion = deletion()
+    val stoppable: suspend (String) -> Unit = { uid ->
+      SessionAccess.operation {
+        if (stop) awaitCancellation()
+        deleted += uid
+      }
+    }
+    deletion.request()
+    deletion.confirmAs(delete = stoppable)
+    runCurrent()
+
+    SessionAccess.freeze()
+    runCurrent()
+
+    assertEquals(DeletePhase.FAILED, uiState.value.delete)
+    assertTrue(uiState.value.isDeleteDialogShown)
+    assertEquals(listOf("resume observing for alice"), events.filter { it.startsWith("resume") })
+    assertEquals(emptyList<String>(), deleted)
+
+    SessionAccess.resume()
+    stop = false
+    deletion.confirmAs(delete = stoppable)
+    advanceUntilIdle()
+
+    assertEquals(DeletePhase.DELETED, uiState.value.delete)
+    assertEquals(listOf("alice"), deleted)
   }
 
   private companion object {

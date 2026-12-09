@@ -7,7 +7,9 @@ package com.github.se.oncompanion.ui.appointment
 import android.content.Context
 import android.content.res.Configuration
 import android.provider.Settings
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -16,6 +18,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -30,6 +33,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertTextStyle
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.DeletePhase
@@ -600,6 +604,28 @@ class AppointmentDetailScreenTest {
         )) {
       compose.onNodeWithTag(C.Tag.appointment_detail_content).performScrollToNode(hasTestTag(tag))
       compose.onNodeWithTag(tag).assertIsFullyVisible()
+    }
+  }
+
+  @Test
+  fun titleOnThePageIsReadableInBothThemes() {
+    var dark by mutableStateOf(false)
+    var onSurface = Color.Unspecified
+    var headline = TextStyle.Default
+    compose.setContent {
+      OncompanionTheme(darkTheme = dark) {
+        onSurface = MaterialTheme.colorScheme.onSurface
+        headline = MaterialTheme.typography.headlineMedium
+        AppointmentDetailContent(AppointmentDetailUiState.Loaded(appointment), {}, {})
+      }
+    }
+    for (theme in listOf(false, true)) {
+      compose.runOnIdle { dark = theme }
+      // The expected colors are read from the recomposed theme
+      compose.waitForIdle()
+      compose
+          .onNodeWithText("Follow-up", useUnmergedTree = true)
+          .assertTextStyle(headline, onSurface)
     }
   }
 }

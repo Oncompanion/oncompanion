@@ -90,25 +90,58 @@ class SymptomLabelsTest {
     composeTestRule.onNodeWithText("Fatigue, Other").assertExists()
   }
 
+  /** A symptom, what "Other" is called, the patient a caregiver logs for, and the question. */
+  private data class QuestionCase(
+      val type: SymptomType,
+      val otherName: String?,
+      val caregiverOf: String?,
+      val question: String,
+  )
+
   @Test
-  fun strengthQuestion_namesTheSymptom_withAreForAPlural() {
+  fun strengthQuestion_namesTheSymptom_withAreForAPlural_andThePatientForTheirCaregiver() {
     val cases =
         listOf(
-            Triple(SymptomType.FATIGUE, null, "How strong is your fatigue? (optional)"),
-            Triple(
+            QuestionCase(SymptomType.FATIGUE, null, null, "How strong is your fatigue? (optional)"),
+            QuestionCase(
                 SymptomType.SLEEP_PROBLEMS,
+                null,
                 null,
                 "How strong are your sleep problems? (optional)",
             ),
-            Triple(SymptomType.OTHER, "Hiccups", "How strong is your Hiccups? (optional)"),
-            Triple(SymptomType.OTHER, null, "How strong is it? (optional)"),
+            QuestionCase(
+                SymptomType.OTHER,
+                "Hiccups",
+                null,
+                "How strong is your Hiccups? (optional)",
+            ),
+            QuestionCase(SymptomType.OTHER, null, null, "How strong is it? (optional)"),
+            QuestionCase(
+                SymptomType.FATIGUE,
+                null,
+                "Alex",
+                "How strong is Alex's fatigue? (optional)",
+            ),
+            QuestionCase(
+                SymptomType.SLEEP_PROBLEMS,
+                null,
+                "Alex",
+                "How strong are Alex's sleep problems? (optional)",
+            ),
+            QuestionCase(
+                SymptomType.OTHER,
+                "Hiccups",
+                "Alex",
+                "How strong is Alex's Hiccups? (optional)",
+            ),
+            QuestionCase(SymptomType.OTHER, null, "Alex", "How strong is it? (optional)"),
         )
     var questions = emptyList<String>()
     composeTestRule.setContent {
-      questions = cases.map { (type, otherName, _) -> strengthQuestion(type, otherName) }
+      questions = cases.map { strengthQuestion(it.type, it.otherName, it.caregiverOf) }
     }
     composeTestRule.waitForIdle()
-    assertEquals(cases.map { it.third }, questions)
+    assertEquals(cases.map { it.question }, questions)
   }
 
   @Test

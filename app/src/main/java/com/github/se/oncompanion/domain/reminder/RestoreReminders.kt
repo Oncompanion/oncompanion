@@ -19,9 +19,9 @@ import kotlinx.coroutines.CancellationException
 
 /** Outcome of one bounded restoration pass, without starting long-lived repository listeners. */
 enum class ReminderRestoration {
-  /** Nothing can be restored without a signed-in patient and cached profile. */
+  /** Nothing can be restored without a signed-in account and cached profile. */
   IDLE,
-  /** All reminder kinds have been rebuilt. */
+  /** All supported reminder kinds for this account have been rebuilt. */
   COMPLETE,
   /** Android access prevents scheduling; returning from settings retries through live observers. */
   BLOCKED,
@@ -36,8 +36,8 @@ fun interface ReminderRestorer {
 }
 
 /**
- * Rebuilds cached appointment, medication and event alarms after Android discards them on reboot,
- * and once a day to schedule the medication reminders of the next days while the app stays closed.
+ * Rebuilds supported patient and caregiver alarms from cache after reboot, and renews the next
+ * days' medication reminders daily while the app stays closed.
  */
 class RestoreReminders(
     private val appointments: AppointmentRepository = AppointmentRepositoryProvider.repository,
@@ -53,14 +53,20 @@ class RestoreReminders(
     private val preferences: NotificationPreferencesRepository =
         NotificationPreferencesRepositoryProvider.repository,
     private val eventReminders: ReconcileEventReminders = EventRemindersProvider.coordinator,
+    private val caregiverReminders: ReminderRestorer? = null,
 ) : ReminderRestorer {
   override suspend fun restore(): ReminderRestoration = invoke()
 
-  /** Restores the current patient's cached choices; a failed read never represents deletion. */
+  /** Restores the current account's cached choices; a failed read never represents deletion. */
   suspend operator fun invoke(): ReminderRestoration {
     val owner = auth.currentUser?.uid ?: return ReminderRestoration.IDLE
     return try {
-      if (profiles.getCachedProfile(owner)?.role != Role.PATIENT) return ReminderRestoration.IDLE
+      when (profiles.getCachedProfile(owner)?.role) {
+        Role.CAREGIVER ->
+            return (caregiverReminders ?: RestoreCaregiverAppointmentReminders()).restore()
+        Role.PATIENT -> Unit
+        else -> return ReminderRestoration.IDLE
+      }
       val appointmentsOk = restoreAppointments(owner)
       val medicationsOk = restoreMedications(owner)
       // Temporary failures need a job retry; permission blocks wait for user action.

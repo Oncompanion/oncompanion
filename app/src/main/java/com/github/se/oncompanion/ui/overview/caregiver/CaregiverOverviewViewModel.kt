@@ -358,9 +358,9 @@ class CaregiverOverviewViewModel(
 
   private companion object {
     const val TAG = "CaregiverOverviewVM"
-
-    /** The sections of the patient's day, in the order their cards show. */
-    val DAY_SECTIONS =
-        listOf(CarePermission.PLANNING, CarePermission.PRESCRIPTIONS, CarePermission.SYMPTOMS)
   }
 }
+
+/** The sections of the patient's day, in the order their cards show. */
+internal val DAY_SECTIONS =
+    listOf(CarePermission.PLANNING, CarePermission.PRESCRIPTIONS, CarePermission.SYMPTOMS)

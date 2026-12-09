@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.utils
 
@@ -56,14 +57,18 @@ internal class EndToEndTestDriver(private val compose: AndroidComposeTestRule<*,
     }
   }
 
-  /** Signs a fresh account in and completes onboarding with the selected role and first name. */
+  /**
+   * Signs a fresh account in and completes onboarding with the selected role and first name, then
+   * skips the guided tour it offers.
+   */
   fun signInAndOnboard(firstName: String, roleTag: String, destination: SemanticsMatcher) {
     open(C.Tag.google_sign_in_button, hasTestTag(roleTag)).performClick()
     replaceText(
         open(C.Tag.onboarding_continue_button, hasTestTag(C.Tag.onboarding_first_name_field)),
         firstName,
     )
-    open(C.Tag.onboarding_save_button, destination)
+    open(C.Tag.onboarding_save_button, hasTestTag(C.Tag.tour_skip))
+    open(C.Tag.tour_skip, destination)
   }
 
   /** Waits for a tagged control, including while Android is recreating the screen. */

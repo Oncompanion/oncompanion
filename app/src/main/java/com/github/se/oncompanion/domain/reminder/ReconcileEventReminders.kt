@@ -36,6 +36,8 @@ enum class EventReminderSync {
  * @property events supplies upcoming event snapshots
  * @property registrations supplies the patient's confirmed event IDs
  * @property preferences supplies independent notification category choices
+ * @property feature separates patient and caregiver alarm identities
+ * @property itemPrefix qualifies event identities within the supplied receipt store
  * @property profiles limits observation to patient accounts
  */
 class ReconcileEventReminders(
@@ -51,6 +53,8 @@ class ReconcileEventReminders(
     private val preferences: NotificationPreferencesRepository =
         NotificationPreferencesRepositoryProvider.repository,
     private val profiles: UserProfileRepository = UserProfileRepositoryProvider.repository,
+    private val feature: String = FEATURE,
+    private val itemPrefix: String = "",
 ) {
   /** Follows confirmed events and category preferences; a failed read never means deletion. */
   @OptIn(ExperimentalCoroutinesApi::class)
@@ -162,14 +166,29 @@ class ReconcileEventReminders(
     }
   }
 
+  /**
+   * Stops alarms and displayed notifications while access is uncertain, retaining pause receipts.
+   */
+  internal fun suspendSaved(owner: String) = SessionAccess.immediate {
+    if (auth.currentUser?.uid == owner) {
+      val saved = plans.read(owner).toMutableMap()
+      for ((id, plan) in saved.toMap()) {
+        scheduler.cancel(key(owner, id))
+        saved[id] =
+            plan.copy(timing = PAUSED + plan.timing.removePrefix(PAUSED).removePrefix(SKIPPED))
+        plans.write(owner, saved)
+      }
+    }
+  }
+
   // A preference change cannot depend on a successful events/confirmations read.
-  private fun pauseSaved(owner: String): EventReminderSync = SessionAccess.immediate {
+  internal fun pauseSaved(owner: String): EventReminderSync = SessionAccess.immediate {
     if (auth.currentUser?.uid != owner) return@immediate EventReminderSync.IDLE
     val saved = plans.read(owner).toMutableMap()
     for ((id, plan) in saved.toMap()) {
-      if (plan.timing.startsWith("paused:")) continue
+      if (plan.timing.startsWith(PAUSED)) continue
       if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
-      saved[id] = plan.copy(timing = "paused:${plan.timing.removePrefix("skipped:")}")
+      saved[id] = plan.copy(timing = PAUSED + plan.timing.removePrefix(SKIPPED))
       plans.write(owner, saved)
     }
     EventReminderSync.SYNCHRONIZED
@@ -193,11 +212,11 @@ class ReconcileEventReminders(
       !enabled -> {
         // Disabling reminders must keep notifications that were already displayed.
         if (!scheduler.wasDelivered(key(owner, id))) scheduler.cancel(key(owner, id))
-        saved[id] = next.copy(timing = "paused:${next.timing}")
+        saved[id] = next.copy(timing = PAUSED + next.timing)
       }
-      previous?.timing?.startsWith("paused:") == true && next.due <= now ->
-          saved[id] = next.copy(timing = "skipped:${next.timing}")
-      previous?.timing == "skipped:${next.timing}" -> return false
+      previous?.timing?.startsWith(PAUSED) == true && next.due <= now ->
+          saved[id] = next.copy(timing = SKIPPED + next.timing)
+      previous?.timing == SKIPPED + next.timing -> return false
       needsUpdate(previous, next, now, repair, key(owner, id)) ->
           blocked = !schedule(owner, id, content, next, now, saved)
       else -> return false
@@ -247,7 +266,7 @@ class ReconcileEventReminders(
           (repair && !scheduler.wasDelivered(key)) ||
           (previous.due > now && previous.content != next.content)
 
-  private fun key(owner: String, id: String) = ReminderKey(owner, FEATURE, id)
+  private fun key(owner: String, id: String) = ReminderKey(owner, feature, itemPrefix + id)
 
   private fun hash(value: String): String =
       MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8)).joinToString(
@@ -257,6 +276,9 @@ class ReconcileEventReminders(
       }
 
   companion object {
+    private const val PAUSED = "paused:"
+    private const val SKIPPED = "skipped:"
+
     /** Namespace keeps an event distinct from an appointment with the same document ID. */
     const val FEATURE = "event"
   }

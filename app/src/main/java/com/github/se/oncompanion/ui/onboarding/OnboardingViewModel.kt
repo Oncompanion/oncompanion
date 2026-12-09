@@ -45,7 +45,8 @@ enum class AccountSwitch {
  * @property role the chosen role; patient by default
  * @property firstName required (see [canSave])
  * @property familyName the family name, optional
- * @property cancerType only asked to patients (see [asksCancerType])
+ * @property cancerType in its saved form (see [UserProfile.cancerType]); only asked to patients
+ *   (see [asksCancerType])
  * @property save where saving the profile is; once [SavePhase.SAVED], onboarding is done
  * @property error why the last save failed, if it did
  * @property email the signed-in account's email, so the user sees which account they picked

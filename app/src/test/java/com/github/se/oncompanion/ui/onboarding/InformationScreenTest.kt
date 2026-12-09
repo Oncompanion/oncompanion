@@ -34,7 +34,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.auth.AuthUser
-import com.github.se.oncompanion.model.cancer.CancerTypes
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.resources.C
@@ -280,10 +279,10 @@ class InformationScreenTest {
     setContent(OnboardingUiState(firstName = "Alex"))
     cancerTypeField().performTextInput("leuk")
     composeTestRule.waitForIdle()
-    val first = CancerTypes.suggest("leuk").first()
     composeTestRule.onAllNodesWithTag(C.Tag.cancer_type_suggestion)[0].performClick()
-    composeTestRule.runOnIdle { assertEquals(first, cancerTypes.last()) }
-    cancerTypeField().assertTextContains(first)
+    // Saved by key, shown by name
+    composeTestRule.runOnIdle { assertEquals("LEUKEMIA", cancerTypes.last()) }
+    cancerTypeField().assertTextContains("Leukemia")
   }
 
   @Test
@@ -486,7 +485,7 @@ class InformationScreenTest {
     familyNameField().performTextInput("Doe")
     cancerTypeField().performTextInput("leuk")
     composeTestRule.waitForIdle()
-    val cancerType = CancerTypes.suggest("leuk").first()
+    // A picked type is saved by its key
     composeTestRule.onAllNodesWithTag(C.Tag.cancer_type_suggestion)[0].performClick()
     composeTestRule.waitForIdle()
 
@@ -501,7 +500,7 @@ class InformationScreenTest {
       assertEquals(Role.PATIENT, saved.role)
       assertEquals("Sam", saved.firstName)
       assertEquals("Doe", saved.familyName)
-      assertEquals(cancerType, saved.cancerType)
+      assertEquals("LEUKEMIA", saved.cancerType)
     }
     continueButton().assertIsNotEnabled()
   }

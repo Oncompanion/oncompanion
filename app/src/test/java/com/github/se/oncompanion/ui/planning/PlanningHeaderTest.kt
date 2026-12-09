@@ -29,6 +29,7 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.LocalDate
 import java.time.ZoneId
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -68,6 +69,7 @@ class PlanningHeaderTest {
       fontScale: Float = 1f,
       darkTheme: Boolean = false,
       state: PlanningUiState = PlanningUiState(date),
+      onSelectView: (PlanningView) -> Unit = {},
   ) {
     compose.setContent {
       CompositionLocalProvider(
@@ -78,7 +80,15 @@ class PlanningHeaderTest {
               state,
               date,
               zone,
-              PlanningActions({}, {}, {}, {}, {}, onAddAppointment = {}),
+              PlanningActions(
+                  {},
+                  {},
+                  {},
+                  {},
+                  {},
+                  onAddAppointment = {},
+                  onSelectView = onSelectView,
+              ),
               caregiverOf = caregiverOf,
               now = date.atTime(12, 0).atZone(zone).toInstant(),
           )
@@ -105,18 +115,29 @@ class PlanningHeaderTest {
   }
 
   @Test
-  fun otherViewsSayTheyAreComingAndTheListStays() {
+  fun weekMonthAndListAreShownWithoutAMessage() {
+    val selected = mutableListOf<PlanningView>()
+    render(onSelectView = { selected += it })
+    compose.onNodeWithTag(C.Tag.planning_view_week).performClick()
+    compose.onNodeWithTag(C.Tag.planning_view_month).performClick()
+    compose.onNodeWithTag(C.Tag.planning_view_list).performClick()
+    compose.onNodeWithText("This view is coming soon.").assertDoesNotExist()
+    compose.runOnIdle {
+      assertEquals(listOf(PlanningView.WEEK, PlanningView.MONTH, PlanningView.LIST), selected)
+    }
+  }
+
+  @Test
+  fun threeDaysSaysItIsComingAndTheListStays() {
     render()
     compose.onNodeWithTag(C.Tag.planning_view_list).assertIsSelected()
-    for (view in listOf(PlanningView.THREE_DAYS, PlanningView.WEEK, PlanningView.MONTH)) {
-      compose.onNodeWithTag(view.tag()).performClick()
-      compose.onNodeWithText("This view is coming soon.").assertIsDisplayed()
-      compose.onNodeWithTag(view.tag()).assertIsNotSelected()
-      compose.onNodeWithTag(C.Tag.planning_view_list).assertIsSelected()
-      // The message goes away on its own
-      compose.mainClock.advanceTimeBy(10_000)
-      compose.onNodeWithText("This view is coming soon.").assertDoesNotExist()
-    }
+    compose.onNodeWithTag(C.Tag.planning_view_three_days).performClick()
+    compose.onNodeWithText("This view is coming soon.").assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.planning_view_three_days).assertIsNotSelected()
+    compose.onNodeWithTag(C.Tag.planning_view_list).assertIsSelected()
+    // The message goes away on its own
+    compose.mainClock.advanceTimeBy(10_000)
+    compose.onNodeWithText("This view is coming soon.").assertDoesNotExist()
   }
 
   @Test
