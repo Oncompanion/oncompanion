@@ -100,7 +100,7 @@ An agent writes tests that pass easily; we check that they can also fail:
 
 The agent runs this checklist with the developer:
 
-- **Size**: `git diff --stat main -- ':!*Test*' ':!app/src/test' ':!app/src/androidTest'`. Above about 400
+- **Size**: `git diff --stat main...HEAD -- ':!*Test*' ':!app/src/test' ':!app/src/androidTest'`. Above about 400
   production lines, it proposes a split ([Pull requests](../AGENTS.md#pull-requests)).
 - **Run the app** on the flows the change touches, in portrait and landscape, and note what was tried.
 - **Screenshots** for any change to what the user sees: before and after, and landscape when relevant. The
