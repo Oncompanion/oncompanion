@@ -63,6 +63,8 @@
         <item quantity="one">%2$s, %1$d more entry: %3$s</item>
         <item quantity="other">%2$s, %1$d more entries: %3$s</item>
     </plurals>
+    <!-- A caregiver's day with nothing they can see while the patient keeps medications or events private: the day may not be free, so never "Nothing planned" -->
+    <string name="planning_empty_shared">Nothing shared for this day</string>
 
     <!-- Placeholder titles, replaced when each screen is implemented -->
     <string name="onboarding_role_title">Who are you?</string>
@@ -852,6 +854,10 @@
     <!-- Caregiver mode: a section the patient doesn\'t share, e.g. "Anne doesn\'t share Planning with you" -->
     <string name="not_shared_title">%1$s doesn\'t share %2$s with you</string>
     <string name="not_shared_body">Only they can choose what you see.</string>
+    <!-- Under an empty day of the patient's planning, the parts of it the caregiver doesn't see, e.g. "Anne doesn't share their events." -->
+    <string name="not_shared_events">%1$s doesn\'t share their events.</string>
+    <string name="not_shared_medications">%1$s doesn\'t share their medications.</string>
+    <string name="not_shared_medications_events">%1$s doesn\'t share their medications or events.</string>
 
     <!-- Care circle invite code -->
     <string name="care_circle_invite_title">Invitation</string>

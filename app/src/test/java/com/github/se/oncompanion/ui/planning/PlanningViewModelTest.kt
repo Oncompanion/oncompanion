@@ -753,6 +753,42 @@ class PlanningViewModelTest {
         assertTrue(repository.owners.isEmpty())
       }
 
+  @Test
+  fun hiddenSections_areThoseOfThePlanningThePatientDoesntShare() =
+      runTest(dispatcher) {
+        val repository = FakePlanningRepository()
+        val own = PlanningViewModel(ownPlanning(repository), clock, zone, SavedStateHandle())
+        drain()
+        assertEquals(emptySet<CarePermission>(), own.uiState.value.hiddenSections)
+
+        val cases =
+            listOf(
+                setOf(
+                    CarePermission.PLANNING,
+                    CarePermission.PRESCRIPTIONS,
+                    CarePermission.EVENTS,
+                ) to emptySet(),
+                setOf(CarePermission.PLANNING, CarePermission.PRESCRIPTIONS) to
+                    setOf(CarePermission.EVENTS),
+                setOf(CarePermission.PLANNING, CarePermission.SYMPTOMS) to
+                    setOf(CarePermission.PRESCRIPTIONS, CarePermission.EVENTS),
+                // Without the planning itself, the whole page says it isn't shared instead
+                setOf(CarePermission.EVENTS) to emptySet<CarePermission>(),
+            )
+        for ((shared, expected) in cases) {
+          val vm =
+              PlanningViewModel(
+                  followedPlanning(repository, shared),
+                  clock,
+                  zone,
+                  SavedStateHandle(),
+                  patientUid = "patient",
+              )
+          drain()
+          assertEquals("$shared", expected, vm.uiState.value.hiddenSections)
+        }
+      }
+
   // ----- A caregiver adding appointments -----
 
   @Test

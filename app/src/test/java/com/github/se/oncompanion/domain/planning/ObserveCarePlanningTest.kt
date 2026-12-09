@@ -60,6 +60,9 @@ class ObserveCarePlanningTest {
           "Chemotherapy",
       )
 
+  /** What a caregiver who sees only the planning misses of it. */
+  private val medicationsAndEvents = setOf(CarePermission.PRESCRIPTIONS, CarePermission.EVENTS)
+
   private fun bobSees(vararg sections: CarePermission, canAdd: Set<CarePermission> = emptySet()) =
       circle.setMembers(
           "alice",
@@ -103,8 +106,23 @@ class ObserveCarePlanningTest {
 
     val emissions = collect("alice")
 
-    assertEquals(CarePlanning.Shown(listOf(chemo)), emissions.last())
+    // Her medications and events aren't shared: a day without entries may not be free
+    assertEquals(
+        CarePlanning.Shown(listOf(chemo), hidden = medicationsAndEvents),
+        emissions.last(),
+    )
     assertEquals(listOf("alice"), planning.owners)
+  }
+
+  @Test
+  fun caregiver_seeingEverySection_hasNothingHidden() = runTest {
+    planning.items.value = listOf(chemo)
+    bobSees(CarePermission.PLANNING, CarePermission.PRESCRIPTIONS, CarePermission.EVENTS)
+    auth.signInWithGoogle("bob")
+
+    val emissions = collect("alice")
+
+    assertEquals(CarePlanning.Shown(listOf(chemo)), emissions.last())
   }
 
   @Test
@@ -234,7 +252,7 @@ class ObserveCarePlanningTest {
     auth.signInWithGoogle("bob")
     val bobs = collect("alice")
 
-    assertEquals(CarePlanning.Shown(listOf(chemo)), bobs.last())
+    assertEquals(CarePlanning.Shown(listOf(chemo), hidden = medicationsAndEvents), bobs.last())
   }
 
   @Test
@@ -251,7 +269,7 @@ class ObserveCarePlanningTest {
       bobSees(CarePermission.PLANNING, CarePermission.SYMPTOMS, canAdd = canAdd)
       assertEquals(
           "$canAdd",
-          CarePlanning.Shown(listOf(chemo), canAdd = expected),
+          CarePlanning.Shown(listOf(chemo), canAdd = expected, hidden = medicationsAndEvents),
           collect("alice").last(),
       )
     }
@@ -272,7 +290,10 @@ class ObserveCarePlanningTest {
     )
 
     auth.signInWithGoogle("bob")
-    assertEquals(CarePlanning.Shown(listOf(added)), collect("alice").last())
+    assertEquals(
+        CarePlanning.Shown(listOf(added), hidden = medicationsAndEvents),
+        collect("alice").last(),
+    )
   }
 
   @Test

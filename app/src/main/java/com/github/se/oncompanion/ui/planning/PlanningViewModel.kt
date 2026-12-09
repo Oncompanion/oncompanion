@@ -67,6 +67,9 @@ import kotlinx.coroutines.launch
  *   plays it ([PlanningViewModel.jumpShown]); null when there is none or the view left the List
  * @property today the phone's today, in [PlanningViewModel.zoneId]
  * @property isNotShared in caregiver mode, the patient doesn't share their planning: no entries
+ * @property hiddenSections in caregiver mode, the sections of the planning the patient doesn't
+ *   share (medications, events): a day without entries isn't free then. Empty in the user's own
+ *   planning
  * @property canAdd whether adding an appointment is offered: always in the user's own planning, and
  *   in caregiver mode once the patient's planning shows and they let the caregiver add
  * @property todayMedications today's medications with the doses the patient ticked, as on the
@@ -87,6 +90,7 @@ data class PlanningUiState(
     val pendingJump: PlanningListJump? = null,
     val today: LocalDate = selectedDate,
     val isNotShared: Boolean = false,
+    val hiddenSections: Set<CarePermission> = emptySet(),
     val canAdd: Boolean = true,
     val todayMedications: List<TodayMedication> = emptyList(),
     val dosesSheet: DosesSheet? = null,
@@ -497,6 +501,15 @@ class PlanningViewModel(
                   readDays = readDays,
                   hasError = planning is CarePlanning.Failed,
                   isNotShared = planning is CarePlanning.NotShared,
+                  // Kept while loading or after a failure, like the entries
+                  hiddenSections =
+                      when (planning) {
+                        is CarePlanning.Shown -> planning.hidden
+                        CarePlanning.Loading,
+                        CarePlanning.Failed -> state.hiddenSections
+                        CarePlanning.NotShared,
+                        CarePlanning.NoAccess -> emptySet()
+                      },
                   // A caregiver only gets "Add" with the patient's planning on screen
                   canAdd = patientUid == null || (planning as? CarePlanning.Shown)?.canAdd == true,
               )
