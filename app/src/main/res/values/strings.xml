@@ -1420,6 +1420,16 @@
     <string name="circle_sheet_logged_for_you">%1$s · %2$s · logged for you</string>
     <!-- Who confirmed the patient's registration to an event and when, e.g. "Marc · 09:40 · confirmed for you" -->
     <string name="circle_sheet_confirmed_for_you">%1$s · %2$s · confirmed for you</string>
+    <!-- Who changed a prescription and when, e.g. "Marc · 18:30 · changed" -->
+    <string name="circle_sheet_changed_prescription">%1$s · %2$s · changed</string>
+    <!-- Who changed a symptom or an appointment and when, e.g. "Marc · 18:30 · changed" -->
+    <string name="circle_sheet_changed">%1$s · %2$s · changed</string>
+    <!-- Who deleted a prescription and when, e.g. "Sam · 18:31 · deleted" -->
+    <string name="circle_sheet_deleted_prescription">%1$s · %2$s · deleted</string>
+    <!-- Who deleted a symptom or an appointment and when, e.g. "Sam · 18:31 · deleted" -->
+    <string name="circle_sheet_deleted">%1$s · %2$s · deleted</string>
+    <!-- Who removed the patient's registration to an event and when, e.g. "Marc · 09:40 · removed your registration" -->
+    <string name="circle_sheet_registration_removed">%1$s · %2$s · removed your registration</string>
     <string name="circle_sheet_see_appointment">See appointment</string>
     <string name="circle_sheet_see_event">See event</string>
     <string name="circle_sheet_appointment_gone">This appointment no longer exists</string>

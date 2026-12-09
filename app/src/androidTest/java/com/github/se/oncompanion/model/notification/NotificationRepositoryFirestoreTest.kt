@@ -519,6 +519,161 @@ class NotificationRepositoryFirestoreTest {
     assertEquals(true, serverSeen("presc-1"))
   }
 
+  /**
+   * carol joins alice's circle, allowed to see, add to, edit and delete in [section], and stays
+   * signed in.
+   */
+  private suspend fun carolMayEditIn(section: String): String {
+    val carolUid = EmulatorTestData.createUser("carol")
+    val sections = """{"arrayValue": {"values": [{"stringValue": "$section"}]}}"""
+    EmulatorTestData.replaceRawDocument(
+        "users/$aliceUid/${CareCircleRepositoryFirestore.COLLECTION}",
+        carolUid,
+        """{"firstName": {"stringValue": "Carol"},
+            "relationship": {"stringValue": "SISTER"},
+            "permissions": $sections,
+            "canAdd": $sections,
+            "canEditAndDelete": $sections,
+            "inviteCode": {"stringValue": "ABCDEFGHJK"}}""",
+    )
+    return carolUid
+  }
+
+  /** Alice's own appointment "Blood test" at [scheduledAt], which carol may delete. */
+  private suspend fun alicesAppointment(scheduledAt: Instant) =
+      db.collection("users")
+          .document(aliceUid)
+          .collection(AppointmentRepositoryFirestore.COLLECTION)
+          .document("appt-1")
+          .also {
+            EmulatorTestData.createRawDocument(
+                "users/$aliceUid/${AppointmentRepositoryFirestore.COLLECTION}",
+                "appt-1",
+                """{"title": {"stringValue": "Blood test"},
+                    "scheduledAt": {"timestampValue": "$scheduledAt"},
+                    "type": {"stringValue": "CONSULTATION"},
+                    "createdAt": {"timestampValue": "$now"}}""",
+            )
+          }
+
+  @Test
+  fun aDeletion_inTheSameWriteAsTheDeletion_reachesThePatient_withTheItemsTitleAndDate(): Unit =
+      runBlocking {
+        val scheduledAt = Instant.parse("2026-10-08T08:00:00Z")
+        val appointment = alicesAppointment(scheduledAt)
+        val carolUid = carolMayEditIn("PLANNING")
+        val id = CircleNotification.idOf(NotificationKind.APPOINTMENT_DELETED, "appt-1")
+        val alice = db.collection("users").document(aliceUid)
+        // What carol's phone writes when she deletes it: the deletion, its notification and its
+        // marker, in one write
+        db.batch()
+            .delete(appointment)
+            .set(
+                alice.collection("notifications").document(id),
+                mapOf(
+                    "kind" to NotificationKind.APPOINTMENT_DELETED.name,
+                    "itemId" to "appt-1",
+                    "actorUid" to carolUid,
+                    "actorFirstName" to "Carol",
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "expiresAt" to Timestamp(Instant.now().plus(CircleNotification.KEPT_FOR)),
+                    "seen" to false,
+                    "title" to listOf("Blood test"),
+                    "date" to Timestamp(scheduledAt),
+                ),
+            )
+            .set(alice.collection("notificationsSent").document(id), emptyMap<String, Any>())
+            .commit()
+            .await()
+
+        EmulatorTestData.signIn("alice")
+        val received = repository.observeRecent(aliceUid).awaitFirst { it.isNotEmpty() }.single()
+        assertEquals(
+            fromCarol(carolUid)
+                .copy(
+                    kind = NotificationKind.APPOINTMENT_DELETED,
+                    itemId = "appt-1",
+                    title = listOf("Blood test"),
+                    date = scheduledAt,
+                    createdAt = received.createdAt,
+                ),
+            received,
+        )
+        assertFalse(appointment.get(Source.SERVER).await().exists())
+      }
+
+  @Test
+  fun aDeletionSentAlone_whileItsItemIsStillThere_neverReachesThePatient(): Unit = runBlocking {
+    val scheduledAt = Instant.parse("2026-10-08T08:00:00Z")
+    val appointment = alicesAppointment(scheduledAt)
+    val carolUid = carolMayEditIn("PLANNING")
+    repository.notify(
+        aliceUid,
+        fromCarol(carolUid)
+            .copy(
+                kind = NotificationKind.APPOINTMENT_DELETED,
+                itemId = "appt-1",
+                title = listOf("Blood test"),
+                date = scheduledAt,
+            ),
+    )
+    awaitServerAck()
+
+    EmulatorTestData.signIn("alice")
+    assertTrue(repository.observeRecent(aliceUid).awaitFirst().isEmpty())
+    assertTrue(appointment.get(Source.SERVER).await().exists())
+  }
+
+  @Test
+  fun aNewerEdit_isNotifiedAgain_unseen_butARetryIsnt(): Unit = runBlocking {
+    EmulatorTestData.createRawDocument(
+        "users/$aliceUid/${SymptomRepositoryFirestore.COLLECTION}",
+        "sym-1",
+        """{"types": {"arrayValue": {"values": [{"stringValue": "NAUSEA"}]}},
+            "occurredAt": {"timestampValue": "$now"},
+            "createdAt": {"timestampValue": "$now"}}""",
+    )
+    val carolUid = carolMayEditIn("SYMPTOMS")
+    val edited = fromCarol(carolUid).copy(kind = NotificationKind.SYMPTOM_EDITED, itemId = "sym-1")
+    // What carol's phone does when she edits the symptom: the edit, then its notification
+    suspend fun carolEdits(notes: String) {
+      db.collection("users")
+          .document(aliceUid)
+          .collection(SymptomRepositoryFirestore.COLLECTION)
+          .document("sym-1")
+          .update(
+              mapOf(
+                  "notes" to notes,
+                  "editedBy" to carolUid,
+                  "editedByName" to "Carol",
+                  "editedAt" to FieldValue.serverTimestamp(),
+              )
+          )
+      repository.notify(aliceUid, edited)
+      awaitServerAck()
+    }
+    carolEdits("Worse after lunch")
+    EmulatorTestData.signIn("alice")
+    val first = repository.observeRecent(aliceUid).awaitFirst { it.isNotEmpty() }.single()
+    repository.markSeen(aliceUid, listOf(first.id))
+    awaitServerAck()
+
+    // The same edit, sent again: nothing changes
+    EmulatorTestData.signIn("carol")
+    repository.notify(aliceUid, edited)
+    awaitServerAck()
+    EmulatorTestData.signIn("alice")
+    assertTrue(repository.observeRecent(aliceUid).awaitFirst().single().seen)
+
+    // A newer edit: the card is new news
+    EmulatorTestData.signIn("carol")
+    carolEdits("Better in the evening")
+    EmulatorTestData.signIn("alice")
+    val again =
+        repository.observeRecent(aliceUid).awaitFirst { list -> list.any { !it.seen } }.single()
+    assertTrue(again.createdAt > first.createdAt)
+  }
+
   @Test
   fun notify_withANameTheRulesWouldRefuse_throws(): Unit = runBlocking {
     val carolUid = carolMayAddAlicesPrescriptions()
