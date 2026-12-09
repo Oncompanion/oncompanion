@@ -59,6 +59,9 @@
     <string name="planning_grid_past">Past</string>
     <!-- An entry read by screen readers (%1$s), then where it stands: "Happening now" or "Past" -->
     <string name="planning_grid_entry_state">%1$s, %2$s</string>
+    <!-- The ‹ › buttons in 3 days, read by screen readers -->
+    <string name="planning_previous_three_days">Previous 3 days</string>
+    <string name="planning_next_three_days">Next 3 days</string>
     <!-- On the hour grid, a block standing for the entries that don't fit beside the others -->
     <string name="planning_grid_more">+%1$d</string>
     <!-- The "+n" block read by screen readers: its day, how many entries it holds, then their titles -->

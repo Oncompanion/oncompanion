@@ -2,6 +2,10 @@
 
 package com.github.se.oncompanion.ui.planning
 
+import android.icu.text.DateIntervalFormat
+import android.icu.util.Calendar
+import android.icu.util.GregorianCalendar
+import android.icu.util.TimeZone
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,8 +48,10 @@ import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.formatDateHeading
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.full
+import java.text.FieldPosition
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Date
 import java.util.Locale
 
 /**
@@ -221,8 +228,9 @@ internal fun PlanningHeader(
 }
 
 /**
- * The month with ‹ Today › to move between periods, then, with [withDays], the week's days to pick
- * one.
+ * The period's title with ‹ Today › to move between periods, then, with [withDays], the week's days
+ * to pick one. The title is the month, or the range of days in 3 days and Week (see
+ * [periodRangeTitle]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -240,9 +248,13 @@ internal fun PlanningCalendar(
         Modifier.fillMaxWidth().padding(horizontal = Spacing.lg),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
+      val isHourGrid = state.view == PlanningView.THREE_DAYS || state.view == PlanningView.WEEK
       Text(
-          DateTimeFormatter.ofPattern("MMMM yyyy", locale).formatDateHeading(state.selectedDate),
-          Modifier.align(Alignment.CenterVertically),
+          if (isHourGrid) periodRangeTitle(state.period, today, locale)
+          else
+              DateTimeFormatter.ofPattern("MMMM yyyy", locale)
+                  .formatDateHeading(state.selectedDate),
+          Modifier.align(Alignment.CenterVertically).testTag(C.Tag.planning_period_title),
           style = MaterialTheme.typography.titleMedium,
       )
       PeriodButtons(state, actions)
@@ -266,6 +278,7 @@ internal fun PlanningCalendar(
 @Composable
 private fun PeriodButtons(state: PlanningUiState, actions: PlanningActions) {
   val isMonth = state.view == PlanningView.MONTH
+  val isThreeDays = state.view == PlanningView.THREE_DAYS
   Row(verticalAlignment = Alignment.CenterVertically) {
     val onAdd = actions.onAddAppointment?.takeIf { isMonth && state.canAdd }
     if (onAdd != null) {
@@ -279,7 +292,11 @@ private fun PeriodButtons(state: PlanningUiState, actions: PlanningActions) {
     }
     val previousLabel =
         stringResource(
-            if (isMonth) R.string.planning_previous_month else R.string.planning_previous_week
+            when {
+              isMonth -> R.string.planning_previous_month
+              isThreeDays -> R.string.planning_previous_three_days
+              else -> R.string.planning_previous_week
+            }
         )
     TextButton(
         actions.onPreviousPeriod,
@@ -296,7 +313,13 @@ private fun PeriodButtons(state: PlanningUiState, actions: PlanningActions) {
       Text(stringResource(R.string.planning_today))
     }
     val nextLabel =
-        stringResource(if (isMonth) R.string.planning_next_month else R.string.planning_next_week)
+        stringResource(
+            when {
+              isMonth -> R.string.planning_next_month
+              isThreeDays -> R.string.planning_next_three_days
+              else -> R.string.planning_next_week
+            }
+        )
     TextButton(
         actions.onNextPeriod,
         Modifier.testTag(C.Tag.planning_next).semantics { contentDescription = nextLabel },
@@ -306,6 +329,33 @@ private fun PeriodButtons(state: PlanningUiState, actions: PlanningActions) {
     }
   }
 }
+
+/**
+ * The days of [period] as [locale] writes a range: "7 – 9 December" in British English, "Dec 29,
+ * 2026 – Jan 4, 2027" in American English, with the year only when they aren't all in [today]'s
+ * year. The last day stops at 31 December 9999.
+ */
+@Composable
+internal fun periodRangeTitle(period: PlanningPeriod, today: LocalDate, locale: Locale): String {
+  val last = minOf(period.end, PlanningDates.END_OF_MAX_DAY).minusDays(1)
+  val thisYear = period.start.year == today.year && last.year == today.year
+  return remember(period, thisYear, locale) {
+    DateIntervalFormat.getInstance(if (thisYear) "dMMMM" else "yMMMMd", locale)
+        .format(period.start.calendarDay(), last.calendarDay(), StringBuffer(), FieldPosition(0))
+        .toString()
+  }
+}
+
+/**
+ * This day in a Gregorian calendar with no switch to Julian dates, as `java.time` counts them, so a
+ * day of year 1 reads as itself.
+ */
+private fun LocalDate.calendarDay(): Calendar =
+    GregorianCalendar(TimeZone.GMT_ZONE).apply {
+      gregorianChange = Date(Long.MIN_VALUE)
+      clear()
+      set(year, monthValue - 1, dayOfMonth)
+    }
 
 private fun PlanningView.label(): Int =
     when (this) {
