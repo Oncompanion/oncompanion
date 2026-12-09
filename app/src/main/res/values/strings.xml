@@ -236,6 +236,9 @@
     <!-- The caregiver's read-only medications card (design: M3, "Medications, read-only"): "Medications today · 4" -->
     <string name="caregiver_overview_medications">Medications today</string>
     <string name="caregiver_overview_medications_count">Medications today · %1$d</string>
+    <!-- The caregiver's Today card when nothing shared is coming while the patient keeps their events private: the day may not be free -->
+    <string name="caregiver_overview_nothing_shared_today">Nothing shared today</string>
+    <string name="caregiver_overview_nothing_else_shared_today">Nothing else shared today</string>
     <!-- What the caregiver may add for the patient (design: M3, "Help Alex sheet"): the pill and the sheet's title -->
     <string name="caregiver_help_title">Help %1$s</string>
     <string name="caregiver_help_symptom">Log a symptom for %1$s</string>

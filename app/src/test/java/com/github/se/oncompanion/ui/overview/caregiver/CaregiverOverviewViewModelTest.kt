@@ -179,6 +179,19 @@ class CaregiverOverviewViewModelTest {
   }
 
   @Test
+  fun hidesEvents_onlyWhileThePatientKeepsTheirEventsPrivate() {
+    val cases =
+        listOf(
+            setOf(PLANNING, CarePermission.EVENTS) to false,
+            setOf(PLANNING, PRESCRIPTIONS, SYMPTOMS) to true,
+        )
+    for ((shared, expected) in cases) {
+      val state = viewModel(FollowedPatient(*shared.toTypedArray())).uiState.value
+      assertEquals(shared.toString(), expected, state.hidesEvents)
+    }
+  }
+
+  @Test
   fun planningShared_showsThePatientsNextUp_readFromTheirPlanning() {
     val planning =
         planning(appointment("chemo", now.plusDays(2)), appointment("past", now.minusHours(2)))

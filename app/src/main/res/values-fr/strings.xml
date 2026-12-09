@@ -441,6 +441,8 @@
     <string name="caregiver_overview_error_title">Impossible de charger la journée de %1$s</string>
     <string name="caregiver_overview_medications">Médicaments du jour</string>
     <string name="caregiver_overview_medications_count">Médicaments du jour · %1$d</string>
+    <string name="caregiver_overview_nothing_shared_today">Rien de partagé aujourd’hui</string>
+    <string name="caregiver_overview_nothing_else_shared_today">Rien d’autre de partagé aujourd’hui</string>
     <string name="caregiver_help_title">Aider %1$s</string>
     <string name="caregiver_help_symptom">Noter un symptôme pour %1$s</string>
     <string name="caregiver_help_prescription">Ajouter une ordonnance pour %1$s</string>

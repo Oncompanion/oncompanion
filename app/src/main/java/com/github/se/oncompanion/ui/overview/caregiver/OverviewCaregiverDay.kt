@@ -27,6 +27,7 @@ import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.carecircle.label
 import com.github.se.oncompanion.ui.common.LakeMessageState
+import com.github.se.oncompanion.ui.common.hiddenPlanningText
 import com.github.se.oncompanion.ui.overview.MedicationsCard
 import com.github.se.oncompanion.ui.overview.NextUpCard
 import com.github.se.oncompanion.ui.overview.NothingPlannedCard
@@ -132,7 +133,7 @@ private fun SharedSections(
     when {
       visibility == SectionVisibility.PRIVATE -> PrivateCard(section, patientName)
       // The other shared sections get their cards in the next steps of the redesign
-      section == CarePermission.PLANNING -> PlanningCard(uiState, actions)
+      section == CarePermission.PLANNING -> PlanningCard(uiState, patientName, actions)
       // Like the patient's card, none on a day without medications: the tile stays instead
       section == CarePermission.PRESCRIPTIONS && uiState.showsMedications ->
           MedicationsCard(
@@ -149,13 +150,25 @@ private fun SharedSections(
 
 /**
  * Next up, or when the patient has nothing coming "Nothing planned today", or "Nothing else today"
- * once something planned today has started.
+ * once something planned today has started; "Nothing shared today" when the patient keeps their
+ * events private, as Next up can't know their day is free.
  */
 @Composable
-private fun PlanningCard(uiState: CaregiverOverviewUiState, actions: CaregiverOverviewActions) {
+private fun PlanningCard(
+    uiState: CaregiverOverviewUiState,
+    patientName: String,
+    actions: CaregiverOverviewActions,
+) {
   val nextUp = uiState.nextUp
   if (nextUp == null) {
-    NothingPlannedCard(uiState.dayStarted, actions.onOpenPlanning, Modifier)
+    NothingPlannedCard(
+        uiState.dayStarted,
+        actions.onOpenPlanning,
+        Modifier,
+        hidden =
+            if (uiState.hidesEvents) hiddenPlanningText(patientName, setOf(CarePermission.EVENTS))
+            else null,
+    )
     return
   }
   NextUpCard(
