@@ -81,7 +81,7 @@ import kotlinx.coroutines.launch
  * @property onAddAppointment opens the appointment form on a day; `null` when adding isn't offered
  * @property onItemClick opens an entry; `null` when entries can't be opened
  * @property canOpenItem whether an entry can be opened
- * @property onSelectView shows another view: List or Week
+ * @property onSelectView shows another view: List, 3 days or Week
  * @property onOpenInList shows a day of a grid in the List, with the keys of the entries tapped
  * @property doseActions ticks today's doses and opens their sheet; `null` shows no dose button. A
  *   caregiver's planning gets them too, but lists no medication to tick, so it shows none
@@ -241,13 +241,13 @@ fun PlanningContent(
   // clear of the button (a floating action never covers another one)
   var addHeight by remember { mutableStateOf(0.dp) }
   val listEnd = if (floatingAdd) addHeight + Spacing.lg * 2 else Spacing.lg
-  val isWeek = state.view == PlanningView.WEEK
-  // Only List and Week are built: the other views say they're coming and the current one stays
+  val isGrid = state.view in GRID_VIEWS
+  // Month isn't built: it says it's coming and the current view stays
   val snackbar = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
   val comingSoon = stringResource(R.string.planning_view_coming_soon)
   val onSelectView: (PlanningView) -> Unit = { view ->
-    if (view == PlanningView.LIST || view == PlanningView.WEEK) {
+    if (view == PlanningView.LIST || view in GRID_VIEWS) {
       actions.onSelectView(view)
     } else {
       scope.launch {
@@ -294,8 +294,8 @@ fun PlanningContent(
     Box(Modifier.fillMaxSize().padding(innerPadding)) {
       // On short screens, keep the floating action clear of the scrolling calendar and agenda.
       Column(Modifier.padding(end = if (compact && floatingAdd) FLOATING_ADD_ROOM else 0.dp)) {
-        if (isWeek) {
-          PlanningWeek(
+        if (isGrid) {
+          PlanningHourGrid(
               state,
               zoneId,
               locale,
@@ -618,16 +618,16 @@ private fun CachedAgenda(
 }
 
 /**
- * The Week grid of [state]'s period under the controls of [top], or what stands in for it: the
- * not-shared message for a caregiver, then placeholders while nothing is read yet, or the error and
- * its Retry.
+ * The hour grid of [state]'s period, 3 days or Week, under the controls of [top], or what stands in
+ * for it: the not-shared message for a caregiver, then placeholders while nothing is read yet, or
+ * the error and its Retry.
  *
  * @param gridEnd room below the end of the day, for the floating Add button
  * @param scrollsTop whether [top] scrolls away above the grid, on a short window or at a large
  *   font, so the hours keep the whole height
  */
 @Composable
-private fun PlanningWeek(
+private fun PlanningHourGrid(
     state: PlanningUiState,
     zoneId: ZoneId,
     locale: Locale,
@@ -683,10 +683,10 @@ private fun PlanningWeek(
           if (state.hasError) PlanningErrorCard(errorTitle, actions.onRetry)
           val local = now.atZone(zoneId)
           PlanningGrid(
-              PlanningView.WEEK,
+              state.view,
               state.gridDays,
               state.itemsByDay,
-              WeekSizes,
+              HourGridSizes,
               state.today,
               zoneId,
               locale,
@@ -789,3 +789,6 @@ private val ROW_MAX_WIDTH = 512.dp
 
 /** Room kept at the end of a compact row for the floating Add button beside it. */
 private val FLOATING_ADD_ROOM = 88.dp
+
+/** The views drawn as an hour grid. */
+private val GRID_VIEWS = setOf(PlanningView.THREE_DAYS, PlanningView.WEEK)

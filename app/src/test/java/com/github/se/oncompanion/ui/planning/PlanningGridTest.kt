@@ -77,7 +77,7 @@ class PlanningGridTest {
             view = PlanningView.WEEK,
             days = week,
             itemsByDay = items.groupBy { it.timing.dateIn(zone) },
-            sizes = WeekSizes,
+            sizes = HourGridSizes,
             today = monday,
             zoneId = zone,
             locale = Locale.ENGLISH,

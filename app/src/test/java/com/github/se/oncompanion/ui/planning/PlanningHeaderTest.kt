@@ -125,18 +125,16 @@ class PlanningHeaderTest {
   }
 
   @Test
-  fun otherViewsSayTheyAreComingAndTheListStays() {
+  fun monthSaysItIsComingAndTheListStays() {
     render()
     compose.onNodeWithTag(C.Tag.planning_view_list).assertIsSelected()
-    for (view in listOf(PlanningView.THREE_DAYS, PlanningView.MONTH)) {
-      compose.onNodeWithTag(view.tag()).performClick()
-      compose.onNodeWithText("This view is coming soon.").assertIsDisplayed()
-      compose.onNodeWithTag(view.tag()).assertIsNotSelected()
-      compose.onNodeWithTag(C.Tag.planning_view_list).assertIsSelected()
-      // The message goes away on its own
-      compose.mainClock.advanceTimeBy(10_000)
-      compose.onNodeWithText("This view is coming soon.").assertDoesNotExist()
-    }
+    compose.onNodeWithTag(PlanningView.MONTH.tag()).performClick()
+    compose.onNodeWithText("This view is coming soon.").assertIsDisplayed()
+    compose.onNodeWithTag(PlanningView.MONTH.tag()).assertIsNotSelected()
+    compose.onNodeWithTag(C.Tag.planning_view_list).assertIsSelected()
+    // The message goes away on its own
+    compose.mainClock.advanceTimeBy(10_000)
+    compose.onNodeWithText("This view is coming soon.").assertDoesNotExist()
   }
 
   @Test

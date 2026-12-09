@@ -121,12 +121,13 @@ internal fun gridBlocks(
 
 /**
  * How many entries the grid of [view] places side by side before it shows "+n", so each keeps room
- * for its title: a week's narrow columns hold 2, and only 1 with [fontScale] at [LARGE_FONT_SCALE]
- * or more. Views without an hour grid get 1.
+ * for its title: 3 days hold 3 and a week's narrow columns 2, one fewer with [fontScale] at
+ * [LARGE_FONT_SCALE] or more. Views without an hour grid get 1.
  */
 internal fun maxLanes(view: PlanningView, fontScale: Float): Int {
   val large = fontScale >= LARGE_FONT_SCALE
   return when (view) {
+    PlanningView.THREE_DAYS -> if (large) 2 else 3
     PlanningView.WEEK -> if (large) 1 else 2
     else -> 1
   }
