@@ -475,7 +475,6 @@ class M1EndToEndTest {
       device.openNotification()
       val notification = device.wait(Until.findObject(By.text("Alex · Community workshop")), 5_000)
       assertTrue("The Android shade shows the caregiver event notification", notification != null)
-      device.takeScreenshot(File(context.cacheDir, "caregiver-event-notification.png"))
       notification.click()
       ui.waitFor(
               hasTestTag(C.Tag.event_detail_screen),
@@ -488,8 +487,6 @@ class M1EndToEndTest {
           )
           .performScrollTo()
           .assertIsDisplayed()
-      UiDevice.getInstance(instrumentation)
-          .takeScreenshot(File(context.cacheDir, "caregiver-event-detail.png"))
     } finally {
       ReminderSchedulerProvider.scheduler.cancel(key)
       opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
