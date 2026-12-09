@@ -526,7 +526,8 @@ class JoinCareCircleScreenTest {
     node(C.Tag.join_circle_join_button).revealForLargeText().performClick()
     composeTestRule.showKeyboard(0)
     composeTestRule.runOnIdle {
-      state = JoinCareCircleUiState(joinedPatientFirstName = "Anne-Marie")
+      state =
+          JoinCareCircleUiState(phase = JoinPhase.Joined("Anne-Marie", wasAlreadyMember = false))
     }
     node(C.Tag.join_circle_continue).revealForLargeText()
     composeTestRule.assertReadable(C.Tag.join_circle_continue)
