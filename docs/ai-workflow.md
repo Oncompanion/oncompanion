@@ -54,6 +54,9 @@ the repository.
   by each person. Impeccable reads PRODUCT.md and DESIGN.md, so a proposal grows out of our "Morning on the
   lake" identity instead of a generic Material screen.
 - Claude Code's built-in `/code-review` and `/simplify` commands check a diff for bugs and for clean-ups.
+- Some of us also install personal skills in `~/.claude/`, for example
+  [mattpocock-skills](https://github.com/mattpocock/skills) (`code-review` against our standards and the
+  issue, `grilling` to stress-test a plan). They add to AGENTS.md; they never replace it.
 
 ## The workflow, step by step
 
