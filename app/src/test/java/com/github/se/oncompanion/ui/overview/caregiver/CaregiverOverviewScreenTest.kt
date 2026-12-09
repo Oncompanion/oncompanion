@@ -26,6 +26,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -1147,7 +1148,6 @@ class CaregiverOverviewScreenTest {
     val routes =
         mapOf(
             HelpAction.LOG_SYMPTOM to "symptoms_add",
-            HelpAction.ADD_PRESCRIPTION to "prescriptions_scan",
             // Today, at the Overview's time
             HelpAction.ADD_APPOINTMENT to "appointment_add?date=2026-10-03",
         )
@@ -1169,6 +1169,70 @@ class CaregiverOverviewScreenTest {
       compose.onNodeWithTag(C.Tag.caregiver_help_sheet).assertDoesNotExist()
       assertEquals(action.name, listOf(route), navigated)
     }
+  }
+
+  @Test
+  fun thePrescriptionRow_opensScanOrType_inPlace_andEachSlidesTheSheetDownToItsScreen() {
+    val ways =
+        mapOf(
+            C.Tag.prescriptions_scan_button to "prescriptions_scan",
+            C.Tag.prescriptions_enter_manually_button to "prescriptions_add",
+        )
+    showAlexsOverview(alexWhoLets(PRESCRIPTIONS))
+    for ((button, route) in ways) {
+      navigated.clear()
+      openHelp()
+      compose.onNodeWithTag(button).assertDoesNotExist()
+
+      // The row opens the choice under it, the sheet stays, and a second tap folds it again
+      helpRow(HelpAction.ADD_PRESCRIPTION).performClick()
+      compose.onNodeWithTag(C.Tag.caregiver_help_sheet).assertIsDisplayed()
+      compose.onNodeWithTag(button).assertIsDisplayed()
+      assertEquals(emptyList<String>(), navigated)
+      helpRow(HelpAction.ADD_PRESCRIPTION).performClick()
+      compose.onNodeWithTag(button).assertDoesNotExist()
+
+      helpRow(HelpAction.ADD_PRESCRIPTION).performClick()
+      compose.onNodeWithTag(button).performScrollTo().performClick()
+      compose.waitForIdle()
+      compose.onNodeWithTag(C.Tag.caregiver_help_sheet).assertDoesNotExist()
+      assertEquals(button, listOf(route), navigated)
+    }
+  }
+
+  @Test
+  fun thePrescriptionChoice_staysOpenAcrossRotation() {
+    val restoration = StateRestorationTester(compose)
+    restoration.setContent {
+      OncompanionTheme {
+        HelpSheetContent(
+            listOf(HelpAction.ADD_PRESCRIPTION),
+            "Alex",
+            onHelp = {},
+            onScanPrescription = {},
+        )
+      }
+    }
+    helpRow(HelpAction.ADD_PRESCRIPTION).performClick()
+    restoration.emulateSavedInstanceStateRestore()
+    compose.onNodeWithTag(C.Tag.prescriptions_scan_button).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.prescriptions_enter_manually_button).assertIsDisplayed()
+  }
+
+  @Test
+  fun alexTakesPrescriptionsBack_whileTheChoiceIsOpen_itGoesWithTheRow() {
+    val alex = alexWhoLets(PRESCRIPTIONS, PLANNING)
+    showAlexsOverview(alex)
+    openHelp()
+    helpRow(HelpAction.ADD_PRESCRIPTION).performClick()
+    compose.onNodeWithTag(C.Tag.prescriptions_scan_button).assertIsDisplayed()
+
+    alex.shares(PLANNING, PRESCRIPTIONS, SYMPTOMS, canAdd = setOf(PLANNING))
+    compose.waitForIdle()
+    helpRow(HelpAction.ADD_PRESCRIPTION).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.prescriptions_scan_button).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.prescriptions_enter_manually_button).assertDoesNotExist()
+    assertEquals(emptyList<String>(), navigated)
   }
 
   @Test
