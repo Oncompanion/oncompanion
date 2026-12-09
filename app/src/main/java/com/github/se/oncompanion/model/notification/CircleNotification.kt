@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.model.notification
 
 import com.github.se.oncompanion.model.carecircle.CarePermission
+import com.github.se.oncompanion.model.symptom.SymptomType
 import java.time.Duration
 import java.time.Instant
 
@@ -113,7 +114,8 @@ data class CircleNotification(
 ) {
   /**
    * Whether firestore.rules accept it: an item, an actor, a first name like a profile's, and a
-   * title and a date for a deletion only.
+   * title and a date for a deletion only. No part of the title is blank, except the name of a
+   * deleted symptom's "Other", "" when it has none.
    */
   fun isValid(): Boolean =
       itemId.isNotBlank() &&
@@ -121,8 +123,16 @@ data class CircleNotification(
           actorFirstName.isNotBlank() &&
           actorFirstName.length <= MAX_ACTOR_NAME_LENGTH &&
           if (kind.action == NotificationAction.DELETED) {
-            title.isNotEmpty() && title.none { it.isBlank() } && date != null
+            title.isNotEmpty() &&
+                (if (endsWithUnnamedOther()) title.dropLast(1) else title).none { it.isBlank() } &&
+                date != null
           } else title.isEmpty() && date == null
+
+  /** Whether [title] is a deleted symptom's whose "Other" has no name: its last part is "". */
+  private fun endsWithUnnamedOther(): Boolean =
+      kind == NotificationKind.SYMPTOM_DELETED &&
+          title.last().isEmpty() &&
+          SymptomType.OTHER.name in title.dropLast(1)
 
   /** Its document ID: one addition or decision has exactly one, so it is never stored twice. */
   val id: String
