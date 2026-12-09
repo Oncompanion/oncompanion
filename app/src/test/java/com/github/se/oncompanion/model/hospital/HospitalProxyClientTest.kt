@@ -153,6 +153,13 @@ class HospitalProxyClientTest {
       )
       tokens.app = "app-token"
     }
+    // The ID token's limit is 7 characters shorter than the App Check token's ("Bearer ")
+    tokens.id = "x".repeat(8186)
+    assertEquals(
+        HospitalProxyResult.Failure(HospitalProxyError.AUTHENTICATION),
+        client.search("Genève"),
+    )
+    tokens.id = "id-token"
     tokens.authFailure = IOException("sensitive exception")
     assertEquals(
         HospitalProxyResult.Failure(HospitalProxyError.AUTHENTICATION),
