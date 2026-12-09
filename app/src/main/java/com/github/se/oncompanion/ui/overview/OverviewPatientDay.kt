@@ -312,6 +312,15 @@ internal fun MedicationsCard(
             )
           }
         }
+        if (medications.isEmpty()) {
+          // Only the caregiver's card shows on such a day: the patient's has none
+          Text(
+              stringResource(R.string.caregiver_overview_no_medications),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.testTag(C.Tag.caregiver_overview_no_medications),
+          )
+        }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
           medications.take(MEDICATIONS_SHOWN).forEach { MedicationRow(it, doseActions) }
         }

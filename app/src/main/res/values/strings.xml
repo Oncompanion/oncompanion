@@ -248,6 +248,8 @@
     <string name="caregiver_overview_error_title">Couldn\'t load %1$s\'s day</string>
     <!-- The caregiver's read-only medications card (design: M3, "Medications, read-only"): "Medications today · 4" -->
     <string name="caregiver_overview_medications">Medications today</string>
+    <!-- On the caregiver's medications card when the patient has nothing to take today -->
+    <string name="caregiver_overview_no_medications">No medications to take today</string>
     <string name="caregiver_overview_medications_count">Medications today · %1$d</string>
     <!-- What the caregiver may add for the patient (design: M3, "Help Alex sheet"): the pill and the sheet's title -->
     <string name="caregiver_help_title">Help %1$s</string>

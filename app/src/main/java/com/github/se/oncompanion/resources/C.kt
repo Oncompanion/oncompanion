@@ -196,6 +196,7 @@ object C {
     // Caregiver Overview
     const val caregiver_overview_screen = "caregiver_overview_screen"
     const val caregiver_overview_day_title = "caregiver_overview_day_title"
+    const val caregiver_overview_no_medications = "caregiver_overview_no_medications"
     const val caregiver_overview_shared_only = "caregiver_overview_shared_only"
     /** The day's cards, together, as the guided tour rings them. */
     const val caregiver_overview_shared_day = "caregiver_overview_shared_day"

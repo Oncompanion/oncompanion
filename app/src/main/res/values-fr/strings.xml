@@ -463,6 +463,7 @@
     <string name="caregiver_overview_private">%1$s garde ces informations privées</string>
     <string name="caregiver_overview_error_title">Impossible de charger la journée de %1$s</string>
     <string name="caregiver_overview_medications">Médicaments du jour</string>
+    <string name="caregiver_overview_no_medications">Aucun médicament à prendre aujourd’hui</string>
     <string name="caregiver_overview_medications_count">Médicaments du jour · %1$d</string>
     <string name="caregiver_help_title">Aider %1$s</string>
     <string name="caregiver_help_symptom">Noter un symptôme pour %1$s</string>
