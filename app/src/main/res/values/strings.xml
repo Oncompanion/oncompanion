@@ -55,6 +55,10 @@
     <string name="planning_error_hint">Please try again.</string>
     <!-- An entry on the hour grid, read by screen readers: its day, type, title, start and end times -->
     <string name="planning_grid_entry">%1$s, %2$s, %3$s, %4$s to %5$s</string>
+    <!-- An entry on the hour grid that is over, read by screen readers after the entry: "…, 10:00 to 11:00, Past" -->
+    <string name="planning_grid_past">Past</string>
+    <!-- An entry read by screen readers (%1$s), then where it stands: "Happening now" or "Past" -->
+    <string name="planning_grid_entry_state">%1$s, %2$s</string>
     <!-- On the hour grid, a block standing for the entries that don't fit beside the others -->
     <string name="planning_grid_more">+%1$d</string>
     <!-- The "+n" block read by screen readers: its day, how many entries it holds, then their titles -->

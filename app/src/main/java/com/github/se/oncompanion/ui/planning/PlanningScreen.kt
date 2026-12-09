@@ -725,7 +725,6 @@ private fun PlanningHourGrid(
             )
           }
           if (state.hasError) PlanningErrorCard(errorTitle, actions.onRetry)
-          val local = now.atZone(zoneId)
           PlanningGrid(
               state.view,
               state.gridDays,
@@ -734,7 +733,7 @@ private fun PlanningHourGrid(
               state.today,
               zoneId,
               locale,
-              nowMinute = local.hour * 60 + local.minute,
+              now = now,
               onOpenInList = actions.onOpenInList,
               modifier = if (scrolls) Modifier.height(viewport) else Modifier.weight(1f),
               gridEnd = gridEnd,

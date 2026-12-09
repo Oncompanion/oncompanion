@@ -309,4 +309,22 @@ class PlanningGridLayoutTest {
         )
     for ((block, expected) in cases) assertEquals(expected, listJump(block, zone))
   }
+
+  @Test
+  fun theNowPillHidesOnlyTheHourLabelItCovers() {
+    val hours = (2 until 24 step 2).toList()
+    // (now, minutes the pill covers) to the hour hidden
+    val cases =
+        listOf(
+            (14 * 60 + 20 to 25) to 14,
+            (14 * 60 + 40 to 25) to null,
+            (13 * 60 + 50 to 25) to 14,
+            (0 to 25) to null,
+            (23 * 60 + 59 to 25) to null,
+            (22 * 60 + 30 to 45) to 22,
+        )
+    for ((input, expected) in cases) {
+      assertEquals("$input", expected, coveredHour(hours, input.first, input.second))
+    }
+  }
 }
