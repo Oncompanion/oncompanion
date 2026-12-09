@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.ui.planning
 
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,10 +10,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
+import androidx.lifecycle.SavedStateHandle
+import androidx.navigation.testing.TestNavHostController
+import androidx.test.core.app.ApplicationProvider
+import com.github.se.oncompanion.domain.planning.ownPlanning
+import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
+import com.github.se.oncompanion.model.planning.PlanningRange
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.resources.C
@@ -22,11 +32,14 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertTextIsNotClipped
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
+import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,7 +47,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Tests of moving between the periods of the hour grids: the range in the header, and swiping. */
+/**
+ * Tests of moving between the periods of the hour grids: the range in the header, swiping, and the
+ * card of a period with nothing planned.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
 class PlanningPeriodNavTest {
@@ -190,27 +206,182 @@ class PlanningPeriodNavTest {
     assertEquals(emptyList<String>(), calls)
   }
 
+  // A period with nothing planned
+
+  private val card
+    get() = compose.onNodeWithTag(C.Tag.planning_grid_empty)
+
+  @Test
+  fun anEmptyPeriodSaysSoWithTheNextEntryWhenThereIsOne() {
+    val nextWeek = entry("n", "Oncology check-up", LocalDate.of(2026, 12, 16), 10)
+    val tooFar = entry("f", "Scan", monday.plusWeeks(1 + NEXT_ENTRY_WEEKS), 10)
+    val cases =
+        listOf(
+            state(PlanningView.WEEK, listOf(nextWeek, tooFar)) to
+                "Nothing planned this week, Next: Oncology check-up, Wed, Dec 16 at 10:00.",
+            state(PlanningView.THREE_DAYS, listOf(tooFar)) to "Nothing planned these 3 days",
+            state(PlanningView.WEEK) to "Nothing planned this week",
+        )
+    for ((state, read) in cases) {
+      render(state)
+      card.assertIsDisplayed()
+      assertEquals(
+          read,
+          card.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString(),
+      )
+    }
+  }
+
+  @Test
+  fun theCardLeavesTheTimeAndItsLineInSight() {
+    for (view in listOf(PlanningView.THREE_DAYS, PlanningView.WEEK)) {
+      render(state(view))
+      val pill = compose.onNodeWithTag(C.Tag.planning_grid_now).getBoundsInRoot()
+      val box = card.getBoundsInRoot()
+      // Beside the hours, and below the time's line
+      assertTrue("$view: $box covers $pill", box.left >= pill.right && box.top > pill.bottom)
+    }
+  }
+
+  @Test
+  fun aPeriodWithAnEntryOrNotReadYetHasNoCard() {
+    val night =
+        PlanningItem(
+            PlanningSource.Event("night"),
+            PlanningTiming.Timed(
+                monday.minusDays(1).atTime(22, 0).atZone(zone).toInstant(),
+                monday.atTime(2, 0).atZone(zone).toInstant(),
+            ),
+            "Night shift",
+        )
+    val cases =
+        listOf(
+            state(PlanningView.WEEK, listOf(entry("a", "Check-up", today, 10))),
+            // Starting on the Sunday before, it runs into Monday
+            state(PlanningView.WEEK, listOf(night)),
+            state(PlanningView.WEEK, isLoading = true),
+            state(PlanningView.WEEK, hasError = true),
+        )
+    for (state in cases) {
+      render(state)
+      card.assertDoesNotExist()
+    }
+  }
+
+  @Test
+  fun medicationsAloneLeaveTheGridEmpty() {
+    val medication =
+        PlanningItem(
+            PlanningSource.Medication("p", "m"),
+            PlanningTiming.DateOnly(today),
+            "Ondansetron",
+        )
+    render(state(PlanningView.WEEK, listOf(medication)))
+    card.assertIsDisplayed()
+  }
+
   private fun assertLandscapeFits(fontScale: Float, darkTheme: Boolean = false) {
-    render(state(PlanningView.WEEK), fontScale, darkTheme)
+    val next = entry("n", "Oncology check-up", LocalDate.of(2026, 12, 16), 10)
+    render(state(PlanningView.WEEK, listOf(next)), fontScale, darkTheme)
     compose.onNodeWithTag(C.Tag.planning_period_title).assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.planning_next).assertIsFullyVisible()
-    compose
-        .onNodeWithTag(C.Tag.planning_period_title, useUnmergedTree = true)
-        .assertTextIsNotClipped()
+    card.performScrollTo().assertIsFullyVisible()
+    val texts =
+        compose.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and
+                (hasAnyAncestor(hasTestTag(C.Tag.planning_grid_empty)) or
+                    hasTestTag(C.Tag.planning_period_title)),
+            useUnmergedTree = true,
+        )
+    for (index in 0 until texts.fetchSemanticsNodes().size) texts[index].assertTextIsNotClipped()
   }
 
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE)
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun landscapeKeepsTheRangeWhole() = assertLandscapeFits(1f)
+  fun landscapeKeepsTheRangeAndTheCardWhole() = assertLandscapeFits(1f)
 
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE)
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun landscapeAtDoubleFontKeepsTheRangeWhole() = assertLandscapeFits(2f)
+  fun landscapeAtDoubleFontKeepsTheRangeAndTheCardWhole() = assertLandscapeFits(2f)
 
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE)
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun landscapeInDarkThemeKeepsTheRangeWhole() = assertLandscapeFits(1f, darkTheme = true)
+  fun landscapeInDarkThemeKeepsTheRangeAndTheCardWhole() = assertLandscapeFits(1f, darkTheme = true)
+
+  @Test
+  fun theGridsLoadTheWeeksAfterThemForTheNextEntry() {
+    val weeks = NEXT_ENTRY_WEEKS
+    val cases =
+        listOf(
+            state(PlanningView.WEEK) to
+                PlanningRange(monday, monday.plusDays(7).plusWeeks(weeks), zone),
+            state(PlanningView.THREE_DAYS) to
+                PlanningRange(today, today.plusDays(3).plusWeeks(weeks), zone),
+            // Month loads its weeks only
+            state(PlanningView.MONTH) to
+                PlanningRange(LocalDate.of(2026, 11, 30), LocalDate.of(2027, 1, 4), zone),
+            // Never past 31 December 9999
+            state(PlanningView.WEEK, selected = LocalDate.of(9999, 12, 31)) to
+                PlanningRange(LocalDate.of(9999, 12, 27), LocalDate.of(10000, 1, 1), zone),
+        )
+    for ((state, range) in cases) assertEquals("${state.view}", range, state.loadedRange(zone))
+  }
+}
+
+/** Tests of moving between periods on [PlanningScreen], with its ViewModel. */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = PHONE)
+class PlanningPeriodNavScreenTest {
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+  private val zone = ZoneId.of("Europe/Zurich")
+  private val today = LocalDate.of(2026, 12, 9)
+  // In two weeks: the next entry after this week
+  private val checkUp =
+      PlanningItem(
+          PlanningSource.Appointment("a"),
+          PlanningTiming.Timed(
+              today.plusWeeks(2).atTime(10, 0).atZone(zone).toInstant(),
+              today.plusWeeks(2).atTime(11, 0).atZone(zone).toInstant(),
+          ),
+          "Oncology check-up",
+      )
+
+  private fun viewModel() =
+      PlanningViewModel(
+          ownPlanning(FakePlanningRepository().apply { items.value = listOf(checkUp) }),
+          Clock.fixed(today.atTime(9, 0).atZone(zone).toInstant(), zone),
+          zone,
+          SavedStateHandle(),
+      )
+
+  private fun show(vm: PlanningViewModel) {
+    compose.setContent {
+      OncompanionTheme {
+        PlanningScreen(
+            NavigationActions(TestNavHostController(ApplicationProvider.getApplicationContext())),
+            vm,
+            onOpenAppointment = {},
+            onOpenEvent = {},
+            onOpenMedication = { _, _ -> },
+        )
+      }
+    }
+  }
+
+  @Test
+  fun anEmptyWeekNamesTheNextEntryAndASwipeReachesIt() {
+    val vm = viewModel()
+    show(vm)
+    compose.onNodeWithTag(C.Tag.planning_view_week).performClick()
+    compose
+        .onNodeWithTag(C.Tag.planning_grid_empty)
+        .assertIsDisplayed()
+        .assertTextContains("Oncology check-up", substring = true)
+    repeat(2) { compose.onNodeWithTag(C.Tag.planning_grid).performTouchInput { swipeLeft() } }
+    compose.runOnIdle { assertEquals(today.plusWeeks(2), vm.uiState.value.selectedDate) }
+    compose.onNodeWithTag(C.Tag.planning_grid_empty).assertDoesNotExist()
+  }
 }

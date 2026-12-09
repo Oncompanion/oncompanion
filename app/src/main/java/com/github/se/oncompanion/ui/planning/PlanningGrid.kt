@@ -84,7 +84,8 @@ internal val HourGridSizes = PlanningGridSizes(46.dp, 33.dp, 33.dp * 1.45f, 2)
  * is outlined in the primary color, as the List's rows say ([statusAt]). Tapping a block calls
  * [onOpenInList] with the day the List shows and the keys of the entries it stands for (see
  * [listJump]). The day ends [gridEnd] above the bottom, so its last hours can scroll clear of a
- * floating button.
+ * floating button. The [overlay] lies over the day columns on screen, beside the hours, so it never
+ * covers the pill of the time.
  *
  * @throws IllegalArgumentException if [days] is empty
  */
@@ -101,6 +102,7 @@ internal fun PlanningGrid(
     onOpenInList: (LocalDate, Set<String>) -> Unit,
     modifier: Modifier = Modifier,
     gridEnd: Dp = 0.dp,
+    overlay: @Composable BoxScope.() -> Unit = {},
 ) {
   require(days.isNotEmpty()) { "The grid needs at least one day" }
   val density = LocalDensity.current
@@ -241,6 +243,7 @@ internal fun PlanningGrid(
           )
         }
       }
+      Box(Modifier.matchParentSize().padding(start = timeColumn), content = overlay)
     }
   }
 }

@@ -165,6 +165,22 @@ internal fun listJump(block: PlanningGridBlock, zoneId: ZoneId): PlanningListJum
 }
 
 /**
+ * Whether an appointment or event of [itemsByDay] shows on one of [days], counting an entry that
+ * starts before them and runs into them, as the grid draws it.
+ */
+internal fun hasGridEntries(
+    itemsByDay: Map<LocalDate, List<PlanningItem>>,
+    days: List<LocalDate>,
+    zoneId: ZoneId,
+): Boolean {
+  if (days.isEmpty()) return false
+  val until = days.last().plusDays(1)
+  return itemsByDay.values.any { items ->
+    items.any { daySegments(it, zoneId, days.first(), until).isNotEmpty() }
+  }
+}
+
+/**
  * The hour among [hours] whose label the time pill at [nowMinute] covers, the pill being
  * [coveredMinutes] tall, or null when it covers none: that label is left out rather than drawn
  * under the pill.
