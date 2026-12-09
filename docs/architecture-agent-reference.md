@@ -201,6 +201,11 @@ a terminated instance. The next session obtains a fresh `getInstance()` with nor
 offline caching. No remote documents are deleted. Repositories hold no additional patient caches;
 screen drafts and lists belong to the destroyed ViewModels. Scan photos retain their existing
 disposal cleanup.
+The Planning view each account used last is kept in the phone's preferences
+(`PlanningViewRepositoryPreferences`), read and saved through `SessionAccess.immediate`;
+`ForgetPlanningViews`, a `SessionMemory` MainActivity registers with `SignOut`, clears it during
+cleanup, so Planning opens on the List after any sign-out. A view it can't forget never stops
+the sign-out: `clearMemory()` stops at a memory that throws, skipping the later stages.
 
 The Account diagram includes `SignOut` and `LocalSessionRepository`; the overview shows `SignOut` and the session. Normal persistence uses the SDK cache. Firestore repositories must use
 `SessionAccess.operation`, `snapshots` and the shared instance accessor. Server transactions must

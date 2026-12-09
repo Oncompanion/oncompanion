@@ -13,11 +13,15 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.github.se.oncompanion.domain.auth.SignOutProvider
+import com.github.se.oncompanion.domain.planning.ForgetPlanningViews
 import com.github.se.oncompanion.domain.reminder.installReminderRuntime
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.hospital.HospitalRepositoryProvider
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsPreferences
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsProvider
+import com.github.se.oncompanion.model.planning.PlanningViewRepositoryPreferences
+import com.github.se.oncompanion.model.planning.PlanningViewRepositoryProvider
 import com.github.se.oncompanion.model.reminder.ReminderNotifications
 import com.github.se.oncompanion.model.reminder.ReminderRecovery
 import com.github.se.oncompanion.model.settings.SettingsRepositoryProvider
@@ -62,6 +66,10 @@ class MainActivity : AppCompatActivity() {
         DismissedSummaryCardsPreferences(
             getSharedPreferences("dismissed_summary_cards", MODE_PRIVATE)
         )
+    // And the Planning view each account used last, which sign-out forgets
+    PlanningViewRepositoryProvider.repository =
+        PlanningViewRepositoryPreferences(getSharedPreferences("planning_view", MODE_PRIVATE))
+    SignOutProvider.signOut.register(ForgetPlanningViews)
     // Never restore an authenticated navigation stack after interrupted or completed sign-out.
     val restore =
         !journal.pending &&
