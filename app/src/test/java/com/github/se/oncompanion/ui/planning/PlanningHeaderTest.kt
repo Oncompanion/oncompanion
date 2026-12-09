@@ -7,7 +7,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
@@ -115,26 +114,19 @@ class PlanningHeaderTest {
   }
 
   @Test
-  fun weekAndListAreShownWithoutAMessage() {
+  fun everyViewIsShownWithoutAMessage() {
     val selected = mutableListOf<PlanningView>()
     render(onSelectView = { selected += it })
+    compose.onNodeWithTag(C.Tag.planning_view_three_days).performClick()
     compose.onNodeWithTag(C.Tag.planning_view_week).performClick()
+    compose.onNodeWithTag(C.Tag.planning_view_month).performClick()
     compose.onNodeWithTag(C.Tag.planning_view_list).performClick()
-    compose.onNodeWithText("This view is coming soon.").assertDoesNotExist()
-    compose.runOnIdle { assertEquals(listOf(PlanningView.WEEK, PlanningView.LIST), selected) }
-  }
-
-  @Test
-  fun monthSaysItIsComingAndTheListStays() {
-    render()
-    compose.onNodeWithTag(C.Tag.planning_view_list).assertIsSelected()
-    compose.onNodeWithTag(PlanningView.MONTH.tag()).performClick()
-    compose.onNodeWithText("This view is coming soon.").assertIsDisplayed()
-    compose.onNodeWithTag(PlanningView.MONTH.tag()).assertIsNotSelected()
-    compose.onNodeWithTag(C.Tag.planning_view_list).assertIsSelected()
-    // The message goes away on its own
-    compose.mainClock.advanceTimeBy(10_000)
-    compose.onNodeWithText("This view is coming soon.").assertDoesNotExist()
+    compose.runOnIdle {
+      assertEquals(
+          listOf(PlanningView.THREE_DAYS, PlanningView.WEEK, PlanningView.MONTH, PlanningView.LIST),
+          selected,
+      )
+    }
   }
 
   @Test

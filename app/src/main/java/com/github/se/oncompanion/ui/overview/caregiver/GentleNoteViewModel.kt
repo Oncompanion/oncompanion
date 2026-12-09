@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** A ready-made note, in the order the sheet offers them, sent in the caregiver's language. */
@@ -133,10 +132,9 @@ class GentleNoteViewModel(
           try {
             store(text)
           } catch (e: CancellationException) {
-            // Only leaving the Overview ends the send: a sign-out stops just the repository's call,
-            // and if the caregiver stays signed in the note must be sendable again
-            if (!currentCoroutineContext().isActive) throw e
-            false
+            // Only leaving the Overview: a sign-out that stops the call fails like any error
+            // (SessionAccess.operation), so the note can be sent again if the caregiver stays
+            throw e
           } catch (e: Exception) {
             // Not the message: it can hold the document path
             Log.w(TAG, "Couldn't send the note: ${e.javaClass.simpleName}")

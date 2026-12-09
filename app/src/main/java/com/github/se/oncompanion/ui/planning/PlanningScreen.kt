@@ -20,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,7 +49,6 @@ import com.github.se.oncompanion.ui.common.DoseActions
 import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
-import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.MedicationDosesSheet
 import com.github.se.oncompanion.ui.common.NotSharedMessage
 import com.github.se.oncompanion.ui.common.StoneCard
@@ -68,7 +66,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 /**
  * Calendar and agenda events supplied by the screen or preview.
@@ -81,7 +78,7 @@ import kotlinx.coroutines.launch
  * @property onAddAppointment opens the appointment form on a day; `null` when adding isn't offered
  * @property onItemClick opens an entry; `null` when entries can't be opened
  * @property canOpenItem whether an entry can be opened
- * @property onSelectView shows another view: List, 3 days or Week
+ * @property onSelectView shows another view
  * @property onOpenInList shows a day of a grid in the List, with the keys of the entries tapped
  * @property doseActions ticks today's doses and opens their sheet; `null` shows no dose button. A
  *   caregiver's planning gets them too, but lists no medication to tick, so it shows none
@@ -234,28 +231,15 @@ fun PlanningContent(
   // The bar keeps a fixed height: at a large font the switcher's labels wouldn't fit in it, so on a
   // short window it scrolls with the calendar instead
   val switcherInBar = compact && !largeText
+  val isMonth = state.view == PlanningView.MONTH
   // On portrait windows, large text keeps Add in the bar and leaves the full width for labels.
-  val addInBar = showAdd && largeText && !isCompactHeight()
-  val floatingAdd = showAdd && !addInBar
+  // Month puts its own + beside the month's arrows
+  val addInBar = showAdd && largeText && !isCompactHeight() && !isMonth
+  val floatingAdd = showAdd && !addInBar && !isMonth
   // The Add button grows with the font: the list ends that far below it, so its last row can scroll
   // clear of the button (a floating action never covers another one)
   var addHeight by remember { mutableStateOf(0.dp) }
   val listEnd = if (floatingAdd) addHeight + Spacing.lg * 2 else Spacing.lg
-  val isGrid = state.view in GRID_VIEWS
-  // Month isn't built: it says it's coming and the current view stays
-  val snackbar = remember { SnackbarHostState() }
-  val scope = rememberCoroutineScope()
-  val comingSoon = stringResource(R.string.planning_view_coming_soon)
-  val onSelectView: (PlanningView) -> Unit = { view ->
-    if (view == PlanningView.LIST || view in GRID_VIEWS) {
-      actions.onSelectView(view)
-    } else {
-      scope.launch {
-        snackbar.currentSnackbarData?.dismiss()
-        snackbar.showSnackbar(comingSoon)
-      }
-    }
-  }
   // At a large font only the calendar stays put: the rest scrolls with the rows, so they keep room
   val header =
       @Composable {
@@ -266,7 +250,7 @@ fun PlanningContent(
             actions,
             caregiverOf,
             showSwitcher = !switcherInBar,
-            onSelectView = onSelectView,
+            onSelectView = actions.onSelectView,
             withCalendar = !largeFont,
         )
       }
@@ -276,69 +260,29 @@ fun PlanningContent(
         PlanningTopBar(
             caregiverOf,
             state.view,
-            onSelectView,
+            actions.onSelectView,
             switcherInBar = switcherInBar,
             onBack = onBack,
             onAdd = actions.onAddAppointment?.takeIf { addInBar }?.let { { it(state.addDate) } },
         )
       },
       bottomBar = bottomBar,
-      // Above the floating Add button, never over it
-      snackbarHost = {
-        LakeSnackbarHost(
-            snackbar,
-            Modifier.padding(bottom = if (floatingAdd) addHeight + Spacing.lg * 2 else 0.dp),
-        )
-      },
   ) { innerPadding ->
     Box(Modifier.fillMaxSize().padding(innerPadding)) {
       // On short screens, keep the floating action clear of the scrolling calendar and agenda.
       Column(Modifier.padding(end = if (compact && floatingAdd) FLOATING_ADD_ROOM else 0.dp)) {
-        if (isGrid) {
-          PlanningHourGrid(
-              state,
-              zoneId,
-              locale,
-              now,
-              actions,
-              caregiverOf,
-              gridEnd = listEnd,
-              scrollsTop = compact || largeFont || reminderNotice != null,
-              modifier = Modifier.weight(1f),
-          ) {
-            PlanningHeader(
-                state,
-                today,
-                locale,
-                actions,
-                caregiverOf,
-                showSwitcher = !switcherInBar,
-                onSelectView = onSelectView,
-                withDays = false,
-            )
-            reminderNotice?.invoke()
-          }
-          return@Column
-        }
-        if (largeFont) PlanningCalendar(state, today, locale, actions) else if (!compact) header()
-        PlanningAgenda(
+        SelectedView(
             state,
+            today,
             zoneId,
-            actions.onRetry,
-            actions.onItemClick,
+            locale,
             now,
-            Modifier.weight(1f),
-            listEnd = listEnd,
-            canOpenItem = actions.canOpenItem,
-            doseActions = actions.doseActions,
-            header =
-                if (compact || largeFont || reminderNotice != null) {
-                  {
-                    if (compact || largeFont) header()
-                    reminderNotice?.invoke()
-                  }
-                } else null,
-            caregiverOf = caregiverOf,
+            actions,
+            caregiverOf,
+            PlanningLayout(compact, largeFont, switcherInBar, listEnd),
+            actions.onSelectView,
+            reminderNotice,
+            header,
         )
       }
       actions.onAddAppointment?.let { onAdd ->
@@ -357,6 +301,106 @@ fun PlanningContent(
           Text("+", style = MaterialTheme.typography.headlineMedium)
         }
       }
+    }
+  }
+}
+
+/**
+ * How [PlanningContent] fits its view in the window, worked out once for every view.
+ *
+ * @property compact a short window or a very large font: the calendar scrolls with the rows
+ * @property largeFont a large font on a tall window: only the calendar stays put
+ * @property switcherInBar the view switcher is in the top bar, not above the calendar
+ * @property listEnd the room left below the last row, clear of the floating Add button
+ */
+private data class PlanningLayout(
+    val compact: Boolean,
+    val largeFont: Boolean,
+    val switcherInBar: Boolean,
+    val listEnd: Dp,
+)
+
+/** The selected view's calendar and rows, below [PlanningContent]'s top bar. */
+@Composable
+private fun ColumnScope.SelectedView(
+    state: PlanningUiState,
+    today: LocalDate,
+    zoneId: ZoneId,
+    locale: Locale,
+    now: Instant,
+    actions: PlanningActions,
+    caregiverOf: String?,
+    layout: PlanningLayout,
+    onSelectView: (PlanningView) -> Unit,
+    reminderNotice: (@Composable () -> Unit)?,
+    header: @Composable () -> Unit,
+) {
+  val (compact, largeFont, switcherInBar, listEnd) = layout
+  // 3 days, Week and Month draw their own days: the header above them keeps only the title and the
+  // arrows
+  val top: @Composable () -> Unit = {
+    PlanningHeader(
+        state,
+        today,
+        locale,
+        actions,
+        caregiverOf,
+        showSwitcher = !switcherInBar,
+        onSelectView = onSelectView,
+        withDays = false,
+    )
+    reminderNotice?.invoke()
+  }
+  when (state.view) {
+    PlanningView.THREE_DAYS,
+    PlanningView.WEEK ->
+        PlanningHourGrid(
+            state,
+            zoneId,
+            locale,
+            now,
+            actions,
+            caregiverOf,
+            gridEnd = listEnd,
+            scrollsTop = compact || largeFont || reminderNotice != null,
+            modifier = Modifier.weight(1f),
+            top = top,
+        )
+    PlanningView.MONTH ->
+        PlanningMonth(
+            state,
+            zoneId,
+            locale,
+            now,
+            actions,
+            caregiverOf,
+            sideBySide = isCompactHeight(),
+            pinsTop = !compact && !largeFont,
+            listEnd = listEnd,
+            modifier = Modifier.weight(1f),
+            top = top,
+        )
+    else -> {
+      if (largeFont) PlanningCalendar(state, today, locale, actions) else if (!compact) header()
+      PlanningAgenda(
+          state,
+          zoneId,
+          actions.onRetry,
+          actions.onItemClick,
+          now,
+          Modifier.weight(1f),
+          listEnd = listEnd,
+          canOpenItem = actions.canOpenItem,
+          doseActions = actions.doseActions,
+          header =
+              if (compact || largeFont || reminderNotice != null) {
+                {
+                  if (compact || largeFont) header()
+                  reminderNotice?.invoke()
+                }
+              } else null,
+          caregiverOf = caregiverOf,
+      )
     }
   }
 }
@@ -789,6 +833,3 @@ private val ROW_MAX_WIDTH = 512.dp
 
 /** Room kept at the end of a compact row for the floating Add button beside it. */
 private val FLOATING_ADD_ROOM = 88.dp
-
-/** The views drawn as an hour grid. */
-private val GRID_VIEWS = setOf(PlanningView.THREE_DAYS, PlanningView.WEEK)

@@ -106,6 +106,14 @@ object C {
 
     fun planningGridMore(key: String, date: String) = "planning_grid_more_${key}_$date"
 
+    const val planning_month_grid = "planning_month_grid"
+
+    fun planningMonthDay(date: String) = "planning_month_day_$date"
+
+    fun planningMonthAppointments(date: String) = "planning_month_appointments_$date"
+
+    fun planningMonthEvents(date: String) = "planning_month_events_$date"
+
     const val main_screen_container = "main_screen_container"
 
     const val sign_in_screen = "sign_in_screen"
@@ -189,6 +197,8 @@ object C {
     const val caregiver_overview_screen = "caregiver_overview_screen"
     const val caregiver_overview_day_title = "caregiver_overview_day_title"
     const val caregiver_overview_shared_only = "caregiver_overview_shared_only"
+    /** The day's cards, together, as the guided tour rings them. */
+    const val caregiver_overview_shared_day = "caregiver_overview_shared_day"
     const val caregiver_overview_loading = "caregiver_overview_loading"
     const val caregiver_overview_error = "caregiver_overview_error"
     const val caregiver_overview_retry = "caregiver_overview_retry"
@@ -340,6 +350,14 @@ object C {
     const val symptom_summary_doctor_heading = "symptom_summary_doctor_heading"
     const val symptom_summary_doctor_table = "symptom_summary_doctor_table"
     const val symptom_summary_doctor_empty = "symptom_summary_doctor_empty"
+    const val symptom_summary_share = "symptom_summary_share"
+    const val symptom_share_screen = "symptom_share_screen"
+    const val symptom_share_making = "symptom_share_making"
+    const val symptom_share_preview = "symptom_share_preview"
+    const val symptom_share_pages = "symptom_share_pages"
+    const val symptom_share_error = "symptom_share_error"
+    const val symptom_share_note = "symptom_share_note"
+    const val symptom_share_retry = "symptom_share_retry"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"
     // Settings
@@ -369,6 +387,7 @@ object C {
     const val settings_format_preview = "settings_format_preview"
     const val settings_text_size = "settings_text_size"
     const val settings_notifications = "settings_notifications"
+    const val settings_tour = "settings_tour"
     const val notification_settings_screen = "notification_settings_screen"
     const val notification_settings_access = "notification_settings_access"
     const val notification_settings_access_action = "notification_settings_access_action"
@@ -625,6 +644,9 @@ object C {
     /** The sheet's "You can also tap a boat on the lake." */
     const val whose_care_lake_hint = "whose_care_lake_hint"
 
+    /** The sheet's people, or what stands in their place, and "Follow someone new". */
+    const val whose_care_people = "whose_care_people"
+
     /** [uid]'s boat on the caregiver's lake, wherever it sails. */
     fun caregiverLakeBoat(uid: String) = "caregiver_lake_boat_$uid"
 
@@ -636,6 +658,9 @@ object C {
 
     /** The small far boat that opens "Whose care?", for the people without a boat. */
     const val caregiver_lake_more = "caregiver_lake_more"
+
+    /** Around the boat shown and the one behind it, as the guided tour rings them. */
+    const val caregiver_lake_boats = "caregiver_lake_boats"
 
     const val removed_from_circle_snackbar = "removed_from_circle_snackbar"
 
@@ -753,6 +778,16 @@ object C {
     /** One medication of the prescription detail. */
     fun prescriptionDetailMedication(medicationId: String) =
         "prescription_detail_medication_$medicationId"
+
+    /** Where one medication of the prescription detail is today. */
+    fun prescriptionDetailMedicationStatus(medicationId: String) =
+        "prescription_detail_medication_status_$medicationId"
+
+    /** How many of the prescription's medications are active today, under its date. */
+    const val prescription_detail_status = "prescription_detail_status"
+
+    /** The dock at the bottom of the prescription detail, with Edit. */
+    const val prescription_detail_dock = "prescription_detail_dock"
 
     const val prescription_form_not_allowed = "prescription_form_not_allowed"
     const val prescription_form_prescription_card = "prescription_form_prescription_card"

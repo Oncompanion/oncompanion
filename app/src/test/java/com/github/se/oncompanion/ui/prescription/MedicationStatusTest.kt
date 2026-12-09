@@ -10,7 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Tests of [statusOn] and [isCompletedOn]. */
+/** Tests of [statusOn], [isRunning] and [isCompletedOn]. */
 class MedicationStatusTest {
 
   /** Tuesday 29 September 2026. */
@@ -75,5 +75,13 @@ class MedicationStatusTest {
     assertFalse(of(done, medication(durationDays = null)).isCompletedOn(dayAfter))
     // Not started yet: still to come, so not completed
     assertFalse(of(medication(1, startDate = dayAfter.plusDays(1))).isCompletedOn(dayAfter))
+  }
+
+  @Test
+  fun onlyActiveAndOngoing_areRunning() {
+    assertTrue(MedicationStatus.Active(until = start).isRunning)
+    assertTrue(MedicationStatus.Ongoing.isRunning)
+    assertFalse(MedicationStatus.Upcoming(starts = start).isRunning)
+    assertFalse(MedicationStatus.Completed(on = start).isRunning)
   }
 }

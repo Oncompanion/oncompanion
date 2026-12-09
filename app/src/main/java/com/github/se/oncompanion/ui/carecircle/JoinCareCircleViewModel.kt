@@ -4,6 +4,7 @@
 package com.github.se.oncompanion.ui.carecircle
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.oncompanion.model.auth.AuthRepository
@@ -31,45 +32,66 @@ enum class JoinCareCircleError {
   FAILED,
 }
 
+/** Where the caregiver is in joining a patient's care circle. */
+sealed interface JoinPhase {
+  /** Typing the invite code, or fixing it after a failed try. */
+  data object Typing : JoinPhase
+
+  /** The invite code is being checked on the server. */
+  data object Joining : JoinPhase
+
+  /**
+   * The caregiver is in the patient's circle: the screen shows the confirmation.
+   *
+   * @property patientFirstName the first name of the patient whose circle it is
+   * @property wasAlreadyMember the caregiver was already in that circle before this code
+   */
+  data class Joined(val patientFirstName: String, val wasAlreadyMember: Boolean) : JoinPhase
+}
+
 /**
  * What the "Join a care circle" screen shows.
  *
  * @property code the normalized invite code, with at most ten letters and digits
- * @property isJoining the invite code is being checked on the server
- * @property joinedPatientFirstName set once the caregiver is in the patient's circle
- * @property wasAlreadyMember the caregiver was already in that circle before this code
+ * @property phase where the caregiver is in joining
  * @property error why the last try failed, until the user changes the code
  */
 data class JoinCareCircleUiState(
     val code: String = "",
-    val isJoining: Boolean = false,
-    val joinedPatientFirstName: String? = null,
-    val wasAlreadyMember: Boolean = false,
+    val phase: JoinPhase = JoinPhase.Typing,
     val error: JoinCareCircleError? = null,
 ) {
+  /** The invite code is being checked on the server. */
+  val isJoining: Boolean
+    get() = phase == JoinPhase.Joining
+
   /** The caregiver is in the patient's circle: the screen shows the confirmation. */
   val hasJoined: Boolean
-    get() = joinedPatientFirstName != null
+    get() = phase is JoinPhase.Joined
 
   /** The code has as many letters and digits as an invite code, and nothing is in progress. */
   val canJoin: Boolean
     get() =
         CareCircleInvite.normalizeInviteCode(code).length == CareCircleInvite.INVITE_CODE_LENGTH &&
-            !isJoining &&
-            !hasJoined
+            phase == JoinPhase.Typing
 }
 
 /**
  * Lets a caregiver join a patient's care circle with the invite code the patient shared. A wrong
  * invite code keeps the caregiver on the screen to fix it.
+ *
+ * @property savedState keeps the typed code, so it survives Android stopping the app in the
+ *   background (e.g. while the caregiver reads the code in their messages)
  */
 class JoinCareCircleViewModel(
+    private val savedState: SavedStateHandle,
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
     private val inviteRepository: CareCircleInviteRepository =
         CareCircleInviteRepositoryProvider.repository,
 ) : ViewModel() {
 
-  private val _uiState = MutableStateFlow(JoinCareCircleUiState())
+  private val _uiState =
+      MutableStateFlow(JoinCareCircleUiState(code = savedState.get<String>(CODE).orEmpty()))
   val uiState: StateFlow<JoinCareCircleUiState> = _uiState.asStateFlow()
 
   /**
@@ -78,7 +100,7 @@ class JoinCareCircleViewModel(
    */
   fun onCodeChange(value: String) {
     _uiState.update {
-      if (it.isJoining || it.hasJoined) it
+      if (it.phase != JoinPhase.Typing) it
       else
           it.copy(
               code =
@@ -87,6 +109,7 @@ class JoinCareCircleViewModel(
               error = null,
           )
     }
+    savedState[CODE] = _uiState.value.code
   }
 
   /**
@@ -101,7 +124,7 @@ class JoinCareCircleViewModel(
       _uiState.update { it.copy(error = JoinCareCircleError.NOT_SIGNED_IN) }
       return
     }
-    _uiState.update { it.copy(isJoining = true, error = null) }
+    _uiState.update { it.copy(phase = JoinPhase.Joining, error = null) }
     viewModelScope.launch {
       val result =
           try {
@@ -115,17 +138,14 @@ class JoinCareCircleViewModel(
       _uiState.update {
         when (result) {
           is RedeemResult.Joined ->
-              it.copy(isJoining = false, joinedPatientFirstName = result.patientFirstName)
+              it.copy(phase = JoinPhase.Joined(result.patientFirstName, wasAlreadyMember = false))
           is RedeemResult.AlreadyMember ->
-              it.copy(
-                  isJoining = false,
-                  joinedPatientFirstName = result.patientFirstName,
-                  wasAlreadyMember = true,
-              )
+              it.copy(phase = JoinPhase.Joined(result.patientFirstName, wasAlreadyMember = true))
           RedeemResult.InvalidOrUsed ->
-              it.copy(isJoining = false, error = JoinCareCircleError.INVALID_CODE)
-          RedeemResult.Offline -> it.copy(isJoining = false, error = JoinCareCircleError.OFFLINE)
-          null -> it.copy(isJoining = false, error = JoinCareCircleError.FAILED)
+              it.copy(phase = JoinPhase.Typing, error = JoinCareCircleError.INVALID_CODE)
+          RedeemResult.Offline ->
+              it.copy(phase = JoinPhase.Typing, error = JoinCareCircleError.OFFLINE)
+          null -> it.copy(phase = JoinPhase.Typing, error = JoinCareCircleError.FAILED)
         }
       }
     }
@@ -133,5 +153,6 @@ class JoinCareCircleViewModel(
 
   private companion object {
     const val TAG = "JoinCareCircleViewModel"
+    const val CODE = "code"
   }
 }

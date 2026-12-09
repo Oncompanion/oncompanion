@@ -128,7 +128,7 @@ class AppointmentNavigationTest {
     compose.onNodeWithTag(C.Tag.hospital_search).assertDoesNotExist()
     fill()
     compose.onNodeWithTag(C.Tag.appointment_location).performScrollTo().performTextInput("Room 12")
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.appointment_save).performClick()
     compose.onNodeWithText("Visit").assertIsDisplayed()
     // The app's clock says noon, when the visit starts: its row says "Happening now", which
     // replaces the place, so the place is checked on the saved appointment
@@ -144,7 +144,7 @@ class AppointmentNavigationTest {
             .config[androidx.compose.ui.semantics.SemanticsProperties.EditableText]
             .text,
     )
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsNotEnabled()
+    compose.onNodeWithTag(C.Tag.appointment_save).assertIsNotEnabled()
   }
 
   /** A changed date returns to its week rather than hiding the newly saved appointment. */
@@ -155,7 +155,7 @@ class AppointmentNavigationTest {
     // Exercise the same dated route used by Add, starting from an existing Planning entry.
     compose.runOnIdle { NavigationActions(nav).navigateTo(Screen.appointmentAdd(savedDay)) }
     fill("Later visit")
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.appointment_save).performClick()
     compose.onNodeWithTag(C.Tag.planning_heading).assertTextContains(planningDisplayDate(savedDay))
     compose.onNodeWithText("Later visit").assertIsDisplayed()
     compose.runOnIdle {
@@ -285,7 +285,7 @@ class AppointmentNavigationTest {
     compose.onNodeWithTag(C.Tag.appointment_location).assertTextContains("Room 3")
     compose.onNodeWithTag(C.Tag.appointment_title).performTextClearance()
     compose.onNodeWithTag(C.Tag.appointment_title).performTextInput("Updated visit")
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.appointment_save).performClick()
     compose.onNodeWithTag(C.Tag.appointment_detail_screen).assertIsDisplayed()
     compose.onNodeWithText("Updated visit").assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.appointment_back).performClick()
@@ -313,7 +313,7 @@ class AppointmentNavigationTest {
     compose.onNodeWithTag(C.Tag.overview_next_up).performClick()
     compose.onNodeWithTag(C.Tag.appointment_detail_edit_button).performClick()
     compose.onNodeWithTag(C.Tag.appointment_title).performTextClearance()
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().assertIsNotEnabled()
+    compose.onNodeWithTag(C.Tag.appointment_save).assertIsNotEnabled()
     compose.runOnIdle { assertEquals(Screen.APPOINTMENT_EDIT, nav.currentDestination?.route) }
     compose.onNodeWithTag(C.Tag.appointment_back).performClick()
     compose.onNodeWithText("Original visit").assertIsDisplayed()
@@ -342,7 +342,7 @@ class AppointmentNavigationTest {
     repository.writeGate = gate
     compose.onNodeWithTag(C.Tag.appointment_title).performTextClearance()
     compose.onNodeWithTag(C.Tag.appointment_title).performTextInput("Completed in background")
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.appointment_save).performClick()
     compose.runOnIdle { NavigationActions(nav).navigateTo(Screen.PROFILE) }
     compose.onNodeWithTag(C.Tag.profile_screen).assertIsDisplayed()
     compose.runOnIdle { gate.complete(Unit) }
@@ -427,7 +427,7 @@ class AppointmentNavigationTest {
         )
         .performClick()
     compose.onNodeWithTag(C.Tag.appointment_confirm).performClick()
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.appointment_save).performClick()
     compose.onNodeWithTag(C.Tag.appointment_detail_screen).assertIsDisplayed()
     compose.runOnIdle {
       val saved = repository.appointments("uid-patient").single()
@@ -576,7 +576,7 @@ class AppointmentNavigationTest {
     compose.onNodeWithTag(C.Tag.appointment_detail_edit_button).assertIsDisplayed().performClick()
     compose.onNodeWithTag(C.Tag.appointment_title).performTextClearance()
     compose.onNodeWithTag(C.Tag.appointment_title).performTextInput("Updated visit")
-    compose.onNodeWithTag(C.Tag.appointment_save).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.appointment_save).performClick()
     compose.onNodeWithText("Updated visit").assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.appointment_detail_edit_button).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.appointment_detail_delete_button).performClick()

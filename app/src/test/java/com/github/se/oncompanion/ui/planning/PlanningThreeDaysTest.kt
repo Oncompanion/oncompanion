@@ -17,7 +17,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.SavedStateHandle
@@ -127,7 +126,6 @@ class PlanningThreeDaysTest {
     compose.onNodeWithTag(C.Tag.planningGridDay(date.plusDays(3).toString())).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.planningGridDay(date.minusDays(1).toString())).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.planning_list).assertDoesNotExist()
-    compose.onNodeWithText("This view is coming soon.").assertDoesNotExist()
   }
 
   @Test
@@ -217,7 +215,6 @@ class PlanningThreeDaysTest {
     val vm = viewModel()
     show(vm)
     compose.onNodeWithTag(C.Tag.planning_view_three_days).performClick()
-    compose.onNodeWithText("This view is coming soon.").assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.planning_next).performClick()
     compose.runOnIdle { assertEquals(date.plusDays(3), vm.uiState.value.period.start) }
     block(overlapping[0]).assertDoesNotExist()
