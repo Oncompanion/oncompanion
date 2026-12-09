@@ -84,10 +84,14 @@ best way to own it.
 
 ### 3. Implement in small steps
 
-- Each agent session works in its own git worktree (`git worktree add`, or Claude Code's worktrees in
-  `.claude/worktrees/`), so several tasks can run in parallel without touching your checkout.
+- Each agent session works in its own git worktree (`git worktree add`, Claude Code's worktrees in
+  `.claude/worktrees/`, or an app that runs several agent sessions side by side), so several tasks can run
+  in parallel without touching your checkout.
 - The agent works one layer at a time (model, repository and rules, ViewModel, screen), each step with its
   tests, following [Commits](../AGENTS.md#commits).
+- For a larger task, a second agent can review the first one's work before you do: one implements, the other
+  checks the diff against AGENTS.md, [docs/architecture.md](architecture.md) and the issue, and they go back
+  and forth until nothing blocking is left.
 - The developer reads each commit's diff and asks the agent "why this and not X?" about anything unclear.
 - The agent runs only the tests it touches while working
   (`./gradlew testDebugUnitTest --tests '*Symptom*'`), and the full checks before pushing.
