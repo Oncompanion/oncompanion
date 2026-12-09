@@ -5,6 +5,7 @@ package com.github.se.oncompanion.ui.navigation
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ColorScheme
@@ -19,8 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
@@ -32,13 +35,17 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.resources.C
@@ -50,6 +57,7 @@ import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.assertTextStyle
 import com.github.se.oncompanion.ui.colorAt
+import com.github.se.oncompanion.ui.showNavigationBar
 import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import org.junit.Assert.assertEquals
@@ -383,6 +391,56 @@ class BottomNavigationBarTest {
     }
   }
 
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun rail_clearsTheStartSideInsets_andTheScreenBesideItDoesntPadThemAgain() {
+    var direction by mutableStateOf(LayoutDirection.Ltr)
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalLayoutDirection provides direction) {
+        TopLevelNavigation(selectedTab = Tab.OVERVIEW, onTabSelected = {}) { bottomBar ->
+          Scaffold(bottomBar = bottomBar ?: {}) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding).testTag(SCREEN))
+          }
+        }
+      }
+    }
+    val inset = with(composeTestRule.density) { 48.dp.roundToPx() }
+    val width = composeTestRule.onRoot().fetchSemanticsNode().size.width.toFloat()
+    val types =
+        mapOf(
+            "3-button navigation" to WindowInsetsCompat.Type.navigationBars(),
+            "camera cutout" to WindowInsetsCompat.Type.displayCutout(),
+        )
+    // The start side is the left one, or the right one in a right-to-left language
+    for (rtl in listOf(false, true)) {
+      composeTestRule.runOnIdle {
+        direction = if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+      }
+      for ((name, type) in types) {
+        composeTestRule.showNavigationBar(
+            if (rtl) Insets.of(0, 0, inset, 0) else Insets.of(inset, 0, 0, 0),
+            type,
+        )
+        val where = "$name, ${if (rtl) "right to left" else "left to right"}"
+        val rail = boundsOf(C.Tag.navigation_rail)
+        val tab = boundsOf(Tab.OVERVIEW.testTag)
+        val screen = boundsOf(SCREEN)
+        if (rtl) {
+          assertEquals("$where: the rail isn't on the right", width, rail.right, 1f)
+          assertTrue("$where: the tab is under the inset", tab.right <= width - inset)
+          assertEquals("$where: the screen pads the inset again", rail.left, screen.right, 1f)
+        } else {
+          assertEquals("$where: the rail isn't on the left", 0f, rail.left, 1f)
+          assertTrue("$where: the tab is under the inset", tab.left >= inset)
+          assertEquals("$where: the screen pads the inset again", rail.right, screen.left, 1f)
+        }
+      }
+    }
+  }
+
+  private fun boundsOf(tag: String) =
+      composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
   /** Shows the patient's tabs with [selected], in a [window] where the rail can't fit them all. */
   private fun setShortWindowScreen(window: ResizableWindow, selected: Tab) {
     composeTestRule.setContent {
@@ -515,5 +573,8 @@ class BottomNavigationBarTest {
   private companion object {
     /** A split-screen window, in pixels at density 1, shorter than the rail's four tabs. */
     const val SHORT_SPLIT_SCREEN = 200
+
+    /** The screen's content beside the rail. */
+    const val SCREEN = "screen"
   }
 }
