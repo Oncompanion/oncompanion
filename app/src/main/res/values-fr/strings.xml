@@ -358,6 +358,16 @@
     <string name="symptom_add_strength_question_for">Quelle est l’intensité de ce symptôme chez %1$s (%2$s)\u202F? (facultatif)</string>
     <string name="symptom_add_strength_question_plural_for">Quelle est l’intensité de ces symptômes chez %1$s (%2$s)\u202F? (facultatif)</string>
     <string name="symptom_week_hint_for">La hauteur de la barre représente la gêne ressentie par %1$s ce jour-là.</string>
+    <string name="symptom_share_title">Partager en PDF</string>
+    <string name="symptom_share_preview_description">Première page du PDF</string>
+    <plurals name="symptom_share_pages">
+        <item quantity="one">%1$d page\u00A0: le graphique, le tableau et chaque entrée avec ses notes</item>
+        <item quantity="many">%1$d pages\u00A0: le graphique, le tableau et chaque entrée avec ses notes</item>
+        <item quantity="other">%1$d pages\u00A0: le graphique, le tableau et chaque entrée avec ses notes</item>
+    </plurals>
+    <string name="symptom_share_note">Ce PDF contient vos données de santé. Envoyez-le seulement à des personnes de confiance, comme votre équipe de soins.</string>
+    <string name="symptom_share_error_title">Impossible de créer le PDF</string>
+    <string name="symptom_share_error_message">Vos symptômes sont toujours sur votre téléphone. Veuillez réessayer.</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>

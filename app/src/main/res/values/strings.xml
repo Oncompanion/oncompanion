@@ -561,6 +561,18 @@
     <string name="symptom_add_strength_question_plural_for">How strong are %1$s\'s %2$s? (optional)</string>
     <!-- Under the week card of the patient's journal, e.g. "Bar height = how hard the day felt for Anne" -->
     <string name="symptom_week_hint_for">Bar height = how hard the day felt for %1$s</string>
+    <!-- The summary's share icon, and the title of the screen it opens to share the summary as a PDF -->
+    <string name="symptom_share_title">Share as PDF</string>
+    <!-- What screen readers say for the preview of the PDF's first page -->
+    <string name="symptom_share_preview_description">First page of the PDF</string>
+    <!-- Under the preview: how many pages the PDF has, and what it holds -->
+    <plurals name="symptom_share_pages">
+        <item quantity="one">%1$d page: the chart, the table and every entry with its notes</item>
+        <item quantity="other">%1$d pages: the chart, the table and every entry with its notes</item>
+    </plurals>
+    <string name="symptom_share_note">This PDF holds your health details. Send it only to people you trust, like your care team.</string>
+    <string name="symptom_share_error_title">Couldn\'t make the PDF</string>
+    <string name="symptom_share_error_message">Your symptoms are still on your phone. Please try again.</string>
 
     <!-- Sign-in -->
     <string name="sign_in_welcome">Welcome to oncompanion</string>
