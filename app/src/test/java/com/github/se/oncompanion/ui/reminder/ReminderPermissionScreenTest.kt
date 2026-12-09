@@ -1,5 +1,6 @@
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: GitHub Copilot <copilot@github.com>
 
 package com.github.se.oncompanion.ui.reminder
 
@@ -15,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -31,7 +31,6 @@ import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
-import java.io.File
 import java.time.*
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -98,16 +97,16 @@ class ReminderPermissionScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun landscapeActionsRemainFullyReachable() = checkLargeTextLayout("landscape")
+  fun landscapeActionsRemainFullyReachable() = checkLargeTextLayout()
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
-  fun smallLandscapeActionsRemainFullyReachable() = checkLargeTextLayout("small-landscape")
+  fun smallLandscapeActionsRemainFullyReachable() = checkLargeTextLayout()
 
-  @Test fun portraitActionsRemainFullyReachable() = checkLargeTextLayout("portrait")
+  @Test fun portraitActionsRemainFullyReachable() = checkLargeTextLayout()
 
-  private fun checkLargeTextLayout(name: String) {
+  private fun checkLargeTextLayout() {
     var access by mutableStateOf(ReminderAccess.OFFER)
     compose.setContent {
       val density = LocalDensity.current
@@ -127,28 +126,17 @@ class ReminderPermissionScreenTest {
           .onNodeWithTag(C.Tag.reminder_permission_action)
           .performScrollTo()
           .assertIsFullyVisible()
-      val file = File("build/outputs/screenshots/reminder-permissions/$name-${value.name}.png")
-      file.parentFile.mkdirs()
-      file.outputStream().use {
-        compose
-            .onRoot()
-            .captureToImage()
-            .asAndroidBitmap()
-            .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
-      }
     }
   }
 
-  @Test
-  fun planningKeepsItsAddActionAvailableBesideTheInvitation() = planningLayout("planning-portrait")
+  @Test fun planningKeepsItsAddActionAvailableBesideTheInvitation() = planningLayout()
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
-  fun planningNoticeScrollsOnSmallLandscapeWithoutCoveringAdd() =
-      planningLayout("planning-landscape")
+  fun planningNoticeScrollsOnSmallLandscapeWithoutCoveringAdd() = planningLayout()
 
-  private fun planningLayout(name: String) {
+  private fun planningLayout() {
     val day = LocalDate.of(2030, 1, 1)
     var access by mutableStateOf(ReminderAccess.OFFER)
     compose.setContent {
@@ -199,15 +187,6 @@ class ReminderPermissionScreenTest {
           .performScrollTo()
           .assertIsFullyVisible()
       compose.onNodeWithTag(C.Tag.planning_add).assertIsFullyVisible()
-      val file = File("build/outputs/screenshots/reminder-permissions/$name-${value.name}.png")
-      file.parentFile.mkdirs()
-      file.outputStream().use {
-        compose
-            .onRoot()
-            .captureToImage()
-            .asAndroidBitmap()
-            .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
-      }
     }
   }
 

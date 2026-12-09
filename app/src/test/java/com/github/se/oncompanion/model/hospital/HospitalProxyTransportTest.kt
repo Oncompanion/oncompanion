@@ -108,15 +108,18 @@ class HospitalProxyTransportTest {
       val connection = FakeConnection()
       connection.blockRead = true
       val pending = async {
-        SessionAccess.operation {
-          UrlConnectionHospitalProxyTransport().get(url(connection), emptyMap())
+        runCatching {
+          SessionAccess.operation {
+            UrlConnectionHospitalProxyTransport().get(url(connection), emptyMap())
+          }
         }
       }
       try {
         connection.readStarted.await()
         if (freeze) SessionAccess.freeze() else pending.cancel()
         pending.join()
-        assertTrue(pending.isCancelled)
+        if (freeze) assertTrue(pending.await().exceptionOrNull() is IllegalStateException)
+        else assertTrue(pending.isCancelled)
         assertTrue(connection.disconnected)
         connection.readClosed.await()
         assertTrue(connection.closed)

@@ -259,11 +259,28 @@ internal fun PlanningCalendar(
   }
 }
 
-/** ‹ Today ›: the previous week, this week and the next week. */
+/**
+ * ‹ Today ›: the previous period, today's and the next one. Month puts its + before them, on the
+ * selected day, instead of a floating button.
+ */
 @Composable
 private fun PeriodButtons(state: PlanningUiState, actions: PlanningActions) {
+  val isMonth = state.view == PlanningView.MONTH
   Row(verticalAlignment = Alignment.CenterVertically) {
-    val previousLabel = stringResource(R.string.planning_previous_week)
+    val onAdd = actions.onAddAppointment?.takeIf { isMonth && state.canAdd }
+    if (onAdd != null) {
+      val addLabel = stringResource(R.string.planning_add)
+      IconButton(
+          { onAdd(state.addDate) },
+          Modifier.testTag(C.Tag.planning_add).semantics { contentDescription = addLabel },
+      ) {
+        Icon(painterResource(R.drawable.ic_add), contentDescription = null)
+      }
+    }
+    val previousLabel =
+        stringResource(
+            if (isMonth) R.string.planning_previous_month else R.string.planning_previous_week
+        )
     TextButton(
         actions.onPreviousPeriod,
         Modifier.testTag(C.Tag.planning_previous).semantics { contentDescription = previousLabel },
@@ -278,7 +295,8 @@ private fun PeriodButtons(state: PlanningUiState, actions: PlanningActions) {
     ) {
       Text(stringResource(R.string.planning_today))
     }
-    val nextLabel = stringResource(R.string.planning_next_week)
+    val nextLabel =
+        stringResource(if (isMonth) R.string.planning_next_month else R.string.planning_next_week)
     TextButton(
         actions.onNextPeriod,
         Modifier.testTag(C.Tag.planning_next).semantics { contentDescription = nextLabel },

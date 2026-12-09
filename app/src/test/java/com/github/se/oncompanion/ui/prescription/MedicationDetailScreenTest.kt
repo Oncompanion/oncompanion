@@ -1,19 +1,19 @@
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
+// Co-authored-by: GitHub Copilot <copilot@github.com>
 
 package com.github.se.oncompanion.ui.prescription
 
-import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
@@ -21,9 +21,13 @@ import com.github.se.oncompanion.model.medication.*
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.colorAt
+import com.github.se.oncompanion.ui.textLayout
+import com.github.se.oncompanion.ui.theme.OnSurfaceDark
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
-import java.io.File
+import com.github.se.oncompanion.ui.theme.SurfaceDark
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.runBlocking
@@ -57,14 +61,12 @@ class MedicationDetailScreenTest {
 
   /** The correct prescription ID is passed, and fields use the same labels as the form. */
   @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun loaded_showsRecordedFieldsAndNavigation() {
     var opened = ""
     var backs = 0
     compose.setContent {
       OncompanionTheme { MedicationDetailContent(loaded, { backs++ }, {}, { opened = it }) }
     }
-    screenshot("medication-detail-light")
     for (text in
         listOf(
             "Medication A",
@@ -186,7 +188,6 @@ class MedicationDetailScreenTest {
         .performScrollTo()
         .assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.medication_detail_back).assertIsDisplayed()
-    screenshot("medication-detail-landscape")
   }
 
   /** Recreating the activity keeps the same observed medication, including subsequent edits. */
@@ -217,26 +218,20 @@ class MedicationDetailScreenTest {
     compose.onNodeWithText("Corrected").assertExists()
   }
 
-  /** Shared tokens apply the same dark palette as appointment details. */
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun darkTheme_keepsRecordedContentReadable() {
     compose.setContent {
       OncompanionTheme(darkTheme = true) { MedicationDetailContent(loaded, {}, {}, {}) }
     }
-    compose.onNodeWithText("Medication A").assertIsDisplayed()
-    screenshot("medication-detail-dark")
-  }
-
-  private fun screenshot(name: String) {
-    val file = File("build/outputs/screenshots/$name.png")
-    file.parentFile.mkdirs()
-    file.outputStream().use {
-      compose
-          .onRoot()
-          .captureToImage()
-          .asAndroidBitmap()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
-    }
+    val name = compose.onNodeWithText("Medication A", useUnmergedTree = true).assertIsDisplayed()
+    assertSameColor("name", OnSurfaceDark, name.textLayout().layoutInput.style.color)
+    // In the page's gutter, level with the name
+    val top = name.getUnclippedBoundsInRoot().top
+    assertSameColor(
+        "page",
+        SurfaceDark,
+        compose.onNodeWithTag(C.Tag.medication_detail_screen).colorAt(4.dp, top + 8.dp),
+    )
   }
 }
