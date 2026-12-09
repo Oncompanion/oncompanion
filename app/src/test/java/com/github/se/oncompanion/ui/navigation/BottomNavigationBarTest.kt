@@ -369,9 +369,11 @@ class BottomNavigationBarTest {
   @Test
   fun topLevelScreen_keepsItsState_whenTheWindowCrossesTheLimit() {
     val window = ResizableWindow(height = 2000)
+    val clicked = mutableListOf<Tab>()
     composeTestRule.setContent {
       CompositionLocalProvider(LocalWindowInfo provides window, LocalDensity provides Density(1f)) {
-        TopLevelNavigation(selectedTab = Tab.OVERVIEW, onTabSelected = {}) { bottomBar ->
+        TopLevelNavigation(selectedTab = Tab.PLANNING, onTabSelected = { clicked += it }) {
+            bottomBar ->
           Scaffold(bottomBar = bottomBar ?: {}) { padding ->
             var taps by remember { mutableIntStateOf(0) }
             Text("Taps: $taps", Modifier.padding(padding).clickable { taps++ })
@@ -381,13 +383,22 @@ class BottomNavigationBarTest {
     }
     composeTestRule.onNodeWithText("Taps: 0").performClick()
 
-    // Short, tall, then short again: the screen keeps what the user did through each switch
+    // Short, tall, then short again: the screen keeps what the user did through each switch, and
+    // only one navigation shows, on the same tab, with its tabs still working
     for ((height, isRail) in listOf(400 to true, 2000 to false, 400 to true)) {
       window.height = height
+      val where = if (isRail) "rail at $height" else "bar at $height"
       composeTestRule.onNodeWithText("Taps: 1").assertIsDisplayed()
       composeTestRule
           .onNodeWithTag(if (isRail) C.Tag.navigation_rail else C.Tag.bottom_navigation_bar)
           .assertIsDisplayed()
+      composeTestRule
+          .onNodeWithTag(if (isRail) C.Tag.bottom_navigation_bar else C.Tag.navigation_rail)
+          .assertDoesNotExist()
+      assertOnlySelected(Tab.PLANNING)
+      composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).performClick()
+      assertEquals(where, listOf(Tab.EVENTS), clicked)
+      clicked.clear()
     }
   }
 
