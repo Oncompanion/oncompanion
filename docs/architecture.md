@@ -66,6 +66,9 @@ leak into another account. Appearance and date/time preferences use a device-loc
 `SettingsRepository`. Language and text size use Android's locale and accessibility facilities.
 Notification preferences belong to the account. Profile hospital search uses `HospitalRepository`
 through the authenticated hospital proxy, while manual entry stays available.
+The guided tour opens once after onboarding, where Skip or Finish clears the back stack to the role's
+first screen, and again from Settings › Help; Profile passes the role to Settings, so the Help row
+shows only once the role is known, and that tour returns to Settings.
 
 ### Care circle
 
@@ -117,6 +120,8 @@ sources. These adapt `AppointmentRepository`, `MedicationRepository`, `EventRepo
 `ObserveCarePlanning` filters shared sections for caregivers. Overview also reads symptoms and
 `TakenDosesRepository`; patients can record dose ticks, while caregivers see shared counts read-only.
 A failed optional event source leaves the essential agenda available.
+Planning's Week grid (`PlanningGrid`) and Month (`PlanningMonth`: the month's weeks with a bar per
+kind of entry, above the selected day's List rows) open a day in the List with `openInList`.
 Planning opens on the view the account used last: `PlanningViewRepository`
 (`PlanningViewRepositoryProvider`) keeps its name in the phone's preferences, one entry per uid,
 so it works offline. Only a view picked in the switcher is saved: a day a grid opens in the List

@@ -224,25 +224,110 @@ class ReconcileCaregiverAppointmentRemindersTest {
   }
 
   @Test
-  fun accessRevocationRemovalAndDeletionCancelOnlyTheAffectedPatient() = runTest {
+  fun synchronizedEditsReplaceTheExistingAlarmWithoutChangingAnotherPatientsAlarm() = runTest {
     signIn()
     for (patient in listOf("first", "second")) {
       follow(patient)
       appointments.seed(patient, appointment())
     }
     watch()
-    members.setMembers("first", listOf(CareCircleMember("caregiver", "Sam")))
+    val first = ReminderKey("caregiver", "caregiver-appointment", "first/visit")
+    val second = first.copy(itemId = "second/visit")
+    val untouched = scheduler.reminders.getValue(second)
+    val moved = appointment(at = now.plusSeconds(259200))
+    val earlierReminder = moved.copy(reminder = AppointmentReminder.THREE_HOURS)
+    val renamed = earlierReminder.copy(title = "Updated consultation")
+    val relocated = renamed.copy(location = "Another fictional clinic")
+    val edits =
+        listOf(
+            moved to now.plusSeconds(255600),
+            earlierReminder to now.plusSeconds(248400),
+            renamed to now.plusSeconds(248400),
+            relocated to now.plusSeconds(248400),
+        )
+    for ((index, edit) in edits.withIndex()) {
+      val (updated, due) = edit
+      appointments.updateAppointment("first", updated)
+      runCurrent()
+      val reminder = scheduler.reminders.getValue(first)
+      assertEquals(due, reminder.at)
+      assertEquals("Alex · ${updated.title}", reminder.title)
+      assertTrue(reminder.text.contains(updated.location!!))
+      assertEquals(due, plans.read("caregiver").getValue("first/visit").due)
+      assertEquals(setOf(first, second), scheduler.reminders.keys)
+      assertEquals(untouched, scheduler.reminders.getValue(second))
+      assertEquals(index + 2, scheduler.scheduled.count { it.key == first })
+      assertEquals(1, scheduler.scheduled.count { it.key == second })
+    }
+    // A new snapshot with only private notes changed must not replace either alarm.
+    appointments.updateAppointment("first", relocated.copy(notes = "Private note"))
     runCurrent()
-    assertEquals(1, scheduler.reminders.size)
-    circles.setJoinedCircles("caregiver", emptyList())
+    assertEquals(5, scheduler.scheduled.count { it.key == first })
+    assertEquals(1, scheduler.scheduled.count { it.key == second })
+    assertFalse(scheduler.reminders.getValue(first).text.contains("Private note"))
+  }
+
+  @Test
+  fun synchronizedDeletionCancelsOnlyTheDeletedAppointmentsReminder() = runTest {
+    assertRemovalIsIsolated(wholePatient = false) {
+      appointments.deleteAppointment("first", "visit")
+    }
+  }
+
+  @Test
+  fun revokingPlanningCancelsEveryReminderForOnlyThatPatient() = runTest {
+    assertRemovalIsIsolated(wholePatient = true) {
+      members.setMembers("first", listOf(CareCircleMember("caregiver", "Sam")))
+    }
+  }
+
+  @Test
+  fun removingMembershipCancelsEveryReminderForOnlyThatPatient() = runTest {
+    assertRemovalIsIsolated(wholePatient = true) { members.setMembers("first", emptyList()) }
+  }
+
+  @Test
+  fun removingTheFollowedLinkCancelsEveryReminderForOnlyThatPatient() = runTest {
+    assertRemovalIsIsolated(wholePatient = true) {
+      circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("second", "Alex")))
+    }
+  }
+
+  private suspend fun TestScope.assertRemovalIsIsolated(
+      wholePatient: Boolean,
+      remove: suspend () -> Unit,
+  ) {
+    signIn()
+    for (patient in listOf("first", "second")) {
+      follow(patient)
+      appointments.seed(patient, appointment())
+    }
+    appointments.seed("first", appointment("followup"))
+    watch()
+    val first = ReminderKey("caregiver", "caregiver-appointment", "first/visit")
+    val followup = first.copy(itemId = "first/followup")
+    val second = first.copy(itemId = "second/visit")
+    assertEquals(setOf(first, followup, second), scheduler.reminders.keys)
+    val untouched = scheduler.reminders.getValue(second)
+    remove()
     runCurrent()
-    assertTrue(scheduler.reminders.isEmpty())
-    follow("second")
-    runCurrent()
-    assertEquals(1, scheduler.reminders.size)
-    appointments.deleteAppointment("second", "visit")
-    runCurrent()
-    assertTrue(scheduler.reminders.isEmpty())
+    val expected = if (wholePatient) setOf(second) else setOf(followup, second)
+    assertEquals(expected, scheduler.reminders.keys)
+    assertEquals(expected.map { it.itemId }.toSet(), plans.read("caregiver").keys)
+    assertTrue(first in scheduler.cancelled)
+    assertEquals(wholePatient, followup in scheduler.cancelled)
+    assertFalse(second in scheduler.cancelled)
+    val cancellations = scheduler.cancelled.toList()
+    val schedules = scheduler.scheduled.toList()
+    // Re-synchronize after removal: no deleted/revoked reminder may return or be cancelled twice.
+    repeat(2) { pass ->
+      appointments.updateAppointment("second", appointment().copy(notes = "Private note $pass"))
+      runCurrent()
+      assertEquals(expected, scheduler.reminders.keys)
+      assertEquals(untouched, scheduler.reminders.getValue(second))
+      assertEquals(cancellations, scheduler.cancelled)
+      assertEquals(schedules, scheduler.scheduled)
+    }
   }
 
   @Test
