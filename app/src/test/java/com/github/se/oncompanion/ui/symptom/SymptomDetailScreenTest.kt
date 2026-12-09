@@ -44,7 +44,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
-import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.symptom.Severity
 import com.github.se.oncompanion.model.symptom.SymptomEntry
@@ -54,7 +53,7 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertTextInside
-import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.auth.signedIn
 import com.github.se.oncompanion.ui.common.DeletePhase
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
@@ -62,7 +61,6 @@ import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.math.abs
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -127,11 +125,6 @@ class SymptomDetailScreenTest {
       )
     }
   }
-
-  private fun signedInAsAlice() =
-      FakeAuthRepository(onSignIn = { AuthUser(uid = "alice") }).also {
-        runBlocking { it.signInWithGoogle("token") }
-      }
 
   // ----- States -----
 
@@ -200,7 +193,8 @@ class SymptomDetailScreenTest {
   fun entry_showsTitleDateIntensityAndNotes() {
     setContent(loaded.copy(entry = fatigue))
 
-    composeTestRule.assertTextInside("Fatigue", C.Tag.symptom_detail_screen)
+    // The title and the symptoms card both name it
+    composeTestRule.assertTextInside("Fatigue", C.Tag.symptom_detail_screen, allowMultiple = true)
     composeTestRule.assertTextInside("Oct 5, 2026 · 2:30 PM", C.Tag.symptom_detail_when)
     composeTestRule.assertTextInside("7/10", C.Tag.symptom_detail_intensity)
     composeTestRule
@@ -326,7 +320,8 @@ class SymptomDetailScreenTest {
         loaded.copy(entry = fatigue.copy(types = listOf(SymptomType.OTHER), otherName = "Hiccups"))
     )
 
-    composeTestRule.assertTextInside("Hiccups", C.Tag.symptom_detail_screen)
+    // The title and the symptoms card both name it
+    composeTestRule.assertTextInside("Hiccups", C.Tag.symptom_detail_screen, allowMultiple = true)
     composeTestRule.onNodeWithText("Other", substring = true).assertDoesNotExist()
   }
 
@@ -403,7 +398,8 @@ class SymptomDetailScreenTest {
         loaded.copy(entry = fatigue.copy(types = listOf(SymptomType.OTHER), notes = "Hiccups"))
     )
 
-    composeTestRule.assertTextInside("Other", C.Tag.symptom_detail_screen)
+    // The title and the symptoms card both name it
+    composeTestRule.assertTextInside("Other", C.Tag.symptom_detail_screen, allowMultiple = true)
     composeTestRule.assertTextInside("Hiccups", C.Tag.symptom_detail_notes)
   }
 
@@ -606,7 +602,7 @@ class SymptomDetailScreenTest {
   @Test
   fun screen_showsTheEntry_andGoesBack() {
     val repository = FakeSymptomRepository().apply { seed("alice", fatigue) }
-    val viewModel = SymptomDetailViewModel("s1", signedInAsAlice(), repository)
+    val viewModel = SymptomDetailViewModel("s1", signedIn("alice"), repository)
     lateinit var navigationActions: RecordingNavigationActions
     composeTestRule.setContent {
       navigationActions = RecordingNavigationActions(TestNavHostController(LocalContext.current))
@@ -622,7 +618,7 @@ class SymptomDetailScreenTest {
   @Test
   fun screen_edit_opensTheEditScreenOfThatSymptom() {
     val repository = FakeSymptomRepository().apply { seed("alice", fatigue) }
-    val viewModel = SymptomDetailViewModel("s1", signedInAsAlice(), repository)
+    val viewModel = SymptomDetailViewModel("s1", signedIn("alice"), repository)
     lateinit var navigationActions: RecordingNavigationActions
     composeTestRule.setContent {
       navigationActions = RecordingNavigationActions(TestNavHostController(LocalContext.current))
@@ -643,7 +639,7 @@ class SymptomDetailScreenTest {
           seed("alice", fatigue)
           observeError = IllegalStateException("no cache")
         }
-    val viewModel = SymptomDetailViewModel("s1", signedInAsAlice(), repository)
+    val viewModel = SymptomDetailViewModel("s1", signedIn("alice"), repository)
     composeTestRule.setContent {
       SymptomDetailScreen(
           navigationActions = NavigationActions(TestNavHostController(LocalContext.current)),
@@ -661,7 +657,7 @@ class SymptomDetailScreenTest {
   @Test
   fun screen_confirmedDelete_deletesTheEntry_andGoesBackToTheJournal() {
     val repository = FakeSymptomRepository().apply { seed("alice", fatigue) }
-    val viewModel = SymptomDetailViewModel("s1", signedInAsAlice(), repository)
+    val viewModel = SymptomDetailViewModel("s1", signedIn("alice"), repository)
     lateinit var navigationActions: RecordingNavigationActions
     composeTestRule.setContent {
       navigationActions = RecordingNavigationActions(TestNavHostController(LocalContext.current))
@@ -681,7 +677,7 @@ class SymptomDetailScreenTest {
   @Test
   fun screen_cancelledDelete_keepsTheEntry_andStays() {
     val repository = FakeSymptomRepository().apply { seed("alice", fatigue) }
-    val viewModel = SymptomDetailViewModel("s1", signedInAsAlice(), repository)
+    val viewModel = SymptomDetailViewModel("s1", signedIn("alice"), repository)
     lateinit var navigationActions: RecordingNavigationActions
     composeTestRule.setContent {
       navigationActions = RecordingNavigationActions(TestNavHostController(LocalContext.current))
@@ -702,7 +698,7 @@ class SymptomDetailScreenTest {
   @Test
   fun screen_leavingTheAppWhileTheDialogIsOpen_keepsItOpenOnReturn() {
     val repository = FakeSymptomRepository().apply { seed("alice", fatigue) }
-    val viewModel = SymptomDetailViewModel("s1", signedInAsAlice(), repository)
+    val viewModel = SymptomDetailViewModel("s1", signedIn("alice"), repository)
     val screen: @Composable () -> Unit = {
       SymptomDetailScreen(
           navigationActions =
