@@ -4,9 +4,6 @@ package com.github.se.oncompanion.ui.planning
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -14,15 +11,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -130,28 +122,11 @@ internal fun PlanningMonth(
 @Composable
 private fun MonthGrid(state: PlanningUiState, locale: Locale, actions: PlanningActions) {
   val weeks = remember(state.period) { monthWeeks(state.period) }
-  // The drag ends after a recomposition: it reads the state and actions of that moment
-  val current by rememberUpdatedState(state)
-  val currentActions by rememberUpdatedState(actions)
-  val swipeDistance = with(LocalDensity.current) { SWIPE_DISTANCE.toPx() }
-  var dragged by remember { mutableFloatStateOf(0f) }
   Column(
       Modifier.fillMaxWidth()
           .padding(horizontal = Spacing.lg)
           .testTag(C.Tag.planning_month_grid)
-          .draggable(
-              rememberDraggableState { dragged += it },
-              Orientation.Horizontal,
-              onDragStopped = {
-                when {
-                  dragged > swipeDistance && current.canGoToPreviousPeriod ->
-                      currentActions.onPreviousPeriod()
-                  dragged < -swipeDistance && current.canGoToNextPeriod ->
-                      currentActions.onNextPeriod()
-                }
-                dragged = 0f
-              },
-          )
+          .then(rememberPeriodSwipe(state, actions))
   ) {
     // Each day reads its own date: the initials are only for the eye
     Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs).clearAndSetSemantics {}) {
@@ -289,6 +264,3 @@ private val BAR_HEIGHT = 3.5.dp
 
 /** Material's disabled-content opacity, which the muted days' bars take. */
 private const val MUTED_ALPHA = 0.38f
-
-/** How far a sideways swipe goes before it changes the month. */
-private val SWIPE_DISTANCE = 48.dp

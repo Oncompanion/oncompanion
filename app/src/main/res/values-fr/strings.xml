@@ -59,6 +59,8 @@
     <string name="planning_grid_entry">%1$s, %2$s, %3$s, de %4$s à %5$s</string>
     <string name="planning_grid_past">Passé</string>
     <string name="planning_grid_entry_state">%1$s, %2$s</string>
+    <string name="planning_previous_three_days">3 jours précédents</string>
+    <string name="planning_next_three_days">3 jours suivants</string>
     <string name="planning_grid_more">+%1$d</string>
     <plurals name="planning_grid_more_description">
         <item quantity="one">%2$s, %1$d autre entrée : %3$s</item>
