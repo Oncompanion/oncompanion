@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
+import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.theme.DarkLakeColors
 import com.github.se.oncompanion.ui.theme.Horizon
@@ -361,11 +363,47 @@ class PaperLakeTest {
     compose.waitForIdle()
   }
 
+  // ----- Open water (#952) -----
+
+  @Test
+  fun header_givenMoreRoom_opensTheLake_inItsColour() {
+    compose.setContent {
+      OncompanionTheme(darkTheme = false) {
+        PaperLakeHeader(LocalTime.parse("08:00"), Modifier.testTag(HEADER).heightIn(min = 500.dp)) {
+          Text(TITLE)
+        }
+      }
+    }
+
+    compose.onNodeWithTag(HEADER).assertHeightIsEqualTo(500.dp)
+    compose.onNodeWithTag(C.Tag.paper_lake_open_water, useUnmergedTree = true).assertExists()
+    // The drawing keeps its place: the sky above the mountains, the water under them is lighter
+    // than the lake, and halfway down to the shore it is the lake's own colour, clear of the fish
+    assertSameColor("sky", HorizonDawnTopLight, skyColor())
+    val underTheMountains = colorAt(20f, OPEN_WATERLINE_Y + 4f)
+    assertTrue(
+        "lighter under the mountains: $underTheMountains",
+        underTheMountains.red > HorizonDawnBottomLight.red,
+    )
+    assertSameColor("open water", HorizonDawnBottomLight, colorAt(20f, OPEN_MIDDLE_Y))
+  }
+
+  @Test
+  fun header_atItsOwnHeight_keepsTheDrawing() {
+    setHeader()
+
+    compose.onNodeWithTag(C.Tag.paper_lake_open_water, useUnmergedTree = true).assertDoesNotExist()
+  }
+
   private companion object {
     const val HEADER = "paper_lake"
     const val STRIP = "status_bar_strip"
     // In the header's far water band: under the foothills, above the middle band
     const val FAR_WATER_Y = 165f
+    /** The waterline in a 500 dp header on this 411 dp window: its drawing is 411 × 221 dp. */
+    const val OPEN_WATERLINE_Y = 164f
+    /** Where the open water is the lake's colour: 55 % of the way down to the bottom. */
+    const val OPEN_MIDDLE_Y = 349f
     const val TITLE = "Good morning, Anne"
   }
 }

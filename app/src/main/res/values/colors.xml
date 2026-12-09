@@ -13,4 +13,7 @@
     <!-- Home screen icon tile: SurfaceLight in both themes (no night value), so the violet
          ribbon keeps its contrast -->
     <color name="ic_launcher_background">#FFFBF8F4</color>
+    <!-- The Paper lake header's light on the water, the white of its sun and Jet d'eau (paper_lake_header_front):
+         the glitter and ripples of OpenWater.kt -->
+    <color name="paper_lake_light">#FFFBF8F4</color>
 </resources>

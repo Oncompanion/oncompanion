@@ -136,6 +136,7 @@ object C {
     const val overview_shortcut_profile = "overview_shortcut_profile"
     const val overview_header = "overview_header"
     const val overview_status_bar = "overview_status_bar"
+    const val paper_lake_open_water = "paper_lake_open_water"
     const val overview_greeting = "overview_greeting"
     const val overview_date = "overview_date"
     const val overview_loading = "overview_loading"
