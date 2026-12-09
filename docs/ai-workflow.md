@@ -143,7 +143,14 @@ An agent is a good first reader of a pull request, but its findings are leads, n
 [Reviews](../AGENTS.md#reviews): *Request changes* for bugs, missing tests and broken conventions, *Comment*
 for suggestions. Our habits on top of them:
 
-1. Run `/code-review` (or ask the agent to review the diff against AGENTS.md).
+1. Ask the agent for a first review, with `/code-review` or in your own words. Whatever the prompt, ask it to:
+   - check the diff against the issue's definition of done, AGENTS.md, [docs/architecture.md](architecture.md),
+     [DESIGN.md](../DESIGN.md) for a screen, and the [pull request template](../.github/PULL_REQUEST_TEMPLATE.md);
+   - compare it with current industry practice for what the pull request does, and how it does it, not only
+     with our docs;
+   - check that the tests can fail: break the code they cover on a scratch copy, one change at a time, and list
+     what no test catches;
+   - say for each finding whether it blocks the merge or is a suggestion.
 2. **Check every finding yourself** against the code, the issue's definition of done and the matching
    existing feature. Many "bugs" turn out to be what the issue asked for or the pattern the app already
    uses. Post only what survives.
@@ -184,8 +191,9 @@ personal habit. The agent then checks it every time.
 - "Implement only the repository and its emulator tests."
 - "Break this function on purpose and run its tests: which test fails?"
 - "Which new lines and branches of this branch aren't covered?"
-- "Review this pull request. Check each finding against the issue's definition of done and the existing
-  feature before showing it to me."
+- "Review this pull request against its issue's definition of done, AGENTS.md and the template, and check
+  that its tests can fail. Check each finding against the existing feature before showing it to me, and
+  say whether it blocks the merge."
 
 ## Tips
 
