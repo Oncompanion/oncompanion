@@ -113,8 +113,12 @@ An agent writes tests that pass easily; we check that they can also fail. The ru
 
 The agent runs this checklist with the developer:
 
-- **Size**: `git diff --stat main...HEAD -- app/src/main/java functions/src firestore.rules`. Above about 400
-  production lines, it proposes a split ([Pull requests](../AGENTS.md#pull-requests)).
+- **Size**: fetch the PR's actual base branch and set `base` to its remote-tracking ref (`origin/main`
+  for a normal PR, or the parent branch for a stacked PR). Use
+  `git diff --stat "$base"...HEAD -- app/src/main/java functions/src firestore.rules` for production
+  code, and `git diff --stat "$base"...HEAD` for the full diff. Check both the approximate 400 production
+  lines and 1,000 total changed lines, tests included, applying the generated-file and fixture exclusions
+  in [Pull requests](../AGENTS.md#pull-requests). Above those limits, propose a split or explain the exception.
 - **Run the app** on the flows the change touches, in portrait and landscape, and note what was tried.
 - **Screenshots** for any change to what the user sees: before and after, and landscape when relevant. The
   agent can take them from the emulator with `adb exec-out screencap -p > shot.png`.
