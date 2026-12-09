@@ -6,6 +6,8 @@ import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
 import android.os.Build
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -28,6 +31,7 @@ import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverMedicationReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
 import com.github.se.oncompanion.domain.reminder.installReminderRuntime
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.reminder.AndroidCaregiverMedicationReminderText
 import com.github.se.oncompanion.model.reminder.MedicationReminderPlansProvider
 import com.github.se.oncompanion.model.reminder.ReminderKey
@@ -89,7 +93,7 @@ class M3EndToEndTest {
   fun tearDown() =
       journey.cleanUp(
           { compose.runOnUiThread { reminderStore.clear() } },
-          { keys.forEach(ReminderSchedulerProvider.scheduler::cancel) },
+          { keys.forEach { ReminderSchedulerProvider.scheduler.cancel(it) } },
       )
 
   /**
@@ -166,6 +170,77 @@ class M3EndToEndTest {
     assertEquals(0, registeredAlarmCount(caregiverToday))
     assertEquals(0, registeredAlarmCount(caregiverTomorrow))
   }
+
+  /**
+   * A symptom the caregiver logs offline is saved on their phone at once; back online, both of its
+   * queued writes (the entry, then its notification) reach the server, and the patient finds it
+   * credited to the caregiver and as news in "Your circle", which clears once seen.
+   */
+  @Test
+  fun caregiversOfflineSymptom_reachesThePatient_creditedAndAsNews() {
+    journey.inviteAndJoin()
+    val notes = "Offline nausea ${journey.run.take(8)}"
+
+    // Offline on the caregiver's phone: the form closes as saved and the entry is listed at once
+    ui.open(C.Tag.caregiver_overview_full_journal, hasTestTag(C.Tag.symptom_journal_add))
+    ui.open(C.Tag.symptom_journal_add, hasTestTag(C.Tag.symptomAddType("NAUSEA"))).performClick()
+    ui.reveal(ui.tag(C.Tag.symptom_add_notes)).let { ui.replaceText(it, notes) }
+    runBlocking { FirebaseEmulator.firestore.disableNetwork().await() }
+    try {
+      ui.open(C.Tag.symptom_add_save, hasTestTag(C.Tag.symptom_journal_list))
+      assertListed(notes)
+    } finally {
+      runBlocking { FirebaseEmulator.firestore.enableNetwork().await() }
+    }
+
+    // Back online: signing out clears the phone, so the queued writes must be on the server first
+    runBlocking {
+      withTimeout(TIMEOUT_MS) { FirebaseEmulator.firestore.waitForPendingWrites().await() }
+    }
+    ui.open(C.Tag.symptom_back_button, journey.caregiverTitle())
+    journey.signOutThroughProfile()
+
+    // The patient: news on the circle button, the caregiver's symptom in "Your circle"
+    journey.signIn(patient, journey.patientGreeting())
+    ui.waitFor(hasTestTag(C.Tag.circle_button_dot), unmerged = true)
+    ui.open(C.Tag.circle_button, hasText("logged for you", substring = true))
+    val nausea = compose.activity.getString(R.string.symptom_type_nausea)
+    val opensTheEntry = symptomNews(C.Tag::circleSheetOpen)
+    ui.waitFor(opensTheEntry and hasText(nausea, substring = true))
+
+    // Its card opens the entry, credited to the caregiver under the patient's name for them
+    ui.open(opensTheEntry, hasTestTag(C.Tag.symptom_detail_content))
+    ui.reveal(ui.waitFor(hasTestTag(C.Tag.symptom_detail_notes) and journey.text(notes)))
+    val addedBy = compose.activity.getString(R.string.symptom_added_by, journey.circleName)
+    ui.waitFor(hasTestTag(C.Tag.added_by) and hasText(addedBy), unmerged = true)
+
+    // Seen: back on the Overview the news is gone
+    ui.open(C.Tag.symptom_back_button, journey.patientGreeting())
+    ui.waitFor(hasTestTag(C.Tag.circle_button_dot), unmerged = true, gone = true)
+  }
+
+  /** The journal lists the entry with [notes], as a Nausea entry. */
+  private fun assertListed(notes: String) {
+    val row =
+        SemanticsMatcher("a symptom row") {
+          it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("symptom_journal_item_") ==
+              true
+        } and journey.text(notes)
+    ui.tag(C.Tag.symptom_journal_list).performScrollToNode(row)
+    val nausea = compose.activity.getString(R.string.symptom_type_nausea)
+    ui.waitFor(row and journey.text(nausea)).assertIsDisplayed()
+  }
+
+  /**
+   * A "Your circle" control about a logged symptom, tagged by [tag]. Its notification's ID holds
+   * the entry's, which the test doesn't know: it is found by its kind.
+   */
+  private fun symptomNews(tag: (String) -> String) =
+      SemanticsMatcher("symptom news") {
+        it.config
+            .getOrNull(SemanticsProperties.TestTag)
+            ?.startsWith(tag("${NotificationKind.SYMPTOM_LOGGED}_")) == true
+      }
 
   /**
    * Runs the app's reminders, their clock [CLOCK_BEHIND] behind the phone's: a time that just
