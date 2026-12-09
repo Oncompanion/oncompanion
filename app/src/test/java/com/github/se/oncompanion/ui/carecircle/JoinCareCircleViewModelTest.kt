@@ -269,7 +269,7 @@ class JoinCareCircleViewModelTest {
     invites.gate = null
     vm.join()
     advanceUntilIdle()
-    assertEquals("Marie", vm.state.joinedPatientFirstName)
+    assertEquals(marieJoined, vm.state.phase)
   }
 
   @Test
@@ -303,8 +303,7 @@ class JoinCareCircleViewModelTest {
     fakeInvites.setInvites(listOf(invite))
     vm.join()
     advanceUntilIdle()
-    assertTrue(vm.state.hasJoined)
-    assertTrue(vm.state.wasAlreadyMember)
+    assertEquals(JoinPhase.Joined("Marie", wasAlreadyMember = true), vm.state.phase)
     assertNull(vm.state.error)
   }
 
