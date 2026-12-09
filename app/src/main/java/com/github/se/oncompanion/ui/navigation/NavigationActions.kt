@@ -8,6 +8,7 @@ package com.github.se.oncompanion.ui.navigation
 import android.net.Uri
 import androidx.navigation.NavHostController
 import com.github.se.oncompanion.model.symptom.SymptomType
+import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.ui.symptom.PickedSymptoms
 import java.time.LocalDate
 
@@ -44,6 +45,17 @@ object Screen {
   // Route.ONBOARDING
   const val ONBOARDING_ROLE = "onboarding_role"
   const val ONBOARDING_INFORMATION = "onboarding_information"
+
+  // The guided tour: one screen, outside the graphs, opened after onboarding or from Settings
+  /** The [Role] whose tour shows, argument of [TOUR]. */
+  const val TOUR_ROLE = "role"
+  /** Whether the tour was opened from Settings, so it returns there, argument of [TOUR]. */
+  const val TOUR_FROM_SETTINGS = "fromSettings"
+  const val TOUR = "tour/{$TOUR_ROLE}?$TOUR_FROM_SETTINGS={$TOUR_FROM_SETTINGS}"
+
+  /** The [TOUR] of [role]'s, opened [fromSettings] or right after onboarding. */
+  fun tour(role: Role, fromSettings: Boolean = false) =
+      "tour/${role.name}?$TOUR_FROM_SETTINGS=$fromSettings"
 
   // Route.JOIN_CIRCLE
   const val JOIN_CIRCLE = "join_circle_home"
@@ -211,7 +223,13 @@ object Screen {
   const val CARE_CIRCLE_MEMBER_UPDATED = "memberUpdated"
 
   // Route.SETTINGS
-  const val SETTINGS = "settings_home"
+  /** The [Role] whose tour Settings reopens, optional argument of [SETTINGS]. */
+  const val SETTINGS_TOUR_ROLE = "tourRole"
+  const val SETTINGS = "settings_home?$SETTINGS_TOUR_ROLE={$SETTINGS_TOUR_ROLE}"
+
+  /** [SETTINGS], offering [role]'s tour under Help. */
+  fun settings(role: Role) = "settings_home?$SETTINGS_TOUR_ROLE=${role.name}"
+
   const val APPEARANCE = "appearance"
   const val LANGUAGE = "language"
   const val DATE_TIME_SETTINGS = "settings_date_time"
@@ -301,3 +319,10 @@ open class NavigationActions(private val navController: NavHostController) {
   /** The current screen's [Screen] constant, or an empty string before the graph is set. */
   open fun currentRoute(): String = navController.currentDestination?.route ?: ""
 }
+
+/**
+ * Where a new account starts once onboarding and its tour are done: a patient's Overview, or
+ * joining a circle for a caregiver, who follows nobody yet.
+ */
+internal fun firstRouteOf(role: Role): String =
+    if (role == Role.CAREGIVER) Route.JOIN_CIRCLE else Route.OVERVIEW

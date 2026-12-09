@@ -3,6 +3,7 @@
 
 package com.github.se.oncompanion.model.user
 
+import com.github.se.oncompanion.model.cancer.CancerType
 import java.time.Instant
 import java.time.LocalDate
 
@@ -20,7 +21,8 @@ enum class Role {
  * @property role chosen during onboarding; it can't change afterwards
  * @property firstName required, see [isValid]
  * @property familyName optional
- * @property cancerType optional free text (picked from suggestions or typed by the user)
+ * @property cancerType optional: a picked [CancerType]'s key (its constant name), or the text the
+ *   user typed
  * @property hospital optional hospital name, including manually entered text
  * @property createdAt set by the server when the profile is created; `null` before that
  * @property dateOfBirth optional calendar day, never in the future, see [isValid]

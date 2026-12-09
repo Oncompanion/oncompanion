@@ -1,6 +1,7 @@
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: GitHub Copilot <copilot@github.com>
 
 package com.github.se.oncompanion
 
@@ -8,9 +9,7 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.os.Build
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,7 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -27,7 +26,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
@@ -68,7 +66,6 @@ import com.github.se.oncompanion.utils.awaitScrolledTo
 import com.github.se.oncompanion.utils.hasRegisteredAlarm
 import com.github.se.oncompanion.utils.registeredAlarmCount
 import com.google.firebase.firestore.Source
-import java.io.File
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -254,6 +251,157 @@ class M1EndToEndTest {
           .assertIsDisplayed()
     } finally {
       scheduler.cancel(key)
+      opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
+      instrumentation.removeMonitor(monitor)
+    }
+  }
+
+  /** A boot broadcast restores a real caregiver alarm offline without opening MainActivity. */
+  @Test
+  fun caregiverAppointmentReminders_restoreOfflineThroughTheBootJob() {
+    val context = compose.activity.applicationContext
+    installReminderRuntime(context)
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    if (Build.VERSION.SDK_INT >= 33)
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    if (Build.VERSION.SDK_INT >= 31)
+        instrumentation.uiAutomation
+            .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+            .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+    val patient = "recovery-patient-$run"
+    val owner = runBlocking {
+      val caregiver = EmulatorTestData.createUser("caregiver-recovery")
+      EmulatorTestData.createProfile("CAREGIVER", "Sam")
+      EmulatorTestData.createRawDocument(
+          "users/$patient/circle",
+          caregiver,
+          """{"firstName":{"stringValue":"Sam"},"permissions":{"arrayValue":{"values":[{"stringValue":"PLANNING"}]}}}""",
+      )
+      EmulatorTestData.createRawDocument(
+          "users/$caregiver/patients",
+          patient,
+          """{"patientFirstName":{"stringValue":"Alex"},"remindAppointments":{"booleanValue":true}}""",
+      )
+      EmulatorTestData.createRawDocument(
+          "users/$patient/appointments",
+          "visit",
+          """{"title":{"stringValue":"Cached recovery visit"},"createdAt":{"timestampValue":"${Instant.now()}"},"scheduledAt":{"timestampValue":"${Instant.now().plusSeconds(7200)}"},"type":{"stringValue":"OTHER"},"reminder":{"stringValue":"ONE_HOUR"}}""",
+      )
+      // Prime exactly the data a prior foreground session synchronized, then go fully offline.
+      val db = FirebaseEmulator.firestore
+      for (path in listOf("users/$caregiver", "users/$patient/circle/$caregiver")) db.document(path)
+          .get(com.google.firebase.firestore.Source.SERVER)
+          .await()
+      for (path in listOf("users/$caregiver/patients", "users/$patient/appointments")) db
+          .collection(path)
+          .get(com.google.firebase.firestore.Source.SERVER)
+          .await()
+      caregiver
+    }
+    val key = ReminderKey(owner, "caregiver-appointment", "$patient/visit")
+    try {
+      runBlocking {
+        assertEquals(
+            com.github.se.oncompanion.domain.reminder.ReminderRestoration.COMPLETE,
+            com.github.se.oncompanion.domain.reminder.RestoreReminders().restore(),
+        )
+      }
+      assertEquals(1, registeredAlarmCount(key))
+      ReminderSchedulerProvider.scheduler.cancel(key)
+      assertEquals(0, registeredAlarmCount(key))
+      runBlocking { FirebaseEmulator.firestore.disableNetwork().await() }
+      com.github.se.oncompanion.model.reminder
+          .ReminderBootReceiver()
+          .onReceive(
+              context,
+              android.content.Intent(android.content.Intent.ACTION_BOOT_COMPLETED),
+          )
+      compose.waitUntil(15_000) { registeredAlarmCount(key) == 1 }
+      // Repeated boot work replaces the same identity, rather than creating a second alarm.
+      runBlocking {
+        assertEquals(
+            com.github.se.oncompanion.domain.reminder.ReminderRestoration.COMPLETE,
+            com.github.se.oncompanion.domain.reminder.RestoreReminders().restore(),
+        )
+      }
+      assertEquals(1, registeredAlarmCount(key))
+    } finally {
+      com.github.se.oncompanion.model.reminder.ReminderRecovery.foreground(context)
+      ReminderSchedulerProvider.scheduler.cancel(key)
+      runBlocking { FirebaseEmulator.firestore.enableNetwork().await() }
+    }
+  }
+
+  /** Real caregiver startup schedules and delivers without a manually collected coordinator. */
+  @Test
+  fun caregiverAppointmentReminder_activatesAndOpensThePatientsAppointment() {
+    val context = compose.activity.applicationContext
+    installReminderRuntime(context)
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    if (Build.VERSION.SDK_INT >= 33)
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    if (Build.VERSION.SDK_INT >= 31)
+        instrumentation.uiAutomation
+            .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+            .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+    val patient = "reminder-patient-$run"
+    val owner = runBlocking {
+      val caregiver = EmulatorTestData.createUser("caregiver-reminder")
+      EmulatorTestData.createProfile("CAREGIVER", "Sam")
+      EmulatorTestData.createRawDocument(
+          "users/$patient/circle",
+          caregiver,
+          """{"firstName":{"stringValue":"Sam"},"permissions":{"arrayValue":{"values":[{"stringValue":"PLANNING"}]}}}""",
+      )
+      EmulatorTestData.createRawDocument(
+          "users/$caregiver/patients",
+          patient,
+          """{"patientFirstName":{"stringValue":"Alex"}}""",
+      )
+      EmulatorTestData.createRawDocument(
+          "users/$patient/appointments",
+          "visit",
+          """{"title":{"stringValue":"Alex reminder visit"},"createdAt":{"timestampValue":"${Instant.now()}"},"scheduledAt":{"timestampValue":"${Instant.now().plusSeconds(1800)}"},"type":{"stringValue":"OTHER"},"reminder":{"stringValue":"ONE_HOUR"}}""",
+      )
+      caregiver
+    }
+    val key = ReminderKey(owner, "caregiver-appointment", "$patient/visit")
+    val manager = context.getSystemService(NotificationManager::class.java)
+    val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
+    var opened: android.app.Activity? = null
+    try {
+      context.startActivity(
+          android.content
+              .Intent(context, MainActivity::class.java)
+              .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+      )
+      opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
+      assertTrue(opened != null)
+      compose.waitUntil(15_000) {
+        manager.activeNotifications.any { it.tag == key.uri().toString() }
+      }
+      val posted = manager.activeNotifications.single { it.tag == key.uri().toString() }
+      assertTrue(
+          posted.notification.extras
+              .getString(android.app.Notification.EXTRA_TITLE)
+              .orEmpty()
+              .startsWith("Alex")
+      )
+      posted.notification.contentIntent.send()
+      ui.waitFor(
+              hasTestTag(C.Tag.appointment_detail_content) and
+                  hasAnyDescendant(hasText("Alex reminder visit")),
+              failure = "The caregiver reminder must open the patient's appointment",
+          )
+          .assertIsDisplayed()
+    } finally {
+      ReminderSchedulerProvider.scheduler.cancel(key)
       opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
       instrumentation.removeMonitor(monitor)
     }
@@ -460,12 +608,7 @@ class M1EndToEndTest {
         instrumentation.uiAutomation
             .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
             .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
-    ReminderSchedulerProvider.install(context)
-    com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider.install(context)
-    MedicationReminderPlansProvider.install(context)
-    com.github.se.oncompanion.domain.reminder.EventRemindersProvider.install(context)
-    com.github.se.oncompanion.domain.reminder.CaregiverMedicationRemindersProvider.install(context)
-    ReminderCleanupProvider.install(context)
+    installReminderRuntime(context)
     // AppHostActivity hosts navigation only; start the same observer MainActivity owns.
     compose.runOnUiThread { ViewModelProvider(compose.activity)[RemindersViewModel::class.java] }
     ui.startApp(signIn)
@@ -693,18 +836,15 @@ class M1EndToEndTest {
     signInAndOnboard(firstName = "Sam")
     ui.open(C.Tag.overview_shortcut_profile, hasTestTag(C.Tag.profile_edit))
     ui.tag(C.Tag.profile_settings).reveal().fullyVisible()
-    captureSettings("settings-profile-portrait.png")
     try {
       for (systemBack in listOf(false, true)) {
         rotate(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, Configuration.ORIENTATION_PORTRAIT)
         ui.open(C.Tag.profile_settings, hasTestTag(C.Tag.settings_screen))
         ui.tag(C.Tag.settings_appearance).reveal().assertIsDisplayed()
-        captureSettings("settings-portrait.png")
         rotate(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, Configuration.ORIENTATION_LANDSCAPE)
         ui.tag(C.Tag.settings_screen).assertIsDisplayed()
         ui.tag(C.Tag.settings_appearance).reveal().fullyVisible()
         ui.tag(C.Tag.settings_back).reveal().fullyVisible()
-        captureSettings("settings-landscape.png")
         if (systemBack) {
           compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
           ui.waitFor(hasTestTag(C.Tag.profile_screen))
@@ -718,7 +858,6 @@ class M1EndToEndTest {
             .reveal()
             .assertIsDisplayed()
         ui.tag(C.Tag.profile_settings).reveal().fullyVisible()
-        captureSettings("settings-profile-landscape.png")
       }
     } finally {
       rotate(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, Configuration.ORIENTATION_PORTRAIT)
@@ -734,14 +873,16 @@ class M1EndToEndTest {
     ui.open(hasText(name), hasTestTag(C.Tag.medication_detail_prescription))
     ui.waitFor(hasText("20 mg")).assertIsDisplayed()
     ui.open(C.Tag.medication_detail_prescription, hasTestTag(C.Tag.prescription_detail_screen))
-    // The prescription heading may repeat its only medication's name; target the medication row.
+    // The prescription heading may repeat its only medication's name; target the medication card.
     ui.waitFor(
             hasText(name) and
-                SemanticsMatcher("is a prescription medication row") {
-                  it.config
-                      .getOrNull(SemanticsProperties.TestTag)
-                      ?.startsWith(C.Tag.prescriptionDetailMedication("")) == true
-                }
+                hasAnyAncestor(
+                    SemanticsMatcher("is a prescription medication card") {
+                      it.config
+                          .getOrNull(SemanticsProperties.TestTag)
+                          ?.startsWith(C.Tag.prescriptionDetailMedication("")) == true
+                    }
+                )
         )
         .reveal()
         .assertIsDisplayed()
@@ -888,6 +1029,7 @@ class M1EndToEndTest {
       scrollPlanningTo(text)
       ui.waitFor(hasText(text)).assertIsDisplayed()
     }
+    openConfirmedEventFromMonth(title)
     ui.open(C.Tag.bottom_navigation_tab_overview, hasTestTag(C.Tag.overview_greeting))
   }
 
@@ -998,26 +1140,20 @@ class M1EndToEndTest {
 
   /** Settings is reachable from the real patient Profile and Back retains that profile. */
   private fun openSettingsAndReturnToProfile() {
-    captureSettings("settings-profile-entry.png")
     ui.open(C.Tag.profile_settings, hasTestTag(C.Tag.settings_screen))
-    captureSettings("settings-appearance-category.png")
     ui.open(C.Tag.settings_appearance, hasTestTag(C.Tag.appearance_dark))
     ui.tag(C.Tag.appearance_light).reveal().performClick()
     ui.waitFor(hasTestTag(C.Tag.appearance_light) and isSelected())
-    captureSettings("settings-appearance-light.png")
     ui.open(C.Tag.settings_back, hasTestTag(C.Tag.settings_appearance))
-    captureSettings("settings-light.png")
     ui.open(C.Tag.settings_appearance, hasTestTag(C.Tag.appearance_dark))
     ui.tag(C.Tag.appearance_dark).reveal().performClick()
     ui.waitFor(hasTestTag(C.Tag.appearance_dark) and isSelected())
-    captureSettings("settings-appearance-dark.png")
     ui.open(C.Tag.settings_back, hasTestTag(C.Tag.settings_appearance))
     ui.waitFor(
         hasTestTag(C.Tag.settings_appearance) and
             (hasText(string(R.string.appearance_dark), substring = true) or
                 hasAnyDescendant(hasText(string(R.string.appearance_dark))))
     )
-    captureSettings("settings-dark.png")
     saveDateAndTimeFormatsAndReopen()
     ui.open(C.Tag.settings_back, hasTestTag(C.Tag.profile_screen))
   }
@@ -1049,16 +1185,6 @@ class M1EndToEndTest {
         .reveal()
         .assertTextContains("2026-11-18", substring = true)
     ui.open(C.Tag.settings_back, hasTestTag(C.Tag.settings_screen))
-  }
-
-  private fun captureSettings(name: String) {
-    File(compose.activity.cacheDir, name).outputStream().use {
-      compose
-          .onRoot()
-          .captureToImage()
-          .asAndroidBitmap()
-          .compress(Bitmap.CompressFormat.PNG, 100, it)
-    }
   }
 
   /**
@@ -1115,6 +1241,24 @@ class M1EndToEndTest {
     )
     // The waitFor above is the check: nothing clicks through onboarding, so reaching the greeting
     // means it was skipped
+  }
+
+  /**
+   * In Planning's Month, tomorrow lists the confirmed event, and its row opens it; back on
+   * Planning, the List is shown again. Tomorrow is in this month's grid unless the month ends on a
+   * Sunday.
+   */
+  private fun openConfirmedEventFromMonth(title: String) {
+    ui.tag(C.Tag.planning_view_month).performClick()
+    ui.tag(C.Tag.planning_month_grid)
+    val tomorrow = C.Tag.planningMonthDay(LocalDate.now().plusDays(1).toString())
+    if (!ui.exists(hasTestTag(tomorrow))) ui.tag(C.Tag.planning_next).performClick()
+    ui.waitFor(hasTestTag(tomorrow)).performClick()
+    scrollPlanningTo(title)
+    ui.open(hasText(title), hasTestTag(C.Tag.event_detail_back))
+    // Back on Month: the grid scrolled away with the rows, the switcher stays
+    ui.open(C.Tag.event_detail_back, hasTestTag(C.Tag.planning_view_month) and isSelected())
+    ui.tag(C.Tag.planning_view_list).performClick()
   }
 
   // ---- helpers ----

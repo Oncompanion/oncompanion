@@ -66,6 +66,9 @@ leak into another account. Appearance and date/time preferences use a device-loc
 `SettingsRepository`. Language and text size use Android's locale and accessibility facilities.
 Notification preferences belong to the account. Profile hospital search uses `HospitalRepository`
 through the authenticated hospital proxy, while manual entry stays available.
+The guided tour opens once after onboarding, where Skip or Finish clears the back stack to the role's
+first screen, and again from Settings › Help; Profile passes the role to Settings, so the Help row
+shows only once the role is known, and that tour returns to Settings.
 
 ### Care circle
 
@@ -117,12 +120,25 @@ sources. These adapt `AppointmentRepository`, `MedicationRepository`, `EventRepo
 `ObserveCarePlanning` filters shared sections for caregivers. Overview also reads symptoms and
 `TakenDosesRepository`; patients can record dose ticks, while caregivers see shared counts read-only.
 A failed optional event source leaves the essential agenda available.
+Planning's Week grid (`PlanningGrid`) and Month (`PlanningMonth`: the month's weeks with a bar per
+kind of entry, above the selected day's List rows) open a day in the List with `openInList`.
+Planning opens on the view the account used last: `PlanningViewRepository`
+(`PlanningViewRepositoryProvider`) keeps its name in the phone's preferences, one entry per uid,
+so it works offline. Only a view picked in the switcher is saved: a day a grid opens in the List
+keeps the grid for the next launch. It goes through `SessionAccess`, and sign-out clears it
+(`ForgetPlanningViews`, registered with `SignOut`), so the first launch and every session after
+a sign-out open on the List. A saved name the app doesn't know opens the List too, so a new view
+needs no change to it. Within one launch, `SavedStateHandle` keeps the selected day and view
+across rotation.
 
 ### Appointments and summaries
 
 ![Appointment forms, details and symptom summaries](architecture-appointments.svg)
 
-Appointment forms and details use `AppointmentRepository`. Planning and Overview open the same
+Appointment forms and details use `AppointmentRepository`. The shared Add/Edit form composes
+private header, feedback, field and time-dialog sections; draft state and save callbacks keep
+their existing owners. The form state supplies the trimmed length checks to both field errors
+and Save eligibility. Planning and Overview open the same
 saved appointment, and live observations reflect edits and deletion. Appointment times represent
 instants displayed in the phone's time zone. The journal and eligible appointment detail cards
 open the symptom summary. It combines appointment dates and logged symptoms to summarize a period
@@ -146,8 +162,13 @@ reconciliation. These use saved records, notification preferences and `ReminderS
 Android alarms synchronized. Device-local receipts and delivery identities prevent ordinary
 replay. Taps are checked against the signed-in patient before opening a record. Sign-out clears
 account reminders, and a bounded cache-only job restores eligible alarms after reboot and runs
-once a day to schedule the next days' medication reminders while the app stays closed.
-The caregiver appointment coordinator exists but is not collected by the app.
+once a day to schedule the next days’ medication reminders while the app stays closed.
+Caregiver appointment reminders use shared Planning access and per-patient choices. Delivery and
+taps recheck access; a tap selects the matching patient. Their bounded cache-only reboot recovery
+checks cached Planning membership and per-patient choices.
+`ReconcileCaregiverEventReminders` provides an uncollected policy for Events-sharing patients and
+per-patient choices. It reuses patient event timing with patient-qualified caregiver identities;
+runtime collection, delivery checks, taps and recovery are not active.
 
 ## Storage and external services
 

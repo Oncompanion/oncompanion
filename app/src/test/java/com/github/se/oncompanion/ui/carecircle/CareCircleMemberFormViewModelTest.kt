@@ -5,6 +5,7 @@ package com.github.se.oncompanion.ui.carecircle
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CareCircleInvite
+import com.github.se.oncompanion.model.carecircle.CareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CareCircleMemberDetails
 import com.github.se.oncompanion.model.carecircle.CareCircleRepository
@@ -13,6 +14,7 @@ import com.github.se.oncompanion.model.carecircle.EmailAlreadyInCircle
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.carecircle.Relationship
+import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
@@ -71,6 +73,7 @@ class CareCircleMemberFormViewModelTest {
 
   @After
   fun tearDown() {
+    SessionAccess.reopen()
     Dispatchers.resetMain()
   }
 
@@ -296,6 +299,47 @@ class CareCircleMemberFormViewModelTest {
 
         viewModel.onFamilyNameChange("Dupont")
         assertFalse(viewModel.uiState.value.saveFailed)
+      }
+
+  // Only runCurrent: no virtual time passes, so a timeout can't be what unlocks the form
+  @Test
+  fun anInvitationSignOutStops_unlocksTheForm_andSendsOnceStillSignedIn() =
+      runTest(dispatcher) {
+        var stop = true
+        val stoppable =
+            object : CareCircleInviteRepository by invites {
+              override suspend fun createInvite(
+                  ownerUid: String,
+                  ownerFirstName: String,
+                  details: CareCircleMemberDetails,
+                  email: String?,
+              ): CareCircleInvite = SessionAccess.operation {
+                if (stop) awaitCancellation()
+                invites.createInvite(ownerUid, ownerFirstName, details, email)
+              }
+            }
+        val viewModel =
+            CareCircleMemberFormViewModel(stoppable, profiles, auth, circle, clock = clock)
+        runCurrent()
+        viewModel.fill()
+        viewModel.save()
+        runCurrent()
+
+        SessionAccess.freeze()
+        runCurrent()
+
+        val stopped = viewModel.uiState.value
+        assertEquals(SavePhase.EDITING, stopped.save)
+        assertTrue(stopped.saveFailed)
+        assertEquals("Julie", stopped.firstName)
+        assertTrue(stopped.canSave)
+
+        SessionAccess.resume()
+        stop = false
+        viewModel.save()
+        runCurrent()
+        assertEquals(SavePhase.SAVED, viewModel.uiState.value.save)
+        assertEquals("K7M2PQ9XRT", viewModel.uiState.value.savedInviteCode)
       }
 
   @Test

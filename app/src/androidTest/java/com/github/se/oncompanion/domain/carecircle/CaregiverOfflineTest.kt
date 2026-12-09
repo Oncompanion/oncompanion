@@ -1,10 +1,17 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.domain.carecircle
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.domain.notification.NotifyThePatient
+import com.github.se.oncompanion.model.appointment.Appointment
+import com.github.se.oncompanion.model.appointment.AppointmentRepositoryFirestore
+import com.github.se.oncompanion.model.appointment.AppointmentType
 import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryFirestore
 import com.github.se.oncompanion.model.carecircle.CarePermission
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.notification.NotificationRepositoryFirestore
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomRepositoryFirestore
@@ -12,6 +19,8 @@ import com.github.se.oncompanion.model.symptom.SymptomRepositoryProvider
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
+import com.github.se.oncompanion.utils.assertReturnsWithoutServer
+import com.google.firebase.firestore.Source
 import java.time.Instant
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
@@ -20,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,8 +72,8 @@ class CaregiverOfflineTest {
           carolUid,
           """{"firstName": {"stringValue": "Carol"},
               "relationship": {"stringValue": "SISTER"},
-              "permissions": {"arrayValue": {"values": [{"stringValue": "SYMPTOMS"}]}},
-              "canAdd": {"arrayValue": {"values": [${if (canAdd) """{"stringValue": "SYMPTOMS"}""" else ""}]}},
+              "permissions": {"arrayValue": {"values": [{"stringValue": "SYMPTOMS"},{"stringValue": "PLANNING"}]}},
+              "canAdd": {"arrayValue": {"values": [${if (canAdd) """{"stringValue": "SYMPTOMS"},{"stringValue": "PLANNING"}""" else ""}]}},
               "addedAt": {"timestampValue": "2026-08-14T09:30:00Z"}}""",
       )
 
@@ -106,34 +116,76 @@ class CaregiverOfflineTest {
   }
 
   @Test
-  fun symptomAddedOffline_afterTheRightToAddIsTakenAway_isUndoneAndReported(): Unit = runBlocking {
+  fun additionsWithCachedGrantsRollBackAfterServerRevocation(): Unit = runBlocking {
     aliceSharesSymptoms(canAdd = true)
     val rejectedWrites = RejectedWrites()
     val symptoms = SymptomRepositoryFirestore(db, rejectedWrites)
-    withTimeout(10.seconds) { carolSees(firstSymptom) }
-
-    // Carol logs a symptom for alice while offline: saved on her phone only
-    db.disableNetwork().await()
-    val added =
-        withTimeout(5.seconds) {
-          symptoms.addSymptom(
-              aliceUid,
-              SymptomEntry(
-                  types = listOf(SymptomType.NAUSEA),
-                  occurredAt = Instant.parse("2026-08-14T12:00:00Z"),
-                  addedBy = carolUid,
-                  addedByName = "Carol",
-              ),
-          )
-        }
-
-    // Meanwhile alice no longer lets her add; back online, the server refuses the symptom
-    aliceSharesSymptoms(canAdd = false)
-    db.enableNetwork().await()
-
-    withTimeout(10.seconds) { rejectedWrites.unseen.first { it == 1 } }
+    val appointments = AppointmentRepositoryFirestore(db, rejectedWrites)
+    val notify = NotifyThePatient(NotificationRepositoryFirestore(db))
+    // Confirm the add grant reached the cache before disconnecting.
     withTimeout(10.seconds) {
-      symptoms.observeSymptoms(aliceUid).first { entries -> entries.none { it.id == added } }
+      ResolveSectionAccess()(CarePermission.SYMPTOMS, aliceUid).first {
+        it is SectionAccess.Readable && it.canAdd
+      }
+    }
+    db.disableNetwork().await()
+    // This REST update finishes before either write can reach the server.
+    aliceSharesSymptoms(canAdd = false)
+    val ids = mutableListOf<Pair<String, String>>()
+    assertReturnsWithoutServer("Revoked caregiver additions") {
+      for (kind in listOf(NotificationKind.SYMPTOM_LOGGED, NotificationKind.APPOINTMENT_ADDED)) {
+        val id =
+            notify.saveThenNotify(aliceUid, kind, carolUid, "Carol") {
+              if (kind == NotificationKind.SYMPTOM_LOGGED)
+                  symptoms.addSymptom(
+                      aliceUid,
+                      SymptomEntry(
+                          types = listOf(SymptomType.NAUSEA),
+                          occurredAt = Instant.now(),
+                          addedBy = carolUid,
+                          addedByName = "Carol",
+                      ),
+                  )
+              else
+                  appointments.addAppointment(
+                      aliceUid,
+                      Appointment(
+                          title = "Blood test",
+                          scheduledAt = Instant.now(),
+                          type = AppointmentType.CONSULTATION,
+                          addedBy = carolUid,
+                          addedByName = "Carol",
+                      ),
+                  )
+            }
+        val collection = if (kind == NotificationKind.SYMPTOM_LOGGED) "symptoms" else "appointments"
+        ids += collection to id
+        org.junit.Assert.assertTrue(
+            db.document("users/$aliceUid/$collection/$id").get(Source.CACHE).await().exists()
+        )
+      }
+    }
+    db.enableNetwork().await()
+    withTimeout(10.seconds) { rejectedWrites.unseen.first { it == 2 } }
+    db.waitForPendingWrites().await()
+    for ((collection, id) in ids) {
+      assertFalse(
+          db.collection("users/$aliceUid/$collection").get(Source.CACHE).await().documents.any {
+            it.id == id
+          }
+      )
+    }
+    // Check as the patient so notification reads are authorized by the real rules.
+    EmulatorTestData.signIn("offline-alice")
+    for ((collection, id) in ids) {
+      assertFalse(
+          db.document("users/$aliceUid/$collection/$id").get(Source.SERVER).await().exists()
+      )
+      val kind =
+          if (collection == "symptoms") NotificationKind.SYMPTOM_LOGGED
+          else NotificationKind.APPOINTMENT_ADDED
+      val notification = db.document("users/$aliceUid/notifications/${kind.name}_$id")
+      assertFalse(notification.get(Source.SERVER).await().exists())
     }
   }
 }

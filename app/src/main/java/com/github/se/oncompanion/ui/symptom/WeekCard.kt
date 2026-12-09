@@ -45,10 +45,11 @@ import java.time.format.TextStyle
  * in the calendar week and, unless several tie, which one most often, then a bar per day whose
  * height is the highest intensity the user entered that day. Titled "Last week" when it sums up the
  * week before (design: M3, "Journal · Last week"). Nothing is judged: the bars share one color and
- * the app draws no conclusion from them.
+ * the app draws no conclusion from them. Its hint names the patient [caregiverOf] in their
+ * caregiver's view of the journal.
  */
 @Composable
-fun WeekCard(summary: WeekSummary, modifier: Modifier = Modifier) {
+fun WeekCard(summary: WeekSummary, modifier: Modifier = Modifier, caregiverOf: String? = null) {
   Surface(
       modifier = modifier.fillMaxWidth().testTag(C.Tag.symptom_journal_week),
       shape = MaterialTheme.shapes.large,
@@ -83,7 +84,7 @@ fun WeekCard(summary: WeekSummary, modifier: Modifier = Modifier) {
           style = MaterialTheme.typography.bodyMedium,
       )
       Text(
-          text = stringResource(R.string.symptom_week_hint),
+          text = textFor(caregiverOf, R.string.symptom_week_hint, R.string.symptom_week_hint_for),
           style = MaterialTheme.typography.bodySmall,
       )
       WeekBars(summary.days, Modifier.padding(top = Spacing.md))

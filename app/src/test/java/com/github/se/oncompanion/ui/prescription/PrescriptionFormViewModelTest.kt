@@ -106,8 +106,36 @@ class PrescriptionFormViewModelTest {
     Dispatchers.resetMain()
   }
 
-  private fun viewModel(initialDraft: PrescriptionDraft? = null) =
-      PrescriptionFormViewModel(auth, medications, clock = clock, initialDraft = initialDraft)
+  /**
+   * A form wired to the test's fakes: a new prescription, from [initialDraft] or [scan] when given,
+   * or the saved one [prescriptionId] to edit. Everything else is the constructor's default.
+   */
+  private fun viewModel(
+      initialDraft: PrescriptionDraft? = null,
+      prescriptionId: String? = null,
+      scan: ScannedPrescription? = null,
+      repository: MedicationRepository = medications,
+  ) =
+      PrescriptionFormViewModel(
+          auth,
+          repository,
+          clock = clock,
+          initialDraft = initialDraft,
+          prescriptionId = prescriptionId,
+          scan = scan,
+      )
+
+  /** Saves [viewModel]'s form and lets the save finish. */
+  private fun TestScope.save(viewModel: PrescriptionFormViewModel) {
+    viewModel.save()
+    advanceUntilIdle()
+  }
+
+  /** Starts each case of a test with empty medication fakes; the account stays as it is. */
+  private fun freshRepositories() {
+    fakeMedications = FakeMedicationRepository()
+    medications = GatedMedicationRepository(fakeMedications)
+  }
 
   private val PrescriptionFormViewModel.state
     get() = uiState.value
@@ -128,6 +156,13 @@ class PrescriptionFormViewModelTest {
     }
     return viewModel
   }
+
+  /** A draft prescribed today, with medications named [names] that start today. */
+  private fun draft(vararg names: String) =
+      PrescriptionDraft(
+          prescribedOn = today,
+          medications = names.map { MedicationDraft(name = it, startDate = today) },
+      )
 
   // ---------- Starting the form ----------
 
@@ -215,108 +250,57 @@ class PrescriptionFormViewModelTest {
   }
 
   @Test
-  fun textLongerThanTheLimitIsCut() {
-    val viewModel = viewModel()
-    val tooLong = "a".repeat(200)
-
-    viewModel.onPrescribedByChange(tooLong)
-    viewModel.onMedicationNameChange(tooLong)
-    viewModel.onDosageChange(tooLong)
-    viewModel.onFrequencyChange(tooLong)
-
-    assertEquals(Prescription.MAX_PRESCRIBED_BY_LENGTH, viewModel.state.draft.prescribedBy.length)
-    assertEquals(Medication.MAX_TEXT_LENGTH, viewModel.medication.name.length)
-    assertEquals(Medication.MAX_TEXT_LENGTH, viewModel.medication.dosage.length)
-    assertEquals(Medication.MAX_TEXT_LENGTH, viewModel.medication.frequency.length)
-  }
-
-  @Test
-  fun durationKeepsOnlyDigits() {
-    val viewModel = viewModel()
-
-    viewModel.onDurationChange("5 days")
-    assertEquals(5, viewModel.medication.durationDays)
-
-    viewModel.onDurationChange("1x4")
-    assertEquals(14, viewModel.medication.durationDays)
-  }
-
-  @Test
-  fun durationWithoutDigitsMeansNoEnd() {
-    val viewModel = viewModel()
-    viewModel.onDurationChange("5")
-
-    viewModel.onDurationChange("")
-    assertNull(viewModel.medication.durationDays)
-
-    viewModel.onDurationChange("abc")
-    assertNull(viewModel.medication.durationDays)
-  }
-
-  @Test
-  fun durationIsCutToFourDigits() {
-    val viewModel = viewModel()
-
-    viewModel.onDurationChange("123456789012")
-
-    assertEquals(1234, viewModel.medication.durationDays)
-  }
-
-  @Test
-  fun changingThePrescriptionDateMovesAStartDateTheUserNeverChose() {
-    val viewModel = viewModel()
-
-    viewModel.onPrescribedOnChange(today.minusDays(4))
-
-    assertEquals(today.minusDays(4), viewModel.state.draft.prescribedOn)
-    assertEquals(today.minusDays(4), viewModel.medication.startDate)
-  }
-
-  @Test
-  fun changingThePrescriptionDateKeepsAStartDateTheUserChose() {
-    val viewModel = viewModel()
-    viewModel.onStartDateChange(today.plusDays(1))
-
-    viewModel.onPrescribedOnChange(today.minusDays(4))
-
-    assertEquals(today.minusDays(4), viewModel.state.draft.prescribedOn)
-    assertEquals(today.plusDays(1), viewModel.medication.startDate)
-  }
-
-  @Test
-  fun untouchedStartDateKeepsFollowingThePrescriptionDate() {
-    val viewModel = viewModel()
-
-    viewModel.onPrescribedOnChange(today.minusDays(4))
-    viewModel.onPrescribedOnChange(today.minusDays(9))
-
-    assertEquals(today.minusDays(9), viewModel.medication.startDate)
-  }
-
-  @Test
-  fun startDateChosenOnTheSameDayAsThePrescriptionDoesNotMove() {
-    val viewModel = viewModel()
-    // The user picks the same day on purpose
-    viewModel.onStartDateChange(today)
-
-    viewModel.onPrescribedOnChange(today.minusDays(4))
-
-    assertEquals(today.minusDays(4), viewModel.state.draft.prescribedOn)
-    assertEquals(today, viewModel.medication.startDate)
-  }
-
-  @Test
-  fun startDateOfAGivenDraftDoesNotMove() {
-    val draft =
-        PrescriptionDraft(
-            prescribedOn = today,
-            medications = listOf(MedicationDraft(name = "Ondansetron 8 mg", startDate = today)),
+  fun durationKeepsOnlyItsFirstFourDigits_andNoDigitsMeansNoEnd() {
+    // What is typed → the duration kept, one after the other in the same field
+    val cases =
+        listOf(
+            "5 days" to 5,
+            "1x4" to 14,
+            "" to null,
+            "5" to 5,
+            "abc" to null,
+            "123456789012" to 1234,
         )
-    val viewModel = viewModel(draft)
+    val viewModel = viewModel()
+    for ((typed, expected) in cases) {
+      viewModel.onDurationChange(typed)
+      assertEquals(typed, expected, viewModel.medication.durationDays)
+    }
+  }
 
-    viewModel.onPrescribedOnChange(today.minusDays(4))
+  @Test
+  fun startDateFollowsThePrescriptionDate_untilTheUserChoosesIt() {
+    val given = draft("Ondansetron 8 mg")
+    // How the form starts → its start date once the prescription date moves to 9 days ago
+    val cases =
+        listOf<Triple<String, () -> PrescriptionFormViewModel, LocalDate>>(
+            Triple("never chosen", { viewModel() }, today.minusDays(9)),
+            Triple(
+                "never chosen, the date moved twice",
+                { viewModel().also { it.onPrescribedOnChange(today.minusDays(4)) } },
+                today.minusDays(9),
+            ),
+            Triple(
+                "chosen",
+                { viewModel().also { it.onStartDateChange(today.plusDays(1)) } },
+                today.plusDays(1),
+            ),
+            // The user picks the same day on purpose
+            Triple(
+                "chosen on the same day",
+                { viewModel().also { it.onStartDateChange(today) } },
+                today,
+            ),
+            Triple("from a given draft", { viewModel(given) }, today),
+        )
+    for ((case, form, expected) in cases) {
+      val viewModel = form()
 
-    assertEquals(today, viewModel.medication.startDate)
+      viewModel.onPrescribedOnChange(today.minusDays(9))
+
+      assertEquals(case, today.minusDays(9), viewModel.state.draft.prescribedOn)
+      assertEquals(case, expected, viewModel.medication.startDate)
+    }
   }
 
   // ---------- Several medications ----------
@@ -366,13 +350,16 @@ class PrescriptionFormViewModelTest {
   }
 
   @Test
-  fun openMedicationIgnoresAPositionThatDoesNotExist() {
+  fun openingOrRemovingAPositionThatDoesNotExist_isIgnored() {
     val viewModel = viewModelWith("Ondansetron", "Dexamethasone")
 
-    viewModel.openMedication(2)
-    viewModel.openMedication(-1)
+    for (position in listOf(2, -1)) {
+      viewModel.openMedication(position)
+      viewModel.removeMedication(position)
+    }
 
     assertEquals(1, viewModel.state.openMedication)
+    assertEquals(2, viewModel.medications.size)
   }
 
   @Test
@@ -424,51 +411,23 @@ class PrescriptionFormViewModelTest {
   }
 
   @Test
-  fun removeMedicationIgnoresAPositionThatDoesNotExist() {
-    val viewModel = viewModelWith("Ondansetron", "Dexamethasone")
+  fun removingAMedication_keepsTheOpenOne_orOpensTheOneThatTakesItsPlace() {
+    // The one open, the one removed → the one open afterwards
+    val cases =
+        listOf(
+            Triple(2, 0, "Paracetamol"), // removed before the open one
+            Triple(0, 2, "Ondansetron"), // removed after the open one
+            Triple(1, 1, "Paracetamol"), // the open one: the next takes its place
+            Triple(2, 2, "Dexamethasone"), // the open last one: the previous opens
+        )
+    for ((open, removed, expected) in cases) {
+      val viewModel = viewModelWith("Ondansetron", "Dexamethasone", "Paracetamol")
+      viewModel.openMedication(open)
 
-    viewModel.removeMedication(2)
-    viewModel.removeMedication(-1)
+      viewModel.removeMedication(removed)
 
-    assertEquals(2, viewModel.medications.size)
-  }
-
-  @Test
-  fun removingAMedicationBeforeTheOpenOneKeepsTheSameOneOpen() {
-    val viewModel = viewModelWith("Ondansetron", "Dexamethasone", "Paracetamol")
-
-    viewModel.removeMedication(0)
-
-    assertEquals("Paracetamol", viewModel.medication.name)
-  }
-
-  @Test
-  fun removingAMedicationAfterTheOpenOneKeepsTheSameOneOpen() {
-    val viewModel = viewModelWith("Ondansetron", "Dexamethasone", "Paracetamol")
-    viewModel.openMedication(0)
-
-    viewModel.removeMedication(2)
-
-    assertEquals("Ondansetron", viewModel.medication.name)
-  }
-
-  @Test
-  fun removingTheOpenMedicationOpensTheOneThatTakesItsPlace() {
-    val viewModel = viewModelWith("Ondansetron", "Dexamethasone", "Paracetamol")
-    viewModel.openMedication(1)
-
-    viewModel.removeMedication(1)
-
-    assertEquals("Paracetamol", viewModel.medication.name)
-  }
-
-  @Test
-  fun removingTheOpenLastMedicationOpensThePreviousOne() {
-    val viewModel = viewModelWith("Ondansetron", "Dexamethasone", "Paracetamol")
-
-    viewModel.removeMedication(2)
-
-    assertEquals("Dexamethasone", viewModel.medication.name)
+      assertEquals("open $open, removed $removed", expected, viewModel.medication.name)
+    }
   }
 
   @Test
@@ -489,12 +448,7 @@ class PrescriptionFormViewModelTest {
 
   @Test
   fun medicationAddedToAGivenDraftFollowsThePrescriptionDate() {
-    val draft =
-        PrescriptionDraft(
-            prescribedOn = today,
-            medications = listOf(MedicationDraft(name = "Ondansetron", startDate = today)),
-        )
-    val viewModel = viewModel(draft)
+    val viewModel = viewModel(draft("Ondansetron"))
     viewModel.addMedication()
 
     viewModel.onPrescribedOnChange(today.minusDays(4))
@@ -519,16 +473,7 @@ class PrescriptionFormViewModelTest {
 
   @Test
   fun everyStartDateOfAGivenDraftCountsAsChosen() {
-    val draft =
-        PrescriptionDraft(
-            prescribedOn = today,
-            medications =
-                listOf(
-                    MedicationDraft(name = "Ondansetron", startDate = today),
-                    MedicationDraft(name = "Dexamethasone", startDate = today),
-                ),
-        )
-    val viewModel = viewModel(draft)
+    val viewModel = viewModel(draft("Ondansetron", "Dexamethasone"))
     assertEquals(listOf(true, true), viewModel.state.startDateChosen)
 
     viewModel.addMedication()
@@ -537,12 +482,7 @@ class PrescriptionFormViewModelTest {
 
   @Test
   fun stateBuiltFromADraftAloneCountsEveryStartDateAsChosen() {
-    val draft =
-        PrescriptionDraft(
-            prescribedOn = today,
-            medications =
-                listOf(MedicationDraft(startDate = today), MedicationDraft(startDate = today)),
-        )
+    val draft = draft("", "")
 
     assertEquals(listOf(true, true), PrescriptionFormUiState(draft).startDateChosen)
   }
@@ -582,12 +522,7 @@ class PrescriptionFormViewModelTest {
 
   @Test
   fun everyNameOfAGivenDraftCountsAsTouched() {
-    val draft =
-        PrescriptionDraft(
-            prescribedOn = today,
-            medications =
-                listOf(MedicationDraft(startDate = today), MedicationDraft(startDate = today)),
-        )
+    val draft = draft("", "")
 
     assertEquals(listOf(true, true), viewModel(draft).state.nameTouched)
     assertEquals(listOf(true, true), PrescriptionFormUiState(draft).nameTouched)
@@ -611,26 +546,12 @@ class PrescriptionFormViewModelTest {
   }
 
   @Test
-  fun cannotSaveWithADurationOfZeroDaysOrOverTheMaximum() {
-    val viewModel = viewModel()
-    viewModel.onMedicationNameChange("Ondansetron 8 mg")
-
-    viewModel.onDurationChange("0")
-    assertFalse(viewModel.state.canSave)
-
-    viewModel.onDurationChange((Medication.MAX_DURATION_DAYS + 1).toString())
-    assertFalse(viewModel.state.canSave)
-
-    viewModel.onDurationChange(Medication.MAX_DURATION_DAYS.toString())
-    assertTrue(viewModel.state.canSave)
-  }
-
-  @Test
   fun cannotSaveWhileAnAddedMedicationHasNoName() {
     val viewModel = viewModelWith("Ondansetron")
 
     viewModel.addMedication()
     assertFalse(viewModel.state.canSave)
+    assertEquals(setOf(1), viewModel.state.invalidMedications)
 
     viewModel.onMedicationNameChange("Dexamethasone")
     assertTrue(viewModel.state.canSave)
@@ -654,23 +575,13 @@ class PrescriptionFormViewModelTest {
     assertEquals(setOf(0), viewModel.state.invalidMedications)
   }
 
-  @Test
-  fun newEmptyMedicationBlocksSave() {
-    val viewModel = viewModelWith("Ondansetron")
-
-    viewModel.addMedication()
-
-    assertEquals(setOf(1), viewModel.state.invalidMedications)
-  }
-
   // ---------- Saving ----------
 
   @Test
   fun saveStoresAllTheMedications() = runTest {
     val viewModel = viewModelWith("Ondansetron", "Dexamethasone")
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     val saved = fakeMedications.prescriptionsOf(uid).single()
     assertEquals(listOf("Ondansetron", "Dexamethasone"), saved.medications.map { it.name })
@@ -684,8 +595,7 @@ class PrescriptionFormViewModelTest {
     viewModel.onMedicationNameChange("Ondansetron 8 mg")
     viewModel.onDurationChange("5")
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     val saved = fakeMedications.prescriptionsOf(uid).single()
     assertEquals("Dr. Martin", saved.prescribedBy)
@@ -701,8 +611,7 @@ class PrescriptionFormViewModelTest {
   fun saveDoesNothingWhileTheFormIsInvalid() = runTest {
     val viewModel = viewModel()
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertTrue(fakeMedications.prescriptionsOf(uid).isEmpty())
     assertEquals(SavePhase.EDITING, viewModel.state.save)
@@ -716,8 +625,7 @@ class PrescriptionFormViewModelTest {
     val viewModel = viewModel()
     viewModel.onMedicationNameChange("Ondansetron 8 mg")
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(SavePhase.SAVING, viewModel.state.save)
     assertFalse(viewModel.state.canSave)
@@ -746,8 +654,7 @@ class PrescriptionFormViewModelTest {
     val gate = CompletableDeferred<Unit>()
     medications.gate = gate
     val viewModel = viewModelWith("Ondansetron", "Dexamethasone")
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     val saving = viewModel.state
 
     viewModel.editEverything()
@@ -765,8 +672,7 @@ class PrescriptionFormViewModelTest {
   @Test
   fun editsAreIgnoredOnceSaved() = runTest {
     val viewModel = viewModelWith("Ondansetron", "Dexamethasone")
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     val saved = viewModel.state
     assertEquals(SavePhase.SAVED, saved.save)
 
@@ -779,8 +685,7 @@ class PrescriptionFormViewModelTest {
   fun editsWorkAgainAfterAFailedSave() = runTest {
     fakeMedications.writeError = IOException("disk full")
     val viewModel = viewModelWith("Ondansetron")
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     viewModel.onMedicationNameChange("Dexamethasone")
 
@@ -798,8 +703,7 @@ class PrescriptionFormViewModelTest {
     viewModel.save()
     gate.complete(Unit)
     advanceUntilIdle()
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(1, fakeMedications.prescriptionsOf(uid).size)
   }
@@ -810,12 +714,14 @@ class PrescriptionFormViewModelTest {
     val viewModel = viewModel()
     viewModel.onMedicationNameChange("Ondansetron 8 mg")
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(PrescriptionFormError.NOT_SIGNED_IN, viewModel.state.error)
     assertEquals(SavePhase.EDITING, viewModel.state.save)
     assertTrue(fakeMedications.prescriptionsOf(uid).isEmpty())
+
+    viewModel.clearError()
+    assertNull(viewModel.state.error)
   }
 
   @Test
@@ -824,33 +730,18 @@ class PrescriptionFormViewModelTest {
     val viewModel = viewModel()
     viewModel.onMedicationNameChange("Ondansetron 8 mg")
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(PrescriptionFormError.SAVE_FAILED, viewModel.state.error)
     assertEquals(SavePhase.EDITING, viewModel.state.save)
     assertEquals("Ondansetron 8 mg", viewModel.medication.name)
 
     fakeMedications.writeError = null
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(SavePhase.SAVED, viewModel.state.save)
     assertNull(viewModel.state.error)
     assertEquals(1, fakeMedications.prescriptionsOf(uid).size)
-  }
-
-  @Test
-  fun clearErrorRemovesTheError() = runTest {
-    auth.signOut()
-    val viewModel = viewModel()
-    viewModel.onMedicationNameChange("Ondansetron 8 mg")
-    viewModel.save()
-    advanceUntilIdle()
-
-    viewModel.clearError()
-
-    assertNull(viewModel.state.error)
   }
 
   // ---------- Reviewing a scan ----------
@@ -867,12 +758,7 @@ class PrescriptionFormViewModelTest {
                     MedicationDraft(name = "Dexaméthasone 4 mg", startDate = today),
                 ),
         )
-    return PrescriptionFormViewModel(
-        auth,
-        medications,
-        clock = clock,
-        scan = ScannedPrescription(draft, toCheck.toSet()),
-    )
+    return viewModel(scan = ScannedPrescription(draft, toCheck.toSet()))
   }
 
   private fun of(position: Int, detail: MedicationDetail) =
@@ -904,40 +790,18 @@ class PrescriptionFormViewModelTest {
   }
 
   @Test
-  fun theMedicationsTheScanLeftOutAreKeptForTheNotice() {
-    val draft =
-        PrescriptionDraft(
-            prescribedOn = today,
-            medications = listOf(MedicationDraft(name = "Ondansetron 8 mg", startDate = today)),
+  fun whatTheScanLeftOut_andAMissingDate_areKeptForTheReview() {
+    val scan =
+        ScannedPrescription(
+            draft("Ondansetron 8 mg"),
+            setOf(ScannedField.PrescribedOn),
+            leftOut = 5,
+            dateFound = false,
         )
 
-    val viewModel =
-        PrescriptionFormViewModel(
-            auth,
-            medications,
-            clock = clock,
-            scan = ScannedPrescription(draft, emptySet(), leftOut = 5),
-        )
+    val viewModel = viewModel(scan = scan)
 
     assertEquals(5, viewModel.state.leftOut)
-  }
-
-  @Test
-  fun aScanWithoutDateIsKeptForTheReview() {
-    val draft =
-        PrescriptionDraft(
-            prescribedOn = today,
-            medications = listOf(MedicationDraft(name = "Ondansetron 8 mg", startDate = today)),
-        )
-
-    val viewModel =
-        PrescriptionFormViewModel(
-            auth,
-            medications,
-            clock = clock,
-            scan = ScannedPrescription(draft, setOf(ScannedField.PrescribedOn), dateFound = false),
-        )
-
     assertFalse(viewModel.state.dateFound)
   }
 
@@ -996,32 +860,37 @@ class PrescriptionFormViewModelTest {
   }
 
   @Test
-  fun removingAMedicationDropsItsDetailsToCheckAndMovesTheNextOnesUp() {
-    val viewModel =
-        reviewing(
-            ScannedField.PrescribedBy,
-            of(0, MedicationDetail.NAME),
-            of(1, MedicationDetail.FREQUENCY),
+  fun removingAMedicationDropsItsDetailsToCheck_andMovesTheNextOnesUp() {
+    // The one removed → the first medication left, and the details still to check
+    val cases =
+        listOf(
+            // Dexaméthasone moves up: its frequency is still to check, now at position 0
+            Triple(
+                0,
+                "Dexaméthasone 4 mg",
+                setOf(ScannedField.PrescribedBy, of(0, MedicationDetail.FREQUENCY)),
+            ),
+            // A later one: the earlier details stay where they are
+            Triple(
+                1,
+                "Ondansetron 8 mg",
+                setOf(ScannedField.PrescribedBy, of(0, MedicationDetail.NAME)),
+            ),
         )
-    viewModel.addMedication()
+    for ((removed, first, expected) in cases) {
+      val viewModel =
+          reviewing(
+              ScannedField.PrescribedBy,
+              of(0, MedicationDetail.NAME),
+              of(1, MedicationDetail.FREQUENCY),
+          )
+      viewModel.addMedication()
 
-    viewModel.removeMedication(0)
+      viewModel.removeMedication(removed)
 
-    // Dexaméthasone is now first: its frequency is still to check, now at position 0
-    assertEquals("Dexaméthasone 4 mg", viewModel.medications[0].name)
-    assertEquals(
-        setOf(ScannedField.PrescribedBy, of(0, MedicationDetail.FREQUENCY)),
-        viewModel.state.toCheck,
-    )
-  }
-
-  @Test
-  fun removingALaterMedicationKeepsTheEarlierDetailsToCheck() {
-    val viewModel = reviewing(of(0, MedicationDetail.NAME), of(1, MedicationDetail.DOSAGE))
-
-    viewModel.removeMedication(1)
-
-    assertEquals(setOf(of(0, MedicationDetail.NAME)), viewModel.state.toCheck)
+      assertEquals("removed $removed", first, viewModel.medications[0].name)
+      assertEquals("removed $removed", expected, viewModel.state.toCheck)
+    }
   }
 
   @Test
@@ -1042,8 +911,7 @@ class PrescriptionFormViewModelTest {
     advanceUntilIdle()
     assertTrue(fakeMedications.prescriptionsOf(uid).isEmpty())
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     val saved = fakeMedications.prescriptionsOf(uid).single()
     assertEquals(
@@ -1091,8 +959,7 @@ class PrescriptionFormViewModelTest {
       )
 
   /** A form opened to edit the prescription [id], not loaded yet. */
-  private fun editViewModel(id: String = saved.id) =
-      PrescriptionFormViewModel(auth, medications, clock = clock, prescriptionId = id)
+  private fun editViewModel(id: String = saved.id) = viewModel(prescriptionId = id)
 
   /** A form opened to edit [saved], loaded. */
   private fun TestScope.loadedEditViewModel(): PrescriptionFormViewModel {
@@ -1127,8 +994,7 @@ class PrescriptionFormViewModelTest {
     advanceUntilIdle()
     viewModel.onPrescribedByChange("Dr. House")
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(SavePhase.SAVED, viewModel.state.save)
     assertEquals("Dr. House", fakeMedications.prescriptionsOf(uid).single().prescribedBy)
@@ -1194,53 +1060,50 @@ class PrescriptionFormViewModelTest {
   }
 
   @Test
-  fun prescriptionThatDoesNotExistIsNotFound() = runTest {
-    fakeMedications.seed(uid, saved)
+  fun aPrescriptionThatCantBeRead_isNotFound_failed_orNotSignedIn() = runTest {
+    // What stands in the way → what the form says; none of them is a failed save
+    val cases =
+        listOf<Triple<String, suspend () -> Unit, PrescriptionFormLoad>>(
+            Triple(
+                "no such ID",
+                { fakeMedications.seed(uid, saved.copy(id = "other")) },
+                PrescriptionFormLoad.NOT_FOUND,
+            ),
+            Triple(
+                "another user's",
+                { fakeMedications.seed("patient-2", saved) },
+                PrescriptionFormLoad.NOT_FOUND,
+            ),
+            Triple(
+                "read fails",
+                {
+                  fakeMedications.seed(uid, saved)
+                  fakeMedications.readError = IOException("unavailable")
+                },
+                PrescriptionFormLoad.FAILED,
+            ),
+            Triple(
+                "signed out",
+                {
+                  fakeMedications.seed(uid, saved)
+                  auth.signOut()
+                },
+                PrescriptionFormLoad.NOT_SIGNED_IN,
+            ),
+        )
+    for ((case, setUp, expected) in cases) {
+      freshRepositories()
+      auth.signInWithGoogle("token")
+      setUp()
 
-    val viewModel = editViewModel("unknown")
-    advanceUntilIdle()
+      val viewModel = editViewModel()
+      advanceUntilIdle()
 
-    assertEquals(PrescriptionFormLoad.NOT_FOUND, viewModel.state.load)
-    assertTrue(viewModel.state.isEditing)
-    assertFalse(viewModel.state.canSave)
-    assertNull(viewModel.state.error)
-  }
-
-  @Test
-  fun prescriptionOfAnotherUserIsNotFound() = runTest {
-    fakeMedications.seed("patient-2", saved)
-
-    val viewModel = editViewModel()
-    advanceUntilIdle()
-
-    assertEquals(PrescriptionFormLoad.NOT_FOUND, viewModel.state.load)
-  }
-
-  @Test
-  fun failureToLoadIsReportedAsALoadFailure() = runTest {
-    fakeMedications.seed(uid, saved)
-    fakeMedications.readError = IOException("unavailable")
-
-    val viewModel = editViewModel()
-    advanceUntilIdle()
-
-    assertEquals(PrescriptionFormLoad.FAILED, viewModel.state.load)
-    assertTrue(viewModel.state.isEditing)
-    assertFalse(viewModel.state.canSave)
-    // Not a failed save
-    assertNull(viewModel.state.error)
-  }
-
-  @Test
-  fun nothingIsLoadedWhenNobodyIsSignedIn() = runTest {
-    fakeMedications.seed(uid, saved)
-    auth.signOut()
-
-    val viewModel = editViewModel()
-    advanceUntilIdle()
-
-    assertEquals(PrescriptionFormLoad.NOT_SIGNED_IN, viewModel.state.load)
-    assertFalse(viewModel.state.canSave)
+      assertEquals(case, expected, viewModel.state.load)
+      assertTrue(case, viewModel.state.isEditing)
+      assertFalse(case, viewModel.state.canSave)
+      assertNull(case, viewModel.state.error)
+    }
   }
 
   @Test
@@ -1250,48 +1113,65 @@ class PrescriptionFormViewModelTest {
     val notFound = viewModel.state
 
     viewModel.editEverything()
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(notFound, viewModel.state)
     assertTrue(fakeMedications.prescriptionsOf(uid).isEmpty())
   }
 
   @Test
-  fun editFormValidatesLikeANewOne() = runTest {
-    val viewModel = loadedEditViewModel()
+  fun newAndEditForms_cutTextAndBlockSaveTheSameWay() = runTest {
     val tooLong = "a".repeat(200)
+    // A new form with one medication named, and the saved prescription with two
+    // Each form, and the position of a medication added to it
+    val forms =
+        listOf(
+            Triple("new", viewModelWith("Ondansetron"), 1),
+            Triple("edit", loadedEditViewModel(), 2),
+        )
+    for ((form, viewModel, added) in forms) {
+      // Text is cut to the limits
+      viewModel.onPrescribedByChange(tooLong)
+      viewModel.onMedicationNameChange(tooLong)
+      viewModel.onDosageChange(tooLong)
+      viewModel.onFrequencyChange(tooLong)
+      assertEquals(
+          form,
+          Prescription.MAX_PRESCRIBED_BY_LENGTH,
+          viewModel.state.draft.prescribedBy.length,
+      )
+      assertEquals(form, Medication.MAX_TEXT_LENGTH, viewModel.medication.name.length)
+      assertEquals(form, Medication.MAX_TEXT_LENGTH, viewModel.medication.dosage.length)
+      assertEquals(form, Medication.MAX_TEXT_LENGTH, viewModel.medication.frequency.length)
+      assertTrue(form, viewModel.state.canSave)
 
-    // Text is cut to the same limits
-    viewModel.onPrescribedByChange(tooLong)
-    viewModel.onMedicationNameChange(tooLong)
-    assertEquals(Prescription.MAX_PRESCRIBED_BY_LENGTH, viewModel.state.draft.prescribedBy.length)
-    assertEquals(Medication.MAX_TEXT_LENGTH, viewModel.medication.name.length)
-    assertTrue(viewModel.state.canSave)
+      // A name is required
+      viewModel.onMedicationNameChange("  ")
+      assertFalse(form, viewModel.state.canSave)
+      assertEquals(form, setOf(0), viewModel.state.invalidMedications)
+      viewModel.onMedicationNameChange("Ondansetron")
 
-    // A name is required
-    viewModel.onMedicationNameChange("  ")
-    assertFalse(viewModel.state.canSave)
-    assertEquals(setOf(0), viewModel.state.invalidMedications)
-    viewModel.onMedicationNameChange("Ondansetron")
+      // A duration of at least one day, and at most the maximum
+      for ((days, valid) in
+          listOf(
+              0 to false,
+              Medication.MAX_DURATION_DAYS + 1 to false,
+              Medication.MAX_DURATION_DAYS to true,
+          )) {
+        viewModel.onDurationChange(days.toString())
+        assertEquals("$form, $days days", valid, viewModel.state.canSave)
+      }
 
-    // Same duration limits
-    viewModel.onDurationChange("0")
-    assertFalse(viewModel.state.canSave)
-    viewModel.onDurationChange((Medication.MAX_DURATION_DAYS + 1).toString())
-    assertFalse(viewModel.state.canSave)
-    viewModel.onDurationChange(Medication.MAX_DURATION_DAYS.toString())
-    assertTrue(viewModel.state.canSave)
-
-    // An added medication needs a name, and at least one medication stays
-    viewModel.addMedication()
-    assertEquals(setOf(2), viewModel.state.invalidMedications)
-    assertFalse(viewModel.state.canSave)
-    viewModel.removeMedication(2)
-    viewModel.removeMedication(1)
-    viewModel.removeMedication(0)
-    assertEquals(1, viewModel.medications.size)
-    assertFalse(viewModel.state.canRemoveMedication)
+      // An added medication needs a name, and at least one medication stays
+      viewModel.addMedication()
+      assertEquals(form, setOf(added), viewModel.state.invalidMedications)
+      assertFalse(form, viewModel.state.canSave)
+      repeat(viewModel.medications.size) {
+        viewModel.removeMedication(viewModel.medications.lastIndex)
+      }
+      assertEquals(form, 1, viewModel.medications.size)
+      assertFalse(form, viewModel.state.canRemoveMedication)
+    }
   }
 
   @Test
@@ -1299,8 +1179,7 @@ class PrescriptionFormViewModelTest {
     val viewModel = loadedEditViewModel()
     viewModel.onMedicationNameChange("")
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(listOf(saved), fakeMedications.prescriptionsOf(uid))
     assertNotEquals(SavePhase.SAVED, viewModel.state.save)
@@ -1313,8 +1192,7 @@ class PrescriptionFormViewModelTest {
     viewModel.onPrescribedOnChange(today.minusDays(1))
     viewModel.onDosageChange("2 tablets")
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     val expected =
         saved.copy(
@@ -1335,8 +1213,7 @@ class PrescriptionFormViewModelTest {
     viewModel.addMedication()
     viewModel.onMedicationNameChange("Paracetamol")
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     val updated = fakeMedications.prescriptionsOf(uid).single()
     assertEquals(saved.id, updated.id)
@@ -1352,8 +1229,7 @@ class PrescriptionFormViewModelTest {
     viewModel.onPrescribedByChange("Dr. House")
     fakeMedications.writeError = IOException("disk full")
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(PrescriptionFormError.SAVE_FAILED, viewModel.state.error)
     assertEquals(PrescriptionFormLoad.READY, viewModel.state.load)
@@ -1362,8 +1238,7 @@ class PrescriptionFormViewModelTest {
     assertEquals(listOf(saved), fakeMedications.prescriptionsOf(uid))
 
     fakeMedications.writeError = null
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(SavePhase.SAVED, viewModel.state.save)
     assertNull(viewModel.state.error)
@@ -1378,8 +1253,7 @@ class PrescriptionFormViewModelTest {
     val viewModel = loadedEditViewModel()
     auth.signOut()
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(PrescriptionFormError.NOT_SIGNED_IN, viewModel.state.error)
     assertNotEquals(SavePhase.SAVED, viewModel.state.save)
@@ -1393,8 +1267,7 @@ class PrescriptionFormViewModelTest {
     // Deleted from the detail screen of another device while the form is open
     fakeMedications.deletePrescription(uid, saved.id)
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(SavePhase.EDITING, viewModel.state.save)
     assertEquals(PrescriptionFormLoad.NOT_FOUND, viewModel.state.load)
@@ -1409,8 +1282,7 @@ class PrescriptionFormViewModelTest {
     viewModel.onPrescribedByChange("Dr. House")
     fakeMedications.readError = IOException("unavailable")
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(PrescriptionFormError.SAVE_FAILED, viewModel.state.error)
     assertEquals(PrescriptionFormLoad.READY, viewModel.state.load)
@@ -1528,8 +1400,7 @@ class PrescriptionFormViewModelTest {
     val viewModel = loadedEditViewModel()
     viewModel.onPrescribedByChange("Dr. House")
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(SavePhase.SAVED, viewModel.state.save)
     assertEquals(PrescriptionFormLoad.READY, viewModel.state.load)
@@ -1540,8 +1411,7 @@ class PrescriptionFormViewModelTest {
   fun savedFormIgnoresWhatHappensToThePrescriptionAfterwards() = runTest {
     // Untouched, so only the guard on a saved form keeps the next values out
     val viewModel = loadedEditViewModel()
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     val done = viewModel.state
     assertEquals(SavePhase.SAVED, done.save)
 
@@ -1579,8 +1449,7 @@ class PrescriptionFormViewModelTest {
     val viewModel = loadedEditViewModel()
     val gate = CompletableDeferred<Unit>()
     medications.gate = gate
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     val saving = viewModel.state
     assertEquals(SavePhase.SAVING, saving.save)
 
@@ -1603,8 +1472,7 @@ class PrescriptionFormViewModelTest {
     viewModel.onPrescribedByChange("Dr. House")
     val gate = CompletableDeferred<Unit>()
     medications.gate = gate
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     val saving = viewModel.state
 
     viewModel.editEverything()
@@ -1619,8 +1487,7 @@ class PrescriptionFormViewModelTest {
   fun changeMadeElsewhereKeepsAFailedSaveToShow() = runTest {
     val viewModel = loadedEditViewModel()
     fakeMedications.writeError = IOException("disk full")
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     assertEquals(PrescriptionFormError.SAVE_FAILED, viewModel.state.error)
     fakeMedications.writeError = null
     val changed = saved.copy(prescribedBy = "Dr. Leroy")
@@ -1792,8 +1659,7 @@ class PrescriptionFormViewModelTest {
   fun savingAPrescriptionAlreadySaved_asksFirst_andKeepEditingSavesNothing() = runTest {
     val viewModel = likeSaved()
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     assertEquals(saved, viewModel.state.alreadySaved)
     assertNotEquals(SavePhase.SAVING, viewModel.state.save)
 
@@ -1807,8 +1673,7 @@ class PrescriptionFormViewModelTest {
   @Test
   fun saveAnyway_savesItASecondTime() = runTest {
     val viewModel = likeSaved()
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     viewModel.saveAnyway()
     advanceUntilIdle()
@@ -1833,8 +1698,7 @@ class PrescriptionFormViewModelTest {
     val viewModel = likeSaved(on = today)
     assertEquals(saved, viewModel.state.renewalOf)
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     assertNull(viewModel.state.alreadySaved)
     assertEquals(SavePhase.SAVED, viewModel.state.save)
   }
@@ -1875,8 +1739,7 @@ class PrescriptionFormViewModelTest {
     // Saved from another device while the form is open
     fakeMedications.seed(uid, saved)
     advanceUntilIdle()
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertEquals(saved, viewModel.state.alreadySaved)
   }
@@ -1891,14 +1754,12 @@ class PrescriptionFormViewModelTest {
             confirmation = PrescriptionConfirmation.REJECTED,
         )
     for (on in listOf(saved.prescribedOn, saved.prescribedOn.plusDays(7))) {
-      fakeMedications = FakeMedicationRepository()
-      medications = GatedMedicationRepository(fakeMedications)
+      freshRepositories()
       fakeMedications.seed(uid, rejected)
       val viewModel = viewModel(draftLikeSaved(on)).also { advanceUntilIdle() }
       assertNull(viewModel.state.renewalOf)
 
-      viewModel.save()
-      advanceUntilIdle()
+      save(viewModel)
 
       assertNull(viewModel.state.alreadySaved)
       assertEquals(SavePhase.SAVED, viewModel.state.save)
@@ -1912,8 +1773,7 @@ class PrescriptionFormViewModelTest {
     val viewModel = loadedEditViewModel()
     assertNull(viewModel.state.renewalOf)
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertNull(viewModel.state.alreadySaved)
     assertEquals(SavePhase.SAVED, viewModel.state.save)
@@ -1926,8 +1786,7 @@ class PrescriptionFormViewModelTest {
     val viewModel = viewModel(draftLikeSaved())
     advanceUntilIdle()
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     assertNull(viewModel.state.alreadySaved)
     assertEquals(SavePhase.SAVED, viewModel.state.save)
@@ -1958,8 +1817,7 @@ class PrescriptionFormViewModelTest {
     assertTrue(viewModel.state.isToConfirm)
 
     viewModel.onPrescribedByChange("Dr. House")
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     val confirmed = fakeMedications.prescriptionsOf(uid).single()
     assertEquals(PrescriptionConfirmation.CONFIRMED, confirmed.confirmation)
@@ -1975,11 +1833,11 @@ class PrescriptionFormViewModelTest {
     viewModel.reject()
     assertEquals(PrescriptionConfirmation.PENDING, savedConfirmation())
     viewModel.requestRejection()
-    assertTrue(viewModel.state.isConfirmingRejection)
+    assertEquals(PrescriptionReview.CONFIRMING_REJECTION, viewModel.state.review)
     viewModel.cancelRejection()
     viewModel.reject()
     advanceUntilIdle()
-    assertFalse(viewModel.state.isConfirmingRejection)
+    assertEquals(PrescriptionReview.TO_CONFIRM, viewModel.state.review)
     assertEquals(PrescriptionConfirmation.PENDING, savedConfirmation())
 
     viewModel.requestRejection()
@@ -1988,7 +1846,7 @@ class PrescriptionFormViewModelTest {
 
     assertEquals(PrescriptionConfirmation.REJECTED, savedConfirmation())
     assertEquals(SavePhase.SAVED, viewModel.state.save)
-    assertFalse(viewModel.state.isConfirmingRejection)
+    assertEquals(PrescriptionReview.REJECTED, viewModel.state.review)
   }
 
   @Test
@@ -2003,8 +1861,7 @@ class PrescriptionFormViewModelTest {
           }
         }
     fakeMedications.seed(uid, sams)
-    val viewModel =
-        PrescriptionFormViewModel(auth, writesThenWaits, clock = clock, prescriptionId = saved.id)
+    val viewModel = viewModel(prescriptionId = saved.id, repository = writesThenWaits)
     advanceUntilIdle()
 
     viewModel.requestRejection()
@@ -2026,8 +1883,11 @@ class PrescriptionFormViewModelTest {
     assertFalse(viewModel.state.isToConfirm)
 
     viewModel.requestRejection()
+    assertEquals(PrescriptionReview.NONE, viewModel.state.review)
 
-    assertFalse(viewModel.state.isConfirmingRejection)
+    // Nor can a question that wasn't asked be cancelled into a review
+    viewModel.cancelRejection()
+    assertEquals(PrescriptionReview.NONE, viewModel.state.review)
   }
 
   @Test
@@ -2065,8 +1925,7 @@ class PrescriptionFormViewModelTest {
             ),
         )
     for ((name, change, check) in cases) {
-      fakeMedications = FakeMedicationRepository()
-      medications = GatedMedicationRepository(fakeMedications)
+      freshRepositories()
       auth = FakeAuthRepository(onSignIn = { AuthUser(uid = uid) })
       runBlocking { auth.signInWithGoogle("token") }
       val viewModel = reviewing()
@@ -2078,12 +1937,42 @@ class PrescriptionFormViewModelTest {
       viewModel.reject()
       advanceUntilIdle()
 
-      assertFalse(name, viewModel.state.isConfirmingRejection)
+      assertNotEquals(name, PrescriptionReview.CONFIRMING_REJECTION, viewModel.state.review)
       check(viewModel.state)
       assertTrue(name, before.isToConfirm)
       assertTrue(name, fakeMedications.rejectedOf(uid).isEmpty())
     }
   }
+
+  @Test
+  fun confirmedElsewhere_whileAskedAboutRejecting_closesTheQuestion_andLeavesNothingToReject() =
+      runTest {
+        val viewModel = reviewing()
+        viewModel.requestRejection()
+
+        fakeMedications.seed(uid, sams.copy(confirmation = PrescriptionConfirmation.CONFIRMED))
+        advanceUntilIdle()
+        assertEquals(PrescriptionReview.NONE, viewModel.state.review)
+
+        viewModel.reject()
+        advanceUntilIdle()
+        assertEquals(SavePhase.EDITING, viewModel.state.save)
+        assertTrue(fakeMedications.rejectedOf(uid).isEmpty())
+      }
+
+  @Test
+  fun stillWaiting_whenItChangesElsewhere_keepsTheRejectionQuestionAndWhatThePatientTyped() =
+      runTest {
+        val viewModel = reviewing()
+        viewModel.onPrescribedByChange("Dr. House")
+        viewModel.requestRejection()
+
+        fakeMedications.seed(uid, sams.copy(prescribedBy = "Dr. Rossi"))
+        advanceUntilIdle()
+
+        assertEquals(PrescriptionReview.CONFIRMING_REJECTION, viewModel.state.review)
+        assertEquals("Dr. House", viewModel.state.draft.prescribedBy)
+      }
 
   @Test
   fun rejectedPrescription_isNotFound_andOneConfirmedElsewhere_isNoLongerToConfirm() = runTest {
@@ -2145,8 +2034,7 @@ class PrescriptionFormViewModelTest {
   fun caregiver_savesInThePatientsPrescriptions_signed_waitingForThePatient_whoIsTold() = runTest {
     val viewModel = caregiverForm()
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     val added = fakeMedications.prescriptionsOf(patient).single()
     assertEquals("Ondansetron 8 mg", added.medications.single().name)
@@ -2166,8 +2054,7 @@ class PrescriptionFormViewModelTest {
     caregiverProfiles.gate = CompletableDeferred()
     val viewModel = caregiverForm()
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     viewModel.save()
     caregiverProfiles.gate?.complete(Unit)
     advanceUntilIdle()
@@ -2180,8 +2067,7 @@ class PrescriptionFormViewModelTest {
     caregiverProfiles.gate = CompletableDeferred()
     val viewModel = caregiverForm()
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     auth.signOut()
     caregiverProfiles.gate?.complete(Unit)
     advanceUntilIdle()
@@ -2205,15 +2091,13 @@ class PrescriptionFormViewModelTest {
             )
         for ((where, asks) in cases) {
           val (owner, confirmation) = where
-          fakeMedications = FakeMedicationRepository()
-          medications = GatedMedicationRepository(fakeMedications)
+          freshRepositories()
           val same = saved.copy(confirmation = confirmation)
           fakeMedications.seed(owner, same)
           val viewModel = caregiverForm(draftLikeSaved())
           advanceUntilIdle()
 
-          viewModel.save()
-          advanceUntilIdle()
+          save(viewModel)
 
           assertEquals("$where", if (asks) same else null, viewModel.state.alreadySaved)
         }
@@ -2221,19 +2105,27 @@ class PrescriptionFormViewModelTest {
 
   // ---------- A caregiver edits with the patient's permission ----------
 
-  private fun caregiverEditForm(
+  /**
+   * The caregiver's form editing the patient's prescription, once loaded, with [seeded] saved for
+   * the patient first unless it is null.
+   */
+  private fun TestScope.caregiverEditForm(
       access: FollowedPatient,
       profiles: UserProfileRepository = access.profiles,
-  ) =
-      PrescriptionFormViewModel(
-          access.auth,
-          medications,
-          clock = clock,
-          prescriptionId = saved.id,
-          patientUid = "patient",
-          profileRepository = profiles,
-          resolveSection = access.sectionAccess,
-      )
+      seeded: Prescription? = saved,
+  ): PrescriptionFormViewModel {
+    seeded?.let { fakeMedications.seed("patient", it) }
+    return PrescriptionFormViewModel(
+            access.auth,
+            medications,
+            clock = clock,
+            prescriptionId = saved.id,
+            patientUid = "patient",
+            profileRepository = profiles,
+            resolveSection = access.sectionAccess,
+        )
+        .also { advanceUntilIdle() }
+  }
 
   private fun editablePatient() =
       FollowedPatient(
@@ -2249,9 +2141,7 @@ class PrescriptionFormViewModelTest {
       val access = editablePatient()
       val original =
           saved.copy(addedBy = "original", addedByName = "Original", confirmation = confirmation)
-      fakeMedications.seed("patient", original)
-      val viewModel = caregiverEditForm(access)
-      advanceUntilIdle()
+      val viewModel = caregiverEditForm(access, seeded = original)
 
       assertTrue(viewModel.state.canSave)
       assertFalse(viewModel.state.isToConfirm)
@@ -2261,10 +2151,9 @@ class PrescriptionFormViewModelTest {
       )
       viewModel.requestRejection()
       viewModel.reject()
-      assertFalse(viewModel.state.isConfirmingRejection)
+      assertEquals(PrescriptionReview.NONE, viewModel.state.review)
       viewModel.onPrescribedByChange("Dr. Rossi")
-      viewModel.save()
-      advanceUntilIdle()
+      save(viewModel)
 
       val changed = fakeMedications.prescriptionsOf("patient").single()
       assertEquals("Dr. Rossi", changed.prescribedBy)
@@ -2281,9 +2170,7 @@ class PrescriptionFormViewModelTest {
   @Test
   fun caregiverCannotEditWithoutSwitchOrAfterAccessIsRemoved() = runTest {
     val access = editablePatient()
-    fakeMedications.seed("patient", saved)
     val viewModel = caregiverEditForm(access)
-    advanceUntilIdle()
     viewModel.onPrescribedByChange("Private unsaved value")
 
     access.shares(CarePermission.PRESCRIPTIONS, canAdd = setOf(CarePermission.PRESCRIPTIONS))
@@ -2293,8 +2180,7 @@ class PrescriptionFormViewModelTest {
     assertFalse(viewModel.state.canChange)
     assertEquals("", viewModel.state.draft.prescribedBy)
     viewModel.onPrescribedByChange("Must be ignored")
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     assertEquals(saved, fakeMedications.prescriptionsOf("patient").single())
     assertEquals("", viewModel.state.draft.prescribedBy)
 
@@ -2315,27 +2201,22 @@ class PrescriptionFormViewModelTest {
   @Test
   fun caregiverAuthObservationFailureHidesThePatientsDraft() = runTest {
     val access = editablePatient()
-    fakeMedications.seed("patient", saved)
     access.auth.observeError = IOException("authentication unavailable")
 
     val viewModel = caregiverEditForm(access)
-    advanceUntilIdle()
 
     assertEquals(PrescriptionFormLoad.FAILED, viewModel.state.load)
     assertFalse(viewModel.state.canChange)
     assertFalse(viewModel.state.canSave)
     assertEquals("", viewModel.state.draft.prescribedBy)
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     assertEquals(saved, fakeMedications.prescriptionsOf("patient").single())
   }
 
   @Test
   fun caregiverReadFailureClearsDraftAndRetryReloadsSavedPrescription() = runTest {
     val access = editablePatient()
-    fakeMedications.seed("patient", saved)
     val viewModel = caregiverEditForm(access)
-    advanceUntilIdle()
     viewModel.onPrescribedByChange("Private unsaved value")
 
     fakeMedications.failRunningReads(IOException("denied"))
@@ -2351,13 +2232,10 @@ class PrescriptionFormViewModelTest {
   @Test
   fun caregiverLosingPermissionWhileNameIsReadCannotEnqueueAnEdit() = runTest {
     val access = editablePatient()
-    fakeMedications.seed("patient", saved)
     caregiverProfiles.gate = CompletableDeferred()
     val viewModel = caregiverEditForm(access, caregiverProfiles)
-    advanceUntilIdle()
     viewModel.onPrescribedByChange("Dr. Rossi")
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     assertEquals(SavePhase.SAVING, viewModel.state.save)
 
     access.shares(CarePermission.PRESCRIPTIONS)
@@ -2374,13 +2252,10 @@ class PrescriptionFormViewModelTest {
   fun caregiverAccountChangeWhileWriteWaitsClearsDraftAndSuppressesCompletion() = runTest {
     for (signOut in listOf(true, false)) {
       val access = editablePatient()
-      fakeMedications.seed("patient", saved)
       medications.gate = CompletableDeferred()
       val viewModel = caregiverEditForm(access)
-      advanceUntilIdle()
       viewModel.onPrescribedByChange("Dr. Rossi")
-      viewModel.save()
-      advanceUntilIdle()
+      save(viewModel)
       if (signOut) access.auth.signOut() else access.auth.signInWithGoogle("another-caregiver")
       advanceUntilIdle()
       medications.gate!!.complete(Unit)
@@ -2397,32 +2272,26 @@ class PrescriptionFormViewModelTest {
   @Test
   fun caregiverSaveFailureKeepsDraftAndCanRetry() = runTest {
     val access = editablePatient()
-    fakeMedications.seed("patient", saved)
     val viewModel = caregiverEditForm(access)
-    advanceUntilIdle()
     viewModel.onPrescribedByChange("Dr. Rossi")
     fakeMedications.writeError = IOException("disk full")
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     assertEquals(PrescriptionFormError.SAVE_FAILED, viewModel.state.error)
     assertEquals("Dr. Rossi", viewModel.state.draft.prescribedBy)
     assertTrue(viewModel.state.canSave)
     fakeMedications.writeError = null
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     assertEquals(SavePhase.SAVED, viewModel.state.save)
   }
 
   @Test
   fun caregiverEditingMissingPrescriptionCannotSaveOrConfirm() = runTest {
-    val viewModel = caregiverEditForm(editablePatient())
-    advanceUntilIdle()
+    val viewModel = caregiverEditForm(editablePatient(), seeded = null)
     assertEquals(PrescriptionFormLoad.NOT_FOUND, viewModel.state.load)
     assertFalse(viewModel.state.canSave)
     viewModel.requestRejection()
     viewModel.reject()
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     assertTrue(fakeMedications.prescriptionsOf("patient").isEmpty())
   }
 
@@ -2459,8 +2328,7 @@ class PrescriptionFormViewModelTest {
         viewModel.medication.reminderTimes,
     )
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
     assertEquals(
         listOf(LocalTime.of(8, 30), LocalTime.of(18, 0)),
         fakeMedications.prescriptionsOf(uid).single().medications.single().reminderTimes,
@@ -2533,8 +2401,7 @@ class PrescriptionFormViewModelTest {
     val viewModel = reviewing()
     viewModel.onRemindChange(true)
 
-    viewModel.save()
-    advanceUntilIdle()
+    save(viewModel)
 
     val confirmed = fakeMedications.prescriptionsOf(uid).single()
     assertEquals(PrescriptionConfirmation.CONFIRMED, confirmed.confirmation)
@@ -2564,8 +2431,7 @@ class PrescriptionFormViewModelTest {
                 }
         ),
     )
-    val viewModel = caregiverEditForm(editablePatient())
-    advanceUntilIdle()
+    val viewModel = caregiverEditForm(editablePatient(), seeded = null)
     viewModel.openMedication(0)
 
     viewModel.onFrequencyChange("Once a day")
