@@ -9,9 +9,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.domain.reminder.AppointmentReminderSync
+import com.github.se.oncompanion.domain.reminder.CaregiverAppointmentReminderAccess
+import com.github.se.oncompanion.domain.reminder.CaregiverEventReminderAccess
 import com.github.se.oncompanion.domain.reminder.EventReminderSync
 import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
+import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverAppointmentReminders
+import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverEventReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverMedicationReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileEventReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
@@ -167,9 +171,166 @@ class RemindersViewModelTest {
             medicationReminders,
             eventReminders,
             caregiverMedicationReminders,
+            ReconcileCaregiverAppointmentReminders(
+                AndroidCaregiverAppointmentReminderText(
+                    androidx.test.core.app.ApplicationProvider.getApplicationContext()
+                ),
+                alarms,
+                FakeAppointmentReminderPlans(),
+                account,
+                profiles,
+                circles,
+                appointments,
+                preferences,
+                members,
+                clock,
+                ZoneOffset.UTC,
+            ),
+            CaregiverAppointmentReminderAccess(account, profiles, members, circles, preferences),
             renewals,
+            ReconcileCaregiverEventReminders(
+                CaregiverEventReminderText { name, event ->
+                  ReminderText("$name · ${event.title}", "Date")
+                },
+                alarms,
+                FakeAppointmentReminderPlans(),
+                account,
+                profiles,
+                circles,
+                events,
+                registrations,
+                preferences,
+                members,
+                clock,
+                ZoneOffset.UTC,
+            ),
+            CaregiverEventReminderAccess(
+                account,
+                profiles,
+                members,
+                circles,
+                preferences,
+                registrations,
+                events,
+                clock,
+            ),
         )
         .also { store.put("reminders", it) }
+  }
+
+  @Test
+  fun caregiverEventsActivateRepairAndStopAtSignOut() =
+      runTest(dispatcher) {
+        profiles.seed(UserProfile("caregiver", Role.CAREGIVER, "Sam"))
+        circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("patient", "Alex")))
+        preferences.join("caregiver", "patient")
+        members.setMembers(
+            "patient",
+            listOf(
+                CareCircleMember("caregiver", "Sam", permissions = setOf(CarePermission.EVENTS))
+            ),
+        )
+        auth.signInWithGoogle("caregiver")
+        events.seed(
+            com.github.se.oncompanion.model.event.Event(
+                "yoga",
+                "Yoga",
+                "Hall",
+                LocalDateTime.ofInstant(now.plusSeconds(7200), ZoneOffset.UTC),
+                summary = "",
+                description = "",
+            )
+        )
+        registrations.confirm("patient", "yoga")
+        val vm = model()
+        runCurrent()
+        val key = ReminderKey("caregiver", "caregiver-event", "patient/yoga")
+        assertEquals(now.plusSeconds(3600), alarms.reminders.getValue(key).at)
+        assertEquals(EventReminderSync.SYNCHRONIZED, vm.uiState.value.caregiverEventSync)
+        alarms.reminders.clear()
+        vm.refresh()
+        runCurrent()
+        assertNotNull(alarms.reminders[key])
+        local.synchronizeAction = { awaitCancellation() }
+        val count = alarms.scheduled.size
+        signOut.begin {}
+        runCurrent()
+        events.seed(
+            com.github.se.oncompanion.model.event.Event(
+                "yoga",
+                "Changed",
+                "Hall",
+                LocalDateTime.ofInstant(now.plusSeconds(8000), ZoneOffset.UTC),
+                summary = "",
+                description = "",
+            )
+        )
+        runCurrent()
+        assertEquals(count, alarms.scheduled.size)
+      }
+
+  @Test
+  fun caregiverEventTapSurvivesSignInAndRestorationButTracksRegistrationAndAccount() =
+      runTest(dispatcher) {
+        auth.signOut()
+        val saved = SavedStateHandle()
+        var vm = model(saved)
+        val wanted = ReminderTarget(ReminderTarget.Kind.CAREGIVER_EVENT, "patient/yoga")
+        vm.open("caregiver", wanted)
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        val restored =
+            SavedStateHandle(
+                mapOf("reminder_request" to saved.get<List<String>>("reminder_request"))
+            )
+        store.clear()
+        vm = model(restored)
+        profiles.seed(UserProfile("caregiver", Role.CAREGIVER, "Sam"))
+        circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("patient", "Alex")))
+        members.setMembers(
+            "patient",
+            listOf(
+                CareCircleMember("caregiver", "Sam", permissions = setOf(CarePermission.EVENTS))
+            ),
+        )
+        registrations.confirm("patient", "yoga")
+        auth.signInWithGoogle("caregiver")
+        runCurrent()
+        assertEquals(wanted.copy(patientFirstName = "Alex"), vm.uiState.value.target)
+        registrations.remove("patient", "yoga")
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        registrations.confirm("patient", "yoga")
+        runCurrent()
+        assertTrue(vm.consume())
+        assertFalse(vm.consume())
+        vm.open("caregiver", wanted)
+        runCurrent()
+        auth.signInWithGoogle("other")
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        assertNull(restored.get<List<String>>("reminder_request"))
+      }
+
+  @Test
+  fun caregiverEventIntentRejectsAmbiguousIdentitiesAndSummaryActions() {
+    for (id in listOf("", "patient", "patient/", "/event", "patient/event/extra")) {
+      val uri =
+          "oncompanion-reminder://local/caregiver/caregiver-event/" + android.net.Uri.encode(id)
+      assertNull(Intent(Intent.ACTION_VIEW, uri.toUri()).reminderTarget())
+    }
+    val key = ReminderKey("caregiver", "caregiver-event", "patient/yoga")
+    assertEquals(
+        "caregiver" to ReminderTarget(ReminderTarget.Kind.CAREGIVER_EVENT, "patient/yoga"),
+        Intent(Intent.ACTION_VIEW, key.uri()).reminderTarget(),
+    )
+    assertNull(
+        Intent(
+                Intent.ACTION_VIEW,
+                key.uri().buildUpon().appendQueryParameter("open", "symptoms-summary").build(),
+            )
+            .reminderTarget()
+    )
   }
 
   @Test
@@ -369,6 +530,111 @@ class RemindersViewModelTest {
         val key =
             ReminderKey("caregiver", "caregiver-medication", "patient/rx/med@2030-01-01T18:00")
         assertEquals("Alex · Fictional tablet", alarms.reminders[key]?.title)
+      }
+
+  @Test
+  fun caregiverIntentRequiresBothPatientAndAppointmentIds() {
+    for (item in listOf("visit", "/visit", "patient/", "patient/visit/extra")) {
+      val intent =
+          Intent(Intent.ACTION_VIEW, ReminderKey("caregiver", "caregiver-appointment", item).uri())
+      assertNull(intent.reminderTarget())
+    }
+    val intent =
+        Intent(
+            Intent.ACTION_VIEW,
+            ReminderKey("caregiver", "caregiver-appointment", "patient/visit").uri(),
+        )
+    assertEquals(
+        "caregiver" to ReminderTarget(ReminderTarget.Kind.CAREGIVER_APPOINTMENT, "patient/visit"),
+        intent.reminderTarget(),
+    )
+  }
+
+  @Test
+  fun caregiverAppointments_activateRepairAndStopDuringSignOut() =
+      runTest(dispatcher) {
+        profiles.seed(UserProfile("caregiver", Role.CAREGIVER, "Sam"))
+        circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("patient", "Alex")))
+        preferences.join("caregiver", "patient")
+        members.setMembers(
+            "patient",
+            listOf(
+                CareCircleMember("caregiver", "Sam", permissions = setOf(CarePermission.PLANNING))
+            ),
+        )
+        auth.signInWithGoogle("caregiver")
+        appointments.seed(
+            "patient",
+            Appointment("visit", "Consultation", now.plusSeconds(7200), AppointmentType.OTHER),
+        )
+        val vm = model()
+        runCurrent()
+        val key = ReminderKey("caregiver", "caregiver-appointment", "patient/visit")
+        assertNotNull(alarms.reminders[key])
+        assertEquals(
+            AppointmentReminderSync.SYNCHRONIZED,
+            vm.uiState.value.caregiverAppointmentSync,
+        )
+        alarms.reminders.clear()
+        vm.refresh()
+        runCurrent()
+        assertNotNull(alarms.reminders[key])
+        val count = alarms.scheduled.size
+        appointments.seed(
+            "patient",
+            Appointment("visit", "Consultation", now.plusSeconds(7200), AppointmentType.OTHER),
+        )
+        runCurrent()
+        assertEquals(count, alarms.scheduled.size)
+        local.synchronizeAction = { awaitCancellation() }
+        signOut.begin {}
+        runCurrent()
+        appointments.seed(
+            "patient",
+            Appointment("later", "Other", now.plusSeconds(9000), AppointmentType.OTHER),
+        )
+        runCurrent()
+        assertEquals(count, alarms.scheduled.size)
+      }
+
+  @Test
+  fun caregiverTap_waitsForSignInRestoresNameAndTracksRevocation() =
+      runTest(dispatcher) {
+        auth.signOut()
+        val saved = SavedStateHandle()
+        val vm = model(saved)
+        vm.open(
+            "caregiver",
+            ReminderTarget(ReminderTarget.Kind.CAREGIVER_APPOINTMENT, "patient/visit"),
+        )
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        profiles.seed(UserProfile("caregiver", Role.CAREGIVER, "Sam"))
+        circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("patient", "Alex")))
+        members.setMembers(
+            "patient",
+            listOf(
+                CareCircleMember("caregiver", "Sam", permissions = setOf(CarePermission.PLANNING))
+            ),
+        )
+        auth.signInWithGoogle("caregiver")
+        runCurrent()
+        assertEquals("Alex", vm.uiState.value.target?.patientFirstName)
+        members.setMembers("patient", emptyList())
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        members.setMembers(
+            "patient",
+            listOf(
+                CareCircleMember("caregiver", "Sam", permissions = setOf(CarePermission.PLANNING))
+            ),
+        )
+        runCurrent()
+        val recreated = model(saved)
+        runCurrent()
+        assertEquals("patient/visit", recreated.uiState.value.target?.id)
+        assertTrue(recreated.consume())
+        assertFalse(recreated.consume())
       }
 
   @Test

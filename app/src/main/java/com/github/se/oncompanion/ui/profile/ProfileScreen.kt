@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.auth.GoogleCredentialProvider
 import com.github.se.oncompanion.ui.auth.SignOutDialog
@@ -57,6 +59,7 @@ import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
+import com.github.se.oncompanion.ui.onboarding.cancerTypeText
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.ZoneId
 import java.util.Locale
@@ -70,7 +73,7 @@ fun ProfileScreen(
     onBack: () -> Unit,
     onSignedOut: () -> Unit,
     onEdit: () -> Unit,
-    onSettings: () -> Unit,
+    onSettings: (Role) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = viewModel { ProfileViewModel() },
     credentialProvider: GoogleCredentialProvider = rememberGoogleCredentialProvider(),
@@ -106,7 +109,7 @@ fun ProfileContent(
     onCancelSignOut: () -> Unit,
     onConfirmSignOut: () -> Unit,
     onEdit: () -> Unit,
-    onSettings: () -> Unit,
+    onSettings: (Role) -> Unit,
     modifier: Modifier = Modifier,
 ) {
   val confirmation = uiState as? ProfileUiState.ConfirmingSignOut
@@ -219,7 +222,7 @@ private fun ProfileTopBar(
 @Composable
 private fun ProfileDetailsContent(
     details: ProfileDetails,
-    onSettings: () -> Unit,
+    onSettings: (Role) -> Unit,
     modifier: Modifier = Modifier,
     scrollable: Boolean = true,
 ) {
@@ -322,13 +325,13 @@ private fun ProfileDetailsContent(
       details.cancerType?.takeIf(String::isNotBlank)?.let { cancerType ->
         ProfileField(
             label = stringResource(R.string.cancer_type_label),
-            value = cancerType,
+            value = cancerTypeText(cancerType),
             testTag = C.Tag.profile_cancer_type,
         )
       }
     }
     Surface(
-        onClick = onSettings,
+        onClick = { onSettings(details.role) },
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         modifier = Modifier.fillMaxWidth().testTag(C.Tag.profile_settings),

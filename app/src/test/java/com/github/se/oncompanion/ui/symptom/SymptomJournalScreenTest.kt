@@ -714,6 +714,33 @@ class SymptomJournalScreenTest {
   }
 
   @Test
+  fun weekCard_hint_namesThePatient_forTheirCaregiver_andSaysYourOwnWordsToThePatient() {
+    val state = filled.copy(days = listOf(day(today, fatigue to "14:30")))
+    val patientHint = "Bar height = how hard the day felt, in your own words"
+    val caregiverHint = "Bar height = how hard the day felt for Anne"
+    val cases =
+        listOf(null to (patientHint to caregiverHint), "Anne" to (caregiverHint to patientHint))
+    var caregiverOf by mutableStateOf<String?>(null)
+    composeTestRule.setContent {
+      SymptomJournalContent(
+          uiState = state,
+          onBack = {},
+          onEntryClick = {},
+          onAddClick = {},
+          onRetry = {},
+          caregiverOf = caregiverOf,
+      )
+    }
+
+    for ((patient, hints) in cases) {
+      composeTestRule.runOnIdle { caregiverOf = patient }
+      val (shown, hidden) = hints
+      assertTextInside(shown, C.Tag.symptom_journal_week)
+      composeTestRule.onNodeWithText(hidden).assertDoesNotExist()
+    }
+  }
+
+  @Test
   fun weekCard_summarisesTheWeek_withABarPerDay() {
     // Monday 5 October: fatigue 7/10 today; the fever on Saturday 3 is last week's
     val state =

@@ -1765,4 +1765,61 @@ class PlanningViewModelTest {
           marking.cancel()
         }
       }
+
+  @Test
+  fun theStateSaysWhereAddOpensAndWhatTheWeekShows() {
+    val wednesday = LocalDate.parse("2026-12-09")
+    fun week(date: LocalDate, today: LocalDate = LocalDate.parse("2026-12-08")) =
+        PlanningUiState(
+            selectedDate = date,
+            period = PlanningPeriod.of(PlanningView.WEEK, date),
+            today = today,
+        )
+    val addCases =
+        listOf(
+            "List adds on the selected day" to
+                (PlanningUiState(wednesday, today = LocalDate.parse("2026-12-08")) to wednesday),
+            "a week with today adds on today" to (week(wednesday) to LocalDate.parse("2026-12-08")),
+            "another week adds on its Monday" to
+                (week(LocalDate.parse("2026-12-16")) to LocalDate.parse("2026-12-14")),
+            "Month adds on the selected day" to
+                (PlanningUiState(
+                    wednesday,
+                    period = PlanningPeriod.of(PlanningView.MONTH, wednesday),
+                    today = LocalDate.parse("2026-12-08"),
+                ) to wednesday),
+        )
+    for ((name, case) in addCases) assertEquals(name, case.second, case.first.addDate)
+
+    assertEquals(
+        (7..13).map { LocalDate.of(2026, 12, it) },
+        week(wednesday).gridDays,
+    )
+    // The last week of year 9999 stops on 31 December, a Friday
+    assertEquals(
+        (27..31).map { LocalDate.of(9999, 12, it) },
+        week(LocalDate.of(9999, 12, 31), LocalDate.of(9999, 12, 31)).gridDays,
+    )
+
+    val inWeek = mapOf(wednesday to listOf(item("in", "2026-12-09T08:00:00Z")))
+    val outside =
+        mapOf(LocalDate.parse("2026-12-20") to listOf(item("out", "2026-12-20T08:00:00Z")))
+    val gridCases =
+        listOf(
+            Triple("first read", week(wednesday), false),
+            Triple("read and empty", week(wednesday).copy(isLoading = false), true),
+            Triple(
+                "failed first read",
+                week(wednesday).copy(isLoading = false, hasError = true),
+                false,
+            ),
+            Triple("refreshing its entries", week(wednesday).copy(itemsByDay = inWeek), true),
+            Triple(
+                "failed, entries only outside the week",
+                week(wednesday).copy(isLoading = false, hasError = true, itemsByDay = outside),
+                false,
+            ),
+        )
+    for ((name, state, expected) in gridCases) assertEquals(name, expected, state.showsGrid)
+  }
 }

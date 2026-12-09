@@ -151,7 +151,7 @@ class ProfileScreenTest {
             ProfileDetails(
                 firstName = "Alex",
                 familyName = "Moreau",
-                cancerType = "Breast cancer",
+                cancerType = "BREAST",
                 email = "alex@example.com",
                 memberSince = Instant.parse("2026-09-04T12:00:00Z"),
                 hospital = null,
@@ -177,6 +177,46 @@ class ProfileScreenTest {
     composeTestRule.onNodeWithText("PATIENT").assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.profile_edit).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.profile_sign_out).assertIsDisplayed()
+  }
+
+  @Test
+  @Config(qualifiers = "fr")
+  fun french_cancerType_showsAPickedTypeInFrench_andOwnTextAsTyped() {
+    var saved by mutableStateOf("BREAST")
+    composeTestRule.setContent {
+      ProfileContent(
+          uiState =
+              ProfileUiState.Loaded(
+                  ProfileDetails(
+                      firstName = "Alex",
+                      familyName = null,
+                      cancerType = saved,
+                      email = null,
+                      memberSince = null,
+                      hospital = null,
+                  )
+              ),
+          onBack = {},
+          onRetry = {},
+          onEdit = {},
+          onSignOut = {},
+          onCancelSignOut = {},
+          onConfirmSignOut = {},
+          onSettings = {},
+      )
+    }
+    val cases =
+        listOf(
+            "BREAST" to "Cancer du sein",
+            // Saved before types were saved by key
+            "Lung cancer" to "Cancer du poumon",
+            "Cancer rare XYZ" to "Cancer rare XYZ",
+        )
+    for ((value, shown) in cases) {
+      saved = value
+      composeTestRule.waitForIdle()
+      composeTestRule.onNodeWithText(shown).assertIsDisplayed()
+    }
   }
 
   @Test
@@ -295,6 +335,27 @@ class ProfileScreenTest {
     }
     composeTestRule.onNodeWithTag(C.Tag.profile_edit).performClick()
     composeTestRule.runOnIdle { assertEquals(1, edits) }
+  }
+
+  @Test
+  fun settings_opensWithTheProfilesRole() {
+    val opened = mutableListOf<Role>()
+    composeTestRule.setContent {
+      ProfileContent(
+          ProfileUiState.Loaded(
+              ProfileDetails("Marc", null, null, null, null, hospital = null, role = Role.CAREGIVER)
+          ),
+          onBack = {},
+          onRetry = {},
+          onEdit = {},
+          onSignOut = {},
+          onCancelSignOut = {},
+          onConfirmSignOut = {},
+          onSettings = { opened += it },
+      )
+    }
+    composeTestRule.onNodeWithTag(C.Tag.profile_settings).performScrollTo().performClick()
+    composeTestRule.runOnIdle { assertEquals(listOf(Role.CAREGIVER), opened) }
   }
 
   /** Hospital text is displayed only when nonblank, without placeholder patient data. */

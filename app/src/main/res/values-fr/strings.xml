@@ -1,6 +1,7 @@
 <!-- Co-authored-by: ChatGPT <noreply@openai.com> -->
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
+<!-- Co-authored-by: GitHub Copilot <copilot@github.com> -->
 <resources>
     <string name="settings_language">Langue</string>
     <string name="settings_title">Paramètres</string>
@@ -56,6 +57,26 @@
     <string name="planning_view_coming_soon">Cette vue arrive bientôt.</string>
     <string name="planning_error_for">Impossible de charger le planning de %1$s.</string>
     <string name="planning_error_hint">Veuillez réessayer.</string>
+    <string name="planning_grid_entry">%1$s, %2$s, %3$s, de %4$s à %5$s</string>
+    <string name="planning_grid_more">+%1$d</string>
+    <plurals name="planning_grid_more_description">
+        <item quantity="one">%2$s, %1$d autre entrée : %3$s</item>
+        <item quantity="many">%2$s, %1$d autres entrées : %3$s</item>
+        <item quantity="other">%2$s, %1$d autres entrées : %3$s</item>
+    </plurals>
+    <string name="planning_previous_month">Mois précédent</string>
+    <string name="planning_next_month">Mois suivant</string>
+    <plurals name="planning_month_appointments">
+        <item quantity="one">%d rendez-vous</item>
+        <item quantity="many">%d rendez-vous</item>
+        <item quantity="other">%d rendez-vous</item>
+    </plurals>
+    <plurals name="planning_month_events">
+        <item quantity="one">%d événement</item>
+        <item quantity="many">%d événements</item>
+        <item quantity="other">%d événements</item>
+    </plurals>
+    <string name="planning_month_open_in_list">Afficher dans la liste</string>
     <string name="planning_title">Planning</string>
     <string name="planning_today_chip">Aujourd’hui · %1$s</string>
     <plurals name="planning_day_doses">
@@ -169,6 +190,8 @@
     <string name="symptom_edit_error_title">Impossible de charger cette entrée</string>
     <string name="symptom_detail_edit">Modifier l’entrée</string>
     <string name="symptom_edit_error_hint">Veuillez réessayer.</string>
+    <string name="caregiver_add_error_title">Impossible de vérifier les autorisations</string>
+    <string name="symptom_add_unavailable_hint">Vous n\'avez pas l\'autorisation d\'ajouter des symptômes pour cette personne.</string>
     <string name="symptom_edit_unavailable_title">Modification indisponible</string>
     <string name="symptom_edit_unavailable_hint">Vous n\'avez pas l\'autorisation de modifier cette entrée.</string>
     <string name="symptom_journal_error_title_for">Impossible de charger les symptômes de %1$s</string>
@@ -327,6 +350,25 @@
     <string name="symptom_summary_pdf_footer_no_name">Créé avec oncompanion. Un relevé de ce qui a été noté, pas un avis médical.</string>
     <string name="symptom_summary_pdf_page">%1$d / %2$d</string>
     <string name="symptom_summary_pdf_file_name">Résumé des symptômes %1$s</string>
+    <string name="symptom_add_types_for">Que ressent %1$s\u202F?</string>
+    <string name="symptom_add_when_for">Quand ces symptômes sont-ils apparus chez %1$s\u202F?</string>
+    <string name="symptom_add_date_time_hint_for">Réglé sur maintenant. Modifiez la date ou l’heure si les symptômes de %1$s sont apparus plus tôt.</string>
+    <string name="symptom_add_notes_title_for">Décrivez comment se sent %1$s</string>
+    <string name="symptom_add_error_not_signed_in_for">Vous êtes déconnecté. Reconnectez-vous pour enregistrer les symptômes de %1$s.</string>
+    <string name="symptom_add_error_save_failed_for">Impossible d’enregistrer les symptômes de %1$s. Veuillez réessayer.</string>
+    <string name="symptom_add_strength_question_for">Quelle est l’intensité de ce symptôme chez %1$s (%2$s)\u202F? (facultatif)</string>
+    <string name="symptom_add_strength_question_plural_for">Quelle est l’intensité de ces symptômes chez %1$s (%2$s)\u202F? (facultatif)</string>
+    <string name="symptom_week_hint_for">La hauteur de la barre représente la gêne ressentie par %1$s ce jour-là.</string>
+    <string name="symptom_share_title">Partager en PDF</string>
+    <string name="symptom_share_preview_description">Première page du PDF</string>
+    <plurals name="symptom_share_pages">
+        <item quantity="one">%1$d page\u00A0: le graphique, le tableau et chaque entrée avec ses notes</item>
+        <item quantity="many">%1$d pages\u00A0: le graphique, le tableau et chaque entrée avec ses notes</item>
+        <item quantity="other">%1$d pages\u00A0: le graphique, le tableau et chaque entrée avec ses notes</item>
+    </plurals>
+    <string name="symptom_share_note">Ce PDF contient vos données de santé. Envoyez-le seulement à des personnes de confiance, comme votre équipe de soins.</string>
+    <string name="symptom_share_error_title">Impossible de créer le PDF</string>
+    <string name="symptom_share_error_message">Vos symptômes sont toujours sur votre téléphone. Veuillez réessayer.</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>
@@ -411,7 +453,7 @@
         <item quantity="many">%1$d doses prises sur %2$d aujourd’hui</item>
         <item quantity="other">%1$d doses prises sur %2$d aujourd’hui</item>
     </plurals>
-    <string name="overview_speak">Dire comment vous vous sentez</string>
+    <string name="overview_speak">Le dire à voix haute</string>
     <string name="caregiver_overview_day">Journée de %1$s</string>
     <string name="caregiver_overview_shared_only">Vous voyez ce que %1$s a choisi de partager. Seule cette personne peut modifier ces informations.</string>
     <string name="caregiver_overview_journal">Journal</string>
@@ -468,6 +510,9 @@
     <string name="appointment_detail_retry">Réessayer</string>
     <string name="appointment_detail">Détails</string>
     <string name="appointment_unavailable">Ce rendez-vous est indisponible.</string>
+    <string name="caregiver_add_unavailable_title">Ajout indisponible</string>
+    <string name="caregiver_add_discarded_draft">Vos modifications non enregistrées ont été supprimées.</string>
+    <string name="appointment_add_unavailable_hint">Vous n\'avez pas l\'autorisation d\'ajouter des rendez-vous pour cette personne.</string>
     <string name="appointment_detail_failed">Impossible de charger votre rendez-vous. Veuillez réessayer.</string>
     <string name="appointment_date_time">Date et heure</string>
     <string name="appointment_detail_location">Lieu</string>
@@ -622,10 +667,19 @@
     <string name="prescription_detail_title">Ordonnance</string>
     <string name="prescription_detail_back">Retour</string>
     <string name="prescription_detail_prescribed_by">Prescrit par</string>
-    <string name="prescription_detail_date">Date</string>
-    <string name="prescription_detail_medications">Médicaments</string>
     <string name="prescription_detail_separator">" · "</string>
-    <string name="prescription_detail_starts">Commence le %1$s</string>
+    <string name="prescription_detail_medications_count">Médicaments (%1$d)</string>
+    <plurals name="prescription_detail_active">
+        <item quantity="one">%1$d médicament en cours</item>
+        <item quantity="many">%1$d sur %2$d médicaments en cours</item>
+        <item quantity="other">%1$d sur %2$d médicaments en cours</item>
+    </plurals>
+    <plurals name="prescription_detail_duration_until">
+        <item quantity="one">%1$d jour, jusqu’au %2$s</item>
+        <item quantity="many">%1$d jours, jusqu’au %2$s</item>
+        <item quantity="other">%1$d jours, jusqu’au %2$s</item>
+    </plurals>
+    <string name="prescription_detail_planning_note">Tant qu’un médicament est en cours, ses prises du jour apparaissent dans votre Planning, où vous cochez chacune.</string>
     <string name="prescription_detail_error_title">Impossible de charger cette ordonnance</string>
     <string name="prescription_detail_error_hint">Veuillez réessayer.</string>
     <string name="prescription_detail_retry">Réessayer</string>
@@ -860,6 +914,41 @@
     <string name="onboarding_family_name">Nom de famille</string>
     <string name="onboarding_error_not_signed_in">Vous n’êtes plus connecté. Veuillez vous reconnecter.</string>
     <string name="onboarding_error_save_failed">Impossible d’enregistrer vos informations. Veuillez réessayer.</string>
+    <string name="cancer_type_bladder">Cancer de la vessie</string>
+    <string name="cancer_type_bone">Cancer des os</string>
+    <string name="cancer_type_brain">Tumeur cérébrale</string>
+    <string name="cancer_type_breast">Cancer du sein</string>
+    <string name="cancer_type_cervical">Cancer du col de l’utérus</string>
+    <string name="cancer_type_colorectal">Cancer colorectal</string>
+    <string name="cancer_type_endometrial">Cancer de l’endomètre (utérus)</string>
+    <string name="cancer_type_esophageal">Cancer de l’œsophage</string>
+    <string name="cancer_type_gallbladder">Cancer de la vésicule biliaire</string>
+    <string name="cancer_type_head_and_neck">Cancer de la tête et du cou (ORL)</string>
+    <string name="cancer_type_kidney">Cancer du rein</string>
+    <string name="cancer_type_laryngeal">Cancer du larynx</string>
+    <string name="cancer_type_leukemia">Leucémie</string>
+    <string name="cancer_type_leukemia_all">Leucémie aiguë lymphoblastique (LAL)</string>
+    <string name="cancer_type_leukemia_aml">Leucémie aiguë myéloïde (LAM)</string>
+    <string name="cancer_type_leukemia_cll">Leucémie lymphoïde chronique (LLC)</string>
+    <string name="cancer_type_leukemia_cml">Leucémie myéloïde chronique (LMC)</string>
+    <string name="cancer_type_liver">Cancer du foie</string>
+    <string name="cancer_type_lung">Cancer du poumon</string>
+    <string name="cancer_type_hodgkin_lymphoma">Lymphome de Hodgkin</string>
+    <string name="cancer_type_non_hodgkin_lymphoma">Lymphome non hodgkinien</string>
+    <string name="cancer_type_melanoma">Mélanome</string>
+    <string name="cancer_type_mesothelioma">Mésothéliome</string>
+    <string name="cancer_type_multiple_myeloma">Myélome multiple</string>
+    <string name="cancer_type_myelodysplastic_syndrome">Syndrome myélodysplasique (SMD)</string>
+    <string name="cancer_type_neuroendocrine_tumor">Tumeur neuroendocrine</string>
+    <string name="cancer_type_oral">Cancer de la bouche</string>
+    <string name="cancer_type_ovarian">Cancer de l’ovaire</string>
+    <string name="cancer_type_pancreatic">Cancer du pancréas</string>
+    <string name="cancer_type_prostate">Cancer de la prostate</string>
+    <string name="cancer_type_skin_non_melanoma">Cancer de la peau (hors mélanome)</string>
+    <string name="cancer_type_soft_tissue_sarcoma">Sarcome des tissus mous</string>
+    <string name="cancer_type_stomach">Cancer de l’estomac</string>
+    <string name="cancer_type_testicular">Cancer du testicule</string>
+    <string name="cancer_type_thyroid">Cancer de la thyroïde</string>
 
     <!-- Care circle and sharing -->
     <string name="care_circle_title">Cercle de soins</string>
@@ -1090,6 +1179,9 @@
     <string name="settings_text_size">Taille du texte</string>
     <string name="settings_text_size_percent">%1$d%% · Réglage du téléphone</string>
     <string name="settings_text_size_unavailable">Impossible d’ouvrir les réglages de taille du texte du téléphone.</string>
+    <string name="settings_help">Aide</string>
+    <string name="settings_tour">Faire la visite</string>
+    <string name="settings_tour_summary">Voir où se trouve chaque chose dans oncompanion</string>
     <string name="notification_settings_title">Notifications</string>
     <string name="notification_settings_summary">Choisissez les rappels que vous recevez</string>
     <string name="notification_settings_intro">Choisissez les rappels qu’oncompanion vous envoie. Vos choix sont enregistrés avec votre compte.</string>
@@ -1145,6 +1237,9 @@
     <string name="circle_button">Votre cercle</string>
     <string name="circle_button_new">Votre cercle, du nouveau</string>
     <string name="circle_button_add">Votre cercle, ajouter quelqu’un</string>
+    <!-- Caregiver event reminders -->
+    <!-- Title of a caregiver's event reminder: %1$s is the patient's first name, %2$s the event's title -->
+    <string name="caregiver_event_reminder_title">%1$s · %2$s</string>
     <!-- Caregiver appointment reminders -->
     <string name="caregiver_appointment_reminder_title">%1$s · %2$s</string>
     <!-- Caregiver medication reminders -->
@@ -1187,6 +1282,25 @@
     <!-- The last step rings the profile button, for both roles -->
     <string name="tour_profile_title">Profil et paramètres</string>
     <string name="tour_patient_profile">Vos informations, l’apparence, la langue et les rappels. Vous pouvez revoir cette visite depuis les Paramètres.</string>
+    <!-- The caregiver's tour, in order. Step 1, before anything is ringed -->
+    <string name="tour_caregiver_welcome">Une courte visite de ce que vous pouvez voir et faire pour les personnes que vous suivez. Cela prend une minute.</string>
+    <!-- Step 2 rings the boats on the lake -->
+    <string name="tour_caregiver_boats_title">Les personnes que vous suivez</string>
+    <string name="tour_caregiver_boats">Chaque bateau est une personne qui vous a ouvert son cercle. Touchez un autre bateau pour voir sa journée.</string>
+    <!-- Step 3 rings the care circles button -->
+    <string name="tour_caregiver_circles_title">Vos cercles de soins</string>
+    <string name="tour_caregiver_circles">Touchez ici pour voir toutes les personnes que vous suivez et passer de l’une à l’autre. Un point signale du nouveau de la part de l’une d’elles.</string>
+    <!-- Step 4 shows "Whose care?" open; its title is the sheet's -->
+    <string name="tour_caregiver_whose_care">Toutes les personnes que vous suivez, avec leurs dernières nouvelles. Touchez un nom pour voir sa journée, ou suivez une autre personne avec le code qu’elle vous transmet.</string>
+    <!-- Step 5 rings the cards of the day -->
+    <string name="tour_caregiver_day_title">Sa journée</string>
+    <string name="tour_caregiver_day">Ce que la personne partage avec vous aujourd’hui\u00A0: à venir, médicaments, journal. Un cadenas indique ce qu’elle garde privé.</string>
+    <!-- Step 6 rings "Help Alex"; its title is that button's -->
+    <string name="tour_caregiver_help">Notez un symptôme, ajoutez un rendez-vous ou envoyez un petit mot. Vous ne voyez que ce que la personne autorise.</string>
+    <!-- Step 7 rings the Events tab -->
+    <string name="tour_caregiver_events">Les événements de soutien de la Ligue, pour l’y inscrire ou l’accompagner.</string>
+    <!-- Step 8 rings the profile button -->
+    <string name="tour_caregiver_profile">Vos informations et les rappels. Vous pouvez revoir cette visite depuis les Paramètres.</string>
     <!-- The tour's sample day: an event coming up, its place, and a note from the circle -->
     <string name="tour_sample_event">Yoga doux pour patients</string>
     <string name="tour_sample_place">Centre de bien-être</string>

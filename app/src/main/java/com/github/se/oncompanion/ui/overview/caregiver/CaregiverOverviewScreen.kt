@@ -64,6 +64,7 @@ import com.github.se.oncompanion.ui.overview.Greeting
 import com.github.se.oncompanion.ui.overview.OverviewShortcut
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
+import com.github.se.oncompanion.ui.tour.tourTarget
 import java.time.LocalTime
 
 /**
@@ -316,7 +317,10 @@ private fun CaregiverHeader(
           onClick = actions.onSwitchPatient,
       )
       val profile = OverviewShortcut.PROFILE
-      IconButton(onClick = actions.onOpenProfile, modifier = Modifier.testTag(profile.testTag)) {
+      IconButton(
+          onClick = actions.onOpenProfile,
+          modifier = Modifier.testTag(profile.testTag).tourTarget(profile.testTag),
+      ) {
         Icon(painterResource(profile.icon), contentDescription = stringResource(profile.label))
       }
     }

@@ -75,11 +75,14 @@ internal class AppointmentReminderReconciliation(
    * @property entries appointments supplied by the current successful reads
    * @property complete whether absent identities may be treated as deleted
    * @property retained identities whose access is confirmed but whose data is still loading
+   * @property repairIds identities eligible for undelivered-alarm repair; null permits all, while
+   *   an empty set permits none. Only used when repair is requested.
    */
   data class Snapshot(
       val entries: List<Appointment>,
       val complete: Boolean,
       val retained: Set<String> = emptySet(),
+      val repairIds: Set<String>? = null,
   )
 
   /**
@@ -106,7 +109,8 @@ internal class AppointmentReminderReconciliation(
       pause(owner, eligible, saved)
       return@immediate AppointmentReminderSync.SYNCHRONIZED
     }
-    val blocked = scheduleEligible(owner, eligible, saved, now, repairUndelivered, text, disabled)
+    val repairIds = if (repairUndelivered) snapshot.repairIds ?: eligible.keys else emptySet()
+    val blocked = scheduleEligible(owner, eligible, saved, now, text, disabled, repairIds)
     if (blocked) AppointmentReminderSync.BLOCKED else AppointmentReminderSync.SYNCHRONIZED
   }
 
@@ -136,17 +140,17 @@ internal class AppointmentReminderReconciliation(
 
   /**
    * Schedules the [eligible] appointments whose plan in [saved] changed, recording the accepted
-   * ones; whether Android blocked any of them. With [repair], the undelivered ones are scheduled
-   * again.
+   * ones; whether Android blocked any of them. Undelivered identities in [repairIds] are scheduled
+   * again even when their receipts are unchanged.
    */
   private fun scheduleEligible(
       owner: String,
       eligible: Map<String, Candidate>,
       saved: MutableMap<String, AppointmentReminderPlan>,
       now: Instant,
-      repair: Boolean,
       text: AppointmentReminderText,
       disabled: Set<String>,
+      repairIds: Set<String>,
   ): Boolean {
     var blocked = false
     for ((id, candidate) in eligible) {
@@ -158,7 +162,16 @@ internal class AppointmentReminderReconciliation(
       val next = planOf(candidate, content)
       // Keep the pause marker so a later repair cannot replay a time missed while disabled.
       if (saved[id]?.timing == PAUSED && candidate.due <= now) continue
-      if (!needsUpdate(saved[id], next, now, repair, key(owner, id))) continue
+      if (
+          !needsUpdate(
+              saved[id],
+              next,
+              now,
+              id in repairIds,
+              key(owner, id),
+          )
+      )
+          continue
       val reminder =
           Reminder(key(owner, id), maxOf(candidate.due, now), content.title, content.text)
       if (scheduler.schedule(reminder) == ReminderScheduleResult.SCHEDULED) saved[id] = next

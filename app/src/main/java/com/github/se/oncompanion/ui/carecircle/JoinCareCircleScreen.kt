@@ -149,8 +149,8 @@ fun JoinCareCircleContent(
             },
         )
         Column(Modifier.padding(Spacing.xl)) {
-          val joinedName = uiState.joinedPatientFirstName
-          if (joinedName != null) Joined(joinedName, uiState.wasAlreadyMember, onDone)
+          val joined = uiState.phase as? JoinPhase.Joined
+          if (joined != null) Joined(joined.patientFirstName, joined.wasAlreadyMember, onDone)
           else CodeForm(uiState, onCodeChange, onJoin)
         }
       }

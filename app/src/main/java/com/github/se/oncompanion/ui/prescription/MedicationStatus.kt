@@ -36,6 +36,10 @@ fun Medication.statusOn(today: LocalDate): MedicationStatus {
   else MedicationStatus.Active(lastDay)
 }
 
+/** Whether the medication is in its recorded period: active, or ongoing without an end. */
+val MedicationStatus.isRunning: Boolean
+  get() = this is MedicationStatus.Active || this == MedicationStatus.Ongoing
+
 /** Whether every medication of this prescription is [MedicationStatus.Completed] on [today]. */
 fun Prescription.isCompletedOn(today: LocalDate): Boolean = medications.all {
   it.statusOn(today) is MedicationStatus.Completed
