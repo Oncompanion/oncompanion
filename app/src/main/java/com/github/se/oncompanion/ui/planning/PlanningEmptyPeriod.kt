@@ -41,7 +41,7 @@ internal fun NothingPlannedCard(
     view: PlanningView,
     next: PlanningItem?,
     zoneId: ZoneId,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
 ) {
   val shape = MaterialTheme.shapes.large
   val border = MaterialTheme.colorScheme.outline
@@ -51,6 +51,9 @@ internal fun NothingPlannedCard(
       modifier
           .widthIn(max = CARD_MAX_WIDTH)
           .fillMaxWidth()
+          // The whole card, border included, is one element for TalkBack
+          .semantics(mergeDescendants = true) {}
+          .testTag(C.Tag.planning_grid_empty)
           .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
           .drawBehind {
             drawOutline(
@@ -64,9 +67,7 @@ internal fun NothingPlannedCard(
                     ),
             )
           }
-          .padding(Spacing.lg)
-          .semantics(mergeDescendants = true) {}
-          .testTag(C.Tag.planning_grid_empty),
+          .padding(Spacing.lg),
       verticalArrangement = Arrangement.spacedBy(Spacing.xs),
   ) {
     Text(
@@ -77,8 +78,9 @@ internal fun NothingPlannedCard(
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurface,
     )
-    val start = (next?.timing as? PlanningTiming.Timed)?.instant?.atZone(zoneId)
-    if (next != null && start != null) {
+    // The next entry is an appointment or event: always timed
+    if (next?.timing is PlanningTiming.Timed) {
+      val start = next.timing.instant.atZone(zoneId)
       Text(
           stringResource(
               R.string.planning_grid_next,

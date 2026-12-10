@@ -28,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -335,15 +334,12 @@ private fun PeriodButtons(state: PlanningUiState, actions: PlanningActions) {
  * 2026 – Jan 4, 2027" in American English, with the year only when they aren't all in [today]'s
  * year. The last day stops at 31 December 9999.
  */
-@Composable
 internal fun periodRangeTitle(period: PlanningPeriod, today: LocalDate, locale: Locale): String {
   val last = minOf(period.end, PlanningDates.END_OF_MAX_DAY).minusDays(1)
   val thisYear = period.start.year == today.year && last.year == today.year
-  return remember(period, thisYear, locale) {
-    DateIntervalFormat.getInstance(if (thisYear) "dMMMM" else "yMMMMd", locale)
-        .format(period.start.calendarDay(), last.calendarDay(), StringBuffer(), FieldPosition(0))
-        .toString()
-  }
+  return DateIntervalFormat.getInstance(if (thisYear) "dMMMM" else "yMMMMd", locale)
+      .format(period.start.calendarDay(), last.calendarDay(), StringBuffer(), FieldPosition(0))
+      .toString()
 }
 
 /**
