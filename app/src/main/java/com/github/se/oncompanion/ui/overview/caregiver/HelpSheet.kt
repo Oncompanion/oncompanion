@@ -141,8 +141,11 @@ internal fun HelpSheetContent(
     onHelp: (HelpAction) -> Unit,
     onScanPrescription: () -> Unit,
 ) {
-  // Kept on rotation; gone with the row if the patient takes the permission back
+  // Kept on rotation; closed with the row if the patient takes the permission back, so it comes
+  // back closed if they give it again
   var choosingPrescription by rememberSaveable { mutableStateOf(false) }
+  val offersPrescription = HelpAction.ADD_PRESCRIPTION in actions
+  LaunchedEffect(offersPrescription) { if (!offersPrescription) choosingPrescription = false }
   // Scrolls whole, so a large font or a phone held sideways reaches every row and the note
   Column(
       Modifier.fillMaxWidth()

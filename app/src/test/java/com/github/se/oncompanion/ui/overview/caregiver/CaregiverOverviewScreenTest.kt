@@ -1220,7 +1220,7 @@ class CaregiverOverviewScreenTest {
   }
 
   @Test
-  fun alexTakesPrescriptionsBack_whileTheChoiceIsOpen_itGoesWithTheRow() {
+  fun alexTakesPrescriptionsBack_whileTheChoiceIsOpen_itGoesWithTheRow_andComesBackClosed() {
     val alex = alexWhoLets(PRESCRIPTIONS, PLANNING)
     showAlexsOverview(alex)
     openHelp()
@@ -1230,6 +1230,13 @@ class CaregiverOverviewScreenTest {
     alex.shares(PLANNING, PRESCRIPTIONS, SYMPTOMS, canAdd = setOf(PLANNING))
     compose.waitForIdle()
     helpRow(HelpAction.ADD_PRESCRIPTION).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.prescriptions_scan_button).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.prescriptions_enter_manually_button).assertDoesNotExist()
+
+    // Given back while the sheet is still open: the row is back, its choice closed
+    alex.shares(PLANNING, PRESCRIPTIONS, SYMPTOMS, canAdd = setOf(PLANNING, PRESCRIPTIONS))
+    compose.waitForIdle()
+    helpRow(HelpAction.ADD_PRESCRIPTION).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.prescriptions_scan_button).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.prescriptions_enter_manually_button).assertDoesNotExist()
     assertEquals(emptyList<String>(), navigated)
