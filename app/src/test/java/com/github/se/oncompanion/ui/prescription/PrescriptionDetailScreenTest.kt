@@ -34,7 +34,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.carecircle.FollowedPatient
-import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
@@ -44,13 +43,15 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.auth.signedIn
 import com.github.se.oncompanion.ui.common.DeletePhase
 import com.github.se.oncompanion.ui.showNavigationBar
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import com.github.se.oncompanion.ui.yOf
 import java.time.LocalDate
 import java.time.LocalTime
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -124,17 +125,6 @@ class PrescriptionDetailScreenTest {
     }
   }
 
-  private fun assertTextInside(text: String, parentTag: String) {
-    composeTestRule
-        .onNode(hasText(text) and hasAnyAncestor(hasTestTag(parentTag)), useUnmergedTree = true)
-        .assertExists()
-  }
-
-  private fun signedIn(uid: String) =
-      FakeAuthRepository(onSignIn = { AuthUser(uid = uid) }).also {
-        runBlocking { it.signInWithGoogle("token") }
-      }
-
   // ----- States -----
 
   @Test
@@ -169,7 +159,7 @@ class PrescriptionDetailScreenTest {
         onRetry = { retries++ },
     )
 
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.prescription_detail_error_title),
         C.Tag.prescription_detail_error,
     )
@@ -265,11 +255,11 @@ class PrescriptionDetailScreenTest {
   fun notFound_saysItNoLongerExists_withoutRetry() {
     setContent(PrescriptionDetailUiState(load = PrescriptionsLoad.SHOWN))
 
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.prescription_detail_not_found_title),
         C.Tag.prescription_detail_not_found,
     )
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.prescription_detail_not_found_hint),
         C.Tag.prescription_detail_not_found,
     )
@@ -338,8 +328,8 @@ class PrescriptionDetailScreenTest {
         state = shown
         caregiverOf = patient
       }
-      assertTextInside(texts.first, C.Tag.prescription_detail_no_access)
-      assertTextInside(texts.second, C.Tag.prescription_detail_no_access)
+      composeTestRule.assertTextInside(texts.first, C.Tag.prescription_detail_no_access)
+      composeTestRule.assertTextInside(texts.second, C.Tag.prescription_detail_no_access)
       // Never a title with no name, never a Retry that can't work
       composeTestRule.onNodeWithTag(C.Tag.not_shared).assertDoesNotExist()
       composeTestRule.onNodeWithTag(C.Tag.prescription_detail_retry_button).assertDoesNotExist()
@@ -371,7 +361,10 @@ class PrescriptionDetailScreenTest {
         .onNodeWithTag(C.Tag.prescription_detail_prescribed_by)
         .assertTextEquals("Dr. Martin")
     composeTestRule.onNodeWithTag(C.Tag.prescription_detail_date).assertTextEquals("Sep 29, 2026")
-    assert(yOf(C.Tag.prescription_detail_prescribed_by) < yOf(C.Tag.prescription_detail_date))
+    assert(
+        composeTestRule.yOf(C.Tag.prescription_detail_prescribed_by) <
+            composeTestRule.yOf(C.Tag.prescription_detail_date)
+    )
   }
 
   @Test
@@ -379,7 +372,10 @@ class PrescriptionDetailScreenTest {
     setContent(shown.copy(prescription = chemo.copy(prescribedBy = null)))
 
     composeTestRule.onNodeWithTag(C.Tag.prescription_detail_prescribed_by).assertDoesNotExist()
-    assertTextInside("Ondansetron 8 mg, Dexamethasone 4 mg", C.Tag.prescription_detail_content)
+    composeTestRule.assertTextInside(
+        "Ondansetron 8 mg, Dexamethasone 4 mg",
+        C.Tag.prescription_detail_content,
+    )
     composeTestRule.onNodeWithTag(C.Tag.prescription_detail_date).assertIsDisplayed()
   }
 
@@ -403,9 +399,9 @@ class PrescriptionDetailScreenTest {
             useUnmergedTree = true,
         )
         .assertExists()
-    val header = yOf(C.Tag.prescription_detail_medications_header)
-    val first = yOf(C.Tag.prescriptionDetailMedication("m1"))
-    val second = yOf(C.Tag.prescriptionDetailMedication("m2"))
+    val header = composeTestRule.yOf(C.Tag.prescription_detail_medications_header)
+    val first = composeTestRule.yOf(C.Tag.prescriptionDetailMedication("m1"))
+    val second = composeTestRule.yOf(C.Tag.prescriptionDetailMedication("m2"))
     assert(header < first && first < second) { "Expected header, m1, m2: $header, $first, $second" }
   }
 
@@ -426,7 +422,7 @@ class PrescriptionDetailScreenTest {
             "Duration",
             "5 days, until Oct\u00A03",
         )) {
-      assertTextInside(text, tag)
+      composeTestRule.assertTextInside(text, tag)
     }
   }
 
@@ -435,8 +431,8 @@ class PrescriptionDetailScreenTest {
     setContent(shown)
 
     val tag = C.Tag.prescriptionDetailMedication("m2")
-    assertTextInside("Dexamethasone 4 mg", tag)
-    assertTextInside("Oct 1, 2026", tag)
+    composeTestRule.assertTextInside("Dexamethasone 4 mg", tag)
+    composeTestRule.assertTextInside("Oct 1, 2026", tag)
     for (label in listOf("Dosage", "Frequency", "Duration")) {
       composeTestRule
           .onNode(hasText(label) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
@@ -473,7 +469,10 @@ class PrescriptionDetailScreenTest {
     val oneDay = ondansetron.copy(dosage = null, frequency = null, durationDays = 1)
     setContent(shown.copy(prescription = chemo.copy(medications = listOf(oneDay))))
 
-    assertTextInside("1 day, until Sep\u00A029", C.Tag.prescriptionDetailMedication("m1"))
+    composeTestRule.assertTextInside(
+        "1 day, until Sep\u00A029",
+        C.Tag.prescriptionDetailMedication("m1"),
+    )
   }
 
   @Test
@@ -481,7 +480,7 @@ class PrescriptionDetailScreenTest {
     val reminded = ondansetron.copy(reminderTimes = listOf(LocalTime.of(8, 0), LocalTime.of(20, 0)))
     setContent(shown.copy(prescription = chemo.copy(medications = listOf(reminded))))
 
-    assertTextInside("8:00 AM · 8:00 PM", C.Tag.prescriptionDetailMedication("m1"))
+    composeTestRule.assertTextInside("8:00 AM · 8:00 PM", C.Tag.prescriptionDetailMedication("m1"))
   }
 
   @Test
@@ -562,7 +561,7 @@ class PrescriptionDetailScreenTest {
         .performClick()
 
     assertEquals(1, edits)
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.prescription_detail_edit),
         C.Tag.prescription_detail_edit_button,
     )
@@ -621,10 +620,12 @@ class PrescriptionDetailScreenTest {
         .assertIsDisplayed()
     // Up with the back arrow, away from Edit at the bottom
     assert(
-        yOf(C.Tag.prescription_detail_delete_button) < yOf(C.Tag.prescription_detail_edit_button)
+        composeTestRule.yOf(C.Tag.prescription_detail_delete_button) <
+            composeTestRule.yOf(C.Tag.prescription_detail_edit_button)
     )
     assert(
-        yOf(C.Tag.prescription_detail_delete_button) < yOf(C.Tag.prescription_detail_prescribed_by)
+        composeTestRule.yOf(C.Tag.prescription_detail_delete_button) <
+            composeTestRule.yOf(C.Tag.prescription_detail_prescribed_by)
     )
     composeTestRule.onNodeWithTag(C.Tag.prescription_detail_delete_button).performClick()
 
@@ -680,7 +681,7 @@ class PrescriptionDetailScreenTest {
   fun deleteError_isShownInTheDialog() {
     setContent(confirming.copy(delete = DeletePhase.FAILED))
 
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.prescription_delete_error),
         C.Tag.prescription_delete_dialog,
     )
@@ -770,13 +771,6 @@ class PrescriptionDetailScreenTest {
       assertEquals(emptyList<Prescription>(), repository.prescriptionsOf("alice"))
     }
   }
-
-  private fun yOf(tag: String) =
-      composeTestRule
-          .onNodeWithTag(tag, useUnmergedTree = true)
-          .fetchSemanticsNode()
-          .positionInRoot
-          .y
 
   // ----- Caregiver mode -----
 

@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
 
 /**
  * Hand-written fake [AuthRepository]. [onSignIn] decides what signInWithGoogle does (return a user,
@@ -58,3 +59,10 @@ class FakeAuthRepository(
     user.value = null
   }
 }
+
+/** A [FakeAuthRepository] already signed in as [user]. */
+fun signedIn(user: AuthUser = AuthUser(uid = "alice")): FakeAuthRepository =
+    FakeAuthRepository(onSignIn = { user }).also { runBlocking { it.signInWithGoogle("token") } }
+
+/** A [FakeAuthRepository] already signed in as the user [uid]. */
+fun signedIn(uid: String): FakeAuthRepository = signedIn(AuthUser(uid = uid))

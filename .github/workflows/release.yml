@@ -123,7 +123,10 @@ jobs:
           # (gzipped: about 6 MB instead of 90)
           mapping="oncompanion-$VERSION-mapping.txt.gz"
           gzip -c app/build/outputs/mapping/release/mapping.txt > "$mapping"
-          gh release create "v$VERSION" "$apk" "$mapping" \
+          # The same APK under a name without the version, so
+          # releases/latest/download/oncompanion.apk always downloads the newest one (the wiki links it)
+          cp "$apk" oncompanion.apk
+          gh release create "v$VERSION" "$apk" oncompanion.apk "$mapping" \
             --target "$SHA" \
             --title "oncompanion $VERSION ($(TZ=Europe/Zurich date '+%-d %b %Y'))" \
             --generate-notes

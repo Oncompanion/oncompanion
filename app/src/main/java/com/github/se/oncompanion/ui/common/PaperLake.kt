@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,11 +23,13 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.theme.Horizon
 import com.github.se.oncompanion.ui.theme.LakeColors
 import com.github.se.oncompanion.ui.theme.lakeColors
@@ -52,8 +55,10 @@ fun timeOfDayAt(time: LocalTime): TimeOfDay =
 /**
  * The Paper lake behind the title of a main screen (design: M3, "Paper lake header"): the Salève,
  * the Jet d'eau, the sun and three bands of water, with the sky and the far water in the colors of
- * [time]. At least 210 dp tall and growing with [content]; in landscape or at a large font scale it
- * becomes the 100 dp [PaperLakeBand], as DESIGN.md asks, so the screen keeps room for its content.
+ * [time]. At least 210 dp tall and growing with [content] or the [modifier]'s minimum height:
+ * taller than its drawing, the lake opens up below the mountains ([OpenWater]) rather than the
+ * drawing growing. In landscape or at a large font scale it becomes the 100 dp [PaperLakeBand], as
+ * DESIGN.md asks, so the screen keeps room for its content.
  *
  * The illustration is decorative: TalkBack only reads [content].
  *
@@ -75,16 +80,44 @@ fun PaperLakeHeader(
   val horizon = MaterialTheme.lakeColors.horizonAt(time)
   val height = if (lifted) LIFTED_HEADER_HEIGHT else HEADER_HEIGHT
   Box(modifier.fillMaxWidth().heightIn(min = height).background(horizon.top)) {
-    // Scaled to cover the width, and kept on the bottom edge so the water always meets the content
-    LakeLayers(
-        if (lifted) R.drawable.paper_lake_lifted else R.drawable.paper_lake_header,
-        if (lifted) R.drawable.paper_lake_lifted_water else R.drawable.paper_lake_header_water,
-        if (lifted) R.drawable.paper_lake_lifted_front else R.drawable.paper_lake_header_front,
-        horizon.bottom,
-        ContentScale.Crop,
-        Alignment.BottomCenter,
-    )
+    if (lifted) {
+      // Scaled to cover the width, and kept on the bottom edge so the water meets the content
+      LakeLayers(
+          R.drawable.paper_lake_lifted,
+          R.drawable.paper_lake_lifted_water,
+          R.drawable.paper_lake_lifted_front,
+          horizon.bottom,
+          ContentScale.Crop,
+          Alignment.BottomCenter,
+      )
+    } else {
+      HeaderLake(horizon.bottom)
+    }
     content()
+  }
+}
+
+/**
+ * The header's lake: its drawing covering the width, or open water when the header is taller than
+ * the drawing at this width.
+ */
+@Composable
+private fun BoxScope.HeaderLake(lake: Color) {
+  BoxWithConstraints(Modifier.matchParentSize()) {
+    val drawing =
+        maxOf(with(LocalDensity.current) { HEADER_HEIGHT.toPx() }, constraints.maxWidth * ART_RATIO)
+    if (constraints.maxHeight > drawing + 1) {
+      OpenWater(lake, drawing, Modifier.matchParentSize().testTag(C.Tag.paper_lake_open_water))
+    } else {
+      LakeLayers(
+          R.drawable.paper_lake_header,
+          R.drawable.paper_lake_header_water,
+          R.drawable.paper_lake_header_front,
+          lake,
+          ContentScale.Crop,
+          Alignment.BottomCenter,
+      )
+    }
   }
 }
 
@@ -225,6 +258,8 @@ private val DUSK_START = LocalTime.of(18, 0)
 
 // The heights of the header and the band, and of the band's waterline
 private val HEADER_HEIGHT = 210.dp
+/** The header drawing's height for its width (390 × 210). */
+private const val ART_RATIO = 210f / 390f
 private val LIFTED_HEADER_HEIGHT = 315.dp
 private val BAND_HEIGHT = 100.dp
 private val WATERLINE_HEIGHT = 4.dp

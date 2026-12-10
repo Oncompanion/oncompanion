@@ -8,6 +8,7 @@ import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.assertReturnsOffline
 import com.github.se.oncompanion.utils.assertReturnsWithoutServer
+import com.github.se.oncompanion.utils.assertSameContent
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
@@ -75,10 +76,8 @@ class SymptomRepositoryFirestoreTest {
           notes = "Hiccups",
       )
 
-  private fun assertSameContent(expected: SymptomEntry, actual: SymptomEntry?) {
-    assertNotNull(actual)
-    assertEquals(expected.copy(id = "", createdAt = null), actual!!.copy(id = "", createdAt = null))
-  }
+  private fun assertSameContent(expected: SymptomEntry, actual: SymptomEntry?) =
+      assertSameContent(expected, actual) { it.copy(id = "", createdAt = null) }
 
   private suspend fun awaitServerAck() {
     withTimeout(10_000) { db.waitForPendingWrites().await() }

@@ -108,30 +108,29 @@ internal fun MedicationRow(medication: TodayMedication, actions: DoseActions?) {
 }
 
 /**
- * The frequency chip, the bar and "1 of 3" (only when there are several doses a day, or on a
- * [readOnly] row). With large text they don't fit on one line: the bar and the count go under the
- * chip.
+ * The frequency chip, then the bar and "1 of 3" under it (the count only when there are several
+ * doses a day, or on a [readOnly] row), so a long frequency never squeezes the bar. With large text
+ * the count goes under the bar too.
  */
 @Composable
 internal fun DosesLine(medication: TodayMedication, readOnly: Boolean) {
-  if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-      frequencyLabel(medication)?.let { FrequencyChip(it) }
-      medication.dosesPerDay?.let {
-        DoseBar(it, medication.taken, Modifier.fillMaxWidth(), SEGMENT_HEIGHT)
+  val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+  val bar = Modifier.testTag(C.Tag.overviewDoseBar(medication.key))
+  Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    frequencyLabel(medication)?.let { FrequencyChip(it) }
+    medication.dosesPerDay?.let { doses ->
+      if (largeText) {
+        DoseBar(doses, medication.taken, bar.fillMaxWidth(), SEGMENT_HEIGHT)
+        DosesTaken(medication, readOnly)
+      } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+          DoseBar(doses, medication.taken, bar.weight(1f), SEGMENT_HEIGHT)
+          DosesTaken(medication, readOnly)
+        }
       }
-      DosesTaken(medication, readOnly)
-    }
-  } else {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-      frequencyLabel(medication)?.let { FrequencyChip(it) }
-      medication.dosesPerDay?.let {
-        DoseBar(it, medication.taken, Modifier.weight(1f), SEGMENT_HEIGHT)
-      }
-      DosesTaken(medication, readOnly)
     }
   }
 }

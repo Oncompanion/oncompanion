@@ -670,6 +670,73 @@ class CircleSheetViewModelTest {
     assertNull(vm.circleState.days.single().cards[0].item)
   }
 
+  @Test
+  fun aDeletion_showsOnlyOnceItsItemIsGoneFromThePhone_andOnlyThenCountsAsNew() = runViewModelTest {
+    appointments.seed(
+        uid,
+        Appointment(
+            id = "appt-1",
+            title = "Blood test",
+            scheduledAt = at(today.plusDays(5), 10, 0),
+            type = AppointmentType.CONSULTATION,
+        ),
+    )
+    notes.seed(uid, note)
+    notifications.deliver(
+        uid,
+        added(note.id, at(today, 8, 0), seen = true).copy(kind = NotificationKind.NOTE_SENT),
+    )
+    // The notification reached the phone before the deletion did
+    val deletion =
+        added("appt-1", at(today, 9, 0))
+            .copy(
+                kind = NotificationKind.APPOINTMENT_DELETED,
+                title = listOf("Blood test"),
+                date = at(today.plusDays(5), 10, 0),
+            )
+    notifications.deliver(uid, deletion)
+    val vm = viewModel()
+    runCurrent()
+    assertEquals(
+        listOf(NotificationKind.NOTE_SENT),
+        vm.circleState.days.single().cards.map { it.notification.kind },
+    )
+    assertFalse("a hidden deletion isn't news yet", vm.uiState.value.hasUnseen)
+
+    appointments.deleteAppointment(uid, "appt-1")
+    runCurrent()
+    val cards = vm.circleState.days.single().cards
+    assertEquals(deletion.id, cards.first().notification.id)
+    assertNull(cards.first().item)
+    assertTrue(vm.uiState.value.hasUnseen)
+  }
+
+  @Test
+  fun onlyAHiddenDeletion_andNobodyInTheCircle_isNobodyYet() = runViewModelTest {
+    circle.setMembers(uid, emptyList())
+    appointments.seed(
+        uid,
+        Appointment(
+            id = "appt-1",
+            title = "Blood test",
+            scheduledAt = at(today.plusDays(5), 10, 0),
+            type = AppointmentType.CONSULTATION,
+        ),
+    )
+    notifications.deliver(
+        uid,
+        added("appt-1", at(today, 9, 0))
+            .copy(
+                kind = NotificationKind.APPOINTMENT_DELETED,
+                title = listOf("Blood test"),
+                date = at(today.plusDays(5), 10, 0),
+            ),
+    )
+    val vm = viewModel()
+    runCurrent()
+    assertEquals(CircleSheetUiState.NobodyYet, vm.uiState.value)
+  }
+
   // ----- Seen -----
 
   /** Whether each of [uid]'s notifications is seen, by item. */

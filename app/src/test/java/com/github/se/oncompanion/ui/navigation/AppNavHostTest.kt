@@ -978,9 +978,9 @@ class AppNavHostTest {
               C.Tag.symptoms_screen,
               context.getString(R.string.symptom_journal_title_for, "Anne"),
           ),
-          // No medication today, so the Prescriptions tile opens them
+          // No medication today: the medications card says so, and its link opens them
           AnnesPage(
-              OverviewShortcut.PRESCRIPTIONS.testTag,
+              C.Tag.caregiver_overview_prescriptions_link,
               C.Tag.prescriptions_screen,
               null,
           ),
@@ -1323,12 +1323,21 @@ class AppNavHostTest {
     )
   }
 
-  /** Taps "Help Anne", then its [action]. */
-  private fun helpAnne(action: HelpAction) {
+  /**
+   * Taps "Help Anne", then its [action]; for a prescription, then the way to add it, [prescription]
+   * (Scan by default).
+   */
+  private fun helpAnne(
+      action: HelpAction,
+      prescription: String = C.Tag.prescriptions_scan_button,
+  ) {
     waitForTag(C.Tag.caregiver_overview_help)
     composeTestRule.onNodeWithTag(C.Tag.caregiver_overview_help).performClick()
     waitForTag(C.Tag.caregiverHelpAction(action.name))
     composeTestRule.onNodeWithTag(C.Tag.caregiverHelpAction(action.name)).performClick()
+    if (action == HelpAction.ADD_PRESCRIPTION) {
+      composeTestRule.onNodeWithTag(prescription).performScrollTo().performClick()
+    }
   }
 
   @Test
@@ -1362,13 +1371,10 @@ class AppNavHostTest {
   @Test
   fun caregiverMode_helpAddsAPrescription_typedIn_andClosingTheFormReturnsToTheOverview() {
     showAnneWhoLetsTheCaregiverHelp()
-    helpAnne(HelpAction.ADD_PRESCRIPTION)
-    waitForTag(C.Tag.prescription_scan_screen)
-    refuseCamera()
+    helpAnne(HelpAction.ADD_PRESCRIPTION, C.Tag.prescriptions_enter_manually_button)
+    waitForTag(C.Tag.prescription_form_screen)
 
-    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_enter_manually_button).performClick()
-
-    // The form for Anne, in place of the scan screen
+    // The form for Anne, straight from the sheet
     composeTestRule.onNodeWithTag(C.Tag.prescription_form_screen).assertIsDisplayed()
     assertTrue(
         composeTestRule
@@ -1570,15 +1576,16 @@ class AppNavHostTest {
     )
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
-          .onAllNodesWithTag(OverviewShortcut.PRESCRIPTIONS.testTag)
+          .onAllNodesWithTag(C.Tag.caregiver_overview_prescriptions_link)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
-    // A caregiver's bar has no Prescriptions tab: the patient's list opens from its tile
+    // A caregiver's bar has no Prescriptions tab: the patient's list opens from the medications
+    // card, there even on a day without any
     composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).assertIsSelected()
     composeTestRule.onNodeWithTag(Tab.PRESCRIPTIONS.testTag).assertDoesNotExist()
     composeTestRule
-        .onNodeWithTag(OverviewShortcut.PRESCRIPTIONS.testTag)
+        .onNodeWithTag(C.Tag.caregiver_overview_prescriptions_link)
         .performScrollTo()
         .performClick()
     waitForTag(C.Tag.prescriptions_enter_manually_button)

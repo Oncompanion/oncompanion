@@ -5,6 +5,7 @@ package com.github.se.oncompanion.domain.notification
 import com.github.se.oncompanion.model.appointment.Appointment
 import com.github.se.oncompanion.model.appointment.AppointmentRepository
 import com.github.se.oncompanion.model.appointment.AppointmentRepositoryProvider
+import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.event.Event
 import com.github.se.oncompanion.model.event.EventLookup
 import com.github.se.oncompanion.model.event.EventRepository
@@ -16,7 +17,6 @@ import com.github.se.oncompanion.model.note.Note
 import com.github.se.oncompanion.model.note.NoteRepository
 import com.github.se.oncompanion.model.note.NoteRepositoryProvider
 import com.github.se.oncompanion.model.notification.CircleNotification
-import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomRepositoryProvider
@@ -100,7 +100,7 @@ class ObserveCircleItems(
     val eventsNamed =
         notifications
             .map { all ->
-              all.filter { it.kind == NotificationKind.EVENT_CONFIRMED }.map { it.itemId }.toSet()
+              all.filter { it.section == CarePermission.EVENTS }.map { it.itemId }.toSet()
             }
             .distinctUntilChanged()
             .flatMapLatest(::eventsOf)
@@ -112,15 +112,15 @@ class ObserveCircleItems(
           shown.associate { notification ->
             val id = notification.itemId
             notification.id to
-                when (notification.kind) {
-                  NotificationKind.PRESCRIPTION_ADDED ->
-                      prescribed[id]?.let(CircleItem::OfPrescription)
-                  NotificationKind.SYMPTOM_LOGGED -> logged[id]?.let(CircleItem::OfSymptom)
-                  NotificationKind.APPOINTMENT_ADDED -> planned[id]?.let(CircleItem::OfAppointment)
+                // By section, whatever was done to the item: added, changed or deleted
+                when (notification.section) {
+                  CarePermission.PRESCRIPTIONS -> prescribed[id]?.let(CircleItem::OfPrescription)
+                  CarePermission.SYMPTOMS -> logged[id]?.let(CircleItem::OfSymptom)
+                  CarePermission.PLANNING -> planned[id]?.let(CircleItem::OfAppointment)
                   // An event not answered for yet (just named) is pending; a null answer is gone
-                  NotificationKind.EVENT_CONFIRMED ->
+                  CarePermission.EVENTS ->
                       if (id in confirmed) confirmed[id] else CircleItem.EventPending
-                  NotificationKind.NOTE_SENT -> sent[id]?.let(CircleItem::OfNote)
+                  null -> sent[id]?.let(CircleItem::OfNote)
                 }
           }
     }

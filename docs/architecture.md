@@ -169,7 +169,8 @@ checks cached Planning membership and per-patient choices.
 `ReconcileCaregiverEventReminders` is collected for Events-sharing patients and per-patient choices,
 with separate receipts and sign-out cleanup. Before delivery, current access, registration, preference
 and an upcoming event are required. Taps select the matching patient and reuse the event detail screen.
-Cache-only caregiver event reboot recovery is not active.
+Cache-only caregiver event reboot recovery checks cached Events membership, per-patient choices and
+registration confirmations before repairing alarms. It does not start live observations.
 
 ## Storage and external services
 
