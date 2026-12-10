@@ -34,8 +34,11 @@ Feature diagrams also use gray dashed boxes for planned components and dotted ar
   supply implementations, and tests inject shared fakes. Device services such as text recognition
   and reminder scheduling also sit behind interfaces.
 
-Navigation supplies callbacks and destination state. Personal drafts belong to ViewModels scoped
-to the authenticated session. Account changes replace that session's UI state and observations.
+Navigation supplies callbacks and destination state. The top-level screens (Overview, Planning,
+Prescriptions, Events) share their tabs through `TopLevelNavigation`: a bottom bar, or a navigation
+rail on the start side when the window is short (`isCompactHeight()`, e.g. a phone held sideways).
+Personal drafts belong to ViewModels scoped to the authenticated session. Account changes replace
+that session's UI state and observations.
 
 ## Two core flows
 
@@ -103,8 +106,8 @@ appointments through `GenerateAppointmentSummary` and displays what was recorded
 ![Prescriptions, scan drafts and medications](architecture-medications.svg)
 
 `MedicationRepository` stores prescriptions containing their medications. `ManageMedicationSchedule`
-coordinates prescription mutations and caregiver-addition notifications through `NotifyThePatient`
-and `NotificationRepository`; reminder scheduling observes the saved data separately. A prescription
+coordinates prescription mutations and the notifications of a caregiver's addition, edit or deletion
+(the deletion's in the same write); reminder scheduling observes the saved data separately. A prescription
 added by a caregiver appears in Planning marked "Not confirmed." Its reminders wait for patient
 confirmation.
 Scanning uses CameraX, a private temporary photo and on-device ML Kit recognition. The prescription
@@ -166,9 +169,11 @@ once a day to schedule the next days’ medication reminders while the app stays
 Caregiver appointment reminders use shared Planning access and per-patient choices. Delivery and
 taps recheck access; a tap selects the matching patient. Their bounded cache-only reboot recovery
 checks cached Planning membership and per-patient choices.
-`ReconcileCaregiverEventReminders` provides an uncollected policy for Events-sharing patients and
-per-patient choices. It reuses patient event timing with patient-qualified caregiver identities;
-runtime collection, delivery checks, taps and recovery are not active.
+`ReconcileCaregiverEventReminders` is collected for Events-sharing patients and per-patient choices,
+with separate receipts and sign-out cleanup. Before delivery, current access, registration, preference
+and an upcoming event are required. Taps select the matching patient and reuse the event detail screen.
+Cache-only caregiver event reboot recovery checks cached Events membership, per-patient choices and
+registration confirmations before repairing alarms. It does not start live observations.
 
 ## Storage and external services
 

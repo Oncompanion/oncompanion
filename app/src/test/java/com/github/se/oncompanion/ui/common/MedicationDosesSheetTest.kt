@@ -39,6 +39,7 @@ import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
@@ -53,6 +54,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -259,17 +261,24 @@ class MedicationDosesSheetTest {
   }
 
   @Test
-  fun phoneRotated_theSheetKeepsItsCount_andDoneSavesIt() {
+  @Config(qualifiers = PHONE)
+  fun phoneTurnedSideways_theSheetKeepsItsCount_besideTheRail_andDoneSavesItOnce() {
     val overview = overviewWithOneMedication()
     val (doses, show) = overview.doses to overview.show
     overview.openSheetAtTwo()
+    node(C.Tag.bottom_navigation_bar).assertExists()
 
-    // Rotating recreates the activity; the ViewModel, and the sheet's count with it, survives it
+    // Turning the phone recreates the activity; the ViewModel, and the sheet's count with it,
+    // survives it, and the Overview now shows the rail
+    RuntimeEnvironment.setQualifiers(LANDSCAPE_PHONE)
     composeTestRule.activityRule.scenario.recreate()
     composeTestRule.runOnUiThread(show)
+    node(C.Tag.navigation_rail).assertExists()
+    node(C.Tag.bottom_navigation_bar).assertDoesNotExist()
     node(C.Tag.overview_doses_count).assertTextEquals("2 of 3 taken")
+    assertEquals("saved before Done", emptyList<Int>(), doses.writes.map { it.count })
 
-    node(C.Tag.overview_doses_done).performClick()
+    node(C.Tag.overview_doses_done).performScrollTo().performClick()
     composeTestRule.waitForIdle()
     node(C.Tag.overview_doses_sheet).assertDoesNotExist()
     assertEquals(listOf(2), doses.writes.map { it.count })

@@ -16,9 +16,11 @@ import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.MedicationRepository
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.ui.VirtualClock
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.auth.signedIn
 import com.github.se.oncompanion.ui.common.DeletePhase
 import java.time.Clock
 import java.time.Instant
@@ -32,7 +34,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -87,11 +88,6 @@ class PrescriptionDetailViewModelTest {
   fun tearDown() {
     Dispatchers.resetMain()
   }
-
-  private fun signedIn(uid: String = "alice") =
-      FakeAuthRepository(onSignIn = { AuthUser(uid = uid) }).also {
-        runBlocking { it.signInWithGoogle("token") }
-      }
 
   private fun viewModel(
       id: String = "chemo",
@@ -501,10 +497,14 @@ class PrescriptionDetailViewModelTest {
     var deletes = 0
     val slow =
         object : MedicationRepository by repository {
-          override suspend fun deletePrescription(uid: String, id: String) {
+          override suspend fun deletePrescription(
+              uid: String,
+              id: String,
+              notice: CircleNotification?,
+          ) {
             deletes++
             deleted.await()
-            repository.deletePrescription(uid, id)
+            repository.deletePrescription(uid, id, notice)
           }
         }
     val vm = confirmingDelete(medications = slow)
@@ -715,6 +715,38 @@ class PrescriptionDetailViewModelTest {
   }
 
   @Test
+  fun caregiversDeletion_tellsThePatient_signedWithTheirProfileName_andThePatientsTellsNobody() =
+      runTest {
+        val patient = editablePatient()
+        repository.seed("patient", chemo)
+        val vm =
+            PrescriptionDetailViewModel(
+                "chemo",
+                patient.auth,
+                repository,
+                patientUid = "patient",
+                resolveSection = patient.sectionAccess,
+                profileRepository = patient.profiles,
+            )
+        advanceUntilIdle()
+        vm.requestDelete()
+        vm.confirmDelete()
+        advanceUntilIdle()
+
+        val (patientUid, notice) = repository.deletionNotices.single()
+        assertEquals("patient", patientUid)
+        assertEquals("chemo", notice.itemId)
+        assertEquals("caregiver", notice.actorUid)
+        assertEquals("Sam", notice.actorFirstName)
+
+        // The patient deleting their own tells nobody
+        confirmingDelete().confirmDelete()
+        advanceUntilIdle()
+        assertTrue(repository.prescriptionsOf("alice").isEmpty())
+        assertEquals(1, repository.deletionNotices.size)
+      }
+
+  @Test
   fun permissionRevokedWhileConfirming_closesDialogAndCannotReopenAfterRegrant() = runTest {
     val patient = editablePatient()
     repository.seed("patient", chemo)
@@ -820,8 +852,12 @@ class PrescriptionDetailViewModelTest {
     val completed = CompletableDeferred<Unit>()
     val delayed =
         object : MedicationRepository by repository {
-          override suspend fun deletePrescription(uid: String, id: String) {
-            repository.deletePrescription(uid, id)
+          override suspend fun deletePrescription(
+              uid: String,
+              id: String,
+              notice: CircleNotification?,
+          ) {
+            repository.deletePrescription(uid, id, notice)
             completed.await()
           }
         }

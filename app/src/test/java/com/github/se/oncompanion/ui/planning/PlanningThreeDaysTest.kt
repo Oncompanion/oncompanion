@@ -143,6 +143,7 @@ class PlanningThreeDaysTest {
       render(threeDays(items), fontScale)
       val (shown, hidden) = expected
       items.take(shown).forEach { block(it).assertExists() }
+      items.drop(shown).forEach { block(it).assertDoesNotExist() }
       if (hidden > 0) {
         more(items[shown]).assertExists()
       } else {

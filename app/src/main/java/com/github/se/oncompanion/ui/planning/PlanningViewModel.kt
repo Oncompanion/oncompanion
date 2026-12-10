@@ -69,6 +69,9 @@ import kotlinx.coroutines.launch
  *   plays it ([PlanningViewModel.jumpShown]); null when there is none or the view left the List
  * @property today the phone's today, in [PlanningViewModel.zoneId]
  * @property isNotShared in caregiver mode, the patient doesn't share their planning: no entries
+ * @property hiddenSections in caregiver mode, the sections of the planning the patient doesn't
+ *   share (medications, events): a day without entries isn't free then. Empty in the user's own
+ *   planning
  * @property canAdd whether adding an appointment is offered: always in the user's own planning, and
  *   in caregiver mode once the patient's planning shows and they let the caregiver add
  * @property todayMedications today's medications with the doses the patient ticked, as on the
@@ -89,6 +92,7 @@ data class PlanningUiState(
     val pendingJump: PlanningListJump? = null,
     val today: LocalDate = selectedDate,
     val isNotShared: Boolean = false,
+    val hiddenSections: Set<CarePermission> = emptySet(),
     val canAdd: Boolean = true,
     val todayMedications: List<TodayMedication> = emptyList(),
     val dosesSheet: DosesSheet? = null,
@@ -141,6 +145,19 @@ data class PlanningUiState(
             .values
             .flatten()
             .firstOrNull { it.timing is PlanningTiming.Timed }
+
+  /**
+   * The entries on screen: all of [itemsByDay] in List and Month, and in an hour grid those up to
+   * the end of its [period], not of the weeks after it that [nextEntry] looks through.
+   */
+  val shownItems: List<PlanningItem>
+    get() =
+        when (view) {
+          PlanningView.LIST,
+          PlanningView.MONTH -> itemsByDay.values.flatten()
+          PlanningView.THREE_DAYS,
+          PlanningView.WEEK -> itemsByDay.filterKeys { it < period.end }.values.flatten()
+        }
 
   /** The Monday of the selected day's week, which the List view's strip shows. */
   val weekStart: LocalDate
@@ -368,9 +385,9 @@ class PlanningViewModel(
    * While the patient's Planning is on screen, marks as seen their news about the appointments and
    * the confirmed events it lists (a caregiver added or confirmed them), until the returned job is
    * cancelled: those listed now, then each one listed later. One that isn't listed stays unseen
-   * until it is: not on the phone, or outside the days loaded (the List's window, or the grid's
-   * period). The screen runs it while it is shown. Does nothing for a caregiver, whose news is
-   * never about the patient's planning.
+   * until it is: not on the phone, or outside the days shown ([PlanningUiState.shownItems]). The
+   * screen runs it while it is shown. Does nothing for a caregiver, whose news is never about the
+   * patient's planning.
    */
   fun markSeenWhileShown(): Job = viewModelScope.launch {
     if (patientUid == null) {
@@ -389,9 +406,7 @@ class PlanningViewModel(
         notificationRepository.unseenListedIn(
             section,
             authRepository,
-            mutableState.map { state ->
-              state.itemsByDay.values.flatten().mapNotNull { idOf(it.source) }.toSet()
-            },
+            mutableState.map { state -> state.shownItems.mapNotNull { idOf(it.source) }.toSet() },
         )
     )
   }
@@ -553,6 +568,7 @@ class PlanningViewModel(
                   readDays = readDays,
                   hasError = planning is CarePlanning.Failed,
                   isNotShared = planning is CarePlanning.NotShared,
+                  hiddenSections = state.hiddenSectionsAfter(planning),
                   // A caregiver only gets "Add" with the patient's planning on screen
                   canAdd = patientUid == null || (planning as? CarePlanning.Shown)?.canAdd == true,
               )
@@ -565,6 +581,19 @@ class PlanningViewModel(
       }
     }
   }
+
+  /**
+   * The sections of the patient's planning a caregiver doesn't see once [planning] arrives: kept
+   * while a read loads or after it fails, like the entries, and none without the planning.
+   */
+  private fun PlanningUiState.hiddenSectionsAfter(planning: CarePlanning): Set<CarePermission> =
+      when (planning) {
+        is CarePlanning.Shown -> planning.hidden
+        CarePlanning.Loading,
+        CarePlanning.Failed -> hiddenSections
+        CarePlanning.NotShared,
+        CarePlanning.NoAccess -> emptySet()
+      }
 
   /**
    * The days read once [planning] arrives for [range]: all of them for entries, the same after a

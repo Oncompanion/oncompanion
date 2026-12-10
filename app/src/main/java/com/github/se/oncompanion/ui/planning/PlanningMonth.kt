@@ -127,7 +127,7 @@ private fun MonthGrid(state: PlanningUiState, locale: Locale, actions: PlanningA
       Modifier.fillMaxWidth()
           .padding(horizontal = Spacing.lg)
           .testTag(C.Tag.planning_month_grid)
-          .then(rememberPeriodSwipe(state, actions))
+          .periodSwipe(state, actions)
   ) {
     // Each day reads its own date: the initials are only for the eye
     Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs).clearAndSetSemantics {}) {

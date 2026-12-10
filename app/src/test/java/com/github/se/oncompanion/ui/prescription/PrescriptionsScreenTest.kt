@@ -57,7 +57,6 @@ import androidx.core.graphics.Insets
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
-import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
@@ -70,21 +69,24 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertSameColor
+import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.assertTextStyle
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.auth.signedIn
 import com.github.se.oncompanion.ui.colorAt
 import com.github.se.oncompanion.ui.common.LakeButtonDefaults
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.showNavigationBar
 import com.github.se.oncompanion.ui.theme.LakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.lakeColors
+import com.github.se.oncompanion.ui.yOf
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -172,28 +174,29 @@ class PrescriptionsScreenTest {
     }
   }
 
-  /** The patient's list, as their Prescriptions tab: no back arrow, the bottom bar below. */
-  private fun setPatientTab(state: PrescriptionsUiState) =
-      setContent(
-          state,
+  /**
+   * The patient's list, as their Prescriptions tab: no back arrow, the navigation beside or below.
+   */
+  private fun setPatientTab(state: PrescriptionsUiState) = composeTestRule.setContent {
+    TopLevelNavigation(
+        Tab.PRESCRIPTIONS,
+        {},
+        BottomBarUiState(prescriptionsToReview = 1),
+    ) { navigationBar ->
+      PrescriptionsContent(
+          uiState = state,
           onBack = null,
-          bottomBar = {
-            BottomNavigationBar(
-                Tab.PRESCRIPTIONS,
-                {},
-                state = BottomBarUiState(prescriptionsToReview = 1),
-            )
-          },
+          onAdd = {},
+          onScan = {},
+          onRetry = {},
+          onOpen = {},
+          bottomBar = navigationBar,
       )
+    }
+  }
 
   private fun boundsOf(tag: String) =
       composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
-
-  private fun assertTextInside(text: String, parentTag: String) {
-    composeTestRule
-        .onNode(hasText(text) and hasAnyAncestor(hasTestTag(parentTag)), useUnmergedTree = true)
-        .assertExists()
-  }
 
   private fun yOfText(text: String) =
       composeTestRule
@@ -201,14 +204,6 @@ class PrescriptionsScreenTest {
           .fetchSemanticsNode()
           .positionInRoot
           .y
-
-  private fun yOf(tag: String) =
-      composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
-
-  private fun signedIn(uid: String) =
-      FakeAuthRepository(onSignIn = { AuthUser(uid = uid) }).also {
-        runTest { it.signInWithGoogle("token") }
-      }
 
   // ----- States -----
 
@@ -294,8 +289,8 @@ class PrescriptionsScreenTest {
   fun buttons_showTheirLabels() {
     setContent(loaded)
 
-    assertTextInside("Enter manually", C.Tag.prescriptions_enter_manually_button)
-    assertTextInside("Scan", C.Tag.prescriptions_scan_button)
+    composeTestRule.assertTextInside("Enter manually", C.Tag.prescriptions_enter_manually_button)
+    composeTestRule.assertTextInside("Scan", C.Tag.prescriptions_scan_button)
   }
 
   @Test
@@ -367,8 +362,8 @@ class PrescriptionsScreenTest {
     setContent(loaded)
 
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_empty).assertIsDisplayed()
-    assertTextInside("No prescriptions yet", C.Tag.prescriptions_empty)
-    assertTextInside(
+    composeTestRule.assertTextInside("No prescriptions yet", C.Tag.prescriptions_empty)
+    composeTestRule.assertTextInside(
         context.getString(R.string.prescriptions_empty_hint),
         C.Tag.prescriptions_empty,
     )
@@ -382,7 +377,7 @@ class PrescriptionsScreenTest {
   fun empty_saysBothWaysToAddAPrescription() {
     setContent(loaded)
 
-    assertTextInside(
+    composeTestRule.assertTextInside(
         "Scan a prescription or enter it manually to keep it here.",
         C.Tag.prescriptions_empty,
     )
@@ -394,7 +389,7 @@ class PrescriptionsScreenTest {
     setContent(loaded.copy(load = PrescriptionsLoad.FAILED), onRetry = { retries++ })
 
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_error).assertIsDisplayed()
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.prescriptions_error_title),
         C.Tag.prescriptions_error,
     )
@@ -521,8 +516,8 @@ class PrescriptionsScreenTest {
         state = shown
         caregiverOf = patient
       }
-      assertTextInside(texts.first, C.Tag.prescriptions_no_access)
-      assertTextInside(texts.second, C.Tag.prescriptions_no_access)
+      composeTestRule.assertTextInside(texts.first, C.Tag.prescriptions_no_access)
+      composeTestRule.assertTextInside(texts.second, C.Tag.prescriptions_no_access)
       // Never a title with no name, never a Retry that can't work
       composeTestRule.onNodeWithTag(C.Tag.not_shared).assertDoesNotExist()
       composeTestRule.onNodeWithTag(C.Tag.prescriptions_retry_button).assertDoesNotExist()
@@ -552,17 +547,17 @@ class PrescriptionsScreenTest {
 
     val chemoTag = C.Tag.prescriptionsItem("chemo")
     composeTestRule.onNodeWithTag(chemoTag).assertIsDisplayed()
-    assertTextInside("Sep 29, 2026", chemoTag)
-    assertTextInside("Dr. Martin", chemoTag)
+    composeTestRule.assertTextInside("Sep 29, 2026", chemoTag)
+    composeTestRule.assertTextInside("Dr. Martin", chemoTag)
     // Every medication on its own row, in the order it was saved
-    assertTextInside("Ondansetron", chemoTag)
-    assertTextInside("Dexamethasone", chemoTag)
+    composeTestRule.assertTextInside("Ondansetron", chemoTag)
+    composeTestRule.assertTextInside("Dexamethasone", chemoTag)
     assertTrue(yOfText("Ondansetron") < yOfText("Dexamethasone"))
 
     val nauseaTag = C.Tag.prescriptionsItem("nausea")
-    assertTextInside("Metoclopramide 10 mg", nauseaTag)
-    assertTextInside("Dr. Dubois", nauseaTag)
-    assertTextInside("Aug 20, 2026", nauseaTag)
+    composeTestRule.assertTextInside("Metoclopramide 10 mg", nauseaTag)
+    composeTestRule.assertTextInside("Dr. Dubois", nauseaTag)
+    composeTestRule.assertTextInside("Aug 20, 2026", nauseaTag)
 
     composeTestRule.onAllNodesWithTag(chemoTag).assertCountEquals(1)
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_empty).assertDoesNotExist()
@@ -606,8 +601,8 @@ class PrescriptionsScreenTest {
     setContent(filled)
 
     val feverTag = C.Tag.prescriptionsItem("fever")
-    assertTextInside("Paracetamol 1 g", feverTag)
-    assertTextInside("Sep 1, 2026", feverTag)
+    composeTestRule.assertTextInside("Paracetamol 1 g", feverTag)
+    composeTestRule.assertTextInside("Sep 1, 2026", feverTag)
     composeTestRule
         .onNode(
             hasText("Dr.", substring = true) and hasAnyAncestor(hasTestTag(feverTag)),
@@ -620,7 +615,7 @@ class PrescriptionsScreenTest {
   fun blankPrescriber_isTreatedAsMissing() {
     setContent(loaded.copy(prescriptions = listOf(fever.copy(prescribedBy = "  "))))
 
-    assertTextInside("Sep 1, 2026", C.Tag.prescriptionsItem("fever"))
+    composeTestRule.assertTextInside("Sep 1, 2026", C.Tag.prescriptionsItem("fever"))
     composeTestRule
         .onNode(
             hasText("  ") and hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("fever"))),
@@ -652,7 +647,7 @@ class PrescriptionsScreenTest {
                 C.Tag.prescriptions_completed_header,
                 C.Tag.prescriptionsItem("nausea"),
             )
-            .map(::yOf)
+            .map { composeTestRule.yOf(it) }
     assertEquals(positions.sorted(), positions)
     assertEquals(positions.size, positions.distinct().size)
   }
@@ -722,7 +717,7 @@ class PrescriptionsScreenTest {
         .performScrollToNode(hasTestTag(C.Tag.prescriptionsItem("p30")))
 
     composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("p30")).assertIsDisplayed()
-    assertTextInside("Med 30", C.Tag.prescriptionsItem("p30"))
+    composeTestRule.assertTextInside("Med 30", C.Tag.prescriptionsItem("p30"))
     // The button stays above the list
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_enter_manually_button).assertIsDisplayed()
   }
@@ -741,20 +736,22 @@ class PrescriptionsScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
-  fun patientTab_inLandscape_keepsTheAddButtonsWholeAboveTheBar() {
+  fun patientTab_inLandscape_showsTheRail_andKeepsTheAddButtonsWhole() {
     setPatientTab(filled)
 
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
     // Sideways, they end the list
     composeTestRule
         .onNodeWithTag(C.Tag.prescriptions_list)
         .performScrollToNode(hasTestTag(C.Tag.prescriptions_add_dock))
-    val barTop = boundsOf(C.Tag.bottom_navigation_bar).top
     for (tag in
         listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
       composeTestRule.onNodeWithTag(tag).assertIsFullyVisible()
-      assertTrue("$tag overlaps the bar", boundsOf(tag).bottom <= barTop)
     }
-    Tab.entries.forEach { composeTestRule.onNodeWithTag(it.testTag).assertIsFullyVisible() }
+    Tab.entries.forEach {
+      composeTestRule.onNodeWithTag(it.testTag).performScrollTo().assertIsFullyVisible()
+    }
   }
 
   // ----- The add bar and the system's navigation -----
@@ -833,14 +830,49 @@ class PrescriptionsScreenTest {
 
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE)
+  fun dock_besideTheRail_keepsItsButtonsAboveTheNavigation() {
+    // The patient's tab sideways: no tab bar under the pinned add bar to keep clear of it
+    var state by mutableStateOf(loaded)
+    composeTestRule.setContent {
+      TopLevelNavigation(Tab.PRESCRIPTIONS, {}) { navigationBar ->
+        PrescriptionsContent(
+            uiState = state,
+            onBack = null,
+            onAdd = {},
+            onScan = {},
+            onRetry = {},
+            onOpen = {},
+            bottomBar = navigationBar,
+        )
+      }
+    }
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
+    for (shown in listOf(loaded, filled.copy(load = PrescriptionsLoad.LOADING))) {
+      composeTestRule.runOnIdle { state = shown }
+      composeTestRule.showNavigationBar(Insets.of(0, 0, 0, px(48)))
+
+      val navigationTop = boundsOf(C.Tag.prescriptions_screen).bottom - px(48)
+      for (tag in
+          listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
+        assertTrue(
+            "${shown.load}: $tag is under the navigation",
+            boundsOf(tag).bottom <= navigationTop,
+        )
+      }
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
   fun shortWindow_listEndsWithTheAddButtons_soThePrescriptionsKeepTheRoom() {
     val many =
         (1..10).map { prescription("p$it", today.minusDays(it.toLong()).toString(), "Med $it") }
     setPatientTab(loaded.copy(prescriptions = many))
 
-    // Nothing pinned between the lake band and the tab bar but the list
+    // Beside the rail, nothing is pinned under the lake band but the list, down to the bottom
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
     val list = boundsOf(C.Tag.prescriptions_list)
-    assertEquals(boundsOf(C.Tag.bottom_navigation_bar).top, list.bottom, 1f)
+    assertEquals(boundsOf(C.Tag.prescriptions_screen).bottom, list.bottom, 1f)
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_scan_button).assertIsNotDisplayed()
 
     // After the last prescription, the buttons scroll into view, both whole
@@ -918,7 +950,7 @@ class PrescriptionsScreenTest {
                 C.Tag.prescriptions_completed_header,
                 C.Tag.prescriptionsItem("nausea"),
             )
-            .map(::yOf)
+            .map { composeTestRule.yOf(it) }
     assertEquals(positions.sorted(), positions)
     composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("fever")).assertDoesNotExist()
 
@@ -1045,8 +1077,10 @@ class PrescriptionsScreenTest {
           .onNodeWithTag(C.Tag.prescriptions_waiting_header)
           .assertTextEquals(context.getString(title), "1 prescription")
       assertTrue(
-          yOf(C.Tag.prescriptions_waiting_header) < yOf(C.Tag.prescriptionsItem("chemo")) &&
-              yOf(C.Tag.prescriptionsItem("chemo")) < yOf(C.Tag.prescriptions_active_header)
+          composeTestRule.yOf(C.Tag.prescriptions_waiting_header) <
+              composeTestRule.yOf(C.Tag.prescriptionsItem("chemo")) &&
+              composeTestRule.yOf(C.Tag.prescriptionsItem("chemo")) <
+                  composeTestRule.yOf(C.Tag.prescriptions_active_header)
       )
     }
   }
@@ -1174,7 +1208,7 @@ class PrescriptionsScreenTest {
         )
     setCaregiverContent(filled.copy(prescriptions = listOf(pending), caregiverUid = "marc"))
 
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.added_by_not_confirmed, "Sam"),
         C.Tag.prescriptionsItem(pending.id),
     )
@@ -1199,7 +1233,7 @@ class PrescriptionsScreenTest {
             "Ondansetron, Dexamethasone",
             context.getString(R.string.added_by_not_confirmed, "Sam"),
         )
-    texts.forEach { assertTextInside(it, card) }
+    texts.forEach { composeTestRule.assertTextInside(it, card) }
     assertEquals(texts.sortedBy { yOfText(it) }, texts)
   }
 
@@ -1511,11 +1545,11 @@ class PrescriptionsScreenTest {
     val confirmed = nausea.copy(addedBy = "sam", addedByName = "Sam")
     setContent(loaded.copy(prescriptions = listOf(pending, fever, confirmed)))
 
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.added_by_not_confirmed, "Sam"),
         C.Tag.prescriptionsItem(pending.id),
     )
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.symptom_added_by, "Sam"),
         C.Tag.prescriptionsItem(confirmed.id),
     )

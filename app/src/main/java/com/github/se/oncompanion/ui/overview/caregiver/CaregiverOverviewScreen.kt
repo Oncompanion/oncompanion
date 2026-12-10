@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.ui.overview.caregiver
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,12 +38,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -57,9 +62,10 @@ import com.github.se.oncompanion.ui.common.PaperLakeHeader
 import com.github.se.oncompanion.ui.common.PaperLakeStatusBar
 import com.github.se.oncompanion.ui.common.isPaperLakeHeaderBand
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
-import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.NavigationActions
+import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.overview.Greeting
 import com.github.se.oncompanion.ui.overview.OverviewShortcut
 import com.github.se.oncompanion.ui.theme.Spacing
@@ -76,7 +82,7 @@ import java.time.LocalTime
  * @param onOpenEvent opens the event in Next up
  * @param whoseCare what the three-people button in the header opens: "Whose care?", as a sheet; its
  *   ViewModel also says whether someone logged something new, for the button's dot
- * @param bottomBar what the bottom bar shows: a caregiver's has no Prescriptions tab
+ * @param bottomBar what the navigation shows: a caregiver's has no Prescriptions tab
  * @param note the gentle note the caregiver writes to the patient, and the last one sent
  */
 @Composable
@@ -113,37 +119,37 @@ fun CaregiverOverviewScreen(
     whoseCare.viewModel.show(patient.uid)
     onPauseOrDispose { whoseCare.viewModel.show(null) }
   }
-  CaregiverOverviewContent(
-      uiState = uiState,
-      patientName = patient.firstName,
-      newsKey = whoseCareState.newsKey,
-      lake = patient to whoseCareState.lakeBoats(patient.uid),
-      actions =
-          CaregiverOverviewActions(
-              onOpenPlanning = {
-                navigationActions.navigateToPlanningOn(uiState.now.toLocalDate())
-              },
-              onOpenAppointment = onOpenAppointment,
-              onOpenEvent = onOpenEvent,
-              onOpenJournal = { navigationActions.navigateTo(OverviewShortcut.SYMPTOMS.route) },
-              onRetry = viewModel::retry,
-              onSwitchPatient = { isWhoseCareOpen = true },
-              onChoosePatient = whoseCare.onChoose,
-              onOpenProfile = { navigationActions.navigateTo(OverviewShortcut.PROFILE.route) },
-              onOpenShortcut = { navigationActions.navigateTo(it.route) },
-              onOpenHelp = { isHelpOpen = true },
-              onWriteNote = note::open,
-          ),
-      modifier = modifier,
-      noteSentAt = noteState.sentAt,
-      bottomBar = {
-        BottomNavigationBar(
-            selectedTab = Tab.OVERVIEW,
-            onTabSelected = { tab -> navigationActions.navigateToTab(tab.route) },
-            state = bottomBar,
-        )
-      },
-  )
+  TopLevelNavigation(
+      selectedTab = Tab.OVERVIEW,
+      onTabSelected = { tab -> navigationActions.navigateToTab(tab.route) },
+      state = bottomBar,
+  ) { navigationBar ->
+    CaregiverOverviewContent(
+        uiState = uiState,
+        patientName = patient.firstName,
+        newsKey = whoseCareState.newsKey,
+        lake = patient to whoseCareState.lakeBoats(patient.uid),
+        actions =
+            CaregiverOverviewActions(
+                onOpenPlanning = {
+                  navigationActions.navigateToPlanningOn(uiState.now.toLocalDate())
+                },
+                onOpenAppointment = onOpenAppointment,
+                onOpenEvent = onOpenEvent,
+                onOpenJournal = { navigationActions.navigateTo(OverviewShortcut.SYMPTOMS.route) },
+                onRetry = viewModel::retry,
+                onSwitchPatient = { isWhoseCareOpen = true },
+                onChoosePatient = whoseCare.onChoose,
+                onOpenProfile = { navigationActions.navigateTo(OverviewShortcut.PROFILE.route) },
+                onOpenShortcut = { navigationActions.navigateTo(it.route) },
+                onOpenHelp = { isHelpOpen = true },
+                onWriteNote = note::open,
+            ),
+        modifier = modifier,
+        noteSentAt = noteState.sentAt,
+        bottomBar = navigationBar ?: {},
+    )
+  }
   if (isWhoseCareOpen) {
     // Closed first, so Back from the invite code never comes back to it open
     WhoseCareSheet(
@@ -170,6 +176,10 @@ fun CaregiverOverviewScreen(
         onHelp = { action ->
           isHelpOpen = false
           action.route(uiState.now.toLocalDate())?.let(navigationActions::navigateTo) ?: note.open()
+        },
+        onScanPrescription = {
+          isHelpOpen = false
+          navigationActions.navigateTo(Screen.PRESCRIPTION_SCAN)
         },
     )
   }
@@ -269,7 +279,18 @@ fun CaregiverOverviewContent(
           }
           CaregiverHeader(uiState, newsKey, actions)
         }
-        CaregiverDay(uiState, patientName, actions)
+        // Rises over the lake's lower edge with rounded corners, as in the design
+        CaregiverDay(
+            uiState,
+            patientName,
+            actions,
+            Modifier.overLake()
+                .background(
+                    MaterialTheme.lakeColors.stone.page,
+                    MaterialTheme.shapes.extraLarge.top(),
+                )
+                .testTag(C.Tag.caregiver_overview_day),
+        )
         if (noteSentAt != null) {
           Spacer(Modifier.height(with(LocalDensity.current) { noteSentHeight.toDp() }))
         }
@@ -326,3 +347,16 @@ private fun CaregiverHeader(
     }
   }
 }
+
+/** Moves "Alex's day" up over the lake's lower edge without leaving a gap under it. */
+private fun Modifier.overLake(): Modifier = layout { measurable, constraints ->
+  val placeable = measurable.measure(constraints)
+  val overlap = DAY_OVER_LAKE.roundToPx()
+  layout(placeable.width, placeable.height - overlap) { placeable.place(0, -overlap) }
+}
+
+/** How far "Alex's day" reaches up over the lake (design: M3, header 315, day at 303). */
+private val DAY_OVER_LAKE = 12.dp
+
+/** [this] with square bottom corners, for a page that rises over the lake. */
+private fun CornerBasedShape.top() = copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize)

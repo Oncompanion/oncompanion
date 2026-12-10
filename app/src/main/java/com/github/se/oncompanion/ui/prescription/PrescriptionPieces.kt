@@ -3,6 +3,8 @@
 package com.github.se.oncompanion.ui.prescription
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,11 +23,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
+import com.github.se.oncompanion.ui.common.StoneCard
+import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.elevation1
 import com.github.se.oncompanion.ui.theme.full
@@ -136,3 +146,131 @@ internal val Prescription.prescriber: String?
 
 /** The dot of a medication's chip while it is in its recorded period (DESIGN.md, Chips). */
 private val DOT_SIZE = 6.dp
+
+/**
+ * One medication on its card: its name with its [chip] (where it is, for example), then each field
+ * entered, with its label, and [moreFields] after them. A medication that [ended] is flat and
+ * dimmed, as on the list.
+ */
+@Composable
+internal fun MedicationCard(
+    medication: Medication,
+    ended: Boolean,
+    dayFormat: DateTimeFormatter,
+    chip: (@Composable (Modifier) -> Unit)?,
+    modifier: Modifier = Modifier,
+    moreFields: List<Pair<String, List<String>>> = emptyList(),
+) {
+  val formats = displayDateTimeFormats()
+  val separator = stringResource(R.string.prescription_detail_separator)
+  val times = medication.reminderTimes.joinToString(separator) { formats.time(it) }
+  val fields =
+      listOfNotNull(
+          medication.dosage
+              ?.takeIf { it.isNotBlank() }
+              ?.let { stringResource(R.string.prescription_form_dosage) to listOf(it) },
+          listOfNotNull(
+                  medication.frequency?.takeIf { it.isNotBlank() },
+                  times.takeIf { it.isNotEmpty() },
+              )
+              .takeIf { it.isNotEmpty() }
+              ?.let { stringResource(R.string.prescription_form_frequency) to it },
+          stringResource(R.string.prescription_form_start_date) to
+              listOf(formats.date(medication.startDate)),
+          medication.durationDays?.let { days ->
+            // One piece, so a large font doesn't leave the day alone on the next line
+            val until =
+                dayFormat.format(medication.startDate.plusDays(days - 1L)).replace(' ', '\u00A0')
+            stringResource(R.string.prescription_form_duration) to
+                listOf(
+                    pluralStringResource(
+                        R.plurals.prescription_detail_duration_until,
+                        days,
+                        days,
+                        until,
+                    )
+                )
+          },
+      ) + moreFields
+  StoneCard(
+      modifier,
+      shape = MaterialTheme.shapes.medium,
+      outlined = ended,
+  ) {
+    Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs)) {
+      // The chip goes under the name when both don't fit on one line
+      FlowRow(
+          modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.md),
+          horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+          verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+      ) {
+        Text(
+            medication.name,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (ended) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+            modifier = Modifier.weight(1f).align(Alignment.CenterVertically),
+        )
+        chip?.invoke(Modifier.align(Alignment.CenterVertically))
+      }
+      fields.forEach { (label, lines) ->
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Field(label, lines)
+      }
+    }
+  }
+}
+
+/**
+ * A [label] beside its value's [lines], the first in bold; above them when the label doesn't fit
+ * its column (at a large font), so no word is cut.
+ */
+@Composable
+private fun Field(label: String, lines: List<String>) {
+  val content: @Composable () -> Unit = {
+    Text(
+        label,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Column {
+      lines.forEachIndexed { index, line ->
+        Text(
+            line,
+            style =
+                if (index == 0) MaterialTheme.typography.titleSmall
+                else MaterialTheme.typography.bodyMedium,
+            color =
+                if (index == 0) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
+  }
+  // TalkBack reads the label with its value, in one stop
+  Layout(
+      content,
+      Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = Spacing.md),
+  ) { measurables, constraints ->
+    val (labelPart, valuePart) = measurables
+    val width = constraints.maxWidth
+    val labelWidth = LABEL_WIDTH.roundToPx()
+    val gap = Spacing.md.roundToPx()
+    if (labelPart.maxIntrinsicWidth(Constraints.Infinity) <= labelWidth) {
+      val labelPlaced = labelPart.measure(Constraints.fixedWidth(labelWidth))
+      val valuePlaced = valuePart.measure(Constraints.fixedWidth(width - labelWidth - gap))
+      layout(width, maxOf(labelPlaced.height, valuePlaced.height)) {
+        labelPlaced.place(0, 0)
+        valuePlaced.place(labelWidth + gap, 0)
+      }
+    } else {
+      val labelPlaced = labelPart.measure(Constraints.fixedWidth(width))
+      val valuePlaced = valuePart.measure(Constraints.fixedWidth(width))
+      layout(width, labelPlaced.height + valuePlaced.height) {
+        labelPlaced.place(0, 0)
+        valuePlaced.place(0, labelPlaced.height)
+      }
+    }
+  }
+}
+
+/** The column of the fields' labels, as in Figma. */
+private val LABEL_WIDTH = 108.dp

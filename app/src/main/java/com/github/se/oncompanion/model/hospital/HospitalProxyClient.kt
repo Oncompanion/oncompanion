@@ -103,47 +103,60 @@ internal constructor(
   }
 
   /**
-   * Explicit public hospital/location text only. Cancellation propagates; a search sign-out stops
-   * fails with an [IllegalStateException] ([SessionAccess.operation]).
+   * Searches hospitals by [text], which must be explicit public hospital/location text only.
+   * Cancellation propagates; a search stopped by sign-out fails with an [IllegalStateException]
+   * ([SessionAccess.operation]).
    */
   suspend fun search(text: String): HospitalProxyResult = SessionAccess.operation {
     withContext(dispatcher) {
       val query = text.trim()
-      if (query.isEmpty()) return@withContext HospitalProxyResult.Success(emptyList())
-      if (query.length > 200)
-          return@withContext HospitalProxyResult.Failure(HospitalProxyError.INVALID_REQUEST)
-      var tokenError = HospitalProxyError.AUTHENTICATION
-      val headers =
-          try {
-            val auth = tokens.idToken()
-            if (!validToken(auth, 8185)) return@withContext HospitalProxyResult.Failure(tokenError)
-            tokenError = HospitalProxyError.APP_CHECK
-            val app = tokens.appCheckToken()
-            if (!validToken(app)) return@withContext HospitalProxyResult.Failure(tokenError)
-            mapOf("Authorization" to "Bearer $auth", "X-Firebase-AppCheck" to app!!)
-          } catch (cancelled: CancellationException) {
-            throw cancelled
-          } catch (_: Exception) {
-            return@withContext HospitalProxyResult.Failure(tokenError)
-          }
+      when {
+        query.isEmpty() -> HospitalProxyResult.Success(emptyList())
+        query.length > 200 -> HospitalProxyResult.Failure(HospitalProxyError.INVALID_REQUEST)
+        else -> authorizedSearch(query)
+      }
+    }
+  }
+
+  /**
+   * Sends [query] with fresh tokens, or fails before any request when a token is missing: the App
+   * Check token isn't asked for when the ID token is already missing.
+   */
+  private suspend fun authorizedSearch(query: String): HospitalProxyResult {
+    val auth =
+        fetchToken(maxLength = 8185) { tokens.idToken() }
+            ?: return HospitalProxyResult.Failure(HospitalProxyError.AUTHENTICATION)
+    val appCheck =
+        fetchToken { tokens.appCheckToken() }
+            ?: return HospitalProxyResult.Failure(HospitalProxyError.APP_CHECK)
+    return send(query, mapOf("Authorization" to "Bearer $auth", "X-Firebase-AppCheck" to appCheck))
+  }
+
+  /**
+   * One token from [fetch], or null when it is missing, invalid (see [validToken] and [maxLength])
+   * or fails to load. Cancellation propagates.
+   */
+  private suspend fun fetchToken(maxLength: Int = 8192, fetch: suspend () -> String?): String? =
+      try {
+        fetch()?.takeIf { validToken(it, maxLength) }
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        null
+      }
+
+  /**
+   * The single GET request for [query] with [headers], its transport and schema failures mapped to
+   * a [HospitalProxyError] without their details. Cancellation propagates, and a response arriving
+   * after it is discarded.
+   */
+  private suspend fun send(query: String, headers: Map<String, String>): HospitalProxyResult =
       try {
         currentCoroutineContext().ensureActive()
         val encoded = URLEncoder.encode(query, "UTF-8")
-        val response =
-            transport.get(
-                URL("$endpoint?q=$encoded&format=jsonv2&limit=10"),
-                headers,
-            )
+        val response = transport.get(URL("$endpoint?q=$encoded&format=jsonv2&limit=10"), headers)
         currentCoroutineContext().ensureActive()
-        if (response.status == 200) parse(response.body)
-        else
-            HospitalProxyResult.Failure(
-                statusError(response.status),
-                response.status,
-                if (response.status == 429 || response.status == 503)
-                    parseRetryAfter(response.retryAfter, clock)
-                else null,
-            )
+        toResult(response)
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (_: SocketTimeoutException) {
@@ -155,8 +168,21 @@ internal constructor(
       } catch (_: IllegalArgumentException) {
         HospitalProxyResult.Failure(HospitalProxyError.INVALID_RESPONSE)
       }
-    }
-  }
+
+  /**
+   * The hospitals of a 200 [response], or a failure with its status and, for 429 and 503 only, its
+   * retry hint. Throws [JSONException] or [IllegalArgumentException] when a 200 body is invalid.
+   */
+  private fun toResult(response: HospitalProxyResponse): HospitalProxyResult =
+      if (response.status == 200) parse(response.body)
+      else
+          HospitalProxyResult.Failure(
+              statusError(response.status),
+              response.status,
+              if (response.status == 429 || response.status == 503)
+                  parseRetryAfter(response.retryAfter, clock)
+              else null,
+          )
 
   private fun validToken(value: String?, maxLength: Int = 8192): Boolean =
       !value.isNullOrEmpty() && value.length <= maxLength && value.all { it in '!'..'~' }

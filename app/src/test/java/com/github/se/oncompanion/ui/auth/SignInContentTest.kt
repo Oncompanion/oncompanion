@@ -15,7 +15,6 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -39,6 +38,8 @@ import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.TertiaryDark
 import com.github.se.oncompanion.ui.theme.TertiaryLight
 import com.github.se.oncompanion.ui.theme.Typography
+import com.github.se.oncompanion.ui.waitForNoText
+import com.github.se.oncompanion.ui.waitForText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -76,18 +77,6 @@ class SignInContentTest {
   }
 
   private fun string(id: Int) = context.getString(id)
-
-  private fun waitForText(text: String) {
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
-    }
-  }
-
-  private fun waitForNoText(text: String) {
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
-    }
-  }
 
   @Test
   fun idle_showsWelcomeSubtitleAndEnabledButton() {
@@ -152,7 +141,7 @@ class SignInContentTest {
 
   private fun assertSnackbarFor(error: SignInError, messageRes: Int) {
     setContent(SignInUiState(error = error))
-    waitForText(string(messageRes))
+    composeTestRule.waitForText(string(messageRes))
     composeTestRule.onNodeWithText(string(messageRes)).assertIsDisplayed()
     composeTestRule.onNodeWithText(string(R.string.sign_in_retry)).assertIsDisplayed()
     // Only the message for this error is shown
@@ -173,45 +162,45 @@ class SignInContentTest {
 
     uiState = SignInUiState(error = SignInError.NO_CONNECTION)
 
-    waitForText(string(R.string.sign_in_error_no_connection))
+    composeTestRule.waitForText(string(R.string.sign_in_error_no_connection))
     composeTestRule.onNodeWithText(string(R.string.sign_in_retry)).assertIsDisplayed()
   }
 
   @Test
   fun clickingRetry_dismissesSnackbar_thenReportsErrorShownAndSignsInAgain() {
     setContent(SignInUiState(error = SignInError.FAILED))
-    waitForText(string(R.string.sign_in_retry))
+    composeTestRule.waitForText(string(R.string.sign_in_retry))
 
     composeTestRule.onNodeWithText(string(R.string.sign_in_retry)).performClick()
 
-    waitForNoText(string(R.string.sign_in_error_failed))
+    composeTestRule.waitForNoText(string(R.string.sign_in_error_failed))
     composeTestRule.runOnIdle { assertEquals(listOf("errorShown", "signIn"), events) }
   }
 
   @Test
   fun dismissingSnackbar_reportsErrorShownWithoutSigningIn() {
     setContent(SignInUiState(error = SignInError.NO_GOOGLE_ACCOUNT))
-    waitForText(string(R.string.sign_in_error_no_google_account))
+    composeTestRule.waitForText(string(R.string.sign_in_error_no_google_account))
 
     composeTestRule
         .onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
         .performSemanticsAction(SemanticsActions.Dismiss)
 
-    waitForNoText(string(R.string.sign_in_error_no_google_account))
+    composeTestRule.waitForNoText(string(R.string.sign_in_error_no_google_account))
     composeTestRule.runOnIdle { assertEquals(listOf("errorShown"), events) }
   }
 
   @Test
   fun sameErrorAgainAfterRetry_showsTheSnackbarAgain() {
     setContent(SignInUiState(error = SignInError.NO_CONNECTION))
-    waitForText(string(R.string.sign_in_retry))
+    composeTestRule.waitForText(string(R.string.sign_in_retry))
     composeTestRule.onNodeWithText(string(R.string.sign_in_retry)).performClick()
-    waitForNoText(string(R.string.sign_in_error_no_connection))
+    composeTestRule.waitForNoText(string(R.string.sign_in_error_no_connection))
 
     // The retry fails the same way
     uiState = SignInUiState(error = SignInError.NO_CONNECTION)
 
-    waitForText(string(R.string.sign_in_error_no_connection))
+    composeTestRule.waitForText(string(R.string.sign_in_error_no_connection))
     composeTestRule.onNodeWithText(string(R.string.sign_in_retry)).assertIsDisplayed()
   }
 
@@ -253,7 +242,7 @@ class SignInContentTest {
   /** After an error, the snackbar's message and Retry stay above "Continue with Google". */
   private fun assertTheSnackbarIsAboveTheButton() {
     setContent(SignInUiState(error = SignInError.FAILED))
-    waitForText(string(R.string.sign_in_retry))
+    composeTestRule.waitForText(string(R.string.sign_in_retry))
 
     val button = bounds(C.Tag.google_sign_in_button)
     listOf(R.string.sign_in_error_failed, R.string.sign_in_retry).forEach { text ->

@@ -18,19 +18,10 @@ class FakeSummaryPdfMaker : SummaryPdfMaker {
   /** The PDFs [make] was asked for, in order. */
   val made = mutableListOf<SummaryPdf>()
 
-  /** How many times [clear] was called. */
-  var clears = 0
-    private set
-
   override suspend fun make(pdf: SummaryPdf): Result<SummaryPdfFile> {
     made += pdf
     gate?.await()
     return result
-  }
-
-  override suspend fun clear(): Boolean {
-    clears++
-    return true
   }
 
   companion object {

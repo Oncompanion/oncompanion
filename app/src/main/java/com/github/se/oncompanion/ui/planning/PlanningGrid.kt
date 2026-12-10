@@ -148,9 +148,8 @@ internal fun PlanningGrid(
   val nowMinute = local.hour * 60 + local.minute
   val todayIndex = days.indexOf(today)
   val showsNow = todayIndex >= 0
-  // The pill hides the hour label it would cover
-  val pillMinutes = ((lineHeight + Spacing.xxs * 2) / hourHeight * 60).roundToInt()
-  val coveredHour = if (showsNow) coveredHour(hours, nowMinute, pillMinutes) else null
+  // The pill, one line of text tall like the shortest block, hides the hour label it would cover
+  val coveredHour = if (showsNow) coveredHour(hours, nowMinute, minMinutes) else null
 
   Column(modifier.testTag(C.Tag.planning_grid)) {
     Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
@@ -251,8 +250,9 @@ internal fun PlanningGrid(
 /**
  * The current moment over the grid, [top] from the start of the day: a thin line across the days,
  * thicker over today's column (the [todayIndex]th of [dayCount], after the [timeColumn]), a dot
- * where today's column starts, and the [time] in a pill at the end of the hours column. Only for
- * the eye: the blocks say whether they are past or happening now.
+ * where today's column starts, and the [time] in a pill at the end of the hours column. When today
+ * is the first column, the pill meets the start of its line and there is no dot. Only for the eye:
+ * the blocks say whether they are past or happening now.
  */
 @Composable
 private fun BoxScope.NowMarker(
@@ -280,9 +280,12 @@ private fun BoxScope.NowMarker(
           Offset((todayStart + column).toPx(), y),
           strokeWidth = NowTodayLine.toPx(),
       )
-      val center = Offset(todayStart.toPx(), y)
-      drawCircle(primary.copy(alpha = NOW_HALO_ALPHA), NowHalo.toPx() / 2, center)
-      drawCircle(primary, NowDot.toPx() / 2, center)
+      // Beside the pill, the dot would hide under it
+      if (todayIndex > 0) {
+        val center = Offset(todayStart.toPx(), y)
+        drawCircle(primary.copy(alpha = NOW_HALO_ALPHA), NowHalo.toPx() / 2, center)
+        drawCircle(primary, NowDot.toPx() / 2, center)
+      }
     }
     Text(
         time,
@@ -468,7 +471,7 @@ private fun GridBlock(
  * the ellipsis. TalkBack reads the block in full either way.
  */
 @Composable
-private fun RowScope.BlockLabel(text: String, whole: Boolean) {
+internal fun RowScope.BlockLabel(text: String, whole: Boolean) {
   val style = MaterialTheme.typography.labelSmall
   val measurer = rememberTextMeasurer()
   BoxWithConstraints(Modifier.weight(1f).padding(horizontal = Spacing.xxs)) {
@@ -503,9 +506,9 @@ private const val MIN_TITLE_CHARACTERS = 3
 private data class BlockStyle(val container: Color, val content: Color, val bar: Color)
 
 /**
- * How the current moment and the past are drawn, as in the Planning frames: the opacity of the
- * shade (on-surface) over past days and today's past hours, of today's tint (primary), of the now
- * line over the days other than today and of the halo around its dot; then their sizes.
+ * How the current moment and the past are drawn: the opacity of the shade (on-surface) over past
+ * days and today's past hours, of today's tint (primary), of the now line over the days other than
+ * today and of the halo around its dot; then their sizes.
  */
 private const val SHADE_ALPHA = 0.05f
 private const val TODAY_TINT_ALPHA = 0.06f

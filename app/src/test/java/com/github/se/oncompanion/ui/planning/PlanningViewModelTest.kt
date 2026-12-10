@@ -754,6 +754,108 @@ class PlanningViewModelTest {
         assertTrue(repository.owners.isEmpty())
       }
 
+  @Test
+  fun hiddenSections_stayWhileAReadLoadsOrFails_andClearWhenThePlanningIsntShared() =
+      runTest(dispatcher) {
+        var answer = CompletableDeferred<Unit>()
+        var fails = false
+        val repository =
+            FakePlanningRepository().apply {
+              observation = {
+                flow {
+                  answer.await()
+                  if (fails) throw IllegalStateException("Read failed")
+                  emit(emptyList())
+                }
+              }
+            }
+        val circle = FakeCareCircleRepository()
+        val vm =
+            PlanningViewModel(
+                followedPlanning(repository, setOf(CarePermission.PLANNING), circle = circle),
+                clock,
+                zone,
+                SavedStateHandle(),
+                patientUid = "patient",
+            )
+        val hidden = setOf(CarePermission.PRESCRIPTIONS, CarePermission.EVENTS)
+        drain()
+        answer.complete(Unit)
+        drain()
+        assertEquals(hidden, vm.uiState.value.hiddenSections)
+
+        // name, step, whether its read fails, in order (the retry follows the failure): the
+        // empty day keeps saying what isn't shared meanwhile
+        val cases =
+            listOf<Triple<String, () -> Unit, Boolean>>(
+                Triple("loading more", vm::showLater, true),
+                Triple("retry after the failure", vm::retry, false),
+            )
+        for ((name, step, failsNext) in cases) {
+          answer = CompletableDeferred()
+          step()
+          drain()
+          assertTrue(name, vm.uiState.value.isLoading)
+          assertEquals(name, hidden, vm.uiState.value.hiddenSections)
+          fails = failsNext
+          answer.complete(Unit)
+          drain()
+          assertEquals(name, failsNext, vm.uiState.value.hasError)
+          assertEquals(name, hidden, vm.uiState.value.hiddenSections)
+        }
+
+        // The patient stops sharing the planning: its own page replaces the day
+        circle.setMembers(
+            "patient",
+            listOf(
+                CareCircleMember(
+                    uid = "caregiver",
+                    firstName = "Sam",
+                    permissions = setOf(CarePermission.SYMPTOMS),
+                )
+            ),
+        )
+        drain()
+        assertTrue(vm.uiState.value.isNotShared)
+        assertEquals(emptySet<CarePermission>(), vm.uiState.value.hiddenSections)
+      }
+
+  @Test
+  fun hiddenSections_areThoseOfThePlanningThePatientDoesntShare() =
+      runTest(dispatcher) {
+        val repository = FakePlanningRepository()
+        val own = PlanningViewModel(ownPlanning(repository), clock, zone, SavedStateHandle())
+        drain()
+        assertEquals(emptySet<CarePermission>(), own.uiState.value.hiddenSections)
+
+        val cases =
+            listOf(
+                setOf(
+                    CarePermission.PLANNING,
+                    CarePermission.PRESCRIPTIONS,
+                    CarePermission.EVENTS,
+                ) to emptySet(),
+                setOf(CarePermission.PLANNING, CarePermission.PRESCRIPTIONS) to
+                    setOf(CarePermission.EVENTS),
+                setOf(CarePermission.PLANNING, CarePermission.SYMPTOMS) to
+                    setOf(CarePermission.PRESCRIPTIONS, CarePermission.EVENTS),
+                // Without the planning itself, the whole page says it isn't shared instead
+                setOf(CarePermission.EVENTS) to emptySet<CarePermission>(),
+            )
+        for ((shared, expected) in cases) {
+          val vm =
+              PlanningViewModel(
+                  followedPlanning(repository, shared),
+                  clock,
+                  zone,
+                  SavedStateHandle(),
+                  patientUid = "patient",
+              )
+          drain()
+          assertEquals("$shared", expected, vm.uiState.value.hiddenSections)
+        }
+      }
+
   // ----- A caregiver adding appointments -----
 
   @Test
@@ -1737,6 +1839,56 @@ class PlanningViewModelTest {
           )
         } finally {
           marking.cancel()
+        }
+      }
+
+  @Test
+  fun anHourGrid_leavesUnseenTheNewsAboutEntriesAfterItsDays_thoughItLoadsThem() =
+      runTest(dispatcher) {
+        for (view in listOf(PlanningView.WEEK, PlanningView.THREE_DAYS)) {
+          val auth = FakeAuthRepository { AuthUser(it) }
+          auth.signInWithGoogle("alex")
+          val notifications = FakeNotificationRepository { clock.instant() }
+          val shown = news(NotificationKind.APPOINTMENT_ADDED, "blood-test")
+          val later = news(NotificationKind.APPOINTMENT_ADDED, "scan")
+          for (n in listOf(shown, later)) notifications.deliver("alex", n)
+          val repository = FakePlanningRepository()
+          // Today, then weeks after the grid's days: loaded for the empty card, not on screen
+          repository.items.value =
+              listOf(
+                  item("blood-test", "2026-10-02T08:00:00Z"),
+                  item("scan", "2026-10-20T08:00:00Z"),
+              )
+          val vm =
+              PlanningViewModel(
+                  ownPlanning(repository, auth),
+                  clock,
+                  zone,
+                  SavedStateHandle(),
+                  authRepository = auth,
+                  notificationRepository = notifications,
+              )
+          vm.selectView(view)
+          drain()
+
+          val marking = vm.markSeenWhileShown()
+          try {
+            drain()
+            assertEquals(
+                view.name,
+                PlanningSource.Appointment("scan"),
+                vm.uiState.value.nextEntry?.source,
+            )
+            val seen = notifications.notificationsOf("alex").associate { it.id to it.seen }
+            assertEquals(view.name, mapOf(shown.id to true, later.id to false), seen)
+
+            // Once its day is on screen, its news is seen
+            vm.selectDate(LocalDate.parse("2026-10-20"))
+            drain()
+            assertTrue(view.name, notifications.notificationsOf("alex").all { it.seen })
+          } finally {
+            marking.cancel()
+          }
         }
       }
 
