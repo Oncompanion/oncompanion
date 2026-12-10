@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.model.common
 
 import com.google.firebase.Timestamp
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -14,9 +15,13 @@ import java.time.ZoneId
 private val CALENDAR_DAY_ZONE: ZoneId = ZoneId.of("Europe/Zurich")
 
 /** This day as stored in Firestore: the Timestamp of its midnight in [CALENDAR_DAY_ZONE]. */
-internal fun LocalDate.toCalendarDayTimestamp(): Timestamp =
-    Timestamp(atStartOfDay(CALENDAR_DAY_ZONE).toInstant())
+internal fun LocalDate.toCalendarDayTimestamp(): Timestamp = Timestamp(toCalendarDayInstant())
+
+/** This day as the instant it is stored at: its midnight in [CALENDAR_DAY_ZONE]. */
+fun LocalDate.toCalendarDayInstant(): Instant = atStartOfDay(CALENDAR_DAY_ZONE).toInstant()
+
+/** The day stored at this instant by [toCalendarDayInstant], wherever the phone is. */
+fun Instant.toCalendarDay(): LocalDate = atZone(CALENDAR_DAY_ZONE).toLocalDate()
 
 /** The day stored by [toCalendarDayTimestamp]. */
-internal fun Timestamp.toCalendarDay(): LocalDate =
-    toInstant().atZone(CALENDAR_DAY_ZONE).toLocalDate()
+internal fun Timestamp.toCalendarDay(): LocalDate = toInstant().toCalendarDay()

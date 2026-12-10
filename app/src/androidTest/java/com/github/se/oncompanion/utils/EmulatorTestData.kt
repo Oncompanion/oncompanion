@@ -199,6 +199,16 @@ object EmulatorTestData {
     request("PATCH", "$FIRESTORE_REST/$collection/$documentId", body = "{\"fields\": $fieldsJson}")
   }
 
+  /**
+   * Sets only the [fields] of the document at [documentPath] to their values in [fieldsJson] (the
+   * Firestore REST `fields` object), bypassing security rules like [createRawDocument]: what
+   * another account writes from its own phone while this one is signed in.
+   */
+  suspend fun updateRawFields(documentPath: String, fieldsJson: String, vararg fields: String) {
+    val mask = fields.joinToString("&") { "updateMask.fieldPaths=$it" }
+    request("PATCH", "$FIRESTORE_REST/$documentPath?$mask", body = "{\"fields\": $fieldsJson}")
+  }
+
   /** Retries a few times: the emulator's host loopback can refuse the very first connections. */
   private suspend fun request(
       method: String,

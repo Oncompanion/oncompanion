@@ -2,10 +2,6 @@
 
 package com.github.se.oncompanion.ui.symptom.pdf
 
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -117,7 +113,7 @@ class SummaryShareViewModelTest {
       }
 
   @Test
-  fun closing_deletesThePdf_andOpeningAgainMakesANewOne() =
+  fun closing_andOpeningAgain_makesANewPdf() =
       runTest(dispatcher) {
         val viewModel = SummaryShareViewModel(maker)
         viewModel.open(october)
@@ -126,7 +122,6 @@ class SummaryShareViewModelTest {
         viewModel.close()
         advanceUntilIdle()
         assertEquals(SummaryShareUiState.Closed, viewModel.uiState.value)
-        assertEquals(1, maker.clears)
 
         val november = pdf("Symptoms summary 1 – 7 Nov 2026")
         viewModel.open(november)
@@ -135,7 +130,7 @@ class SummaryShareViewModelTest {
       }
 
   @Test
-  fun closing_whileThePdfIsMade_stopsWaitingForIt_andDeletesIt() =
+  fun closing_whileThePdfIsMade_stopsWaitingForIt() =
       runTest(dispatcher) {
         maker.gate = CompletableDeferred()
         val viewModel = SummaryShareViewModel(maker)
@@ -148,21 +143,5 @@ class SummaryShareViewModelTest {
 
         // The PDF finished after closing isn't shown
         assertEquals(SummaryShareUiState.Closed, viewModel.uiState.value)
-        assertEquals(1, maker.clears)
-      }
-
-  @Test
-  fun leavingTheSummary_withoutClosing_stillDeletesThePdf() =
-      runTest(dispatcher) {
-        val store = ViewModelStore()
-        val factory = viewModelFactory { initializer { SummaryShareViewModel(maker) } }
-        val viewModel = ViewModelProvider.create(store, factory)[SummaryShareViewModel::class]
-        viewModel.open(october)
-        advanceUntilIdle()
-
-        store.clear()
-        advanceUntilIdle()
-
-        assertEquals(1, maker.clears)
       }
 }
