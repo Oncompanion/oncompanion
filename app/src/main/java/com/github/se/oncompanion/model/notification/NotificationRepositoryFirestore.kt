@@ -93,9 +93,6 @@ class NotificationRepositoryFirestore(
   private fun notifications(uid: String) =
       db.collection(USERS).document(uid).collection(NOTIFICATIONS)
 
-  /** The markers of the notifications sent to [uid], kept after the notifications expire. */
-  private fun sent(uid: String) = db.collection(USERS).document(uid).collection(NOTIFICATIONS_SENT)
-
   /**
    * The notification in [doc], or `null` if it can't be read (e.g. a kind this app doesn't know).
    */
