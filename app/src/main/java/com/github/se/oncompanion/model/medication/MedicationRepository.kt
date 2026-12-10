@@ -3,6 +3,7 @@
 
 package com.github.se.oncompanion.model.medication
 
+import com.github.se.oncompanion.model.notification.CircleNotification
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -75,9 +76,13 @@ interface MedicationRepository {
   suspend fun confirmPrescription(uid: String, prescription: Prescription)
 
   /**
-   * Deletes the prescription [id] of [uid] and its medications. Does nothing if it doesn't exist.
+   * Deletes the prescription [id] of [uid] and its medications. Does nothing if it doesn't exist. A
+   * caregiver's deletion carries its [notice] to the patient, in the same write: the server then
+   * refuses both or neither.
+   *
+   * @throws IllegalArgumentException if [notice] is not a valid deletion of this prescription
    */
-  suspend fun deletePrescription(uid: String, id: String)
+  suspend fun deletePrescription(uid: String, id: String, notice: CircleNotification? = null)
 
   /**
    * Rejects [prescription], one a caregiver added that waits for [uid]: in one write, it leaves

@@ -106,8 +106,8 @@ appointments through `GenerateAppointmentSummary` and displays what was recorded
 ![Prescriptions, scan drafts and medications](architecture-medications.svg)
 
 `MedicationRepository` stores prescriptions containing their medications. `ManageMedicationSchedule`
-coordinates prescription mutations and caregiver-addition notifications through `NotifyThePatient`
-and `NotificationRepository`; reminder scheduling observes the saved data separately. A prescription
+coordinates prescription mutations and the notifications of a caregiver's addition, edit or deletion
+(the deletion's in the same write); reminder scheduling observes the saved data separately. A prescription
 added by a caregiver appears in Planning marked "Not confirmed." Its reminders wait for patient
 confirmation.
 Scanning uses CameraX, a private temporary photo and on-device ML Kit recognition. The prescription
