@@ -146,9 +146,8 @@ internal fun PlanningGrid(
   val nowMinute = local.hour * 60 + local.minute
   val todayIndex = days.indexOf(today)
   val showsNow = todayIndex >= 0
-  // The pill hides the hour label it would cover
-  val pillMinutes = ((lineHeight + Spacing.xxs * 2) / hourHeight * 60).roundToInt()
-  val coveredHour = if (showsNow) coveredHour(hours, nowMinute, pillMinutes) else null
+  // The pill, one line of text tall like the shortest block, hides the hour label it would cover
+  val coveredHour = if (showsNow) coveredHour(hours, nowMinute, minMinutes) else null
 
   Column(modifier.testTag(C.Tag.planning_grid)) {
     Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
@@ -504,9 +503,9 @@ private const val MIN_TITLE_CHARACTERS = 3
 private data class BlockStyle(val container: Color, val content: Color, val bar: Color)
 
 /**
- * How the current moment and the past are drawn, as in the Planning frames: the opacity of the
- * shade (on-surface) over past days and today's past hours, of today's tint (primary), of the now
- * line over the days other than today and of the halo around its dot; then their sizes.
+ * How the current moment and the past are drawn: the opacity of the shade (on-surface) over past
+ * days and today's past hours, of today's tint (primary), of the now line over the days other than
+ * today and of the halo around its dot; then their sizes.
  */
 private const val SHADE_ALPHA = 0.05f
 private const val TODAY_TINT_ALPHA = 0.06f
