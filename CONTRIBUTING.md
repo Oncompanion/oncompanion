@@ -52,6 +52,8 @@ An AI that writes code is a contributor. Credit it at the top of every file it w
 
 Use `#` in YAML and `<!-- ... -->` in Markdown. Coding agents read [AGENTS.md](AGENTS.md) directly.
 
+How we use agents from design to review (planning, small commits, tests that can fail, AI-assisted reviews) is in [docs/ai-workflow.md](docs/ai-workflow.md).
+
 ## Where to read more
 
 - [AGENTS.md](AGENTS.md): every rule, from architecture to releases.

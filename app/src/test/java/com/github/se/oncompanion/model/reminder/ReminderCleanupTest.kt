@@ -41,6 +41,7 @@ class ReminderCleanupTest {
             "caregiver_medication_reminder_plans",
             "event_reminder_plans",
             "caregiver_appointment_reminder_plans",
+            "caregiver_event_reminder_plans",
             "cleanup-test",
         )) prefs(name).edit().clear().commit()
     for (key in listOf(one, tablet, other)) prefs("reminder_deliveries")
@@ -54,6 +55,7 @@ class ReminderCleanupTest {
             "caregiver_medication_reminder_plans",
             "event_reminder_plans",
             "caregiver_appointment_reminder_plans",
+            "caregiver_event_reminder_plans",
         )) prefs(name)
         .edit()
         .putString("one", "receipts")
@@ -82,6 +84,7 @@ class ReminderCleanupTest {
             "caregiver_medication_reminder_plans",
             "event_reminder_plans",
             "caregiver_appointment_reminder_plans",
+            "caregiver_event_reminder_plans",
         )) {
       assertFalse(prefs(name).contains("one"))
       assertEquals("other receipts", prefs(name).getString("two", null))
@@ -104,6 +107,22 @@ class ReminderCleanupTest {
     assertTrue(scheduler.reminders.containsKey(otherEvent))
     assertFalse(prefs("event_reminder_plans").contains("one"))
     assertEquals("other receipts", prefs("event_reminder_plans").getString("two", null))
+  }
+
+  @Test
+  fun signOutCancelsCaregiverEventAlarmAndClearsItsReceipts_withoutTouchingAnotherAccount() {
+    val event = ReminderKey("one", "caregiver-event", "patient/workshop")
+    val otherEvent = ReminderKey("two", "caregiver-event", "patient/workshop")
+    for (key in listOf(event, otherEvent)) {
+      prefs("reminder_deliveries").edit().putString(key.uri().toString(), "version").commit()
+      scheduler.schedule(Reminder(key, java.time.Instant.EPOCH, "Event", "Room"))
+    }
+    ReminderCleanupPreferences(context, scheduler).clear("one")
+    assertTrue(scheduler.cancelled.contains(event))
+    assertFalse(scheduler.reminders.containsKey(event))
+    assertTrue(scheduler.reminders.containsKey(otherEvent))
+    assertFalse(prefs("caregiver_event_reminder_plans").contains("one"))
+    assertEquals("other receipts", prefs("caregiver_event_reminder_plans").getString("two", null))
   }
 
   @Test
@@ -255,6 +274,7 @@ class ReminderCleanupTest {
             "medication_reminder_plans",
             "event_reminder_plans",
             "caregiver_appointment_reminder_plans",
+            "caregiver_event_reminder_plans",
         )) {
       assertTrue(name, prefs(name).all.isEmpty())
     }

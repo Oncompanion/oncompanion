@@ -73,6 +73,43 @@ class NotificationRouteTest {
     }
   }
 
+  /**
+   * An edit opens its item's page as an addition does, a prescription waiting for the patient its
+   * review; a removed registration opens its event, which still exists in the catalogue.
+   */
+  @Test
+  fun anEditOrARemoval_opensItsItem_asAnAdditionDoes() {
+    val cases =
+        listOf(
+            NotificationKind.SYMPTOM_EDITED to Screen.symptomDetail("item-1"),
+            NotificationKind.APPOINTMENT_EDITED to Screen.appointmentDetail("item-1"),
+            NotificationKind.PRESCRIPTION_EDITED to Screen.prescriptionDetail("item-1"),
+            NotificationKind.REGISTRATION_REMOVED to Screen.eventDetail("item-1"),
+        )
+    for ((kind, expected) in cases) {
+      assertEquals("$kind", expected, added.copy(kind = kind, itemId = "item-1").route(null))
+    }
+    val waiting = prescription(PrescriptionConfirmation.PENDING)
+    assertEquals(
+        Screen.prescriptionEdit("presc-1"),
+        added
+            .copy(kind = NotificationKind.PRESCRIPTION_EDITED)
+            .route(CircleItem.OfPrescription(waiting)),
+    )
+  }
+
+  /** A deleted item has no page left: its card says what it was. */
+  @Test
+  fun aDeletion_leadsNowhere() {
+    val deletions =
+        listOf(
+            NotificationKind.SYMPTOM_DELETED,
+            NotificationKind.APPOINTMENT_DELETED,
+            NotificationKind.PRESCRIPTION_DELETED,
+        )
+    for (kind in deletions) assertNull("$kind", added.copy(kind = kind).route(null))
+  }
+
   /** A note has no page: its card shows it all. */
   @Test
   fun aNote_leadsNowhere() {

@@ -305,7 +305,7 @@ class CareScreensLargeTextTest {
     val prescription = Prescription("p", "Dr. Example", day, listOf(medication))
     var state by
         mutableStateOf<MedicationDetailUiState>(
-            MedicationDetailUiState.Loaded(medication, prescription)
+            MedicationDetailUiState.Loaded(medication, prescription, today = day)
         )
     var opened = ""
     var retries = 0

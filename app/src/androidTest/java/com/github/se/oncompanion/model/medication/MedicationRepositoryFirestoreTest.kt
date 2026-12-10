@@ -11,6 +11,7 @@ import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.assertReturnsOffline
 import com.github.se.oncompanion.utils.assertReturnsWithoutServer
+import com.github.se.oncompanion.utils.assertSameContent
 import com.github.se.oncompanion.utils.retryAuthEmulator
 import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
@@ -115,10 +116,8 @@ class MedicationRepositoryFirestoreTest {
               ),
       )
 
-  private fun assertSameContent(expected: Prescription, actual: Prescription?) {
-    assertNotNull(actual)
-    assertEquals(expected.copy(createdAt = null), actual!!.copy(createdAt = null))
-  }
+  private fun assertSameContent(expected: Prescription, actual: Prescription?) =
+      assertSameContent(expected, actual) { it.copy(createdAt = null) }
 
   /** Waits until every pending write was acknowledged or rejected by the server. */
   private suspend fun awaitServerAck() {

@@ -53,6 +53,22 @@ class ReconcileCaregiverEventReminders(
       )
 
   /**
+   * Repairs one cached patient's alarms without starting observations or deleting unknown events.
+   */
+  fun restore(
+      caregiver: String,
+      patient: JoinedCareCircle,
+      entries: List<Event>,
+      registeredIds: Set<String>,
+      enabled: Boolean,
+  ): EventReminderSync = SessionAccess.immediate {
+    if (auth.currentUser?.uid != caregiver) return@immediate EventReminderSync.IDLE
+    val engine = engine(patient.patientUid, patient.patientFirstName)
+    if (!enabled) engine.pauseSaved(caregiver)
+    engine.reconcile(caregiver, entries, enabled, repair = true, knownIds = registeredIds)
+  }
+
+  /**
    * Observes authorized confirmations; [repairUndelivered] repairs each patient's first snapshot.
    */
   @OptIn(ExperimentalCoroutinesApi::class)

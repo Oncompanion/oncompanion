@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
+<!-- The Paper lake header's mountains alone, as in paper_lake_header:
+     mirrored on the open water when the header is taller than its drawing (OpenWater.kt). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="195dp"
+    android:height="105dp"
+    android:viewportWidth="390"
+    android:viewportHeight="210">
+    <!-- The Saleve -->
+    <path
+        android:fillColor="#C3B5E0"
+        android:pathData="M0,152L40,140L84,146L130,134L172,144L220,124L262,138L304,110L344,128L390,116V158H0V152Z" />
+    <!-- Its foothills -->
+    <path
+        android:fillColor="#A99BD0"
+        android:pathData="M0,158L60,148L120,154L180,144L240,156L300,146L390,152V162H0V158Z" />
+</vector>
