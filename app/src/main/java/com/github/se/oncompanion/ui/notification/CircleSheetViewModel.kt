@@ -19,6 +19,7 @@ import com.github.se.oncompanion.model.carecircle.CareCircleRepository
 import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.common.keepUntilExpired
 import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationAction
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
@@ -297,11 +298,16 @@ class CircleSheetViewModel(
       items: Map<String, CircleItem?>,
       today: LocalDate,
   ): CircleSheetUiState {
-    if (members.isEmpty() && invites.isEmpty() && notifications.isEmpty()) {
+    // A deletion shows once its item is gone from the phone: until then, the phone hasn't
+    // received the deletion yet
+    val shown = notifications.filter {
+      it.kind.action != NotificationAction.DELETED || items[it.id] == null
+    }
+    if (members.isEmpty() && invites.isEmpty() && shown.isEmpty()) {
       return CircleSheetUiState.NobodyYet
     }
     val days =
-        notifications
+        shown
             .groupBy { it.createdAt.atZone(clock.zone).toLocalDate() }
             .map { (date, sameDay) ->
               CircleDay(

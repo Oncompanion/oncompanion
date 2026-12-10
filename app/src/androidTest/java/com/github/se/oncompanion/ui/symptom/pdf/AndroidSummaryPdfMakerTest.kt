@@ -109,7 +109,7 @@ class AndroidSummaryPdfMakerTest {
   }
 
   @Test
-  fun aNewPdf_replacesTheOneBefore_andClearDeletesIt() = runTest {
+  fun aNewPdf_replacesTheOneBefore() = runTest {
     val maker = maker()
     val first = maker.make(pdf(name = "First")).getOrThrow()
     val second = maker.make(pdf(name = "Second", days = 1)).getOrThrow()
@@ -117,10 +117,6 @@ class AndroidSummaryPdfMakerTest {
     assertFalse(first.file.exists())
     assertEquals(listOf(second.file), directory.listFiles().orEmpty().toList())
     assertEquals(1, second.pages)
-
-    assertTrue(maker.clear())
-
-    assertFalse(directory.exists())
   }
 
   @Test

@@ -116,6 +116,37 @@ class ObserveCircleItemsTest {
     )
   }
 
+  /**
+   * The item is found by its section, whatever was done to it: an edit's item as it is now, a
+   * deletion's while it is still on the phone, a removed registration's event from the catalogue.
+   */
+  @Test
+  fun anEditADeletionOrARemoval_getsItsItem_asAnAdditionDoes() = runTest {
+    medications.seed(uid, prescription)
+    symptoms.seed(uid, nausea)
+    appointments.seed(uid, bloodTest)
+    val news =
+        listOf(
+            notification(NotificationKind.PRESCRIPTION_EDITED, "presc-1"),
+            notification(NotificationKind.SYMPTOM_EDITED, "sym-1"),
+            notification(NotificationKind.APPOINTMENT_EDITED, "appt-1"),
+            notification(NotificationKind.PRESCRIPTION_DELETED, "presc-1"),
+            notification(NotificationKind.SYMPTOM_DELETED, "sym-1"),
+            notification(NotificationKind.APPOINTMENT_DELETED, "appt-1"),
+            notification(NotificationKind.REGISTRATION_REMOVED, "yoga"),
+        )
+
+    val (_, items) = observe(MutableStateFlow(news)).first()
+
+    val prescribed = CircleItem.OfPrescription(medications.prescriptionsOf(uid).single())
+    val logged = CircleItem.OfSymptom(symptoms.symptoms(uid).single())
+    val planned = CircleItem.OfAppointment(appointments.appointments(uid).single())
+    assertEquals(
+        listOf(prescribed, logged, planned, prescribed, logged, planned, CircleItem.OfEvent(yoga)),
+        news.map { items[it.id] },
+    )
+  }
+
   @Test
   fun anItemThatNoLongerExists_isNull_forEachKind() = runTest {
     // Nothing seeded: every item was deleted, the server says the event doesn't exist, and the

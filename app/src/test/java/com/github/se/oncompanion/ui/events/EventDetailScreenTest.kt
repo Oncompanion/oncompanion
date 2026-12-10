@@ -15,8 +15,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -42,6 +40,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.carecircle.label
 import com.github.se.oncompanion.ui.common.DateTimeFormats
@@ -134,12 +133,6 @@ class EventDetailScreenTest {
     composeTestRule.onNodeWithTag(tag).assertTextEquals(text)
   }
 
-  private fun assertTextInside(text: String, parentTag: String) {
-    composeTestRule
-        .onNode(hasText(text) and hasAnyAncestor(hasTestTag(parentTag)), useUnmergedTree = true)
-        .assertExists()
-  }
-
   @Test
   fun loadedEvent_showsCategoryTitleDateTimePlaceAndDescription() {
     setContent(EventDetailUiState(event = yoga, isLoading = false))
@@ -148,12 +141,15 @@ class EventDetailScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.event_detail_event_title)
         .assertTextEquals("Gentle yoga for patients")
-    assertTextInside("Oct 3, 2026 · 10:00 AM – 11:30 AM", C.Tag.event_detail_date_time)
-    assertTextInside(
+    composeTestRule.assertTextInside(
+        "Oct 3, 2026 · 10:00 AM – 11:30 AM",
+        C.Tag.event_detail_date_time,
+    )
+    composeTestRule.assertTextInside(
         context.getString(R.string.event_detail_date_time),
         C.Tag.event_detail_date_time,
     )
-    assertTextInside("Wellness center, Building B", C.Tag.event_detail_location)
+    composeTestRule.assertTextInside("Wellness center, Building B", C.Tag.event_detail_location)
     composeTestRule
         .onNodeWithTag(C.Tag.event_detail_description)
         .assertTextEquals("A relaxing session adapted to people in treatment.")
@@ -168,7 +164,7 @@ class EventDetailScreenTest {
         )
     )
 
-    assertTextInside("Oct 3, 2026 · 10:00 AM", C.Tag.event_detail_date_time)
+    composeTestRule.assertTextInside("Oct 3, 2026 · 10:00 AM", C.Tag.event_detail_date_time)
     composeTestRule.onNodeWithTag(C.Tag.event_detail_category).assertDoesNotExist()
   }
 
@@ -200,7 +196,10 @@ class EventDetailScreenTest {
       }
     }
 
-    assertTextInside("2026-10-03 · 10:00 AM – 2026-10-04 · 12:00 PM", C.Tag.event_detail_date_time)
+    composeTestRule.assertTextInside(
+        "2026-10-03 · 10:00 AM – 2026-10-04 · 12:00 PM",
+        C.Tag.event_detail_date_time,
+    )
   }
 
   @Test
@@ -214,7 +213,7 @@ class EventDetailScreenTest {
   fun notFoundState_showsAMessage() {
     setContent(EventDetailUiState(isLoading = false))
     composeTestRule.onNodeWithTag(C.Tag.event_detail_not_found).assertIsDisplayed()
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.event_detail_not_found),
         C.Tag.event_detail_not_found,
     )
@@ -246,7 +245,7 @@ class EventDetailScreenTest {
     var backs = 0
     setContent(EventDetailUiState(isLoading = false), onBack = { backs++ })
 
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.event_detail_not_found_hint),
         C.Tag.event_detail_not_found,
     )
@@ -378,7 +377,7 @@ class EventDetailScreenTest {
     var removals = 0
     setContent(loaded(RegistrationStatus.CONFIRMED), onRequestRemoval = { removals++ })
 
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.event_detail_registration_confirmed),
         C.Tag.event_detail_registration_confirmed,
     )
@@ -400,7 +399,7 @@ class EventDetailScreenTest {
         onCancelRemoval = { cancels++ },
     )
 
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.event_detail_remove_message),
         C.Tag.event_detail_remove_dialog,
     )
@@ -597,7 +596,7 @@ class EventDetailScreenTest {
   fun caregiver_seesThatThePatientConfirmed_butCantRemoveIt() {
     setContent(loaded(RegistrationStatus.CONFIRMED), caregiverOf = "Anne")
 
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.event_detail_registration_confirmed_by_patient, "Anne"),
         C.Tag.event_detail_registration_confirmed,
     )
@@ -679,7 +678,7 @@ class EventDetailScreenTest {
     setContent(loaded(RegistrationStatus.NOT_SHARED), caregiverOf = "Anne")
 
     composeTestRule.onNodeWithTag(C.Tag.event_detail_event_title).assertIsDisplayed()
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(
             R.string.not_shared_title,
             "Anne",
@@ -770,7 +769,7 @@ class EventDetailScreenTest {
     // The caregiver who confirmed it, then the patient
     for (viewer in listOf("Anne", null)) {
       caregiverOf = viewer
-      assertTextInside(
+      composeTestRule.assertTextInside(
           context.getString(R.string.symptom_added_by, "Sam"),
           C.Tag.event_detail_registration_confirmed,
       )

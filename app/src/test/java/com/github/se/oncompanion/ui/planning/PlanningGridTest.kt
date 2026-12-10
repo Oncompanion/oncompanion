@@ -2,13 +2,17 @@
 
 package com.github.se.oncompanion.ui.planning
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
@@ -16,6 +20,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import com.github.se.oncompanion.model.planning.*
 import com.github.se.oncompanion.resources.C
@@ -26,6 +31,7 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -285,5 +291,28 @@ class PlanningGridTest {
       compose.onNodeWithText(case.name, useUnmergedTree = true).assertExists()
       case.absent?.let { compose.onNodeWithText(it, useUnmergedTree = true).assertDoesNotExist() }
     }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun aTitleShowsOnlyOnceItsFirstThreeCharactersFit() {
+    // 1 px narrower than "Onc…" hides the title; as wide shows it: the width alone triggers a new
+    // measure
+    var short by mutableIntStateOf(1)
+    compose.setContent {
+      OncompanionTheme {
+        val density = LocalDensity.current
+        val needed =
+            rememberTextMeasurer().measure("Onc…", MaterialTheme.typography.labelSmall).size.width +
+                with(density) { Spacing.xxs.roundToPx() } * 2
+        Row(Modifier.width(with(density) { (needed - short).toDp() })) {
+          BlockLabel("Oncology check-up", whole = false)
+        }
+      }
+    }
+    val title = compose.onNodeWithText("Oncology check-up", useUnmergedTree = true)
+    title.assertDoesNotExist()
+    short = 0
+    title.assertExists()
   }
 }

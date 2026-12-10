@@ -58,7 +58,7 @@ The theme is called *Morning on the lake*. It is warm and quiet, and Lake Geneva
 
 ## Download
 
-The signed APK is on the [Releases](https://github.com/Oncompanion/Oncompanion/releases) page. A new one is published every Thursday. It requires Android 9 or later.
+The signed APK is on the [Releases](https://github.com/Oncompanion/Oncompanion/releases) page, and [this link](https://github.com/Oncompanion/Oncompanion/releases/latest/download/oncompanion.apk) always downloads the newest one. A new one is published every Thursday. It requires Android 9 or later.
 
 ## For developers
 

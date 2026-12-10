@@ -14,12 +14,15 @@ import com.github.se.oncompanion.domain.reminder.AppointmentReminderSync
 import com.github.se.oncompanion.domain.reminder.AppointmentRemindersProvider
 import com.github.se.oncompanion.domain.reminder.CaregiverAppointmentReminderAccess
 import com.github.se.oncompanion.domain.reminder.CaregiverAppointmentRemindersProvider
+import com.github.se.oncompanion.domain.reminder.CaregiverEventReminderAccess
+import com.github.se.oncompanion.domain.reminder.CaregiverEventRemindersProvider
 import com.github.se.oncompanion.domain.reminder.CaregiverMedicationRemindersProvider
 import com.github.se.oncompanion.domain.reminder.EventReminderSync
 import com.github.se.oncompanion.domain.reminder.EventRemindersProvider
 import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverAppointmentReminders
+import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverEventReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverMedicationReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileEventReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
@@ -50,6 +53,7 @@ import kotlinx.coroutines.launch
  * @property caregiverMedicationSync where scheduling the medication reminders of the patients a
  *   caregiver follows is
  * @property caregiverAppointmentSync the followed patients' appointment scheduling outcome
+ * @property caregiverEventSync the followed patients' confirmed event scheduling outcome
  * @property target what a tapped reminder asks to open, once checked against the signed-in account;
  *   `null` when there is none
  */
@@ -60,11 +64,12 @@ data class RemindersUiState(
     val eventSync: EventReminderSync = EventReminderSync.IDLE,
     val caregiverMedicationSync: MedicationReminderSync = MedicationReminderSync.IDLE,
     val caregiverAppointmentSync: AppointmentReminderSync = AppointmentReminderSync.IDLE,
+    val caregiverEventSync: EventReminderSync = EventReminderSync.IDLE,
 )
 
 /**
  * Keeps the phone's alarms in step with the patient's appointments, medications and confirmed
- * events, and a caregiver's with the medications of the patients they follow, while the app runs,
+ * events, and a caregiver's with shared appointments, medications and events, while the app runs,
  * and checks a tapped reminder against the signed-in account. Owns one collector of each across
  * rotation; no permission dialogs or dependency on a screen's lifetime.
  */
@@ -87,6 +92,10 @@ constructor(
     private val caregiverAccess: CaregiverAppointmentReminderAccess =
         CaregiverAppointmentReminderAccess(auth, profiles),
     private val renewals: Flow<Long> = ReminderRecovery.renewals,
+    private val caregiverEvents: ReconcileCaregiverEventReminders =
+        CaregiverEventRemindersProvider.coordinator,
+    private val caregiverEventAccess: CaregiverEventReminderAccess =
+        CaregiverEventReminderAccess(auth, profiles),
 ) : ViewModel(), SessionMemory {
   private val mutable = MutableStateFlow(RemindersUiState())
   /** Current scheduling outcome and a one-shot navigation target. */
@@ -102,6 +111,11 @@ constructor(
             if (phase == SignOutState.IDLE || phase == SignOutState.COMPLETE) {
               // All categories run independently: a failure in one never stops the others
               coroutineScope {
+                launch {
+                  caregiverEvents.observe(repairUndelivered = true).collect { result ->
+                    mutable.update { it.copy(caregiverEventSync = result) }
+                  }
+                }
                 launch {
                   caregiverAppointments.observe(repairUndelivered = true).collect { result ->
                     mutable.update { it.copy(caregiverAppointmentSync = result) }
@@ -148,8 +162,16 @@ constructor(
               return@collectLatest
             }
             try {
-              if (wanted.kind == ReminderTarget.Kind.CAREGIVER_APPOINTMENT) {
-                caregiverAccess.observe(user.uid, wanted.id).collect { patient ->
+              val access =
+                  when (wanted.kind) {
+                    ReminderTarget.Kind.CAREGIVER_APPOINTMENT ->
+                        caregiverAccess.observe(user.uid, wanted.id)
+                    ReminderTarget.Kind.CAREGIVER_EVENT ->
+                        caregiverEventAccess.observe(user.uid, wanted.id)
+                    else -> null
+                  }
+              if (access != null) {
+                access.collect { patient ->
                   mutable.update {
                     it.copy(
                         target =
