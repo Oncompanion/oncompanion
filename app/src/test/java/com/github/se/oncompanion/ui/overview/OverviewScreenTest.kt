@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.navigation.NavHostController
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.core.app.ApplicationProvider
@@ -109,6 +111,7 @@ import com.github.se.oncompanion.ui.notification.CircleSheetViewModel
 import com.github.se.oncompanion.ui.notification.circleSheetViewModel
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
 import com.github.se.oncompanion.ui.symptom.label
+import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.DarkLakeColors
 import com.github.se.oncompanion.ui.theme.LightLakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
@@ -570,6 +573,50 @@ class OverviewScreenTest {
           dosesPerDay = dosesPerDay,
           taken = taken,
       )
+
+  /**
+   * A long frequency: the dose bar and "0 of 3" go under the chip, never beside it, and the bar
+   * keeps at least half the row's width while "0 of 3" stays on one line. At normal text the count
+   * follows the bar on its line; at [largeText] it goes under the bar.
+   */
+  private fun assertTheDosesSitUnderTheChip(largeText: Boolean) {
+    val frequency = "Three times a day, after meals"
+    setContent(loaded.copy(todayMedications = listOf(medication("a", frequency, dosesPerDay = 3))))
+    fun bounds(node: SemanticsNodeInteraction) = node.getUnclippedBoundsInRoot()
+    val chip = bounds(composeTestRule.onNodeWithText(frequency, useUnmergedTree = true))
+    val bar = bounds(composeTestRule.onNodeWithTag(C.Tag.overviewDoseBar("a"), true))
+    val row = bounds(composeTestRule.onNodeWithTag(C.Tag.overviewMedication("a")))
+    val countNode =
+        composeTestRule.onNodeWithText(
+            context.getString(R.string.overview_doses_taken, 0, 3),
+            useUnmergedTree = true,
+        )
+    val count = bounds(countNode)
+    // Never squeezed by the bar: "0 of 3" stays on one line
+    assertEquals(1, countNode.textLayout().lineCount)
+    assertTrue("the bar (${bar.top}) under the chip (${chip.bottom})", bar.top >= chip.bottom)
+    assertTrue("the bar (${bar.width}) half the row (${row.width})", bar.width >= row.width / 2)
+    if (largeText) {
+      assertTrue("the count (${count.top}) under the bar (${bar.bottom})", count.top >= bar.bottom)
+    } else {
+      assertTrue("the count (${count.left}) after the bar (${bar.right})", count.left >= bar.right)
+      assertTrue(
+          "the count (${count.top}) under the chip (${chip.bottom})",
+          count.top >= chip.bottom,
+      )
+    }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun medications_longFrequency_putsTheDosesUnderTheChip() =
+      assertTheDosesSitUnderTheChip(largeText = false)
+
+  @Test
+  @Config(fontScale = 2f)
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun medications_longFrequency_atLargeText_putsTheDosesUnderTheChip() =
+      assertTheDosesSitUnderTheChip(largeText = true)
 
   @Test
   fun medications_showTheFirstTwo_andMoreOpensPlanning_onlyWhenThereAreMore() {

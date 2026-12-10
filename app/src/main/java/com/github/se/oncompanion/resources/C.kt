@@ -198,6 +198,7 @@ object C {
     const val caregiver_overview_screen = "caregiver_overview_screen"
     const val caregiver_overview_day = "caregiver_overview_day"
     const val caregiver_overview_day_title = "caregiver_overview_day_title"
+    const val caregiver_overview_no_medications = "caregiver_overview_no_medications"
     const val caregiver_overview_shared_only = "caregiver_overview_shared_only"
     /** The day's cards, together, as the guided tour rings them. */
     const val caregiver_overview_shared_day = "caregiver_overview_shared_day"
@@ -461,6 +462,8 @@ object C {
     fun overviewMedication(key: String) = "overview_medication_$key"
 
     fun overviewDoseButton(key: String) = "overview_dose_button_$key"
+
+    fun overviewDoseBar(key: String) = "overview_dose_bar_$key"
 
     /** A check-in tile on the Overview, by its symptom type's name. */
     fun overviewCheckIn(type: String) = "overview_check_in_$type"

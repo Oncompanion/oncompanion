@@ -113,15 +113,13 @@ data class CaregiverOverviewUiState(
     get() = sections.filterValues { it == SectionVisibility.PRIVATE }.keys.toList()
 
   /**
-   * Whether the day shows the medications card: loaded without an error, and with medications to
-   * take today, as on the patient's Overview. Otherwise the Prescriptions tile opens them.
+   * Whether the day shows the medications card: loaded without an error, with Prescriptions shared.
+   * On a day without medications it says so, and its link still opens the prescriptions, so the
+   * caregiver isn't left guessing whether there is nothing to take or nothing loaded.
    */
   val showsMedications: Boolean
     get() =
-        !isLoading &&
-            !hasError &&
-            todayMedications.isNotEmpty() &&
-            sections[CarePermission.PRESCRIPTIONS] == SectionVisibility.SHOWN
+        !isLoading && !hasError && sections[CarePermission.PRESCRIPTIONS] == SectionVisibility.SHOWN
 
   /**
    * Whether "Help Alex" shows: once the day is loaded without an error, and only while the

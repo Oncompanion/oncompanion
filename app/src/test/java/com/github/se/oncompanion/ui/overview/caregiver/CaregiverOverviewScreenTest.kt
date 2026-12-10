@@ -412,7 +412,12 @@ class CaregiverOverviewScreenTest {
     }
 
     compose.onNodeWithTag(OverviewShortcut.SYMPTOMS.testTag).assertDoesNotExist()
-    compose.onNodeWithTag(OverviewShortcut.PRESCRIPTIONS.testTag).performScrollTo().performClick()
+    // Shared prescriptions have the medications card, even on a day without any: no tile for them
+    compose.onNodeWithTag(OverviewShortcut.PRESCRIPTIONS.testTag).assertDoesNotExist()
+    compose
+        .onNodeWithTag(C.Tag.caregiver_overview_prescriptions_link)
+        .performScrollTo()
+        .performClick()
     // Never the care circle, which only the patient manages
     compose
         .onNodeWithText(compose.activity.getString(R.string.care_circle_title))
@@ -489,7 +494,7 @@ class CaregiverOverviewScreenTest {
   }
 
   @Test
-  fun medications_showOnlyWhileThePrescriptionsAreShared_andOnADayWithSome() {
+  fun medications_showOnlyWhileThePrescriptionsAreShared_andSayWhenThereAreNone() {
     var state by
         mutableStateOf(
             shared.copy(sections = sections(PRESCRIPTIONS), todayMedications = medications)
@@ -501,11 +506,22 @@ class CaregiverOverviewScreenTest {
     compose.onNodeWithTag(C.Tag.overview_medications).assertDoesNotExist()
     compose.onNodeWithText("Ondansetron 8 mg").assertDoesNotExist()
 
-    // Shared, on a day without medications: no empty card, the tile stays
+    compose.onNodeWithTag(C.Tag.caregiver_overview_no_medications).assertDoesNotExist()
+
+    // Shared, on a day without medications: the card says so, instead of the tile
     state = shared.copy(sections = sections(PLANNING, SYMPTOMS), todayMedications = emptyList())
     compose.waitForIdle()
-    compose.onNodeWithTag(C.Tag.overview_medications).assertDoesNotExist()
-    compose.onNodeWithTag(OverviewShortcut.PRESCRIPTIONS.testTag).assertExists()
+    compose.onNodeWithTag(C.Tag.overview_medications).assertExists()
+    compose
+        .onNodeWithTag(C.Tag.caregiver_overview_no_medications)
+        .assertTextEquals(compose.activity.getString(R.string.caregiver_overview_no_medications))
+    compose.onNodeWithTag(OverviewShortcut.PRESCRIPTIONS.testTag).assertDoesNotExist()
+
+    // With some, the list and no such line
+    state = shared.copy(sections = sections(PLANNING, SYMPTOMS), todayMedications = medications)
+    compose.waitForIdle()
+    compose.onNodeWithText("Ondansetron 8 mg").assertExists()
+    compose.onNodeWithTag(C.Tag.caregiver_overview_no_medications).assertDoesNotExist()
   }
 
   @Test
@@ -547,14 +563,14 @@ class CaregiverOverviewScreenTest {
           noteSentAt = LocalTime.of(9, 12),
       )
     }
-    // Scrolled to the very end: the last tile sits above the bar, not under its fade
+    // Scrolled to the very end: the day ends above the bar, not under its fade
     compose.onNode(hasScrollAction()).performTouchInput { repeat(4) { swipeUp() } }
     compose.waitForIdle()
 
-    val lastTile =
-        compose.onNodeWithTag(C.Tag.overview_shortcut_prescriptions).getUnclippedBoundsInRoot()
+    val dayEnd =
+        compose.onNodeWithTag(C.Tag.caregiver_overview_shared_day).getUnclippedBoundsInRoot()
     val bar = compose.onNodeWithTag(C.Tag.gentle_note_sent).getUnclippedBoundsInRoot()
-    assertTrue("${lastTile.bottom} over ${bar.top}", lastTile.bottom <= bar.top)
+    assertTrue("${dayEnd.bottom} over ${bar.top}", dayEnd.bottom <= bar.top)
   }
 
   @Test
