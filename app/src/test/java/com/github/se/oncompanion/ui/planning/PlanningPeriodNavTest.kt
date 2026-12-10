@@ -8,6 +8,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -36,10 +39,12 @@ import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import com.github.se.oncompanion.ui.theme.PrimaryLight
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -351,6 +356,43 @@ class PlanningPeriodNavTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun theOpenedEntryIsTintedWhileItFlashes() {
+    val opened = entry("o", "Oncology check-up", today, 16)
+    compose.mainClock.autoAdvance = false
+    render(
+        state(PlanningView.LIST, listOf(opened))
+            .copy(pendingJump = PlanningListJump(today, setOf(opened.key)))
+    )
+    val row = compose.onNodeWithTag(C.Tag.planningItem(opened.key))
+    compose.mainClock.advanceTimeBy(FLASH_HOLD_MS / 2)
+    val lit = row.captureToImage().averageColor()
+    compose.mainClock.advanceTimeBy(FLASH_HOLD_MS + FLASH_FADE_MS + 100)
+    val after = row.captureToImage().averageColor()
+    // The primary color lies over the row, then fades away
+    assertTrue("$lit vs $after", lit.distanceTo(PrimaryLight) < after.distanceTo(PrimaryLight))
+    assertTrue("$lit vs $after", lit.distanceTo(after) > FLASH_TINT)
+  }
+
+  private fun ImageBitmap.averageColor(): Color {
+    val pixels = toPixelMap()
+    var red = 0f
+    var green = 0f
+    var blue = 0f
+    for (x in 0 until width) for (y in 0 until height) {
+      val pixel = pixels[x, y]
+      red += pixel.red
+      green += pixel.green
+      blue += pixel.blue
+    }
+    val count = (width * height).toFloat()
+    return Color(red / count, green / count, blue / count)
+  }
+
+  private fun Color.distanceTo(other: Color) =
+      abs(red - other.red) + abs(green - other.green) + abs(blue - other.blue)
+
+  @Test
   fun theFlashBringsTheOpenedEntryToTheTopOfTheList() {
     // Every kind of row before it: the header (at 200 %), the error card, both sections
     val note =
@@ -473,3 +515,6 @@ class PlanningPeriodNavScreenTest {
     compose.runOnIdle { assertEquals(null, vm.uiState.value.pendingJump) }
   }
 }
+
+/** How much the flash changes a row's average color, summed over red, green and blue, at least. */
+private const val FLASH_TINT = 0.05f

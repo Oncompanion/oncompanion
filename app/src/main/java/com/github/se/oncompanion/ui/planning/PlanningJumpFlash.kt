@@ -64,8 +64,11 @@ internal fun rememberJumpFlash(
     onJumpShown: (PlanningListJump) -> Unit,
 ): JumpFlash {
   val flash = remember { JumpFlash() }
+  // The flash plays with the list as it is then: its entries, its scroll and its header
   val currentOnJumpShown by rememberUpdatedState(onJumpShown)
   val currentState by rememberUpdatedState(state)
+  val currentList by rememberUpdatedState(listState)
+  val currentHasHeader by rememberUpdatedState(hasHeader)
   // Clearing the jump changes [PlanningUiState.pendingJump]: the flash plays on its own key, so
   // clearing it doesn't cancel it
   var playing by remember { mutableStateOf<PlanningListJump?>(null) }
@@ -78,9 +81,9 @@ internal fun rememberJumpFlash(
   LaunchedEffect(playing) {
     val shown = playing ?: return@LaunchedEffect
     val keys = shown.keys.intersect(currentState.items.map { it.key }.toSet())
-    val index = agendaIndex(currentState, hasHeader) { it.key in keys }
+    val index = agendaIndex(currentState, currentHasHeader) { it.key in keys }
     if (index < 0) return@LaunchedEffect
-    listState.animateScrollToItem(index)
+    currentList.animateScrollToItem(index)
     flash.play(keys)
   }
   return flash

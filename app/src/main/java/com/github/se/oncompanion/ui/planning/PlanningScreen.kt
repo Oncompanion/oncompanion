@@ -512,7 +512,7 @@ internal fun PlanningAgenda(
     doseActions: DoseActions? = null,
     header: (@Composable () -> Unit)? = null,
     caregiverOf: String? = null,
-    onJumpShown: (PlanningListJump) -> Unit = {},
+    onJumpShown: (PlanningListJump) -> Unit,
 ) {
   // Save scrolling with the tab, but start at the top when a different day is selected.
   val listState =
