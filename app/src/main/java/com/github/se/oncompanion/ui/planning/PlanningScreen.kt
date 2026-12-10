@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -748,6 +749,11 @@ private fun PlanningHourGrid(
             )
           }
           if (state.hasError) PlanningErrorCard(errorTitle, actions.onRetry)
+          // Nothing planned on these days, once read: a card over the empty hours says so
+          val isEmpty =
+              !state.isLoading &&
+                  !state.hasError &&
+                  !hasGridEntries(state.itemsByDay, state.gridDays, zoneId)
           PlanningGrid(
               state.view,
               state.gridDays,
@@ -758,9 +764,23 @@ private fun PlanningHourGrid(
               locale,
               now = now,
               onOpenInList = actions.onOpenInList,
-              modifier = if (scrolls) Modifier.height(viewport) else Modifier.weight(1f),
+              modifier =
+                  (if (scrolls) Modifier.height(viewport) else Modifier.weight(1f)).periodSwipe(
+                      state,
+                      actions,
+                  ),
               gridEnd = gridEnd,
-          )
+          ) {
+            // Below the time, which the grid opens a third of the way down
+            if (isEmpty) {
+              NothingPlannedCard(
+                  state.view,
+                  state.nextEntry,
+                  zoneId,
+                  Modifier.align(EMPTY_CARD_ALIGNMENT).padding(horizontal = Spacing.md),
+              )
+            }
+          }
         }
       }
     }
@@ -855,3 +875,6 @@ private val ROW_MAX_WIDTH = 512.dp
 
 /** Room kept at the end of a compact row for the floating Add button beside it. */
 private val FLOATING_ADD_ROOM = 88.dp
+
+/** Where an empty grid's card lies over its days: three quarters down, below the time. */
+private val EMPTY_CARD_ALIGNMENT = BiasAlignment(0f, 0.5f)

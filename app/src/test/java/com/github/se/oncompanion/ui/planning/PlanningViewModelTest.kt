@@ -306,8 +306,9 @@ class PlanningViewModelTest {
         vm.selectDate(LocalDate.of(2026, 10, 25))
         drain()
         val range = repository.ranges.last()
+        // Summer time at the start, winter time at the end of the weeks after it
         assertEquals(Instant.parse("2026-10-18T22:00:00Z"), range.startInclusive)
-        assertEquals(Instant.parse("2026-10-25T23:00:00Z"), range.endExclusive)
+        assertEquals(Instant.parse("2026-12-20T23:00:00Z"), range.endExclusive)
       }
 
   @Test
@@ -900,12 +901,13 @@ class PlanningViewModelTest {
         val repository = FakePlanningRepository()
         val vm = PlanningViewModel(ownPlanning(repository), clock, zone, SavedStateHandle())
         drain()
-        // view -> first and last loaded days, or null when no new read is needed
+        // view -> first and last loaded days, or null when no new read is needed. The hour grids
+        // also load the weeks after them, for an empty period's next entry
         val cases =
             listOf(
                 PlanningView.LIST to null,
-                PlanningView.WEEK to ("2026-09-28" to "2026-10-05"),
-                PlanningView.THREE_DAYS to ("2026-10-02" to "2026-10-05"),
+                PlanningView.WEEK to ("2026-09-28" to "2026-11-30"),
+                PlanningView.THREE_DAYS to ("2026-10-02" to "2026-11-30"),
                 PlanningView.MONTH to ("2026-09-28" to "2026-11-02"),
                 PlanningView.LIST to ("2026-09-04" to "2026-11-28"),
             )
@@ -1270,16 +1272,18 @@ class PlanningViewModelTest {
                     vm::showEarlier,
                     listOf(friday, monday, later) to listOf(earlier, friday, monday, later),
                 ),
-                // The week is within the List's days: its entries stay, cut to the week
+                // The week and the weeks after it are within the List's days: their entries stay,
+                // cut
+                // to them
                 Triple(
                     "list to week",
                     { vm.selectView(PlanningView.WEEK) },
-                    listOf(friday) to listOf(friday),
+                    listOf(friday, monday) to listOf(friday, monday),
                 ),
                 Triple(
                     "week to list",
                     { vm.selectView(PlanningView.LIST) },
-                    listOf(friday) to listOf(earlier, friday, monday, later),
+                    listOf(friday, monday) to listOf(earlier, friday, monday, later),
                 ),
             )
         for ((name, step, expected) in cases) {
@@ -1359,9 +1363,10 @@ class PlanningViewModelTest {
                 Triple(
                     "list to week",
                     { vm.selectView(PlanningView.WEEK) },
-                    false to "2027-05-31..2027-06-07",
+                    false to "2027-05-31..2027-07-28",
                 ),
-                Triple("next week", vm::nextPeriod, false to null),
+                // The next week's days overlap the weeks already read after this one
+                Triple("next week", vm::nextPeriod, false to "2027-06-07..2027-08-02"),
             )
         for ((name, step, expected) in cases) {
           val (failsNext, readWhileLoading) = expected
@@ -1834,6 +1839,56 @@ class PlanningViewModelTest {
           )
         } finally {
           marking.cancel()
+        }
+      }
+
+  @Test
+  fun anHourGrid_leavesUnseenTheNewsAboutEntriesAfterItsDays_thoughItLoadsThem() =
+      runTest(dispatcher) {
+        for (view in listOf(PlanningView.WEEK, PlanningView.THREE_DAYS)) {
+          val auth = FakeAuthRepository { AuthUser(it) }
+          auth.signInWithGoogle("alex")
+          val notifications = FakeNotificationRepository { clock.instant() }
+          val shown = news(NotificationKind.APPOINTMENT_ADDED, "blood-test")
+          val later = news(NotificationKind.APPOINTMENT_ADDED, "scan")
+          for (n in listOf(shown, later)) notifications.deliver("alex", n)
+          val repository = FakePlanningRepository()
+          // Today, then weeks after the grid's days: loaded for the empty card, not on screen
+          repository.items.value =
+              listOf(
+                  item("blood-test", "2026-10-02T08:00:00Z"),
+                  item("scan", "2026-10-20T08:00:00Z"),
+              )
+          val vm =
+              PlanningViewModel(
+                  ownPlanning(repository, auth),
+                  clock,
+                  zone,
+                  SavedStateHandle(),
+                  authRepository = auth,
+                  notificationRepository = notifications,
+              )
+          vm.selectView(view)
+          drain()
+
+          val marking = vm.markSeenWhileShown()
+          try {
+            drain()
+            assertEquals(
+                view.name,
+                PlanningSource.Appointment("scan"),
+                vm.uiState.value.nextEntry?.source,
+            )
+            val seen = notifications.notificationsOf("alex").associate { it.id to it.seen }
+            assertEquals(view.name, mapOf(shown.id to true, later.id to false), seen)
+
+            // Once its day is on screen, its news is seen
+            vm.selectDate(LocalDate.parse("2026-10-20"))
+            drain()
+            assertTrue(view.name, notifications.notificationsOf("alex").all { it.seen })
+          } finally {
+            marking.cancel()
+          }
         }
       }
 

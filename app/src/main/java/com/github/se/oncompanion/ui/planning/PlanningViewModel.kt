@@ -112,9 +112,52 @@ data class PlanningUiState(
   val view: PlanningView
     get() = period.view
 
-  /** The days loaded in [zoneId]: the [listWindow] in List, else the [period]'s range. */
+  /**
+   * The days loaded in [zoneId]: the [listWindow] in List, the [period]'s range in Month, and in an
+   * hour grid its days and the [NEXT_ENTRY_WEEKS] weeks after them, so an empty period can say what
+   * comes next ([nextEntry]).
+   */
   fun loadedRange(zoneId: ZoneId): PlanningRange =
-      if (view == PlanningView.LIST) listWindow.range(zoneId) else period.range(zoneId)
+      when (view) {
+        PlanningView.LIST -> listWindow.range(zoneId)
+        PlanningView.MONTH -> period.range(zoneId)
+        PlanningView.THREE_DAYS,
+        PlanningView.WEEK ->
+            PlanningRange(
+                period.loadStart,
+                minOf(nextEntryEnd, PlanningDates.END_OF_MAX_DAY),
+                zoneId,
+            )
+      }
+
+  /** The day after the last one [nextEntry] looks at. */
+  private val nextEntryEnd: LocalDate
+    get() = minOf(period.end, PlanningDates.END_OF_MAX_DAY).plusWeeks(NEXT_ENTRY_WEEKS)
+
+  /**
+   * In an hour grid, the first appointment or event that starts after its days, within
+   * [NEXT_ENTRY_WEEKS] weeks, which its empty card names; null when there is none.
+   */
+  val nextEntry: PlanningItem?
+    get() =
+        itemsByDay
+            .filterKeys { it >= period.end && it < nextEntryEnd }
+            .values
+            .flatten()
+            .firstOrNull { it.timing is PlanningTiming.Timed }
+
+  /**
+   * The entries on screen: all of [itemsByDay] in List and Month, and in an hour grid those up to
+   * the end of its [period], not of the weeks after it that [nextEntry] looks through.
+   */
+  val shownItems: List<PlanningItem>
+    get() =
+        when (view) {
+          PlanningView.LIST,
+          PlanningView.MONTH -> itemsByDay.values.flatten()
+          PlanningView.THREE_DAYS,
+          PlanningView.WEEK -> itemsByDay.filterKeys { it < period.end }.values.flatten()
+        }
 
   /** The Monday of the selected day's week, which the List view's strip shows. */
   val weekStart: LocalDate
@@ -342,9 +385,9 @@ class PlanningViewModel(
    * While the patient's Planning is on screen, marks as seen their news about the appointments and
    * the confirmed events it lists (a caregiver added or confirmed them), until the returned job is
    * cancelled: those listed now, then each one listed later. One that isn't listed stays unseen
-   * until it is: not on the phone, or outside the days loaded (the List's window, or the grid's
-   * period). The screen runs it while it is shown. Does nothing for a caregiver, whose news is
-   * never about the patient's planning.
+   * until it is: not on the phone, or outside the days shown ([PlanningUiState.shownItems]). The
+   * screen runs it while it is shown. Does nothing for a caregiver, whose news is never about the
+   * patient's planning.
    */
   fun markSeenWhileShown(): Job = viewModelScope.launch {
     if (patientUid == null) {
@@ -363,9 +406,7 @@ class PlanningViewModel(
         notificationRepository.unseenListedIn(
             section,
             authRepository,
-            mutableState.map { state ->
-              state.itemsByDay.values.flatten().mapNotNull { idOf(it.source) }.toSet()
-            },
+            mutableState.map { state -> state.shownItems.mapNotNull { idOf(it.source) }.toSet() },
         )
     )
   }
@@ -613,6 +654,9 @@ internal fun List<PlanningItem>.groupedByDay(zoneId: ZoneId): Map<LocalDate, Lis
       .toSortedMap()
       .mapValues { (_, items) -> items.sortedWith(agendaOrder) }
 }
+
+/** How many weeks after an empty 3 days or week its card looks for the next entry. */
+internal const val NEXT_ENTRY_WEEKS = 8L
 
 /** Keeps the minute ticking through a rotation instead of starting it again. */
 private const val STOP_TIMEOUT_MS = 5_000L
