@@ -588,10 +588,9 @@ class M2EndToEndTest {
     }
     // The patient learns of both in "Your circle": the deleted one by its medication, with
     // nothing to open, and the edited one as it is now, with its link
-    ui.open(C.Tag.prescriptions_back_button, caregiverTitle())
-    signOutThroughProfile()
-    credentials.select(patient)
-    ui.open(C.Tag.google_sign_in_button, patientGreeting())
+    ui.open(C.Tag.prescriptions_back_button, journey.caregiverTitle())
+    journey.signOutThroughProfile()
+    journey.signIn(patient, journey.patientGreeting())
     val deleted = C.Tag.circleSheetCard("PRESCRIPTION_DELETED_$prescriptionId")
     ui.open(C.Tag.circle_button, hasTestTag(deleted))
     ui.waitFor(hasText("Fictional medication") and hasAnyAncestor(hasTestTag(deleted)))
