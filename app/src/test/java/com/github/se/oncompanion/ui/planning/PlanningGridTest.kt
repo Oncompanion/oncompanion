@@ -6,6 +6,9 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
@@ -84,12 +87,22 @@ class PlanningGridTest {
     }
   }
 
-  private fun show(items: List<PlanningItem>, fontScale: Float = 1f, darkTheme: Boolean = false) {
-    compose.setContent { Grid(items, fontScale, darkTheme) }
+  private fun show(
+      items: List<PlanningItem>,
+      fontScale: Float = 1f,
+      darkTheme: Boolean = false,
+      view: PlanningView = PlanningView.WEEK,
+  ) {
+    compose.setContent { Grid(items, fontScale, darkTheme, view) }
   }
 
   @Composable
-  private fun Grid(items: List<PlanningItem>, fontScale: Float = 1f, darkTheme: Boolean = false) {
+  private fun Grid(
+      items: List<PlanningItem>,
+      fontScale: Float = 1f,
+      darkTheme: Boolean = false,
+      view: PlanningView = PlanningView.WEEK,
+  ) {
     OncompanionTheme(darkTheme = darkTheme) {
       colors = MaterialTheme.colorScheme
       val density = LocalDensity.current
@@ -99,8 +112,8 @@ class PlanningGridTest {
           LocalDateTimeFormats provides DateTimeFormats(Locale.ENGLISH, "dd/MM/uuuu", true),
       ) {
         PlanningGrid(
-            view = PlanningView.WEEK,
-            days = week,
+            view = view,
+            days = if (view == PlanningView.WEEK) week else week.take(3),
             itemsByDay = items.groupBy { it.timing.dateIn(zone) },
             sizes = HourGridSizes,
             today = monday,
@@ -248,5 +261,29 @@ class PlanningGridTest {
     // TalkBack still reads both in full
     block(event).assertContentDescriptionEquals("30/11/2026, Support event, Walk, 10:00 to 12:00")
     more(appointment).assertContentDescriptionEquals("30/11/2026, 1 more entry: Oncology")
+  }
+
+  @Test
+  fun onlyAWeekAtALargeFontShrinksTheDayNamesToALetter() {
+    // Monday 30 November's name, as each grid writes it, and the one it must not write
+    data class Case(
+        val view: PlanningView,
+        val fontScale: Float,
+        val name: String,
+        val absent: String?,
+    )
+    val cases =
+        listOf(
+            Case(PlanningView.THREE_DAYS, 2f, "Mon", absent = "M"),
+            Case(PlanningView.WEEK, 2f, "M", absent = "Mon"),
+            Case(PlanningView.WEEK, 1f, "Mon", absent = "M"),
+        )
+    var shown by mutableStateOf(cases.first())
+    compose.setContent { Grid(emptyList(), shown.fontScale, view = shown.view) }
+    for (case in cases) {
+      shown = case
+      compose.onNodeWithText(case.name, useUnmergedTree = true).assertExists()
+      case.absent?.let { compose.onNodeWithText(it, useUnmergedTree = true).assertDoesNotExist() }
+    }
   }
 }
