@@ -115,18 +115,19 @@ internal fun MedicationRow(medication: TodayMedication, actions: DoseActions?) {
 @Composable
 internal fun DosesLine(medication: TodayMedication, readOnly: Boolean) {
   val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+  val bar = Modifier.testTag(C.Tag.overviewDoseBar(medication.key))
   Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
     frequencyLabel(medication)?.let { FrequencyChip(it) }
     medication.dosesPerDay?.let { doses ->
       if (largeText) {
-        DoseBar(doses, medication.taken, Modifier.fillMaxWidth(), SEGMENT_HEIGHT)
+        DoseBar(doses, medication.taken, bar.fillMaxWidth(), SEGMENT_HEIGHT)
         DosesTaken(medication, readOnly)
       } else {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-          DoseBar(doses, medication.taken, Modifier.weight(1f), SEGMENT_HEIGHT)
+          DoseBar(doses, medication.taken, bar.weight(1f), SEGMENT_HEIGHT)
           DosesTaken(medication, readOnly)
         }
       }

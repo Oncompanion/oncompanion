@@ -463,6 +463,8 @@ object C {
 
     fun overviewDoseButton(key: String) = "overview_dose_button_$key"
 
+    fun overviewDoseBar(key: String) = "overview_dose_bar_$key"
+
     /** A check-in tile on the Overview, by its symptom type's name. */
     fun overviewCheckIn(type: String) = "overview_check_in_$type"
 
