@@ -18,13 +18,13 @@ import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.auth.signedIn
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -61,9 +61,6 @@ class SymptomSummaryViewModelTest {
           types = listOf(SymptomType.FATIGUE),
           occurredAt = Instant.parse(occurredAt),
       )
-
-  private fun signedIn(user: AuthUser = AuthUser(uid = "alice")) =
-      FakeAuthRepository(onSignIn = { user }).also { runBlocking { it.signInWithGoogle("token") } }
 
   private fun viewModel(appointmentId: String? = null, auth: AuthRepository = signedIn()) =
       SymptomSummaryViewModel(

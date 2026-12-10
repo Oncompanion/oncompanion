@@ -7,7 +7,6 @@ import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.domain.carecircle.followedPatientAccess
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
-import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
@@ -17,6 +16,8 @@ import com.github.se.oncompanion.model.symptom.SymptomRepositoryProvider
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.ui.VirtualClock
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.auth.signedIn
+import com.github.se.oncompanion.ui.runTestOnVirtualMain
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -24,16 +25,9 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.time.Duration.Companion.minutes
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -73,11 +67,6 @@ class SymptomJournalViewModelTest {
           intensity = 5,
           occurredAt = Instant.parse(occurredAt),
       )
-
-  private fun signedIn(uid: String = "alice") =
-      FakeAuthRepository(onSignIn = { AuthUser(uid = uid) }).also {
-        runBlocking { it.signInWithGoogle("token") }
-      }
 
   /** The signed-in patient's care circle. */
   private val circle = FakeCareCircleRepository()
@@ -162,20 +151,6 @@ class SymptomJournalViewModelTest {
 
     assertEquals(LocalDate.of(2026, 10, 5), day.date)
     assertEquals(LocalTime.of(1, 30), day.entries.single().time)
-  }
-
-  /**
-   * Runs [test] with `viewModelScope` on the test's virtual time, so the date alarm, which runs
-   * there, can be fast-forwarded.
-   */
-  @OptIn(ExperimentalCoroutinesApi::class)
-  private fun runTestOnVirtualMain(test: suspend TestScope.() -> Unit) = runTest {
-    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-    try {
-      test()
-    } finally {
-      Dispatchers.resetMain()
-    }
   }
 
   @Test

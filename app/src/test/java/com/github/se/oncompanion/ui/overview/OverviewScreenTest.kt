@@ -94,6 +94,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertSameColor
+import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
 import com.github.se.oncompanion.ui.colorAt
@@ -281,12 +282,6 @@ class OverviewScreenTest {
     return navigationActions
   }
 
-  private fun assertTextInside(text: String, parentTag: String) {
-    composeTestRule
-        .onNode(hasText(text) and hasAnyAncestor(hasTestTag(parentTag)), useUnmergedTree = true)
-        .assertExists()
-  }
-
   // ----- Greeting -----
 
   @Test
@@ -408,7 +403,7 @@ class OverviewScreenTest {
   fun caregiverEmptyDay_showsNoAppointment_andNothingToday() {
     setCaregiverDay(loaded)
     composeTestRule.onNodeWithTag(C.Tag.overview_no_appointment).assertIsDisplayed()
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.overview_no_appointment),
         C.Tag.overview_no_appointment,
     )
@@ -422,9 +417,9 @@ class OverviewScreenTest {
 
     val card = C.Tag.overview_next_appointment
     composeTestRule.onNodeWithTag(card).assertIsDisplayed()
-    assertTextInside("Oncology check-up", card)
-    assertTextInside("Tomorrow, Oct 4, 2026 · 9:30 AM", card)
-    assertTextInside("HUG, Oncology day unit", card)
+    composeTestRule.assertTextInside("Oncology check-up", card)
+    composeTestRule.assertTextInside("Tomorrow, Oct 4, 2026 · 9:30 AM", card)
+    composeTestRule.assertTextInside("HUG, Oncology day unit", card)
   }
 
   @Test
@@ -438,7 +433,7 @@ class OverviewScreenTest {
         .forEach { (time, shown) ->
           state = loaded.copy(nextAppointment = appointment.copy(dateTime = time, place = null))
           composeTestRule.waitForIdle()
-          assertTextInside(shown, C.Tag.overview_next_appointment)
+          composeTestRule.assertTextInside(shown, C.Tag.overview_next_appointment)
         }
   }
 
@@ -456,10 +451,10 @@ class OverviewScreenTest {
     entries.forEach { entry ->
       val row = C.Tag.overviewTodayItem(entry.key)
       composeTestRule.onNodeWithTag(row).performScrollTo().assertIsDisplayed()
-      assertTextInside(entry.title, row)
-      assertTextInside(entry.subtitle!!, row)
+      composeTestRule.assertTextInside(entry.title, row)
+      composeTestRule.assertTextInside(entry.subtitle!!, row)
     }
-    assertTextInside("8:00 AM", C.Tag.overviewTodayItem("med"))
+    composeTestRule.assertTextInside("8:00 AM", C.Tag.overviewTodayItem("med"))
     composeTestRule
         .onNode(
             hasContentDescription(context.getString(R.string.overview_done)) and
@@ -467,7 +462,10 @@ class OverviewScreenTest {
             useUnmergedTree = true,
         )
         .assertExists()
-    assertTextInside(context.getString(R.string.overview_next), C.Tag.overviewTodayItem("yoga"))
+    composeTestRule.assertTextInside(
+        context.getString(R.string.overview_next),
+        C.Tag.overviewTodayItem("yoga"),
+    )
   }
 
   // ----- Screen wired to the ViewModel and navigation -----
@@ -501,11 +499,11 @@ class OverviewScreenTest {
             FakePlanningRepository().apply { items.value = listOf(yoga, checkUp, ondansetron) }
         )
 
-    assertTextInside("Gentle yoga for patients", C.Tag.overview_next_up)
-    assertTextInside("10:00 AM · Wellness center", C.Tag.overview_next_up)
+    composeTestRule.assertTextInside("Gentle yoga for patients", C.Tag.overview_next_up)
+    composeTestRule.assertTextInside("10:00 AM · Wellness center", C.Tag.overview_next_up)
     val medication = C.Tag.overviewMedication(ondansetron.key)
-    assertTextInside("Ondansetron 8 mg", medication)
-    assertTextInside("Twice a day", medication)
+    composeTestRule.assertTextInside("Ondansetron 8 mg", medication)
+    composeTestRule.assertTextInside("Twice a day", medication)
     composeTestRule.onNodeWithTag(C.Tag.overview_next_appointment).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.overview_today_list).assertDoesNotExist()
 
@@ -635,7 +633,7 @@ class OverviewScreenTest {
       val title =
           if (count > 2) context.getString(R.string.overview_today_medications_count, count)
           else context.getString(R.string.overview_today_medications)
-      assertTextInside(title, C.Tag.overview_medications)
+      composeTestRule.assertTextInside(title, C.Tag.overview_medications)
       val more = composeTestRule.onNodeWithTag(C.Tag.overview_more_medications)
       if (count > 2) more.assertTextContains("3 more").assertHeightIsAtLeast(48.dp).performClick()
       else more.assertDoesNotExist()
@@ -839,7 +837,7 @@ class OverviewScreenTest {
       OverviewContent(state, {}, onOpenPlanning = { openedPlanning++ }, {}, {})
     }
 
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.overview_nothing_today),
         C.Tag.overview_nothing_planned,
     )
@@ -855,11 +853,11 @@ class OverviewScreenTest {
             todayEntries = listOf(entry("a", 8, TodayItemStatus.DONE, TodayItemKind.APPOINTMENT))
         )
     composeTestRule.waitForIdle()
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.overview_nothing_else_today),
         C.Tag.overview_nothing_planned,
     )
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.overview_nothing_else_today_hint),
         C.Tag.overview_nothing_planned,
     )
@@ -933,7 +931,10 @@ class OverviewScreenTest {
             todayEntries = listOf(entry("chemo", 9, TodayItemStatus.NOW, TodayItemKind.APPOINTMENT))
         )
     )
-    assertTextInside(context.getString(R.string.overview_now), C.Tag.overviewTodayItem("chemo"))
+    composeTestRule.assertTextInside(
+        context.getString(R.string.overview_now),
+        C.Tag.overviewTodayItem("chemo"),
+    )
   }
 
   @Test
@@ -942,7 +943,7 @@ class OverviewScreenTest {
         loaded.copy(todayEntries = listOf(entry("med", null, null, TodayItemKind.MEDICATION)))
     )
     val row = C.Tag.overviewTodayItem("med")
-    assertTextInside(context.getString(R.string.overview_no_set_time), row)
+    composeTestRule.assertTextInside(context.getString(R.string.overview_no_set_time), row)
     listOf(R.string.overview_next, R.string.overview_now).forEach {
       composeTestRule
           .onNode(
@@ -964,7 +965,7 @@ class OverviewScreenTest {
                 )
         )
     )
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.added_by_not_confirmed, "Sam"),
         C.Tag.overviewTodayItem("med"),
     )
@@ -1242,7 +1243,10 @@ class OverviewScreenTest {
   fun checkIn_eachTileOpensTheSheetWithItsSymptomPicked_andMoreOpensItEmpty() {
     val navigationActions = setOverviewScreen()
 
-    assertTextInside(context.getString(R.string.overview_check_in_title), C.Tag.overview_check_in)
+    composeTestRule.assertTextInside(
+        context.getString(R.string.overview_check_in_title),
+        C.Tag.overview_check_in,
+    )
     val labels = listOf("Fatigue", "Nausea", "Pain", "Headache", "Fever", "More…")
     labels.zip(checkInTileTags).zip(checkInTypes + null).forEach { (tile, picked) ->
       val (label, tag) = tile
@@ -1748,7 +1752,7 @@ class OverviewScreenTest {
     composeTestRule.runOnUiThread(show)
 
     composeTestRule.onNodeWithTag(C.Tag.overview_header).assertIsDisplayed()
-    assertTextInside(appointment.title, C.Tag.overview_next_up)
+    composeTestRule.assertTextInside(appointment.title, C.Tag.overview_next_up)
   }
 
   @Test

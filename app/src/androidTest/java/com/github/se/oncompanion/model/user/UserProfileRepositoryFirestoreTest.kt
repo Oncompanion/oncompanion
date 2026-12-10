@@ -10,6 +10,7 @@ import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.assertEachRejectionIsReported
 import com.github.se.oncompanion.utils.assertReturnsOffline
 import com.github.se.oncompanion.utils.assertReturnsWithoutServer
+import com.github.se.oncompanion.utils.assertSameContent
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -75,10 +76,8 @@ class UserProfileRepositoryFirestoreTest {
   private fun userDoc(uid: String): DocumentReference =
       db.collection(UserProfileRepositoryFirestore.COLLECTION).document(uid)
 
-  private fun assertSameContent(expected: UserProfile, actual: UserProfile?) {
-    assertNotNull(actual)
-    assertEquals(expected.copy(createdAt = null), actual!!.copy(createdAt = null))
-  }
+  private fun assertSameContent(expected: UserProfile, actual: UserProfile?) =
+      assertSameContent(expected, actual) { it.copy(createdAt = null) }
 
   /** Waits until every pending write was acknowledged or rejected by the server. */
   private suspend fun awaitServerAck() {

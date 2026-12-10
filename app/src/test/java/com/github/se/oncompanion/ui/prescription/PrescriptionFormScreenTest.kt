@@ -58,7 +58,6 @@ import com.github.se.oncompanion.domain.medication.ReminderTimes
 import com.github.se.oncompanion.domain.medication.scan.MedicationDetail
 import com.github.se.oncompanion.domain.medication.scan.ScannedField
 import com.github.se.oncompanion.domain.medication.toDraft
-import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
@@ -70,7 +69,7 @@ import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertSameColor
-import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.auth.signedIn
 import com.github.se.oncompanion.ui.colorAt
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
@@ -80,12 +79,13 @@ import com.github.se.oncompanion.ui.theme.DarkLakeColors
 import com.github.se.oncompanion.ui.theme.LightLakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.StoneColors
+import com.github.se.oncompanion.ui.waitForNoText
+import com.github.se.oncompanion.ui.waitForText
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -250,18 +250,6 @@ class PrescriptionFormScreenTest {
         )
       }
       if (themed) OncompanionTheme { content() } else content()
-    }
-  }
-
-  private fun waitForText(text: String) {
-    composeTestRule.waitUntil(5_000) {
-      composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
-    }
-  }
-
-  private fun waitForNoText(text: String) {
-    composeTestRule.waitUntil(10_000) {
-      composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
     }
   }
 
@@ -556,8 +544,8 @@ class PrescriptionFormScreenTest {
         )
     for ((error, message) in cases) {
       composeTestRule.runOnIdle { uiState = filled.copy(error = error) }
-      waitForText(string(message))
-      waitForNoText(string(message))
+      composeTestRule.waitForText(string(message))
+      composeTestRule.waitForNoText(string(message))
     }
 
     assertEquals(listOf("errorShown", "errorShown"), events)
@@ -1015,7 +1003,7 @@ class PrescriptionFormScreenTest {
             PrescriptionFormError.ALREADY_CONFIRMED to R.string.prescription_form_already_confirmed,
         )) {
       composeTestRule.runOnIdle { uiState = toConfirm.copy(error = error) }
-      waitForText(string(message))
+      composeTestRule.waitForText(string(message))
     }
   }
 
@@ -1100,12 +1088,6 @@ class PrescriptionFormScreenTest {
   private val clock = Clock.fixed(date.atTime(9, 30).atZone(zone).toInstant(), zone)
   private val medications = FakeMedicationRepository()
 
-  /** An auth repository with [uid] signed in. */
-  private fun signedIn() =
-      FakeAuthRepository(onSignIn = { AuthUser(uid = uid) }).also {
-        runBlocking { it.signInWithGoogle("token") }
-      }
-
   /**
    * Shows PrescriptionFormScreen with its view model, for a signed-in user, correcting the saved
    * prescription [prescriptionId] if given.
@@ -1113,7 +1095,7 @@ class PrescriptionFormScreenTest {
   private fun setScreen(prescriptionId: String? = null) {
     val viewModel =
         PrescriptionFormViewModel(
-            signedIn(),
+            signedIn(uid),
             medications,
             clock = clock,
             prescriptionId = prescriptionId,
@@ -1373,7 +1355,7 @@ class PrescriptionFormScreenTest {
         savedBefore.toDraft().let {
           it.copy(medications = it.medications.map { m -> m.copy(id = null) })
         }
-    val viewModel = PrescriptionFormViewModel(signedIn(), medications, initialDraft = draft)
+    val viewModel = PrescriptionFormViewModel(signedIn(uid), medications, initialDraft = draft)
     val rotate = showRotatable(viewModel)
     composeTestRule.onNodeWithTag(C.Tag.prescription_form_save_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.prescription_already_saved_dialog).assertIsDisplayed()
@@ -1387,7 +1369,7 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun phoneRotated_whileTyping_keepsWhatWasTyped() {
-    val viewModel = PrescriptionFormViewModel(signedIn(), FakeMedicationRepository())
+    val viewModel = PrescriptionFormViewModel(signedIn(uid), FakeMedicationRepository())
     val rotate = showRotatable(viewModel)
     field(C.Tag.prescription_form_prescribed_by_field).performTextInput("Dr. Martin")
     field(C.Tag.prescription_form_medication_name_field).performTextInput("Ondansetron 8 mg")
@@ -1855,7 +1837,7 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun eachChange_reachesTheViewModel() {
-    val viewModel = PrescriptionFormViewModel(signedIn(), FakeMedicationRepository())
+    val viewModel = PrescriptionFormViewModel(signedIn(uid), FakeMedicationRepository())
     composeTestRule.setContent {
       PrescriptionFormScreen(viewModel = viewModel, onClose = {}, onSaved = {})
     }
@@ -1878,7 +1860,7 @@ class PrescriptionFormScreenTest {
 
   @Test
   fun phoneRotated_keepsTheReminders() {
-    val viewModel = PrescriptionFormViewModel(signedIn(), FakeMedicationRepository())
+    val viewModel = PrescriptionFormViewModel(signedIn(uid), FakeMedicationRepository())
     val rotate = showRotatable(viewModel)
     field(C.Tag.prescription_form_frequency_field).performTextInput("Twice a day")
     node(C.Tag.medication_reminders_switch).performScrollTo().performClick()

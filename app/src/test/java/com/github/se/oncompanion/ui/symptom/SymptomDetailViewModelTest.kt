@@ -18,6 +18,7 @@ import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.auth.signedIn
 import com.github.se.oncompanion.ui.common.DeletePhase
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
@@ -46,11 +47,6 @@ class SymptomDetailViewModelTest {
           occurredAt = Instant.parse("2026-10-05T08:00:00Z"),
           notes = "After the walk",
       )
-
-  private fun signedIn(uid: String = "alice") =
-      FakeAuthRepository(onSignIn = { AuthUser(uid = uid) }).also {
-        runBlocking { it.signInWithGoogle("token") }
-      }
 
   private fun viewModel(
       id: String = "s1",
