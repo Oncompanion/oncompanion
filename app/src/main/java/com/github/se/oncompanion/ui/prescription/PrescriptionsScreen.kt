@@ -234,7 +234,7 @@ fun PrescriptionsContent(
                     addButtons =
                         if (addAtListEnd) {
                           {
-                            AddButtons(
+                            AddPrescriptionButtons(
                                 onAdd,
                                 onScan,
                                 Modifier.testTag(C.Tag.prescriptions_add_dock),
@@ -260,12 +260,15 @@ private fun AddDock(onAdd: () -> Unit, onScan: () -> Unit, aboveTabBar: Boolean)
   val sides =
       if (aboveTabBar) WindowInsetsSides.Horizontal
       else WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-  Dock(C.Tag.prescriptions_add_dock, sides) { AddButtons(onAdd, onScan, it) }
+  Dock(C.Tag.prescriptions_add_dock, sides) { AddPrescriptionButtons(onAdd, onScan, it) }
 }
 
-/** The two ways to add a prescription: Scan, the main action, then Enter manually. */
+/**
+ * The two ways to add a prescription: Scan, the main action, then Enter manually. Also under the
+ * prescription row of a caregiver's "Help Alex".
+ */
 @Composable
-private fun AddButtons(onAdd: () -> Unit, onScan: () -> Unit, modifier: Modifier) {
+internal fun AddPrescriptionButtons(onAdd: () -> Unit, onScan: () -> Unit, modifier: Modifier) {
   SideBySideOrStacked(modifier) {
     LakeButton(
         text = stringResource(R.string.prescriptions_scan),

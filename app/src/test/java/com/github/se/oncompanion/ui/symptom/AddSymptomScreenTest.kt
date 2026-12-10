@@ -68,6 +68,8 @@ import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.showKeyboard
 import com.github.se.oncompanion.ui.theme.AppAppearanceRoot
 import com.github.se.oncompanion.ui.theme.AppAppearanceViewModel
+import com.github.se.oncompanion.ui.waitForNoText
+import com.github.se.oncompanion.ui.waitForText
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
@@ -169,18 +171,6 @@ class AddSymptomScreenTest {
   /** Taps the strength track [x] pixels from its left edge, as computed from its size. */
   private fun tapTrack(x: androidx.compose.ui.test.TouchInjectionScope.() -> Float) {
     scrolledTo(C.Tag.symptom_add_intensity_track).performTouchInput { click(Offset(x(), centerY)) }
-  }
-
-  private fun waitForText(text: String) {
-    composeTestRule.waitUntil(5_000) {
-      composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
-    }
-  }
-
-  private fun waitForNoText(text: String) {
-    composeTestRule.waitUntil(10_000) {
-      composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
-    }
   }
 
   // ----- States -----
@@ -407,8 +397,8 @@ class AddSymptomScreenTest {
     setContent(filled.copy(error = AddSymptomError.SAVE_FAILED))
     val message = string(R.string.symptom_add_error_save_failed)
 
-    waitForText(message)
-    waitForNoText(message)
+    composeTestRule.waitForText(message)
+    composeTestRule.waitForNoText(message)
 
     assertEquals(listOf("errorShown"), events)
   }
@@ -417,7 +407,7 @@ class AddSymptomScreenTest {
   fun signedOutError_hasItsOwnMessage() {
     setContent(filled.copy(error = AddSymptomError.NOT_SIGNED_IN))
 
-    waitForText(string(R.string.symptom_add_error_not_signed_in))
+    composeTestRule.waitForText(string(R.string.symptom_add_error_not_signed_in))
   }
 
   @Test
@@ -433,8 +423,8 @@ class AddSymptomScreenTest {
 
     for ((error, message) in cases) {
       composeTestRule.runOnIdle { uiState = filled.copy(error = error) }
-      waitForText(message)
-      waitForNoText(message)
+      composeTestRule.waitForText(message)
+      composeTestRule.waitForNoText(message)
     }
   }
 
@@ -487,8 +477,8 @@ class AddSymptomScreenTest {
         )
     patient.forEach { composeTestRule.onNodeWithText(it).assertExists() }
     val patientError = "Impossible d’enregistrer vos symptômes. Veuillez réessayer."
-    waitForText(patientError)
-    waitForNoText(patientError)
+    composeTestRule.waitForText(patientError)
+    composeTestRule.waitForNoText(patientError)
 
     composeTestRule.runOnIdle {
       caregiverOf = "Alex"
@@ -497,7 +487,9 @@ class AddSymptomScreenTest {
 
     caregiver.forEach { composeTestRule.onNodeWithText(it).assertExists() }
     patient.forEach { composeTestRule.onNodeWithText(it).assertDoesNotExist() }
-    waitForText("Impossible d’enregistrer les symptômes de Alex. Veuillez réessayer.")
+    composeTestRule.waitForText(
+        "Impossible d’enregistrer les symptômes de Alex. Veuillez réessayer."
+    )
   }
 
   @Test

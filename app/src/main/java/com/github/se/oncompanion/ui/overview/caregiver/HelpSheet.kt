@@ -27,6 +27,10 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -41,6 +45,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.ActionSheet
 import com.github.se.oncompanion.ui.common.ActionSheetRow
 import com.github.se.oncompanion.ui.navigation.Screen
+import com.github.se.oncompanion.ui.prescription.AddPrescriptionButtons
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.tour.tourTarget
 import java.time.LocalDate
@@ -103,6 +108,7 @@ internal fun HelpPill(patientName: String, onWriteNote: () -> Unit, onClick: () 
  *
  * @param onDismiss closes the sheet
  * @param onHelp opens the form of the action tapped
+ * @param onScanPrescription opens the scanner, the other way to add a prescription
  */
 @Composable
 internal fun HelpSheet(
@@ -110,21 +116,36 @@ internal fun HelpSheet(
     patientName: String,
     onDismiss: () -> Unit,
     onHelp: (HelpAction) -> Unit,
+    onScanPrescription: () -> Unit,
 ) {
   ActionSheet(onDismiss = onDismiss) { leaveThen ->
     val nothingLeft = actions.isEmpty()
     LaunchedEffect(nothingLeft) { if (nothingLeft) leaveThen(onDismiss) }
-    HelpSheetContent(actions, patientName, onHelp = { action -> leaveThen { onHelp(action) } })
+    HelpSheetContent(
+        actions,
+        patientName,
+        onHelp = { action -> leaveThen { onHelp(action) } },
+        onScanPrescription = { leaveThen(onScanPrescription) },
+    )
   }
 }
 
-/** What the sheet shows, without its sliding, so tests can check every case. */
+/**
+ * What the sheet shows, without its sliding, so tests can check every case. The prescription row
+ * opens the patient's own two ways to add one under it, Scan and Enter manually, instead of a form.
+ */
 @Composable
 internal fun HelpSheetContent(
     actions: List<HelpAction>,
     patientName: String,
     onHelp: (HelpAction) -> Unit,
+    onScanPrescription: () -> Unit,
 ) {
+  // Kept on rotation; closed with the row if the patient takes the permission back, so it comes
+  // back closed if they give it again
+  var choosingPrescription by rememberSaveable { mutableStateOf(false) }
+  val offersPrescription = HelpAction.ADD_PRESCRIPTION in actions
+  LaunchedEffect(offersPrescription) { if (!offersPrescription) choosingPrescription = false }
   // Scrolls whole, so a large font or a phone held sideways reaches every row and the note
   Column(
       Modifier.fillMaxWidth()
@@ -140,14 +161,25 @@ internal fun HelpSheetContent(
         modifier = Modifier.padding(bottom = Spacing.xs).semantics { heading() },
     )
     actions.forEach { action ->
+      val isPrescription = action == HelpAction.ADD_PRESCRIPTION
       ActionSheetRow(
           icon = action.icon,
           title = stringResource(action.title, patientName),
           hint = action.hint?.let { stringResource(it, patientName) },
-          onClick = { onHelp(action) },
+          onClick = {
+            if (isPrescription) choosingPrescription = !choosingPrescription else onHelp(action)
+          },
           modifier = Modifier.testTag(C.Tag.caregiverHelpAction(action.name)),
-          withChevron = true,
+          // The prescription row opens its choice in place, not a screen
+          withChevron = !isPrescription,
       )
+      if (isPrescription && choosingPrescription) {
+        AddPrescriptionButtons(
+            onAdd = { onHelp(action) },
+            onScan = onScanPrescription,
+            modifier = Modifier.padding(horizontal = Spacing.sm),
+        )
+      }
     }
     Text(
         stringResource(R.string.caregiver_help_note, patientName),
@@ -166,8 +198,8 @@ internal fun HelpAction.route(today: LocalDate): String? =
     when (this) {
       HelpAction.SEND_NOTE -> null
       HelpAction.LOG_SYMPTOM -> Screen.symptomAdd()
-      // The scan screen offers to type it in instead
-      HelpAction.ADD_PRESCRIPTION -> Screen.PRESCRIPTION_SCAN
+      // Typed in: the row's Scan opens the scanner instead
+      HelpAction.ADD_PRESCRIPTION -> Screen.PRESCRIPTION_ADD
       HelpAction.ADD_APPOINTMENT -> Screen.appointmentAdd(today)
     }
 

@@ -34,8 +34,10 @@ import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.ui.VirtualClock
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.auth.signedIn
 import com.github.se.oncompanion.ui.common.DosesSheet
 import com.github.se.oncompanion.ui.common.TodayMedication
+import com.github.se.oncompanion.ui.runTestOnVirtualMain
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -51,7 +53,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -111,9 +112,6 @@ class OverviewViewModelTest {
 
   private fun statusesOf(vm: OverviewViewModel) =
       vm.uiState.value.todayEntries.associate { it.title to it.status }
-
-  private fun signedIn(user: AuthUser) =
-      FakeAuthRepository(onSignIn = { user }).also { runBlocking { it.signInWithGoogle("token") } }
 
   private fun viewModel(
       auth: AuthRepository = FakeAuthRepository(),
@@ -1066,20 +1064,6 @@ class OverviewViewModelTest {
   }
 
   // ----- Following the date -----
-
-  /**
-   * Runs [test] with `viewModelScope` on the test's virtual time, so the date alarm, which runs
-   * there, can be fast-forwarded.
-   */
-  @OptIn(ExperimentalCoroutinesApi::class)
-  private fun runTestOnVirtualMain(test: suspend TestScope.() -> Unit) = runTest {
-    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-    try {
-      test()
-    } finally {
-      Dispatchers.resetMain()
-    }
-  }
 
   @Test
   fun followToday_refreshesTheTimeRightAway() = runTestOnVirtualMain {

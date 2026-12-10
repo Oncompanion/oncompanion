@@ -1355,12 +1355,21 @@ class AppNavHostTest {
     )
   }
 
-  /** Taps "Help Anne", then its [action]. */
-  private fun helpAnne(action: HelpAction) {
+  /**
+   * Taps "Help Anne", then its [action]; for a prescription, then the way to add it, [prescription]
+   * (Scan by default).
+   */
+  private fun helpAnne(
+      action: HelpAction,
+      prescription: String = C.Tag.prescriptions_scan_button,
+  ) {
     waitForTag(C.Tag.caregiver_overview_help)
     composeTestRule.onNodeWithTag(C.Tag.caregiver_overview_help).performClick()
     waitForTag(C.Tag.caregiverHelpAction(action.name))
     composeTestRule.onNodeWithTag(C.Tag.caregiverHelpAction(action.name)).performClick()
+    if (action == HelpAction.ADD_PRESCRIPTION) {
+      composeTestRule.onNodeWithTag(prescription).performScrollTo().performClick()
+    }
   }
 
   @Test
@@ -1394,13 +1403,10 @@ class AppNavHostTest {
   @Test
   fun caregiverMode_helpAddsAPrescription_typedIn_andClosingTheFormReturnsToTheOverview() {
     showAnneWhoLetsTheCaregiverHelp()
-    helpAnne(HelpAction.ADD_PRESCRIPTION)
-    waitForTag(C.Tag.prescription_scan_screen)
-    refuseCamera()
+    helpAnne(HelpAction.ADD_PRESCRIPTION, C.Tag.prescriptions_enter_manually_button)
+    waitForTag(C.Tag.prescription_form_screen)
 
-    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_enter_manually_button).performClick()
-
-    // The form for Anne, in place of the scan screen
+    // The form for Anne, straight from the sheet
     composeTestRule.onNodeWithTag(C.Tag.prescription_form_screen).assertIsDisplayed()
     assertTrue(
         composeTestRule
