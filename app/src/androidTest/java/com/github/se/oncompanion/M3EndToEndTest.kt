@@ -279,9 +279,9 @@ class M3EndToEndTest {
 
   /** From the caregiver's Overview, enters the prescription by hand, back to the Overview. */
   private fun addPrescriptionAsTheCaregiver() {
-    // The patient takes no medication yet: the shortcut, not the medications card, opens the list
+    // The patient takes no medication yet: the medications card says so and links to the list
     ui.open(
-        C.Tag.overview_shortcut_prescriptions,
+        C.Tag.caregiver_overview_prescriptions_link,
         hasTestTag(C.Tag.prescriptions_enter_manually_button),
     )
     ui.typeText(
