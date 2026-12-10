@@ -1418,7 +1418,10 @@ class CaregiverOverviewScreenTest {
     assertHelpOpensWhole()
   }
 
-  /** Every row of "Help Alex", and the note under them, can be scrolled to and shows whole. */
+  /**
+   * Every row of "Help Alex", the prescription's Scan and Enter manually once opened, and the note
+   * under them, can be scrolled to and show whole.
+   */
   private fun assertHelpOpensWhole() {
     showAlexsOverview(alexWhoLets(PLANNING, PRESCRIPTIONS, SYMPTOMS))
     openHelp()
@@ -1427,6 +1430,12 @@ class CaregiverOverviewScreenTest {
     HelpAction.entries.forEach {
       val row = helpRow(it).performScrollTo().fetchSemanticsNode()
       assertEquals(it.name, row.size.height.toFloat(), row.boundsInWindow.height)
+    }
+    helpRow(HelpAction.ADD_PRESCRIPTION).performScrollTo().performClick()
+    listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button).forEach {
+      val button = compose.onNodeWithTag(it).performScrollTo().fetchSemanticsNode()
+      assertEquals(it, button.size.height.toFloat(), button.boundsInWindow.height)
+      assertEquals(it, button.size.width.toFloat(), button.boundsInWindow.width)
     }
     val note =
         compose
