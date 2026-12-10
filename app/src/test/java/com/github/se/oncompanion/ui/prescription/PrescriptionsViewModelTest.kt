@@ -9,7 +9,6 @@ import com.github.se.oncompanion.domain.carecircle.followedPatientAccess
 import com.github.se.oncompanion.domain.medication.ManageMedicationSchedule
 import com.github.se.oncompanion.domain.medication.toDraft
 import com.github.se.oncompanion.model.auth.AuthRepository
-import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
@@ -25,6 +24,7 @@ import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.ui.VirtualClock
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.auth.signedIn
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -37,7 +37,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -86,11 +85,6 @@ class PrescriptionsViewModelTest {
   fun tearDown() {
     Dispatchers.resetMain()
   }
-
-  private fun signedIn(uid: String = this.uid) =
-      FakeAuthRepository(onSignIn = { AuthUser(uid = uid) }).also {
-        runBlocking { it.signInWithGoogle("token") }
-      }
 
   private fun viewModel(auth: AuthRepository = signedIn()) =
       PrescriptionsViewModel(auth, repository, clock)

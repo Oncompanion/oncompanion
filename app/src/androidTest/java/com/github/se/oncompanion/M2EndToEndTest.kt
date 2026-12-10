@@ -4,7 +4,6 @@
 
 package com.github.se.oncompanion
 
-import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -16,7 +15,6 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -31,9 +29,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.se.oncompanion.domain.auth.SignOutProvider
-import com.github.se.oncompanion.domain.auth.SignOutState
-import com.github.se.oncompanion.model.carecircle.CareCircleInvite
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.MedicationRepositoryFirestore
@@ -41,24 +36,18 @@ import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.resources.C
-import com.github.se.oncompanion.ui.auth.GoogleCredentialProvider
 import com.github.se.oncompanion.ui.navigation.Route
 import com.github.se.oncompanion.ui.navigation.Tab
-import com.github.se.oncompanion.utils.EmulatorGoogleSignIn
+import com.github.se.oncompanion.utils.CareCircleJourney
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.EndToEndTestDriver
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.assertReturnsOffline
-import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.Source
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.UUID
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -82,81 +71,24 @@ class M2EndToEndTest {
 
   private val ui = EndToEndTestDriver(compose)
 
-  private val run = UUID.randomUUID().toString()
+  private val journey = CareCircleJourney(compose, ui, "m2")
+  private val run = journey.run
   private val ligueEvent = "m2-event-$run"
-  private val patient = Account("patient", "Sam")
-  private val caregiver = Account("caregiver", "Julie")
-  // The patient's private contact name differs from the caregiver's own account name.
-  private val circleName = "Juju"
-  private val credentials = AccountPicker()
+  private val patient = journey.patient
+  private val caregiver = journey.caregiver
+  private val circleName = journey.circleName
+  private val credentials = journey.credentials
   private val patientNotes = "Patient entry $run"
   private val caregiverNotes = "Caregiver entry $run"
   private val editedNotes = "Edited by the caregiver $run"
-  private lateinit var inviteCode: String
-
-  // Record identities as soon as Auth creates them, even if onboarding or the next UI wait fails.
-  private val authListener = FirebaseAuth.AuthStateListener { auth ->
-    for (account in listOf(patient, caregiver)) {
-      auth.currentUser?.takeIf { it.email == account.email }?.let { account.uid = it.uid }
-    }
-  }
 
   /** Starts signed out and tracks only this run's newly created identities. */
-  @Before
-  fun setUp() {
-    EmulatorTestData.signOut()
-    for (account in listOf(patient, caregiver)) ui.redact(account.email, "<test email>")
-    FirebaseEmulator.auth.addAuthStateListener(authListener)
-  }
+  @Before fun setUp() = journey.start()
 
-  /** Disposes consumers, clears the local session, then removes every account owned by this run. */
+  /** Clears the local session, then removes every account and event owned by this run. */
   @After
-  fun tearDown() {
-    val failures = mutableListOf<Throwable>()
-    fun attempt(block: () -> Unit) {
-      try {
-        block()
-      } catch (error: Throwable) {
-        failures += error
-      }
-    }
-    attempt { compose.runOnUiThread { AppHostActivity.content.value = {} } }
-    attempt {
-      runBlocking {
-        val signOut = SignOutProvider.signOut
-        withContext(Dispatchers.Main) { signOut.begin {} }
-        val state =
-            withTimeout(30_000) {
-              signOut.state.first {
-                it == SignOutState.COMPLETE ||
-                    it == SignOutState.FAILED ||
-                    it == SignOutState.NEEDS_DISCARD_CONFIRMATION
-              }
-            }
-        // Test-owned drafts may be discarded during teardown, never during the asserted journey.
-        if (state == SignOutState.NEEDS_DISCARD_CONFIRMATION) {
-          withContext(Dispatchers.Main) { signOut.discard {} }
-          withTimeout(30_000) {
-            signOut.state.first { it == SignOutState.COMPLETE || it == SignOutState.FAILED }
-          }
-        }
-        check(signOut.state.value == SignOutState.COMPLETE) { "Local session cleanup failed" }
-        // Later navigation tests supply their own start route; don't force them back to Auth.
-        withContext(Dispatchers.Main) { signOut.sessionStarted() }
-      }
-    }
-    FirebaseEmulator.auth.removeAuthStateListener(authListener)
-    for (account in listOf(patient, caregiver)) {
-      account.uid?.let { uid -> attempt { runBlocking { EmulatorTestData.deleteUserData(uid) } } }
-    }
-    attempt { runBlocking { EmulatorTestData.deleteRawDocument("events/$ligueEvent") } }
-    attempt { EmulatorTestData.signOut() }
-    if (failures.isNotEmpty()) {
-      throw AssertionError("M2 cleanup failed", failures.first()).apply {
-        failures.drop(1).forEach(::addSuppressed)
-      }
-    }
-  }
+  fun tearDown() =
+      journey.cleanUp({ runBlocking { EmulatorTestData.deleteRawDocument("events/$ligueEvent") } })
 
   /**
    * Checks shared symptoms and attribution, then revokes access and checks a fresh caregiver
@@ -172,48 +104,51 @@ class M2EndToEndTest {
     logSymptom("NAUSEA", caregiverNotes, offline = true)
     assertCaregiverAttribution()
     assertSymptom("FATIGUE", patientNotes)
-    ui.open(C.Tag.symptom_back_button, caregiverTitle())
-    signOutThroughProfile()
+    ui.open(C.Tag.symptom_back_button, journey.caregiverTitle())
+    journey.signOutThroughProfile()
 
     // Sign-out clears local data: an existing circle must be found again through Whose care.
-    signIn(caregiver, caregiverTitle())
+    journey.signIn(caregiver, journey.caregiverTitle())
     openSymptoms(asPatient = false)
     assertSymptom("FATIGUE", patientNotes)
     assertSymptom("NAUSEA", caregiverNotes)
     assertReadOnly(patientNotes)
     assertCaregiverAttribution()
-    ui.open(C.Tag.symptom_back_button, caregiverTitle())
-    signOutThroughProfile()
+    ui.open(C.Tag.symptom_back_button, journey.caregiverTitle())
+    journey.signOutThroughProfile()
 
-    signIn(patient, patientGreeting())
+    journey.signIn(patient, journey.patientGreeting())
     assertTheCaregiversSymptomIsNews()
     openSymptoms(asPatient = true)
     assertSymptom("FATIGUE", patientNotes)
     val addedBy = compose.activity.getString(R.string.symptom_added_by, circleName)
     val caregiverRow = symptomRow(caregiverNotes)
     ui.tag(C.Tag.symptom_journal_list).performScrollToNode(caregiverRow)
-    ui.waitFor(caregiverRow and text(addedBy)).assertIsDisplayed()
+    ui.waitFor(caregiverRow and journey.text(addedBy)).assertIsDisplayed()
     // Detail proves the full notes and attribution belong to this exact saved entry.
     ui.open(caregiverRow, hasTestTag(C.Tag.symptom_detail_content))
     // The restyled detail puts notes and attribution after the recorded symptom fields.
     ui.waitFor(hasText(caregiverNotes)).reveal().assertIsDisplayed()
-    ui.waitFor(hasTestTag(C.Tag.symptom_detail_notes) and text(caregiverNotes)).assertIsDisplayed()
+    ui.waitFor(hasTestTag(C.Tag.symptom_detail_notes) and journey.text(caregiverNotes))
+        .assertIsDisplayed()
     ui.waitFor(hasTestTag(C.Tag.added_by) and hasText(addedBy), unmerged = true)
         .reveal()
         .assertIsDisplayed()
     ui.open(C.Tag.symptom_back_button, hasTestTag(C.Tag.symptom_journal_list))
-    ui.open(C.Tag.symptom_back_button, patientGreeting())
-    assertAcceptedMember()
+    ui.open(C.Tag.symptom_back_button, journey.patientGreeting())
+    journey.assertAcceptedMember()
     revokeSymptomSharing()
     leaveMember()
-    signOutThroughProfile()
+    journey.signOutThroughProfile()
 
-    signIn(caregiver, caregiverTitle())
-    // The shortcut and the journal card use the same shared-sections snapshot; Planning's spinner
-    // is independent. The journal is private now, so its card says so and has no "Full journal".
-    // The shortcut is last in the day, below the fold on a small screen
-    ui.tag(C.Tag.caregiverOverviewPrivate(CarePermission.SYMPTOMS.name)).assertIsDisplayed()
-    ui.tag(C.Tag.overview_shortcut_prescriptions).reveal().assertIsDisplayed()
+    journey.signIn(caregiver, journey.caregiverTitle())
+    // The medications card and the journal card use the same shared-sections snapshot; Planning's
+    // spinner is independent. The journal is private now, so its card says so and has no "Full
+    // journal". Both cards come after the medications card, below the fold on a small screen
+    ui.tag(C.Tag.caregiverOverviewPrivate(CarePermission.SYMPTOMS.name))
+        .reveal()
+        .assertIsDisplayed()
+    ui.tag(C.Tag.overview_medications).reveal().assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.caregiver_overview_full_journal).assertDoesNotExist()
     // Recompose without recreating the activity: its SessionStores retains the session's
     // CaregiverModeViewModel and chosen patient. Inject only now: retaining an external controller
@@ -228,7 +163,7 @@ class M2EndToEndTest {
           }
     }
     ui.startApp(credentials, navigation)
-    ui.waitFor(caregiverTitle()).assertIsDisplayed()
+    ui.waitFor(journey.caregiverTitle()).assertIsDisplayed()
     // The shortcut is hidden; opening the guarded route must still show no symptom data.
     compose.runOnUiThread { navigation.navigate(Route.SYMPTOMS) }
     val notShared =
@@ -237,7 +172,7 @@ class M2EndToEndTest {
             patient.firstName,
             compose.activity.getString(R.string.permission_symptoms),
         )
-    ui.waitFor(hasTestTag(C.Tag.not_shared) and text(notShared)).assertIsDisplayed()
+    ui.waitFor(hasTestTag(C.Tag.not_shared) and journey.text(notShared)).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.symptom_journal_list).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.symptom_journal_add).assertDoesNotExist()
   }
@@ -254,33 +189,33 @@ class M2EndToEndTest {
     openSymptoms(asPatient = false)
     logSymptom("NAUSEA", caregiverNotes)
     assertReadOnly(caregiverNotes)
-    ui.open(C.Tag.symptom_back_button, caregiverTitle())
-    signOutThroughProfile()
+    ui.open(C.Tag.symptom_back_button, journey.caregiverTitle())
+    journey.signOutThroughProfile()
 
     // An invitation can't let edit and delete: the patient turns it on for the member
-    signIn(patient, patientGreeting())
-    assertAcceptedMember()
+    journey.signIn(patient, journey.patientGreeting())
+    journey.assertAcceptedMember()
     setSymptomEditing(on = true)
     leaveMember()
-    signOutThroughProfile()
+    journey.signOutThroughProfile()
 
-    signIn(caregiver, caregiverTitle())
+    journey.signIn(caregiver, journey.caregiverTitle())
     openSymptoms(asPatient = false)
     // The patient's own entry, so who edited it differs from who added it
     editNotes("FATIGUE", patientNotes, editedNotes)
     assertEditedByOwnName(editedNotes)
     deleteAfterCancellingOnce(caregiverNotes)
-    ui.open(C.Tag.symptom_back_button, caregiverTitle())
-    signOutThroughProfile()
+    ui.open(C.Tag.symptom_back_button, journey.caregiverTitle())
+    journey.signOutThroughProfile()
 
     // The patient sees the edit, signed with the name they gave the member, on their own entry
-    signIn(patient, patientGreeting())
+    journey.signIn(patient, journey.patientGreeting())
     openSymptoms(asPatient = true)
     // Once the journal has loaded, the deleted entry is gone for the patient too
     assertSymptom("FATIGUE", editedNotes)
     ui.waitFor(symptomRow(caregiverNotes), gone = true)
     ui.open(symptomRow(editedNotes), hasTestTag(C.Tag.symptom_detail_content))
-    ui.waitFor(hasTestTag(C.Tag.symptom_detail_notes) and text(editedNotes))
+    ui.waitFor(hasTestTag(C.Tag.symptom_detail_notes) and journey.text(editedNotes))
         .reveal()
         .assertIsDisplayed()
     val editedBy = compose.activity.getString(R.string.edited_by, circleName)
@@ -290,14 +225,14 @@ class M2EndToEndTest {
     // The patient logged it: editing it doesn't make the caregiver its author
     compose.onNodeWithTag(C.Tag.added_by, useUnmergedTree = true).assertDoesNotExist()
     ui.open(C.Tag.symptom_back_button, hasTestTag(C.Tag.symptom_journal_list))
-    ui.open(C.Tag.symptom_back_button, patientGreeting())
-    assertAcceptedMember()
+    ui.open(C.Tag.symptom_back_button, journey.patientGreeting())
+    journey.assertAcceptedMember()
     setSymptomEditing(on = false)
     leaveMember()
-    signOutThroughProfile()
+    journey.signOutThroughProfile()
 
     // A fresh session still sees and adds symptoms, but can no longer edit or delete them
-    signIn(caregiver, caregiverTitle())
+    journey.signIn(caregiver, journey.caregiverTitle())
     openSymptoms(asPatient = false)
     assertSymptom("FATIGUE", editedNotes)
     ui.tag(C.Tag.symptom_journal_add).assertIsDisplayed().assertIsEnabled()
@@ -310,18 +245,7 @@ class M2EndToEndTest {
    */
   @Test
   fun caregiversAppointment_isNewsThePatientCanOpen() {
-    ui.startApp(credentials)
-    signInAndOnboard(patient, C.Tag.onboarding_role_patient, patientGreeting())
-    inviteCaregiver(addPlanning = true)
-    ui.open(C.Tag.care_circle_back_button, patientGreeting())
-    signOutThroughProfile()
-    credentials.select(caregiver)
-    signInAndOnboard(
-        caregiver,
-        C.Tag.onboarding_role_caregiver,
-        hasTestTag(C.Tag.join_circle_screen),
-    )
-    joinCareCircle()
+    journey.inviteAndJoin(addPlanning = true)
 
     val title = "Blood test $run"
     val addAppointment = C.Tag.caregiverHelpAction("ADD_APPOINTMENT")
@@ -331,12 +255,12 @@ class M2EndToEndTest {
     ui.tag(C.Tag.appointment_confirm).performClick()
     runBlocking {
       assertReturnsOffline(FirebaseEmulator.firestore, "Caregiver appointment save") {
-        ui.open(C.Tag.appointment_save, caregiverTitle())
+        ui.open(C.Tag.appointment_save, journey.caregiverTitle())
       }
     }
-    signOutThroughProfile()
+    journey.signOutThroughProfile()
 
-    signIn(patient, patientGreeting())
+    journey.signIn(patient, journey.patientGreeting())
     val opensIt = opensNewsOf(NotificationKind.APPOINTMENT_ADDED)
     ui.open(C.Tag.circle_button, opensIt)
     ui.waitFor(hasText(title) and hasAnyAncestor(cardOf(NotificationKind.APPOINTMENT_ADDED)))
@@ -344,23 +268,12 @@ class M2EndToEndTest {
     ui.open(opensIt, hasTestTag(C.Tag.appointment_detail_content))
     ui.waitFor(hasText(title)).assertIsDisplayed()
     // Back to the Overview, as the other journeys end
-    ui.open(C.Tag.appointment_back, patientGreeting())
+    ui.open(C.Tag.appointment_back, journey.patientGreeting())
   }
 
   @Test
   fun openCaregiverAddForms_followRevocationAndRegrant() {
-    ui.startApp(credentials)
-    signInAndOnboard(patient, C.Tag.onboarding_role_patient, patientGreeting())
-    inviteCaregiver(addPlanning = true)
-    ui.open(C.Tag.care_circle_back_button, patientGreeting())
-    signOutThroughProfile()
-    credentials.select(caregiver)
-    signInAndOnboard(
-        caregiver,
-        C.Tag.onboarding_role_caregiver,
-        hasTestTag(C.Tag.join_circle_screen),
-    )
-    joinCareCircle()
+    journey.inviteAndJoin(addPlanning = true)
     assertAddRevocation(
         "LOG_SYMPTOM",
         C.Tag.symptom_add_notes,
@@ -395,7 +308,7 @@ class M2EndToEndTest {
     compose.onNodeWithTag(save).assertDoesNotExist()
     // System Back removes the revoked form; the normal Add entry is hidden until regrant.
     androidx.test.espresso.Espresso.pressBack()
-    ui.waitFor(caregiverTitle())
+    ui.waitFor(journey.caregiverTitle())
     ui.tag(C.Tag.caregiver_overview_help).performClick()
     compose.onNodeWithTag(add).assertDoesNotExist()
     androidx.test.espresso.Espresso.pressBack()
@@ -405,7 +318,7 @@ class M2EndToEndTest {
     ui.waitFor(hasTestTag(field))
         .reveal()
         .assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
-    ui.open(back, caregiverTitle())
+    ui.open(back, journey.caregiverTitle())
   }
 
   /** Updates only the member's add rights, as the patient's other device would. */
@@ -439,18 +352,7 @@ class M2EndToEndTest {
              "startAt": {"timestampValue": "$startAt"}}""",
       )
     }
-    ui.startApp(credentials)
-    signInAndOnboard(patient, C.Tag.onboarding_role_patient, patientGreeting())
-    inviteCaregiver(addEvents = true)
-    ui.open(C.Tag.care_circle_back_button, patientGreeting())
-    signOutThroughProfile()
-    credentials.select(caregiver)
-    signInAndOnboard(
-        caregiver,
-        C.Tag.onboarding_role_caregiver,
-        hasTestTag(C.Tag.join_circle_screen),
-    )
-    joinCareCircle()
+    journey.inviteAndJoin(addEvents = true)
 
     // The list only composes the cards on screen: scroll to ours first
     ui.open(C.Tag.bottom_navigation_tab_events, hasTestTag(C.Tag.events_list))
@@ -462,10 +364,10 @@ class M2EndToEndTest {
     ui.waitFor(hasTestTag(C.Tag.event_detail_confirm)).reveal().performClick()
     ui.waitFor(hasTestTag(C.Tag.event_detail_registration_confirmed))
     ui.open(C.Tag.event_detail_back, hasTestTag(C.Tag.events_list))
-    ui.open(C.Tag.bottom_navigation_tab_overview, caregiverTitle())
-    signOutThroughProfile()
+    ui.open(C.Tag.bottom_navigation_tab_overview, journey.caregiverTitle())
+    journey.signOutThroughProfile()
 
-    signIn(patient, patientGreeting())
+    journey.signIn(patient, journey.patientGreeting())
     ui.waitFor(hasTestTag(C.Tag.circle_button_dot), unmerged = true)
     // The sheet marks what it shows seen: open the event from the Events tab first
     ui.open(C.Tag.bottom_navigation_tab_events, hasTestTag(C.Tag.events_list))
@@ -475,7 +377,7 @@ class M2EndToEndTest {
         hasTestTag(C.Tag.event_detail_registration_confirmed),
     )
     ui.open(C.Tag.event_detail_back, hasTestTag(C.Tag.events_list))
-    ui.open(C.Tag.bottom_navigation_tab_overview, patientGreeting())
+    ui.open(C.Tag.bottom_navigation_tab_overview, journey.patientGreeting())
     ui.waitFor(hasTestTag(C.Tag.circle_button_dot), unmerged = true, gone = true)
 
     val opensIt = opensNewsOf(NotificationKind.EVENT_CONFIRMED)
@@ -486,7 +388,7 @@ class M2EndToEndTest {
     // as a user would
     ui.tag(C.Tag.circle_sheet).performTouchInput { swipeUp() }
     ui.open(opensIt, hasTestTag(C.Tag.event_detail_registration_confirmed))
-    ui.open(C.Tag.event_detail_back, patientGreeting())
+    ui.open(C.Tag.event_detail_back, journey.patientGreeting())
   }
 
   /**
@@ -495,27 +397,16 @@ class M2EndToEndTest {
    */
   @Test
   fun caregiver_editsAndDeletesThePatientsPrescription() {
-    ui.startApp(credentials)
-    signInAndOnboard(patient, C.Tag.onboarding_role_patient, patientGreeting())
-    inviteCaregiver(addPrescriptions = true)
-    ui.open(C.Tag.care_circle_back_button, patientGreeting())
-    signOutThroughProfile()
-    credentials.select(caregiver)
-    signInAndOnboard(
-        caregiver,
-        C.Tag.onboarding_role_caregiver,
-        hasTestTag(C.Tag.join_circle_screen),
-    )
-    joinCareCircle()
+    journey.inviteAndJoin(addPrescriptions = true)
     val patientUid = checkNotNull(patient.uid)
     val caregiverUid = checkNotNull(caregiver.uid)
     val prescriptionId = "m2-prescription-$run"
     val confirmedId = "m2-confirmed-$run"
     // Edit/delete permission is granted only after the invitation has been accepted.
-    signOutThroughProfile()
+    journey.signOutThroughProfile()
     credentials.select(patient)
-    ui.open(C.Tag.google_sign_in_button, patientGreeting())
-    assertAcceptedMember()
+    ui.open(C.Tag.google_sign_in_button, journey.patientGreeting())
+    journey.assertAcceptedMember()
     ui.open(C.Tag.careCircleMember(caregiverUid), hasTestTag(C.Tag.care_circle_member_details))
     val edit = C.Tag.careCircleFormCanEditAndDelete("PRESCRIPTIONS")
     ui.open(C.Tag.care_circle_member_edit_button, hasTestTag(edit))
@@ -525,15 +416,15 @@ class M2EndToEndTest {
     ui.tag(edit).assertIsOn()
     ui.open(C.Tag.care_circle_form_save_button, hasTestTag(C.Tag.care_circle_member_details))
     ui.open(C.Tag.care_circle_member_back_button, hasTestTag(C.Tag.care_circle_member_list))
-    ui.open(C.Tag.care_circle_back_button, patientGreeting())
+    ui.open(C.Tag.care_circle_back_button, journey.patientGreeting())
     runBlocking {
       MedicationRepositoryFirestore(FirebaseEmulator.firestore)
           .addPrescription(patientUid, prescriptionFixture(confirmedId))
       withTimeout(10_000) { FirebaseEmulator.firestore.waitForPendingWrites().await() }
     }
-    signOutThroughProfile()
+    journey.signOutThroughProfile()
     credentials.select(caregiver)
-    ui.open(C.Tag.google_sign_in_button, caregiverTitle())
+    ui.open(C.Tag.google_sign_in_button, journey.caregiverTitle())
     // Seed a pending prescription; edits, account switches and deletion use real screens.
     runBlocking {
       val repository = MedicationRepositoryFirestore(FirebaseEmulator.firestore)
@@ -619,9 +510,9 @@ class M2EndToEndTest {
     }
     // The patient sees their private contact name for the caregiver who edited the entry.
     returnToOverviewFromPrescription()
-    signOutThroughProfile()
+    journey.signOutThroughProfile()
     credentials.select(patient)
-    ui.open(C.Tag.google_sign_in_button, patientGreeting())
+    ui.open(C.Tag.google_sign_in_button, journey.patientGreeting())
     // The patient's prescriptions are a tab; the caregiver's card links to them from their Overview
     ui.open(Tab.PRESCRIPTIONS.testTag, hasTestTag(C.Tag.prescriptions_list))
     ui.open(C.Tag.prescriptionsItem(confirmedId), hasTestTag(C.Tag.prescription_detail_content))
@@ -651,10 +542,10 @@ class M2EndToEndTest {
       assertEquals("CONFIRMED", stored.getString("confirmation"))
       assertNotNull(stored.getTimestamp("answeredAt"))
     }
-    ui.open(Tab.OVERVIEW.testTag, patientGreeting())
-    signOutThroughProfile()
+    ui.open(Tab.OVERVIEW.testTag, journey.patientGreeting())
+    journey.signOutThroughProfile()
     credentials.select(caregiver)
-    ui.open(C.Tag.google_sign_in_button, caregiverTitle())
+    ui.open(C.Tag.google_sign_in_button, journey.caregiverTitle())
     // The caregiver who added it learns it was accepted, in "Whose care?"
     ui.open(C.Tag.overview_whose_care, hasTestTag(C.Tag.whose_care_sheet))
     ui.waitFor(
@@ -666,7 +557,7 @@ class M2EndToEndTest {
             unmerged = true,
         )
         .assertIsDisplayed()
-    ui.open(C.Tag.whoseCarePatient(patientUid), caregiverTitle())
+    ui.open(C.Tag.whoseCarePatient(patientUid), journey.caregiverTitle())
     // The patient takes the confirmed medication today: its card opens the prescriptions
     ui.open(C.Tag.caregiver_overview_prescriptions_link, hasTestTag(C.Tag.prescriptions_list))
     ui.open(C.Tag.prescriptionsItem(prescriptionId), hasTestTag(C.Tag.prescription_detail_content))
@@ -748,27 +639,22 @@ class M2EndToEndTest {
    */
   private fun shareSymptomsWithTheCaregiver() {
     ui.startApp(credentials)
-    signInAndOnboard(patient, C.Tag.onboarding_role_patient, patientGreeting())
+    journey.signInAndOnboard(patient, C.Tag.onboarding_role_patient, journey.patientGreeting())
     openSymptoms(asPatient = true)
     logSymptom("FATIGUE", patientNotes)
-    ui.open(C.Tag.symptom_back_button, patientGreeting())
-    inviteCaregiver()
-    ui.open(C.Tag.care_circle_back_button, patientGreeting())
-    signOutThroughProfile()
+    ui.open(C.Tag.symptom_back_button, journey.patientGreeting())
+    journey.inviteCaregiver()
+    ui.open(C.Tag.care_circle_back_button, journey.patientGreeting())
+    journey.signOutThroughProfile()
 
     credentials.select(caregiver)
-    signInAndOnboard(
+    journey.signInAndOnboard(
         caregiver,
         C.Tag.onboarding_role_caregiver,
         hasTestTag(C.Tag.join_circle_screen),
     )
     assertNotEquals("Each person must have their own account", patient.uid, caregiver.uid)
-    joinCareCircle()
-  }
-
-  private fun signInAndOnboard(account: Account, roleTag: String, destination: SemanticsMatcher) {
-    ui.signInAndOnboard(account.firstName, roleTag, destination)
-    checkNotNull(account.uid) { "The new account wasn't recorded" }
+    journey.joinCareCircle()
   }
 
   /**
@@ -795,7 +681,7 @@ class M2EndToEndTest {
     )
     ui.open(opensTheEntry, hasTestTag(C.Tag.symptom_detail_content))
     ui.waitFor(hasText(caregiverNotes)).reveal().assertIsDisplayed()
-    ui.open(C.Tag.symptom_back_button, patientGreeting())
+    ui.open(C.Tag.symptom_back_button, journey.patientGreeting())
   }
 
   /**
@@ -832,13 +718,15 @@ class M2EndToEndTest {
         )
     val row = symptomRow(notes)
     ui.tag(C.Tag.symptom_journal_list).performScrollToNode(row)
-    ui.waitFor(row and text(title)).assertIsDisplayed()
+    ui.waitFor(row and journey.text(title)).assertIsDisplayed()
   }
 
   /** A caregiver can read a patient's recorded entry without being offered changes. */
   private fun assertReadOnly(notes: String) {
     ui.open(symptomRow(notes), hasTestTag(C.Tag.symptom_detail_content))
-    ui.waitFor(hasTestTag(C.Tag.symptom_detail_notes) and text(notes)).reveal().assertIsDisplayed()
+    ui.waitFor(hasTestTag(C.Tag.symptom_detail_notes) and journey.text(notes))
+        .reveal()
+        .assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.symptom_detail_edit).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.symptom_detail_delete).assertDoesNotExist()
     ui.open(C.Tag.symptom_back_button, hasTestTag(C.Tag.symptom_journal_list))
@@ -849,10 +737,10 @@ class M2EndToEndTest {
     val ownName = compose.activity.getString(R.string.symptom_added_by, caregiver.firstName)
     val row = symptomRow(caregiverNotes)
     ui.tag(C.Tag.symptom_journal_list).performScrollToNode(row)
-    ui.waitFor(row and text(ownName)).assertIsDisplayed()
+    ui.waitFor(row and journey.text(ownName)).assertIsDisplayed()
     assertPrivateNameAbsent()
     ui.open(row, hasTestTag(C.Tag.symptom_detail_content))
-    ui.waitFor(hasTestTag(C.Tag.symptom_detail_notes) and text(caregiverNotes))
+    ui.waitFor(hasTestTag(C.Tag.symptom_detail_notes) and journey.text(caregiverNotes))
         .reveal()
         .assertIsDisplayed()
     ui.waitFor(hasTestTag(C.Tag.added_by) and hasText(ownName), unmerged = true)
@@ -867,81 +755,6 @@ class M2EndToEndTest {
         "The caregiver must never see what the patient calls them",
         ui.exists(hasText(circleName, substring = true), unmerged = true),
     )
-  }
-
-  private fun inviteCaregiver(
-      addPrescriptions: Boolean = false,
-      addPlanning: Boolean = false,
-      addEvents: Boolean = false,
-  ) {
-    ui.open(C.Tag.circle_button, hasTestTag(C.Tag.circle_sheet_add_someone))
-    ui.open(C.Tag.circle_sheet_add_someone, hasTestTag(C.Tag.care_circle_form_first_name))
-        .replaceText(circleName)
-    ui.tag(C.Tag.care_circle_form_relationship).reveal().performClick()
-    ui.tag(C.Tag.careCircleFormRelationshipOption("DAUGHTER")).reveal().performClick()
-    ui.waitFor(
-        hasTestTag(C.Tag.care_circle_form_relationship) and
-            text(compose.activity.getString(R.string.relationship_daughter))
-    )
-    val view = C.Tag.careCircleFormPermission("SYMPTOMS")
-    val add = C.Tag.careCircleFormCanAdd("SYMPTOMS")
-    ui.tag(view).reveal().assertIsOff().performClick()
-    ui.tag(view).assertIsOn()
-    ui.tag(add).reveal().assertIsEnabled().assertIsOff().performClick()
-    ui.tag(add).assertIsOn()
-    // Keep one shared shortcut after revocation, proving permissions finished loading at sign-in.
-    ui.tag(C.Tag.careCircleFormPermission("PRESCRIPTIONS")).reveal().assertIsOff().performClick()
-    ui.tag(C.Tag.careCircleFormPermission("PRESCRIPTIONS")).assertIsOn()
-    if (addPrescriptions) {
-      ui.tag(C.Tag.careCircleFormCanAdd("PRESCRIPTIONS")).reveal().assertIsOff().performClick()
-      ui.tag(C.Tag.careCircleFormCanAdd("PRESCRIPTIONS")).assertIsOn()
-    }
-    for ((section, add) in listOf("PLANNING" to addPlanning, "EVENTS" to addEvents)) {
-      if (!add) continue
-      for (tag in
-          listOf(C.Tag.careCircleFormPermission(section), C.Tag.careCircleFormCanAdd(section))) {
-        ui.tag(tag).reveal().assertIsOff().performClick()
-        ui.tag(tag).assertIsOn()
-      }
-    }
-    ui.open(C.Tag.care_circle_form_save_button, hasTestTag(C.Tag.care_circle_invite_code))
-    val displayed =
-        ui.tag(C.Tag.care_circle_invite_code)
-            .fetchSemanticsNode()
-            .config[SemanticsProperties.Text]
-            .single()
-            .text
-    inviteCode = CareCircleInvite.normalizeInviteCode(displayed)
-    ui.redact(displayed, "<invite code>")
-    ui.redact(inviteCode, "<invite code>")
-    assertTrue(
-        "The displayed invitation must contain a usable code",
-        CareCircleInvite.isWellFormedInviteCode(inviteCode),
-    )
-    ui.open(C.Tag.care_circle_invite_back_button, hasTestTag(C.Tag.careCircleInvite(inviteCode)))
-    ui.waitFor(hasTestTag(C.Tag.care_circle_pending_label), unmerged = true).assertIsDisplayed()
-  }
-
-  private fun joinCareCircle() {
-    ui.tag(C.Tag.join_circle_code_field).reveal().replaceText(inviteCode)
-    ui.open(
-        C.Tag.join_circle_join_button,
-        hasTestTag(C.Tag.join_circle_joined) and text(patient.firstName),
-    )
-    ui.open(C.Tag.join_circle_continue, caregiverTitle())
-  }
-
-  private fun assertAcceptedMember() {
-    val member = C.Tag.careCircleMember(checkNotNull(caregiver.uid))
-    ui.open(C.Tag.circle_button, hasTestTag(C.Tag.circle_sheet_manage))
-    ui.open(C.Tag.circle_sheet_manage, hasTestTag(C.Tag.care_circle_member_list))
-    ui.tag(C.Tag.care_circle_member_list).performScrollToNode(hasTestTag(member))
-    ui.waitFor(hasTestTag(member) and text(circleName)).assertIsDisplayed()
-    compose.onNodeWithTag(C.Tag.careCircleInvite(inviteCode)).assertDoesNotExist()
-    compose
-        .onNodeWithTag(C.Tag.care_circle_pending_label, useUnmergedTree = true)
-        .assertDoesNotExist()
-    compose.onNodeWithTag(C.Tag.care_circle_pending_section).assertDoesNotExist()
   }
 
   /** Revokes the accepted member's symptom access using the same form a patient uses. */
@@ -960,13 +773,6 @@ class M2EndToEndTest {
     ui.open(C.Tag.care_circle_form_save_button, hasTestTag(C.Tag.care_circle_member_details))
     ui.waitFor(hasTestTag(C.Tag.careCircleMemberPermission("SYMPTOMS")), gone = true)
     ui.waitFor(hasTestTag(C.Tag.careCircleMemberCanAdd("SYMPTOMS")), gone = true)
-  }
-
-  /** Signs [account] in again from the sign-in screen, up to [destination]. */
-  private fun signIn(account: Account, destination: SemanticsMatcher) {
-    credentials.select(account)
-    ui.open(C.Tag.google_sign_in_button, destination)
-    assertEquals(account.uid, FirebaseEmulator.auth.currentUser?.uid)
   }
 
   /**
@@ -997,7 +803,7 @@ class M2EndToEndTest {
 
   private fun leaveMember() {
     ui.open(C.Tag.care_circle_member_back_button, hasTestTag(C.Tag.care_circle_member_list))
-    ui.open(C.Tag.care_circle_back_button, patientGreeting())
+    ui.open(C.Tag.care_circle_back_button, journey.patientGreeting())
   }
 
   /** Edits the notes of the [type] entry showing [from] through its detail, and saves. */
@@ -1008,7 +814,7 @@ class M2EndToEndTest {
     // Back on the detail once saved, with the new notes
     ui.open(
         C.Tag.symptom_add_save,
-        hasTestTag(C.Tag.symptom_detail_notes) and text(to),
+        hasTestTag(C.Tag.symptom_detail_notes) and journey.text(to),
     )
     ui.open(C.Tag.symptom_back_button, hasTestTag(C.Tag.symptom_journal_list))
     assertSymptom(type, to)
@@ -1031,64 +837,20 @@ class M2EndToEndTest {
     ui.open(C.Tag.symptom_detail_delete, hasTestTag(C.Tag.symptom_delete_dialog))
     ui.open(C.Tag.symptom_delete_cancel, hasTestTag(C.Tag.symptom_detail_content))
     ui.waitFor(hasTestTag(C.Tag.symptom_delete_dialog), gone = true)
-    ui.waitFor(hasTestTag(C.Tag.symptom_detail_notes) and text(notes)).assertIsDisplayed()
+    ui.waitFor(hasTestTag(C.Tag.symptom_detail_notes) and journey.text(notes)).assertIsDisplayed()
     ui.open(C.Tag.symptom_detail_delete, hasTestTag(C.Tag.symptom_delete_dialog))
     ui.open(C.Tag.symptom_delete_confirm, hasTestTag(C.Tag.symptom_journal_list))
     ui.waitFor(symptomRow(notes), gone = true)
   }
 
-  private fun signOutThroughProfile() {
-    ui.open(C.Tag.overview_shortcut_profile, hasTestTag(C.Tag.profile_sign_out))
-    ui.open(C.Tag.profile_sign_out, hasTestTag(C.Tag.profile_sign_out_confirm))
-    ui.open(C.Tag.profile_sign_out_confirm, hasTestTag(C.Tag.sign_in_screen))
-    assertEquals(null, FirebaseEmulator.auth.currentUser)
-  }
-
-  private fun patientGreeting() = hasTestTag(C.Tag.overview_greeting) and text(patient.firstName)
-
-  /** "Anne's day" on the caregiver's own Overview. */
-  private fun caregiverTitle() =
-      hasTestTag(C.Tag.caregiver_overview_day_title) and
-          text(compose.activity.getString(R.string.caregiver_overview_day, patient.firstName))
-
-  private fun text(value: String) =
-      hasText(value, substring = true) or hasAnyDescendant(hasText(value, substring = true))
-
   private fun symptomRow(notes: String) =
       SemanticsMatcher("a symptom row") {
         it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("symptom_journal_item_") ==
             true
-      } and text(notes)
+      } and journey.text(notes)
 
   // Keep fluent journey steps while sharing all interaction behavior with [M1EndToEndTest].
   private fun SemanticsNodeInteraction.replaceText(value: String) = ui.replaceText(this, value)
 
   private fun SemanticsNodeInteraction.reveal() = ui.reveal(this)
-
-  private inner class Account(role: String, val firstName: String) {
-    val email = "m2-$role-$run@example.com"
-    val provider =
-        EmulatorGoogleSignIn(
-            FirebaseEmulator.fakeGoogleIdToken(
-                sub = "m2-$role-$run",
-                email = email,
-                name = firstName,
-                givenName = firstName,
-            )
-        )
-    var uid: String? = null
-  }
-
-  private inner class AccountPicker : GoogleCredentialProvider {
-    private var selected = patient
-
-    fun select(account: Account) {
-      selected = account
-    }
-
-    override suspend fun getGoogleIdToken(context: Context) =
-        selected.provider.getGoogleIdToken(context)
-
-    override suspend fun clearCredentialState(context: Context) = Unit
-  }
 }
