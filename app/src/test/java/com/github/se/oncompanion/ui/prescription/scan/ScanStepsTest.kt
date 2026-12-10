@@ -113,6 +113,7 @@ class ScanStepsTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun onAShortScreen_theStepsStandBesideThePhoto_oneUnderTheOther() {
     showing(screens.first { it.second == ScanStep.CHECK }.first)
+    waitForThePhoto()
     fun bounds(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().boundsInRoot
     val steps = bounds(compose.onNodeWithTag(C.Tag.prescription_scan_steps))
     val photo = bounds(compose.onNodeWithTag(C.Tag.prescription_scan_photo))
@@ -259,13 +260,7 @@ class ScanStepsTest {
         )
         .forEach { (name, state) ->
           show(state)
-          compose.waitUntil(5_000) {
-            state.photo == null ||
-                compose
-                    .onAllNodes(hasTestTag(C.Tag.prescription_scan_photo))
-                    .fetchSemanticsNodes()
-                    .isNotEmpty()
-          }
+          if (state.photo != null) waitForThePhoto()
           compose.onNodeWithTag(C.Tag.prescription_scan_steps).assertIsDisplayed()
           compose.saveScreenshot("scan-steps-$name")
         }
@@ -282,13 +277,17 @@ class ScanStepsTest {
         ScanContent(uiState = state, onBack = {}, onEnterManually = {}, onOpenSettings = {})
       }
     }
-    compose.waitUntil(5_000) {
-      compose
-          .onAllNodes(hasTestTag(C.Tag.prescription_scan_photo))
-          .fetchSemanticsNodes()
-          .isNotEmpty()
-    }
+    waitForThePhoto()
     compose.onNodeWithTag(C.Tag.prescription_scan_steps).assertIsDisplayed()
     compose.saveScreenshot("scan-steps-landscape")
   }
+
+  /** Waits for the photo, which the screen reads from its file in the background. */
+  private fun waitForThePhoto() =
+      compose.waitUntil(5_000) {
+        compose
+            .onAllNodes(hasTestTag(C.Tag.prescription_scan_photo))
+            .fetchSemanticsNodes()
+            .isNotEmpty()
+      }
 }
