@@ -765,8 +765,9 @@ private fun PlanningHourGrid(
               now = now,
               onOpenInList = actions.onOpenInList,
               modifier =
-                  (if (scrolls) Modifier.height(viewport) else Modifier.weight(1f)).then(
-                      rememberPeriodSwipe(state, actions)
+                  (if (scrolls) Modifier.height(viewport) else Modifier.weight(1f)).periodSwipe(
+                      state,
+                      actions,
                   ),
               gridEnd = gridEnd,
           ) {

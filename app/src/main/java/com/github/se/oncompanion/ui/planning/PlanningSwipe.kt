@@ -16,32 +16,35 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 /**
- * A modifier that lets a sideways swipe move to the period before (swiping right) or after (swiping
- * left) the one [state] shows, within years 1 to 9999, as ‹ › do: Month's grid and the hour grids
- * share it. A vertical scroll inside keeps working, and so do taps.
+ * Lets a sideways swipe move to the period before (swiping right) or after (swiping left) the one
+ * [state] shows, within years 1 to 9999, as ‹ › do: Month's grid and the hour grids share it. A
+ * vertical scroll inside keeps working, and so do taps.
  */
 @Composable
-internal fun rememberPeriodSwipe(state: PlanningUiState, actions: PlanningActions): Modifier {
+internal fun Modifier.periodSwipe(state: PlanningUiState, actions: PlanningActions): Modifier {
   // The drag ends after a recomposition: it reads the state and actions of that moment
   val current by rememberUpdatedState(state)
   val currentActions by rememberUpdatedState(actions)
   val swipeDistance = with(LocalDensity.current) { SWIPE_DISTANCE.toPx() }
   var dragged by remember { mutableFloatStateOf(0f) }
   val dragState = rememberDraggableState { dragged += it }
-  return remember(dragState, swipeDistance) {
-    Modifier.draggable(
-        dragState,
-        Orientation.Horizontal,
-        onDragStopped = {
-          when {
-            dragged > swipeDistance && current.canGoToPreviousPeriod ->
-                currentActions.onPreviousPeriod()
-            dragged < -swipeDistance && current.canGoToNextPeriod -> currentActions.onNextPeriod()
-          }
-          dragged = 0f
-        },
-    )
-  }
+  val swipe =
+      remember(dragState, swipeDistance) {
+        Modifier.draggable(
+            dragState,
+            Orientation.Horizontal,
+            onDragStopped = {
+              when {
+                dragged > swipeDistance && current.canGoToPreviousPeriod ->
+                    currentActions.onPreviousPeriod()
+                dragged < -swipeDistance && current.canGoToNextPeriod ->
+                    currentActions.onNextPeriod()
+              }
+              dragged = 0f
+            },
+        )
+      }
+  return then(swipe)
 }
 
 /** How far a sideways swipe goes before it changes the period. */
