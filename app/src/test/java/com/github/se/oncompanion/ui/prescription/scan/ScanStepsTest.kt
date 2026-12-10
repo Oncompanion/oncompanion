@@ -30,6 +30,7 @@ import com.github.se.oncompanion.ui.theme.OnSurfaceDark
 import com.github.se.oncompanion.ui.theme.PrimaryDark
 import com.github.se.oncompanion.ui.theme.SurfaceDark
 import java.io.File
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -78,10 +79,19 @@ class ScanStepsTest {
     )
   }
 
+  /** Reads the photo on the test's thread, so it is shown as soon as the screen is. */
+  private val photoDispatcher = UnconfinedTestDispatcher()
+
   private fun showing(first: ScanUiState): (ScanUiState) -> Unit {
     var state by mutableStateOf(first)
     compose.setContent {
-      ScanContent(uiState = state, onBack = {}, onEnterManually = {}, onOpenSettings = {})
+      ScanContent(
+          uiState = state,
+          onBack = {},
+          onEnterManually = {},
+          onOpenSettings = {},
+          photoDispatcher = photoDispatcher,
+      )
     }
     return {
       state = it
@@ -259,13 +269,6 @@ class ScanStepsTest {
         )
         .forEach { (name, state) ->
           show(state)
-          compose.waitUntil(5_000) {
-            state.photo == null ||
-                compose
-                    .onAllNodes(hasTestTag(C.Tag.prescription_scan_photo))
-                    .fetchSemanticsNodes()
-                    .isNotEmpty()
-          }
           compose.onNodeWithTag(C.Tag.prescription_scan_steps).assertIsDisplayed()
           compose.saveScreenshot("scan-steps-$name")
         }
@@ -279,14 +282,14 @@ class ScanStepsTest {
     compose.setContent {
       val density = LocalDensity.current
       CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
-        ScanContent(uiState = state, onBack = {}, onEnterManually = {}, onOpenSettings = {})
+        ScanContent(
+            uiState = state,
+            onBack = {},
+            onEnterManually = {},
+            onOpenSettings = {},
+            photoDispatcher = photoDispatcher,
+        )
       }
-    }
-    compose.waitUntil(5_000) {
-      compose
-          .onAllNodes(hasTestTag(C.Tag.prescription_scan_photo))
-          .fetchSemanticsNodes()
-          .isNotEmpty()
     }
     compose.onNodeWithTag(C.Tag.prescription_scan_steps).assertIsDisplayed()
     compose.saveScreenshot("scan-steps-landscape")
