@@ -20,7 +20,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -424,7 +423,6 @@ class PlanningMonthTest {
     val vm = viewModel()
     show(vm)
     compose.onNodeWithTag(C.Tag.planning_view_month).performClick()
-    compose.onNodeWithText("This view is coming soon.").assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.planning_month_grid).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_next).performClick()
     compose.runOnIdle {

@@ -20,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,7 +50,6 @@ import com.github.se.oncompanion.ui.common.DoseActions
 import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
-import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.MedicationDosesSheet
 import com.github.se.oncompanion.ui.common.NotSharedMessage
 import com.github.se.oncompanion.ui.common.StoneCard
@@ -70,7 +68,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 /**
  * Calendar and agenda events supplied by the screen or preview.
@@ -83,7 +80,7 @@ import kotlinx.coroutines.launch
  * @property onAddAppointment opens the appointment form on a day; `null` when adding isn't offered
  * @property onItemClick opens an entry; `null` when entries can't be opened
  * @property canOpenItem whether an entry can be opened
- * @property onSelectView shows another view: List or Week
+ * @property onSelectView shows another view
  * @property onOpenInList shows a day of a grid in the List, with the keys of the entries tapped
  * @property doseActions ticks today's doses and opens their sheet; `null` shows no dose button. A
  *   caregiver's planning gets them too, but lists no medication to tick, so it shows none
@@ -245,20 +242,6 @@ fun PlanningContent(
   // clear of the button (a floating action never covers another one)
   var addHeight by remember { mutableStateOf(0.dp) }
   val listEnd = if (floatingAdd) addHeight + Spacing.lg * 2 else Spacing.lg
-  // Three days isn't built: it says it's coming and the current view stays
-  val snackbar = remember { SnackbarHostState() }
-  val scope = rememberCoroutineScope()
-  val comingSoon = stringResource(R.string.planning_view_coming_soon)
-  val onSelectView: (PlanningView) -> Unit = { view ->
-    if (view != PlanningView.THREE_DAYS) {
-      actions.onSelectView(view)
-    } else {
-      scope.launch {
-        snackbar.currentSnackbarData?.dismiss()
-        snackbar.showSnackbar(comingSoon)
-      }
-    }
-  }
   // At a large font only the calendar stays put: the rest scrolls with the rows, so they keep room
   val header =
       @Composable {
@@ -269,7 +252,7 @@ fun PlanningContent(
             actions,
             caregiverOf,
             showSwitcher = !switcherInBar,
-            onSelectView = onSelectView,
+            onSelectView = actions.onSelectView,
             withCalendar = !largeFont,
         )
       }
@@ -279,20 +262,13 @@ fun PlanningContent(
         PlanningTopBar(
             caregiverOf,
             state.view,
-            onSelectView,
+            actions.onSelectView,
             switcherInBar = switcherInBar,
             onBack = onBack,
             onAdd = actions.onAddAppointment?.takeIf { addInBar }?.let { { it(state.addDate) } },
         )
       },
       bottomBar = bottomBar,
-      // Above the floating Add button, never over it
-      snackbarHost = {
-        LakeSnackbarHost(
-            snackbar,
-            Modifier.padding(bottom = if (floatingAdd) addHeight + Spacing.lg * 2 else 0.dp),
-        )
-      },
   ) { innerPadding ->
     Box(Modifier.fillMaxSize().padding(innerPadding)) {
       // On short screens, keep the floating action clear of the scrolling calendar and agenda.
@@ -306,7 +282,7 @@ fun PlanningContent(
             actions,
             caregiverOf,
             PlanningLayout(compact, largeFont, switcherInBar, listEnd),
-            onSelectView,
+            actions.onSelectView,
             reminderNotice,
             header,
         )
@@ -362,7 +338,8 @@ private fun ColumnScope.SelectedView(
     header: @Composable () -> Unit,
 ) {
   val (compact, largeFont, switcherInBar, listEnd) = layout
-  // Week and Month draw their own days: the header above them keeps only the title and the arrows
+  // 3 days, Week and Month draw their own days: the header above them keeps only the title and the
+  // arrows
   val top: @Composable () -> Unit = {
     PlanningHeader(
         state,
@@ -377,8 +354,9 @@ private fun ColumnScope.SelectedView(
     reminderNotice?.invoke()
   }
   when (state.view) {
+    PlanningView.THREE_DAYS,
     PlanningView.WEEK ->
-        PlanningWeek(
+        PlanningHourGrid(
             state,
             zoneId,
             locale,
@@ -707,16 +685,16 @@ private fun CachedAgenda(
 }
 
 /**
- * The Week grid of [state]'s period under the controls of [top], or what stands in for it: the
- * not-shared message for a caregiver, then placeholders while nothing is read yet, or the error and
- * its Retry.
+ * The hour grid of [state]'s period, 3 days or Week, under the controls of [top], or what stands in
+ * for it: the not-shared message for a caregiver, then placeholders while nothing is read yet, or
+ * the error and its Retry.
  *
  * @param gridEnd room below the end of the day, for the floating Add button
  * @param scrollsTop whether [top] scrolls away above the grid, on a short window or at a large
  *   font, so the hours keep the whole height
  */
 @Composable
-private fun PlanningWeek(
+private fun PlanningHourGrid(
     state: PlanningUiState,
     zoneId: ZoneId,
     locale: Locale,
@@ -772,10 +750,10 @@ private fun PlanningWeek(
           if (state.hasError) PlanningErrorCard(errorTitle, actions.onRetry)
           val local = now.atZone(zoneId)
           PlanningGrid(
-              PlanningView.WEEK,
+              state.view,
               state.gridDays,
               state.itemsByDay,
-              WeekSizes,
+              HourGridSizes,
               state.today,
               zoneId,
               locale,

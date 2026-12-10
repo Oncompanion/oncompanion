@@ -52,7 +52,6 @@
     <string name="planning_view_three_days">3 days</string>
     <string name="planning_view_week">Week</string>
     <string name="planning_view_month">Month</string>
-    <string name="planning_view_coming_soon">This view is coming soon.</string>
     <string name="planning_error_for">Couldn\'t load %1$s\'s planning.</string>
     <string name="planning_error_hint">Please try again.</string>
     <!-- An entry on the hour grid, read by screen readers: its day, type, title, start and end times -->

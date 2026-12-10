@@ -66,8 +66,8 @@ internal data class PlanningGridSizes(
     val labelEveryHours: Int,
 )
 
-/** The measurements of the Week grid: seven narrow columns. */
-internal val WeekSizes = PlanningGridSizes(46.dp, 33.dp, 33.dp * 1.45f, 2)
+/** The measurements of the hour grids, Week and 3 days: their columns share the width. */
+internal val HourGridSizes = PlanningGridSizes(46.dp, 33.dp, 33.dp * 1.45f, 2)
 
 /**
  * An hour grid of [days] side by side, showing the appointments and events of [itemsByDay] at their
@@ -102,6 +102,8 @@ internal fun PlanningGrid(
   val lineHeight = with(density) { MaterialTheme.typography.labelSmall.lineHeight.toDp() }
   val minMinutes = ((lineHeight + Spacing.xxs * 2) / hourHeight * 60).roundToInt()
   val lanes = maxLanes(view, fontScale)
+  // A week's seven columns only fit the first letter of each day's name at a large font
+  val narrowNames = view == PlanningView.WEEK && fontScale >= LARGE_FONT_SCALE
   val blocks =
       remember(itemsByDay, days, zoneId, lanes, minMinutes) {
         gridBlocks(itemsByDay, days, zoneId, lanes, minMinutes)
@@ -127,7 +129,7 @@ internal fun PlanningGrid(
     Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
       Spacer(Modifier.width(timeColumn))
       days.forEach { day ->
-        GridDayHeader(day, day == today, locale, fontScale, Modifier.weight(1f))
+        GridDayHeader(day, day == today, locale, narrowNames, Modifier.weight(1f))
       }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -187,22 +189,21 @@ internal fun PlanningGrid(
 }
 
 /**
- * The name and number of [date] above its column, in the primary color when it is today. At a large
- * font the name shrinks to its first letter, so it fits a week's narrow column.
+ * The name and number of [date] above its column, in the primary color when it is today. With
+ * [narrowName], the name shrinks to its first letter, so it fits a week's narrow column.
  */
 @Composable
 private fun GridDayHeader(
     date: LocalDate,
     isToday: Boolean,
     locale: Locale,
-    fontScale: Float,
+    narrowName: Boolean,
     modifier: Modifier,
 ) {
   val todayText = stringResource(R.string.planning_today)
   val formatted = displayDateTimeFormats().date(date)
   val description = if (isToday) "$formatted, $todayText" else formatted
-  val nameStyle =
-      if (fontScale >= LARGE_FONT_SCALE) TextStyle.NARROW_STANDALONE else TextStyle.SHORT
+  val nameStyle = if (narrowName) TextStyle.NARROW_STANDALONE else TextStyle.SHORT
   val color =
       if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
   Column(

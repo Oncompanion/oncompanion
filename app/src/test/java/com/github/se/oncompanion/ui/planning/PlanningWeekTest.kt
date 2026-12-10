@@ -15,7 +15,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -287,7 +286,6 @@ class PlanningWeekTest {
     val vm = viewModel()
     show(vm)
     compose.onNodeWithTag(C.Tag.planning_view_week).performClick()
-    compose.onNodeWithText("This view is coming soon.").assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.planning_grid).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_next).performClick()
     compose.runOnIdle { assertEquals(monday.plusWeeks(1), vm.uiState.value.period.start) }

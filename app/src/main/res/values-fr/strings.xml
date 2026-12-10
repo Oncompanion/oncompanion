@@ -54,7 +54,6 @@
     <string name="planning_view_three_days">3 jours</string>
     <string name="planning_view_week">Semaine</string>
     <string name="planning_view_month">Mois</string>
-    <string name="planning_view_coming_soon">Cette vue arrive bientôt.</string>
     <string name="planning_error_for">Impossible de charger le planning de %1$s.</string>
     <string name="planning_error_hint">Veuillez réessayer.</string>
     <string name="planning_grid_entry">%1$s, %2$s, %3$s, de %4$s à %5$s</string>
