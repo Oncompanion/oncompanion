@@ -30,6 +30,7 @@ import com.github.se.oncompanion.ui.theme.OnSurfaceDark
 import com.github.se.oncompanion.ui.theme.PrimaryDark
 import com.github.se.oncompanion.ui.theme.SurfaceDark
 import java.io.File
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -78,10 +79,19 @@ class ScanStepsTest {
     )
   }
 
+  /** Reads the photo on the test's thread, so it is shown as soon as the screen is. */
+  private val photoDispatcher = UnconfinedTestDispatcher()
+
   private fun showing(first: ScanUiState): (ScanUiState) -> Unit {
     var state by mutableStateOf(first)
     compose.setContent {
-      ScanContent(uiState = state, onBack = {}, onEnterManually = {}, onOpenSettings = {})
+      ScanContent(
+          uiState = state,
+          onBack = {},
+          onEnterManually = {},
+          onOpenSettings = {},
+          photoDispatcher = photoDispatcher,
+      )
     }
     return {
       state = it
@@ -113,7 +123,6 @@ class ScanStepsTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun onAShortScreen_theStepsStandBesideThePhoto_oneUnderTheOther() {
     showing(screens.first { it.second == ScanStep.CHECK }.first)
-    waitForThePhoto()
     fun bounds(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().boundsInRoot
     val steps = bounds(compose.onNodeWithTag(C.Tag.prescription_scan_steps))
     val photo = bounds(compose.onNodeWithTag(C.Tag.prescription_scan_photo))
@@ -260,7 +269,6 @@ class ScanStepsTest {
         )
         .forEach { (name, state) ->
           show(state)
-          if (state.photo != null) waitForThePhoto()
           compose.onNodeWithTag(C.Tag.prescription_scan_steps).assertIsDisplayed()
           compose.saveScreenshot("scan-steps-$name")
         }
@@ -274,20 +282,16 @@ class ScanStepsTest {
     compose.setContent {
       val density = LocalDensity.current
       CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
-        ScanContent(uiState = state, onBack = {}, onEnterManually = {}, onOpenSettings = {})
+        ScanContent(
+            uiState = state,
+            onBack = {},
+            onEnterManually = {},
+            onOpenSettings = {},
+            photoDispatcher = photoDispatcher,
+        )
       }
     }
-    waitForThePhoto()
     compose.onNodeWithTag(C.Tag.prescription_scan_steps).assertIsDisplayed()
     compose.saveScreenshot("scan-steps-landscape")
   }
-
-  /** Waits for the photo, which the screen reads from its file in the background. */
-  private fun waitForThePhoto() =
-      compose.waitUntil(5_000) {
-        compose
-            .onAllNodes(hasTestTag(C.Tag.prescription_scan_photo))
-            .fetchSemanticsNodes()
-            .isNotEmpty()
-      }
 }
