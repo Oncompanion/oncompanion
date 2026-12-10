@@ -2,10 +2,17 @@
 
 package com.github.se.oncompanion.ui.planning
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
@@ -13,6 +20,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import com.github.se.oncompanion.model.planning.*
 import com.github.se.oncompanion.resources.C
@@ -23,6 +31,7 @@ import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -84,12 +93,22 @@ class PlanningGridTest {
     }
   }
 
-  private fun show(items: List<PlanningItem>, fontScale: Float = 1f, darkTheme: Boolean = false) {
-    compose.setContent { Grid(items, fontScale, darkTheme) }
+  private fun show(
+      items: List<PlanningItem>,
+      fontScale: Float = 1f,
+      darkTheme: Boolean = false,
+      view: PlanningView = PlanningView.WEEK,
+  ) {
+    compose.setContent { Grid(items, fontScale, darkTheme, view) }
   }
 
   @Composable
-  private fun Grid(items: List<PlanningItem>, fontScale: Float = 1f, darkTheme: Boolean = false) {
+  private fun Grid(
+      items: List<PlanningItem>,
+      fontScale: Float = 1f,
+      darkTheme: Boolean = false,
+      view: PlanningView = PlanningView.WEEK,
+  ) {
     OncompanionTheme(darkTheme = darkTheme) {
       colors = MaterialTheme.colorScheme
       val density = LocalDensity.current
@@ -99,8 +118,8 @@ class PlanningGridTest {
           LocalDateTimeFormats provides DateTimeFormats(Locale.ENGLISH, "dd/MM/uuuu", true),
       ) {
         PlanningGrid(
-            view = PlanningView.WEEK,
-            days = week,
+            view = view,
+            days = if (view == PlanningView.WEEK) week else week.take(3),
             itemsByDay = items.groupBy { it.timing.dateIn(zone) },
             sizes = HourGridSizes,
             today = monday,
@@ -248,5 +267,52 @@ class PlanningGridTest {
     // TalkBack still reads both in full
     block(event).assertContentDescriptionEquals("30/11/2026, Support event, Walk, 10:00 to 12:00")
     more(appointment).assertContentDescriptionEquals("30/11/2026, 1 more entry: Oncology")
+  }
+
+  @Test
+  fun onlyAWeekAtALargeFontShrinksTheDayNamesToALetter() {
+    // Monday 30 November's name, as each grid writes it, and the one it must not write
+    data class Case(
+        val view: PlanningView,
+        val fontScale: Float,
+        val name: String,
+        val absent: String?,
+    )
+    val cases =
+        listOf(
+            Case(PlanningView.THREE_DAYS, 2f, "Mon", absent = "M"),
+            Case(PlanningView.WEEK, 2f, "M", absent = "Mon"),
+            Case(PlanningView.WEEK, 1f, "Mon", absent = "M"),
+        )
+    var shown by mutableStateOf(cases.first())
+    compose.setContent { Grid(emptyList(), shown.fontScale, view = shown.view) }
+    for (case in cases) {
+      shown = case
+      compose.onNodeWithText(case.name, useUnmergedTree = true).assertExists()
+      case.absent?.let { compose.onNodeWithText(it, useUnmergedTree = true).assertDoesNotExist() }
+    }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun aTitleShowsOnlyOnceItsFirstThreeCharactersFit() {
+    // 1 px narrower than "Onc…" hides the title; as wide shows it: the width alone triggers a new
+    // measure
+    var short by mutableIntStateOf(1)
+    compose.setContent {
+      OncompanionTheme {
+        val density = LocalDensity.current
+        val needed =
+            rememberTextMeasurer().measure("Onc…", MaterialTheme.typography.labelSmall).size.width +
+                with(density) { Spacing.xxs.roundToPx() } * 2
+        Row(Modifier.width(with(density) { (needed - short).toDp() })) {
+          BlockLabel("Oncology check-up", whole = false)
+        }
+      }
+    }
+    val title = compose.onNodeWithText("Oncology check-up", useUnmergedTree = true)
+    title.assertDoesNotExist()
+    short = 0
+    title.assertExists()
   }
 }

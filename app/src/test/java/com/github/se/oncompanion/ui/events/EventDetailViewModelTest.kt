@@ -25,6 +25,7 @@ import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.auth.signedIn
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
@@ -35,7 +36,6 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -65,11 +65,6 @@ class EventDetailViewModelTest {
 
   /** The notifications a caregiver's page sends the patient. */
   private val notifications = FakeNotificationRepository()
-
-  private fun signedIn(uid: String = "alice") =
-      FakeAuthRepository(onSignIn = { AuthUser(uid = uid) }).also {
-        runBlocking { it.signInWithGoogle("token") }
-      }
 
   /** A clock showing [time] in Zurich, the zone the test events' times are given in. */
   private fun clockAt(time: LocalDateTime): Clock {

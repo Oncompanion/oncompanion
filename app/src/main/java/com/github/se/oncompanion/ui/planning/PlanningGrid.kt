@@ -465,7 +465,7 @@ private fun GridBlock(
  * the ellipsis. TalkBack reads the block in full either way.
  */
 @Composable
-private fun RowScope.BlockLabel(text: String, whole: Boolean) {
+internal fun RowScope.BlockLabel(text: String, whole: Boolean) {
   val style = MaterialTheme.typography.labelSmall
   val measurer = rememberTextMeasurer()
   BoxWithConstraints(Modifier.weight(1f).padding(horizontal = Spacing.xxs)) {
