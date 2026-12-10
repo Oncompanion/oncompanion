@@ -1741,6 +1741,56 @@ class PlanningViewModelTest {
       }
 
   @Test
+  fun anHourGrid_leavesUnseenTheNewsAboutEntriesAfterItsDays_thoughItLoadsThem() =
+      runTest(dispatcher) {
+        for (view in listOf(PlanningView.WEEK, PlanningView.THREE_DAYS)) {
+          val auth = FakeAuthRepository { AuthUser(it) }
+          auth.signInWithGoogle("alex")
+          val notifications = FakeNotificationRepository { clock.instant() }
+          val shown = news(NotificationKind.APPOINTMENT_ADDED, "blood-test")
+          val later = news(NotificationKind.APPOINTMENT_ADDED, "scan")
+          for (n in listOf(shown, later)) notifications.deliver("alex", n)
+          val repository = FakePlanningRepository()
+          // Today, then weeks after the grid's days: loaded for the empty card, not on screen
+          repository.items.value =
+              listOf(
+                  item("blood-test", "2026-10-02T08:00:00Z"),
+                  item("scan", "2026-10-20T08:00:00Z"),
+              )
+          val vm =
+              PlanningViewModel(
+                  ownPlanning(repository, auth),
+                  clock,
+                  zone,
+                  SavedStateHandle(),
+                  authRepository = auth,
+                  notificationRepository = notifications,
+              )
+          vm.selectView(view)
+          drain()
+
+          val marking = vm.markSeenWhileShown()
+          try {
+            drain()
+            assertEquals(
+                view.name,
+                PlanningSource.Appointment("scan"),
+                vm.uiState.value.nextEntry?.source,
+            )
+            val seen = notifications.notificationsOf("alex").associate { it.id to it.seen }
+            assertEquals(view.name, mapOf(shown.id to true, later.id to false), seen)
+
+            // Once its day is on screen, its news is seen
+            vm.selectDate(LocalDate.parse("2026-10-20"))
+            drain()
+            assertTrue(view.name, notifications.notificationsOf("alex").all { it.seen })
+          } finally {
+            marking.cancel()
+          }
+        }
+      }
+
+  @Test
   fun aCaregiversView_marksNothing() =
       runTest(dispatcher) {
         val auth = FakeAuthRepository { AuthUser(it) }
