@@ -144,6 +144,7 @@ object C {
     const val overview_shortcut_profile = "overview_shortcut_profile"
     const val overview_header = "overview_header"
     const val overview_status_bar = "overview_status_bar"
+    const val paper_lake_open_water = "paper_lake_open_water"
     const val overview_greeting = "overview_greeting"
     const val overview_date = "overview_date"
     const val overview_loading = "overview_loading"
@@ -195,6 +196,7 @@ object C {
 
     // Caregiver Overview
     const val caregiver_overview_screen = "caregiver_overview_screen"
+    const val caregiver_overview_day = "caregiver_overview_day"
     const val caregiver_overview_day_title = "caregiver_overview_day_title"
     const val caregiver_overview_shared_only = "caregiver_overview_shared_only"
     /** The day's cards, together, as the guided tour rings them. */
@@ -357,6 +359,7 @@ object C {
     const val symptom_share_pages = "symptom_share_pages"
     const val symptom_share_error = "symptom_share_error"
     const val symptom_share_note = "symptom_share_note"
+    const val symptom_share_button = "symptom_share_button"
     const val symptom_share_retry = "symptom_share_retry"
     const val prescriptions_screen = "prescriptions_screen"
     const val care_circle_screen = "care_circle_screen"
@@ -807,6 +810,9 @@ object C {
     const val medication_detail_loading = "medication_detail_loading"
     const val medication_detail_feedback = "medication_detail_feedback"
     const val medication_detail_retry = "medication_detail_retry"
+    const val medication_detail_card = "medication_detail_card"
+    const val medication_detail_status = "medication_detail_status"
+    const val medication_detail_dock = "medication_detail_dock"
 
     // Prescription scan
     const val prescription_scan_screen = "prescription_scan_screen"
@@ -834,6 +840,10 @@ object C {
         "prescription_scan_nothing_read_enter_manually_button"
     const val prescription_scan_nothing_read_retake_button =
         "prescription_scan_nothing_read_retake_button"
+    const val prescription_scan_steps = "prescription_scan_steps"
+    const val prescription_scan_step_done = "prescription_scan_step_done"
+
+    fun prescriptionScanStep(step: Int) = "prescription_scan_step_$step"
 
     // Reviewing the scanned prescription in the prescription form
     const val prescription_review_notice = "prescription_review_notice"
@@ -880,6 +890,10 @@ object C {
 
     /** What opens the item of the notification with this ID: its link, or a symptom's row. */
     fun circleSheetOpen(notificationId: String) = "circle_sheet_open_$notificationId"
+
+    /** The title of the deleted item the notification with this ID is about. */
+    fun circleSheetDeletedTitle(notificationId: String) =
+        "circle_sheet_deleted_title_$notificationId"
 
     // The guided tour: its dimmed screen, the ring, the card and its actions
     const val tour_overlay = "tour_overlay"

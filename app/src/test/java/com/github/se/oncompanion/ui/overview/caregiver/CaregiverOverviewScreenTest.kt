@@ -88,6 +88,8 @@ import com.github.se.oncompanion.ui.overview.caregiver.SectionVisibility.SHOWN
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.StoneCardDark
 import com.github.se.oncompanion.ui.theme.StoneCardLight
+import com.github.se.oncompanion.ui.theme.StonePageDark
+import com.github.se.oncompanion.ui.theme.StonePageLight
 import java.time.Clock
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -1443,6 +1445,29 @@ class CaregiverOverviewScreenTest {
             .performScrollTo()
             .fetchSemanticsNode()
     assertEquals(note.size.height.toFloat(), note.boundsInWindow.height)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun theDay_risesOverTheLake_withRoundedCorners_inBothThemes() {
+    var dark by mutableStateOf(false)
+    compose.setContent {
+      OncompanionTheme(darkTheme = dark) {
+        CaregiverOverviewContent(shared, "Alex", CaregiverOverviewActions())
+      }
+    }
+    val header = compose.onNodeWithTag(C.Tag.overview_header).getUnclippedBoundsInRoot()
+    val day = compose.onNodeWithTag(C.Tag.caregiver_overview_day)
+    assertEquals(12f, (header.bottom - day.getUnclippedBoundsInRoot().top).value, 1f)
+    for ((isDark, page) in listOf(false to StonePageLight, true to StonePageDark)) {
+      dark = isDark
+      compose.waitForIdle()
+      val width = with(compose.density) { day.fetchSemanticsNode().size.width.toDp() }
+      // The page across the top, but the lake in its 28 dp corners (an 8 dp one would cover 6, 6)
+      assertSameColor("top of the day, dark=$isDark", page, day.colorAt(width / 2, 2.dp))
+      val corner = day.colorAt(6.dp, 6.dp)
+      assertTrue("lake in the corner, dark=$isDark: $corner", corner != page)
+    }
   }
 }
 

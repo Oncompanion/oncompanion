@@ -76,7 +76,14 @@ class NotificationRepositoryFirestore(
                     // From the phone's clock: synced late, it expires sooner, never later (rules)
                     FIELD_EXPIRES_AT to Timestamp(clock().plus(CircleNotification.KEPT_FOR)),
                     FIELD_SEEN to false,
-                ),
+                ) +
+                    // A deletion keeps what the patient will no longer find (rules: only it)
+                    if (notification.kind.action == NotificationAction.DELETED) {
+                      mapOf(
+                          FIELD_TITLE to notification.title,
+                          FIELD_DATE to notification.date?.let(::Timestamp),
+                      )
+                    } else emptyMap(),
             )
             .set(
                 sent(recipientUid).document(notification.id),
@@ -128,6 +135,8 @@ class NotificationRepositoryFirestore(
         actorFirstName = doc.getString(FIELD_ACTOR_FIRST_NAME) ?: return null,
         createdAt = doc.getTimestamp(FIELD_CREATED_AT)?.toInstant() ?: return null,
         seen = doc.getBoolean(FIELD_SEEN) ?: false,
+        title = (doc.get(FIELD_TITLE) as? List<*>)?.filterIsInstance<String>().orEmpty(),
+        date = doc.getTimestamp(FIELD_DATE)?.toInstant(),
     )
   }
 
@@ -144,5 +153,7 @@ class NotificationRepositoryFirestore(
     const val FIELD_EXPIRES_AT = "expiresAt"
     const val FIELD_SENT_AT = "sentAt"
     const val FIELD_SEEN = "seen"
+    const val FIELD_TITLE = "title"
+    const val FIELD_DATE = "date"
   }
 }

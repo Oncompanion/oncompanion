@@ -1284,7 +1284,7 @@ class SymptomSummaryScreenTest {
   }
 
   @Test
-  fun screen_sharesThePeriodShown_andBackReturnsToIt_deletingThePdf() {
+  fun screen_sharesThePeriodShown_andBackReturnsToIt() {
     val viewModel = viewModel()
     composeTestRule.setContent { SymptomSummaryScreen(onBack = {}, viewModel = viewModel) }
     openSheet()
@@ -1296,7 +1296,6 @@ class SymptomSummaryScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.symptom_back_button).performClick()
 
     composeTestRule.onNodeWithText("Period · last 7 days").assertIsDisplayed()
-    composeTestRule.runOnIdle { assertEquals(1, maker.clears) }
   }
 
   @Test

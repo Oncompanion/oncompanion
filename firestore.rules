@@ -62,20 +62,30 @@ service cloud.firestore {
     // Who last edited an entry: nothing when the patient did, or the signed-in caregiver's uid and
     // first name when a caregiver did, so nobody can edit in someone else's name. The
     // patient may also leave the editor as it was: older versions of the app don't remove it.
+    // A caregiver's edit also says when it was made (editedAt), by the server's clock, so a newer
+    // edit can notify the patient again (the notifications' isNewSending). An edit merges its
+    // fields, so one from an app that doesn't write it keeps the previous time, or has none; the
+    // patient never sets it.
     // Keep in sync with Appointment and SymptomEntry (MAX_ADDED_BY_NAME_LENGTH).
     function isValidEditor(ownerUid, data, previous) {
       return isOwner(ownerUid)
-          ? !data.keys().hasAny(['editedBy', 'editedByName'])
-              || (data.get('editedBy', null) == previous.get('editedBy', null)
-                  && data.get('editedByName', null) == previous.get('editedByName', null))
+          ? (!data.keys().hasAny(['editedBy', 'editedByName'])
+                || (data.get('editedBy', null) == previous.get('editedBy', null)
+                    && data.get('editedByName', null) == previous.get('editedByName', null)))
+              && keepsEditTime(data, previous)
           : data.get('editedBy', null) == request.auth.uid
               && data.get('editedByName', null) is string
               && data.editedByName.trim().size() > 0
-              && data.editedByName.size() <= 50;
+              && data.editedByName.size() <= 50
+              && (keepsEditTime(data, previous) || data.editedAt == request.time);
+    }
+    // The time of the previous edit, unchanged, or none
+    function keepsEditTime(data, previous) {
+      return !('editedAt' in data) || data.editedAt == previous.get('editedAt', null);
     }
     // A new entry has no editor yet
     function isNotEdited(data) {
-      return !data.keys().hasAny(['editedBy', 'editedByName']);
+      return !data.keys().hasAny(['editedBy', 'editedByName', 'editedAt']);
     }
     // The attribution of an entry never changes, also when the patient corrects it
     function keepsAttribution(data, previous) {
@@ -97,12 +107,13 @@ service cloud.firestore {
     function isValidPrescription(data) {
       return data.keys().hasOnly(['prescribedBy', 'prescribedOn', 'createdAt', 'medications',
                                   'addedBy', 'addedByName', 'confirmation', 'editedBy', 'editedByName',
-                                  'reminders', 'answeredAt', 'note'])
+                                  'editedAt', 'reminders', 'answeredAt', 'note'])
           && data.keys().hasAll(['prescribedOn', 'createdAt', 'medications'])
           && confirmationOf(data) in ['CONFIRMED', 'PENDING', 'REJECTED']
           && (data.get('addedBy', null) != null || confirmationOf(data) == 'CONFIRMED')
           // Editor metadata is optional on old records and is always stored as a complete pair.
-          && (isNotEdited(data)
+          // The time of an edit may stay without it: the patient's edit removes only the pair.
+          && (!data.keys().hasAny(['editedBy', 'editedByName'])
               || (data.get('editedBy', null) is string
                   && data.editedBy.size() > 0
                   && data.get('editedByName', null) is string
@@ -157,8 +168,10 @@ service cloud.firestore {
           && data.addedBy == get(path).data.addedBy
           && data.addedByName == get(path).data.addedByName
           // Rejection moves the last caregiver editor with the prescription, without forging it.
+          // The time of the edit may be left out: the app doesn't keep it.
           && data.get('editedBy', null) == get(path).data.get('editedBy', null)
-          && data.get('editedByName', null) == get(path).data.get('editedByName', null);
+          && data.get('editedByName', null) == get(path).data.get('editedByName', null)
+          && keepsEditTime(data, get(path).data);
     }
 
     // Keep the limits in sync with SymptomEntry (MIN_INTENSITY, MAX_INTENSITY, MAX_NOTES_LENGTH,
@@ -166,7 +179,7 @@ service cloud.firestore {
     function isValidSymptom(data) {
       return data.keys().hasOnly(['types', 'intensity', 'strengths', 'occurredAt', 'notes',
                                   'otherName', 'createdAt', 'addedBy', 'addedByName', 'editedBy',
-                                  'editedByName'])
+                                  'editedByName', 'editedAt'])
           && data.keys().hasAll(['types', 'occurredAt', 'createdAt'])
           // One or more symptoms, each at most once. This list and the strengths' keys below are
           // SymptomType: keep both in sync with it (a symptom missing from the strengths' list would
@@ -212,7 +225,7 @@ service cloud.firestore {
     // Schema: title (required nonblank string, at most 100), scheduledAt (timestamp),
     // type (recorded category), location (optional string, 200), notes (optional string, 1000),
     // createdAt (server timestamp), addedBy/addedByName for a caregiver's appointment (see
-    // isValidAttribution), and editedBy/editedByName once a caregiver edited it (see
+    // isValidAttribution), and editedBy/editedByName/editedAt once a caregiver edited it (see
     // isValidEditor). Identity and ownership come from the document path.
     function hasAppointmentTitleText(title) {
       // Match Kotlin Char.isWhitespace, including Unicode spaces that Rules trim() preserves.
@@ -222,7 +235,8 @@ service cloud.firestore {
     // Keep the limits in sync with Appointment.MAX_TITLE_LENGTH/MAX_LOCATION_LENGTH/MAX_NOTES_LENGTH.
     function isValidAppointment(data) {
       return data.keys().hasOnly(['title', 'scheduledAt', 'type', 'location', 'notes', 'createdAt',
-                                  'addedBy', 'addedByName', 'editedBy', 'editedByName', 'reminder'])
+                                  'addedBy', 'addedByName', 'editedBy', 'editedByName', 'editedAt',
+                                  'reminder'])
           && data.keys().hasAll(['title', 'scheduledAt', 'type', 'createdAt'])
           && data.title is string
           && hasAppointmentTitleText(data.title)
@@ -615,20 +629,22 @@ service cloud.firestore {
       // ---------- Notifications ----------
       // /users/{uid}/notifications/{kind}_{itemId}: what the user's care circle did for them,
       // e.g. a caregiver added a prescription for them to review, logged a symptom, added an
-      // appointment, confirmed an event registration or sent a note. The caregiver's phone creates
-      // it right after the item, about their own item only, signed with their uid; it
-      // never holds the item's content. Its ID is the kind and the item, so it is sent once, except
-      // a registration confirmed again, whose news replaces it; otherwise only the owner changes it,
-      // to mark it seen. Nobody deletes it: Firestore does,
+      // appointment, confirmed an event registration or sent a note, changed or deleted one of
+      // their symptoms, appointments or prescriptions, or removed a registration. The caregiver's
+      // phone writes it, signed with their uid: right after the item it adds or changes, and
+      // just before the item it deletes. It holds no content of the item, except a deletion's,
+      // which keeps the item's title and date, as the patient will no longer find them. Its ID is
+      // the kind and the item, so it is sent once, except news that can come again (a newer
+      // edit, a newer confirmation or removal of a registration), which replaces it; otherwise
+      // only the owner changes it, to mark it seen. Nobody deletes it: Firestore does,
       // through a TTL policy on `expiresAt` (firestore.indexes.json). Keep in sync with
       // CircleNotification (MAX_ACTOR_NAME_LENGTH, KEPT_FOR).
       match /notifications/{notificationId} {
-        function isValidNotification(data) {
+        function isValidNotification(data, kind) {
           return data.keys().hasOnly(['kind', 'itemId', 'actorUid', 'actorFirstName', 'createdAt',
-                                      'expiresAt', 'seen'])
+                                      'expiresAt', 'seen', 'title', 'date'])
               && data.keys().hasAll(['kind', 'itemId', 'actorUid', 'actorFirstName', 'createdAt',
                                      'expiresAt', 'seen'])
-              && data.kind in kinds()
               && data.itemId is string
               && notificationId == data.kind + '_' + data.itemId
               && data.actorUid == request.auth.uid
@@ -640,59 +656,136 @@ service cloud.firestore {
               // write syncs: it may expire sooner, never later (1 day of margin for its clock)
               && data.expiresAt is timestamp
               && data.expiresAt <= request.time + duration.value(8, 'd')
-              && data.seen == false;
+              && data.seen == false
+              // Only a deletion copies the item's title and date (isAboutItsItem checks them)
+              && (kind[2] == 'DELETED' || !data.keys().hasAny(['title', 'date']));
         }
-        // Each kind: the section the caregiver must be allowed to add to (none for a note, which
-        // any member may send), and the collection of its item. Keep in sync with NotificationKind.
+        // Each kind: the section it belongs to (none for a note, which any member may send), the
+        // collection of its item, and what the caregiver did, which says what they must be allowed
+        // to do. Read once per write (isCaregiversNews): building it counts against the rules'
+        // limit of 1000 expressions. Keep in sync with NotificationKind.
         function kinds() {
           return {
-            'PRESCRIPTION_ADDED': ['PRESCRIPTIONS', 'prescriptions'],
-            'SYMPTOM_LOGGED': ['SYMPTOMS', 'symptoms'],
-            'APPOINTMENT_ADDED': ['PLANNING', 'appointments'],
-            'EVENT_CONFIRMED': ['EVENTS', 'eventRegistrations'],
-            'NOTE_SENT': [null, 'notes']
+            'PRESCRIPTION_ADDED': ['PRESCRIPTIONS', 'prescriptions', 'ADDED'],
+            'SYMPTOM_LOGGED': ['SYMPTOMS', 'symptoms', 'ADDED'],
+            'APPOINTMENT_ADDED': ['PLANNING', 'appointments', 'ADDED'],
+            'EVENT_CONFIRMED': ['EVENTS', 'eventRegistrations', 'ADDED'],
+            'NOTE_SENT': [null, 'notes', 'ADDED'],
+            'PRESCRIPTION_EDITED': ['PRESCRIPTIONS', 'prescriptions', 'EDITED'],
+            'SYMPTOM_EDITED': ['SYMPTOMS', 'symptoms', 'EDITED'],
+            'APPOINTMENT_EDITED': ['PLANNING', 'appointments', 'EDITED'],
+            'PRESCRIPTION_DELETED': ['PRESCRIPTIONS', 'prescriptions', 'DELETED'],
+            'SYMPTOM_DELETED': ['SYMPTOMS', 'symptoms', 'DELETED'],
+            'APPOINTMENT_DELETED': ['PLANNING', 'appointments', 'DELETED'],
+            'REGISTRATION_REMOVED': ['EVENTS', 'eventRegistrations', 'REMOVED']
           };
         }
-        // The item is the caregiver's own, in the collection of the notification's kind; a
-        // prescription must still wait for the patient. The phone saves the item first, and the
-        // server applies its writes in that order.
-        function itemOf(data) {
-          return /databases/$(database)/documents/users/$(uid)/$(kinds()[data.kind][1])/$(data.itemId);
+        function itemOf(data, kind) {
+          return /databases/$(database)/documents/users/$(uid)/$(kind[1])/$(data.itemId);
         }
-        function isAboutOwnItem(data) {
-          let path = itemOf(data);
+        // The item exists, in the collection of the notification's kind. The phone writes the item
+        // it adds or changes first: the server applies its writes in that order. A deletion or a
+        // removal is in the same write as its notification, so the notification is only kept if
+        // the item is gone.
+        // - Added: the caregiver's own item; a prescription must still wait for the patient.
+        // - Edited: any item, whose last edit is the caregiver's, with its time (isValidEditor).
+        // - Deleted: any item, whose title and date the notification copies.
+        // - Removed: any registration.
+        function isAboutItsItem(data, kind) {
+          let path = itemOf(data, kind);
+          let action = kind[2];
           return exists(path)
-              && get(path).data.get('addedBy', null) == request.auth.uid
-              && (data.kind != 'PRESCRIPTION_ADDED' || confirmationOf(get(path).data) == 'PENDING');
+              && (action != 'ADDED'
+                  || (get(path).data.get('addedBy', null) == request.auth.uid
+                      && (data.kind != 'PRESCRIPTION_ADDED'
+                          || confirmationOf(get(path).data) == 'PENDING')))
+              && (action != 'EDITED'
+                  || (get(path).data.get('editedBy', null) == request.auth.uid
+                      && get(path).data.get('editedAt', null) is timestamp))
+              && (action != 'DELETED' || copiesItsItem(data, get(path).data))
+              && (action in ['ADDED', 'EDITED'] || !existsAfter(path));
+        }
+        // The deleted item's title and date, as the patient knew them: an appointment's title and
+        // time; a symptom's types, then, when "Other" is one of them, its name ('' if it has none, so
+        // the name is always last), and when it occurred; a prescription's medications' names, in
+        // order, and its date.
+        function copiesItsItem(data, item) {
+          return data.get('title', null) is list
+              && data.get('date', null) is timestamp
+              && (data.kind == 'APPOINTMENT_DELETED'
+                  ? data.title == [item.title] && data.date == item.scheduledAt
+                  : data.kind == 'SYMPTOM_DELETED'
+                      ? data.title == symptomTitle(item) && data.date == item.occurredAt
+                      : namesOf(data.title, item.medications) && data.date == item.prescribedOn);
+        }
+        function symptomTitle(item) {
+          return 'OTHER' in item.types
+              ? item.types.concat([item.get('otherName', null) == null ? '' : item.otherName])
+              : item.types;
+        }
+        // [names] are the names of [medications], in order. Rules have no loops: a prescription
+        // has at most 20 medications (isValidPrescription), so each is compared in turn.
+        function namesOf(names, medications) {
+          return names.size() == medications.size()
+              && (names.size() <= 0 || names[0] == medications[0].name)
+              && (names.size() <= 1 || names[1] == medications[1].name)
+              && (names.size() <= 2 || names[2] == medications[2].name)
+              && (names.size() <= 3 || names[3] == medications[3].name)
+              && (names.size() <= 4 || names[4] == medications[4].name)
+              && (names.size() <= 5 || names[5] == medications[5].name)
+              && (names.size() <= 6 || names[6] == medications[6].name)
+              && (names.size() <= 7 || names[7] == medications[7].name)
+              && (names.size() <= 8 || names[8] == medications[8].name)
+              && (names.size() <= 9 || names[9] == medications[9].name)
+              && (names.size() <= 10 || names[10] == medications[10].name)
+              && (names.size() <= 11 || names[11] == medications[11].name)
+              && (names.size() <= 12 || names[12] == medications[12].name)
+              && (names.size() <= 13 || names[13] == medications[13].name)
+              && (names.size() <= 14 || names[14] == medications[14].name)
+              && (names.size() <= 15 || names[15] == medications[15].name)
+              && (names.size() <= 16 || names[16] == medications[16].name)
+              && (names.size() <= 17 || names[17] == medications[17].name)
+              && (names.size() <= 18 || names[18] == medications[18].name)
+              && (names.size() <= 19 || names[19] == medications[19].name);
         }
         // Sent once, ever: its marker in notificationsSent doesn't exist yet, and is written in
-        // the same batch. The marker outlives the TTL, so a resend after it is refused too. A
-        // registration can be confirmed again: its marker keeps when it was last sent (the
-        // server's time), and a confirmation newer than that is sent again; a retry isn't. A marker
-        // from before it kept that time counts as the oldest. Only a registration has a
-        // confirmedAt: for the other kinds, the comparison fails and the resend is refused.
-        function isNewSending(data) {
+        // the same batch. The marker outlives the TTL, so a resend after it is refused too. News
+        // that can come again has a marker that keeps when it was last sent (the server's time),
+        // and is sent again when its item is newer than that: an edit made later (editedAt), or a
+        // registration confirmed later (confirmedAt), whether the news is its confirmation or its
+        // removal; a retry isn't. A marker from before it kept that time counts as the oldest.
+        // The other kinds' items have neither time: the comparison fails and the resend is refused.
+        function isNewSending(data, kind) {
           let marker = /databases/$(database)/documents/users/$(uid)/notificationsSent/$(notificationId);
           return existsAfter(marker)
               && (!exists(marker)
                   || get(marker).data.get('sentAt', timestamp.value(0))
-                         < get(itemOf(data)).data.confirmedAt);
+                         < get(itemOf(data, kind)).data.get(
+                               kind[2] == 'EDITED' ? 'editedAt' : 'confirmedAt', null));
         }
-        // The caregiver may add to `section`, or is in the circle for a kind without one (a note)
-        function mayDo(section) {
-          return section == null ? isMemberOf(uid) : canAddTo(uid, section);
+        // Adding: the caregiver may add to the kind's section, or is in the circle for a kind
+        // without one (a note). Editing, deleting or removing: they may edit and delete there.
+        function mayDo(kind) {
+          return kind[2] != 'ADDED'
+              ? canEditIn(uid, kind[0])
+              : kind[0] == null ? isMemberOf(uid) : canAddTo(uid, kind[0]);
         }
         function isCaregiversNews(data) {
           return signedIn()
               && !isOwner(uid)
-              && isValidNotification(data)
-              && mayDo(kinds()[data.kind][0])
-              && isAboutOwnItem(data)
-              && isNewSending(data);
+              && data.get('kind', null) is string
+              && data.kind in kinds()
+              && isNews(data, kinds()[data.kind]);
+        }
+        function isNews(data, kind) {
+          return isValidNotification(data, kind)
+              && mayDo(kind)
+              && isAboutItsItem(data, kind)
+              && isNewSending(data, kind);
         }
         allow read: if isOwner(uid);
         allow create: if isCaregiversNews(request.resource.data);
-        // The owner marks it seen; a registration confirmed again replaces it, unseen again
+        // The owner marks it seen; news that came again replaces it, unseen again
         allow update: if (isOwner(uid)
                           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen'])
                           && request.resource.data.seen == true)
@@ -703,16 +796,17 @@ service cloud.firestore {
       // /users/{uid}/notificationsSent/{kind}_{itemId}: a marker that the notification with the
       // same ID was sent, so it is never sent twice, even after the TTL deleted it. Written only
       // with that notification, by the caregiver who sends it, so it changes only when the
-      // notification may be sent again (a newer confirmation). It is empty, except a
-      // registration's, which keeps when it was last sent (the server's time); nobody reads or
-      // deletes a marker.
+      // notification may be sent again (a newer edit, confirmation or removal). It is empty,
+      // except for news that can come again, whose marker keeps when it was last sent (the
+      // server's time); nobody reads or deletes a marker.
       match /notificationsSent/{notificationId} {
         // The kinds that can be sent again. Keep in sync with NotificationKind.canBeSentAgain.
-        function isRegistrations() {
-          return notificationId.matches('EVENT_CONFIRMED_.*');
+        function canBeSentAgain() {
+          return notificationId.matches(
+              '(EVENT_CONFIRMED|REGISTRATION_REMOVED|PRESCRIPTION_EDITED|SYMPTOM_EDITED|APPOINTMENT_EDITED)_.*');
         }
         function isValidMarker(data) {
-          return isRegistrations()
+          return canBeSentAgain()
               ? data.keys().hasOnly(['sentAt']) && data.keys().hasAll(['sentAt'])
                   && data.sentAt == request.time
               : data.keys().size() == 0;
