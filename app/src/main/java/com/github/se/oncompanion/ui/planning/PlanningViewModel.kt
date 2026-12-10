@@ -527,15 +527,7 @@ class PlanningViewModel(
                   readDays = readDays,
                   hasError = planning is CarePlanning.Failed,
                   isNotShared = planning is CarePlanning.NotShared,
-                  // Kept while loading or after a failure, like the entries
-                  hiddenSections =
-                      when (planning) {
-                        is CarePlanning.Shown -> planning.hidden
-                        CarePlanning.Loading,
-                        CarePlanning.Failed -> state.hiddenSections
-                        CarePlanning.NotShared,
-                        CarePlanning.NoAccess -> emptySet()
-                      },
+                  hiddenSections = state.hiddenSectionsAfter(planning),
                   // A caregiver only gets "Add" with the patient's planning on screen
                   canAdd = patientUid == null || (planning as? CarePlanning.Shown)?.canAdd == true,
               )
@@ -548,6 +540,19 @@ class PlanningViewModel(
       }
     }
   }
+
+  /**
+   * The sections of the patient's planning a caregiver doesn't see once [planning] arrives: kept
+   * while a read loads or after it fails, like the entries, and none without the planning.
+   */
+  private fun PlanningUiState.hiddenSectionsAfter(planning: CarePlanning): Set<CarePermission> =
+      when (planning) {
+        is CarePlanning.Shown -> planning.hidden
+        CarePlanning.Loading,
+        CarePlanning.Failed -> hiddenSections
+        CarePlanning.NotShared,
+        CarePlanning.NoAccess -> emptySet()
+      }
 
   /**
    * The days read once [planning] arrives for [range]: all of them for entries, the same after a
