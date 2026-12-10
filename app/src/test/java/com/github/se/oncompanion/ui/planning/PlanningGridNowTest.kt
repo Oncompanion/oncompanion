@@ -230,6 +230,29 @@ class PlanningGridNowTest {
     assertEquals(thursday, image.at(column(wednesday.plusDays(1)), above))
   }
 
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun theDotMarksTodaysColumnUnlessThePillIsBesideIt() {
+    // Today is the third column of the week, and the first of 3 days starting today
+    for ((days, hasDot) in listOf(week to true, (0L..2L).map { wednesday.plusDays(it) } to false)) {
+      show(emptyList(), days, if (hasDot) PlanningView.WEEK else PlanningView.THREE_DAYS)
+      val start =
+          compose
+              .onNodeWithTag(C.Tag.planningGridDay(wednesday.toString()))
+              .getBoundsInRoot()
+              .left
+              .value
+      // Inside the dot, past the end of the pill and below the line
+      val pixel = compose.onRoot().captureToImage().at(start + 3f, pill.centerY().value + 3.5f)
+      val primary = colors.primary
+      val isPrimary =
+          abs(pixel.red - primary.red) +
+              abs(pixel.green - primary.green) +
+              abs(pixel.blue - primary.blue) < 0.1f
+      assertEquals("$days", hasDot, isPrimary)
+    }
+  }
+
   private fun assertEntriesSayWhereTheyStand(darkTheme: Boolean) {
     show(
         listOf(yoga, bloodTest, walk),

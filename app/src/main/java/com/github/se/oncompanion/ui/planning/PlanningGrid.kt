@@ -248,8 +248,9 @@ internal fun PlanningGrid(
 /**
  * The current moment over the grid, [top] from the start of the day: a thin line across the days,
  * thicker over today's column (the [todayIndex]th of [dayCount], after the [timeColumn]), a dot
- * where today's column starts, and the [time] in a pill at the end of the hours column. Only for
- * the eye: the blocks say whether they are past or happening now.
+ * where today's column starts, and the [time] in a pill at the end of the hours column. When today
+ * is the first column, the pill meets the start of its line and there is no dot. Only for the eye:
+ * the blocks say whether they are past or happening now.
  */
 @Composable
 private fun BoxScope.NowMarker(
@@ -277,9 +278,12 @@ private fun BoxScope.NowMarker(
           Offset((todayStart + column).toPx(), y),
           strokeWidth = NowTodayLine.toPx(),
       )
-      val center = Offset(todayStart.toPx(), y)
-      drawCircle(primary.copy(alpha = NOW_HALO_ALPHA), NowHalo.toPx() / 2, center)
-      drawCircle(primary, NowDot.toPx() / 2, center)
+      // Beside the pill, the dot would hide under it
+      if (todayIndex > 0) {
+        val center = Offset(todayStart.toPx(), y)
+        drawCircle(primary.copy(alpha = NOW_HALO_ALPHA), NowHalo.toPx() / 2, center)
+        drawCircle(primary, NowDot.toPx() / 2, center)
+      }
     }
     Text(
         time,
