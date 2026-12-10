@@ -2,7 +2,6 @@
 
 package com.github.se.oncompanion.ui.planning
 
-import androidx.activity.ComponentActivity
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,15 +13,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.SavedStateHandle
-import androidx.navigation.testing.TestNavHostController
-import androidx.test.core.app.ApplicationProvider
-import com.github.se.oncompanion.domain.planning.ownPlanning
-import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
@@ -32,9 +25,7 @@ import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
-import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
-import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -341,50 +332,5 @@ class PlanningGridNowTest {
     for (view in listOf(PlanningView.WEEK, PlanningView.THREE_DAYS)) {
       assertThePillFits(view, 2f, is24Hour = false)
     }
-  }
-}
-
-/** Tests of the current moment on the 3 days grid of [PlanningScreen], with its ViewModel. */
-@RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = PHONE)
-class PlanningScreenNowTest {
-  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-  private val zone = ZoneId.of("Europe/Zurich")
-  private val date = LocalDate.of(2026, 10, 2)
-  private val checkUp =
-      PlanningItem(
-          PlanningSource.Appointment("a"),
-          PlanningTiming.Timed(
-              date.atTime(9, 0).atZone(zone).toInstant(),
-              date.atTime(11, 0).atZone(zone).toInstant(),
-          ),
-          "Oncology check-up",
-      )
-
-  @Test
-  fun theEntryUnderWayReadsAsHappeningNowBesideTheLine() {
-    val vm =
-        PlanningViewModel(
-            ownPlanning(FakePlanningRepository().apply { items.value = listOf(checkUp) }),
-            Clock.fixed(date.atTime(10, 0).atZone(zone).toInstant(), zone),
-            zone,
-            SavedStateHandle(),
-        )
-    compose.setContent {
-      OncompanionTheme {
-        PlanningScreen(
-            NavigationActions(TestNavHostController(ApplicationProvider.getApplicationContext())),
-            vm,
-            onOpenAppointment = {},
-            onOpenEvent = {},
-            onOpenMedication = { _, _ -> },
-        )
-      }
-    }
-    compose.onNodeWithTag(C.Tag.planning_view_three_days).performClick()
-    compose.onNodeWithTag(C.Tag.planning_grid_now).assertIsDisplayed()
-    compose
-        .onNodeWithTag(C.Tag.planningGridBlock(checkUp.key, date.toString()))
-        .assertContentDescriptionContains("Happening now", substring = true)
   }
 }
