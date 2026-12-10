@@ -34,8 +34,15 @@ sealed interface CarePlanning {
    *
    * @property canAdd whether adding an appointment may be offered: in the user's own planning, or
    *   when the patient lets the caregiver add to it
+   * @property hidden the sections of the planning the patient doesn't share with the caregiver
+   *   (medications, events), so a day without [items] may not be free; empty in the user's own
+   *   planning
    */
-  data class Shown(val items: List<PlanningItem>, val canAdd: Boolean = false) : CarePlanning
+  data class Shown(
+      val items: List<PlanningItem>,
+      val canAdd: Boolean = false,
+      val hidden: Set<CarePermission> = emptySet(),
+  ) : CarePlanning
 
   /** The patient a caregiver follows doesn't share their planning with them. */
   data object NotShared : CarePlanning
@@ -103,7 +110,9 @@ class ObserveCarePlanning(
       planning
           .observeItems(access.ownerUid, range, shared)
           .withAddedByNames(access)
-          .map<List<PlanningItem>, CarePlanning> { CarePlanning.Shown(it, access.canAdd) }
+          .map<List<PlanningItem>, CarePlanning> {
+            CarePlanning.Shown(it, access.canAdd, hidden = READ_SECTIONS - shared)
+          }
           .onStart { emit(CarePlanning.Loading) }
           .catch { e ->
             if (e is CancellationException) throw e

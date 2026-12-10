@@ -269,6 +269,40 @@ class CaregiverOverviewScreenTest {
   }
 
   @Test
+  fun nothingUpcoming_whileEventsArePrivate_saysNothingShared_andWhatIsntShared() {
+    var state by mutableStateOf(shared.copy(nextUp = null, hidesEvents = true))
+    compose.setContent { CaregiverOverviewContent(state, "Alex", CaregiverOverviewActions()) }
+    val hidden = "Alex doesn't share their events."
+    // The day may not be free, so it never says nothing is planned
+    val cases =
+        listOf(
+            false to compose.activity.getString(R.string.caregiver_overview_nothing_shared_today),
+            true to
+                compose.activity.getString(R.string.caregiver_overview_nothing_else_shared_today),
+        )
+    for ((started, title) in cases) {
+      state = state.copy(dayStarted = started)
+      compose.waitForIdle()
+      compose.assertTextInside(title, C.Tag.overview_nothing_planned)
+      compose.assertTextInside(hidden, C.Tag.overview_nothing_planned)
+      compose
+          .onNodeWithText(compose.activity.getString(R.string.overview_nothing_today))
+          .assertDoesNotExist()
+      compose
+          .onNodeWithText(compose.activity.getString(R.string.overview_nothing_else_today))
+          .assertDoesNotExist()
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun nothingShared_isWhole_inLandscape_atDoubleFontSize() {
+    setContent(shared.copy(nextUp = null, hidesEvents = true))
+
+    compose.onNodeWithTag(C.Tag.overview_nothing_planned).performScrollTo().assertIsFullyVisible()
+  }
+
+  @Test
   fun error_saysWhoseDay_andRetryReloads() {
     var retried = 0
     setContent(shared.copy(hasError = true), CaregiverOverviewActions(onRetry = { retried++ }))

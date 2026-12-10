@@ -64,6 +64,8 @@
         <item quantity="one">%2$s, %1$d more entry: %3$s</item>
         <item quantity="other">%2$s, %1$d more entries: %3$s</item>
     </plurals>
+    <!-- A caregiver's day with nothing they can see while the patient keeps medications or events private: the day may not be free, so never "Nothing planned" -->
+    <string name="planning_empty_shared">Nothing shared for this day</string>
     <!-- The ‹ › buttons in Month, read by screen readers -->
     <string name="planning_previous_month">Previous month</string>
     <string name="planning_next_month">Next month</string>
@@ -251,6 +253,9 @@
     <!-- On the caregiver's medications card when the patient has nothing to take today -->
     <string name="caregiver_overview_no_medications">No medications to take today</string>
     <string name="caregiver_overview_medications_count">Medications today · %1$d</string>
+    <!-- The caregiver's Today card when nothing shared is coming while the patient keeps their events private: the day may not be free -->
+    <string name="caregiver_overview_nothing_shared_today">Nothing shared today</string>
+    <string name="caregiver_overview_nothing_else_shared_today">Nothing else shared today</string>
     <!-- What the caregiver may add for the patient (design: M3, "Help Alex sheet"): the pill and the sheet's title -->
     <string name="caregiver_help_title">Help %1$s</string>
     <string name="caregiver_help_symptom">Log a symptom for %1$s</string>
@@ -883,6 +888,10 @@
     <!-- Caregiver mode: a section the patient doesn\'t share, e.g. "Anne doesn\'t share Planning with you" -->
     <string name="not_shared_title">%1$s doesn\'t share %2$s with you</string>
     <string name="not_shared_body">Only they can choose what you see.</string>
+    <!-- Under an empty day of the patient's planning, the parts of it the caregiver doesn't see, e.g. "Anne doesn't share their events." -->
+    <string name="not_shared_events">%1$s doesn\'t share their events.</string>
+    <string name="not_shared_medications">%1$s doesn\'t share their medications.</string>
+    <string name="not_shared_medications_events">%1$s doesn\'t share their medications or events.</string>
 
     <!-- Care circle invite code -->
     <string name="care_circle_invite_title">Invitation</string>

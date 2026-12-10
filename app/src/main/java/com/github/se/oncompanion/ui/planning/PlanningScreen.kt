@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -55,6 +56,7 @@ import com.github.se.oncompanion.ui.common.MedicationDosesSheet
 import com.github.se.oncompanion.ui.common.NotSharedMessage
 import com.github.se.oncompanion.ui.common.StoneCard
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
+import com.github.se.oncompanion.ui.common.hiddenPlanningText
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -573,7 +575,12 @@ internal fun PlanningAgenda(
       state.isNotShared && caregiverOf != null -> NotSharedAgenda(header, caregiverOf)
       !hasItems && (state.isLoading || state.hasError) ->
           PlaceholderAgenda(header, state.hasError, errorCard)
-      !hasItems -> EmptyAgenda(header, canAdd)
+      !hasItems ->
+          EmptyAgenda(
+              header,
+              canAdd,
+              caregiverOf?.let { hiddenPlanningText(it, state.hiddenSections) },
+          )
       else -> CachedAgenda(state, listState, listEnd, header, errorCard, row)
     }
   }
@@ -603,9 +610,13 @@ private fun PlaceholderAgenda(
   }
 }
 
-/** The agenda of a day with nothing planned, with a hint to add something when [canAdd]. */
+/**
+ * The agenda of a day without entries, with a hint to add something when [canAdd]. With [hidden],
+ * the line naming what the patient keeps private, the day says "Nothing shared" rather than
+ * "Nothing planned": a caregiver who doesn't see everything can't tell the day is free.
+ */
 @Composable
-private fun EmptyAgenda(header: (@Composable () -> Unit)?, canAdd: Boolean) {
+private fun EmptyAgenda(header: (@Composable () -> Unit)?, canAdd: Boolean, hidden: String?) {
   Column(
       Modifier.fillMaxSize()
           .then(if (header != null) Modifier.verticalScroll(rememberScrollState()) else Modifier)
@@ -618,8 +629,20 @@ private fun EmptyAgenda(header: (@Composable () -> Unit)?, canAdd: Boolean) {
         Modifier.padding(24.dp).testTag(C.Tag.planning_empty),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      Text(stringResource(R.string.planning_empty), style = MaterialTheme.typography.titleLarge)
+      Text(
+          stringResource(
+              if (hidden != null) R.string.planning_empty_shared else R.string.planning_empty
+          ),
+          style = MaterialTheme.typography.titleLarge,
+      )
       Spacer(Modifier.height(8.dp))
+      if (hidden != null)
+          Text(
+              hidden,
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              textAlign = TextAlign.Center,
+          )
       if (canAdd)
           Text(
               stringResource(R.string.planning_empty_hint),

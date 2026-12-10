@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
+import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
@@ -676,6 +677,74 @@ class PlanningScreenTest {
         .performScrollTo()
         .assertIsFullyVisible()
     calendar.performScrollTo().assertIsFullyVisible()
+  }
+
+  @Test
+  fun emptyDay_saysNothingShared_onlyToACaregiverWhoDoesntSeeEverySection() {
+    val nothingPlanned = "Nothing planned for this day"
+    val nothingShared = "Nothing shared for this day"
+    // Who looks, what the patient hides, then the title and the line under it
+    val cases =
+        listOf(
+            Triple(null, setOf(CarePermission.EVENTS), nothingPlanned to null),
+            Triple("Anne", emptySet(), nothingPlanned to null),
+            // Symptoms aren't part of the planning: the day is still known to be free
+            Triple("Anne", setOf(CarePermission.SYMPTOMS), nothingPlanned to null),
+            Triple(
+                "Anne",
+                setOf(CarePermission.EVENTS),
+                nothingShared to "Anne doesn't share their events.",
+            ),
+            Triple(
+                "Anne",
+                setOf(CarePermission.PRESCRIPTIONS),
+                nothingShared to "Anne doesn't share their medications.",
+            ),
+            Triple(
+                "Anne",
+                setOf(CarePermission.PRESCRIPTIONS, CarePermission.EVENTS),
+                nothingShared to "Anne doesn't share their medications or events.",
+            ),
+        )
+    var case by mutableStateOf(cases.first())
+    compose.setContent {
+      OncompanionTheme {
+        PlanningContent(
+            state().copy(hiddenSections = case.second),
+            date,
+            zone,
+            PlanningActions({}, {}, {}, {}, {}),
+            caregiverOf = case.first,
+            now = date.atTime(12, 0).atZone(zone).toInstant(),
+        )
+      }
+    }
+    for (next in cases) {
+      case = next
+      val (title, line) = next.third
+      compose.onNodeWithTag(C.Tag.planning_empty).assertIsDisplayed()
+      compose.onNodeWithText(title).assertIsDisplayed()
+      compose
+          .onNodeWithText(if (title == nothingPlanned) nothingShared else nothingPlanned)
+          .assertDoesNotExist()
+      if (line != null) compose.onNodeWithText(line).assertIsDisplayed()
+      else compose.onNodeWithText("doesn't share", substring = true).assertDoesNotExist()
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun caregiver_nothingShared_isFullyVisibleInLandscape_atDoubleFontSize() {
+    renderCaregiver(
+        state().copy(hiddenSections = setOf(CarePermission.PRESCRIPTIONS, CarePermission.EVENTS)),
+        fontScale = 2f,
+    )
+
+    compose.onNodeWithText("Nothing shared for this day").performScrollTo().assertIsFullyVisible()
+    compose
+        .onNodeWithText("Anne doesn't share their medications or events.")
+        .performScrollTo()
+        .assertIsFullyVisible()
   }
 
   // ----- A caregiver adding appointments -----
