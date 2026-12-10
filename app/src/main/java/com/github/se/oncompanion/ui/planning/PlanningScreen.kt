@@ -57,9 +57,9 @@ import com.github.se.oncompanion.ui.common.StoneCard
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
-import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.reminder.ReminderPermissionViewModel
 import com.github.se.oncompanion.ui.reminder.rememberReminderPermissionNotice
 import com.github.se.oncompanion.ui.theme.Spacing
@@ -106,7 +106,7 @@ data class PlanningActions(
  * it has a back arrow and its bar shows Overview selected.
  *
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
- * @param bottomBar what the bottom bar shows on every tab: its tabs and the Prescriptions badge
+ * @param bottomBar what the navigation shows on every tab: its tabs and the Prescriptions badge
  * @param onBack returns to the screen below; `null` on the patient's tab, which has no back
  */
 @Composable
@@ -143,40 +143,40 @@ fun PlanningScreen(
       marking.cancel()
     }
   }
-  PlanningContent(
-      state = state,
-      today = state.today,
-      zoneId = viewModel.zoneId,
-      now = now,
-      actions =
-          PlanningActions(
-              viewModel::selectDate,
-              viewModel::previousPeriod,
-              viewModel::nextPeriod,
-              viewModel::goToToday,
-              viewModel::retry,
-              onAddAppointment = onAddAppointment,
-              onItemClick = openItem,
-              onSelectView = viewModel::selectView,
-              onOpenInList = viewModel::openInList,
-              doseActions = DoseActions(viewModel::tickDose, viewModel::openDoses),
-          ),
-      modifier = modifier,
-      bottomBar = {
-        BottomNavigationBar(
-            // A page of the patient's day belongs to the Overview
-            if (onBack == null) Tab.PLANNING else Tab.OVERVIEW,
-            {
-              if (onBack == null) navigationActions.navigateToTab(it.route)
-              else navigationActions.navigateToTabFromPage(it.route)
-            },
-            state = bottomBar,
-        )
+  TopLevelNavigation(
+      // A page of the patient's day belongs to the Overview
+      selectedTab = if (onBack == null) Tab.PLANNING else Tab.OVERVIEW,
+      onTabSelected = {
+        if (onBack == null) navigationActions.navigateToTab(it.route)
+        else navigationActions.navigateToTabFromPage(it.route)
       },
-      caregiverOf = caregiverOf,
-      reminderNotice = reminderNotice,
-      onBack = onBack,
-  )
+      state = bottomBar,
+  ) { navigationBar ->
+    PlanningContent(
+        state = state,
+        today = state.today,
+        zoneId = viewModel.zoneId,
+        now = now,
+        actions =
+            PlanningActions(
+                viewModel::selectDate,
+                viewModel::previousPeriod,
+                viewModel::nextPeriod,
+                viewModel::goToToday,
+                viewModel::retry,
+                onAddAppointment = onAddAppointment,
+                onItemClick = openItem,
+                onSelectView = viewModel::selectView,
+                onOpenInList = viewModel::openInList,
+                doseActions = DoseActions(viewModel::tickDose, viewModel::openDoses),
+            ),
+        modifier = modifier,
+        bottomBar = navigationBar ?: {},
+        caregiverOf = caregiverOf,
+        reminderNotice = reminderNotice,
+        onBack = onBack,
+    )
+  }
   // The doses sheet, shared with the Overview: only Done saves
   state.dosesSheet?.let { sheet ->
     MedicationDosesSheet(

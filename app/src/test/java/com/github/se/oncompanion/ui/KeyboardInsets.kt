@@ -42,15 +42,15 @@ fun ComposeTestRule.showKeyboard(heightPx: Int) {
 /**
  * Tells the screen under test that the system's navigation bar covers [insets] of the window: the
  * bottom with gesture navigation, or a side with 3-button navigation on a phone held sideways.
- * Robolectric draws none of its own.
+ * Robolectric draws none of its own. Another [type] of inset, such as the camera cutout's
+ * (`WindowInsetsCompat.Type.displayCutout()`), takes the navigation bar's place.
  */
-fun ComposeTestRule.showNavigationBar(insets: Insets) {
+fun ComposeTestRule.showNavigationBar(
+    insets: Insets,
+    type: Int = WindowInsetsCompat.Type.navigationBars(),
+) {
   val view = (onRoot().fetchSemanticsNode().root as ViewRootForTest).view
-  val bars =
-      WindowInsetsCompat.Builder()
-          .setInsets(WindowInsetsCompat.Type.navigationBars(), insets)
-          .setVisible(WindowInsetsCompat.Type.navigationBars(), true)
-          .build()
+  val bars = WindowInsetsCompat.Builder().setInsets(type, insets).setVisible(type, true).build()
   runOnUiThread { ViewCompat.dispatchApplyWindowInsets(view, bars) }
   waitForIdle()
 }

@@ -19,8 +19,8 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
-import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.LocalDate
 import java.time.ZoneId
@@ -71,21 +71,23 @@ class PlanningLandscapeTest {
     var added: LocalDate? = null
     compose.setContent {
       OncompanionTheme {
-        PlanningContent(
-            state(),
-            day,
-            zone,
-            PlanningActions(
-                { selected = it },
-                { previous++ },
-                { next++ },
-                { today++ },
-                {},
-                { added = it },
-            ),
-            bottomBar = { BottomNavigationBar(Tab.PLANNING, {}) },
-            now = day.atTime(12, 0).atZone(zone).toInstant(),
-        )
+        TopLevelNavigation(Tab.PLANNING, {}) { navigationBar ->
+          PlanningContent(
+              state(),
+              day,
+              zone,
+              PlanningActions(
+                  { selected = it },
+                  { previous++ },
+                  { next++ },
+                  { today++ },
+                  {},
+                  { added = it },
+              ),
+              bottomBar = navigationBar ?: {},
+              now = day.atTime(12, 0).atZone(zone).toInstant(),
+          )
+        }
       }
     }
     compose
@@ -94,7 +96,10 @@ class PlanningLandscapeTest {
     compose.onNodeWithTag(C.Tag.planningItem(entries.last().key)).assertIsFullyVisible()
     // Reaching the last row alone would pass with the broken, permanently fixed header.
     compose.onNodeWithTag(C.Tag.planning_week).assertIsNotDisplayed()
-    compose.onNodeWithTag(Tab.PLANNING.testTag).assertIsFullyVisible()
+    // The tabs are on the rail beside the calendar, not on a bar taking its height
+    compose.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
+    compose.onNodeWithTag(Tab.PLANNING.testTag).performScrollTo().assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.planning_add).also { it.assertIsFullyVisible() }.performClick()
     assertEquals(day, added)
     compose.onNodeWithTag(C.Tag.planning_list).performScrollToIndex(0)
@@ -177,9 +182,9 @@ class PlanningLandscapeTest {
   }
 
   /**
-   * In French at 200%, with the bottom bar and real text measurement, a failed refresh leaves the
-   * cached rows, Retry and the calendar reachable: a pinned error card used to fill the whole
-   * window.
+   * In French at 200%, beside the navigation rail and with real text measurement, a failed refresh
+   * leaves the cached rows, Retry and the calendar reachable: a pinned error card used to fill the
+   * whole window.
    */
   @Test
   @Config(qualifiers = "fr-$LANDSCAPE_PHONE")
@@ -192,14 +197,16 @@ class PlanningLandscapeTest {
     compose.setContent {
       CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
         OncompanionTheme {
-          PlanningContent(
-              state().copy(hasError = true),
-              day,
-              zone,
-              PlanningActions({}, { previous++ }, { next++ }, { today++ }, { retries++ }, {}),
-              bottomBar = { BottomNavigationBar(Tab.PLANNING, {}) },
-              now = day.atTime(12, 0).atZone(zone).toInstant(),
-          )
+          TopLevelNavigation(Tab.PLANNING, {}) { navigationBar ->
+            PlanningContent(
+                state().copy(hasError = true),
+                day,
+                zone,
+                PlanningActions({}, { previous++ }, { next++ }, { today++ }, { retries++ }, {}),
+                bottomBar = navigationBar ?: {},
+                now = day.atTime(12, 0).atZone(zone).toInstant(),
+            )
+          }
         }
       }
     }
@@ -215,7 +222,8 @@ class PlanningLandscapeTest {
     val last = C.Tag.planningItem(entries.last().key)
     compose.onNodeWithTag(C.Tag.planning_list).performScrollToNode(hasTestTag(last))
     compose.onNodeWithTag(last).assertIsFullyVisible()
-    compose.onNodeWithTag(Tab.PLANNING.testTag).assertIsFullyVisible()
+    // The rail scrolls when its tabs are taller than the window
+    compose.onNodeWithTag(Tab.PLANNING.testTag).performScrollTo().assertIsFullyVisible()
     assertEquals(listOf(1, 1, 1, 1), listOf(previous, next, today, retries))
   }
 

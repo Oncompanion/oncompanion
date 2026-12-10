@@ -342,7 +342,7 @@ Every role has a Dark value in the variables (surface `#151B1E`, primary `#9AD0D
 
 16 dp side margins, 12 dp between cards, 24 dp between form groups. Times sit in a column at least 52 dp wide, growing with the text, so titles align.
 
-- **Main screens** (Overview, Planning, Events): Paper lake header (at least 210 dp, growing with the title; on the patient's Overview it also takes the room the cards leave, so the last card ends above the navigation bar; the caregiver's Overview uses the lifted one, 315 dp, for the boats of the people they follow) with the title and date on the sky; in landscape or at a large font scale it shrinks to the 100 dp band; the first card overlaps its lower edge; the main button is pinned above the navigation bar.
+- **Main screens** (Overview, Planning, Events): Paper lake header (at least 210 dp, growing with the title; on the patient's Overview it also takes the room the cards leave, so the last card ends above the navigation bar; the caregiver's Overview uses the lifted one, 315 dp, for the boats of the people they follow) with the title and date on the sky; in landscape or at a large font scale it shrinks to the 100 dp band; the first card overlaps its lower edge; the main button is pinned above the navigation bar (beside the rail in landscape).
 - **Other screens**: a 100 dp Paper lake band behind the top app bar (back arrow, or close for forms and flows), content below, actions pinned at the bottom (16 dp from the sides, 24 dp from the bottom).
 - Long screens scroll under the band; the top app bar and the pinned actions stay.
 
@@ -390,7 +390,7 @@ Outlined, Medium radius, 58 dp in every state, label inside above the value, tra
 Material switches in a card row: name and one-line description on the left, switch on the right (e.g. what a member can see, notifications).
 
 ### Navigation
-Material 3 navigation bar on Surface Container: Overview, Planning, Events. Active indicator 64×32 in the dawn container. Top app bar: back arrow for screens opened from another screen, close for forms and full-screen flows.
+Material 3 navigation bar on Surface Container: Overview, Planning, Events. Active indicator 64×32 in the dawn container. When the window is under 480 dp tall (a phone held sideways), the same tabs move to a 96 dp navigation rail on Surface on the start side, with a 56×32 indicator. Top app bar: back arrow for screens opened from another screen, close for forms and full-screen flows.
 
 ### Today row
 Time, title, detail and a 48 dp check target. A taken dose dims (On Surface Variant) in place; rows are sorted by time and never move when their state changes.

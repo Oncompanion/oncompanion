@@ -103,11 +103,11 @@ import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LakeButtonDefaults
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.common.TodayMedication
-import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Route
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.notification.CircleSheetViewModel
 import com.github.se.oncompanion.ui.notification.circleSheetViewModel
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
@@ -373,30 +373,30 @@ class OverviewScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun errorState_retryIsFullyVisibleInLandscape_aboveTheBottomBar() {
+  fun errorState_inLandscape_showsTheRail_andRetryIsWhole() {
     composeTestRule.setContent {
       OncompanionTheme {
-        OverviewContent(
-            uiState = loaded.copy(hasError = true),
-            onShortcutClick = {},
-            onOpenPlanning = {},
-            onOpenAppointment = {},
-            onRetry = {},
-            bottomBar = { BottomNavigationBar(Tab.OVERVIEW, {}) },
-        )
+        TopLevelNavigation(Tab.OVERVIEW, {}) { navigationBar ->
+          OverviewContent(
+              uiState = loaded.copy(hasError = true),
+              onShortcutClick = {},
+              onOpenPlanning = {},
+              onOpenAppointment = {},
+              onRetry = {},
+              bottomBar = navigationBar ?: {},
+          )
+        }
       }
     }
 
-    val retry = composeTestRule.onNodeWithTag(C.Tag.overview_retry).performScrollTo()
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
     // Not squeezed by a space too short for it either
-    retry.assertHeightIsAtLeast(LakeButtonDefaults.MinHeight).assertIsFullyVisible()
-    // Nothing clips content under the bottom bar, so check it's above the bar too
-    val bar = composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).fetchSemanticsNode()
-    val bottom = retry.fetchSemanticsNode().boundsInRoot.bottom
-    assertTrue(
-        "Retry ends at $bottom, the bar starts at ${bar.boundsInRoot.top}",
-        bottom <= bar.boundsInRoot.top,
-    )
+    composeTestRule
+        .onNodeWithTag(C.Tag.overview_retry)
+        .performScrollTo()
+        .assertHeightIsAtLeast(LakeButtonDefaults.MinHeight)
+        .assertIsFullyVisible()
   }
 
   @Test
