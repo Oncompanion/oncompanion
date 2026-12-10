@@ -5,6 +5,7 @@ package com.github.se.oncompanion.domain.notification
 import android.util.Log
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationAction
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
@@ -35,7 +36,9 @@ class NotifyThePatientTest {
 
   @Test
   fun eachKind_isSentToThePatient_signedByTheCaregiver() = runTest {
-    for (kind in NotificationKind.entries) {
+    // A deletion needs its item's title and date, which this doesn't send
+    val kinds = NotificationKind.entries.filter { it.action != NotificationAction.DELETED }
+    for (kind in kinds) {
       notifyThePatient("patient", kind, "item-${kind.name}", "sam-uid", "Sam")
 
       val sent = notifications.notificationsOf("patient").single { it.kind == kind }

@@ -108,7 +108,9 @@ import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.PlannedDay
+import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.auth.FakeGoogleCredentialProvider
 import com.github.se.oncompanion.ui.auth.GoogleCredentialProvider
@@ -141,6 +143,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 /** Tests of [AppNavHost]. */
 @RunWith(AndroidJUnit4::class)
@@ -307,6 +310,85 @@ class AppNavHostTest {
     composeTestRule.runOnIdle {
       assertEquals(Screen.OVERVIEW, navController.currentDestination?.route)
       assertEquals(1, consumed)
+    }
+  }
+
+  @Test fun caregiverEventReminderSelectsItsPatient() = openCaregiverEventReminder(false)
+
+  @Test
+  fun caregiverEventReminderSwitchesPatientAndClearsPreviousScreens() =
+      openCaregiverEventReminder(true)
+
+  private fun openCaregiverEventReminder(anotherPatientOpen: Boolean) {
+    val (auth, invites, circles) =
+        followingCaregiver(
+            "p-anne" to "Anne",
+            "p-paul" to "Paul",
+            shared = setOf(CarePermission.EVENTS),
+        )
+    val previous = EventRegistrationRepositoryProvider.repository
+    val registrations = FakeEventRegistrationRepository()
+    registrations.confirm("p-paul", "workshop")
+    EventRegistrationRepositoryProvider.repository = registrations
+    val event =
+        com.github.se.oncompanion.model.event.Event(
+            "workshop",
+            "Community workshop",
+            "Hall",
+            java.time.LocalDateTime.now().plusHours(2),
+            summary = "",
+            description = "",
+        )
+    var consumed = false
+    try {
+      setNavHost(
+          Route.WHOSE_CARE,
+          careCircleRepository = circles,
+          careCircleInviteRepository = invites,
+          eventRepository = FakeEventRepository(listOf(event)),
+          authRepository = auth,
+          onReminderHandled = {
+            if (consumed) false
+            else {
+              consumed = true
+              true
+            }
+          },
+      )
+      if (anotherPatientOpen) {
+        waitForTag(C.Tag.whoseCarePatient("p-anne"))
+        composeTestRule.onNodeWithTag(C.Tag.whoseCarePatient("p-anne")).performClick()
+        waitForTag(C.Tag.caregiver_overview_screen)
+        composeTestRule.runOnIdle {
+          NavigationActions(navController).navigateTo(Screen.eventDetail("workshop"))
+        }
+        waitForTag(C.Tag.event_detail_screen)
+      }
+      composeTestRule.runOnIdle {
+        queuedReminder =
+            ReminderTarget(ReminderTarget.Kind.CAREGIVER_EVENT, "p-paul/workshop", "Paul")
+      }
+      val registered =
+          context.getString(R.string.event_detail_registration_confirmed_by_patient, "Paul")
+      composeTestRule.waitUntil(5_000) {
+        composeTestRule.onAllNodesWithText(registered).fetchSemanticsNodes().isNotEmpty()
+      }
+      composeTestRule.onNodeWithText(registered).assertIsDisplayed()
+      composeTestRule.runOnIdle {
+        assertEquals(Screen.EVENT_DETAIL, navController.currentDestination?.route)
+        assertTrue(consumed)
+        NavigationActions(navController).goBack()
+      }
+      waitForTag(C.Tag.caregiver_overview_screen)
+      composeTestRule
+          .onNodeWithTag(C.Tag.caregiver_overview_day_title)
+          .assertTextContains(context.getString(R.string.caregiver_overview_day, "Paul"))
+      composeTestRule.runOnIdle {
+        assertEquals(Screen.OVERVIEW, navController.currentDestination?.route)
+        assertEquals(null, navController.previousBackStackEntry)
+      }
+    } finally {
+      EventRegistrationRepositoryProvider.repository = previous
     }
   }
 
@@ -849,7 +931,10 @@ class AppNavHostTest {
     return circles
   }
 
-  /** The caregiver's bar: Overview selected, Events, and no Planning nor Prescriptions tab. */
+  /**
+   * The caregiver's tabs, in the bar or the rail: Overview selected, Events, and no Planning nor
+   * Prescriptions.
+   */
   private fun assertCaregiverBarOnOverview() {
     composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).assertIsSelected()
     composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).assertIsNotSelected()
@@ -899,9 +984,9 @@ class AppNavHostTest {
               C.Tag.symptoms_screen,
               context.getString(R.string.symptom_journal_title_for, "Anne"),
           ),
-          // No medication today, so the Prescriptions tile opens them
+          // No medication today: the medications card says so, and its link opens them
           AnnesPage(
-              OverviewShortcut.PRESCRIPTIONS.testTag,
+              C.Tag.caregiver_overview_prescriptions_link,
               C.Tag.prescriptions_screen,
               null,
           ),
@@ -914,6 +999,10 @@ class AppNavHostTest {
 
   private fun assertBackOnAnnesDay(page: AnnesPage) {
     waitForTag(C.Tag.caregiver_overview_day_title)
+    // Still Anne's day: the tabs never switch the patient chosen
+    composeTestRule
+        .onNodeWithTag(C.Tag.caregiver_overview_day_title)
+        .assertTextEquals(context.getString(R.string.caregiver_overview_day, "Anne"))
     composeTestRule.onNodeWithTag(page.page).assertDoesNotExist()
     composeTestRule.runOnIdle {
       assertEquals(Screen.OVERVIEW, NavigationActions(navController).currentRoute())
@@ -921,11 +1010,31 @@ class AppNavHostTest {
   }
 
   @Test
-  fun caregiverMode_annesEmptyDay_opensEachPageUnderTheOverviewTab_andTheTabsBringTheDayBack() {
+  fun caregiverMode_annesEmptyDay_opensEachPageUnderTheOverviewTab_andTheTabsBringTheDayBack() =
+      checkAnnesPagesAndTabs(rail = false)
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun caregiverMode_inLandscape_annesPagesAndTheRailsTabs_bringTheDayBackTheSameWay() =
+      checkAnnesPagesAndTabs(rail = true)
+
+  /**
+   * Each of Anne's pages, opened from her day, with the [rail] or the bar beside it: its Overview
+   * tab brings the day back, and so does Events then Overview, never the page left for Events.
+   */
+  private fun checkAnnesPagesAndTabs(rail: Boolean) {
+    val (shown, hidden) =
+        if (rail) C.Tag.navigation_rail to C.Tag.bottom_navigation_bar
+        else C.Tag.bottom_navigation_bar to C.Tag.navigation_rail
+    val assertNavigation = {
+      composeTestRule.onNodeWithTag(shown).assertExists()
+      composeTestRule.onNodeWithTag(hidden).assertDoesNotExist()
+    }
     onAnnesDay()
     for (page in annesPages()) {
       openAnnes(page)
       page.title?.let { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
+      assertNavigation()
       assertCaregiverBarOnOverview()
 
       // The Overview tab brings back Anne's day
@@ -936,10 +1045,12 @@ class AppNavHostTest {
       openAnnes(page)
       composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).performClick()
       waitForTag(C.Tag.events_screen)
+      assertNavigation()
       composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).assertIsSelected()
       // ...and the Overview tab from Events is Anne's day, not the page left for Events
       composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).performClick()
       assertBackOnAnnesDay(page)
+      assertNavigation()
     }
   }
 
@@ -1244,12 +1355,21 @@ class AppNavHostTest {
     )
   }
 
-  /** Taps "Help Anne", then its [action]. */
-  private fun helpAnne(action: HelpAction) {
+  /**
+   * Taps "Help Anne", then its [action]; for a prescription, then the way to add it, [prescription]
+   * (Scan by default).
+   */
+  private fun helpAnne(
+      action: HelpAction,
+      prescription: String = C.Tag.prescriptions_scan_button,
+  ) {
     waitForTag(C.Tag.caregiver_overview_help)
     composeTestRule.onNodeWithTag(C.Tag.caregiver_overview_help).performClick()
     waitForTag(C.Tag.caregiverHelpAction(action.name))
     composeTestRule.onNodeWithTag(C.Tag.caregiverHelpAction(action.name)).performClick()
+    if (action == HelpAction.ADD_PRESCRIPTION) {
+      composeTestRule.onNodeWithTag(prescription).performScrollTo().performClick()
+    }
   }
 
   @Test
@@ -1283,13 +1403,10 @@ class AppNavHostTest {
   @Test
   fun caregiverMode_helpAddsAPrescription_typedIn_andClosingTheFormReturnsToTheOverview() {
     showAnneWhoLetsTheCaregiverHelp()
-    helpAnne(HelpAction.ADD_PRESCRIPTION)
-    waitForTag(C.Tag.prescription_scan_screen)
-    refuseCamera()
+    helpAnne(HelpAction.ADD_PRESCRIPTION, C.Tag.prescriptions_enter_manually_button)
+    waitForTag(C.Tag.prescription_form_screen)
 
-    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_enter_manually_button).performClick()
-
-    // The form for Anne, in place of the scan screen
+    // The form for Anne, straight from the sheet
     composeTestRule.onNodeWithTag(C.Tag.prescription_form_screen).assertIsDisplayed()
     assertTrue(
         composeTestRule
@@ -1491,15 +1608,16 @@ class AppNavHostTest {
     )
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule
-          .onAllNodesWithTag(OverviewShortcut.PRESCRIPTIONS.testTag)
+          .onAllNodesWithTag(C.Tag.caregiver_overview_prescriptions_link)
           .fetchSemanticsNodes()
           .isNotEmpty()
     }
-    // A caregiver's bar has no Prescriptions tab: the patient's list opens from its tile
+    // A caregiver's bar has no Prescriptions tab: the patient's list opens from the medications
+    // card, there even on a day without any
     composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).assertIsSelected()
     composeTestRule.onNodeWithTag(Tab.PRESCRIPTIONS.testTag).assertDoesNotExist()
     composeTestRule
-        .onNodeWithTag(OverviewShortcut.PRESCRIPTIONS.testTag)
+        .onNodeWithTag(C.Tag.caregiver_overview_prescriptions_link)
         .performScrollTo()
         .performClick()
     waitForTag(C.Tag.prescriptions_enter_manually_button)
@@ -1941,18 +2059,39 @@ class AppNavHostTest {
     }
   }
 
+  @Test fun profileBackArrow_returnsToOverview_withTheBar() = checkProfileRoundTrip(rail = false)
+
   @Test
-  fun profileBackArrow_returnsToOverview() {
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun profileBackArrow_inLandscape_returnsToOverview_withTheRail() =
+      checkProfileRoundTrip(rail = true)
+
+  /**
+   * Overview, then Profile, then Back: the [rail] or the bar is gone on Profile, so it covers
+   * nothing of it, and comes back alone with its tabs still working.
+   */
+  private fun checkProfileRoundTrip(rail: Boolean) {
+    val navigation = if (rail) C.Tag.navigation_rail else C.Tag.bottom_navigation_bar
+    val other = if (rail) C.Tag.bottom_navigation_bar else C.Tag.navigation_rail
     setNavHost(Route.OVERVIEW)
+    composeTestRule.onNodeWithTag(navigation).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(other).assertDoesNotExist()
+
     composeTestRule.onNodeWithTag(OverviewShortcut.PROFILE.testTag).performClick()
     composeTestRule.onNodeWithTag(C.Tag.profile_screen).assertIsDisplayed()
-
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.profile_back).assertIsFullyVisible()
     composeTestRule.onNodeWithTag(C.Tag.profile_back).performClick()
 
-    composeTestRule.onNodeWithTag(C.Tag.overview_screen).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(navigation).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(other).assertDoesNotExist()
+    assertOnTab(Tab.OVERVIEW, C.Tag.overview_screen)
     composeTestRule.runOnIdle {
       assertEquals(Screen.OVERVIEW, NavigationActions(navController).currentRoute())
     }
+    composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).performClick()
+    assertOnTab(Tab.EVENTS, C.Tag.events_screen)
   }
 
   @Test

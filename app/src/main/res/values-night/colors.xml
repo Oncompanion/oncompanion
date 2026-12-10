@@ -3,4 +3,9 @@
 <resources>
     <!-- Splash screen background in dark mode: the app's dark surface color -->
     <color name="splash_background">#FF151B1E</color>
+    <!-- The Paper lake header's light on the water, as the dark drawable's light on the water (paper_lake_header_front):
+         the glitter and ripples of OpenWater.kt -->
+    <color name="paper_lake_light">#FFBCC6CB</color>
+    <!-- The open water's fish (OpenWater.kt): light at 35 %, as the dark lifted lake's fish, so they show on the night water (paper_lake_lifted_front) -->
+    <color name="paper_lake_fish">#59BCC6CB</color>
 </resources>

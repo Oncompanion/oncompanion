@@ -91,6 +91,8 @@ class ReminderCleanupPreferences(
           EventReminderPlansProvider.PREFERENCES_NAME,
           com.github.se.oncompanion.domain.reminder.CaregiverAppointmentRemindersProvider
               .PREFERENCES_NAME,
+          com.github.se.oncompanion.domain.reminder.CaregiverEventRemindersProvider
+              .PREFERENCES_NAME,
       )
 
   private fun keyOf(tag: String): ReminderKey? {

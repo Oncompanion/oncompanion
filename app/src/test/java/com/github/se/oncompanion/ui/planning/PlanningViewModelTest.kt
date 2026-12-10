@@ -754,6 +754,108 @@ class PlanningViewModelTest {
         assertTrue(repository.owners.isEmpty())
       }
 
+  @Test
+  fun hiddenSections_stayWhileAReadLoadsOrFails_andClearWhenThePlanningIsntShared() =
+      runTest(dispatcher) {
+        var answer = CompletableDeferred<Unit>()
+        var fails = false
+        val repository =
+            FakePlanningRepository().apply {
+              observation = {
+                flow {
+                  answer.await()
+                  if (fails) throw IllegalStateException("Read failed")
+                  emit(emptyList())
+                }
+              }
+            }
+        val circle = FakeCareCircleRepository()
+        val vm =
+            PlanningViewModel(
+                followedPlanning(repository, setOf(CarePermission.PLANNING), circle = circle),
+                clock,
+                zone,
+                SavedStateHandle(),
+                patientUid = "patient",
+            )
+        val hidden = setOf(CarePermission.PRESCRIPTIONS, CarePermission.EVENTS)
+        drain()
+        answer.complete(Unit)
+        drain()
+        assertEquals(hidden, vm.uiState.value.hiddenSections)
+
+        // name, step, whether its read fails, in order (the retry follows the failure): the
+        // empty day keeps saying what isn't shared meanwhile
+        val cases =
+            listOf<Triple<String, () -> Unit, Boolean>>(
+                Triple("loading more", vm::showLater, true),
+                Triple("retry after the failure", vm::retry, false),
+            )
+        for ((name, step, failsNext) in cases) {
+          answer = CompletableDeferred()
+          step()
+          drain()
+          assertTrue(name, vm.uiState.value.isLoading)
+          assertEquals(name, hidden, vm.uiState.value.hiddenSections)
+          fails = failsNext
+          answer.complete(Unit)
+          drain()
+          assertEquals(name, failsNext, vm.uiState.value.hasError)
+          assertEquals(name, hidden, vm.uiState.value.hiddenSections)
+        }
+
+        // The patient stops sharing the planning: its own page replaces the day
+        circle.setMembers(
+            "patient",
+            listOf(
+                CareCircleMember(
+                    uid = "caregiver",
+                    firstName = "Sam",
+                    permissions = setOf(CarePermission.SYMPTOMS),
+                )
+            ),
+        )
+        drain()
+        assertTrue(vm.uiState.value.isNotShared)
+        assertEquals(emptySet<CarePermission>(), vm.uiState.value.hiddenSections)
+      }
+
+  @Test
+  fun hiddenSections_areThoseOfThePlanningThePatientDoesntShare() =
+      runTest(dispatcher) {
+        val repository = FakePlanningRepository()
+        val own = PlanningViewModel(ownPlanning(repository), clock, zone, SavedStateHandle())
+        drain()
+        assertEquals(emptySet<CarePermission>(), own.uiState.value.hiddenSections)
+
+        val cases =
+            listOf(
+                setOf(
+                    CarePermission.PLANNING,
+                    CarePermission.PRESCRIPTIONS,
+                    CarePermission.EVENTS,
+                ) to emptySet(),
+                setOf(CarePermission.PLANNING, CarePermission.PRESCRIPTIONS) to
+                    setOf(CarePermission.EVENTS),
+                setOf(CarePermission.PLANNING, CarePermission.SYMPTOMS) to
+                    setOf(CarePermission.PRESCRIPTIONS, CarePermission.EVENTS),
+                // Without the planning itself, the whole page says it isn't shared instead
+                setOf(CarePermission.EVENTS) to emptySet<CarePermission>(),
+            )
+        for ((shared, expected) in cases) {
+          val vm =
+              PlanningViewModel(
+                  followedPlanning(repository, shared),
+                  clock,
+                  zone,
+                  SavedStateHandle(),
+                  patientUid = "patient",
+              )
+          drain()
+          assertEquals("$shared", expected, vm.uiState.value.hiddenSections)
+        }
+      }
+
   // ----- A caregiver adding appointments -----
 
   @Test

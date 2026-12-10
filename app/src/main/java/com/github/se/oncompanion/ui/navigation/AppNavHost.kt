@@ -224,7 +224,12 @@ private fun SessionNavHost(
   val currentEntry by navController.currentBackStackEntryAsState()
   LaunchedEffect(reminderTarget, currentEntry, chosenPatient.value) {
     if (
-        reminderTarget?.kind == ReminderTarget.Kind.CAREGIVER_APPOINTMENT &&
+        reminderTarget != null &&
+            reminderTarget.kind in
+                setOf(
+                    ReminderTarget.Kind.CAREGIVER_APPOINTMENT,
+                    ReminderTarget.Kind.CAREGIVER_EVENT,
+                ) &&
             canOpenReminder(currentEntry?.destination)
     ) {
       val patient = reminderTarget.id.substringBefore('/')
@@ -233,7 +238,11 @@ private fun SessionNavHost(
             FollowedPatient(
                 patient,
                 requireNotNull(reminderTarget.patientFirstName),
-                setOf(CarePermission.PLANNING),
+                setOf(
+                    if (reminderTarget.kind == ReminderTarget.Kind.CAREGIVER_EVENT)
+                        CarePermission.EVENTS
+                    else CarePermission.PLANNING
+                ),
             )
         )
         navigationActions.navigateAndClearBackStack(Route.OVERVIEW)
@@ -596,21 +605,25 @@ private fun NavGraphBuilder.symptomsGraph(graph: SessionGraph) =
       navigation(startDestination = Screen.SYMPTOMS, route = Route.SYMPTOMS) {
         composable(Screen.SYMPTOMS) {
           // In caregiver mode, the chosen patient's journal, read-only, when they share it
-          SymptomJournalScreen(
-              navigationActions,
-              viewModel = viewModel { SymptomJournalViewModel(patientUid = chosenPatient?.uid) },
-              caregiverOf = chosenPatient?.firstName,
-              // A caregiver's journal is a page of the patient's day, under their Overview tab
-              bottomBar = {
-                if (chosenPatient != null) {
-                  BottomNavigationBar(
-                      Tab.OVERVIEW,
-                      { navigationActions.navigateToTabFromPage(it.route) },
-                      state = bottomBar,
-                  )
-                }
-              },
-          )
+          val journal: @Composable ((@Composable () -> Unit)?) -> Unit = { navigationBar ->
+            SymptomJournalScreen(
+                navigationActions,
+                viewModel = viewModel { SymptomJournalViewModel(patientUid = chosenPatient?.uid) },
+                caregiverOf = chosenPatient?.firstName,
+                bottomBar = navigationBar ?: {},
+            )
+          }
+          // A caregiver's journal is a page of the patient's day, under their Overview tab
+          if (chosenPatient != null) {
+            TopLevelNavigation(
+                selectedTab = Tab.OVERVIEW,
+                onTabSelected = { navigationActions.navigateToTabFromPage(it.route) },
+                state = bottomBar,
+                content = journal,
+            )
+          } else {
+            journal(null)
+          }
         }
         composable(
             Screen.SYMPTOM_DETAIL,
@@ -728,33 +741,33 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
     with(graph) {
       navigation(startDestination = Screen.PRESCRIPTIONS, route = Route.PRESCRIPTIONS) {
         composable(Screen.PRESCRIPTIONS) {
-          PrescriptionsScreen(
-              // In caregiver mode, the chosen patient's prescriptions, read-only, when they
-              // share them
-              viewModel = viewModel { PrescriptionsViewModel(patientUid = chosenPatient?.uid) },
-              // The patient's tab has the bottom bar; a caregiver came from the Overview and
-              // goes back
-              onBack = navigationActions::goBack.takeIf { chosenPatient != null },
-              // A second tap while the form is already opening is dropped, so it opens once
-              onAdd = dropUnlessResumed { navigationActions.navigateTo(Screen.PRESCRIPTION_ADD) },
-              onScan = dropUnlessResumed { navigationActions.navigateTo(Screen.PRESCRIPTION_SCAN) },
-              onOpen = { id -> navigationActions.navigateTo(Screen.prescriptionDetail(id)) },
-              caregiverOf = chosenPatient?.firstName,
-              // The patient reviews a prescription a caregiver added in the form
-              onReview = { id -> navigationActions.navigateTo(Screen.prescriptionEdit(id)) },
-              // The patient's tab, or a page of the patient's day under the caregiver's
-              // Overview tab
-              bottomBar = {
-                BottomNavigationBar(
-                    if (chosenPatient == null) Tab.PRESCRIPTIONS else Tab.OVERVIEW,
-                    {
-                      if (chosenPatient == null) navigationActions.navigateToTab(it.route)
-                      else navigationActions.navigateToTabFromPage(it.route)
-                    },
-                    state = bottomBar,
-                )
+          // The patient's tab, or a page of the patient's day under the caregiver's Overview tab
+          TopLevelNavigation(
+              selectedTab = if (chosenPatient == null) Tab.PRESCRIPTIONS else Tab.OVERVIEW,
+              onTabSelected = {
+                if (chosenPatient == null) navigationActions.navigateToTab(it.route)
+                else navigationActions.navigateToTabFromPage(it.route)
               },
-          )
+              state = bottomBar,
+          ) { navigationBar ->
+            PrescriptionsScreen(
+                // In caregiver mode, the chosen patient's prescriptions, read-only, when they
+                // share them
+                viewModel = viewModel { PrescriptionsViewModel(patientUid = chosenPatient?.uid) },
+                // The patient's tab has the navigation bar or rail; a caregiver came from the
+                // Overview and goes back
+                onBack = navigationActions::goBack.takeIf { chosenPatient != null },
+                // A second tap while the form is already opening is dropped, so it opens once
+                onAdd = dropUnlessResumed { navigationActions.navigateTo(Screen.PRESCRIPTION_ADD) },
+                onScan =
+                    dropUnlessResumed { navigationActions.navigateTo(Screen.PRESCRIPTION_SCAN) },
+                onOpen = { id -> navigationActions.navigateTo(Screen.prescriptionDetail(id)) },
+                caregiverOf = chosenPatient?.firstName,
+                // The patient reviews a prescription a caregiver added in the form
+                onReview = { id -> navigationActions.navigateTo(Screen.prescriptionEdit(id)) },
+                bottomBar = navigationBar,
+            )
+          }
         }
         composable(
             Screen.MEDICATION_DETAIL,

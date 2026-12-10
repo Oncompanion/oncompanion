@@ -9,6 +9,9 @@ import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.core.graphics.createBitmap
+import com.github.se.oncompanion.domain.auth.SessionMemory
+import com.github.se.oncompanion.domain.auth.SignOut
+import com.github.se.oncompanion.domain.auth.SignOutProvider
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -20,16 +23,10 @@ import kotlinx.coroutines.withContext
  * Makes the PDF of a symptoms summary on the phone, so it works offline, for the patient to share
  * it. ViewModels take it in their constructor, so their tests pass a fake rather than write files.
  */
-interface SummaryPdfMaker {
+fun interface SummaryPdfMaker {
 
   /** Writes [pdf] to a file, or says why it couldn't, so the screen can offer to retry. */
   suspend fun make(pdf: SummaryPdf): Result<SummaryPdfFile>
-
-  /**
-   * Deletes the PDFs made, once shared: the app keeps no copy of the patient's health details.
-   * Returns whether none is left.
-   */
-  suspend fun clear(): Boolean
 }
 
 /**
@@ -55,15 +52,11 @@ class AndroidSummaryPdfMaker(
   private val context = context.applicationContext
   private val directory = File(this.context.cacheDir, DIRECTORY)
 
-  // A cancelled make still finishes writing: a clear asked meanwhile waits, so it deletes the file
+  // A cancelled make still finishes writing: the next one waits, so both don't write the folder
   private val files = Mutex()
 
   override suspend fun make(pdf: SummaryPdf): Result<SummaryPdfFile> = files.withLock {
     withContext(dispatcher) { written(pdf) }
-  }
-
-  override suspend fun clear(): Boolean = files.withLock {
-    withContext(dispatcher) { directory.deleteRecursively() }
   }
 
   /**
@@ -139,9 +132,18 @@ object SummaryPdfMakerProvider {
   /** The maker screens use; [install] must have been called, or a fake set. */
   @Volatile lateinit var maker: SummaryPdfMaker
 
-  /** Uses [AndroidSummaryPdfMaker] with [context]'s app context, unless a test set a fake. */
+  private val registered = mutableSetOf<SignOut>()
+
+  /**
+   * Uses [AndroidSummaryPdfMaker] with [context]'s app context, unless a test set a fake, and has
+   * [signOut] delete the PDF: it holds the patient's health details, which the next account mustn't
+   * find on the phone, even when they signed out before it was shared.
+   */
   @Synchronized
-  fun install(context: Context) {
+  fun install(context: Context, signOut: SignOut = SignOutProvider.signOut) {
     if (!::maker.isInitialized) maker = AndroidSummaryPdfMaker(context)
+    val directory = File(context.applicationContext.cacheDir, AndroidSummaryPdfMaker.DIRECTORY)
+    // Once per sign-out coordinator, though each new activity installs it again
+    if (registered.add(signOut)) signOut.register(SessionMemory { directory.deleteRecursively() })
   }
 }

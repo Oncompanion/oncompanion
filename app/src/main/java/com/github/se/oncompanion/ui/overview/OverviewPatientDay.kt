@@ -312,6 +312,15 @@ internal fun MedicationsCard(
             )
           }
         }
+        if (medications.isEmpty()) {
+          // Only the caregiver's card shows on such a day: the patient's has none
+          Text(
+              stringResource(R.string.caregiver_overview_no_medications),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.testTag(C.Tag.caregiver_overview_no_medications),
+          )
+        }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
           medications.take(MEDICATIONS_SHOWN).forEach { MedicationRow(it, doseActions) }
         }
@@ -367,13 +376,16 @@ internal fun MoreLink(count: Int, onOpen: () -> Unit) {
 /**
  * "Today · Nothing planned today", when there is neither a next event nor a medication, or "Nothing
  * else today" when the day's plans have all started ([dayStarted]). Tapping it opens Planning,
- * where the day is filled in.
+ * where the day is filled in. For a caregiver who doesn't see every part of the day, [hidden] names
+ * what the patient keeps private, under "Nothing shared today" (or "Nothing else shared today"):
+ * the day may not be free.
  */
 @Composable
 internal fun NothingPlannedCard(
     dayStarted: Boolean,
     onOpenPlanning: () -> Unit,
     modifier: Modifier,
+    hidden: String? = null,
 ) {
   DayCard(modifier.testTag(C.Tag.overview_nothing_planned), onClick = onOpenPlanning) {
     Row(
@@ -386,17 +398,23 @@ internal fun NothingPlannedCard(
         Eyebrow(stringResource(R.string.overview_today))
         Text(
             stringResource(
-                if (dayStarted) R.string.overview_nothing_else_today
-                else R.string.overview_nothing_today
+                when {
+                  hidden != null && dayStarted ->
+                      R.string.caregiver_overview_nothing_else_shared_today
+                  hidden != null -> R.string.caregiver_overview_nothing_shared_today
+                  dayStarted -> R.string.overview_nothing_else_today
+                  else -> R.string.overview_nothing_today
+                }
             ),
             style = MaterialTheme.typography.cardTitle,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            stringResource(
-                if (dayStarted) R.string.overview_nothing_else_today_hint
-                else R.string.overview_nothing_today_hint
-            ),
+            hidden
+                ?: stringResource(
+                    if (dayStarted) R.string.overview_nothing_else_today_hint
+                    else R.string.overview_nothing_today_hint
+                ),
             style = MaterialTheme.typography.cardDetail,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

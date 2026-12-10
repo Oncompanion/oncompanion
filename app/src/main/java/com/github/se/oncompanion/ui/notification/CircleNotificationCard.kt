@@ -37,10 +37,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.notification.CircleItem
+import com.github.se.oncompanion.model.carecircle.CarePermission
+import com.github.se.oncompanion.model.common.toCalendarDay
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationAction
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.symptom.SymptomEntry
+import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.CHEVRON_SIZE
 import com.github.se.oncompanion.ui.common.CardLink
@@ -49,6 +54,7 @@ import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.route
 import com.github.se.oncompanion.ui.overview.entrySummary
 import com.github.se.oncompanion.ui.overview.toLatestEntry
+import com.github.se.oncompanion.ui.symptom.symptomName
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.cardDetail
 import com.github.se.oncompanion.ui.theme.cardEyebrow
@@ -64,9 +70,10 @@ import java.time.ZoneId
  * when, the item as it is now, and the way to open it (design: M3, "Overview · Patient · Care
  * circle · Note and prescription"), (design: M3, "Overview · Patient · Care circle · Prescription
  * states"), (design: M3, "Overview · Patient · Care circle · Event states"), (design: M3, "Overview
- * · Patient · Care circle · Note only"). A note shows all its text and opens nothing. A
- * prescription still waiting for the patient is outlined in dawn, like the app's other "look at
- * this" content (DESIGN.md: check).
+ * · Patient · Care circle · Note only"), (design: M3, "Overview · Patient · Care circle ·
+ * Changed"). A note shows all its text and opens nothing, and so does a deleted item, which shows
+ * its title and date instead. A prescription still waiting for the patient is outlined in dawn,
+ * like the app's other "look at this" content (DESIGN.md: check).
  *
  * @param onOpen opens this route, picked when the card is tapped by
  *   [com.github.se.oncompanion.ui.navigation.route]: for a prescription, the review form while it
@@ -81,13 +88,15 @@ fun CircleNotificationCard(
   val colors = MaterialTheme.colorScheme
   val stone = MaterialTheme.lakeColors.stone
   val notification = card.notification
-  val item = card.item
+  val deleted = notification.kind.action == NotificationAction.DELETED
+  // A deleted item is gone: the sheet shows its card only once the phone no longer has it
+  val item = if (deleted) null else card.item
   val waiting =
       (item as? CircleItem.OfPrescription)?.prescription?.confirmation ==
           PrescriptionConfirmation.PENDING
   val open: () -> Unit = { notification.route(item)?.let(onOpen) }
   // A note's badge sits on a Dawn disc, as Figma draws it (DESIGN.md, the patient's Overview)
-  val note = notification.kind == NotificationKind.NOTE_SENT
+  val note = notification.section == null
   val openTag = C.Tag.circleSheetOpen(notification.id)
   Surface(
       shape = MaterialTheme.shapes.large,
@@ -108,7 +117,7 @@ fun CircleNotificationCard(
           contentAlignment = Alignment.Center,
       ) {
         Icon(
-            painterResource(notification.kind.icon),
+            painterResource(notification.section.icon),
             contentDescription = null,
             tint = if (note) colors.onSecondaryContainer else stone.onBadge,
         )
@@ -130,64 +139,124 @@ fun CircleNotificationCard(
               color = colors.onSurfaceVariant,
           )
         }
-        when (item) {
-          null -> Detail(stringResource(notification.kind.gone))
-          // Sent just before its notification: still coming, not gone
-          CircleItem.NotePending -> Detail(stringResource(R.string.circle_sheet_note_pending))
-          // Not on the phone yet (offline): it isn't gone, and its page can still be opened
-          CircleItem.EventPending -> {
-            Detail(stringResource(R.string.circle_sheet_event_pending))
-            CardLink(
-                stringResource(R.string.circle_sheet_see_event),
-                open,
-                Modifier.heightIn(min = LINK_HEIGHT).testTag(openTag),
-            )
-          }
-          is CircleItem.OfPrescription -> PrescriptionLines(item.prescription, open, openTag)
-          is CircleItem.OfSymptom -> SymptomLine(item.entry, open, openTag)
-          is CircleItem.OfAppointment -> {
-            val at = item.appointment.scheduledAt.atZone(ZoneId.systemDefault())
-            ItemLines(
-                title = item.appointment.title,
-                detail =
-                    whenAndWhere(at.toLocalDate(), at.toLocalTime(), item.appointment.location),
-                link = stringResource(R.string.circle_sheet_see_appointment),
-                onOpen = open,
-                openTag = openTag,
-            )
-          }
-          // All of it, however long: there is no page with the note
-          is CircleItem.OfNote ->
-              Text(text = item.note.text, style = MaterialTheme.typography.bodyLarge)
-          is CircleItem.OfEvent ->
-              ItemLines(
-                  title = item.event.title,
-                  detail =
-                      whenAndWhere(
-                          item.event.startDateTime.toLocalDate(),
-                          item.event.startDateTime.toLocalTime(),
-                          item.event.place,
-                      ),
-                  link = stringResource(R.string.circle_sheet_see_event),
-                  onOpen = open,
-                  openTag = openTag,
-              )
+        when {
+          deleted -> DeletedLines(notification)
+          else -> CurrentItemLines(notification, item, open, openTag)
         }
       }
     }
   }
 }
 
-/** The icon on the card's badge, as each kind's card draws it. */
-private val NotificationKind.icon: Int
+/** The item as it is now, with the way to open it, or what the card says once it is gone. */
+@Composable
+private fun CurrentItemLines(
+    notification: CircleNotification,
+    item: CircleItem?,
+    open: () -> Unit,
+    openTag: String,
+) {
+  when (item) {
+    null -> Detail(stringResource(notification.section.gone))
+    // Sent just before its notification: still coming, not gone
+    CircleItem.NotePending -> Detail(stringResource(R.string.circle_sheet_note_pending))
+    // Not on the phone yet (offline): it isn't gone, and its page can still be opened
+    CircleItem.EventPending -> {
+      Detail(stringResource(R.string.circle_sheet_event_pending))
+      CardLink(
+          stringResource(R.string.circle_sheet_see_event),
+          open,
+          Modifier.heightIn(min = LINK_HEIGHT).testTag(openTag),
+      )
+    }
+    is CircleItem.OfPrescription -> PrescriptionLines(item.prescription, open, openTag)
+    is CircleItem.OfSymptom -> SymptomLine(item.entry, open, openTag)
+    is CircleItem.OfAppointment -> {
+      val at = item.appointment.scheduledAt.atZone(ZoneId.systemDefault())
+      ItemLines(
+          title = item.appointment.title,
+          detail = whenAndWhere(at.toLocalDate(), at.toLocalTime(), item.appointment.location),
+          link = stringResource(R.string.circle_sheet_see_appointment),
+          onOpen = open,
+          openTag = openTag,
+      )
+    }
+    // All of it, however long: there is no page with the note
+    is CircleItem.OfNote -> Text(text = item.note.text, style = MaterialTheme.typography.bodyLarge)
+    is CircleItem.OfEvent ->
+        ItemLines(
+            title = item.event.title,
+            detail =
+                whenAndWhere(
+                    item.event.startDateTime.toLocalDate(),
+                    item.event.startDateTime.toLocalTime(),
+                    item.event.place,
+                ),
+            link = stringResource(R.string.circle_sheet_see_event),
+            onOpen = open,
+            openTag = openTag,
+        )
+  }
+}
+
+/**
+ * A deleted item, which the patient will no longer find (design: M3, "Overview · Patient · Care
+ * circle · Deleted and removed"): its title and date as they were when it was deleted, and no link.
+ * A symptom says its types as the journal does, an appointment and a symptom their day and time, a
+ * prescription the day it was written.
+ */
+@Composable
+private fun DeletedLines(notification: CircleNotification) {
+  val formats = displayDateTimeFormats()
+  val title =
+      if (notification.section == CarePermission.SYMPTOMS) symptomTitle(notification.title)
+      else notification.title.joinToString(NAME_SEPARATOR)
+  Text(
+      text = title,
+      style = MaterialTheme.typography.cardTitle,
+      modifier = Modifier.testTag(C.Tag.circleSheetDeletedTitle(notification.id)),
+  )
+  notification.date?.let { date ->
+    Detail(
+        // A prescription's day is stored as a calendar day, the same wherever the phone is
+        if (notification.section == CarePermission.PRESCRIPTIONS) formats.date(date.toCalendarDay())
+        else
+            date.atZone(ZoneId.systemDefault()).let { at ->
+              listOf(formats.date(at.toLocalDate()), formats.time(at.toLocalTime()))
+                  .joinToString(SEPARATOR)
+            }
+    )
+  }
+}
+
+/**
+ * A deleted symptom's names, from its copied title: its types, then, when "Other" is one of them,
+ * its name, "" when it has none. A type this version of the app doesn't know is left out.
+ */
+@Composable
+private fun symptomTitle(title: List<String>): String {
+  // When "Other" is one of the types, its name always comes last, so a type can't be taken for it
+  val named = SymptomType.OTHER.name in title.dropLast(1)
+  val types = if (named) title.dropLast(1) else title
+  val otherName = if (named) title.last().ifEmpty { null } else null
+  return types
+      .mapNotNull { name -> SymptomType.entries.find { it.name == name } }
+      .map { symptomName(it, otherName) }
+      .joinToString(NAME_SEPARATOR)
+}
+
+/**
+ * The icon on the card's badge: its item's section, whatever was done to it; a heart for a note.
+ */
+private val CarePermission?.icon: Int
   @DrawableRes
   get() =
       when (this) {
-        NotificationKind.PRESCRIPTION_ADDED -> R.drawable.ic_pill
-        NotificationKind.SYMPTOM_LOGGED -> R.drawable.ic_pen
-        NotificationKind.APPOINTMENT_ADDED -> R.drawable.ic_calendar
-        NotificationKind.EVENT_CONFIRMED -> R.drawable.ic_tab_events
-        NotificationKind.NOTE_SENT -> R.drawable.ic_heart
+        CarePermission.PRESCRIPTIONS -> R.drawable.ic_pill
+        CarePermission.SYMPTOMS -> R.drawable.ic_pen
+        CarePermission.PLANNING -> R.drawable.ic_calendar
+        CarePermission.EVENTS -> R.drawable.ic_tab_events
+        null -> R.drawable.ic_heart
       }
 
 /** Who did it and when: "Marc · 08:05 · added", "Sophie · 07:50 · logged for you"... */
@@ -200,18 +269,25 @@ private val NotificationKind.who: Int
         NotificationKind.APPOINTMENT_ADDED -> R.string.circle_sheet_added_appointment
         NotificationKind.EVENT_CONFIRMED -> R.string.circle_sheet_confirmed_for_you
         NotificationKind.NOTE_SENT -> R.string.circle_sheet_note_from
+        NotificationKind.PRESCRIPTION_EDITED -> R.string.circle_sheet_changed_prescription
+        NotificationKind.SYMPTOM_EDITED,
+        NotificationKind.APPOINTMENT_EDITED -> R.string.circle_sheet_changed
+        NotificationKind.PRESCRIPTION_DELETED -> R.string.circle_sheet_deleted_prescription
+        NotificationKind.SYMPTOM_DELETED,
+        NotificationKind.APPOINTMENT_DELETED -> R.string.circle_sheet_deleted
+        NotificationKind.REGISTRATION_REMOVED -> R.string.circle_sheet_registration_removed
       }
 
 /** What the card says once its item is gone, as its page would say. */
-private val NotificationKind.gone: Int
+private val CarePermission?.gone: Int
   @StringRes
   get() =
       when (this) {
-        NotificationKind.PRESCRIPTION_ADDED -> R.string.prescription_detail_not_found_title
-        NotificationKind.SYMPTOM_LOGGED -> R.string.symptom_detail_not_found_title
-        NotificationKind.APPOINTMENT_ADDED -> R.string.circle_sheet_appointment_gone
-        NotificationKind.EVENT_CONFIRMED -> R.string.circle_sheet_event_gone
-        NotificationKind.NOTE_SENT -> R.string.circle_sheet_note_gone
+        CarePermission.PRESCRIPTIONS -> R.string.prescription_detail_not_found_title
+        CarePermission.SYMPTOMS -> R.string.symptom_detail_not_found_title
+        CarePermission.PLANNING -> R.string.circle_sheet_appointment_gone
+        CarePermission.EVENTS -> R.string.circle_sheet_event_gone
+        null -> R.string.circle_sheet_note_gone
       }
 
 /**
@@ -369,6 +445,9 @@ private fun StatusChip(text: String, container: Color, content: Color) {
 
 // Between the day, the time and the place
 private const val SEPARATOR = " · "
+
+// Between the names of a deleted item: its symptoms or its medications
+private const val NAME_SEPARATOR = ", "
 
 // The sizes of the card's parts
 private val BADGE = 40.dp

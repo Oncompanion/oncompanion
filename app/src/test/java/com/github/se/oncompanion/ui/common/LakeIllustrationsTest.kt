@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.theme.LakeHullDark
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.OutlineLight
@@ -23,9 +24,7 @@ import com.github.se.oncompanion.ui.theme.SecondaryContainerDark
 import com.github.se.oncompanion.ui.theme.SecondaryContainerLight
 import com.github.se.oncompanion.ui.theme.SurfaceContainerLowestLight
 import com.github.se.oncompanion.ui.theme.TertiaryContainerLight
-import kotlin.math.abs
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,14 +55,6 @@ class LakeIllustrationsTest {
         .onNodeWithTag(ROOT)
         .captureToImage()
         .toPixelMap()[(x * density).toInt(), (y * density).toInt()]
-  }
-
-  private fun assertSameColor(message: String, expected: Color, actual: Color) {
-    val close =
-        abs(expected.red - actual.red) < 0.02f &&
-            abs(expected.green - actual.green) < 0.02f &&
-            abs(expected.blue - actual.blue) < 0.02f
-    assertTrue("$message: expected $expected, was $actual", close)
   }
 
   @Test

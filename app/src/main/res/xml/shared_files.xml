@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
+<!-- The only files the app shares with other apps: the symptoms summary PDF, in its folder of the cache -->
+<paths>
+    <cache-path name="summary_pdf" path="summary_pdf/" />
+</paths>

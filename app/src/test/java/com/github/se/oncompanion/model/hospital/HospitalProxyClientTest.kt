@@ -161,7 +161,20 @@ class HospitalProxyClientTest {
     tokens.authFailure = null
     tokens.appFailure = IllegalStateException("sensitive credential")
     assertEquals(HospitalProxyResult.Failure(HospitalProxyError.APP_CHECK), client.search("Genève"))
+    tokens.appFailure = null
+    // The ID token's limit is 7 characters shorter than the App Check token's ("Bearer ")
+    tokens.id = "x".repeat(8186)
+    assertEquals(
+        HospitalProxyResult.Failure(HospitalProxyError.AUTHENTICATION),
+        client.search("Genève"),
+    )
     assertTrue(transport.requests.isEmpty())
+    tokens.id = "x".repeat(8185)
+    assertEquals(HospitalProxyResult.Success(emptyList()), client.search("Genève"))
+    assertEquals(
+        "Bearer ${"x".repeat(8185)}",
+        transport.requests.single().second["Authorization"],
+    )
   }
 
   @Test

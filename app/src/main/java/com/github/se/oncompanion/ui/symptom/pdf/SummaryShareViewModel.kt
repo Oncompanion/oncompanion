@@ -5,7 +5,6 @@ package com.github.se.oncompanion.ui.symptom.pdf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +13,7 @@ import kotlinx.coroutines.launch
 /** What "Share as PDF" shows. */
 sealed interface SummaryShareUiState {
 
-  /** "Share as PDF" isn't open: no PDF is made or kept. */
+  /** "Share as PDF" isn't open: no PDF is being made. */
   data object Closed : SummaryShareUiState
 
   /** The PDF is being made. */
@@ -32,9 +31,10 @@ sealed interface SummaryShareUiState {
 }
 
 /**
- * Makes the PDF of the symptoms summary for "Share as PDF", and deletes it once the patient leaves:
- * the app keeps no copy of their health details. The PDF made survives a rotation with the
- * ViewModel, so it isn't made again.
+ * Makes the PDF of the symptoms summary for "Share as PDF". The PDF made survives a rotation with
+ * the ViewModel, so it isn't made again. Leaving doesn't delete it: the app picked in the share
+ * sheet may read it later, like a cloud drive uploading it. The next PDF made replaces it, and
+ * signing out deletes it ([SummaryPdfMakerProvider.install]).
  *
  * @param maker writes the PDF on the phone, so it works offline
  */
@@ -65,17 +65,11 @@ class SummaryShareViewModel(
     if (pdf != null) make()
   }
 
-  /** Closes "Share as PDF" and deletes its PDF. */
+  /** Closes "Share as PDF", which stops waiting for a PDF being made. */
   fun close() {
     making?.cancel()
     pdf = null
     _uiState.value = SummaryShareUiState.Closed
-    clear()
-  }
-
-  override fun onCleared() {
-    // The patient left the summary without closing "Share as PDF" first
-    clear()
   }
 
   private fun make() {
@@ -91,13 +85,5 @@ class SummaryShareViewModel(
                   onFailure = { SummaryShareUiState.Failed },
               )
     }
-  }
-
-  /**
-   * Deletes the PDF, also when the ViewModel is cleared: the deletion isn't cancelled with its
-   * scope, which a cleared ViewModel has already cancelled.
-   */
-  private fun clear() {
-    viewModelScope.launch(NonCancellable) { maker.clear() }
   }
 }

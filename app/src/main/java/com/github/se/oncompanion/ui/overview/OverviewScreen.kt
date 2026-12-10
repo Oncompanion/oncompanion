@@ -70,6 +70,7 @@ import com.github.se.oncompanion.ui.carecircle.CareCircleButton
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonSide
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
 import com.github.se.oncompanion.ui.common.BoatTone
+import com.github.se.oncompanion.ui.common.HeaderAboveContent
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.MedicationDosesSheet
@@ -80,11 +81,11 @@ import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isPaperLakeHeaderBand
 import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
-import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Route
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.notification.CircleSheet
 import com.github.se.oncompanion.ui.notification.CircleSheetViewModel
 import com.github.se.oncompanion.ui.notification.circleButton
@@ -154,7 +155,7 @@ private val tileShortcuts = listOf(OverviewShortcut.SYMPTOMS, OverviewShortcut.P
  *
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
  * @param onSwitchPatient opens "Whose care?", in caregiver mode
- * @param bottomBar what the bottom bar shows on every tab: its tabs and the Prescriptions badge
+ * @param bottomBar what the navigation shows on every tab: its tabs and the Prescriptions badge
  * @param checkIn gives the ViewModel that logs what the patient feels from the check-in's sheet,
  *   created on the first tile tapped
  * @param circle reads the patient's care circle from the start, for its button's dot, and fills the
@@ -198,40 +199,40 @@ fun OverviewScreen(
     val following = viewModel.followToday()
     onPauseOrDispose { following.cancel() }
   }
-  OverviewContent(
-      uiState = uiState,
-      onShortcutClick = { shortcut -> navigationActions.navigateTo(shortcut.route) },
-      // Planning is a tab; the Overview's links open it on today, not on the last day seen there
-      onOpenPlanning = { navigationActions.navigateToPlanningOn(uiState.now.toLocalDate()) },
-      onOpenAppointment = onOpenAppointment,
-      onOpenEvent = onOpenEvent,
-      onLogSymptom = { type ->
-        checkIn().startCheckIn(type)
-        isCheckInOpen = true
-      },
-      onSpeak = { navigationActions.navigateTo(Screen.symptomSpeak()) },
-      onUndoSaved = viewModel::undoSaved,
-      onEditSaved = { navigationActions.navigateTo(Screen.symptomEdit(it)) },
-      snackbarHostState = snackbarHostState,
-      onTickDose = viewModel::tickDose,
-      onOpenDoses = viewModel::openDoses,
-      onOpenSummary = { navigationActions.navigateTo(Screen.symptomSummary(it)) },
-      onDismissSummary = viewModel::dismissSummaryCard,
-      onRetry = viewModel::loadDay,
-      modifier = modifier,
-      caregiverOf = caregiverOf,
-      onSwitchPatient = onSwitchPatient,
-      bottomBar = {
-        BottomNavigationBar(
-            selectedTab = Tab.OVERVIEW,
-            onTabSelected = { tab -> navigationActions.navigateToTab(tab.route) },
-            state = bottomBar,
-        )
-      },
-      circleButton = circleState.circleButton,
-      lakeBoat = circleState.lakeBoat,
-      onOpenCircle = { isCircleOpen = true },
-  )
+  TopLevelNavigation(
+      selectedTab = Tab.OVERVIEW,
+      onTabSelected = { tab -> navigationActions.navigateToTab(tab.route) },
+      state = bottomBar,
+  ) { navigationBar ->
+    OverviewContent(
+        uiState = uiState,
+        onShortcutClick = { shortcut -> navigationActions.navigateTo(shortcut.route) },
+        // Planning is a tab; the Overview's links open it on today, not on the last day seen there
+        onOpenPlanning = { navigationActions.navigateToPlanningOn(uiState.now.toLocalDate()) },
+        onOpenAppointment = onOpenAppointment,
+        onOpenEvent = onOpenEvent,
+        onLogSymptom = { type ->
+          checkIn().startCheckIn(type)
+          isCheckInOpen = true
+        },
+        onSpeak = { navigationActions.navigateTo(Screen.symptomSpeak()) },
+        onUndoSaved = viewModel::undoSaved,
+        onEditSaved = { navigationActions.navigateTo(Screen.symptomEdit(it)) },
+        snackbarHostState = snackbarHostState,
+        onTickDose = viewModel::tickDose,
+        onOpenDoses = viewModel::openDoses,
+        onOpenSummary = { navigationActions.navigateTo(Screen.symptomSummary(it)) },
+        onDismissSummary = viewModel::dismissSummaryCard,
+        onRetry = viewModel::loadDay,
+        modifier = modifier,
+        caregiverOf = caregiverOf,
+        onSwitchPatient = onSwitchPatient,
+        bottomBar = navigationBar ?: {},
+        circleButton = circleState.circleButton,
+        lakeBoat = circleState.lakeBoat,
+        onOpenCircle = { isCircleOpen = true },
+    )
+  }
   uiState.dosesSheet?.let { sheet ->
     MedicationDosesSheet(
         sheet,
@@ -362,7 +363,7 @@ fun OverviewContent(
   ) { innerPadding ->
     val layoutDirection = LocalLayoutDirection.current
     // The header draws behind the status bar, so the top inset is kept inside it
-    Box(
+    BoxWithConstraints(
         Modifier.fillMaxSize()
             .padding(
                 start = innerPadding.calculateStartPadding(layoutDirection),
@@ -370,34 +371,41 @@ fun OverviewContent(
                 bottom = innerPadding.calculateBottomPadding(),
             )
     ) {
-      Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        val band = isPaperLakeHeaderBand()
-        PaperLakeHeader(uiState.now.toLocalTime(), Modifier.testTag(C.Tag.overview_header)) {
-          // On the water, above the card over the header's edge; none on the band, no room
-          if (!band && caregiverOf == null) {
-            lakeBoat?.let { tone ->
-              PatientLakeBoat(
-                  tone,
-                  Modifier.align(Alignment.BottomEnd)
-                      .padding(end = BOAT_END, bottom = HEADER_OVERLAP + BOAT_ABOVE_CARD),
+      val band = isPaperLakeHeaderBand()
+      HeaderAboveContent(
+          // The patient's cards end on the nav bar, the lake taking the room they leave; the band
+          // (sideways, large font) keeps its height
+          fillHeight = maxHeight.takeIf { !band && caregiverOf == null },
+          modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+          header = {
+            PaperLakeHeader(uiState.now.toLocalTime(), Modifier.testTag(C.Tag.overview_header)) {
+              // On the water, above the card over the header's edge; none on the band, no room
+              if (!band && caregiverOf == null) {
+                lakeBoat?.let { tone ->
+                  PatientLakeBoat(
+                      tone,
+                      Modifier.align(Alignment.BottomEnd)
+                          .padding(end = BOAT_END, bottom = HEADER_OVERLAP + BOAT_ABOVE_CARD),
+                  )
+                }
+              }
+              OverviewHeader(
+                  uiState,
+                  caregiverOf,
+                  onSwitchPatient,
+                  onProfileClick = { onShortcutClick(OverviewShortcut.PROFILE) },
+                  band = band,
+                  // The patient's only: only they manage their care circle
+                  circleButton =
+                      circleButton
+                          ?.takeIf { caregiverOf == null }
+                          ?.let { state ->
+                            { CareCircleButton(CareCircleButtonSide.PATIENT, state, onOpenCircle) }
+                          },
               )
             }
-          }
-          OverviewHeader(
-              uiState,
-              caregiverOf,
-              onSwitchPatient,
-              onProfileClick = { onShortcutClick(OverviewShortcut.PROFILE) },
-              band = band,
-              // The patient's only: only they manage their care circle
-              circleButton =
-                  circleButton
-                      ?.takeIf { caregiverOf == null }
-                      ?.let { state ->
-                        { CareCircleButton(CareCircleButtonSide.PATIENT, state, onOpenCircle) }
-                      },
-          )
-        }
+          },
+      ) {
         val dayShown = !uiState.isLoading && !uiState.hasError && !uiState.isNotShared
         // Only the full header leaves room for a card on its lower edge
         val overlaps = dayShown && !band
@@ -620,6 +628,8 @@ private fun DayError(onRetry: () -> Unit, withShortcuts: Boolean) {
       onAction = onRetry,
       actionTestTag = C.Tag.overview_retry,
       modifier = Modifier.testTag(C.Tag.overview_error),
+      // Compact, so the check-in under it still ends above the nav bar
+      withIcon = false,
   )
 }
 

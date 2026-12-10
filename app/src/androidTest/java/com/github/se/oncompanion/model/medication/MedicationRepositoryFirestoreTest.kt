@@ -6,11 +6,17 @@ package com.github.se.oncompanion.model.medication
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.medication.ManageMedicationSchedule
 import com.github.se.oncompanion.domain.medication.toDraft
+import com.github.se.oncompanion.model.common.toCalendarDay
+import com.github.se.oncompanion.model.common.toCalendarDayInstant
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.notification.NotificationRepositoryFirestore
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.assertReturnsOffline
 import com.github.se.oncompanion.utils.assertReturnsWithoutServer
+import com.github.se.oncompanion.utils.assertSameContent
 import com.github.se.oncompanion.utils.retryAuthEmulator
 import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
@@ -115,10 +121,8 @@ class MedicationRepositoryFirestoreTest {
               ),
       )
 
-  private fun assertSameContent(expected: Prescription, actual: Prescription?) {
-    assertNotNull(actual)
-    assertEquals(expected.copy(createdAt = null), actual!!.copy(createdAt = null))
-  }
+  private fun assertSameContent(expected: Prescription, actual: Prescription?) =
+      assertSameContent(expected, actual) { it.copy(createdAt = null) }
 
   /** Waits until every pending write was acknowledged or rejected by the server. */
   private suspend fun awaitServerAck() {
@@ -274,7 +278,7 @@ class MedicationRepositoryFirestoreTest {
 
   @Test
   fun caregiverEditsAndDeletesOffline_preservingConfirmationAndAuthor(): Unit = runBlocking {
-    val schedule = ManageMedicationSchedule(repository)
+    val schedule = ManageMedicationSchedule(repository, NotificationRepositoryFirestore(db))
     for (confirmation in
         listOf(PrescriptionConfirmation.PENDING, PrescriptionConfirmation.CONFIRMED)) {
       val saved = carolAddsAPrescriptionForAlice(allowEditing = true)
@@ -316,6 +320,7 @@ class MedicationRepositoryFirestoreTest {
       assertEquals(carolUid, stored.getString("editedBy"))
       assertEquals("Carol", stored.getString("editedByName"))
       assertEquals(confirmation.name, stored.getString("confirmation"))
+      assertNotNull("edited at the server's time", stored.getTimestamp("editedAt"))
       assertEquals(before.getTimestamp("createdAt"), stored.getTimestamp("createdAt"))
       assertEquals(0, rejectedWrites.unseen.value)
       db.disableNetwork().await()
@@ -331,6 +336,150 @@ class MedicationRepositoryFirestoreTest {
       EmulatorTestData.signIn("alice")
     }
   }
+
+  /** Alice's notification [id] as the server has it, read as Alice. */
+  private suspend fun alicesNotification(id: String): DocumentSnapshot =
+      withTimeout(10.seconds) {
+        db.collection("users")
+            .document(aliceUid)
+            .collection("notifications")
+            .document(id)
+            .get(Source.SERVER)
+            .await()
+      }
+
+  @Test
+  fun eachCaregiverEdit_stampsTheServersTime_andTellsAlice_whoseOwnEditKeepsTheTime(): Unit =
+      runBlocking {
+        val saved = carolAddsAPrescriptionForAlice(allowEditing = true)
+        val schedule = ManageMedicationSchedule(repository, NotificationRepositoryFirestore(db))
+        val news = "PRESCRIPTION_EDITED_${saved.id}"
+        val sent = mutableListOf<Timestamp?>()
+        for (doctor in listOf("Dr. Rossi", "Dr. Weber")) {
+          val carolUid = EmulatorTestData.signIn("presc-repo-carol")
+          assertTrue(
+              schedule.update(
+                  aliceUid,
+                  saved.id,
+                  saved.toDraft().copy(prescribedBy = doctor),
+                  carolUid,
+                  "Carol",
+              )
+          )
+          awaitServerAck()
+          EmulatorTestData.signIn("alice")
+          val notification = alicesNotification(news)
+          assertEquals("Carol", notification.getString("actorFirstName"))
+          sent += notification.getTimestamp("createdAt")
+        }
+        // The second edit, newer, came again
+        assertTrue(sent[1]!! > sent[0]!!)
+        val edited = serverPrescription(saved.id).getTimestamp("editedAt")
+        assertNotNull(edited)
+
+        // Alice confirms it by saving the form: the editor goes, the time of the edit stays
+        assertTrue(schedule.update(aliceUid, saved.id, saved.toDraft()))
+        awaitServerAck()
+        val stored = serverPrescription(saved.id)
+        assertFalse(stored.contains("editedBy"))
+        assertEquals(edited, stored.getTimestamp("editedAt"))
+        assertEquals(sent[1], alicesNotification(news).getTimestamp("createdAt"))
+        assertEquals(0, rejectedWrites.unseen.value)
+      }
+
+  @Test
+  fun aRejectedPrescription_leavesTheTimeOfItsLastEditOut(): Unit = runBlocking {
+    val saved = carolAddsAPrescriptionForAlice(allowEditing = true)
+    val carolUid = EmulatorTestData.signIn("presc-repo-carol")
+    val schedule = ManageMedicationSchedule(repository, NotificationRepositoryFirestore(db))
+    assertTrue(schedule.update(aliceUid, saved.id, saved.toDraft(), carolUid, "Carol"))
+    awaitServerAck()
+    EmulatorTestData.signIn("alice")
+
+    assertTrue(schedule.reject(aliceUid, saved.id))
+    awaitServerAck()
+
+    assertEquals("the server accepted the rejection", 0, rejectedWrites.unseen.value)
+    val rejected =
+        db.collection("users")
+            .document(aliceUid)
+            .collection("rejectedPrescriptions")
+            .document(saved.id)
+            .get(Source.SERVER)
+            .await()
+    assertEquals(carolUid, rejected.getString("editedBy"))
+    assertFalse(rejected.contains("editedAt"))
+  }
+
+  @Test
+  fun aCaregiversDeletion_andItsNotice_areOneWrite_acceptedOrRefusedTogether(): Unit = runBlocking {
+    val saved = carolAddsAPrescriptionForAlice(allowEditing = true)
+    repository.addPrescription(aliceUid, prescription("presc-2"))
+    awaitServerAck()
+    val carolUid = EmulatorTestData.signIn("presc-repo-carol")
+
+    // A notice that doesn't copy the prescription: the server refuses the deletion too
+    repository.deletePrescription(
+        aliceUid,
+        "presc-2",
+        CircleNotification(
+            kind = NotificationKind.PRESCRIPTION_DELETED,
+            itemId = "presc-2",
+            actorUid = carolUid,
+            actorFirstName = "Carol",
+            createdAt = Instant.now(),
+            title = listOf("Something else"),
+            date = september29.toCalendarDayInstant(),
+        ),
+    )
+    awaitRejectionReported()
+    assertTrue(serverPrescription("presc-2").exists())
+
+    ManageMedicationSchedule(repository, NotificationRepositoryFirestore(db))
+        .delete(aliceUid, saved.id, deletedBy = carolUid, deletedByName = "Carol")
+    awaitServerAck()
+    assertFalse(serverPrescription(saved.id).exists())
+
+    EmulatorTestData.signIn("alice")
+    val notice = alicesNotification("PRESCRIPTION_DELETED_${saved.id}")
+    assertEquals("Carol", notice.getString("actorFirstName"))
+    assertEquals(listOf("Ondansetron 8 mg", "Dexamethasone 4 mg"), notice.get("title"))
+    assertEquals(
+        september29,
+        notice.getTimestamp("date")!!.toInstant().toCalendarDay(),
+    )
+    assertFalse(alicesNotification("PRESCRIPTION_DELETED_presc-2").exists())
+    // Only the refused one was reported
+    assertEquals(1, rejectedWrites.unseen.value)
+  }
+
+  @Test
+  fun aNoticeThatIsntThisPrescriptionsDeletion_isRefusedLocally_andNothingIsDeleted(): Unit =
+      runBlocking {
+        repository.addPrescription(aliceUid, prescription())
+        awaitServerAck()
+        val notice =
+            CircleNotification(
+                kind = NotificationKind.PRESCRIPTION_DELETED,
+                itemId = "presc-1",
+                actorUid = "carol",
+                actorFirstName = "Carol",
+                createdAt = Instant.now(),
+                title = listOf("Ondansetron 8 mg", "Dexamethasone 4 mg"),
+                date = september29.toCalendarDayInstant(),
+            )
+
+        for (wrong in
+            listOf(
+                notice.copy(itemId = "presc-2"),
+                notice.copy(kind = NotificationKind.SYMPTOM_DELETED),
+                notice.copy(actorFirstName = " "),
+            )) {
+          val result = runCatching { repository.deletePrescription(aliceUid, "presc-1", wrong) }
+          assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+        }
+        assertTrue(serverPrescription("presc-1").exists())
+      }
 
   /** A queued caregiver correction survives a patient confirmation on another device. */
   @Test

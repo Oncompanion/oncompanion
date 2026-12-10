@@ -9,6 +9,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.WriteBatch
 import java.time.Instant
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -62,28 +63,8 @@ class NotificationRepositoryFirestore(
   override suspend fun notify(recipientUid: String, notification: CircleNotification): Unit =
       SessionAccess.operation {
         require(notification.isValid()) { "Invalid notification" }
-        // With its marker, in one write: the rules accept a notification only once, ever, or for a
-        // kind that can be sent again, when its item is newer than the marker's time of sending
         db.batch()
-            .set(
-                notifications(recipientUid).document(notification.id),
-                mapOf(
-                    FIELD_KIND to notification.kind.name,
-                    FIELD_ITEM_ID to notification.itemId,
-                    FIELD_ACTOR_UID to notification.actorUid,
-                    FIELD_ACTOR_FIRST_NAME to notification.actorFirstName,
-                    FIELD_CREATED_AT to FieldValue.serverTimestamp(),
-                    // From the phone's clock: synced late, it expires sooner, never later (rules)
-                    FIELD_EXPIRES_AT to Timestamp(clock().plus(CircleNotification.KEPT_FOR)),
-                    FIELD_SEEN to false,
-                ),
-            )
-            .set(
-                sent(recipientUid).document(notification.id),
-                if (notification.kind.canBeSentAgain) {
-                  mapOf(FIELD_SENT_AT to FieldValue.serverTimestamp())
-                } else emptyMap(),
-            )
+            .addNotification(db, recipientUid, notification, clock())
             .commit()
             .addOnFailureListener { e ->
               // Expected when it was already sent. Not the message: it holds the document path
@@ -112,9 +93,6 @@ class NotificationRepositoryFirestore(
   private fun notifications(uid: String) =
       db.collection(USERS).document(uid).collection(NOTIFICATIONS)
 
-  /** The markers of the notifications sent to [uid], kept after the notifications expire. */
-  private fun sent(uid: String) = db.collection(USERS).document(uid).collection(NOTIFICATIONS_SENT)
-
   /**
    * The notification in [doc], or `null` if it can't be read (e.g. a kind this app doesn't know).
    */
@@ -128,21 +106,66 @@ class NotificationRepositoryFirestore(
         actorFirstName = doc.getString(FIELD_ACTOR_FIRST_NAME) ?: return null,
         createdAt = doc.getTimestamp(FIELD_CREATED_AT)?.toInstant() ?: return null,
         seen = doc.getBoolean(FIELD_SEEN) ?: false,
+        title = (doc.get(FIELD_TITLE) as? List<*>)?.filterIsInstance<String>().orEmpty(),
+        date = doc.getTimestamp(FIELD_DATE)?.toInstant(),
     )
   }
 
-  private companion object {
-    const val TAG = "NotificationRepository"
-    const val USERS = "users"
-    const val NOTIFICATIONS = "notifications"
-    const val NOTIFICATIONS_SENT = "notificationsSent"
-    const val FIELD_KIND = "kind"
-    const val FIELD_ITEM_ID = "itemId"
-    const val FIELD_ACTOR_UID = "actorUid"
-    const val FIELD_ACTOR_FIRST_NAME = "actorFirstName"
-    const val FIELD_CREATED_AT = "createdAt"
-    const val FIELD_EXPIRES_AT = "expiresAt"
-    const val FIELD_SENT_AT = "sentAt"
-    const val FIELD_SEEN = "seen"
+  internal companion object {
+    /**
+     * Adds [notification] for [recipientUid] to this write, with its marker: the rules accept a
+     * notification only once, ever, or for a kind that can be sent again, when its item is newer
+     * than the marker's time of sending. A deletion's notification goes in the same write as the
+     * deletion, which the rules require. [now] is the phone's time, from which it expires.
+     */
+    fun WriteBatch.addNotification(
+        db: FirebaseFirestore,
+        recipientUid: String,
+        notification: CircleNotification,
+        now: Instant,
+    ): WriteBatch {
+      val user = db.collection(USERS).document(recipientUid)
+      return set(
+              user.collection(NOTIFICATIONS).document(notification.id),
+              mapOf(
+                  FIELD_KIND to notification.kind.name,
+                  FIELD_ITEM_ID to notification.itemId,
+                  FIELD_ACTOR_UID to notification.actorUid,
+                  FIELD_ACTOR_FIRST_NAME to notification.actorFirstName,
+                  FIELD_CREATED_AT to FieldValue.serverTimestamp(),
+                  // From the phone's clock: synced late, it expires sooner, never later (rules)
+                  FIELD_EXPIRES_AT to Timestamp(now.plus(CircleNotification.KEPT_FOR)),
+                  FIELD_SEEN to false,
+              ) +
+                  // A deletion keeps what the patient will no longer find (rules: only it)
+                  if (notification.kind.action == NotificationAction.DELETED) {
+                    mapOf(
+                        FIELD_TITLE to notification.title,
+                        FIELD_DATE to notification.date?.let(::Timestamp),
+                    )
+                  } else emptyMap(),
+          )
+          .set(
+              user.collection(NOTIFICATIONS_SENT).document(notification.id),
+              if (notification.kind.canBeSentAgain) {
+                mapOf(FIELD_SENT_AT to FieldValue.serverTimestamp())
+              } else emptyMap(),
+          )
+    }
+
+    private const val TAG = "NotificationRepository"
+    private const val USERS = "users"
+    private const val NOTIFICATIONS = "notifications"
+    private const val NOTIFICATIONS_SENT = "notificationsSent"
+    private const val FIELD_KIND = "kind"
+    private const val FIELD_ITEM_ID = "itemId"
+    private const val FIELD_ACTOR_UID = "actorUid"
+    private const val FIELD_ACTOR_FIRST_NAME = "actorFirstName"
+    private const val FIELD_CREATED_AT = "createdAt"
+    private const val FIELD_EXPIRES_AT = "expiresAt"
+    private const val FIELD_SENT_AT = "sentAt"
+    private const val FIELD_SEEN = "seen"
+    private const val FIELD_TITLE = "title"
+    private const val FIELD_DATE = "date"
   }
 }

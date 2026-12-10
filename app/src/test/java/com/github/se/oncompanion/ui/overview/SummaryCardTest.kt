@@ -26,6 +26,7 @@ import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.ui.VirtualClock
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.auth.signedIn
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
@@ -79,16 +80,11 @@ class SummaryCardTest {
 
   private val patient = AuthUser(uid = "patient", displayName = "Alex Martin")
 
-  private fun signedIn() =
-      FakeAuthRepository(onSignIn = { patient }).also {
-        runBlocking { it.signInWithGoogle("token") }
-      }
-
   private fun viewModel(
       planning: FakePlanningRepository,
       clock: Clock,
       dismissed: DismissedSummaryCards = DismissedSummaryCardsInMemory(),
-      auth: AuthRepository = signedIn(),
+      auth: AuthRepository = signedIn(patient),
       preferences: NotificationPreferencesRepository = FakeNotificationPreferencesRepository(),
   ) =
       OverviewViewModel(
