@@ -336,7 +336,7 @@ Every role has a Dark value in the variables (surface `#151B1E`, primary `#9AD0D
 - **Button label** (600, 17/20): every button, one step above Label Large as in the Figma buttons. **Label Large** (600, 15/20): chips, and the actions of snackbars and banners. **Label Medium** (13/16): navigation labels and tags ("Wellbeing"). **Label Small** (500, 12/16): weekday and month labels in calendars.
 - **Overview day cards**: **Card eyebrow** (600, 14/18) names the card ("Next up"), **Card title** (600, 18/24) the event, **Card detail** (400, 15/20) when and where; **Card item** (600, 17/20) each medication listed, **Card chip** (500, 14/17) its frequency.
 
-**The 200% Rule.** All text is sp and must reflow at 200% font scale: no fixed-height text containers, no truncated labels. The one exception is a one-line summary beside its actions, cut with "…" so the actions stay whole (the entry saved today on the Overview).
+**The 200% Rule.** All text is sp and must reflow at 200% font scale: no fixed-height text containers, no truncated labels. Two exceptions: a one-line summary beside its actions, cut with "…" so the actions stay whole (the entry saved today on the Overview); and the blocks of Planning's hour grids, whose lanes are too narrow for whole titles: a title ends in "…" once its first 3 characters fit, else the block keeps only its color, a "+n" shows only its whole count, and TalkBack reads every block in full.
 
 ## Layout
 
