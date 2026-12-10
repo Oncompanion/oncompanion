@@ -3,9 +3,11 @@
 package com.github.se.oncompanion.ui.planning
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -47,6 +49,7 @@ import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -464,6 +467,27 @@ class PlanningPeriodNavTest {
   }
 
   @Test
+  fun aListLeftWhileScrollingKeepsTheJumpForTheNextOne() {
+    val rows = (1..20).map { entry("e$it", "Entry $it", today, it) }
+    val jump = PlanningListJump(today, setOf(rows.last().key))
+    compose.mainClock.autoAdvance = false
+    render(state(PlanningView.LIST, rows).copy(pendingJump = jump))
+    compose.mainClock.advanceTimeByFrame()
+    // The List goes away mid-scroll: the jump isn't done
+    render(state(PlanningView.LIST, isLoading = true).copy(pendingJump = jump))
+    compose.mainClock.advanceTimeByFrame()
+    assertEquals(emptyList<String>(), calls)
+    // The next List plays it
+    render(state(PlanningView.LIST, rows).copy(pendingJump = jump))
+    repeat(FLASH_STEPS) {
+      compose.waitForIdle()
+      compose.mainClock.advanceTimeBy(FLASH_HOLD_MS / 2 / FLASH_STEPS)
+    }
+    assertEquals(listOf("shown ${jump.keys}"), calls)
+    compose.onNodeWithTag(C.Tag.planningListFlash(rows.last().key)).assertIsDisplayed()
+  }
+
+  @Test
   fun aJumpWaitsForTheDayToBeReadAndSkipsEntriesNoLongerListed() {
     val gone = PlanningListJump(today, setOf("deleted"))
     render(state(PlanningView.LIST, isLoading = true).copy(pendingJump = gone))
@@ -514,17 +538,18 @@ class PlanningPeriodNavScreenTest {
           SavedStateHandle(),
       )
 
-  private fun show(vm: PlanningViewModel) {
-    compose.setContent {
-      OncompanionTheme {
-        PlanningScreen(
-            NavigationActions(TestNavHostController(ApplicationProvider.getApplicationContext())),
-            vm,
-            onOpenAppointment = {},
-            onOpenEvent = {},
-            onOpenMedication = { _, _ -> },
-        )
-      }
+  private fun show(vm: PlanningViewModel) = compose.setContent { Screen(vm) }
+
+  @Composable
+  private fun Screen(vm: PlanningViewModel) {
+    OncompanionTheme {
+      PlanningScreen(
+          NavigationActions(TestNavHostController(ApplicationProvider.getApplicationContext())),
+          vm,
+          onOpenAppointment = {},
+          onOpenEvent = {},
+          onOpenMedication = { _, _ -> },
+      )
     }
   }
 
@@ -555,7 +580,73 @@ class PlanningPeriodNavScreenTest {
     compose.mainClock.autoAdvance = true
     compose.runOnIdle { assertEquals(null, vm.uiState.value.pendingJump) }
   }
+
+  /**
+   * Shows a List of 20 entries today that opens on the last one, and lets it scroll for a few
+   * frames: the day is read, the entry still below. Returns the ViewModel and the entry.
+   */
+  private fun scrollingToTheLastOfManyEntries(): Pair<PlanningViewModel, PlanningItem> {
+    val rows =
+        (1..20).map {
+          PlanningItem(
+              PlanningSource.Appointment("e$it"),
+              PlanningTiming.Timed(
+                  today.atTime(it, 0).atZone(zone).toInstant(),
+                  today.atTime(it, 30).atZone(zone).toInstant(),
+              ),
+              "Entry $it",
+          )
+        }
+    val opened = rows.last()
+    val vm =
+        PlanningViewModel(
+            ownPlanning(FakePlanningRepository().apply { items.value = rows }),
+            Clock.fixed(today.atTime(0, 30).atZone(zone).toInstant(), zone),
+            zone,
+            SavedStateHandle(),
+        )
+    vm.openInList(today, setOf(opened.key))
+    compose.mainClock.autoAdvance = false
+    show(vm)
+    repeat(SCROLL_FRAMES) {
+      compose.waitForIdle()
+      compose.mainClock.advanceTimeByFrame()
+    }
+    assertFalse(vm.uiState.value.isLoading)
+    compose.onNodeWithTag(C.Tag.planningItem(opened.key)).assertIsNotDisplayed()
+    return vm to opened
+  }
+
+  private fun playTheFlashHalfWay() =
+      repeat(FLASH_STEPS) {
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(FLASH_HOLD_MS / 2 / FLASH_STEPS)
+      }
+
+  @Test
+  fun aRotationWhileScrollingToTheOpenedEntryStillReachesAndFlashesIt() {
+    val (vm, opened) = scrollingToTheLastOfManyEntries()
+    compose.activityRule.scenario.recreate()
+    compose.activity.setContent { Screen(vm) }
+    playTheFlashHalfWay()
+    compose.onNodeWithTag(C.Tag.planningListFlash(opened.key)).assertIsDisplayed()
+    compose.mainClock.autoAdvance = true
+    compose.runOnIdle { assertEquals(null, vm.uiState.value.pendingJump) }
+  }
+
+  @Test
+  fun theUsersOwnScrollWhileScrollingToTheOpenedEntryEndsTheJump() {
+    val (vm, opened) = scrollingToTheLastOfManyEntries()
+    compose.onNodeWithTag(C.Tag.planning_list).performTouchInput { swipeDown() }
+    playTheFlashHalfWay()
+    compose.onNodeWithTag(C.Tag.planningListFlash(opened.key)).assertDoesNotExist()
+    compose.mainClock.autoAdvance = true
+    compose.runOnIdle { assertEquals(null, vm.uiState.value.pendingJump) }
+  }
 }
+
+/** Frames the List scrolls toward the opened entry before a test interrupts it. */
+private const val SCROLL_FRAMES = 3
 
 /** How much the flash changes a row's average color, summed over red, green and blue, at least. */
 private const val FLASH_TINT = 0.05f

@@ -20,7 +20,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.platform.testTag
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.resources.C
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 /**
  * The entries of the List that flash, and how strongly at this frame: [alpha] goes from 1 to 0.
@@ -51,8 +53,10 @@ internal class JumpFlash {
 /**
  * Plays [state]'s pending jump, the entries a grid opened in the List: once its day is read, it
  * scrolls [listState] to the first of them, they flash for [FLASH_HOLD_MS] then fade out over
- * [FLASH_FADE_MS], and [onJumpShown] clears the jump so it isn't played again (after a rotation,
- * for instance). Entries no longer listed (deleted meanwhile) are left out: the day just shows.
+ * [FLASH_FADE_MS]. [onJumpShown] clears the jump once the scroll reaches them, so a List rebuilt
+ * before then (a rotation mid-scroll) plays it again, and one rebuilt later doesn't. The user's own
+ * scroll during it ends the jump without a flash. Entries no longer listed (deleted meanwhile) are
+ * left out: the day just shows, and the jump is cleared.
  *
  * @param hasHeader whether the list starts with the screen's header, which shifts its rows by one
  */
@@ -69,22 +73,31 @@ internal fun rememberJumpFlash(
   val currentState by rememberUpdatedState(state)
   val currentList by rememberUpdatedState(listState)
   val currentHasHeader by rememberUpdatedState(hasHeader)
-  // Clearing the jump changes [PlanningUiState.pendingJump]: the flash plays on its own key, so
-  // clearing it doesn't cancel it
+  // Clearing the jump changes [PlanningUiState.pendingJump]: the scroll and the flash play on
+  // their own key, so clearing it doesn't cancel them
   var playing by remember { mutableStateOf<PlanningListJump?>(null) }
   val jump = state.pendingJump.takeIf { !state.isLoading }
-  LaunchedEffect(jump) {
-    if (jump == null) return@LaunchedEffect
-    playing = jump
-    currentOnJumpShown(jump)
-  }
-  LaunchedEffect(playing) {
-    val shown = playing ?: return@LaunchedEffect
+  LaunchedEffect(jump) { if (jump != null) playing = jump }
+  // Its own key, not [playing], which the effect above may already have changed
+  val toPlay = playing
+  LaunchedEffect(toPlay) {
+    val shown = toPlay ?: return@LaunchedEffect
     val keys = shown.keys.intersect(currentState.items.map { it.key }.toSet())
     val index = agendaIndex(currentState, currentHasHeader) { it.key in keys }
-    if (index < 0) return@LaunchedEffect
-    currentList.animateScrollToItem(index)
-    flash.play(keys)
+    if (index >= 0) {
+      try {
+        currentList.animateScrollToItem(index)
+      } catch (stopped: CancellationException) {
+        // Leaving the screen (a rotation) keeps the jump for the List rebuilt next; the user's
+        // own scroll stopped it instead: it ends there, without a flash
+        if (!isActive) throw stopped
+        currentOnJumpShown(shown)
+        return@LaunchedEffect
+      }
+    }
+    // Reached (or nothing to reach): a rotation from here on doesn't play it again
+    currentOnJumpShown(shown)
+    if (index >= 0) flash.play(keys)
   }
   return flash
 }

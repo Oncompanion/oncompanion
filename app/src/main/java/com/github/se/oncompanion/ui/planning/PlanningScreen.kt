@@ -83,8 +83,9 @@ import java.util.Locale
  * @property canOpenItem whether an entry can be opened
  * @property onSelectView shows another view
  * @property onOpenInList shows a day of a grid in the List, with the keys of the entries tapped
- * @property onJumpShown the List scrolled to and flashed the entries a grid opened
- *   ([PlanningUiState.pendingJump])
+ * @property onJumpShown the List is done with the entries a grid opened
+ *   ([PlanningUiState.pendingJump]): it scrolled to them, found none, or the user's scroll stopped
+ *   it
  * @property doseActions ticks today's doses and opens their sheet; `null` shows no dose button. A
  *   caregiver's planning gets them too, but lists no medication to tick, so it shows none
  */
