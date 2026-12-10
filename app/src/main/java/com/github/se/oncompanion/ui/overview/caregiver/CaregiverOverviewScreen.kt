@@ -64,6 +64,7 @@ import com.github.se.oncompanion.ui.common.isPaperLakeHeaderBand
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.NavigationActions
+import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.overview.Greeting
 import com.github.se.oncompanion.ui.overview.OverviewShortcut
@@ -175,6 +176,10 @@ fun CaregiverOverviewScreen(
         onHelp = { action ->
           isHelpOpen = false
           action.route(uiState.now.toLocalDate())?.let(navigationActions::navigateTo) ?: note.open()
+        },
+        onScanPrescription = {
+          isHelpOpen = false
+          navigationActions.navigateTo(Screen.PRESCRIPTION_SCAN)
         },
     )
   }
