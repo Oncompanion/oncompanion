@@ -296,7 +296,8 @@ class PlanningWeekTest {
       val state = vm.uiState.value
       assertEquals(PlanningView.LIST, state.view)
       assertEquals(date, state.selectedDate)
-      assertEquals(PlanningListJump(date, setOf(item.key)), state.pendingJump)
+      // The List played the jump to the entry, which is then cleared
+      assertEquals(null, state.pendingJump)
     }
     compose.onNodeWithTag(C.Tag.planning_list).assertIsDisplayed()
   }

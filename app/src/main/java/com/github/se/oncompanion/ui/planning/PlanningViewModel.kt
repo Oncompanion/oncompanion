@@ -197,10 +197,10 @@ data class PlanningUiState(
 }
 
 /**
- * A request to the List, played once: scroll to [date] and flash the entries with [keys]. It stays
- * in [PlanningUiState.pendingJump] until the List calls [PlanningViewModel.jumpShown], so a List
- * rebuilt meanwhile (a rotation) still plays it, and never twice. It isn't saved: after process
- * death, the List opens on [date] without it.
+ * A request to the List: scroll to [date] and flash the entries with [keys]. It stays in
+ * [PlanningUiState.pendingJump] until the List is done with it ([PlanningViewModel.jumpShown]), so
+ * a List rebuilt before then (a rotation mid-scroll) plays it again, and the entries flash once. It
+ * isn't saved: after process death, the List opens on [date] without it.
  *
  * What the List can rely on:
  * - The state that holds it already shows List on [date], in a window that holds it.
@@ -322,8 +322,9 @@ class PlanningViewModel(
   }
 
   /**
-   * The List played [jump]: it is cleared, unless a newer one replaced it meanwhile, which stays to
-   * be played.
+   * The List is done with [jump] (it scrolled to its entries, found none of them, or the user's own
+   * scroll stopped it): it is cleared, unless a newer one replaced it meanwhile, which stays to be
+   * played.
    */
   fun jumpShown(jump: PlanningListJump) {
     val state = mutableState.value

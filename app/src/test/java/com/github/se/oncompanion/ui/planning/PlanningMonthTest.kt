@@ -436,7 +436,8 @@ class PlanningMonthTest {
       val state = vm.uiState.value
       assertEquals(PlanningView.LIST, state.view)
       assertEquals(date.plusDays(1), state.selectedDate)
-      assertEquals(PlanningListJump(date.plusDays(1), setOf(yoga.key)), state.pendingJump)
+      // The List played the jump to the day's entries, which is then cleared
+      assertEquals(null, state.pendingJump)
     }
   }
 

@@ -90,6 +90,7 @@ internal fun PlanningMonth(
             doseActions = actions.doseActions,
             header = header,
             caregiverOf = caregiverOf,
+            onJumpShown = actions.onJumpShown,
         )
       }
   if (sideBySide) {

@@ -224,7 +224,9 @@ class PlanningThreeDaysTest {
     compose.runOnIdle {
       val state = vm.uiState.value
       assertEquals(PlanningView.LIST, state.view)
-      assertEquals(PlanningListJump(date, setOf(overlapping[0].key)), state.pendingJump)
+      assertEquals(date, state.selectedDate)
+      // The List played the jump to the entry, which is then cleared
+      assertEquals(null, state.pendingJump)
     }
   }
 
