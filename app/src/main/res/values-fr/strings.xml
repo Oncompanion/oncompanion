@@ -1,6 +1,7 @@
 <!-- Co-authored-by: ChatGPT <noreply@openai.com> -->
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
+<!-- Co-authored-by: GitHub Copilot <copilot@github.com> -->
 <resources>
     <string name="settings_language">Langue</string>
     <string name="settings_title">Paramètres</string>
@@ -63,6 +64,19 @@
         <item quantity="many">%2$s, %1$d autres entrées : %3$s</item>
         <item quantity="other">%2$s, %1$d autres entrées : %3$s</item>
     </plurals>
+    <string name="planning_previous_month">Mois précédent</string>
+    <string name="planning_next_month">Mois suivant</string>
+    <plurals name="planning_month_appointments">
+        <item quantity="one">%d rendez-vous</item>
+        <item quantity="many">%d rendez-vous</item>
+        <item quantity="other">%d rendez-vous</item>
+    </plurals>
+    <plurals name="planning_month_events">
+        <item quantity="one">%d événement</item>
+        <item quantity="many">%d événements</item>
+        <item quantity="other">%d événements</item>
+    </plurals>
+    <string name="planning_month_open_in_list">Afficher dans la liste</string>
     <string name="planning_title">Planning</string>
     <string name="planning_today_chip">Aujourd’hui · %1$s</string>
     <plurals name="planning_day_doses">
@@ -345,6 +359,17 @@
     <string name="symptom_add_strength_question_for">Quelle est l’intensité de ce symptôme chez %1$s (%2$s)\u202F? (facultatif)</string>
     <string name="symptom_add_strength_question_plural_for">Quelle est l’intensité de ces symptômes chez %1$s (%2$s)\u202F? (facultatif)</string>
     <string name="symptom_week_hint_for">La hauteur de la barre représente la gêne ressentie par %1$s ce jour-là.</string>
+    <string name="symptom_share_title">Partager en PDF</string>
+    <string name="symptom_share_preview_description">Première page du PDF</string>
+    <plurals name="symptom_share_pages">
+        <item quantity="one">%1$d page\u00A0: le graphique, le tableau et chaque entrée avec ses notes</item>
+        <item quantity="many">%1$d pages\u00A0: le graphique, le tableau et chaque entrée avec ses notes</item>
+        <item quantity="other">%1$d pages\u00A0: le graphique, le tableau et chaque entrée avec ses notes</item>
+    </plurals>
+    <string name="symptom_share_note">Ce PDF contient vos données de santé. Envoyez-le seulement à des personnes de confiance, comme votre équipe de soins.</string>
+    <string name="symptom_share_button">Partager le PDF</string>
+    <string name="symptom_share_error_title">Impossible de créer le PDF</string>
+    <string name="symptom_share_error_message">Vos symptômes sont toujours sur votre téléphone. Veuillez réessayer.</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>
@@ -429,7 +454,7 @@
         <item quantity="many">%1$d doses prises sur %2$d aujourd’hui</item>
         <item quantity="other">%1$d doses prises sur %2$d aujourd’hui</item>
     </plurals>
-    <string name="overview_speak">Dire comment vous vous sentez</string>
+    <string name="overview_speak">Le dire à voix haute</string>
     <string name="caregiver_overview_day">Journée de %1$s</string>
     <string name="caregiver_overview_shared_only">Vous voyez ce que %1$s a choisi de partager. Seule cette personne peut modifier ces informations.</string>
     <string name="caregiver_overview_journal">Journal</string>
@@ -439,6 +464,7 @@
     <string name="caregiver_overview_private">%1$s garde ces informations privées</string>
     <string name="caregiver_overview_error_title">Impossible de charger la journée de %1$s</string>
     <string name="caregiver_overview_medications">Médicaments du jour</string>
+    <string name="caregiver_overview_no_medications">Aucun médicament à prendre aujourd’hui</string>
     <string name="caregiver_overview_medications_count">Médicaments du jour · %1$d</string>
     <string name="caregiver_help_title">Aider %1$s</string>
     <string name="caregiver_help_symptom">Noter un symptôme pour %1$s</string>
@@ -634,7 +660,8 @@
     <string name="prescriptions_scan">Scanner</string>
     <string name="medication_detail_title">Médicament</string>
     <string name="medication_detail_view_prescription">Voir l’ordonnance</string>
-    <string name="medication_detail_prescription_date">Date de l’ordonnance</string>
+    <!-- The label of the row that says which prescription a medication is on: its prescriber and date -->
+    <string name="medication_detail_prescription">Ordonnance</string>
     <string name="medication_detail_pending">Non confirmé</string>
     <string name="medication_detail_error">Impossible de charger ce médicament</string>
     <string name="medication_detail_error_hint">Veuillez réessayer.</string>
@@ -642,7 +669,6 @@
     <string name="medication_detail_unavailable_hint">Il a peut-être été retiré, ou son ordonnance n’est peut-être pas enregistrée sur cet appareil.</string>
     <string name="prescription_detail_title">Ordonnance</string>
     <string name="prescription_detail_back">Retour</string>
-    <string name="prescription_detail_prescribed_by">Prescrit par</string>
     <string name="prescription_detail_separator">" · "</string>
     <string name="prescription_detail_medications_count">Médicaments (%1$d)</string>
     <plurals name="prescription_detail_active">
@@ -668,11 +694,6 @@
     <string name="prescription_delete_confirm">Supprimer</string>
     <string name="prescription_delete_cancel">Annuler</string>
     <string name="prescription_delete_error">Impossible de supprimer cette ordonnance. Réessayez.</string>
-    <plurals name="prescription_detail_duration_days">
-        <item quantity="one">%1$d jour</item>
-        <item quantity="many">%1$d jours</item>
-        <item quantity="other">%1$d jours</item>
-    </plurals>
     <string name="prescription_already_saved_title">Déjà dans vos ordonnances</string>
     <plurals name="prescription_already_saved_by">
         <item quantity="one">L’ordonnance de %1$s du %2$s contient le même médicament et est déjà enregistrée. Enregistrez-la à nouveau uniquement si vous l’avez reçue deux fois.</item>
@@ -745,6 +766,12 @@
     <string name="prescription_scan_camera_unavailable_explanation">oncompanion n’a pas pu ouvrir l’appareil photo de votre téléphone. Vous pouvez saisir l’ordonnance manuellement.</string>
     <string name="prescription_scan_take_photo">Prendre une photo</string>
     <string name="prescription_scan_check_title">Vérifier la photo</string>
+    <!-- The scan's steps, at the top of each scan screen -->
+    <string name="prescription_scan_step_photo">Photo</string>
+    <string name="prescription_scan_step_check">Vérification</string>
+    <string name="prescription_scan_step_review">Relecture</string>
+    <!-- What screen readers say for the steps, e.g. "Step 2 of 3: Check" -->
+    <string name="prescription_scan_step_of">Étape %1$d sur %2$d : %3$s</string>
     <string name="prescription_scan_check_hint">Tout le texte est-il net et visible sur la photo\u202F?</string>
     <string name="prescription_scan_retake">Reprendre</string>
     <string name="prescription_scan_use_photo">Utiliser cette photo</string>
@@ -1191,6 +1218,11 @@
     <string name="circle_sheet_added_appointment">%1$s · %2$s · ajouté</string>
     <string name="circle_sheet_logged_for_you">%1$s · %2$s · noté pour vous</string>
     <string name="circle_sheet_confirmed_for_you">%1$s · %2$s · inscription confirmée</string>
+    <string name="circle_sheet_changed_prescription">%1$s · %2$s · modifiée</string>
+    <string name="circle_sheet_changed">%1$s · %2$s · modifié</string>
+    <string name="circle_sheet_deleted_prescription">%1$s · %2$s · supprimée</string>
+    <string name="circle_sheet_deleted">%1$s · %2$s · supprimé</string>
+    <string name="circle_sheet_registration_removed">%1$s · %2$s · inscription retirée</string>
     <string name="circle_sheet_see_appointment">Voir le rendez-vous</string>
     <string name="circle_sheet_see_event">Voir l’événement</string>
     <string name="circle_sheet_appointment_gone">Ce rendez-vous n’existe plus</string>

@@ -22,6 +22,7 @@ internal fun installReminderRuntime(context: Context): PreferencesCleanupJournal
   MedicationReminderPlansProvider.install(context)
   CaregiverMedicationRemindersProvider.install(context)
   CaregiverAppointmentRemindersProvider.install(context)
+  CaregiverEventRemindersProvider.install(context)
   return journal
 }
 

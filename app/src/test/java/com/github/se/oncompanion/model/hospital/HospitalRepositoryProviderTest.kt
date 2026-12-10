@@ -23,9 +23,8 @@ class HospitalRepositoryProviderTest {
     HospitalRepositoryProvider.repository = original
   }
 
-  /** An unconfigured provider supports blank input and reports unavailable search without HTTP. */
   @Test
-  fun defaultDoesNotRequireAnEndpointOrNetwork() = runTest {
+  fun disabledProviderSupportsManualEntryWithoutNetwork() = runTest {
     HospitalRepositoryProvider.disable()
     assertFalse(HospitalRepositoryProvider.isConfigured)
     val original = HospitalRepositoryProvider.repository

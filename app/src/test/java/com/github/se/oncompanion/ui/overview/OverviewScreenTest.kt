@@ -7,13 +7,17 @@ package com.github.se.oncompanion.ui.overview
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,12 +29,14 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -50,10 +56,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.navigation.NavHostController
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.core.app.ApplicationProvider
@@ -102,11 +111,13 @@ import com.github.se.oncompanion.ui.notification.CircleSheetViewModel
 import com.github.se.oncompanion.ui.notification.circleSheetViewModel
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
 import com.github.se.oncompanion.ui.symptom.label
+import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.DarkLakeColors
 import com.github.se.oncompanion.ui.theme.LightLakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.PrimaryContainerDark
 import com.github.se.oncompanion.ui.theme.PrimaryContainerLight
+import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.StoneCardDark
 import com.github.se.oncompanion.ui.theme.StoneCardLight
 import com.github.se.oncompanion.ui.theme.StoneDockDark
@@ -562,6 +573,50 @@ class OverviewScreenTest {
           dosesPerDay = dosesPerDay,
           taken = taken,
       )
+
+  /**
+   * A long frequency: the dose bar and "0 of 3" go under the chip, never beside it, and the bar
+   * keeps at least half the row's width while "0 of 3" stays on one line. At normal text the count
+   * follows the bar on its line; at [largeText] it goes under the bar.
+   */
+  private fun assertTheDosesSitUnderTheChip(largeText: Boolean) {
+    val frequency = "Three times a day, after meals"
+    setContent(loaded.copy(todayMedications = listOf(medication("a", frequency, dosesPerDay = 3))))
+    fun bounds(node: SemanticsNodeInteraction) = node.getUnclippedBoundsInRoot()
+    val chip = bounds(composeTestRule.onNodeWithText(frequency, useUnmergedTree = true))
+    val bar = bounds(composeTestRule.onNodeWithTag(C.Tag.overviewDoseBar("a"), true))
+    val row = bounds(composeTestRule.onNodeWithTag(C.Tag.overviewMedication("a")))
+    val countNode =
+        composeTestRule.onNodeWithText(
+            context.getString(R.string.overview_doses_taken, 0, 3),
+            useUnmergedTree = true,
+        )
+    val count = bounds(countNode)
+    // Never squeezed by the bar: "0 of 3" stays on one line
+    assertEquals(1, countNode.textLayout().lineCount)
+    assertTrue("the bar (${bar.top}) under the chip (${chip.bottom})", bar.top >= chip.bottom)
+    assertTrue("the bar (${bar.width}) half the row (${row.width})", bar.width >= row.width / 2)
+    if (largeText) {
+      assertTrue("the count (${count.top}) under the bar (${bar.bottom})", count.top >= bar.bottom)
+    } else {
+      assertTrue("the count (${count.left}) after the bar (${bar.right})", count.left >= bar.right)
+      assertTrue(
+          "the count (${count.top}) under the chip (${chip.bottom})",
+          count.top >= chip.bottom,
+      )
+    }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun medications_longFrequency_putsTheDosesUnderTheChip() =
+      assertTheDosesSitUnderTheChip(largeText = false)
+
+  @Test
+  @Config(fontScale = 2f)
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun medications_longFrequency_atLargeText_putsTheDosesUnderTheChip() =
+      assertTheDosesSitUnderTheChip(largeText = true)
 
   @Test
   fun medications_showTheFirstTwo_andMoreOpensPlanning_onlyWhenThereAreMore() {
@@ -1890,6 +1945,41 @@ class OverviewScreenTest {
   }
 
   @Test
+  @Config(qualifiers = "w360dp-h640dp")
+  fun circleSheet_opensAsTallAsItsContent_soAllOfItShows() {
+    // More than half the screen, less than all of it: half open would cut the last cards
+    val added = listOf("p1", "p2").map { id -> waitingPrescription.copy(id = id) }
+    val members = listOf("Marc", "Léa", "Paul").map { CareCircleMember(it.lowercase(), it) }
+    setOverviewScreen(circle = circle(added = added, members = members))
+    composeTestRule.onNodeWithTag(C.Tag.circle_button).performClick()
+
+    added.forEach {
+      val card = CircleNotification.idOf(NotificationKind.PRESCRIPTION_ADDED, it.id)
+      composeTestRule.onNodeWithTag(C.Tag.circleSheetOpen(card)).assertIsDisplayed()
+    }
+  }
+
+  @Test
+  @Config(qualifiers = "w320dp-h640dp")
+  fun aLongCircleSheet_opensToTheTop_andScrollsToItsEnd_withoutMoving() {
+    // More cards than the screen holds, on a small phone
+    val added = (1..6).map { waitingPrescription.copy(id = "p$it") }
+    setOverviewScreen(circle = circle(added = added))
+    composeTestRule.onNodeWithTag(C.Tag.circle_button).performClick()
+    val sheet = composeTestRule.onNodeWithTag(C.Tag.circle_sheet)
+    val top = sheet.getUnclippedBoundsInRoot().top
+
+    val last = CircleNotification.idOf(NotificationKind.PRESCRIPTION_ADDED, "p6")
+    composeTestRule.onNodeWithTag(C.Tag.circleSheetOpen(last)).assertIsNotDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.circleSheetOpen(last)).performScrollTo().assertIsDisplayed()
+    // At its end, a swipe up moves neither the sheet nor its content
+    sheet.performTouchInput { swipeUp() }
+    composeTestRule.waitForIdle()
+    assertEquals(top, sheet.getUnclippedBoundsInRoot().top)
+    composeTestRule.onNodeWithTag(C.Tag.circleSheetOpen(last)).assertIsDisplayed()
+  }
+
+  @Test
   fun nobodyInTheCircle_theButtonOffersToAdd_andAddSomeoneOpensTheFormOverTheCircle() {
     val navigation = setOverviewScreen(circle = circle(members = emptyList()))
     composeTestRule
@@ -2009,5 +2099,90 @@ class OverviewScreenTest {
 
     restoration.emulateSavedInstanceStateRestore()
     composeTestRule.onNodeWithTag(C.Tag.circle_sheet).assertIsDisplayed()
+  }
+
+  // ----- Fitting the screen -----
+
+  /** The patient's Overview over an 80 dp bar, as the app's bottom navigation. */
+  private fun setFitted(state: OverviewUiState, caregiverOf: String? = null) =
+      setFitted(mutableStateOf(state), caregiverOf)
+
+  /** The same, showing what [state] holds, which the test can change. */
+  private fun setFitted(state: MutableState<OverviewUiState>, caregiverOf: String? = null) {
+    composeTestRule.setContent {
+      OverviewContent(
+          uiState = state.value,
+          onShortcutClick = {},
+          onOpenPlanning = {},
+          onOpenAppointment = {},
+          onRetry = {},
+          caregiverOf = caregiverOf,
+          bottomBar = { Box(Modifier.fillMaxWidth().height(80.dp).testTag("bar")) },
+      )
+    }
+  }
+
+  @Test
+  @Config(qualifiers = "w390dp-h844dp")
+  fun aShortDay_endsOnTheNavBar_withOpenWaterAbove() {
+    // Whatever the day shows, the check-in is the last card: it ends one margin above the bar
+    val days =
+        mapOf(
+            "nothing planned" to loaded,
+            "loading" to loaded.copy(isLoading = true),
+            "error" to loaded.copy(hasError = true),
+        )
+    val shown = mutableStateOf(loaded)
+    setFitted(shown)
+    days.forEach { (name, state) ->
+      shown.value = state
+      composeTestRule.waitForIdle()
+      val gap = bounds("bar").top - bounds(C.Tag.overview_check_in).bottom
+      assertEquals("$name: gap above the bar", Spacing.lg.value, gap.value, 1f)
+      composeTestRule
+          .onNodeWithTag(C.Tag.paper_lake_open_water, useUnmergedTree = true)
+          .assertExists("$name: the lake opens up")
+    }
+  }
+
+  @Test
+  @Config(qualifiers = "w390dp-h640dp")
+  fun aLongDay_keepsTheHeadersHeight_andScrolls() {
+    setFitted(
+        loaded.copy(
+            nextUp = nextUp,
+            todayMedications = listOf(medication("a"), medication("b")),
+            canSpeak = true,
+        )
+    )
+
+    assertEquals(210f, bounds(C.Tag.overview_header).height.value, 1f)
+    composeTestRule
+        .onNodeWithTag(C.Tag.paper_lake_open_water, useUnmergedTree = true)
+        .assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.overview_speak).assertIsNotDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.overview_speak).performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  @Config(qualifiers = "w390dp-h2000dp", fontScale = 2f)
+  fun theBand_doesNotGrow_evenWithRoomLeft() {
+    // A large font gives the band; this tall screen leaves room it must not take
+    setFitted(loaded)
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.paper_lake_open_water, useUnmergedTree = true)
+        .assertDoesNotExist()
+    // As tall as its text, far from the room left on this screen
+    val height = bounds(C.Tag.overview_header).height.value
+    assertTrue("band $height dp", height < 200f)
+  }
+
+  @Test
+  @Config(qualifiers = "w390dp-h844dp")
+  fun aCaregiversDay_keepsTheHeadersHeight() {
+    setFitted(loaded, caregiverOf = "Anne")
+
+    assertEquals(210f, bounds(C.Tag.overview_header).height.value, 1f)
   }
 }

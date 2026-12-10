@@ -234,20 +234,21 @@ fun PlanningContent(
   // The bar keeps a fixed height: at a large font the switcher's labels wouldn't fit in it, so on a
   // short window it scrolls with the calendar instead
   val switcherInBar = compact && !largeText
+  val isMonth = state.view == PlanningView.MONTH
   // On portrait windows, large text keeps Add in the bar and leaves the full width for labels.
-  val addInBar = showAdd && largeText && !isCompactHeight()
-  val floatingAdd = showAdd && !addInBar
+  // Month puts its own + beside the month's arrows
+  val addInBar = showAdd && largeText && !isCompactHeight() && !isMonth
+  val floatingAdd = showAdd && !addInBar && !isMonth
   // The Add button grows with the font: the list ends that far below it, so its last row can scroll
   // clear of the button (a floating action never covers another one)
   var addHeight by remember { mutableStateOf(0.dp) }
   val listEnd = if (floatingAdd) addHeight + Spacing.lg * 2 else Spacing.lg
-  val isWeek = state.view == PlanningView.WEEK
-  // Only List and Week are built: the other views say they're coming and the current one stays
+  // Three days isn't built: it says it's coming and the current view stays
   val snackbar = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
   val comingSoon = stringResource(R.string.planning_view_coming_soon)
   val onSelectView: (PlanningView) -> Unit = { view ->
-    if (view == PlanningView.LIST || view == PlanningView.WEEK) {
+    if (view != PlanningView.THREE_DAYS) {
       actions.onSelectView(view)
     } else {
       scope.launch {
@@ -294,51 +295,18 @@ fun PlanningContent(
     Box(Modifier.fillMaxSize().padding(innerPadding)) {
       // On short screens, keep the floating action clear of the scrolling calendar and agenda.
       Column(Modifier.padding(end = if (compact && floatingAdd) FLOATING_ADD_ROOM else 0.dp)) {
-        if (isWeek) {
-          PlanningWeek(
-              state,
-              zoneId,
-              locale,
-              now,
-              actions,
-              caregiverOf,
-              gridEnd = listEnd,
-              scrollsTop = compact || largeFont || reminderNotice != null,
-              modifier = Modifier.weight(1f),
-          ) {
-            PlanningHeader(
-                state,
-                today,
-                locale,
-                actions,
-                caregiverOf,
-                showSwitcher = !switcherInBar,
-                onSelectView = onSelectView,
-                withDays = false,
-            )
-            reminderNotice?.invoke()
-          }
-          return@Column
-        }
-        if (largeFont) PlanningCalendar(state, today, locale, actions) else if (!compact) header()
-        PlanningAgenda(
+        SelectedView(
             state,
+            today,
             zoneId,
-            actions.onRetry,
-            actions.onItemClick,
+            locale,
             now,
-            Modifier.weight(1f),
-            listEnd = listEnd,
-            canOpenItem = actions.canOpenItem,
-            doseActions = actions.doseActions,
-            header =
-                if (compact || largeFont || reminderNotice != null) {
-                  {
-                    if (compact || largeFont) header()
-                    reminderNotice?.invoke()
-                  }
-                } else null,
-            caregiverOf = caregiverOf,
+            actions,
+            caregiverOf,
+            PlanningLayout(compact, largeFont, switcherInBar, listEnd),
+            onSelectView,
+            reminderNotice,
+            header,
         )
       }
       actions.onAddAppointment?.let { onAdd ->
@@ -357,6 +325,104 @@ fun PlanningContent(
           Text("+", style = MaterialTheme.typography.headlineMedium)
         }
       }
+    }
+  }
+}
+
+/**
+ * How [PlanningContent] fits its view in the window, worked out once for every view.
+ *
+ * @property compact a short window or a very large font: the calendar scrolls with the rows
+ * @property largeFont a large font on a tall window: only the calendar stays put
+ * @property switcherInBar the view switcher is in the top bar, not above the calendar
+ * @property listEnd the room left below the last row, clear of the floating Add button
+ */
+private data class PlanningLayout(
+    val compact: Boolean,
+    val largeFont: Boolean,
+    val switcherInBar: Boolean,
+    val listEnd: Dp,
+)
+
+/** The selected view's calendar and rows, below [PlanningContent]'s top bar. */
+@Composable
+private fun ColumnScope.SelectedView(
+    state: PlanningUiState,
+    today: LocalDate,
+    zoneId: ZoneId,
+    locale: Locale,
+    now: Instant,
+    actions: PlanningActions,
+    caregiverOf: String?,
+    layout: PlanningLayout,
+    onSelectView: (PlanningView) -> Unit,
+    reminderNotice: (@Composable () -> Unit)?,
+    header: @Composable () -> Unit,
+) {
+  val (compact, largeFont, switcherInBar, listEnd) = layout
+  // Week and Month draw their own days: the header above them keeps only the title and the arrows
+  val top: @Composable () -> Unit = {
+    PlanningHeader(
+        state,
+        today,
+        locale,
+        actions,
+        caregiverOf,
+        showSwitcher = !switcherInBar,
+        onSelectView = onSelectView,
+        withDays = false,
+    )
+    reminderNotice?.invoke()
+  }
+  when (state.view) {
+    PlanningView.WEEK ->
+        PlanningWeek(
+            state,
+            zoneId,
+            locale,
+            now,
+            actions,
+            caregiverOf,
+            gridEnd = listEnd,
+            scrollsTop = compact || largeFont || reminderNotice != null,
+            modifier = Modifier.weight(1f),
+            top = top,
+        )
+    PlanningView.MONTH ->
+        PlanningMonth(
+            state,
+            zoneId,
+            locale,
+            now,
+            actions,
+            caregiverOf,
+            sideBySide = isCompactHeight(),
+            pinsTop = !compact && !largeFont,
+            listEnd = listEnd,
+            modifier = Modifier.weight(1f),
+            top = top,
+        )
+    else -> {
+      if (largeFont) PlanningCalendar(state, today, locale, actions) else if (!compact) header()
+      PlanningAgenda(
+          state,
+          zoneId,
+          actions.onRetry,
+          actions.onItemClick,
+          now,
+          Modifier.weight(1f),
+          listEnd = listEnd,
+          canOpenItem = actions.canOpenItem,
+          doseActions = actions.doseActions,
+          header =
+              if (compact || largeFont || reminderNotice != null) {
+                {
+                  if (compact || largeFont) header()
+                  reminderNotice?.invoke()
+                }
+              } else null,
+          caregiverOf = caregiverOf,
+      )
     }
   }
 }

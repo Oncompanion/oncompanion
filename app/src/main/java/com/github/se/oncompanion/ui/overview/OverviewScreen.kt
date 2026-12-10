@@ -70,6 +70,7 @@ import com.github.se.oncompanion.ui.carecircle.CareCircleButton
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonSide
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonState
 import com.github.se.oncompanion.ui.common.BoatTone
+import com.github.se.oncompanion.ui.common.HeaderAboveContent
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.MedicationDosesSheet
@@ -362,7 +363,7 @@ fun OverviewContent(
   ) { innerPadding ->
     val layoutDirection = LocalLayoutDirection.current
     // The header draws behind the status bar, so the top inset is kept inside it
-    Box(
+    BoxWithConstraints(
         Modifier.fillMaxSize()
             .padding(
                 start = innerPadding.calculateStartPadding(layoutDirection),
@@ -370,34 +371,41 @@ fun OverviewContent(
                 bottom = innerPadding.calculateBottomPadding(),
             )
     ) {
-      Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        val band = isPaperLakeHeaderBand()
-        PaperLakeHeader(uiState.now.toLocalTime(), Modifier.testTag(C.Tag.overview_header)) {
-          // On the water, above the card over the header's edge; none on the band, no room
-          if (!band && caregiverOf == null) {
-            lakeBoat?.let { tone ->
-              PatientLakeBoat(
-                  tone,
-                  Modifier.align(Alignment.BottomEnd)
-                      .padding(end = BOAT_END, bottom = HEADER_OVERLAP + BOAT_ABOVE_CARD),
+      val band = isPaperLakeHeaderBand()
+      HeaderAboveContent(
+          // The patient's cards end on the nav bar, the lake taking the room they leave; the band
+          // (sideways, large font) keeps its height
+          fillHeight = maxHeight.takeIf { !band && caregiverOf == null },
+          modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+          header = {
+            PaperLakeHeader(uiState.now.toLocalTime(), Modifier.testTag(C.Tag.overview_header)) {
+              // On the water, above the card over the header's edge; none on the band, no room
+              if (!band && caregiverOf == null) {
+                lakeBoat?.let { tone ->
+                  PatientLakeBoat(
+                      tone,
+                      Modifier.align(Alignment.BottomEnd)
+                          .padding(end = BOAT_END, bottom = HEADER_OVERLAP + BOAT_ABOVE_CARD),
+                  )
+                }
+              }
+              OverviewHeader(
+                  uiState,
+                  caregiverOf,
+                  onSwitchPatient,
+                  onProfileClick = { onShortcutClick(OverviewShortcut.PROFILE) },
+                  band = band,
+                  // The patient's only: only they manage their care circle
+                  circleButton =
+                      circleButton
+                          ?.takeIf { caregiverOf == null }
+                          ?.let { state ->
+                            { CareCircleButton(CareCircleButtonSide.PATIENT, state, onOpenCircle) }
+                          },
               )
             }
-          }
-          OverviewHeader(
-              uiState,
-              caregiverOf,
-              onSwitchPatient,
-              onProfileClick = { onShortcutClick(OverviewShortcut.PROFILE) },
-              band = band,
-              // The patient's only: only they manage their care circle
-              circleButton =
-                  circleButton
-                      ?.takeIf { caregiverOf == null }
-                      ?.let { state ->
-                        { CareCircleButton(CareCircleButtonSide.PATIENT, state, onOpenCircle) }
-                      },
-          )
-        }
+          },
+      ) {
         val dayShown = !uiState.isLoading && !uiState.hasError && !uiState.isNotShared
         // Only the full header leaves room for a card on its lower edge
         val overlaps = dayShown && !band
@@ -620,6 +628,8 @@ private fun DayError(onRetry: () -> Unit, withShortcuts: Boolean) {
       onAction = onRetry,
       actionTestTag = C.Tag.overview_retry,
       modifier = Modifier.testTag(C.Tag.overview_error),
+      // Compact, so the check-in under it still ends above the nav bar
+      withIcon = false,
   )
 }
 

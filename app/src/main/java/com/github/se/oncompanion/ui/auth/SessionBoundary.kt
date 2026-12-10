@@ -72,8 +72,10 @@ fun SessionBoundary(
     }
   } else {
     // The entire navigation store, including saved bottom tabs, belongs to this session alone.
+    // The key is saved with the session, unlike the store, so its saved state comes back after
+    // Android stops the app
     val owner = stores.owner(generation, user?.uid)
-    key(owner) {
+    key(stores.compositionKey) {
       val afterCleanup = remember(owner) { phase == SignOutState.COMPLETE }
       CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
         content(afterCleanup, stores.savedState, stores.accountChanged)

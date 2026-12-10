@@ -314,7 +314,7 @@ The patient's Overview sits on a warm stone page (`#E2DDD5`; dark `#1C252A`) und
 ### Dark theme
 Every role has a Dark value in the variables (surface `#151B1E`, primary `#9AD0DC`, primary container `#134F5B`). The dark theme is designed from those values, never by inverting colours. The scan camera is always dark.
 
-**The Paper Lake Rule.** No gradients anywhere. Illustrations are flat shapes in solid colours, layered like cut paper.
+**The Paper Lake Rule.** No gradients, with one exception: the open water under a header taller than its drawing, a single vertical gradient in the lake's color, lighter under the mountains (see [Paper lake](#paper-lake)). Illustrations are flat shapes in solid colours, layered like cut paper.
 
 **The Quiet Accent Rule.** Strong teal appears in one large shape per screen at most: the main button. Everything else uses containers.
 
@@ -336,13 +336,13 @@ Every role has a Dark value in the variables (surface `#151B1E`, primary `#9AD0D
 - **Button label** (600, 17/20): every button, one step above Label Large as in the Figma buttons. **Label Large** (600, 15/20): chips, and the actions of snackbars and banners. **Label Medium** (13/16): navigation labels and tags ("Wellbeing"). **Label Small** (500, 12/16): weekday and month labels in calendars.
 - **Overview day cards**: **Card eyebrow** (600, 14/18) names the card ("Next up"), **Card title** (600, 18/24) the event, **Card detail** (400, 15/20) when and where; **Card item** (600, 17/20) each medication listed, **Card chip** (500, 14/17) its frequency.
 
-**The 200% Rule.** All text is sp and must reflow at 200% font scale: no fixed-height text containers, no truncated labels.
+**The 200% Rule.** All text is sp and must reflow at 200% font scale: no fixed-height text containers, no truncated labels. The one exception is a one-line summary beside its actions, cut with "…" so the actions stay whole (the entry saved today on the Overview).
 
 ## Layout
 
 16 dp side margins, 12 dp between cards, 24 dp between form groups. Times sit in a column at least 52 dp wide, growing with the text, so titles align.
 
-- **Main screens** (Overview, Planning, Events): Paper lake header (at least 210 dp, growing with the title; the caregiver's Overview uses the lifted one, 315 dp, for the boats of the people they follow) with the title and date on the sky; in landscape or at a large font scale it shrinks to the 100 dp band; the first card overlaps its lower edge; the main button is pinned above the navigation bar (beside the rail in landscape).
+- **Main screens** (Overview, Planning, Events): Paper lake header (at least 210 dp, growing with the title; on the patient's Overview it also takes the room the cards leave, so the last card ends above the navigation bar; the caregiver's Overview uses the lifted one, 315 dp, for the boats of the people they follow) with the title and date on the sky; in landscape or at a large font scale it shrinks to the 100 dp band; the first card overlaps its lower edge; the main button is pinned above the navigation bar (beside the rail in landscape).
 - **Other screens**: a 100 dp Paper lake band behind the top app bar (back arrow, or close for forms and flows), content below, actions pinned at the bottom (16 dp from the sides, 24 dp from the bottom).
 - Long screens scroll under the band; the top app bar and the pinned actions stay.
 
@@ -352,12 +352,12 @@ Flat by default. One soft shadow, **Elevation 1** (0 1 2 at 6% + 0 6 18 at 8%), 
 
 ## Shapes
 
-Small 8 (thumbnails), Medium 12 (fields, filter chips, snackbars, form sections and prescription cards), Large 20 (other cards, lists), Extra Large 28 (dialogs, sheets), Full (buttons, status chips, navigation indicator, round icon buttons).
+Small 8 (thumbnails), Medium 12 (fields, filter chips, snackbars, form sections and prescription cards), Large 20 (other cards, lists), Extra Large 28 (dialogs, sheets, and the top corners of the caregiver's day as it rises over the lifted header), Full (buttons, status chips, navigation indicator, round icon buttons).
 
 ## Illustrations
 
 ### Paper lake
-Flat cut paper in the Horizon colours: sky, the Salève, the Jet d'eau, the sun or moon, and three bands of water. Four sizes: the header (at least 210 dp), the lifted header (315 dp, with more water for boats to sail on, scaled from the Figma's 390 × 315 lake), the band behind top app bars (100 dp) and the Sign in scene. The sky follows the time of day. Static when the system's Remove animations setting is on.
+Flat cut paper in the Horizon colours: sky, the Salève, the Jet d'eau, the sun or moon, and three bands of water. Four sizes: the header (at least 210 dp; taller, the drawing keeps its size and the room left becomes open water down to the shore, with the mountains mirrored, the sun's glitter, ripples and fish), the lifted header (315 dp, with more water for boats to sail on, scaled from the Figma's 390 × 315 lake), the band behind top app bars (100 dp) and the Sign in scene. The sky follows the time of day. Static when the system's Remove animations setting is on.
 
 ### Voice lake
 The lake of *Speak your symptoms*, its horizon 36 dp lower than the other lakes' so the sun has sky to rise into. The sun (the moon at dusk) is the microphone: a 64 dp disc with the mic cut out of it in lake teal, behind the Salève. Flat white halos around it, more see-through the further out, open with the patient's voice. Held sideways, the lake takes the left half of the screen.
