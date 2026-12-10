@@ -33,6 +33,8 @@ import com.github.se.oncompanion.ui.theme.full
  * "nothing yet", screens show the Empty lake instead.
  *
  * @param actionTestTag the test tag of the button, shown when [actionLabel] isn't null
+ * @param withIcon `false` for a compact message without the round tile, where room is short (the
+ *   Overview's day, above the check-in)
  */
 @Composable
 fun LakeMessageState(
@@ -42,6 +44,7 @@ fun LakeMessageState(
     actionLabel: String? = null,
     onAction: () -> Unit = {},
     actionTestTag: String = "",
+    withIcon: Boolean = true,
 ) {
   val colors = MaterialTheme.colorScheme
   Column(
@@ -50,18 +53,7 @@ fun LakeMessageState(
       horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     // The round tile, kept apart from the texts by an 8 dp spacer between the gaps (24 dp in all)
-    Surface(
-        shape = MaterialTheme.shapes.full,
-        color = colors.surfaceContainerHigh,
-        contentColor = colors.onSurface,
-        modifier = Modifier.size(TILE_SIZE).testTag(C.Tag.message_state_icon),
-    ) {
-      Box(contentAlignment = Alignment.Center) {
-        // Decorative: the title says what happened
-        Icon(painterResource(R.drawable.ic_info), contentDescription = null)
-      }
-    }
-    Spacer(Modifier.height(Spacing.sm))
+    if (withIcon) MessageIcon()
     Text(
         title,
         style = MaterialTheme.typography.titleLarge,
@@ -85,6 +77,24 @@ fun LakeMessageState(
       )
     }
   }
+}
+
+/** The round info tile, with the spacer that keeps it apart from the texts. */
+@Composable
+private fun MessageIcon() {
+  val colors = MaterialTheme.colorScheme
+  Surface(
+      shape = MaterialTheme.shapes.full,
+      color = colors.surfaceContainerHigh,
+      contentColor = colors.onSurface,
+      modifier = Modifier.size(TILE_SIZE).testTag(C.Tag.message_state_icon),
+  ) {
+    Box(contentAlignment = Alignment.Center) {
+      // Decorative: the title says what happened
+      Icon(painterResource(R.drawable.ic_info), contentDescription = null)
+    }
+  }
+  Spacer(Modifier.height(Spacing.sm))
 }
 
 // The round info tile of the message state

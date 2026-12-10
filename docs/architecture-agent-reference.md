@@ -686,10 +686,13 @@ server-confirmed deletion. A read error hides stale content and offers Retry. Pe
 keep their attribution and explicit confirmation state; the patient sees their circle member's
 current name, while a caregiver sees the stored name.
 
-The read-only page follows appointment details: the standard Material toolbar,
-`DetailWithActions`, theme tokens, `LakeButton` and shared feedback. It uses the standard Material toolbar. It shows recorded fields only, with no inferred intake
-times or unsaved Notes field. View prescription pushes the existing prescription detail, and Back
-pops to the medication and then the original Planning day and scroll position.
+The read-only page follows the prescription detail: the lake top bar on the stone page, and the
+same medication card (`MedicationCard`), with a last row for the prescription it is on (its
+prescriber and date, then who added it). The card's chip says where the medication is today, or
+"Not confirmed" while the patient hasn't confirmed its prescription. It shows recorded fields only,
+with no inferred intake times or unsaved Notes field. View prescription, alone in the dock, pushes
+the prescription detail, and Back pops to the medication and then the original Planning day and
+scroll position.
 
 ## Prescription list groups
 
@@ -1154,7 +1157,17 @@ A tap retains only caregiver and patient/event identifiers through sign-in and r
 live access and the registration; the notification category preference does not block an already
 shown notification's tap. Navigation selects that patient, clears the previous patient's screens,
 and opens the existing event detail. Historical taps can open a started event; delivery cannot.
-Caregiver event cache-only reboot restoration is not active.
+`RestoreCaregiverReminders` attempts appointment and event recovery independently through the existing
+bounded boot/daily job. `RestoreCaregiverEventReminders` reads only cached caregiver profile, followed
+patients, Events membership, per-patient choices, confirmations and catalogue entries. Explicit Off
+pauses receipts before private reads. Unknown access, missing choices or unreadable content returns
+RETRY; one patient's failure does not stop another. An absent cached registration list is not proof
+that a saved event was removed. Known cached deleted/started events use the shared event policy.
+Recovery preserves consumed delivery and pause receipts, so repair cannot duplicate a shown reminder
+or catch up a time missed while Events was off. BLOCKED waits for permission repair through the
+foreground observers; cancellation propagates. Existing session fences protect account changes and
+unfinished sign-out cleanup. Cached authorization reflects the last synchronized state; delivery
+still uses the access checks above.
 
 ## Editing diagrams
 

@@ -144,6 +144,7 @@ object C {
     const val overview_shortcut_profile = "overview_shortcut_profile"
     const val overview_header = "overview_header"
     const val overview_status_bar = "overview_status_bar"
+    const val paper_lake_open_water = "paper_lake_open_water"
     const val overview_greeting = "overview_greeting"
     const val overview_date = "overview_date"
     const val overview_loading = "overview_loading"
@@ -195,6 +196,7 @@ object C {
 
     // Caregiver Overview
     const val caregiver_overview_screen = "caregiver_overview_screen"
+    const val caregiver_overview_day = "caregiver_overview_day"
     const val caregiver_overview_day_title = "caregiver_overview_day_title"
     const val caregiver_overview_shared_only = "caregiver_overview_shared_only"
     /** The day's cards, together, as the guided tour rings them. */
@@ -808,6 +810,9 @@ object C {
     const val medication_detail_loading = "medication_detail_loading"
     const val medication_detail_feedback = "medication_detail_feedback"
     const val medication_detail_retry = "medication_detail_retry"
+    const val medication_detail_card = "medication_detail_card"
+    const val medication_detail_status = "medication_detail_status"
+    const val medication_detail_dock = "medication_detail_dock"
 
     // Prescription scan
     const val prescription_scan_screen = "prescription_scan_screen"

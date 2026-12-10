@@ -7,13 +7,17 @@ package com.github.se.oncompanion.ui.overview
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -111,6 +115,7 @@ import com.github.se.oncompanion.ui.theme.LightLakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.PrimaryContainerDark
 import com.github.se.oncompanion.ui.theme.PrimaryContainerLight
+import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.StoneCardDark
 import com.github.se.oncompanion.ui.theme.StoneCardLight
 import com.github.se.oncompanion.ui.theme.StoneDockDark
@@ -2051,5 +2056,90 @@ class OverviewScreenTest {
 
     restoration.emulateSavedInstanceStateRestore()
     composeTestRule.onNodeWithTag(C.Tag.circle_sheet).assertIsDisplayed()
+  }
+
+  // ----- Fitting the screen -----
+
+  /** The patient's Overview over an 80 dp bar, as the app's bottom navigation. */
+  private fun setFitted(state: OverviewUiState, caregiverOf: String? = null) =
+      setFitted(mutableStateOf(state), caregiverOf)
+
+  /** The same, showing what [state] holds, which the test can change. */
+  private fun setFitted(state: MutableState<OverviewUiState>, caregiverOf: String? = null) {
+    composeTestRule.setContent {
+      OverviewContent(
+          uiState = state.value,
+          onShortcutClick = {},
+          onOpenPlanning = {},
+          onOpenAppointment = {},
+          onRetry = {},
+          caregiverOf = caregiverOf,
+          bottomBar = { Box(Modifier.fillMaxWidth().height(80.dp).testTag("bar")) },
+      )
+    }
+  }
+
+  @Test
+  @Config(qualifiers = "w390dp-h844dp")
+  fun aShortDay_endsOnTheNavBar_withOpenWaterAbove() {
+    // Whatever the day shows, the check-in is the last card: it ends one margin above the bar
+    val days =
+        mapOf(
+            "nothing planned" to loaded,
+            "loading" to loaded.copy(isLoading = true),
+            "error" to loaded.copy(hasError = true),
+        )
+    val shown = mutableStateOf(loaded)
+    setFitted(shown)
+    days.forEach { (name, state) ->
+      shown.value = state
+      composeTestRule.waitForIdle()
+      val gap = bounds("bar").top - bounds(C.Tag.overview_check_in).bottom
+      assertEquals("$name: gap above the bar", Spacing.lg.value, gap.value, 1f)
+      composeTestRule
+          .onNodeWithTag(C.Tag.paper_lake_open_water, useUnmergedTree = true)
+          .assertExists("$name: the lake opens up")
+    }
+  }
+
+  @Test
+  @Config(qualifiers = "w390dp-h640dp")
+  fun aLongDay_keepsTheHeadersHeight_andScrolls() {
+    setFitted(
+        loaded.copy(
+            nextUp = nextUp,
+            todayMedications = listOf(medication("a"), medication("b")),
+            canSpeak = true,
+        )
+    )
+
+    assertEquals(210f, bounds(C.Tag.overview_header).height.value, 1f)
+    composeTestRule
+        .onNodeWithTag(C.Tag.paper_lake_open_water, useUnmergedTree = true)
+        .assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.overview_speak).assertIsNotDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.overview_speak).performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  @Config(qualifiers = "w390dp-h2000dp", fontScale = 2f)
+  fun theBand_doesNotGrow_evenWithRoomLeft() {
+    // A large font gives the band; this tall screen leaves room it must not take
+    setFitted(loaded)
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.paper_lake_open_water, useUnmergedTree = true)
+        .assertDoesNotExist()
+    // As tall as its text, far from the room left on this screen
+    val height = bounds(C.Tag.overview_header).height.value
+    assertTrue("band $height dp", height < 200f)
+  }
+
+  @Test
+  @Config(qualifiers = "w390dp-h844dp")
+  fun aCaregiversDay_keepsTheHeadersHeight() {
+    setFitted(loaded, caregiverOf = "Anne")
+
+    assertEquals(210f, bounds(C.Tag.overview_header).height.value, 1f)
   }
 }
