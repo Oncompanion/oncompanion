@@ -62,8 +62,7 @@ class RestoreReminders(
     val owner = auth.currentUser?.uid ?: return ReminderRestoration.IDLE
     return try {
       when (profiles.getCachedProfile(owner)?.role) {
-        Role.CAREGIVER ->
-            return (caregiverReminders ?: RestoreCaregiverAppointmentReminders()).restore()
+        Role.CAREGIVER -> return (caregiverReminders ?: RestoreCaregiverReminders()).restore()
         Role.PATIENT -> Unit
         else -> return ReminderRestoration.IDLE
       }

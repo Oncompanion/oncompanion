@@ -1,6 +1,7 @@
 <!-- Co-authored-by: ChatGPT <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
+<!-- Co-authored-by: GitHub Copilot <copilot@github.com> -->
 <resources>
     <string name="app_name">oncompanion</string>
     <!-- Planning -->
@@ -208,7 +209,7 @@
         <item quantity="one">%1$d of %2$d dose taken today</item>
         <item quantity="other">%1$d of %2$d doses taken today</item>
     </plurals>
-    <!-- The check-in's button to say how you feel instead of tapping a tile -->
+    <!-- Button at the bottom of the Overview check-in card; keep the label short and connected to the question above -->
     <string name="overview_speak">Speak how you feel</string>
     <!-- The check-in's sheet, opened by a tile: what was felt, how strong, when, a note -->
     <string name="overview_check_in_sheet_title">What do you feel?</string>
@@ -249,6 +250,8 @@
     <string name="caregiver_overview_error_title">Couldn\'t load %1$s\'s day</string>
     <!-- The caregiver's read-only medications card (design: M3, "Medications, read-only"): "Medications today · 4" -->
     <string name="caregiver_overview_medications">Medications today</string>
+    <!-- On the caregiver's medications card when the patient has nothing to take today -->
+    <string name="caregiver_overview_no_medications">No medications to take today</string>
     <string name="caregiver_overview_medications_count">Medications today · %1$d</string>
     <!-- The caregiver's Today card when nothing shared is coming while the patient keeps their events private: the day may not be free -->
     <string name="caregiver_overview_nothing_shared_today">Nothing shared today</string>
@@ -566,6 +569,20 @@
     <string name="symptom_add_strength_question_plural_for">How strong are %1$s\'s %2$s? (optional)</string>
     <!-- Under the week card of the patient's journal, e.g. "Bar height = how hard the day felt for Anne" -->
     <string name="symptom_week_hint_for">Bar height = how hard the day felt for %1$s</string>
+    <!-- The summary's share icon, and the title of the screen it opens to share the summary as a PDF -->
+    <string name="symptom_share_title">Share as PDF</string>
+    <!-- What screen readers say for the preview of the PDF's first page -->
+    <string name="symptom_share_preview_description">First page of the PDF</string>
+    <!-- Under the preview: how many pages the PDF has, and what it holds -->
+    <plurals name="symptom_share_pages">
+        <item quantity="one">%1$d page: the chart, the table and every entry with its notes</item>
+        <item quantity="other">%1$d pages: the chart, the table and every entry with its notes</item>
+    </plurals>
+    <string name="symptom_share_note">This PDF holds your health details. Send it only to people you trust, like your care team.</string>
+    <!-- Opens Android's share sheet, where the patient picks the app to send the PDF with -->
+    <string name="symptom_share_button">Share PDF</string>
+    <string name="symptom_share_error_title">Couldn\'t make the PDF</string>
+    <string name="symptom_share_error_message">Your symptoms are still on your phone. Please try again.</string>
 
     <!-- Sign-in -->
     <string name="sign_in_welcome">Welcome to oncompanion</string>
@@ -981,7 +998,8 @@
     <!-- Medication detail -->
     <string name="medication_detail_title">Medication</string>
     <string name="medication_detail_view_prescription">View prescription</string>
-    <string name="medication_detail_prescription_date">Prescription date</string>
+    <!-- The label of the row that says which prescription a medication is on: its prescriber and date -->
+    <string name="medication_detail_prescription">Prescription</string>
     <string name="medication_detail_pending">Not confirmed</string>
     <string name="medication_detail_error">Couldn\'t load this medication</string>
     <string name="medication_detail_error_hint">Please try again.</string>
@@ -990,7 +1008,6 @@
 
     <string name="prescription_detail_title">Prescription</string>
     <string name="prescription_detail_back">Back</string>
-    <string name="prescription_detail_prescribed_by">Prescribed by</string>
     <!-- The heading of the medications, with how many there are: "Medications (2)" -->
     <string name="prescription_detail_medications_count">Medications (%1$d)</string>
     <!-- Between a medication's reminder times: "08:00 · 20:00" -->
@@ -1019,10 +1036,6 @@
     <string name="prescription_delete_confirm">Delete</string>
     <string name="prescription_delete_cancel">Cancel</string>
     <string name="prescription_delete_error">Couldn\'t delete this prescription. Try again.</string>
-    <plurals name="prescription_detail_duration_days">
-        <item quantity="one">%1$d day</item>
-        <item quantity="other">%1$d days</item>
-    </plurals>
     <string name="prescription_already_saved_title">Already in your prescriptions</string>
     <plurals name="prescription_already_saved_by">
         <item quantity="one">%1$s\'s prescription from %2$s, with the same medication, is already saved. Save it again only if you got it twice.</item>
@@ -1105,6 +1118,12 @@
     <string name="prescription_scan_camera_unavailable_explanation">oncompanion couldn\'t turn on your phone\'s camera. You can enter the prescription yourself instead.</string>
     <string name="prescription_scan_take_photo">Take a photo</string>
     <string name="prescription_scan_check_title">Check the photo</string>
+    <!-- The scan's steps, at the top of each scan screen -->
+    <string name="prescription_scan_step_photo">Photo</string>
+    <string name="prescription_scan_step_check">Check</string>
+    <string name="prescription_scan_step_review">Review</string>
+    <!-- What screen readers say for the steps, e.g. "Step 2 of 3: Check" -->
+    <string name="prescription_scan_step_of">Step %1$d of %2$d: %3$s</string>
     <string name="prescription_scan_check_hint">Is all the text sharp and inside the photo?</string>
     <string name="prescription_scan_retake">Retake</string>
     <string name="prescription_scan_use_photo">Use this photo</string>
@@ -1408,6 +1427,16 @@
     <string name="circle_sheet_logged_for_you">%1$s · %2$s · logged for you</string>
     <!-- Who confirmed the patient's registration to an event and when, e.g. "Marc · 09:40 · confirmed for you" -->
     <string name="circle_sheet_confirmed_for_you">%1$s · %2$s · confirmed for you</string>
+    <!-- Who changed a prescription and when, e.g. "Marc · 18:30 · changed" -->
+    <string name="circle_sheet_changed_prescription">%1$s · %2$s · changed</string>
+    <!-- Who changed a symptom or an appointment and when, e.g. "Marc · 18:30 · changed" -->
+    <string name="circle_sheet_changed">%1$s · %2$s · changed</string>
+    <!-- Who deleted a prescription and when, e.g. "Sam · 18:31 · deleted" -->
+    <string name="circle_sheet_deleted_prescription">%1$s · %2$s · deleted</string>
+    <!-- Who deleted a symptom or an appointment and when, e.g. "Sam · 18:31 · deleted" -->
+    <string name="circle_sheet_deleted">%1$s · %2$s · deleted</string>
+    <!-- Who removed the patient's registration to an event and when, e.g. "Marc · 09:40 · removed your registration" -->
+    <string name="circle_sheet_registration_removed">%1$s · %2$s · removed your registration</string>
     <string name="circle_sheet_see_appointment">See appointment</string>
     <string name="circle_sheet_see_event">See event</string>
     <string name="circle_sheet_appointment_gone">This appointment no longer exists</string>

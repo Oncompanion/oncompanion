@@ -52,9 +52,13 @@ internal fun CaregiverDay(
     uiState: CaregiverOverviewUiState,
     patientName: String,
     actions: CaregiverOverviewActions,
+    modifier: Modifier = Modifier,
 ) {
   Column(
-      Modifier.padding(horizontal = Spacing.lg).padding(top = Spacing.lg, bottom = Spacing.lg),
+      modifier
+          .fillMaxWidth()
+          .padding(horizontal = Spacing.lg)
+          .padding(top = Spacing.lg, bottom = Spacing.lg),
       verticalArrangement = Arrangement.spacedBy(Spacing.md),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -134,7 +138,7 @@ private fun SharedSections(
       visibility == SectionVisibility.PRIVATE -> PrivateCard(section, patientName)
       // The other shared sections get their cards in the next steps of the redesign
       section == CarePermission.PLANNING -> PlanningCard(uiState, patientName, actions)
-      // Like the patient's card, none on a day without medications: the tile stays instead
+      // Also on a day without medications, saying so
       section == CarePermission.PRESCRIPTIONS && uiState.showsMedications ->
           MedicationsCard(
               uiState.todayMedications,

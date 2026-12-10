@@ -29,27 +29,23 @@ import com.github.se.oncompanion.model.symptom.SymptomType.NAUSEA
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.ui.VirtualClock
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.auth.signedIn
 import com.github.se.oncompanion.ui.overview.caregiver.SectionVisibility.PRIVATE
 import com.github.se.oncompanion.ui.overview.caregiver.SectionVisibility.SHOWN
+import com.github.se.oncompanion.ui.runTestOnVirtualMain
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -140,9 +136,6 @@ class CaregiverOverviewViewModelTest {
       assertEquals(expected, vm.uiState.value.firstName)
     }
   }
-
-  private fun signedIn(user: AuthUser) =
-      FakeAuthRepository(onSignIn = { user }).also { runBlocking { it.signInWithGoogle("token") } }
 
   // ----- What the patient shares -----
 
@@ -891,17 +884,6 @@ class CaregiverOverviewViewModelTest {
   }
 
   // ----- Keeping today current -----
-
-  /** Runs [test] with `viewModelScope` on the test's virtual time. */
-  @OptIn(ExperimentalCoroutinesApi::class)
-  private fun runTestOnVirtualMain(test: suspend TestScope.() -> Unit) = runTest {
-    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-    try {
-      test()
-    } finally {
-      Dispatchers.resetMain()
-    }
-  }
 
   @OptIn(ExperimentalCoroutinesApi::class)
   @Test

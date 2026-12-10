@@ -51,7 +51,11 @@ class LakeMessageStateTest {
   private var retries = 0
   private var dark by mutableStateOf(false)
 
-  private fun setContent(message: String? = LINE, actionLabel: String? = null) {
+  private fun setContent(
+      message: String? = LINE,
+      actionLabel: String? = null,
+      withIcon: Boolean = true,
+  ) {
     composeTestRule.setContent {
       OncompanionTheme(darkTheme = dark) {
         colors = MaterialTheme.colorScheme
@@ -64,6 +68,7 @@ class LakeMessageStateTest {
               onAction = { retries++ },
               actionTestTag = ACTION,
               modifier = Modifier.testTag(STATE),
+              withIcon = withIcon,
           )
         }
       }
@@ -72,6 +77,16 @@ class LakeMessageStateTest {
 
   private fun bounds(text: String) =
       composeTestRule.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+  @Test
+  fun compact_hasNoTile_andStartsWithTheTitle() {
+    setContent(withIcon = false)
+
+    composeTestRule.onNodeWithTag(C.Tag.message_state_icon).assertDoesNotExist()
+    val state = composeTestRule.onNodeWithTag(STATE).getUnclippedBoundsInRoot()
+    // Only the 16 dp padding above the title
+    assertEquals(16f, (bounds(TITLE).top - state.top).value, 1f)
+  }
 
   @Test
   fun startsWithA64dpRoundTile_onSurfaceContainerHigh_inBothThemes_24dpAboveTheTitle() {

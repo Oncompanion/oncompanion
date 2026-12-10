@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.symptom.SymptomType
@@ -173,7 +174,10 @@ private fun SavedEntry(
   }
 }
 
-/** "09:30", then "Nausea 7/10 · Fatigue 6/10", taking the room left. */
+/**
+ * "09:30", then "Nausea 7/10 · Fatigue 6/10", taking the room left on one line: several symptoms
+ * are cut with "…", so Undo and Edit keep their place; the journal and Edit show the whole entry.
+ */
 @Composable
 private fun RowScope.EntryText(saved: LatestEntry) {
   Text(
@@ -185,6 +189,8 @@ private fun RowScope.EntryText(saved: LatestEntry) {
       entrySummary(saved),
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurface,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
       modifier = Modifier.weight(1f),
   )
 }

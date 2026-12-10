@@ -58,7 +58,7 @@ The theme is called *Morning on the lake*. It is warm and quiet, and Lake Geneva
 
 ## Download
 
-The signed APK is on the [Releases](https://github.com/Oncompanion/Oncompanion/releases) page. A new one is published every Thursday. It requires Android 9 or later.
+The signed APK is on the [Releases](https://github.com/Oncompanion/Oncompanion/releases) page, and [this link](https://github.com/Oncompanion/Oncompanion/releases/latest/download/oncompanion.apk) always downloads the newest one. A new one is published every Thursday. It requires Android 9 or later.
 
 ## For developers
 
@@ -86,13 +86,14 @@ Implementation contracts and the Firestore layout are in the
 
 1. Clone the repository and open it in Android Studio.
 2. Build. Gradle runs on Java 25 and downloads it on the first build ([gradle-daemon-jvm.properties](gradle/gradle-daemon-jvm.properties)). The Firebase client config, `app/google-services.json`, is committed on purpose.
-3. For tests that touch Firestore or Auth, start the Firebase emulators (Node 22 and the [Firebase CLI](https://firebase.google.com/docs/cli)):
+3. For tests that touch Firestore or Auth, start the Firebase emulators from the repository root (Node 22 and the [Firebase CLI](https://firebase.google.com/docs/cli)):
 
    ```bash
-   firebase emulators:start --only auth,firestore --project oncompanion-c4144
+   NODE_OPTIONS="--require $PWD/.github/scripts/emulator-keep-alive.cjs" \
+     firebase emulators:start --only auth,firestore --project oncompanion-c4144
    ```
 
-   Tests always use the emulators (Auth on port 9099, Firestore on 8080), never the production project.
+   Tests always use the emulators (Auth on port 9099, Firestore on 8080), never the production project. `NODE_OPTIONS` keeps the Auth emulator's idle connections open while the app may reuse them: without it, a sign-in can sometimes get no answer and its test fails.
 
 ### Build and test
 

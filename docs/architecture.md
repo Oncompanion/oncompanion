@@ -122,6 +122,14 @@ sources. These adapt `AppointmentRepository`, `MedicationRepository`, `EventRepo
 A failed optional event source leaves the essential agenda available.
 Planning's Week grid (`PlanningGrid`) and Month (`PlanningMonth`: the month's weeks with a bar per
 kind of entry, above the selected day's List rows) open a day in the List with `openInList`.
+Planning opens on the view the account used last: `PlanningViewRepository`
+(`PlanningViewRepositoryProvider`) keeps its name in the phone's preferences, one entry per uid,
+so it works offline. Only a view picked in the switcher is saved: a day a grid opens in the List
+keeps the grid for the next launch. It goes through `SessionAccess`, and sign-out clears it
+(`ForgetPlanningViews`, registered with `SignOut`), so the first launch and every session after
+a sign-out open on the List. A saved name the app doesn't know opens the List too, so a new view
+needs no change to it. Within one launch, `SavedStateHandle` keeps the selected day and view
+across rotation.
 
 ### Appointments and summaries
 
@@ -158,9 +166,11 @@ once a day to schedule the next days’ medication reminders while the app stays
 Caregiver appointment reminders use shared Planning access and per-patient choices. Delivery and
 taps recheck access; a tap selects the matching patient. Their bounded cache-only reboot recovery
 checks cached Planning membership and per-patient choices.
-`ReconcileCaregiverEventReminders` provides an uncollected policy for Events-sharing patients and
-per-patient choices. It reuses patient event timing with patient-qualified caregiver identities;
-runtime collection, delivery checks, taps and recovery are not active.
+`ReconcileCaregiverEventReminders` is collected for Events-sharing patients and per-patient choices,
+with separate receipts and sign-out cleanup. Before delivery, current access, registration, preference
+and an upcoming event are required. Taps select the matching patient and reuse the event detail screen.
+Cache-only caregiver event reboot recovery checks cached Events membership, per-patient choices and
+registration confirmations before repairing alarms. It does not start live observations.
 
 ## Storage and external services
 
