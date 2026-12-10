@@ -146,6 +146,19 @@ data class PlanningUiState(
             .flatten()
             .firstOrNull { it.timing is PlanningTiming.Timed }
 
+  /**
+   * The entries on screen: all of [itemsByDay] in List and Month, and in an hour grid those up to
+   * the end of its [period], not of the weeks after it that [nextEntry] looks through.
+   */
+  val shownItems: List<PlanningItem>
+    get() =
+        when (view) {
+          PlanningView.LIST,
+          PlanningView.MONTH -> itemsByDay.values.flatten()
+          PlanningView.THREE_DAYS,
+          PlanningView.WEEK -> itemsByDay.filterKeys { it < period.end }.values.flatten()
+        }
+
   /** The Monday of the selected day's week, which the List view's strip shows. */
   val weekStart: LocalDate
     get() = PlanningPeriod.of(PlanningView.LIST, selectedDate).start
@@ -372,9 +385,9 @@ class PlanningViewModel(
    * While the patient's Planning is on screen, marks as seen their news about the appointments and
    * the confirmed events it lists (a caregiver added or confirmed them), until the returned job is
    * cancelled: those listed now, then each one listed later. One that isn't listed stays unseen
-   * until it is: not on the phone, or outside the days loaded (the List's window, or the grid's
-   * period). The screen runs it while it is shown. Does nothing for a caregiver, whose news is
-   * never about the patient's planning.
+   * until it is: not on the phone, or outside the days shown ([PlanningUiState.shownItems]). The
+   * screen runs it while it is shown. Does nothing for a caregiver, whose news is never about the
+   * patient's planning.
    */
   fun markSeenWhileShown(): Job = viewModelScope.launch {
     if (patientUid == null) {
@@ -393,9 +406,7 @@ class PlanningViewModel(
         notificationRepository.unseenListedIn(
             section,
             authRepository,
-            mutableState.map { state ->
-              state.itemsByDay.values.flatten().mapNotNull { idOf(it.source) }.toSet()
-            },
+            mutableState.map { state -> state.shownItems.mapNotNull { idOf(it.source) }.toSet() },
         )
     )
   }
