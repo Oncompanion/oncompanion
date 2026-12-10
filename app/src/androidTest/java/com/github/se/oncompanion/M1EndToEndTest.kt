@@ -26,7 +26,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
@@ -568,9 +567,12 @@ class M1EndToEndTest {
               failure = "The caregiver reminder opens the patient's event",
           )
           .assertIsDisplayed()
-      compose
-          .onNodeWithText(
-              context.getString(R.string.event_detail_registration_confirmed_by_patient, "Alex")
+      // The screen can appear before its registration snapshot arrives.
+      ui.waitFor(
+              hasText(
+                  context.getString(R.string.event_detail_registration_confirmed_by_patient, "Alex")
+              ),
+              failure = "The patient's confirmed registration loads",
           )
           .performScrollTo()
           .assertIsDisplayed()
