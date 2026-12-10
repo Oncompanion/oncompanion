@@ -57,6 +57,8 @@
     <string name="planning_error_for">Impossible de charger le planning de %1$s.</string>
     <string name="planning_error_hint">Veuillez réessayer.</string>
     <string name="planning_grid_entry">%1$s, %2$s, %3$s, de %4$s à %5$s</string>
+    <string name="planning_grid_past">Passé</string>
+    <string name="planning_grid_entry_state">%1$s, %2$s</string>
     <string name="planning_grid_more">+%1$d</string>
     <plurals name="planning_grid_more_description">
         <item quantity="one">%2$s, %1$d autre entrée : %3$s</item>

@@ -106,6 +106,8 @@ object C {
 
     fun planningGridMore(key: String, date: String) = "planning_grid_more_${key}_$date"
 
+    const val planning_grid_now = "planning_grid_now"
+
     const val planning_month_grid = "planning_month_grid"
 
     fun planningMonthDay(date: String) = "planning_month_day_$date"

@@ -125,7 +125,7 @@ class PlanningGridTest {
             today = monday,
             zoneId = zone,
             locale = Locale.ENGLISH,
-            nowMinute = 9 * 60,
+            now = monday.atTime(9, 0).atZone(zone).toInstant(),
             onOpenInList = { date, keys -> opened += date to keys },
         )
       }

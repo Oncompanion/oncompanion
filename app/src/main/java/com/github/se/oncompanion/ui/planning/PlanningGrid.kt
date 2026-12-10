@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.ui.planning
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -17,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -40,7 +43,9 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
+import com.github.se.oncompanion.ui.theme.full
 import com.github.se.oncompanion.ui.theme.lakeColors
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -73,10 +78,13 @@ internal val HourGridSizes = PlanningGridSizes(46.dp, 33.dp, 33.dp * 1.45f, 2)
  * An hour grid of [days] side by side, showing the appointments and events of [itemsByDay] at their
  * time, so the user sees how busy each day is. Medications have no hour and stay in the List.
  *
- * It opens at [nowMinute] when today is among the [days], else just before the first entry. Tapping
- * a block calls [onOpenInList] with the day the List shows and the keys of the entries it stands
- * for (see [listJump]). The day ends [gridEnd] above the bottom, so its last hours can scroll clear
- * of a floating button.
+ * With [today] among the [days], a line marks [now] across the days, with its time in a pill, and
+ * the grid opens around it; else it opens just before the first entry. The days before [today] and
+ * today's hours before [now] are shaded, entries that are over are muted and the one happening now
+ * is outlined in the primary color, as the List's rows say ([statusAt]). Tapping a block calls
+ * [onOpenInList] with the day the List shows and the keys of the entries it stands for (see
+ * [listJump]). The day ends [gridEnd] above the bottom, so its last hours can scroll clear of a
+ * floating button.
  *
  * @throws IllegalArgumentException if [days] is empty
  */
@@ -89,7 +97,7 @@ internal fun PlanningGrid(
     today: LocalDate,
     zoneId: ZoneId,
     locale: Locale,
-    nowMinute: Int,
+    now: Instant,
     onOpenInList: (LocalDate, Set<String>) -> Unit,
     modifier: Modifier = Modifier,
     gridEnd: Dp = 0.dp,
@@ -119,11 +127,27 @@ internal fun PlanningGrid(
   // The hours stay whole at a large font: the column is as wide as its widest label
   val labelStyle = MaterialTheme.typography.labelSmall
   val measurer = rememberTextMeasurer()
+  // The time pill is as wide as the widest time of day, so the column doesn't change each minute
+  val pillTimes =
+      remember(entryTime) { NOW_PILL_SAMPLES.map { LocalTime.of(it, 58).format(entryTime) } }
   val timeColumn =
-      remember(hourLabels, labelStyle, density, sizes) {
+      remember(hourLabels, pillTimes, labelStyle, density, sizes) {
         val widest = hourLabels.maxOf { measurer.measure(it, labelStyle).size.width }
-        maxOf(sizes.timeColumn, with(density) { widest.toDp() } + Spacing.xxs * 2)
+        val widestPill = pillTimes.maxOf { measurer.measure(it, labelStyle).size.width }
+        with(density) {
+          maxOf(
+              sizes.timeColumn,
+              widest.toDp() + Spacing.xxs * 2,
+              widestPill.toDp() + NowPillPadding * 2 + Spacing.xxs,
+          )
+        }
       }
+  val local = now.atZone(zoneId)
+  val nowMinute = local.hour * 60 + local.minute
+  val todayIndex = days.indexOf(today)
+  val showsNow = todayIndex >= 0
+  // The pill, one line of text tall like the shortest block, hides the hour label it would cover
+  val coveredHour = if (showsNow) coveredHour(hours, nowMinute, minMinutes) else null
 
   Column(modifier.testTag(C.Tag.planning_grid)) {
     Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
@@ -136,55 +160,154 @@ internal fun PlanningGrid(
       val visibleMinutes =
           if (constraints.hasBoundedHeight) (maxHeight / hourHeight * 60).toInt()
           else MINUTES_PER_DAY
-      val opening = openingMinute(blocks, nowMinute.takeIf { today in days }, visibleMinutes)
+      val opening = openingMinute(blocks, nowMinute.takeIf { showsNow }, visibleMinutes)
       val openingPx = with(density) { (hourHeight * opening / 60f).roundToPx() }
       val scroll =
           rememberSaveable(days.first(), saver = ScrollState.Saver) { ScrollState(openingPx) }
       val lineColor = MaterialTheme.lakeColors.stone.cardBorder
-      Row(
+      val colors = MaterialTheme.colorScheme
+      val shade = colors.onSurface.copy(alpha = SHADE_ALPHA)
+      val todayTint = colors.primary.copy(alpha = TODAY_TINT_ALPHA)
+      Box(
           Modifier.fillMaxWidth()
               .verticalScroll(scroll)
               .padding(bottom = gridEnd)
               .height(hourHeight * 24)
       ) {
-        // The blocks say their times: the hours are only for the eye
-        Box(Modifier.width(timeColumn).fillMaxHeight().clearAndSetSemantics {}) {
-          hours.forEachIndexed { i, hour -> HourLabel(hourLabels[i], hourHeight * hour) }
-        }
-        days.forEach { day ->
-          BoxWithConstraints(
-              Modifier.weight(1f)
-                  .fillMaxHeight()
-                  .testTag(C.Tag.planningGridDay(day.toString()))
-                  .drawBehind {
-                    val step = hourHeight.toPx()
-                    drawLine(lineColor, Offset.Zero, Offset(0f, size.height))
-                    for (hour in 1 until 24) {
-                      drawLine(lineColor, Offset(0f, step * hour), Offset(size.width, step * hour))
-                    }
-                  }
-          ) {
-            blocks
-                .filter { it.date == day }
-                .forEach { block ->
-                  val laneWidth = maxWidth / block.lanes
-                  GridBlock(
-                      block,
-                      entryTime,
-                      zoneId,
-                      onOpenInList,
-                      Modifier.offset(
-                              x = laneWidth * block.lane,
-                              y = hourHeight * block.startMinute / 60f,
-                          )
-                          .size(laneWidth, hourHeight * (block.endMinute - block.startMinute) / 60f)
-                          .padding(Spacing.xxs / 2),
-                  )
-                }
+        Row(Modifier.fillMaxSize()) {
+          // The blocks say their times: the hours are only for the eye
+          Box(Modifier.width(timeColumn).fillMaxHeight().clearAndSetSemantics {}) {
+            hours.forEachIndexed { i, hour ->
+              if (hour != coveredHour) HourLabel(hourLabels[i], hourHeight * hour)
+            }
           }
+          days.forEach { day ->
+            BoxWithConstraints(
+                Modifier.weight(1f)
+                    .fillMaxHeight()
+                    .testTag(C.Tag.planningGridDay(day.toString()))
+                    .drawBehind {
+                      val step = hourHeight.toPx()
+                      // Past days are shaded; today is tinted, and shaded up to now
+                      when {
+                        day < today -> drawRect(shade)
+                        day == today -> {
+                          drawRect(todayTint)
+                          drawRect(shade, size = Size(size.width, step * nowMinute / 60f))
+                        }
+                      }
+                      drawLine(lineColor, Offset.Zero, Offset(0f, size.height))
+                      for (hour in 1 until 24) {
+                        drawLine(
+                            lineColor,
+                            Offset(0f, step * hour),
+                            Offset(size.width, step * hour),
+                        )
+                      }
+                    }
+            ) {
+              blocks
+                  .filter { it.date == day }
+                  .forEach { block ->
+                    val laneWidth = maxWidth / block.lanes
+                    GridBlock(
+                        block,
+                        entryTime,
+                        zoneId,
+                        now,
+                        onOpenInList,
+                        Modifier.offset(
+                                x = laneWidth * block.lane,
+                                y = hourHeight * block.startMinute / 60f,
+                            )
+                            .size(
+                                laneWidth,
+                                hourHeight * (block.endMinute - block.startMinute) / 60f,
+                            )
+                            .padding(Spacing.xxs / 2),
+                    )
+                  }
+            }
+          }
+        }
+        if (showsNow) {
+          NowMarker(
+              time = now.atZone(zoneId).format(entryTime),
+              top = hourHeight * nowMinute / 60f,
+              timeColumn = timeColumn,
+              todayIndex = todayIndex,
+              dayCount = days.size,
+          )
         }
       }
     }
+  }
+}
+
+/**
+ * The current moment over the grid, [top] from the start of the day: a thin line across the days,
+ * thicker over today's column (the [todayIndex]th of [dayCount], after the [timeColumn]), a dot
+ * where today's column starts, and the [time] in a pill at the end of the hours column. When today
+ * is the first column, the pill meets the start of its line and there is no dot. Only for the eye:
+ * the blocks say whether they are past or happening now.
+ */
+@Composable
+private fun BoxScope.NowMarker(
+    time: String,
+    top: Dp,
+    timeColumn: Dp,
+    todayIndex: Int,
+    dayCount: Int,
+) {
+  val primary = MaterialTheme.colorScheme.primary
+  BoxWithConstraints(Modifier.matchParentSize()) {
+    val column = (maxWidth - timeColumn) / dayCount
+    val todayStart = timeColumn + column * todayIndex
+    Canvas(Modifier.fillMaxSize()) {
+      val y = top.toPx()
+      drawLine(
+          primary.copy(alpha = NOW_LINE_ALPHA),
+          Offset(timeColumn.toPx(), y),
+          Offset(size.width, y),
+          strokeWidth = NowLine.toPx(),
+      )
+      drawLine(
+          primary,
+          Offset(todayStart.toPx(), y),
+          Offset((todayStart + column).toPx(), y),
+          strokeWidth = NowTodayLine.toPx(),
+      )
+      // Beside the pill, the dot would hide under it
+      if (todayIndex > 0) {
+        val center = Offset(todayStart.toPx(), y)
+        drawCircle(primary.copy(alpha = NOW_HALO_ALPHA), NowHalo.toPx() / 2, center)
+        drawCircle(primary, NowDot.toPx() / 2, center)
+      }
+    }
+    Text(
+        time,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onPrimary,
+        maxLines = 1,
+        softWrap = false,
+        modifier =
+            Modifier.layout { measurable, constraints ->
+                  val placeable = measurable.measure(constraints.copy(minWidth = 0))
+                  layout(placeable.width, placeable.height) {
+                    // Its end meets the end of the hours column, centered on the line, but never
+                    // past the start or the end of the day, where the scroll would cut it
+                    val y = top.roundToPx() - placeable.height / 2
+                    placeable.place(
+                        timeColumn.roundToPx() - placeable.width,
+                        y.coerceIn(0, maxOf(0, constraints.maxHeight - placeable.height)),
+                    )
+                  }
+                }
+                .testTag(C.Tag.planning_grid_now)
+                .clearAndSetSemantics {}
+                .background(primary, MaterialTheme.shapes.full)
+                .padding(horizontal = NowPillPadding, vertical = Spacing.xxs),
+    )
   }
 }
 
@@ -252,6 +375,7 @@ private fun GridBlock(
     block: PlanningGridBlock,
     entryTime: DateTimeFormatter,
     zoneId: ZoneId,
+    now: Instant,
     onOpenInList: (LocalDate, Set<String>) -> Unit,
     modifier: Modifier,
 ) {
@@ -262,11 +386,25 @@ private fun GridBlock(
       displayDateTimeFormats().date(if (block.isMore) block.date else first.timing.dateIn(zoneId))
   val colors = MaterialTheme.colorScheme
   val isAppointment = first.source is PlanningSource.Appointment
-  val (container, bar) =
+  // A "+n" has no state of its own: it keeps its outlined style
+  val status =
+      if (block.isMore) null else (first.timing as PlanningTiming.Timed).statusAt(now, zoneId)
+  val style =
       when {
-        block.isMore -> colors.surface to colors.outline
-        isAppointment -> colors.tertiaryContainer to colors.tertiary
-        else -> colors.secondaryContainer to colors.secondary
+        block.isMore -> BlockStyle(colors.surface, colors.onSurface, colors.outline)
+        status == PlanningStatus.PAST ->
+            BlockStyle(colors.surfaceContainerHigh, colors.onSurfaceVariant, colors.outline)
+        status == PlanningStatus.HAPPENING_NOW ->
+            BlockStyle(colors.primaryContainer, colors.onPrimaryContainer, colors.primary)
+        isAppointment ->
+            BlockStyle(colors.tertiaryContainer, colors.onTertiaryContainer, colors.tertiary)
+        else -> BlockStyle(colors.secondaryContainer, colors.onSecondaryContainer, colors.secondary)
+      }
+  val stateText =
+      when (status) {
+        PlanningStatus.PAST -> stringResource(R.string.planning_grid_past)
+        PlanningStatus.HAPPENING_NOW -> stringResource(R.string.planning_happening_now)
+        else -> null
       }
   val description =
       if (block.isMore) {
@@ -291,6 +429,9 @@ private fun GridBlock(
             timing.endOrDefault().atZone(zoneId).format(entryTime),
         )
       }
+  val read =
+      stateText?.let { stringResource(R.string.planning_grid_entry_state, description, it) }
+          ?: description
   Surface(
       onClick = { listJump(block, zoneId).let { onOpenInList(it.date, it.keys) } },
       modifier =
@@ -299,13 +440,19 @@ private fun GridBlock(
                   if (block.isMore) C.Tag.planningGridMore(first.key, date)
                   else C.Tag.planningGridBlock(first.key, date)
               )
-              .semantics { contentDescription = description },
+              .semantics { contentDescription = read },
       shape = MaterialTheme.shapes.extraSmall,
-      color = container,
-      border = if (block.isMore) BorderStroke(Dp.Hairline, bar) else null,
+      color = style.container,
+      contentColor = style.content,
+      border =
+          when {
+            block.isMore -> BorderStroke(Dp.Hairline, style.bar)
+            status == PlanningStatus.HAPPENING_NOW -> BorderStroke(NowBorder, style.bar)
+            else -> null
+          },
   ) {
     Row(Modifier.clearAndSetSemantics {}) {
-      if (!block.isMore) Box(Modifier.width(Spacing.xxs).fillMaxHeight().background(bar))
+      if (!block.isMore) Box(Modifier.width(Spacing.xxs).fillMaxHeight().background(style.bar))
       if (block.isMore) {
         BlockLabel(stringResource(R.string.planning_grid_more, block.items.size), whole = true)
       } else {
@@ -348,3 +495,29 @@ internal fun RowScope.BlockLabel(text: String, whole: Boolean) {
 
 /** A title shows when this many of its first characters fit before the ellipsis. */
 private const val MIN_TITLE_CHARACTERS = 3
+
+/**
+ * The colors of a grid block: its [container], its title's [content] color and its kind [bar] (also
+ * the border of a "+n" or of an entry happening now).
+ */
+private data class BlockStyle(val container: Color, val content: Color, val bar: Color)
+
+/**
+ * How the current moment and the past are drawn: the opacity of the shade (on-surface) over past
+ * days and today's past hours, of today's tint (primary), of the now line over the days other than
+ * today and of the halo around its dot; then their sizes.
+ */
+private const val SHADE_ALPHA = 0.05f
+private const val TODAY_TINT_ALPHA = 0.06f
+private const val NOW_LINE_ALPHA = 0.45f
+private const val NOW_HALO_ALPHA = 0.2f
+// Sizes of the now line, its dot, the border of the entry happening now and the pill's padding
+private val NowLine = 1.dp
+private val NowTodayLine = 2.5.dp
+private val NowDot = 10.dp
+private val NowHalo = 18.dp
+private val NowBorder = 2.dp
+private val NowPillPadding = Spacing.xs + Spacing.xxs
+
+/** Hours whose times are the widest in 24 h and in 12 h clocks (22:58 and 10:58 PM). */
+private val NOW_PILL_SAMPLES = listOf(22, 10)

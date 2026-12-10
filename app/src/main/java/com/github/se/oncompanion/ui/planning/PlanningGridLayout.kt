@@ -9,6 +9,7 @@ import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import kotlin.math.abs
 
 /** Minutes in a day on the hour grid: the grid always draws 24 hours, clock changes included. */
 internal const val MINUTES_PER_DAY = 24 * 60
@@ -162,6 +163,16 @@ internal fun listJump(block: PlanningGridBlock, zoneId: ZoneId): PlanningListJum
   val day = block.date.takeIf { it in byStart } ?: byStart.keys.min()
   return PlanningListJump(day, byStart.getValue(day).map { it.key }.toSet())
 }
+
+/**
+ * The hour among [hours] whose label the time pill at [nowMinute] covers, the pill being
+ * [coveredMinutes] tall, or null when it covers none: that label is left out rather than drawn
+ * under the pill.
+ */
+internal fun coveredHour(hours: List<Int>, nowMinute: Int, coveredMinutes: Int): Int? =
+    hours.firstOrNull {
+      abs(it * 60 - nowMinute) < coveredMinutes
+    }
 
 private fun ZonedDateTime.minuteOfDay(): Int = hour * 60 + minute
 
