@@ -16,6 +16,7 @@ import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.session.PreferencesCleanupJournal
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
+import com.github.se.oncompanion.ui.auth.signedIn
 import com.github.se.oncompanion.utils.FailedCommitContext
 import java.time.Instant
 import org.junit.After
@@ -44,11 +45,6 @@ class AlarmReminderSchedulerTest {
           "Consultation",
           "1 January, 14:00 · Test clinic",
       )
-
-  private fun signedIn(uid: String) = FakeAuthRepository {
-    AuthUser(uid)
-  }
-      .also { kotlinx.coroutines.runBlocking { it.signInWithGoogle("fictional-test-token") } }
 
   @Before
   fun setUp() {

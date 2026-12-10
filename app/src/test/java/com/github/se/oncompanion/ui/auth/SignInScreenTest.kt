@@ -9,7 +9,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -22,6 +21,7 @@ import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.waitForText
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CompletableDeferred
@@ -63,12 +63,6 @@ class SignInScreenTest {
 
   private fun clickSignIn() {
     composeTestRule.onNodeWithTag(C.Tag.google_sign_in_button).performClick()
-  }
-
-  private fun waitForText(text: String) {
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
-    }
   }
 
   @Test
@@ -118,7 +112,7 @@ class SignInScreenTest {
 
     clickSignIn()
 
-    waitForText(string(R.string.sign_in_error_no_connection))
+    composeTestRule.waitForText(string(R.string.sign_in_error_no_connection))
     composeTestRule.onNodeWithTag(C.Tag.google_sign_in_button).assertIsEnabled()
     composeTestRule.runOnIdle {
       assertEquals(listOf("google-id-token"), repository.signInTokens)
@@ -134,7 +128,7 @@ class SignInScreenTest {
 
     clickSignIn()
 
-    waitForText(string(R.string.sign_in_error_failed))
+    composeTestRule.waitForText(string(R.string.sign_in_error_failed))
     composeTestRule.runOnIdle { assertTrue(destinations.isEmpty()) }
   }
 
@@ -144,7 +138,7 @@ class SignInScreenTest {
         FirebaseFirestoreException("offline", FirebaseFirestoreException.Code.UNAVAILABLE)
     setScreen()
     clickSignIn()
-    waitForText(string(R.string.sign_in_retry))
+    composeTestRule.waitForText(string(R.string.sign_in_retry))
 
     profiles.getProfileError = null
     profiles.seed(UserProfile(uid = user.uid, role = Role.PATIENT, firstName = "Alex"))
@@ -198,7 +192,7 @@ class SignInScreenTest {
 
     clickSignIn()
 
-    waitForText(string(R.string.sign_in_error_no_google_account))
+    composeTestRule.waitForText(string(R.string.sign_in_error_no_google_account))
     composeTestRule.onNodeWithText(string(R.string.sign_in_retry)).assertIsDisplayed()
     composeTestRule.runOnIdle { assertTrue(destinations.isEmpty()) }
   }
@@ -210,7 +204,7 @@ class SignInScreenTest {
 
     clickSignIn()
 
-    waitForText(string(R.string.sign_in_error_failed))
+    composeTestRule.waitForText(string(R.string.sign_in_error_failed))
   }
 
   @Test
@@ -220,7 +214,7 @@ class SignInScreenTest {
 
     clickSignIn()
 
-    waitForText(string(R.string.sign_in_error_no_connection))
+    composeTestRule.waitForText(string(R.string.sign_in_error_no_connection))
     composeTestRule.runOnIdle { assertTrue(destinations.isEmpty()) }
   }
 
@@ -229,7 +223,7 @@ class SignInScreenTest {
     repository.onSignIn = { throw FirebaseNetworkException("offline") }
     setScreen()
     clickSignIn()
-    waitForText(string(R.string.sign_in_retry))
+    composeTestRule.waitForText(string(R.string.sign_in_retry))
 
     repository.onSignIn = { user }
     composeTestRule.onNodeWithText(string(R.string.sign_in_retry)).performClick()

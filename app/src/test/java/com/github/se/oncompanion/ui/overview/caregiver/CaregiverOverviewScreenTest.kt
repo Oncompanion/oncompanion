@@ -73,6 +73,7 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertSameColor
+import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.carecircle.ChosenPatient
 import com.github.se.oncompanion.ui.carecircle.WhoseCareSwitch
 import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
@@ -183,12 +184,6 @@ class CaregiverOverviewScreenTest {
     compose.setContent { CaregiverOverviewContent(state, "Alex", actions) }
   }
 
-  private fun assertTextInside(text: String, tag: String) {
-    compose
-        .onNode(hasText(text) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
-        .assertExists()
-  }
-
   // ----- States -----
 
   @Test
@@ -290,8 +285,11 @@ class CaregiverOverviewScreenTest {
     compose
         .onNodeWithText("You see what Alex chose to share. Only Alex can change it.")
         .assertIsDisplayed()
-    assertTextInside("Planning", C.Tag.caregiverOverviewPrivate(PLANNING.name))
-    assertTextInside("Alex keeps this private", C.Tag.caregiverOverviewPrivate(PLANNING.name))
+    compose.assertTextInside("Planning", C.Tag.caregiverOverviewPrivate(PLANNING.name))
+    compose.assertTextInside(
+        "Alex keeps this private",
+        C.Tag.caregiverOverviewPrivate(PLANNING.name),
+    )
     compose.onNodeWithTag(C.Tag.caregiverOverviewPrivate(SYMPTOMS.name)).assertExists()
     compose.onNodeWithTag(C.Tag.caregiverOverviewPrivate(PRESCRIPTIONS.name)).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.overview_next_up).assertDoesNotExist()
@@ -326,7 +324,7 @@ class CaregiverOverviewScreenTest {
     for ((entry, texts) in cases) {
       state = shared.copy(latestEntry = entry)
       compose.waitForIdle()
-      texts.forEach { assertTextInside(it, C.Tag.caregiver_overview_journal) }
+      texts.forEach { compose.assertTextInside(it, C.Tag.caregiver_overview_journal) }
     }
   }
 
@@ -341,13 +339,16 @@ class CaregiverOverviewScreenTest {
           CaregiverOverviewActions(onOpenJournal = { opened++ }),
       )
     }
-    assertTextInside("Nausea\u00A07/10 · Fatigue\u00A06/10", C.Tag.caregiver_overview_journal)
+    compose.assertTextInside(
+        "Nausea\u00A07/10 · Fatigue\u00A06/10",
+        C.Tag.caregiver_overview_journal,
+    )
 
     state = shared
     compose.waitForIdle()
 
-    assertTextInside("Journal", C.Tag.caregiver_overview_journal)
-    assertTextInside("No entries yet", C.Tag.caregiver_overview_journal)
+    compose.assertTextInside("Journal", C.Tag.caregiver_overview_journal)
+    compose.assertTextInside("No entries yet", C.Tag.caregiver_overview_journal)
     compose.onNodeWithText("Nausea\u00A07/10 · Fatigue\u00A06/10").assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.caregiver_overview_full_journal).performScrollTo().performClick()
     assertEquals(1, opened)
@@ -413,7 +414,12 @@ class CaregiverOverviewScreenTest {
     }
 
     compose.onNodeWithTag(OverviewShortcut.SYMPTOMS.testTag).assertDoesNotExist()
-    compose.onNodeWithTag(OverviewShortcut.PRESCRIPTIONS.testTag).performScrollTo().performClick()
+    // Shared prescriptions have the medications card, even on a day without any: no tile for them
+    compose.onNodeWithTag(OverviewShortcut.PRESCRIPTIONS.testTag).assertDoesNotExist()
+    compose
+        .onNodeWithTag(C.Tag.caregiver_overview_prescriptions_link)
+        .performScrollTo()
+        .performClick()
     // Never the care circle, which only the patient manages
     compose
         .onNodeWithText(compose.activity.getString(R.string.care_circle_title))
@@ -440,12 +446,12 @@ class CaregiverOverviewScreenTest {
         CaregiverOverviewActions(onOpenShortcut = { opened += it }),
     )
 
-    assertTextInside("Medications today", C.Tag.overview_medications)
-    assertTextInside("3 times a day", C.Tag.overviewMedication("medication:Ondansetron"))
-    assertTextInside("1 of 3", C.Tag.overviewMedication("medication:Ondansetron"))
+    compose.assertTextInside("Medications today", C.Tag.overview_medications)
+    compose.assertTextInside("3 times a day", C.Tag.overviewMedication("medication:Ondansetron"))
+    compose.assertTextInside("1 of 3", C.Tag.overviewMedication("medication:Ondansetron"))
     // Once a day too: no button says it on the caregiver's card
-    assertTextInside("Once a day", C.Tag.overviewMedication("medication:Dexamethasone"))
-    assertTextInside("0 of 1", C.Tag.overviewMedication("medication:Dexamethasone"))
+    compose.assertTextInside("Once a day", C.Tag.overviewMedication("medication:Dexamethasone"))
+    compose.assertTextInside("0 of 1", C.Tag.overviewMedication("medication:Dexamethasone"))
     for (medication in medications.take(2)) {
       compose.onNodeWithTag(C.Tag.overviewDoseButton(medication.key)).assertDoesNotExist()
       // Nothing to tap, nor anything TalkBack would announce as a button
@@ -470,8 +476,8 @@ class CaregiverOverviewScreenTest {
     setContent(shared.copy(todayMedications = listOf(medications[2], withoutDoses)))
 
     // Taken only if needed: its chip, and nothing to count
-    assertTextInside("If needed", C.Tag.overviewMedication("medication:Paracetamol"))
-    assertTextInside("3 times a day", C.Tag.overviewMedication("medication:Ondansetron"))
+    compose.assertTextInside("If needed", C.Tag.overviewMedication("medication:Paracetamol"))
+    compose.assertTextInside("3 times a day", C.Tag.overviewMedication("medication:Ondansetron"))
     compose.onNodeWithText(" of ", substring = true).assertDoesNotExist()
   }
 
@@ -483,14 +489,14 @@ class CaregiverOverviewScreenTest {
         CaregiverOverviewActions(onOpenShortcut = { opened += it }),
     )
 
-    assertTextInside("Medications today · 4", C.Tag.overview_medications)
+    compose.assertTextInside("Medications today · 4", C.Tag.overview_medications)
     compose.onNodeWithText("Paracetamol 8 mg").assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.overview_more_medications).performScrollTo().performClick()
     assertEquals(listOf(OverviewShortcut.PRESCRIPTIONS), opened)
   }
 
   @Test
-  fun medications_showOnlyWhileThePrescriptionsAreShared_andOnADayWithSome() {
+  fun medications_showOnlyWhileThePrescriptionsAreShared_andSayWhenThereAreNone() {
     var state by
         mutableStateOf(
             shared.copy(sections = sections(PRESCRIPTIONS), todayMedications = medications)
@@ -502,11 +508,22 @@ class CaregiverOverviewScreenTest {
     compose.onNodeWithTag(C.Tag.overview_medications).assertDoesNotExist()
     compose.onNodeWithText("Ondansetron 8 mg").assertDoesNotExist()
 
-    // Shared, on a day without medications: no empty card, the tile stays
+    compose.onNodeWithTag(C.Tag.caregiver_overview_no_medications).assertDoesNotExist()
+
+    // Shared, on a day without medications: the card says so, instead of the tile
     state = shared.copy(sections = sections(PLANNING, SYMPTOMS), todayMedications = emptyList())
     compose.waitForIdle()
-    compose.onNodeWithTag(C.Tag.overview_medications).assertDoesNotExist()
-    compose.onNodeWithTag(OverviewShortcut.PRESCRIPTIONS.testTag).assertExists()
+    compose.onNodeWithTag(C.Tag.overview_medications).assertExists()
+    compose
+        .onNodeWithTag(C.Tag.caregiver_overview_no_medications)
+        .assertTextEquals(compose.activity.getString(R.string.caregiver_overview_no_medications))
+    compose.onNodeWithTag(OverviewShortcut.PRESCRIPTIONS.testTag).assertDoesNotExist()
+
+    // With some, the list and no such line
+    state = shared.copy(sections = sections(PLANNING, SYMPTOMS), todayMedications = medications)
+    compose.waitForIdle()
+    compose.onNodeWithText("Ondansetron 8 mg").assertExists()
+    compose.onNodeWithTag(C.Tag.caregiver_overview_no_medications).assertDoesNotExist()
   }
 
   @Test
@@ -548,14 +565,14 @@ class CaregiverOverviewScreenTest {
           noteSentAt = LocalTime.of(9, 12),
       )
     }
-    // Scrolled to the very end: the last tile sits above the bar, not under its fade
+    // Scrolled to the very end: the day ends above the bar, not under its fade
     compose.onNode(hasScrollAction()).performTouchInput { repeat(4) { swipeUp() } }
     compose.waitForIdle()
 
-    val lastTile =
-        compose.onNodeWithTag(C.Tag.overview_shortcut_prescriptions).getUnclippedBoundsInRoot()
+    val dayEnd =
+        compose.onNodeWithTag(C.Tag.caregiver_overview_shared_day).getUnclippedBoundsInRoot()
     val bar = compose.onNodeWithTag(C.Tag.gentle_note_sent).getUnclippedBoundsInRoot()
-    assertTrue("${lastTile.bottom} over ${bar.top}", lastTile.bottom <= bar.top)
+    assertTrue("${dayEnd.bottom} over ${bar.top}", dayEnd.bottom <= bar.top)
   }
 
   @Test
@@ -725,9 +742,9 @@ class CaregiverOverviewScreenTest {
       }
     }
     compose.runOnUiThread(show)
-    assertTextInside(yoga.title, C.Tag.overview_next_up)
-    assertTextInside("1 of 3", C.Tag.overview_medications)
-    assertTextInside("Nausea\u00A07/10", C.Tag.caregiver_overview_journal)
+    compose.assertTextInside(yoga.title, C.Tag.overview_next_up)
+    compose.assertTextInside("1 of 3", C.Tag.overview_medications)
+    compose.assertTextInside("Nausea\u00A07/10", C.Tag.caregiver_overview_journal)
     compose.onNodeWithText("Good morning, Sam").assertIsDisplayed()
     // A caregiver's bottom bar has no Prescriptions tab: they open the shared list from here
     compose.onNodeWithTag(C.Tag.bottom_navigation_tab_overview).assertIsDisplayed()
@@ -736,9 +753,9 @@ class CaregiverOverviewScreenTest {
     // Rotating recreates the activity; the ViewModel survives it
     compose.activityRule.scenario.recreate()
     compose.runOnUiThread(show)
-    assertTextInside(yoga.title, C.Tag.overview_next_up)
-    assertTextInside("1 of 3", C.Tag.overview_medications)
-    assertTextInside("Nausea\u00A07/10", C.Tag.caregiver_overview_journal)
+    compose.assertTextInside(yoga.title, C.Tag.overview_next_up)
+    compose.assertTextInside("1 of 3", C.Tag.overview_medications)
+    compose.assertTextInside("Nausea\u00A07/10", C.Tag.caregiver_overview_journal)
 
     // The patient stops sharing their planning, then their symptoms, while the Overview is open
     patient.shares(PRESCRIPTIONS, SYMPTOMS)
@@ -1140,9 +1157,9 @@ class CaregiverOverviewScreenTest {
     compose.onNodeWithTag(C.Tag.caregiver_overview_screen).assertExists()
     helpRow(HelpAction.LOG_SYMPTOM).assertDoesNotExist()
     helpRow(HelpAction.ADD_PRESCRIPTION).assertIsDisplayed()
-    assertTextInside("Scan it or type it in · Alex confirms", C.Tag.caregiver_help_sheet)
+    compose.assertTextInside("Scan it or type it in · Alex confirms", C.Tag.caregiver_help_sheet)
     helpRow(HelpAction.ADD_APPOINTMENT).assertIsDisplayed()
-    assertTextInside("Actions show only if Alex allows them.", C.Tag.caregiver_help_sheet)
+    compose.assertTextInside("Actions show only if Alex allows them.", C.Tag.caregiver_help_sheet)
   }
 
   @Test

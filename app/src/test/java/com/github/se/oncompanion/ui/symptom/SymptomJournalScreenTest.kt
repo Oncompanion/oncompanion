@@ -45,6 +45,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
@@ -136,12 +137,6 @@ class SymptomJournalScreenTest {
     }
   }
 
-  private fun assertTextInside(text: String, parentTag: String) {
-    composeTestRule
-        .onNode(hasText(text) and hasAnyAncestor(hasTestTag(parentTag)), useUnmergedTree = true)
-        .assertExists()
-  }
-
   // ----- States -----
 
   @Test
@@ -159,7 +154,7 @@ class SymptomJournalScreenTest {
     setContent(loaded)
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_empty).assertIsDisplayed()
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.symptom_journal_empty_title),
         C.Tag.symptom_journal_empty,
     )
@@ -186,11 +181,14 @@ class SymptomJournalScreenTest {
     setContent(loaded.copy(hasError = true), onRetry = { retries++ })
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_error).assertIsDisplayed()
-    assertTextInside(
+    composeTestRule.assertTextInside(
         context.getString(R.string.symptom_journal_error_title),
         C.Tag.symptom_journal_error,
     )
-    assertTextInside(context.getString(R.string.symptom_error_hint), C.Tag.symptom_journal_error)
+    composeTestRule.assertTextInside(
+        context.getString(R.string.symptom_error_hint),
+        C.Tag.symptom_journal_error,
+    )
     // A load error isn't a connection problem: offline, Firestore serves its cache
     composeTestRule
         .onNode(hasText("connection", substring = true, ignoreCase = true), useUnmergedTree = true)
@@ -205,17 +203,17 @@ class SymptomJournalScreenTest {
 
     val fatigueTag = C.Tag.symptomJournalItem("fatigue")
     composeTestRule.onNodeWithTag(fatigueTag).assertIsDisplayed()
-    assertTextInside("Fatigue", fatigueTag)
-    assertTextInside("2:30 PM", fatigueTag)
-    assertTextInside("Severe", fatigueTag)
+    composeTestRule.assertTextInside("Fatigue", fatigueTag)
+    composeTestRule.assertTextInside("2:30 PM", fatigueTag)
+    composeTestRule.assertTextInside("Severe", fatigueTag)
     composeTestRule
         .onNode(hasText("7/10") and hasAnyAncestor(hasTestTag(fatigueTag)), useUnmergedTree = true)
         .assertDoesNotExist()
 
     val feverTag = C.Tag.symptomJournalItem("fever")
-    assertTextInside("Fever, Headache", feverTag)
-    assertTextInside("8:05 AM", feverTag)
-    assertTextInside("Mild", feverTag)
+    composeTestRule.assertTextInside("Fever, Headache", feverTag)
+    composeTestRule.assertTextInside("8:05 AM", feverTag)
+    composeTestRule.assertTextInside("Mild", feverTag)
 
     composeTestRule.onAllNodesWithTag(fatigueTag).assertCountEquals(1)
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_empty).assertDoesNotExist()
@@ -226,8 +224,8 @@ class SymptomJournalScreenTest {
     setContent(loaded.copy(days = listOf(day(today, fatigue.copy(intensity = null) to "14:30"))))
 
     val fatigueTag = C.Tag.symptomJournalItem("fatigue")
-    assertTextInside("Fatigue", fatigueTag)
-    assertTextInside("2:30 PM", fatigueTag)
+    composeTestRule.assertTextInside("Fatigue", fatigueTag)
+    composeTestRule.assertTextInside("2:30 PM", fatigueTag)
     listOf("Mild", "Moderate", "Severe").forEach { severity ->
       composeTestRule
           .onNode(
@@ -246,7 +244,7 @@ class SymptomJournalScreenTest {
   fun entryWithSeverityAndNotes_showsBoth() {
     setSingleEntry(fatigue.copy(notes = "After the walk"))
 
-    assertTextInside("Severe · After the walk", C.Tag.symptomJournalItem("fatigue"))
+    composeTestRule.assertTextInside("Severe · After the walk", C.Tag.symptomJournalItem("fatigue"))
   }
 
   /** French strength adjectives agree with the intensity label and keep custom spelling. */
@@ -268,7 +266,7 @@ class SymptomJournalScreenTest {
         .onNodeWithTag(C.Tag.symptom_journal_list)
         .performScrollToNode(hasTestTag(C.Tag.symptomJournalItem("fatigue")))
 
-    assertTextInside(
+    composeTestRule.assertTextInside(
         "mes crampes · intensité légère · Nausées · intensité forte · Douleur · intensité modérée",
         C.Tag.symptomJournalItem("fatigue"),
     )
@@ -317,7 +315,7 @@ class SymptomJournalScreenTest {
     )
 
     for ((entry, summary) in cases) {
-      assertTextInside(summary, C.Tag.symptomJournalItem(entry.id))
+      composeTestRule.assertTextInside(summary, C.Tag.symptomJournalItem(entry.id))
     }
     composeTestRule
         .onNode(
@@ -332,7 +330,7 @@ class SymptomJournalScreenTest {
   fun entryWithNotesButNoIntensity_showsOnlyTheNotes() {
     setSingleEntry(fatigue.copy(intensity = null, notes = "After the walk"))
 
-    assertTextInside("After the walk", C.Tag.symptomJournalItem("fatigue"))
+    composeTestRule.assertTextInside("After the walk", C.Tag.symptomJournalItem("fatigue"))
   }
 
   @Test
@@ -341,7 +339,7 @@ class SymptomJournalScreenTest {
         fatigue.copy(types = listOf(SymptomType.FATIGUE, SymptomType.OTHER), otherName = "Hiccups")
     )
 
-    assertTextInside("Fatigue, Hiccups", C.Tag.symptomJournalItem("fatigue"))
+    composeTestRule.assertTextInside("Fatigue, Hiccups", C.Tag.symptomJournalItem("fatigue"))
   }
 
   @Test
@@ -351,22 +349,25 @@ class SymptomJournalScreenTest {
     )
 
     val fatigueTag = C.Tag.symptomJournalItem("fatigue")
-    assertTextInside("Fatigue, Other", fatigueTag)
-    assertTextInside("Severe · Hiccups", fatigueTag)
+    composeTestRule.assertTextInside("Fatigue, Other", fatigueTag)
+    composeTestRule.assertTextInside("Severe · Hiccups", fatigueTag)
   }
 
   @Test
   fun notes_showOnlyTheirFirstNonBlankLine() {
     setSingleEntry(fatigue.copy(notes = "\n  Hiccups since lunch  \nThey stopped at 3 pm"))
 
-    assertTextInside("Severe · Hiccups since lunch", C.Tag.symptomJournalItem("fatigue"))
+    composeTestRule.assertTextInside(
+        "Severe · Hiccups since lunch",
+        C.Tag.symptomJournalItem("fatigue"),
+    )
   }
 
   @Test
   fun blankNotes_areNotShown() {
     setSingleEntry(fatigue.copy(notes = "   "))
 
-    assertTextInside("Severe", C.Tag.symptomJournalItem("fatigue"))
+    composeTestRule.assertTextInside("Severe", C.Tag.symptomJournalItem("fatigue"))
   }
 
   @Test
@@ -735,7 +736,7 @@ class SymptomJournalScreenTest {
     for ((patient, hints) in cases) {
       composeTestRule.runOnIdle { caregiverOf = patient }
       val (shown, hidden) = hints
-      assertTextInside(shown, C.Tag.symptom_journal_week)
+      composeTestRule.assertTextInside(shown, C.Tag.symptom_journal_week)
       composeTestRule.onNodeWithText(hidden).assertDoesNotExist()
     }
   }
@@ -758,8 +759,8 @@ class SymptomJournalScreenTest {
     setContent(state)
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_week).assertIsDisplayed()
-    assertTextInside("This week", C.Tag.symptom_journal_week)
-    assertTextInside("2 entries · Most often: Fatigue", C.Tag.symptom_journal_week)
+    composeTestRule.assertTextInside("This week", C.Tag.symptom_journal_week)
+    composeTestRule.assertTextInside("2 entries · Most often: Fatigue", C.Tag.symptom_journal_week)
     val descriptions =
         listOf(
             "2026-10-05" to "Monday, Severe",
@@ -789,7 +790,7 @@ class SymptomJournalScreenTest {
         )
     )
 
-    assertTextInside("2 entries", C.Tag.symptom_journal_week)
+    composeTestRule.assertTextInside("2 entries", C.Tag.symptom_journal_week)
     composeTestRule
         .onNode(
             hasText("Most often", substring = true) and
@@ -839,8 +840,8 @@ class SymptomJournalScreenTest {
         )
     )
 
-    assertTextInside("Last week", C.Tag.symptom_journal_week)
-    assertTextInside("2 entries", C.Tag.symptom_journal_week)
+    composeTestRule.assertTextInside("Last week", C.Tag.symptom_journal_week)
+    composeTestRule.assertTextInside("2 entries", C.Tag.symptom_journal_week)
     composeTestRule
         .onNode(
             hasText("This week") and hasAnyAncestor(hasTestTag(C.Tag.symptom_journal_week)),
