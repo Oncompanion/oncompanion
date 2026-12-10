@@ -4,6 +4,7 @@ package com.github.se.oncompanion.ui.planning
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -170,6 +171,22 @@ class PlanningPeriodNavTest {
   }
 
   @Test
+  fun theRangeGainsItsYearAtNewYearAndFollowsTheLanguage() {
+    val period = PlanningPeriod(PlanningView.THREE_DAYS, LocalDate.of(2026, 12, 29))
+    // The screen stays open past midnight on New Year's Eve, then the language changes
+    val cases =
+        listOf(
+            Pair(LocalDate.of(2026, 12, 31), Locale.UK) to "29–31 December",
+            Pair(LocalDate.of(2027, 1, 1), Locale.UK) to "29–31 December 2026",
+            Pair(LocalDate.of(2027, 1, 1), Locale.FRANCE) to "29–31 décembre 2026",
+        )
+    for ((input, expected) in cases) {
+      val (day, language) = input
+      assertEquals("$input", expected, periodRangeTitle(period, day, language))
+    }
+  }
+
+  @Test
   fun theGridsShowTheirRangeAndMonthShowsItsMonth() {
     val cases =
         listOf(
@@ -275,6 +292,30 @@ class PlanningPeriodNavTest {
       card.assertDoesNotExist()
     }
   }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun theCardIsOutlinedWithDashes() {
+    var outline = Color.Unspecified
+    var background = Color.Unspecified
+    compose.setContent {
+      OncompanionTheme {
+        outline = MaterialTheme.colorScheme.outline
+        background = MaterialTheme.colorScheme.surfaceContainerHigh
+        NothingPlannedCard(PlanningView.WEEK, null, zone, Modifier)
+      }
+    }
+    // Along the top edge, past the rounded corners: dashes of the outline color, and gaps
+    val image = compose.onNodeWithTag(C.Tag.planning_grid_empty).captureToImage().toPixelMap()
+    val corner = with(compose.density) { CORNER_ROOM.roundToPx() }
+    val edge = (corner until image.width - corner).map { image[it, 0] }
+    val dashes = edge.count { it.isNear(outline) }
+    val gaps = edge.count { it.isNear(background) }
+    assertTrue("$dashes dashes, $gaps gaps", dashes > edge.size / 4 && gaps > edge.size / 4)
+  }
+
+  private fun Color.isNear(other: Color) =
+      abs(red - other.red) + abs(green - other.green) + abs(blue - other.blue) < COLOR_TOLERANCE
 
   @Test
   fun medicationsAloneLeaveTheGridEmpty() {
@@ -518,3 +559,11 @@ class PlanningPeriodNavScreenTest {
 
 /** How much the flash changes a row's average color, summed over red, green and blue, at least. */
 private const val FLASH_TINT = 0.05f
+
+/** Room left at each end of the card's edge for its rounded corners. */
+private val CORNER_ROOM = 24.dp
+
+/**
+ * How far apart, summed over red, green and blue, two pixels can be and still read as one color.
+ */
+private const val COLOR_TOLERANCE = 0.15f
