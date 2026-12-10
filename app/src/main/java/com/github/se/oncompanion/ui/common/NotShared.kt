@@ -26,3 +26,25 @@ fun NotSharedMessage(patientName: String, section: CarePermission, modifier: Mod
       modifier = modifier.testTag(C.Tag.not_shared),
   )
 }
+
+/**
+ * The line under a caregiver's empty day that names the parts of the planning the patient keeps
+ * private, e.g. "Anne doesn't share their events.", so the caregiver doesn't take the day for free.
+ * Only medications ([CarePermission.PRESCRIPTIONS]) and events among [hidden] count; `null` when
+ * neither is hidden.
+ *
+ * @param patientName the first name of the patient the caregiver follows
+ */
+@Composable
+fun hiddenPlanningText(patientName: String, hidden: Set<CarePermission>): String? {
+  val medications = CarePermission.PRESCRIPTIONS in hidden
+  val events = CarePermission.EVENTS in hidden
+  val text =
+      when {
+        medications && events -> R.string.not_shared_medications_events
+        medications -> R.string.not_shared_medications
+        events -> R.string.not_shared_events
+        else -> return null
+      }
+  return stringResource(text, patientName)
+}

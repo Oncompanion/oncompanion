@@ -62,9 +62,10 @@ import com.github.se.oncompanion.ui.common.PaperLakeHeader
 import com.github.se.oncompanion.ui.common.PaperLakeStatusBar
 import com.github.se.oncompanion.ui.common.isPaperLakeHeaderBand
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
-import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.NavigationActions
+import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.overview.Greeting
 import com.github.se.oncompanion.ui.overview.OverviewShortcut
 import com.github.se.oncompanion.ui.theme.Spacing
@@ -81,7 +82,7 @@ import java.time.LocalTime
  * @param onOpenEvent opens the event in Next up
  * @param whoseCare what the three-people button in the header opens: "Whose care?", as a sheet; its
  *   ViewModel also says whether someone logged something new, for the button's dot
- * @param bottomBar what the bottom bar shows: a caregiver's has no Prescriptions tab
+ * @param bottomBar what the navigation shows: a caregiver's has no Prescriptions tab
  * @param note the gentle note the caregiver writes to the patient, and the last one sent
  */
 @Composable
@@ -118,37 +119,37 @@ fun CaregiverOverviewScreen(
     whoseCare.viewModel.show(patient.uid)
     onPauseOrDispose { whoseCare.viewModel.show(null) }
   }
-  CaregiverOverviewContent(
-      uiState = uiState,
-      patientName = patient.firstName,
-      newsKey = whoseCareState.newsKey,
-      lake = patient to whoseCareState.lakeBoats(patient.uid),
-      actions =
-          CaregiverOverviewActions(
-              onOpenPlanning = {
-                navigationActions.navigateToPlanningOn(uiState.now.toLocalDate())
-              },
-              onOpenAppointment = onOpenAppointment,
-              onOpenEvent = onOpenEvent,
-              onOpenJournal = { navigationActions.navigateTo(OverviewShortcut.SYMPTOMS.route) },
-              onRetry = viewModel::retry,
-              onSwitchPatient = { isWhoseCareOpen = true },
-              onChoosePatient = whoseCare.onChoose,
-              onOpenProfile = { navigationActions.navigateTo(OverviewShortcut.PROFILE.route) },
-              onOpenShortcut = { navigationActions.navigateTo(it.route) },
-              onOpenHelp = { isHelpOpen = true },
-              onWriteNote = note::open,
-          ),
-      modifier = modifier,
-      noteSentAt = noteState.sentAt,
-      bottomBar = {
-        BottomNavigationBar(
-            selectedTab = Tab.OVERVIEW,
-            onTabSelected = { tab -> navigationActions.navigateToTab(tab.route) },
-            state = bottomBar,
-        )
-      },
-  )
+  TopLevelNavigation(
+      selectedTab = Tab.OVERVIEW,
+      onTabSelected = { tab -> navigationActions.navigateToTab(tab.route) },
+      state = bottomBar,
+  ) { navigationBar ->
+    CaregiverOverviewContent(
+        uiState = uiState,
+        patientName = patient.firstName,
+        newsKey = whoseCareState.newsKey,
+        lake = patient to whoseCareState.lakeBoats(patient.uid),
+        actions =
+            CaregiverOverviewActions(
+                onOpenPlanning = {
+                  navigationActions.navigateToPlanningOn(uiState.now.toLocalDate())
+                },
+                onOpenAppointment = onOpenAppointment,
+                onOpenEvent = onOpenEvent,
+                onOpenJournal = { navigationActions.navigateTo(OverviewShortcut.SYMPTOMS.route) },
+                onRetry = viewModel::retry,
+                onSwitchPatient = { isWhoseCareOpen = true },
+                onChoosePatient = whoseCare.onChoose,
+                onOpenProfile = { navigationActions.navigateTo(OverviewShortcut.PROFILE.route) },
+                onOpenShortcut = { navigationActions.navigateTo(it.route) },
+                onOpenHelp = { isHelpOpen = true },
+                onWriteNote = note::open,
+            ),
+        modifier = modifier,
+        noteSentAt = noteState.sentAt,
+        bottomBar = navigationBar ?: {},
+    )
+  }
   if (isWhoseCareOpen) {
     // Closed first, so Back from the invite code never comes back to it open
     WhoseCareSheet(
@@ -175,6 +176,10 @@ fun CaregiverOverviewScreen(
         onHelp = { action ->
           isHelpOpen = false
           action.route(uiState.now.toLocalDate())?.let(navigationActions::navigateTo) ?: note.open()
+        },
+        onScanPrescription = {
+          isHelpOpen = false
+          navigationActions.navigateTo(Screen.PRESCRIPTION_SCAN)
         },
     )
   }

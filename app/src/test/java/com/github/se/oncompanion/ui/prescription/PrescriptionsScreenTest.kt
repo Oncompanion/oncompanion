@@ -78,6 +78,7 @@ import com.github.se.oncompanion.ui.common.LakeButtonDefaults
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.showNavigationBar
 import com.github.se.oncompanion.ui.theme.LakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
@@ -173,19 +174,26 @@ class PrescriptionsScreenTest {
     }
   }
 
-  /** The patient's list, as their Prescriptions tab: no back arrow, the bottom bar below. */
-  private fun setPatientTab(state: PrescriptionsUiState) =
-      setContent(
-          state,
+  /**
+   * The patient's list, as their Prescriptions tab: no back arrow, the navigation beside or below.
+   */
+  private fun setPatientTab(state: PrescriptionsUiState) = composeTestRule.setContent {
+    TopLevelNavigation(
+        Tab.PRESCRIPTIONS,
+        {},
+        BottomBarUiState(prescriptionsToReview = 1),
+    ) { navigationBar ->
+      PrescriptionsContent(
+          uiState = state,
           onBack = null,
-          bottomBar = {
-            BottomNavigationBar(
-                Tab.PRESCRIPTIONS,
-                {},
-                state = BottomBarUiState(prescriptionsToReview = 1),
-            )
-          },
+          onAdd = {},
+          onScan = {},
+          onRetry = {},
+          onOpen = {},
+          bottomBar = navigationBar,
       )
+    }
+  }
 
   private fun boundsOf(tag: String) =
       composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
@@ -728,20 +736,22 @@ class PrescriptionsScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
-  fun patientTab_inLandscape_keepsTheAddButtonsWholeAboveTheBar() {
+  fun patientTab_inLandscape_showsTheRail_andKeepsTheAddButtonsWhole() {
     setPatientTab(filled)
 
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
     // Sideways, they end the list
     composeTestRule
         .onNodeWithTag(C.Tag.prescriptions_list)
         .performScrollToNode(hasTestTag(C.Tag.prescriptions_add_dock))
-    val barTop = boundsOf(C.Tag.bottom_navigation_bar).top
     for (tag in
         listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
       composeTestRule.onNodeWithTag(tag).assertIsFullyVisible()
-      assertTrue("$tag overlaps the bar", boundsOf(tag).bottom <= barTop)
     }
-    Tab.entries.forEach { composeTestRule.onNodeWithTag(it.testTag).assertIsFullyVisible() }
+    Tab.entries.forEach {
+      composeTestRule.onNodeWithTag(it.testTag).performScrollTo().assertIsFullyVisible()
+    }
   }
 
   // ----- The add bar and the system's navigation -----
@@ -820,14 +830,49 @@ class PrescriptionsScreenTest {
 
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE)
+  fun dock_besideTheRail_keepsItsButtonsAboveTheNavigation() {
+    // The patient's tab sideways: no tab bar under the pinned add bar to keep clear of it
+    var state by mutableStateOf(loaded)
+    composeTestRule.setContent {
+      TopLevelNavigation(Tab.PRESCRIPTIONS, {}) { navigationBar ->
+        PrescriptionsContent(
+            uiState = state,
+            onBack = null,
+            onAdd = {},
+            onScan = {},
+            onRetry = {},
+            onOpen = {},
+            bottomBar = navigationBar,
+        )
+      }
+    }
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
+    for (shown in listOf(loaded, filled.copy(load = PrescriptionsLoad.LOADING))) {
+      composeTestRule.runOnIdle { state = shown }
+      composeTestRule.showNavigationBar(Insets.of(0, 0, 0, px(48)))
+
+      val navigationTop = boundsOf(C.Tag.prescriptions_screen).bottom - px(48)
+      for (tag in
+          listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
+        assertTrue(
+            "${shown.load}: $tag is under the navigation",
+            boundsOf(tag).bottom <= navigationTop,
+        )
+      }
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
   fun shortWindow_listEndsWithTheAddButtons_soThePrescriptionsKeepTheRoom() {
     val many =
         (1..10).map { prescription("p$it", today.minusDays(it.toLong()).toString(), "Med $it") }
     setPatientTab(loaded.copy(prescriptions = many))
 
-    // Nothing pinned between the lake band and the tab bar but the list
+    // Beside the rail, nothing is pinned under the lake band but the list, down to the bottom
+    composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
     val list = boundsOf(C.Tag.prescriptions_list)
-    assertEquals(boundsOf(C.Tag.bottom_navigation_bar).top, list.bottom, 1f)
+    assertEquals(boundsOf(C.Tag.prescriptions_screen).bottom, list.bottom, 1f)
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_scan_button).assertIsNotDisplayed()
 
     // After the last prescription, the buttons scroll into view, both whole

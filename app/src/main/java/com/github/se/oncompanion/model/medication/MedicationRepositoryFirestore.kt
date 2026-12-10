@@ -6,6 +6,9 @@ package com.github.se.oncompanion.model.medication
 import android.util.Log
 import com.github.se.oncompanion.model.common.toCalendarDay
 import com.github.se.oncompanion.model.common.toCalendarDayTimestamp
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.notification.NotificationRepositoryFirestore.Companion.addNotification
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.RejectedWritesProvider
 import com.github.se.oncompanion.model.session.SessionAccess
@@ -137,14 +140,32 @@ class MedicationRepositoryFirestore(
                         reminderFields(prescription).mapValues { it.value ?: FieldValue.delete() }
                 else prescriptionFields(prescription) - FIELD_CONFIRMATION) +
                     editorFields(prescription) +
+                    // When a caregiver edited it, by the server's clock: a newer edit notifies the
+                    // patient again. The patient's edit leaves the time of the last one
+                    (if (prescription.editedBy == null) emptyMap()
+                    else mapOf(FIELD_EDITED_AT to FieldValue.serverTimestamp())) +
                     (if (answered) mapOf(FIELD_ANSWERED_AT to FieldValue.serverTimestamp())
                     else emptyMap())
             )
             .reportServerRejection(prescription.id)
       }
 
-  override suspend fun deletePrescription(uid: String, id: String): Unit = SessionAccess.operation {
-    prescriptions(uid).document(id).delete().reportServerRejection(id)
+  override suspend fun deletePrescription(
+      uid: String,
+      id: String,
+      notice: CircleNotification?,
+  ): Unit = SessionAccess.operation {
+    require(
+        notice == null ||
+            (notice.isValid() &&
+                notice.kind == NotificationKind.PRESCRIPTION_DELETED &&
+                notice.itemId == id)
+    ) {
+      "Invalid deletion notice"
+    }
+    val deletion = db.batch().delete(prescriptions(uid).document(id))
+    notice?.let { deletion.addNotification(db, uid, it, Instant.now()) }
+    deletion.commit().reportServerRejection(id)
   }
 
   override suspend fun rejectPrescription(uid: String, prescription: Prescription): Unit =
@@ -410,6 +431,7 @@ class MedicationRepositoryFirestore(
     const val FIELD_CONFIRMATION = "confirmation"
     const val FIELD_EDITED_BY = "editedBy"
     const val FIELD_EDITED_BY_NAME = "editedByName"
+    const val FIELD_EDITED_AT = "editedAt"
     /** When the patient confirmed or rejected a caregiver's prescription, by the server's clock. */
     const val FIELD_ANSWERED_AT = "answeredAt"
     /** The patient's own free text about the prescription, optional. */

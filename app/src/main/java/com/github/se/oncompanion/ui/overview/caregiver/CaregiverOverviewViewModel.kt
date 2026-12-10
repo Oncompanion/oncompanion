@@ -88,6 +88,8 @@ enum class HelpAction(val section: CarePermission?) {
  * @property dayStarted something the patient planned today has already started: without [nextUp],
  *   the day says "Nothing else today" rather than "Nothing planned today"
  * @property sections each section of the day, in display order, once the access is known
+ * @property hidesEvents the patient keeps their events private: Next up only knows their
+ *   appointments, so without [nextUp] the day may not be free
  * @property latestEntry the patient's newest journal entry, only while they share their symptoms;
  *   `null` too when their journal is empty
  * @property todayMedications the medications the patient takes today, with the doses they ticked,
@@ -102,6 +104,7 @@ data class CaregiverOverviewUiState(
     val nextUp: NextUp? = null,
     val dayStarted: Boolean = false,
     val sections: Map<CarePermission, SectionVisibility> = emptyMap(),
+    val hidesEvents: Boolean = false,
     val latestEntry: LatestEntry? = null,
     val todayMedications: List<TodayMedication> = emptyList(),
     val helpActions: List<HelpAction> = emptyList(),
@@ -278,6 +281,7 @@ class CaregiverOverviewViewModel(
     _uiState.update {
       it.copy(
               sections = sections,
+              hidesEvents = (access as? CareAccess.Granted)?.canSee(CarePermission.EVENTS) == false,
               // Like the planning, both are dropped as soon as the patient stops sharing them
               latestEntry = journal.dataIf(shown(CarePermission.SYMPTOMS))?.toLatestEntry(zoneId),
               todayMedications =

@@ -34,8 +34,11 @@ Feature diagrams also use gray dashed boxes for planned components and dotted ar
   supply implementations, and tests inject shared fakes. Device services such as text recognition
   and reminder scheduling also sit behind interfaces.
 
-Navigation supplies callbacks and destination state. Personal drafts belong to ViewModels scoped
-to the authenticated session. Account changes replace that session's UI state and observations.
+Navigation supplies callbacks and destination state. The top-level screens (Overview, Planning,
+Prescriptions, Events) share their tabs through `TopLevelNavigation`: a bottom bar, or a navigation
+rail on the start side when the window is short (`isCompactHeight()`, e.g. a phone held sideways).
+Personal drafts belong to ViewModels scoped to the authenticated session. Account changes replace
+that session's UI state and observations.
 
 ## Two core flows
 
@@ -103,8 +106,8 @@ appointments through `GenerateAppointmentSummary` and displays what was recorded
 ![Prescriptions, scan drafts and medications](architecture-medications.svg)
 
 `MedicationRepository` stores prescriptions containing their medications. `ManageMedicationSchedule`
-coordinates prescription mutations and caregiver-addition notifications through `NotifyThePatient`
-and `NotificationRepository`; reminder scheduling observes the saved data separately. A prescription
+coordinates prescription mutations and the notifications of a caregiver's addition, edit or deletion
+(the deletion's in the same write); reminder scheduling observes the saved data separately. A prescription
 added by a caregiver appears in Planning marked "Not confirmed." Its reminders wait for patient
 confirmation.
 Scanning uses CameraX, a private temporary photo and on-device ML Kit recognition. The prescription

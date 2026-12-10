@@ -26,6 +26,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -79,6 +80,8 @@ import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
 import com.github.se.oncompanion.ui.colorAt
 import com.github.se.oncompanion.ui.common.TodayMedication
 import com.github.se.oncompanion.ui.navigation.NavigationActions
+import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.overview.LatestEntry
 import com.github.se.oncompanion.ui.overview.NextUp
 import com.github.se.oncompanion.ui.overview.OverviewShortcut
@@ -263,6 +266,40 @@ class CaregiverOverviewScreenTest {
     compose.waitForIdle()
     compose.onNodeWithText(nothingElse).assertIsDisplayed()
     compose.onNodeWithText(nothingPlanned).assertDoesNotExist()
+  }
+
+  @Test
+  fun nothingUpcoming_whileEventsArePrivate_saysNothingShared_andWhatIsntShared() {
+    var state by mutableStateOf(shared.copy(nextUp = null, hidesEvents = true))
+    compose.setContent { CaregiverOverviewContent(state, "Alex", CaregiverOverviewActions()) }
+    val hidden = "Alex doesn't share their events."
+    // The day may not be free, so it never says nothing is planned
+    val cases =
+        listOf(
+            false to compose.activity.getString(R.string.caregiver_overview_nothing_shared_today),
+            true to
+                compose.activity.getString(R.string.caregiver_overview_nothing_else_shared_today),
+        )
+    for ((started, title) in cases) {
+      state = state.copy(dayStarted = started)
+      compose.waitForIdle()
+      compose.assertTextInside(title, C.Tag.overview_nothing_planned)
+      compose.assertTextInside(hidden, C.Tag.overview_nothing_planned)
+      compose
+          .onNodeWithText(compose.activity.getString(R.string.overview_nothing_today))
+          .assertDoesNotExist()
+      compose
+          .onNodeWithText(compose.activity.getString(R.string.overview_nothing_else_today))
+          .assertDoesNotExist()
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun nothingShared_isWhole_inLandscape_atDoubleFontSize() {
+    setContent(shared.copy(nextUp = null, hidesEvents = true))
+
+    compose.onNodeWithTag(C.Tag.overview_nothing_planned).performScrollTo().assertIsFullyVisible()
   }
 
   @Test
@@ -603,10 +640,22 @@ class CaregiverOverviewScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun landscape_theDayAndItsActionsCanBeReached() {
+  fun landscape_showsTheRail_andTheDayAndItsActionsCanBeReached() {
     var state by
         mutableStateOf(shared.copy(sections = sections(PRESCRIPTIONS), latestEntry = latest()))
-    compose.setContent { CaregiverOverviewContent(state, "Alex", CaregiverOverviewActions()) }
+    compose.setContent {
+      TopLevelNavigation(Tab.OVERVIEW, {}) { navigationBar ->
+        CaregiverOverviewContent(
+            state,
+            "Alex",
+            CaregiverOverviewActions(),
+            bottomBar = navigationBar ?: {},
+        )
+      }
+    }
+
+    compose.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
 
     listOf(
             C.Tag.overview_next_up,
@@ -1166,7 +1215,6 @@ class CaregiverOverviewScreenTest {
     val routes =
         mapOf(
             HelpAction.LOG_SYMPTOM to "symptoms_add",
-            HelpAction.ADD_PRESCRIPTION to "prescriptions_scan",
             // Today, at the Overview's time
             HelpAction.ADD_APPOINTMENT to "appointment_add?date=2026-10-03",
         )
@@ -1188,6 +1236,77 @@ class CaregiverOverviewScreenTest {
       compose.onNodeWithTag(C.Tag.caregiver_help_sheet).assertDoesNotExist()
       assertEquals(action.name, listOf(route), navigated)
     }
+  }
+
+  @Test
+  fun thePrescriptionRow_opensScanOrType_inPlace_andEachSlidesTheSheetDownToItsScreen() {
+    val ways =
+        mapOf(
+            C.Tag.prescriptions_scan_button to "prescriptions_scan",
+            C.Tag.prescriptions_enter_manually_button to "prescriptions_add",
+        )
+    showAlexsOverview(alexWhoLets(PRESCRIPTIONS))
+    for ((button, route) in ways) {
+      navigated.clear()
+      openHelp()
+      compose.onNodeWithTag(button).assertDoesNotExist()
+
+      // The row opens the choice under it, the sheet stays, and a second tap folds it again
+      helpRow(HelpAction.ADD_PRESCRIPTION).performClick()
+      compose.onNodeWithTag(C.Tag.caregiver_help_sheet).assertIsDisplayed()
+      compose.onNodeWithTag(button).assertIsDisplayed()
+      assertEquals(emptyList<String>(), navigated)
+      helpRow(HelpAction.ADD_PRESCRIPTION).performClick()
+      compose.onNodeWithTag(button).assertDoesNotExist()
+
+      helpRow(HelpAction.ADD_PRESCRIPTION).performClick()
+      compose.onNodeWithTag(button).performScrollTo().performClick()
+      compose.waitForIdle()
+      compose.onNodeWithTag(C.Tag.caregiver_help_sheet).assertDoesNotExist()
+      assertEquals(button, listOf(route), navigated)
+    }
+  }
+
+  @Test
+  fun thePrescriptionChoice_staysOpenAcrossRotation() {
+    val restoration = StateRestorationTester(compose)
+    restoration.setContent {
+      OncompanionTheme {
+        HelpSheetContent(
+            listOf(HelpAction.ADD_PRESCRIPTION),
+            "Alex",
+            onHelp = {},
+            onScanPrescription = {},
+        )
+      }
+    }
+    helpRow(HelpAction.ADD_PRESCRIPTION).performClick()
+    restoration.emulateSavedInstanceStateRestore()
+    compose.onNodeWithTag(C.Tag.prescriptions_scan_button).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.prescriptions_enter_manually_button).assertIsDisplayed()
+  }
+
+  @Test
+  fun alexTakesPrescriptionsBack_whileTheChoiceIsOpen_itGoesWithTheRow_andComesBackClosed() {
+    val alex = alexWhoLets(PRESCRIPTIONS, PLANNING)
+    showAlexsOverview(alex)
+    openHelp()
+    helpRow(HelpAction.ADD_PRESCRIPTION).performClick()
+    compose.onNodeWithTag(C.Tag.prescriptions_scan_button).assertIsDisplayed()
+
+    alex.shares(PLANNING, PRESCRIPTIONS, SYMPTOMS, canAdd = setOf(PLANNING))
+    compose.waitForIdle()
+    helpRow(HelpAction.ADD_PRESCRIPTION).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.prescriptions_scan_button).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.prescriptions_enter_manually_button).assertDoesNotExist()
+
+    // Given back while the sheet is still open: the row is back, its choice closed
+    alex.shares(PLANNING, PRESCRIPTIONS, SYMPTOMS, canAdd = setOf(PLANNING, PRESCRIPTIONS))
+    compose.waitForIdle()
+    helpRow(HelpAction.ADD_PRESCRIPTION).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.prescriptions_scan_button).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.prescriptions_enter_manually_button).assertDoesNotExist()
+    assertEquals(emptyList<String>(), navigated)
   }
 
   @Test
@@ -1366,7 +1485,10 @@ class CaregiverOverviewScreenTest {
     assertHelpOpensWhole()
   }
 
-  /** Every row of "Help Alex", and the note under them, can be scrolled to and shows whole. */
+  /**
+   * Every row of "Help Alex", the prescription's Scan and Enter manually once opened, and the note
+   * under them, can be scrolled to and show whole.
+   */
   private fun assertHelpOpensWhole() {
     showAlexsOverview(alexWhoLets(PLANNING, PRESCRIPTIONS, SYMPTOMS))
     openHelp()
@@ -1375,6 +1497,12 @@ class CaregiverOverviewScreenTest {
     HelpAction.entries.forEach {
       val row = helpRow(it).performScrollTo().fetchSemanticsNode()
       assertEquals(it.name, row.size.height.toFloat(), row.boundsInWindow.height)
+    }
+    helpRow(HelpAction.ADD_PRESCRIPTION).performScrollTo().performClick()
+    listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button).forEach {
+      val button = compose.onNodeWithTag(it).performScrollTo().fetchSemanticsNode()
+      assertEquals(it, button.size.height.toFloat(), button.boundsInWindow.height)
+      assertEquals(it, button.size.width.toFloat(), button.boundsInWindow.width)
     }
     val note =
         compose

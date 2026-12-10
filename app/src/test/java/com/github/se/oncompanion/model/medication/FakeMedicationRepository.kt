@@ -3,6 +3,8 @@
 
 package com.github.se.oncompanion.model.medication
 
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.RejectingServer
 import java.time.Instant
@@ -27,7 +29,8 @@ import kotlinx.coroutines.flow.update
  * - [updatePrescription] requires [Prescription.isValid] and replaces everything but `createdAt`
  *   and `answeredAt`. It does nothing if the prescription doesn't exist.
  * - [confirmPrescription] does the same, and sets `answeredAt = clock()`; [rejectPrescription] too.
- * - [deletePrescription] removes the prescription and its medications.
+ * - [deletePrescription] removes the prescription and its medications, and keeps the notice sent
+ *   with it in [deletionNotices].
  * - [observePrescriptions], [observePrescription], [observeMedications],
  *   [observeRejectedPrescriptions] and [observePrescriptionsWithRejected] emit the current value,
  *   then every change.
@@ -160,8 +163,20 @@ class FakeMedicationRepository(
     )
   }
 
-  override suspend fun deletePrescription(uid: String, id: String) {
+  /** The notices sent with each deletion, in order: the patient's uid and the notice. */
+  val deletionNotices = mutableListOf<Pair<String, CircleNotification>>()
+
+  override suspend fun deletePrescription(uid: String, id: String, notice: CircleNotification?) {
     writeError?.let { throw it }
+    require(
+        notice == null ||
+            (notice.isValid() &&
+                notice.kind == NotificationKind.PRESCRIPTION_DELETED &&
+                notice.itemId == id)
+    ) {
+      "Invalid deletion notice"
+    }
+    notice?.let { deletionNotices += uid to it }
     server.saving(store.value)
     store.update { it.copy(kept = it.kept + (uid to it.kept[uid].orEmpty() - id)) }
   }

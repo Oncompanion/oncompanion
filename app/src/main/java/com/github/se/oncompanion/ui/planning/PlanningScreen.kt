@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -53,11 +54,12 @@ import com.github.se.oncompanion.ui.common.MedicationDosesSheet
 import com.github.se.oncompanion.ui.common.NotSharedMessage
 import com.github.se.oncompanion.ui.common.StoneCard
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
+import com.github.se.oncompanion.ui.common.hiddenPlanningText
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
-import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.reminder.ReminderPermissionViewModel
 import com.github.se.oncompanion.ui.reminder.rememberReminderPermissionNotice
 import com.github.se.oncompanion.ui.theme.Spacing
@@ -103,7 +105,7 @@ data class PlanningActions(
  * it has a back arrow and its bar shows Overview selected.
  *
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
- * @param bottomBar what the bottom bar shows on every tab: its tabs and the Prescriptions badge
+ * @param bottomBar what the navigation shows on every tab: its tabs and the Prescriptions badge
  * @param onBack returns to the screen below; `null` on the patient's tab, which has no back
  */
 @Composable
@@ -140,40 +142,40 @@ fun PlanningScreen(
       marking.cancel()
     }
   }
-  PlanningContent(
-      state = state,
-      today = state.today,
-      zoneId = viewModel.zoneId,
-      now = now,
-      actions =
-          PlanningActions(
-              viewModel::selectDate,
-              viewModel::previousPeriod,
-              viewModel::nextPeriod,
-              viewModel::goToToday,
-              viewModel::retry,
-              onAddAppointment = onAddAppointment,
-              onItemClick = openItem,
-              onSelectView = viewModel::selectView,
-              onOpenInList = viewModel::openInList,
-              doseActions = DoseActions(viewModel::tickDose, viewModel::openDoses),
-          ),
-      modifier = modifier,
-      bottomBar = {
-        BottomNavigationBar(
-            // A page of the patient's day belongs to the Overview
-            if (onBack == null) Tab.PLANNING else Tab.OVERVIEW,
-            {
-              if (onBack == null) navigationActions.navigateToTab(it.route)
-              else navigationActions.navigateToTabFromPage(it.route)
-            },
-            state = bottomBar,
-        )
+  TopLevelNavigation(
+      // A page of the patient's day belongs to the Overview
+      selectedTab = if (onBack == null) Tab.PLANNING else Tab.OVERVIEW,
+      onTabSelected = {
+        if (onBack == null) navigationActions.navigateToTab(it.route)
+        else navigationActions.navigateToTabFromPage(it.route)
       },
-      caregiverOf = caregiverOf,
-      reminderNotice = reminderNotice,
-      onBack = onBack,
-  )
+      state = bottomBar,
+  ) { navigationBar ->
+    PlanningContent(
+        state = state,
+        today = state.today,
+        zoneId = viewModel.zoneId,
+        now = now,
+        actions =
+            PlanningActions(
+                viewModel::selectDate,
+                viewModel::previousPeriod,
+                viewModel::nextPeriod,
+                viewModel::goToToday,
+                viewModel::retry,
+                onAddAppointment = onAddAppointment,
+                onItemClick = openItem,
+                onSelectView = viewModel::selectView,
+                onOpenInList = viewModel::openInList,
+                doseActions = DoseActions(viewModel::tickDose, viewModel::openDoses),
+            ),
+        modifier = modifier,
+        bottomBar = navigationBar ?: {},
+        caregiverOf = caregiverOf,
+        reminderNotice = reminderNotice,
+        onBack = onBack,
+    )
+  }
   // The doses sheet, shared with the Overview: only Done saves
   state.dosesSheet?.let { sheet ->
     MedicationDosesSheet(
@@ -551,7 +553,12 @@ internal fun PlanningAgenda(
       state.isNotShared && caregiverOf != null -> NotSharedAgenda(header, caregiverOf)
       !hasItems && (state.isLoading || state.hasError) ->
           PlaceholderAgenda(header, state.hasError, errorCard)
-      !hasItems -> EmptyAgenda(header, canAdd)
+      !hasItems ->
+          EmptyAgenda(
+              header,
+              canAdd,
+              caregiverOf?.let { hiddenPlanningText(it, state.hiddenSections) },
+          )
       else -> CachedAgenda(state, listState, listEnd, header, errorCard, row)
     }
   }
@@ -581,9 +588,13 @@ private fun PlaceholderAgenda(
   }
 }
 
-/** The agenda of a day with nothing planned, with a hint to add something when [canAdd]. */
+/**
+ * The agenda of a day without entries, with a hint to add something when [canAdd]. With [hidden],
+ * the line naming what the patient keeps private, the day says "Nothing shared" rather than
+ * "Nothing planned": a caregiver who doesn't see everything can't tell the day is free.
+ */
 @Composable
-private fun EmptyAgenda(header: (@Composable () -> Unit)?, canAdd: Boolean) {
+private fun EmptyAgenda(header: (@Composable () -> Unit)?, canAdd: Boolean, hidden: String?) {
   Column(
       Modifier.fillMaxSize()
           .then(if (header != null) Modifier.verticalScroll(rememberScrollState()) else Modifier)
@@ -596,8 +607,20 @@ private fun EmptyAgenda(header: (@Composable () -> Unit)?, canAdd: Boolean) {
         Modifier.padding(24.dp).testTag(C.Tag.planning_empty),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      Text(stringResource(R.string.planning_empty), style = MaterialTheme.typography.titleLarge)
+      Text(
+          stringResource(
+              if (hidden != null) R.string.planning_empty_shared else R.string.planning_empty
+          ),
+          style = MaterialTheme.typography.titleLarge,
+      )
       Spacer(Modifier.height(8.dp))
+      if (hidden != null)
+          Text(
+              hidden,
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              textAlign = TextAlign.Center,
+          )
       if (canAdd)
           Text(
               stringResource(R.string.planning_empty_hint),

@@ -81,11 +81,11 @@ import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isPaperLakeHeaderBand
 import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
-import com.github.se.oncompanion.ui.navigation.BottomNavigationBar
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Route
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.navigation.Tab
+import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.notification.CircleSheet
 import com.github.se.oncompanion.ui.notification.CircleSheetViewModel
 import com.github.se.oncompanion.ui.notification.circleButton
@@ -155,7 +155,7 @@ private val tileShortcuts = listOf(OverviewShortcut.SYMPTOMS, OverviewShortcut.P
  *
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
  * @param onSwitchPatient opens "Whose care?", in caregiver mode
- * @param bottomBar what the bottom bar shows on every tab: its tabs and the Prescriptions badge
+ * @param bottomBar what the navigation shows on every tab: its tabs and the Prescriptions badge
  * @param checkIn gives the ViewModel that logs what the patient feels from the check-in's sheet,
  *   created on the first tile tapped
  * @param circle reads the patient's care circle from the start, for its button's dot, and fills the
@@ -199,40 +199,40 @@ fun OverviewScreen(
     val following = viewModel.followToday()
     onPauseOrDispose { following.cancel() }
   }
-  OverviewContent(
-      uiState = uiState,
-      onShortcutClick = { shortcut -> navigationActions.navigateTo(shortcut.route) },
-      // Planning is a tab; the Overview's links open it on today, not on the last day seen there
-      onOpenPlanning = { navigationActions.navigateToPlanningOn(uiState.now.toLocalDate()) },
-      onOpenAppointment = onOpenAppointment,
-      onOpenEvent = onOpenEvent,
-      onLogSymptom = { type ->
-        checkIn().startCheckIn(type)
-        isCheckInOpen = true
-      },
-      onSpeak = { navigationActions.navigateTo(Screen.symptomSpeak()) },
-      onUndoSaved = viewModel::undoSaved,
-      onEditSaved = { navigationActions.navigateTo(Screen.symptomEdit(it)) },
-      snackbarHostState = snackbarHostState,
-      onTickDose = viewModel::tickDose,
-      onOpenDoses = viewModel::openDoses,
-      onOpenSummary = { navigationActions.navigateTo(Screen.symptomSummary(it)) },
-      onDismissSummary = viewModel::dismissSummaryCard,
-      onRetry = viewModel::loadDay,
-      modifier = modifier,
-      caregiverOf = caregiverOf,
-      onSwitchPatient = onSwitchPatient,
-      bottomBar = {
-        BottomNavigationBar(
-            selectedTab = Tab.OVERVIEW,
-            onTabSelected = { tab -> navigationActions.navigateToTab(tab.route) },
-            state = bottomBar,
-        )
-      },
-      circleButton = circleState.circleButton,
-      lakeBoat = circleState.lakeBoat,
-      onOpenCircle = { isCircleOpen = true },
-  )
+  TopLevelNavigation(
+      selectedTab = Tab.OVERVIEW,
+      onTabSelected = { tab -> navigationActions.navigateToTab(tab.route) },
+      state = bottomBar,
+  ) { navigationBar ->
+    OverviewContent(
+        uiState = uiState,
+        onShortcutClick = { shortcut -> navigationActions.navigateTo(shortcut.route) },
+        // Planning is a tab; the Overview's links open it on today, not on the last day seen there
+        onOpenPlanning = { navigationActions.navigateToPlanningOn(uiState.now.toLocalDate()) },
+        onOpenAppointment = onOpenAppointment,
+        onOpenEvent = onOpenEvent,
+        onLogSymptom = { type ->
+          checkIn().startCheckIn(type)
+          isCheckInOpen = true
+        },
+        onSpeak = { navigationActions.navigateTo(Screen.symptomSpeak()) },
+        onUndoSaved = viewModel::undoSaved,
+        onEditSaved = { navigationActions.navigateTo(Screen.symptomEdit(it)) },
+        snackbarHostState = snackbarHostState,
+        onTickDose = viewModel::tickDose,
+        onOpenDoses = viewModel::openDoses,
+        onOpenSummary = { navigationActions.navigateTo(Screen.symptomSummary(it)) },
+        onDismissSummary = viewModel::dismissSummaryCard,
+        onRetry = viewModel::loadDay,
+        modifier = modifier,
+        caregiverOf = caregiverOf,
+        onSwitchPatient = onSwitchPatient,
+        bottomBar = navigationBar ?: {},
+        circleButton = circleState.circleButton,
+        lakeBoat = circleState.lakeBoat,
+        onOpenCircle = { isCircleOpen = true },
+    )
+  }
   uiState.dosesSheet?.let { sheet ->
     MedicationDosesSheet(
         sheet,

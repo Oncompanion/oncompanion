@@ -928,6 +928,32 @@ class PrescriptionsViewModelTest {
   }
 
   @Test
+  fun theOpenTab_marksAnEditSeen_butADeletionOnlyTheSheetShows() = runMarkingTest {
+    repository.seed(uid, added("p1", PrescriptionConfirmation.CONFIRMED, by = "marc"))
+    notifications.deliver(
+        uid,
+        addedNotification("p1").copy(kind = NotificationKind.PRESCRIPTION_EDITED),
+    )
+    notifications.deliver(
+        uid,
+        addedNotification("gone")
+            .copy(
+                kind = NotificationKind.PRESCRIPTION_DELETED,
+                title = listOf("Ondansetron"),
+                date = clock.instant(),
+            ),
+    )
+    val viewModel = patientList()
+    advanceUntilIdle()
+
+    val open = viewModel.markSeenWhileShown()
+    runCurrent()
+
+    assertEquals(mapOf("p1" to true, "gone" to false), seenOf())
+    open.cancel()
+  }
+
+  @Test
   fun theTab_marksOnlyItsOwnSectionsNotifications() = runMarkingTest {
     repository.seed(uid, added("p1", PrescriptionConfirmation.PENDING, by = "marc"))
     // About an appointment that happens to have the same ID as a listed prescription
