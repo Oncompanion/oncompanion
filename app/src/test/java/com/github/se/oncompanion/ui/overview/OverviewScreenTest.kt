@@ -60,6 +60,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -1447,6 +1448,36 @@ class OverviewScreenTest {
         }
   }
 
+  /**
+   * Checks that the first card starts on the lake's darkest band, [deepWater] tall at this width
+   * (16 of the drawing's 210 units), for the patient's day, a short one under a taller header, and
+   * a caregiver's next appointment.
+   */
+  private fun assertTheFirstCardStartsOnTheDarkestBand(deepWater: Dp) {
+    setContent()
+    listOf(
+            Triple("patient's next up", loaded.copy(nextUp = nextUp), C.Tag.overview_next_up),
+            Triple("nothing planned", loaded, C.Tag.overview_nothing_planned),
+            Triple("caregiver", loaded, C.Tag.overview_no_appointment),
+        )
+        .forEach { (name, shown, cardTag) ->
+          caregiverOf = if (name == "caregiver") "Anne" else null
+          show(shown)
+          val header = bounds(C.Tag.overview_header)
+          assertEquals(name, (header.bottom - deepWater).value, bounds(cardTag).top.value, 0.5f)
+        }
+  }
+
+  @Test
+  @Config(qualifiers = "w390dp-h874dp")
+  fun theFirstCard_startsOnTheLakesDarkestBand() = assertTheFirstCardStartsOnTheDarkestBand(16.dp)
+
+  @Test
+  @Config(qualifiers = "w411dp-h914dp")
+  fun theFirstCard_onAWiderPhone_startsOnTheLakesDarkestBand() =
+      // The drawing grows with the width: 16 × 411 / 390
+      assertTheFirstCardStartsOnTheDarkestBand(16.86.dp)
+
   @Test
   fun withoutADay_nothingOverlapsTheHeader() {
     setContent(OverviewUiState(now = morning))
@@ -1784,8 +1815,10 @@ class OverviewScreenTest {
     val header = composeTestRule.onNodeWithTag(C.Tag.overview_header).getBoundsInRoot()
     assertTrue("below the buttons", boat.top >= button.bottom)
     assertTrue("on the right", boat.left > button.left)
-    // The first card reaches 42 dp up over the header
-    assertTrue("above the card", boat.bottom <= header.bottom - 42.dp)
+    // On the open water: its hull 36 dp above the header's bottom, just above the shore's bands
+    // (34 dp), so above the first card too (design: M3, "Home · Dawn")
+    assertEquals(header.bottom.value - 36f, boat.bottom.value, 0.5f)
+    assertTrue("above the card", boat.bottom <= bounds(C.Tag.overview_nothing_planned).top)
   }
 
   @Test
