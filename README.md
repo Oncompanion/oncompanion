@@ -114,10 +114,12 @@ The hospital search proxy in [functions/](functions/) has its own checks and tes
 
 Every pull request runs these jobs ([ci.yml](.github/workflows/ci.yml)), all at the same time:
 - **Hospital proxy** checks and tests `functions/`.
-- **Checks** runs ktfmt, lint, the unit and Robolectric tests and the release build.
+- **Checks** runs ktfmt and the unit and Robolectric tests.
+- **Lint** runs Android lint.
+- **Release build** builds the release APK, so a change that breaks it shows before the weekly release.
 - **Build APKs** builds the app and its connected tests once.
-- **Connected tests (1/4 to 4/4)** each run a quarter of the connected tests on their own emulator with the Firebase emulators, on those APKs.
-- **SonarCloud analysis** merges the coverage of all tests and uploads it, with the lint report, to SonarCloud.
+- **Connected tests (1/6 to 6/6)** each run a sixth of the connected tests on their own emulator with the Firebase emulators, on those APKs. The tests are shared out by their recorded time, so the six shards end together.
+- **SonarCloud analysis** waits for the tests, then merges the coverage of all of them and uploads it, with the lint report, to SonarCloud.
 
 Every Thursday, [release.yml](.github/workflows/release.yml) publishes the signed APK built from the latest green commit on `main`. Its version is `<milestone>.<release number>`.
 
