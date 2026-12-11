@@ -25,6 +25,8 @@ import com.github.se.oncompanion.model.planning.PlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.model.speech.FakeSpeechRecognizer
+import com.github.se.oncompanion.model.speech.SpeechRecognizer
+import com.github.se.oncompanion.model.speech.SpeechRecognizerProvider
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomRepository
@@ -48,16 +50,11 @@ import java.time.ZoneOffset
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -76,6 +73,9 @@ class OverviewViewModelTest {
   /** Saturday 3 October 2026, 9:00. */
   private val now = LocalDateTime.of(2026, 10, 3, 9, 0)
 
+  /** A minute before midnight, the same day. */
+  private val lateEvening = now.withHour(23).withMinute(59)
+
   /** A clock the tests can move forward. */
   private class TestClock(var time: LocalDateTime) : Clock() {
     override fun getZone(): ZoneId = ZoneOffset.UTC
@@ -92,6 +92,10 @@ class OverviewViewModelTest {
 
   private fun event(id: String, time: LocalDateTime) =
       PlanningItem(PlanningSource.Event(id), at(time), "Event $id", subtitle = "Place $id")
+
+  /** This timed entry, with an end time. */
+  private fun PlanningItem.endingAt(end: LocalDateTime) =
+      copy(timing = (timing as PlanningTiming.Timed).copy(end = end.toInstant(zone)))
 
   private fun medication(
       id: String,
@@ -120,6 +124,8 @@ class OverviewViewModelTest {
       clock: Clock = TestClock(now),
       doses: TakenDosesRepository = FakeTakenDosesRepository(),
       symptoms: SymptomRepository = FakeSymptomRepository(),
+      zone: ZoneId = this.zone,
+      speech: SpeechRecognizer? = SpeechRecognizerProvider.installed,
   ) =
       OverviewViewModel(
           auth,
@@ -128,8 +134,24 @@ class OverviewViewModelTest {
           clock,
           zone,
           takenDosesRepository = doses,
+          speechRecognizer = speech,
           symptomRepository = symptoms,
       )
+
+  /** A clock on the test's virtual time, starting at [start]. */
+  private fun TestScope.virtualClock(start: LocalDateTime = now) =
+      VirtualClock(testScheduler, start.toInstant(zone), zone)
+
+  /** Runs [block] while [vm] follows the date, as it does while the Overview is shown. */
+  private inline fun TestScope.following(vm: OverviewViewModel, block: () -> Unit) {
+    val following = vm.followToday()
+    runCurrent()
+    try {
+      block()
+    } finally {
+      following.cancel()
+    }
+  }
 
   @Test
   fun canSpeak_onlyWhenThePhoneHasARecognizerThatCanListen() {
@@ -141,171 +163,121 @@ class OverviewViewModelTest {
             null to false,
         )
     for ((speech, expected) in cases) {
-      val viewModel =
-          OverviewViewModel(
-              FakeAuthRepository(),
-              FakeUserProfileRepository(),
-              ownPlanning(FakePlanningRepository()),
-              TestClock(now),
-              zone,
-              speechRecognizer = speech,
-          )
-      assertEquals("$speech", expected, viewModel.uiState.value.canSpeak)
+      assertEquals("$speech", expected, viewModel(speech = speech).uiState.value.canSpeak)
     }
   }
 
-  /** Saved medication days reach Overview without a time or a claim about intake status. */
-  @OptIn(ExperimentalCoroutinesApi::class)
   @Test
-  fun savedMedicationSourceShowsOnlyTodaysRecordedInformation() = runTest {
-    Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-    try {
-      val auth = FakeAuthRepository { AuthUser(it) }
-      auth.signInWithGoogle("patient")
-      val repository = FakeMedicationRepository()
-      val today = now.toLocalDate()
-      repository.addPrescription(
-          "patient",
-          Prescription(
-              "p",
-              prescribedOn = today,
-              medications =
-                  listOf(
-                      Medication(
-                          "active",
-                          "p",
-                          "Active medication",
-                          dosage = "8 mg",
-                          frequency = "As recorded",
-                          startDate = today,
-                          durationDays = 2,
-                      ),
-                      Medication("future", "p", "Future medication", startDate = today.plusDays(1)),
-                      Medication(
-                          "ended",
-                          "p",
-                          "Ended medication",
-                          startDate = today.minusDays(1),
-                          durationDays = 1,
-                      ),
-                  ),
-          ),
-      )
-      val vm =
-          viewModel(
-              auth = auth,
-              planning = ObservePlanning(MedicationPlanningSource(repository)),
-          )
-      runCurrent()
-      val entry = vm.uiState.value.todayEntries.single()
-      assertEquals("Active medication", entry.title)
-      assertEquals("As recorded", entry.subtitle)
-      assertEquals(TodayItemKind.MEDICATION, entry.kind)
-      assertNull(entry.time)
-      assertNull(entry.status)
-      assertNull(vm.uiState.value.nextAppointment)
-      // The patient's card names it with its dosage
-      assertEquals(
-          listOf(
-              TodayMedication(
-                  entry.key,
-                  medicationId = "active",
-                  name = "Active medication 8 mg",
-                  frequency = "As recorded",
-              )
-          ),
-          vm.uiState.value.todayMedications,
-      )
-    } finally {
-      Dispatchers.resetMain()
-    }
+  fun savedMedicationSourceShowsOnlyTodaysRecordedInformation() = runTestOnVirtualMain {
+    // Saved medication days reach the Overview without a time or a claim about intake status
+    val repository = FakeMedicationRepository()
+    val today = now.toLocalDate()
+    repository.addPrescription(
+        "patient",
+        Prescription(
+            "p",
+            prescribedOn = today,
+            medications =
+                listOf(
+                    Medication(
+                        "active",
+                        "p",
+                        "Active medication",
+                        dosage = "8 mg",
+                        frequency = "As recorded",
+                        startDate = today,
+                        durationDays = 2,
+                    ),
+                    Medication("future", "p", "Future medication", startDate = today.plusDays(1)),
+                    Medication(
+                        "ended",
+                        "p",
+                        "Ended medication",
+                        startDate = today.minusDays(1),
+                        durationDays = 1,
+                    ),
+                ),
+        ),
+    )
+    val vm =
+        viewModel(
+            signedIn("patient"),
+            planning = ObservePlanning(MedicationPlanningSource(repository)),
+        )
+    runCurrent()
+    val entry = vm.uiState.value.todayEntries.single()
+    assertEquals("Active medication", entry.title)
+    assertEquals("As recorded", entry.subtitle)
+    assertEquals(TodayItemKind.MEDICATION, entry.kind)
+    assertNull(entry.time)
+    assertNull(entry.status)
+    assertNull(vm.uiState.value.nextAppointment)
+    // The patient's card names it with its dosage
+    assertEquals(
+        listOf(
+            TodayMedication(
+                entry.key,
+                medicationId = "active",
+                name = "Active medication 8 mg",
+                frequency = "As recorded",
+            )
+        ),
+        vm.uiState.value.todayMedications,
+    )
   }
 
   // ----- First name -----
 
   @Test
-  fun signedOut_greetsWithoutAName() {
-    assertNull(viewModel().uiState.value.firstName)
-  }
-
-  @Test
-  fun firstName_comesFromTheProfile() {
-    val profiles = FakeUserProfileRepository()
-    profiles.seed(UserProfile(uid = "u1", role = Role.PATIENT, firstName = "Alex"))
-
-    val state =
-        viewModel(signedIn(AuthUser(uid = "u1", displayName = "Alexandra Martin")), profiles)
-
-    assertEquals("Alex", state.uiState.value.firstName)
-  }
-
-  @Test
-  fun withoutProfile_firstNameComesFromTheGoogleAccount() {
-    val vm = viewModel(signedIn(AuthUser(uid = "u1", displayName = "Alexandra Martin")))
-
-    assertEquals("Alexandra", vm.uiState.value.firstName)
-  }
-
-  @Test
-  fun profileError_keepsTheGoogleName_andDoesNotBreakTheDay() {
-    val profiles = FakeUserProfileRepository().apply { getProfileError = IllegalStateException() }
-
-    val state =
-        viewModel(signedIn(AuthUser(uid = "u1", displayName = "Alexandra Martin")), profiles)
-            .uiState
-            .value
-
-    assertEquals("Alexandra", state.firstName)
-    assertFalse(state.hasError)
-  }
-
-  @Test
-  fun authFailure_greetsWithoutAName() {
+  fun firstName_comesFromTheProfile_elseTheGoogleAccount_andNeverBreaksTheDay() {
+    val alexandra = signedIn(AuthUser(uid = "u1", displayName = "Alexandra Martin"))
     val brokenAuth =
         object : AuthRepository by FakeAuthRepository() {
           override val currentUser: AuthUser?
             get() = throw IllegalStateException("Firebase isn't initialized")
         }
+    val profile =
+        FakeUserProfileRepository().apply {
+          seed(UserProfile(uid = "u1", role = Role.PATIENT, firstName = "Alex"))
+        }
+    val unreadable = FakeUserProfileRepository().apply { getProfileError = IllegalStateException() }
+    data class Case(
+        val name: String,
+        val auth: AuthRepository,
+        val profiles: FakeUserProfileRepository,
+        val greeted: String?,
+    )
+    listOf(
+            Case("signed out", FakeAuthRepository(), FakeUserProfileRepository(), null),
+            Case("with a profile", alexandra, profile, "Alex"),
+            Case("without a profile", alexandra, FakeUserProfileRepository(), "Alexandra"),
+            Case("profile unreadable", alexandra, unreadable, "Alexandra"),
+            Case("sign-in broken", brokenAuth, FakeUserProfileRepository(), null),
+        )
+        .forEach { case ->
+          val state = viewModel(case.auth, case.profiles).uiState.value
 
-    val state = viewModel(auth = brokenAuth).uiState.value
-
-    assertNull(state.firstName)
-    assertFalse(state.hasError)
+          assertEquals(case.name, case.greeted, state.firstName)
+          assertFalse(case.name, state.hasError)
+        }
   }
 
   // ----- Reading the planning data -----
 
   @Test
-  fun emptyPlanning_givesAnEmptyLoadedDay() {
-    val state = viewModel().uiState.value
+  fun emptyPlanning_givesAnEmptyLoadedDay_observedFromYesterdayToAYearAfterToday() {
+    val planning = FakePlanningRepository()
+    val state = viewModel(planning = planning).uiState.value
 
     assertFalse(state.isLoading)
     assertNull(state.nextAppointment)
     assertTrue(state.todayEntries.isEmpty())
     assertEquals(now, state.now)
-  }
-
-  @Test
-  fun planningIsObserved_fromYesterdayToAYearAfterToday_inTheGivenZone() {
-    val planning = FakePlanningRepository()
-    viewModel(planning = planning)
-
     val range = planning.ranges.single()
     assertEquals(now.toLocalDate().minusDays(1), range.startDateInclusive)
     assertEquals(now.toLocalDate().plusYears(1), range.endDateExclusive)
+    // In the zone it was given
     assertEquals(zone, range.zoneId)
-  }
-
-  @Test
-  fun nextAppointment_monthsAway_isStillFound() {
-    // Oncology check-ups are often months apart
-    val vm = viewModel(planning = planning(appointment("check-up", now.plusMonths(4))))
-
-    assertEquals(
-        NextAppointment("check-up", "Appointment check-up", now.plusMonths(4)),
-        vm.uiState.value.nextAppointment,
-    )
-    assertTrue(vm.uiState.value.todayEntries.isEmpty())
   }
 
   @Test
@@ -359,29 +331,25 @@ class OverviewViewModelTest {
   // ----- Next appointment -----
 
   @Test
-  fun nextAppointment_isTheFirstThatHasntStarted_withItsPlace() {
-    val vm =
-        viewModel(
-            planning =
-                planning(
-                    appointment("started", now.minusMinutes(30)),
-                    appointment("later", now.plusDays(3)),
-                    appointment("soon", now.plusDays(1), place = "HUG"),
-                    event("yoga", now.plusHours(2)),
-                )
+  fun nextAppointment_isTheFirstThatHasntStarted_withItsPlace_evenMonthsAway() {
+    // The planning to its next appointment
+    listOf(
+            listOf(
+                appointment("started", now.minusMinutes(30)),
+                appointment("later", now.plusDays(3)),
+                appointment("soon", now.plusDays(1), place = "HUG"),
+                event("yoga", now.plusHours(2)),
+            ) to NextAppointment("soon", "Appointment soon", now.plusDays(1), "HUG"),
+            // Oncology check-ups are often months apart
+            listOf(appointment("check-up", now.plusMonths(4))) to
+                NextAppointment("check-up", "Appointment check-up", now.plusMonths(4)),
+            // Events and medications are never one
+            listOf(event("yoga", now.plusHours(2)), medication("m")) to null,
         )
-
-    assertEquals(
-        NextAppointment("soon", "Appointment soon", now.plusDays(1), "HUG"),
-        vm.uiState.value.nextAppointment,
-    )
-  }
-
-  @Test
-  fun eventsAndMedications_areNeverTheNextAppointment() {
-    val vm = viewModel(planning = planning(event("yoga", now.plusHours(2)), medication("m")))
-
-    assertNull(vm.uiState.value.nextAppointment)
+        .forEach { (items, expected) ->
+          val vm = viewModel(planning = planning(*items.toTypedArray()))
+          assertEquals("$items", expected, vm.uiState.value.nextAppointment)
+        }
   }
 
   @Test
@@ -411,6 +379,7 @@ class OverviewViewModelTest {
                 planning(
                     event("evening", now.withHour(18)),
                     appointment("tomorrow", now.plusDays(1)),
+                    appointment("check-up", now.plusMonths(4)),
                     appointment("morning", now.withHour(10)),
                     medication("today", frequency = "Twice a day"),
                     medication("tomorrow", now.toLocalDate().plusDays(1)),
@@ -427,6 +396,9 @@ class OverviewViewModelTest {
         listOf(TodayItemKind.MEDICATION, TodayItemKind.APPOINTMENT, TodayItemKind.EVENT),
         entries.map { it.kind },
     )
+    // A medication shows its frequency, and never a status: the app never decides it was taken
+    assertEquals("Twice a day", entries.first().subtitle)
+    assertNull(entries.first().status)
   }
 
   // ----- Patient's day -----
@@ -529,12 +501,16 @@ class OverviewViewModelTest {
 
   private val patient = AuthUser(uid = "patient", displayName = "Alex Martin")
 
-  /** A signed-in patient's Overview whose doses are kept in [doses]. */
+  /**
+   * A patient's Overview, signed in with [auth] (the patient by default), whose doses are kept in
+   * [doses].
+   */
   private fun patientViewModel(
       doses: FakeTakenDosesRepository,
       vararg items: PlanningItem,
       clock: Clock = TestClock(now),
-  ) = viewModel(signedIn(patient), planning = planning(*items), clock = clock, doses = doses)
+      auth: AuthRepository = signedIn(patient),
+  ) = viewModel(auth, planning = planning(*items), clock = clock, doses = doses)
 
   private fun FakeTakenDosesRepository.saved(medicationId: String, count: Int) {
     days.value = days.value + (("patient" to now.toLocalDate()) to mapOf(medicationId to count))
@@ -586,22 +562,31 @@ class OverviewViewModelTest {
   }
 
   @Test
-  fun tickDose_ticksTheNextDose_upToTheDosesADay_neverMore() {
-    val doses = FakeTakenDosesRepository()
-    val vm = patientViewModel(doses, medication("m", frequency = "3 times a day"))
-    ShadowLooper.idleMainLooper()
+  fun tickDose_ticksTheNextDose_upToTheDosesADay_orTogglesASingleDose() {
+    // (frequency, taps) to the counts saved, the last one shown
+    listOf(
+            ("3 times a day" to 4) to listOf(1, 2, 3),
+            ("Once a day" to 3) to listOf(1, 0, 1),
+        )
+        .forEach { (input, expected) ->
+          val (frequency, taps) = input
+          val doses = FakeTakenDosesRepository()
+          val vm = patientViewModel(doses, medication("m", frequency = frequency))
+          ShadowLooper.idleMainLooper()
 
-    repeat(4) {
-      vm.tickDose("m")
-      ShadowLooper.idleMainLooper()
-    }
+          repeat(taps) {
+            vm.tickDose("m")
+            ShadowLooper.idleMainLooper()
+          }
 
-    assertEquals(listOf(1, 2, 3), doses.writes.map { it.count })
-    assertEquals(3, vm.medication("m").taken)
-    assertEquals(
-        FakeTakenDosesRepository.Write("patient", now.toLocalDate(), "m", 1),
-        doses.writes[0],
-    )
+          assertEquals("$input", expected, doses.writes.map { it.count })
+          assertEquals("$input", expected.last(), vm.medication("m").taken)
+          assertEquals(
+              "$input",
+              FakeTakenDosesRepository.Write("patient", now.toLocalDate(), "m", 1),
+              doses.writes[0],
+          )
+        }
   }
 
   @Test
@@ -620,96 +605,63 @@ class OverviewViewModelTest {
   }
 
   @Test
-  fun tickDose_onAMedicationTakenOnceADay_togglesIt() {
-    val doses = FakeTakenDosesRepository()
-    val vm = patientViewModel(doses, medication("m", frequency = "Once a day"))
-    ShadowLooper.idleMainLooper()
-
-    repeat(3) {
-      vm.tickDose("m")
-      ShadowLooper.idleMainLooper()
-    }
-
-    assertEquals(listOf(1, 0, 1), doses.writes.map { it.count })
-    assertEquals(1, vm.medication("m").taken)
-  }
-
-  @Test
-  fun tickDose_doesNothing_withoutDosesToTick_orForAnUnknownMedication() {
-    val doses = FakeTakenDosesRepository()
-    val vm = patientViewModel(doses, medication("m", frequency = "If needed"))
-    ShadowLooper.idleMainLooper()
-
-    vm.tickDose("m")
-    vm.tickDose("unknown")
-    ShadowLooper.idleMainLooper()
-
-    assertEquals(emptyList<FakeTakenDosesRepository.Write>(), doses.writes)
-  }
-
-  @Test
-  fun whenTodaysDosesCantBeRead_nothingCanBeTicked() {
+  fun signedOut_asACaregiver_orBeforeTheTicksAreKnown_nothingCanBeTickedOrCorrected() {
+    val twiceADay = medication("m", frequency = "Twice a day")
+    val signedOut = FakeTakenDosesRepository()
+    val caregiver = FakeTakenDosesRepository()
     // A tick saves a count: ticking from a wrong 0 would overwrite the real one
-    val doses = FakeTakenDosesRepository(readFailure = IllegalStateException("denied"))
-    val vm = patientViewModel(doses, medication("m", frequency = "Twice a day"))
+    val unreadable = FakeTakenDosesRepository(readFailure = IllegalStateException("denied"))
+    // The case to the doses kept and the Overview showing them
+    val cases =
+        mapOf(
+            "signed out" to
+                (signedOut to viewModel(planning = planning(twiceADay), doses = signedOut)),
+            // The caregiver's Overview shows no bar: the patient ticks their own doses
+            "caregiver" to
+                (caregiver to
+                    caregiverViewModel(
+                        planning(twiceADay),
+                        CarePermission.PLANNING,
+                        CarePermission.PRESCRIPTIONS,
+                        doses = caregiver,
+                    )),
+            "counts unreadable" to (unreadable to patientViewModel(unreadable, twiceADay)),
+        )
     ShadowLooper.idleMainLooper()
 
-    vm.tickDose("m")
-    ShadowLooper.idleMainLooper()
+    for ((name, case) in cases) {
+      val (doses, vm) = case
+      vm.tickDose("m")
+      vm.openDoses("m")
+      ShadowLooper.idleMainLooper()
 
-    assertNull(vm.medication("m").dosesPerDay)
-    assertEquals(emptyList<FakeTakenDosesRepository.Write>(), doses.writes)
+      assertNull(name, vm.medication("m").dosesPerDay)
+      assertNull(name, vm.sheetOf())
+      assertEquals(name, emptyList<FakeTakenDosesRepository.Write>(), doses.writes)
+    }
   }
 
   @Test
   fun aNewDay_startsWithNoDoseTicked() = runTestOnVirtualMain {
-    val lateEvening = now.withHour(23).withMinute(59)
-    val doses =
-        FakeTakenDosesRepository().apply {
-          days.value = mapOf(("patient" to now.toLocalDate()) to mapOf("m" to 1))
-        }
+    val doses = FakeTakenDosesRepository().apply { saved("m", 1) }
     val vm =
         patientViewModel(
             doses,
             medication("m", frequency = "Once a day"),
             medication("m", date = now.toLocalDate().plusDays(1), frequency = "Once a day"),
-            clock = VirtualClock(testScheduler, lateEvening.toInstant(zone), zone),
+            clock = virtualClock(lateEvening),
         )
-    val following = vm.followToday()
-    runCurrent()
-    assertEquals(1, vm.medication("m").taken)
+    following(vm) {
+      assertEquals(1, vm.medication("m").taken)
 
-    advanceTimeBy(1.minutes)
-    runCurrent()
+      advanceTimeBy(1.minutes)
+      runCurrent()
 
-    assertEquals(0, vm.medication("m").taken)
-    vm.tickDose("m")
-    runCurrent()
-    assertEquals(now.toLocalDate().plusDays(1), doses.writes.single().date)
-    following.cancel()
-  }
-
-  @Test
-  fun signedOut_orAsACaregiver_nothingCanBeTicked() {
-    val doses = FakeTakenDosesRepository()
-    val signedOut =
-        viewModel(planning = planning(medication("m", frequency = "Once a day")), doses = doses)
-    ShadowLooper.idleMainLooper()
-    signedOut.tickDose("m")
-    ShadowLooper.idleMainLooper()
-
-    assertNull(signedOut.medication("m").dosesPerDay)
-    assertEquals(emptyList<FakeTakenDosesRepository.Write>(), doses.writes)
-
-    // The caregiver's Overview shows no bar: the patient ticks their own doses
-    val caregiver =
-        caregiverViewModel(
-            planning(medication("m", frequency = "Once a day")),
-            CarePermission.PLANNING,
-            CarePermission.PRESCRIPTIONS,
-        )
-    ShadowLooper.idleMainLooper()
-    assertNull(caregiver.uiState.value.todayMedications.single().dosesPerDay)
+      assertEquals(0, vm.medication("m").taken)
+      vm.tickDose("m")
+      runCurrent()
+      assertEquals(now.toLocalDate().plusDays(1), doses.writes.single().date)
+    }
   }
 
   // ----- The sheet to correct the doses -----
@@ -717,7 +669,7 @@ class OverviewViewModelTest {
   private fun OverviewViewModel.sheetOf() = uiState.value.dosesSheet
 
   @Test
-  fun openDoses_onlyForAMedicationTakenSeveralTimesADay_fromItsSavedCount() {
+  fun openDoses_onlyForAMedicationTakenSeveralTimesADay_fromItsSavedCount_andNothingToTick() {
     val doses = FakeTakenDosesRepository().apply { saved("thrice", 1) }
     val vm =
         patientViewModel(
@@ -738,6 +690,12 @@ class OverviewViewModelTest {
     // Opening one that can't be corrected leaves the open sheet as it is
     vm.openDoses("once")
     assertEquals("thrice", vm.sheetOf()?.medication?.medicationId)
+
+    // Nor is there anything to tick
+    vm.tickDose("ifNeeded")
+    vm.tickDose("unknown")
+    ShadowLooper.idleMainLooper()
+    assertEquals(emptyList<FakeTakenDosesRepository.Write>(), doses.writes)
   }
 
   @Test
@@ -793,12 +751,7 @@ class OverviewViewModelTest {
   fun closingWithoutDone_orSigningOut_savesNothing_andReopeningStartsFromTheSavedCount() {
     val doses = FakeTakenDosesRepository().apply { saved("m", 1) }
     val auth = signedIn(patient)
-    val vm =
-        viewModel(
-            auth,
-            planning = planning(medication("m", frequency = "3 times a day")),
-            doses = doses,
-        )
+    val vm = patientViewModel(doses, medication("m", frequency = "3 times a day"), auth = auth)
     ShadowLooper.idleMainLooper()
 
     vm.openDoses("m")
@@ -874,69 +827,35 @@ class OverviewViewModelTest {
 
   @Test
   fun atMidnight_orWhenTheDayReloads_theSheetClosesUnsaved() = runTestOnVirtualMain {
-    val lateEvening = now.withHour(23).withMinute(59)
     val doses = FakeTakenDosesRepository()
     val vm =
         patientViewModel(
             doses,
             medication("m", frequency = "3 times a day"),
             medication("m", date = now.toLocalDate().plusDays(1), frequency = "3 times a day"),
-            clock = VirtualClock(testScheduler, lateEvening.toInstant(zone), zone),
+            clock = virtualClock(lateEvening),
         )
-    val following = vm.followToday()
-    runCurrent()
-    vm.openDoses("m")
-    vm.moreDoses()
-
-    advanceTimeBy(1.minutes)
-    runCurrent()
-
-    // Its draft was for yesterday: Done would have saved it on the new day
-    assertNull(vm.sheetOf())
-    vm.saveDoses()
-    runCurrent()
-    assertEquals(emptyList<FakeTakenDosesRepository.Write>(), doses.writes)
-
-    // Retry reloads the day too, which closes it the same way
-    vm.openDoses("m")
-    vm.moreDoses()
-    vm.loadDay()
-    runCurrent()
-    assertNull(vm.sheetOf())
-    assertEquals(emptyList<FakeTakenDosesRepository.Write>(), doses.writes)
-    following.cancel()
-  }
-
-  @Test
-  fun signedOut_asACaregiver_orBeforeTheTicksAreKnown_noSheetOpens() {
-    val signedOut = viewModel(planning = planning(medication("m", frequency = "Twice a day")))
-    val caregiver =
-        caregiverViewModel(
-            planning(medication("m", frequency = "Twice a day")),
-            CarePermission.PLANNING,
-            CarePermission.PRESCRIPTIONS,
-        )
-    val unknown =
-        patientViewModel(
-            FakeTakenDosesRepository(readFailure = IllegalStateException("denied")),
-            medication("m", frequency = "Twice a day"),
-        )
-    ShadowLooper.idleMainLooper()
-
-    listOf(signedOut, caregiver, unknown).forEach { vm ->
+    following(vm) {
       vm.openDoses("m")
+      vm.moreDoses()
+
+      advanceTimeBy(1.minutes)
+      runCurrent()
+
+      // Its draft was for yesterday: Done would have saved it on the new day
       assertNull(vm.sheetOf())
+      vm.saveDoses()
+      runCurrent()
+      assertEquals(emptyList<FakeTakenDosesRepository.Write>(), doses.writes)
+
+      // Retry reloads the day too, which closes it the same way
+      vm.openDoses("m")
+      vm.moreDoses()
+      vm.loadDay()
+      runCurrent()
+      assertNull(vm.sheetOf())
+      assertEquals(emptyList<FakeTakenDosesRepository.Write>(), doses.writes)
     }
-  }
-
-  @Test
-  fun medication_showsItsFrequency_andNoStatus() {
-    val vm = viewModel(planning = planning(medication("m", frequency = "Twice a day")))
-
-    val entry = vm.uiState.value.todayEntries.single()
-    assertEquals("Twice a day", entry.subtitle)
-    // The app never decides whether a medication was taken
-    assertNull(entry.status)
   }
 
   @Test
@@ -957,91 +876,46 @@ class OverviewViewModelTest {
   }
 
   @Test
-  fun timedEntries_areDoneNowNextOrLater_withTheClock() {
+  fun timedEntries_areDoneNowNextOrLater_andRefreshNowMovesThemOn() {
+    val clock = TestClock(now)
     val vm =
         viewModel(
             planning =
                 planning(
                     event("over", now.withHour(7)),
-                    appointment("now", now.minusMinutes(10)),
-                    event("next", now.withHour(15)),
-                    event("later", now.withHour(18)),
-                )
+                    appointment("chemo", now.minusMinutes(10)),
+                    // From 8:40 to 10:10
+                    event("workshop", now.minusMinutes(20)).endingAt(now.plusMinutes(70)),
+                    event("lunch", now.withHour(13)),
+                    event("evening", now.withHour(18)),
+                ),
+            clock = clock,
         )
-
-    assertEquals(
-        mapOf(
-            "Event over" to TodayItemStatus.DONE,
-            "Appointment now" to TodayItemStatus.NOW,
-            "Event next" to TodayItemStatus.NEXT,
-            "Event later" to TodayItemStatus.LATER,
-        ),
-        statusesOf(vm),
-    )
-  }
-
-  @Test
-  fun anEntry_isNowForAnHour_thenDone() {
-    val clock = TestClock(now)
-    val vm =
-        viewModel(planning = planning(appointment("chemo", now.minusMinutes(10))), clock = clock)
-    assertEquals(TodayItemStatus.NOW, statusesOf(vm)["Appointment chemo"])
-
-    clock.time = now.plusMinutes(50) // an hour after it started
-    vm.refreshNow()
-
-    assertEquals(TodayItemStatus.DONE, statusesOf(vm)["Appointment chemo"])
-  }
-
-  @Test
-  fun anEventWithAnEndTime_isNowUntilItEnds() {
-    val clock = TestClock(now)
-    val start = now.minusMinutes(10)
-    val workshop =
-        event("workshop", start)
-            .copy(
-                timing =
-                    PlanningTiming.Timed(
-                        start.toInstant(zone),
-                        start.plusMinutes(90).toInstant(zone),
-                    )
-            )
-    val vm = viewModel(planning = planning(workshop), clock = clock)
-
-    // (time, status): an hour after it started, the 90-minute workshop is still going on
+    val (done, ongoing, next, later) =
+        listOf(
+            TodayItemStatus.DONE,
+            TodayItemStatus.NOW,
+            TodayItemStatus.NEXT,
+            TodayItemStatus.LATER,
+        )
+    // The time to the statuses of over, workshop, chemo, lunch and evening
     val cases =
         listOf(
-            now.plusMinutes(50) to TodayItemStatus.NOW,
-            now.plusMinutes(79) to TodayItemStatus.NOW,
-            now.plusMinutes(80) to TodayItemStatus.DONE,
+            now to listOf(done, ongoing, ongoing, next, later),
+            // An entry is happening for an hour; one with an end time, until it ends
+            now.plusMinutes(50) to listOf(done, ongoing, done, next, later),
+            now.plusMinutes(69) to listOf(done, ongoing, done, next, later),
+            now.plusMinutes(70) to listOf(done, done, done, next, later),
+            // Everything is over: nothing is next
+            now.withHour(20) to listOf(done, done, done, done, done),
         )
     for ((time, expected) in cases) {
       clock.time = time
       vm.refreshNow()
 
-      assertEquals("At $time", expected, statusesOf(vm)["Event workshop"])
+      assertEquals(time, vm.uiState.value.now)
+      assertEquals("At $time", expected, vm.uiState.value.todayEntries.map { it.status })
     }
-  }
-
-  @Test
-  fun whenEverythingIsOver_nothingIsNext() {
-    val vm =
-        viewModel(planning = planning(event("a", now.withHour(6)), event("b", now.withHour(7))))
-
-    assertTrue(vm.uiState.value.todayEntries.all { it.status == TodayItemStatus.DONE })
-  }
-
-  @Test
-  fun refreshNow_updatesTheTime_andTheStatuses() {
-    val clock = TestClock(now)
-    val vm = viewModel(planning = planning(event("lunch", now.withHour(13))), clock = clock)
-    assertEquals(TodayItemStatus.NEXT, statusesOf(vm)["Event lunch"])
-
-    clock.time = now.withHour(20)
-    vm.refreshNow()
-
-    assertEquals(now.withHour(20), vm.uiState.value.now)
-    assertEquals(TodayItemStatus.DONE, statusesOf(vm)["Event lunch"])
   }
 
   @Test
@@ -1072,11 +946,7 @@ class OverviewViewModelTest {
 
     // Time passed while the Overview was in the background
     clock.time = now.withHour(20)
-    val following = vm.followToday()
-    runCurrent()
-
-    assertEquals(now.withHour(20), vm.uiState.value.now)
-    following.cancel()
+    following(vm) { assertEquals(now.withHour(20), vm.uiState.value.now) }
   }
 
   @Test
@@ -1093,68 +963,44 @@ class OverviewViewModelTest {
         )
         .forEach { items ->
           runTestOnVirtualMain {
-            val clock = VirtualClock(testScheduler, now.toInstant(zone), zone)
-            val vm = viewModel(planning = planning(*items.toTypedArray()), clock = clock)
-            val following = vm.followToday()
-            runCurrent()
+            val vm = viewModel(planning = planning(*items.toTypedArray()), clock = virtualClock())
+            following(vm) {
+              advanceTimeBy(59.minutes)
+              runCurrent()
+              // Nothing changed yet, so it hasn't refreshed: no timer every minute
+              assertEquals(items.toString(), now, vm.uiState.value.now)
+              assertEquals(items.toString(), now.withHour(10), vm.uiState.value.nextUp?.dateTime)
 
-            advanceTimeBy(59.minutes)
-            runCurrent()
-            // Nothing changed yet, so it hasn't refreshed: no timer every minute
-            assertEquals(items.toString(), now, vm.uiState.value.now)
-            assertEquals(items.toString(), now.withHour(10), vm.uiState.value.nextUp?.dateTime)
-
-            advanceTimeBy(1.minutes)
-            runCurrent()
-            assertEquals(items.toString(), "yoga", vm.uiState.value.nextUp?.id)
-            following.cancel()
+              advanceTimeBy(1.minutes)
+              runCurrent()
+              assertEquals(items.toString(), "yoga", vm.uiState.value.nextUp?.id)
+            }
           }
         }
   }
 
   @Test
-  fun followToday_marksAnEntryDoneWhenItEnds() = runTestOnVirtualMain {
-    val clock = VirtualClock(testScheduler, now.toInstant(zone), zone)
-    // Started at 8:30, so happening until 9:30
-    val vm =
-        viewModel(planning = planning(appointment("blood", now.minusMinutes(30))), clock = clock)
-    val following = vm.followToday()
-    runCurrent()
-    assertEquals(TodayItemStatus.NOW, statusesOf(vm)["Appointment blood"])
-
-    advanceTimeBy(30.minutes)
-    runCurrent()
-
-    assertEquals(TodayItemStatus.DONE, statusesOf(vm)["Appointment blood"])
-    following.cancel()
-  }
-
-  @Test
-  fun followToday_marksAnEventDoneAtItsEndTime() = runTestOnVirtualMain {
-    val clock = VirtualClock(testScheduler, now.toInstant(zone), zone)
-    // From 8:30 to 10:00: still happening an hour after it started
+  fun followToday_marksAnEntryDoneWhenItEnds() {
     val start = now.minusMinutes(30)
-    val workshop =
-        event("workshop", start)
-            .copy(
-                timing =
-                    PlanningTiming.Timed(
-                        start.toInstant(zone),
-                        start.plusMinutes(90).toInstant(zone),
-                    )
-            )
-    val vm = viewModel(planning = planning(workshop), clock = clock)
-    val following = vm.followToday()
-    runCurrent()
+    // Both started at 8:30: the appointment is happening for an hour, the workshop until its end
+    listOf(
+            appointment("blood", start) to 30.minutes,
+            event("workshop", start).endingAt(now.withHour(10)) to 60.minutes,
+        )
+        .forEach { (item, untilItEnds) ->
+          runTestOnVirtualMain {
+            val vm = viewModel(planning = planning(item), clock = virtualClock())
+            following(vm) {
+              advanceTimeBy(untilItEnds - 1.minutes)
+              runCurrent()
+              assertEquals(item.title, TodayItemStatus.NOW, statusesOf(vm)[item.title])
 
-    advanceTimeBy(59.minutes)
-    runCurrent()
-    assertEquals(TodayItemStatus.NOW, statusesOf(vm)["Event workshop"])
-
-    advanceTimeBy(1.minutes)
-    runCurrent()
-    assertEquals(TodayItemStatus.DONE, statusesOf(vm)["Event workshop"])
-    following.cancel()
+              advanceTimeBy(1.minutes)
+              runCurrent()
+              assertEquals(item.title, TodayItemStatus.DONE, statusesOf(vm)[item.title])
+            }
+          }
+        }
   }
 
   @Test
@@ -1185,19 +1031,16 @@ class OverviewViewModelTest {
         .forEach { case ->
           runTestOnVirtualMain {
             val planning = planning(*case.before.toTypedArray())
-            val clock = VirtualClock(testScheduler, now.toInstant(zone), zone)
-            val vm = viewModel(planning = planning, clock = clock)
-            val following = vm.followToday()
-            runCurrent()
+            val vm = viewModel(planning = planning, clock = virtualClock())
+            following(vm) {
+              planning.items.value = case.after
+              runCurrent()
+              assertEquals(case.toString(), case.nextUpThen, vm.uiState.value.nextUp?.id)
 
-            planning.items.value = case.after
-            runCurrent()
-            assertEquals(case.toString(), case.nextUpThen, vm.uiState.value.nextUp?.id)
-
-            advanceTimeBy(case.wait)
-            runCurrent()
-            assertEquals(case.toString(), case.nextUpAfter, vm.uiState.value.nextUp?.id)
-            following.cancel()
+              advanceTimeBy(case.wait)
+              runCurrent()
+              assertEquals(case.toString(), case.nextUpAfter, vm.uiState.value.nextUp?.id)
+            }
           }
         }
   }
@@ -1215,29 +1058,27 @@ class OverviewViewModelTest {
 
   @Test
   fun followToday_followsAClockSetBack_andPlansAgainFromIt() = runTestOnVirtualMain {
-    val clock = ShiftableClock(VirtualClock(testScheduler, now.toInstant(zone), zone))
+    val clock = ShiftableClock(virtualClock())
     val vm =
         viewModel(
             planning = planning(appointment("a", now.withHour(10)), event("b", now.withHour(11))),
             clock = clock,
         )
-    val following = vm.followToday()
-    runCurrent()
+    following(vm) {
+      // At 9:30 the phone's time is set back to 7:30
+      advanceTimeBy(30.minutes)
+      clock.shift = java.time.Duration.ofHours(-2)
+      // The refresh planned for 10:00 still runs, and reads 8:00
+      advanceTimeBy(30.minutes)
+      runCurrent()
+      assertEquals(now.withHour(8), vm.uiState.value.now)
+      assertEquals("a", vm.uiState.value.nextUp?.id)
 
-    // At 9:30 the phone's time is set back to 7:30
-    advanceTimeBy(30.minutes)
-    clock.shift = java.time.Duration.ofHours(-2)
-    // The refresh planned for 10:00 still runs, and reads 8:00
-    advanceTimeBy(30.minutes)
-    runCurrent()
-    assertEquals(now.withHour(8), vm.uiState.value.now)
-    assertEquals("a", vm.uiState.value.nextUp?.id)
-
-    // It plans again from the clock: "a" starts when the clock reads 10:00
-    advanceTimeBy(2.hours)
-    runCurrent()
-    assertEquals("b", vm.uiState.value.nextUp?.id)
-    following.cancel()
+      // It plans again from the clock: "a" starts when the clock reads 10:00
+      advanceTimeBy(2.hours)
+      runCurrent()
+      assertEquals("b", vm.uiState.value.nextUp?.id)
+    }
   }
 
   @Test
@@ -1259,6 +1100,8 @@ class OverviewViewModelTest {
                 "Event yoga",
             ),
         )
+    // Built by hand rather than with the builder's fakes, so this class also covers the
+    // constructor's default doses and journal repositories
     val vm =
         OverviewViewModel(
             FakeAuthRepository(),
@@ -1267,49 +1110,53 @@ class OverviewViewModelTest {
             clock,
             zurich,
         )
-    val following = vm.followToday()
-    runCurrent()
-    assertEquals("blood", vm.uiState.value.nextUp?.id)
+    following(vm) {
+      assertEquals("blood", vm.uiState.value.nextUp?.id)
 
-    // Planned in local times, the wake-up at 02:45 was read in summer time, already past: it never
-    // suspended and froze the screen
-    advanceTimeBy(35.minutes)
-    runCurrent()
+      // Planned in local times, the wake-up at 02:45 was read in summer time, already past: it
+      // never suspended and froze the screen
+      advanceTimeBy(35.minutes)
+      runCurrent()
 
-    assertEquals("yoga", vm.uiState.value.nextUp?.id)
-    following.cancel()
+      assertEquals("yoga", vm.uiState.value.nextUp?.id)
+    }
   }
 
   @Test
   fun followToday_reloadsTheNewDayAtMidnight() = runTestOnVirtualMain {
-    val lateEvening = now.withHour(23).withMinute(59)
     val planning = FakePlanningRepository()
-    val clock = VirtualClock(testScheduler, lateEvening.toInstant(zone), zone)
-    val vm = viewModel(planning = planning, clock = clock)
-    val following = vm.followToday()
-    runCurrent()
-    assertEquals(1, planning.ranges.size)
+    val vm = viewModel(planning = planning, clock = virtualClock(lateEvening))
+    following(vm) {
+      assertEquals(1, planning.ranges.size)
 
-    advanceTimeBy(1.minutes)
-    runCurrent()
+      advanceTimeBy(1.minutes)
+      runCurrent()
 
-    val tomorrow = now.toLocalDate().plusDays(1)
-    assertEquals(tomorrow, vm.uiState.value.now.toLocalDate())
-    assertEquals(2, planning.ranges.size)
-    assertEquals(tomorrow.plusYears(1), planning.ranges.last().endDateExclusive)
-    following.cancel()
+      val tomorrow = now.toLocalDate().plusDays(1)
+      assertEquals(tomorrow, vm.uiState.value.now.toLocalDate())
+      assertEquals(2, planning.ranges.size)
+      assertEquals(tomorrow.plusYears(1), planning.ranges.last().endDateExclusive)
+    }
   }
 
   // ----- Caregiver mode -----
 
-  private fun caregiverViewModel(planning: FakePlanningRepository, vararg shared: CarePermission) =
-      caregiverViewModel(planning, FollowedPatient(*shared), shared.toSet())
+  private fun caregiverViewModel(
+      planning: FakePlanningRepository,
+      vararg shared: CarePermission,
+      doses: TakenDosesRepository = FakeTakenDosesRepository(),
+  ) = caregiverViewModel(planning, FollowedPatient(*shared), shared.toSet(), doses)
 
-  /** The Overview of the patient a caregiver follows, with [patient] deciding the tiles. */
+  /**
+   * The Overview of the patient a caregiver follows, with [patient] deciding the tiles; [doses] and
+   * [symptoms] are the caregiver's own, which their Overview never reads.
+   */
   private fun caregiverViewModel(
       planning: FakePlanningRepository,
       patient: FollowedPatient,
       planningShared: Set<CarePermission> = setOf(CarePermission.PLANNING),
+      doses: TakenDosesRepository = FakeTakenDosesRepository(),
+      symptoms: SymptomRepository = FakeSymptomRepository(),
   ) =
       OverviewViewModel(
           authRepository = patient.auth,
@@ -1318,16 +1165,21 @@ class OverviewViewModelTest {
           zoneId = zone,
           patientUid = "patient",
           resolveAccess = patient.careAccess,
+          takenDosesRepository = doses,
+          symptomRepository = symptoms,
       )
 
   @Test
   fun caregiver_sharedSections_areThoseThePatientShares() {
-    for (shared in listOf(setOf(CarePermission.SYMPTOMS), setOf(CarePermission.PLANNING))) {
-      assertEquals(
-          shared,
-          caregiverViewModel(planning(), *shared.toTypedArray()).uiState.value.sharedSections,
-      )
-    }
+    listOf(
+            setOf(CarePermission.SYMPTOMS),
+            setOf(CarePermission.PLANNING),
+            setOf(CarePermission.SYMPTOMS, CarePermission.PRESCRIPTIONS),
+        )
+        .forEach { shared ->
+          val vm = caregiverViewModel(planning(), *shared.toTypedArray())
+          assertEquals(shared, vm.uiState.value.sharedSections)
+        }
   }
 
   @Test
@@ -1370,17 +1222,6 @@ class OverviewViewModelTest {
     assertNull(state.nextAppointment)
     assertTrue(state.todayEntries.isEmpty())
     assertTrue(planning.owners.isEmpty())
-  }
-
-  @Test
-  fun caregiver_sharedSections_followEachSection() {
-    assertEquals(
-        setOf(CarePermission.SYMPTOMS, CarePermission.PRESCRIPTIONS),
-        caregiverViewModel(planning(), CarePermission.SYMPTOMS, CarePermission.PRESCRIPTIONS)
-            .uiState
-            .value
-            .sharedSections,
-    )
   }
 
   // ----- The entry saved today, on the check-in -----
@@ -1456,13 +1297,11 @@ class OverviewViewModelTest {
           )
         }
     val vm =
-        OverviewViewModel(
+        viewModel(
             signedIn(patient),
-            FakeUserProfileRepository(),
-            ownPlanning(FakePlanningRepository()),
-            Clock.fixed(now.atZone(zurich).toInstant(), zurich),
-            zurich,
-            symptomRepository = symptoms,
+            clock = Clock.fixed(now.atZone(zurich).toInstant(), zurich),
+            zone = zurich,
+            symptoms = symptoms,
         )
     ShadowLooper.idleMainLooper()
     assertEquals("after midnight", vm.savedId())
@@ -1524,16 +1363,7 @@ class OverviewViewModelTest {
     val followed = FollowedPatient(CarePermission.SYMPTOMS)
     val caregiverUid = checkNotNull(followed.auth.currentUser).uid
     val own = FakeSymptomRepository().apply { seed(caregiverUid, entry("a", now)) }
-    val caregiver =
-        OverviewViewModel(
-            authRepository = followed.auth,
-            observePlanning = followedPlanning(planning(), setOf(CarePermission.PLANNING)),
-            clock = TestClock(now),
-            zoneId = zone,
-            patientUid = "patient",
-            resolveAccess = followed.careAccess,
-            symptomRepository = own,
-        )
+    val caregiver = caregiverViewModel(planning(), followed, symptoms = own)
     ShadowLooper.idleMainLooper()
     assertNull(caregiver.savedId())
   }
