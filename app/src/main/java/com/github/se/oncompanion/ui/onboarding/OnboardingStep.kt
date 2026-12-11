@@ -48,14 +48,14 @@ import java.time.LocalTime
  *
  * @param innerPadding the Scaffold's: kept clear of the system bars, except the band, which goes
  *   under the status bar
- * @param back what the back arrow does, and whether it can be used now; no arrow when null
+ * @param back what the back arrow does, and whether it can be used now
  */
 @Composable
 internal fun OnboardingStep(
     title: String,
     subtitle: String,
     innerPadding: PaddingValues,
-    back: OnboardingBack?,
+    back: OnboardingBack,
     actions: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -74,9 +74,7 @@ internal fun OnboardingStep(
                 .verticalScroll(rememberScrollState())
     ) {
       PaperLakeBand(openedAt, Modifier.testTag(C.Tag.onboarding_band)) {
-        if (back != null) {
-          BackArrow(back, Modifier.padding(top = innerPadding.calculateTopPadding()))
-        }
+        BackArrow(back, Modifier.padding(top = innerPadding.calculateTopPadding()))
       }
       Column(Modifier.padding(horizontal = Spacing.xl).padding(top = Spacing.xl)) {
         Text(text = title, style = MaterialTheme.typography.headlineMedium)

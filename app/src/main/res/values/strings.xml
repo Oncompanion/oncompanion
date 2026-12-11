@@ -618,6 +618,7 @@
     <string name="onboarding_signed_in_as">Signed in as %1$s</string>
     <string name="onboarding_use_another_account">Use another account</string>
     <string name="onboarding_role_back">Back to sign-in</string>
+    <string name="onboarding_information_back">Back to the role</string>
     <string name="onboarding_information_subtitle">This helps us personalize oncompanion for you. You can change it later.</string>
     <string name="onboarding_first_name">First name*</string>
     <string name="onboarding_required">*Required</string>

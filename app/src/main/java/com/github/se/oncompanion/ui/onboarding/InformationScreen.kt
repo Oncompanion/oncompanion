@@ -43,12 +43,14 @@ import com.github.se.oncompanion.ui.theme.Spacing
  * @param onSaved called with the chosen role once the profile is saved: onboarding is done, and
  *   what comes next depends on the role
  * @param onSignedOut called once signed out to use another account
+ * @param onBack returns to the role step, which keeps the role picked
  */
 @Composable
 fun InformationScreen(
     viewModel: OnboardingViewModel,
     onSaved: (Role) -> Unit,
     onSignedOut: () -> Unit,
+    onBack: () -> Unit,
     credentialProvider: GoogleCredentialProvider = rememberGoogleCredentialProvider(),
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -65,6 +67,7 @@ fun InformationScreen(
       onContinue = viewModel::saveProfile,
       onErrorShown = viewModel::clearError,
       onUseAnotherAccount = useAnotherAccount,
+      onBack = onBack,
   )
 }
 
@@ -72,6 +75,7 @@ fun InformationScreen(
  * Stateless content of the information step.
  *
  * @param onErrorShown called once the error snackbar is gone
+ * @param onBack what the back arrow does; it's off while saving or signing out
  */
 @Composable
 fun InformationContent(
@@ -83,6 +87,7 @@ fun InformationContent(
     onErrorShown: () -> Unit,
     modifier: Modifier = Modifier,
     onUseAnotherAccount: () -> Unit = {},
+    onBack: () -> Unit = {},
 ) {
   // Shows each saving error once in a snackbar, then tells the view model it was shown
   val snackbarHostState = remember { SnackbarHostState() }
@@ -107,7 +112,12 @@ fun InformationContent(
         title = stringResource(R.string.onboarding_information_title),
         subtitle = stringResource(R.string.onboarding_information_subtitle),
         innerPadding = innerPadding,
-        back = null,
+        back =
+            OnboardingBack(
+                description = stringResource(R.string.onboarding_information_back),
+                enabled = uiState.canSwitchAccount,
+                onClick = onBack,
+            ),
         actions = {
           SignedInAs(uiState.email, uiState.canSwitchAccount, onUseAnotherAccount)
           Spacer(Modifier.height(Spacing.xs))

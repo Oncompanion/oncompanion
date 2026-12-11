@@ -920,6 +920,7 @@
     <string name="onboarding_signed_in_as">Connecté en tant que %1$s</string>
     <string name="onboarding_use_another_account">Utiliser un autre compte</string>
     <string name="onboarding_role_back">Retour à la connexion</string>
+    <string name="onboarding_information_back">Retour au rôle</string>
     <string name="onboarding_information_subtitle">Ces informations nous aident à personnaliser oncompanion. Vous pourrez les modifier plus tard.</string>
     <string name="onboarding_first_name">Prénom*</string>
     <string name="onboarding_required">*Obligatoire</string>

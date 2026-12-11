@@ -1900,6 +1900,22 @@ class AppNavHostTest {
   }
 
   @Test
+  fun onboardingInformationBackArrow_returnsToTheRoleStep_withTheRoleKeptAfterRotating() {
+    val restoration = StateRestorationTester(composeTestRule)
+    setNavHost(Route.ONBOARDING, restoration = restoration)
+    composeTestRule.onNodeWithTag(C.Tag.onboarding_role_caregiver).performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.onboarding_continue_button).performScrollTo().performClick()
+    waitForTag(C.Tag.onboarding_information_screen)
+
+    restoration.emulateSavedInstanceStateRestore()
+    composeTestRule.onNodeWithTag(C.Tag.onboarding_back).performClick()
+
+    waitForTag(C.Tag.onboarding_role_screen)
+    composeTestRule.onNodeWithTag(C.Tag.onboarding_information_screen).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.onboarding_role_caregiver).assertIsSelected()
+  }
+
+  @Test
   fun onboardingRoleContinue_opensInformationScreen_andBackReturnsToRoleScreen() {
     setNavHost(Route.ONBOARDING)
     composeTestRule.onNodeWithTag(C.Tag.onboarding_continue_button).performScrollTo().performClick()
