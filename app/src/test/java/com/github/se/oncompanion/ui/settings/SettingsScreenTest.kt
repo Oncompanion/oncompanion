@@ -83,6 +83,25 @@ class SettingsScreenTest {
   }
 
   @Test
+  fun careCircleRow_showsOnlyWhenItCanOpen_andOpensTheCareCircle() {
+    val vm = SettingsViewModel(FakeSettingsRepository(DeviceSettings()))
+    var opened = 0
+    var onCareCircle by mutableStateOf<(() -> Unit)?>(null)
+    compose.setContent {
+      OncompanionTheme { SettingsScreen(vm, {}, {}, {}, onCareCircle = onCareCircle) }
+    }
+    compose.onNodeWithTag(C.Tag.settings_care_circle).assertDoesNotExist()
+    onCareCircle = { opened++ }
+    compose
+        .onNodeWithTag(C.Tag.settings_care_circle)
+        .performScrollTo()
+        .assertTextContains("Care circle")
+        .assertTextContains("Choose what each member sees and adds")
+        .performClick()
+    assertEquals(1, opened)
+  }
+
+  @Test
   fun helpRow_showsOnlyOnceTheTourCanOpen_andOpensIt() {
     var tours = 0
     var onTour by mutableStateOf<(() -> Unit)?>(null)
@@ -209,6 +228,7 @@ class SettingsScreenTest {
               {},
               onDateTime = {},
               textSizePercent = 200,
+              onCareCircle = {},
               onTour = {},
           )
         }
@@ -216,6 +236,7 @@ class SettingsScreenTest {
     }
     compose.onNodeWithTag(C.Tag.settings_appearance).performScrollTo().assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.settings_text_size).performScrollTo().assertIsFullyVisible()
+    compose.onNodeWithTag(C.Tag.settings_care_circle).performScrollTo().assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.settings_tour).performScrollTo().assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.settings_back).assertIsFullyVisible()
   }
