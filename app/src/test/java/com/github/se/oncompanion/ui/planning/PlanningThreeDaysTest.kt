@@ -307,6 +307,41 @@ class PlanningThreeDaysTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun atDoubleFontTodaysDiscStaysInItsColumn() =
       assertOnlyTodayHasADisc(PrimaryLight, fontScale = 2f)
+
+  // Where Add goes
+
+  /** Whether Add sits above the grid (in the bar) for each view and font scale of [cases]. */
+  private fun assertAddInBar(cases: List<Triple<PlanningView, Float, Boolean>>) {
+    for ((view, fontScale, inBar) in cases) {
+      render(threeDays().copy(period = PlanningPeriod.of(view, date)), fontScale)
+      val add = compose.onNodeWithTag(C.Tag.planning_add).also { it.assertIsFullyVisible() }
+      val addBounds = add.fetchSemanticsNode().boundsInRoot
+      val grid = compose.onNodeWithTag(C.Tag.planning_grid).fetchSemanticsNode().boundsInRoot
+      val where = "$view at $fontScale: $addBounds vs $grid"
+      if (inBar) assertTrue(where, addBounds.bottom <= grid.top)
+      else assertTrue(where, addBounds.top >= grid.top)
+    }
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun heldSidewaysTheGridsPutAddInTheBar() =
+      assertAddInBar(
+          listOf(PlanningView.THREE_DAYS, PlanningView.WEEK).flatMap { view ->
+            listOf(1f, 2f).map { Triple(view, it, true) }
+          }
+      )
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun inPortraitTheGridsKeepAddFloating() =
+      assertAddInBar(
+          listOf(
+              Triple(PlanningView.THREE_DAYS, 1f, false),
+              Triple(PlanningView.WEEK, 1f, false),
+          )
+      )
 }
 
 /** The side of a square smaller than today's disc less its number. */

@@ -240,9 +240,11 @@ fun PlanningContent(
   // short window it scrolls with the calendar instead
   val switcherInBar = compact && !largeText
   val isMonth = state.view == PlanningView.MONTH
-  // On portrait windows, large text keeps Add in the bar and leaves the full width for labels.
+  // On portrait windows, large text keeps Add in the bar and leaves the full width for labels. On
+  // short windows, the hour grids put it in the bar too, so it never floats over their blocks.
   // Month puts its own + beside the month's arrows
-  val addInBar = showAdd && largeText && !isCompactHeight() && !isMonth
+  val isHourGrid = state.view == PlanningView.THREE_DAYS || state.view == PlanningView.WEEK
+  val addInBar = showAdd && if (isCompactHeight()) isHourGrid else largeText && !isMonth
   val floatingAdd = showAdd && !addInBar && !isMonth
   // The Add button grows with the font: the list ends that far below it, so its last row can scroll
   // clear of the button (a floating action never covers another one)
