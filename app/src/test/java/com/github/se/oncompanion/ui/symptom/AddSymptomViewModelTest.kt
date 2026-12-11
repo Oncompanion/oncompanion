@@ -164,6 +164,10 @@ class AddSymptomViewModelTest {
           resolveSection = resolveSection,
       )
 
+  /** The patient's form for a new symptom, with [picked] ticked in that order. */
+  private fun formWith(vararg picked: SymptomType) =
+      viewModel().also { form -> picked.forEach(form::toggleType) }
+
   /** Saves [viewModel]'s form and lets the save finish. */
   private fun TestScope.save(viewModel: AddSymptomViewModel) {
     viewModel.save()
@@ -182,29 +186,34 @@ class AddSymptomViewModelTest {
   // ----- Picking symptoms -----
 
   @Test
-  fun newForm_isEmpty_andCantBeSaved() {
-    val state = viewModel().state
+  fun newForm_isEmpty_andCantBeSaved() =
+      runTest(dispatcher) {
+        val viewModel = viewModel()
+        val state = viewModel.state
 
-    assertEquals(today.atTime(14, 0), state.now)
-    assertTrue(state.isNow)
-    assertEquals(emptyList<SymptomType>(), state.types)
-    assertNull(state.intensity)
-    assertEquals(emptyMap<SymptomType, Int>(), state.strengths)
-    assertNull(state.date)
-    assertNull(state.time)
-    assertEquals("", state.notes)
-    assertFalse(state.canSave)
-  }
+        assertEquals(today.atTime(14, 0), state.now)
+        assertTrue(state.isNow)
+        assertEquals(emptyList<SymptomType>(), state.types)
+        assertNull(state.intensity)
+        assertEquals(emptyMap<SymptomType, Int>(), state.strengths)
+        assertNull(state.date)
+        assertNull(state.time)
+        assertEquals("", state.notes)
+        assertFalse(state.canSave)
+        save(viewModel)
+        assertEquals(SavePhase.EDITING, viewModel.state.save)
+        assertTrue(repository.symptoms(uid).isEmpty())
+      }
 
   @Test
-  fun pickingASymptom_enablesSave_andPickingItAgainUnpicksIt() {
-    val viewModel = viewModel()
-
-    viewModel.toggleType(SymptomType.FATIGUE)
-    assertEquals(listOf(SymptomType.FATIGUE), viewModel.state.types)
+  fun pickingSymptoms_enablesSave_inTheirOrder_andPickingOneAgainUnpicksIt() {
+    val viewModel = formWith(SymptomType.PAIN, SymptomType.FATIGUE, SymptomType.NAUSEA)
     assertTrue(viewModel.state.canSave)
 
     viewModel.toggleType(SymptomType.FATIGUE)
+    assertEquals(listOf(SymptomType.PAIN, SymptomType.NAUSEA), viewModel.state.types)
+    viewModel.toggleType(SymptomType.PAIN)
+    viewModel.toggleType(SymptomType.NAUSEA)
     assertEquals(emptyList<SymptomType>(), viewModel.state.types)
     assertFalse(viewModel.state.canSave)
   }
@@ -220,18 +229,6 @@ class AddSymptomViewModelTest {
     viewModel.toggleType(SymptomType.FEVER)
     assertEquals(listOf(SymptomType.PAIN), viewModel.state.types)
     assertTrue(repository.symptoms(uid).isEmpty())
-  }
-
-  @Test
-  fun severalSymptoms_keepTheOrderTheyWerePicked() {
-    val viewModel = viewModel()
-
-    viewModel.toggleType(SymptomType.PAIN)
-    viewModel.toggleType(SymptomType.FATIGUE)
-    viewModel.toggleType(SymptomType.NAUSEA)
-    viewModel.toggleType(SymptomType.FATIGUE)
-
-    assertEquals(listOf(SymptomType.PAIN, SymptomType.NAUSEA), viewModel.state.types)
   }
 
   // ----- Strengths -----
@@ -251,8 +248,7 @@ class AddSymptomViewModelTest {
 
   @Test
   fun changingTheStrength_setsItForTheSelectedSymptom_evenToTheSameValue_andClearRemovesIt() {
-    val viewModel = viewModel()
-    viewModel.toggleType(SymptomType.NAUSEA)
+    val viewModel = formWith(SymptomType.NAUSEA)
     viewModel.toggleType(SymptomType.FATIGUE)
 
     viewModel.onStrengthChange(4)
@@ -285,8 +281,7 @@ class AddSymptomViewModelTest {
 
   @Test
   fun selectingASymptomThatIsNotPicked_keepsTheSliderWhereItIs() {
-    val viewModel = viewModel()
-    viewModel.toggleType(SymptomType.PAIN)
+    val viewModel = formWith(SymptomType.PAIN)
 
     viewModel.selectStrengthOf(SymptomType.FEVER)
 
@@ -295,8 +290,7 @@ class AddSymptomViewModelTest {
 
   @Test
   fun unpickingASymptom_putsItsStrengthAside_untilItIsPickedAgain() {
-    val viewModel = viewModel()
-    viewModel.toggleType(SymptomType.NAUSEA)
+    val viewModel = formWith(SymptomType.NAUSEA)
     viewModel.toggleType(SymptomType.PAIN)
     viewModel.onStrengthChange(6)
     viewModel.selectStrengthOf(SymptomType.NAUSEA)
@@ -324,8 +318,7 @@ class AddSymptomViewModelTest {
 
   @Test
   fun unpicking_movesTheSliderOnlyIfItWasOnThatSymptom() {
-    val viewModel = viewModel()
-    viewModel.toggleType(SymptomType.FATIGUE)
+    val viewModel = formWith(SymptomType.FATIGUE)
     viewModel.toggleType(SymptomType.NAUSEA)
     viewModel.toggleType(SymptomType.PAIN)
     // The slider was on Pain: it goes to the last symptom still picked
@@ -350,7 +343,11 @@ class AddSymptomViewModelTest {
 
   @Test
   fun other_needsItsName_beforeSaving_notesDontSayIt() {
-    val viewModel = viewModel()
+    // Without Other, no name is asked and notes are optional
+    val viewModel = formWith(SymptomType.PAIN)
+    assertFalse(viewModel.state.isOtherPicked)
+    assertFalse(viewModel.state.isMissingOtherName)
+    assertTrue(viewModel.state.canSave)
 
     viewModel.toggleType(SymptomType.OTHER)
     assertTrue(viewModel.state.isOtherPicked)
@@ -367,20 +364,9 @@ class AddSymptomViewModelTest {
   }
 
   @Test
-  fun withoutOther_noNameIsAsked_andNotesAreOptional() {
-    val viewModel = viewModel()
-    viewModel.toggleType(SymptomType.PAIN)
-
-    assertFalse(viewModel.state.isOtherPicked)
-    assertFalse(viewModel.state.isMissingOtherName)
-    assertTrue(viewModel.state.canSave)
-  }
-
-  @Test
   fun theName_isCutAt40Characters_andSavedWithoutTheSpacesAround() =
       runTest(dispatcher) {
-        val viewModel = viewModel()
-        viewModel.toggleType(SymptomType.OTHER)
+        val viewModel = formWith(SymptomType.OTHER)
 
         viewModel.onOtherNameChange("h".repeat(41))
         assertEquals("h".repeat(40), viewModel.state.otherName)
@@ -394,20 +380,6 @@ class AddSymptomViewModelTest {
         viewModel.onOtherNameChange("  Hiccups ")
         save(viewModel)
         assertEquals("Hiccups", savedEntry().otherName)
-      }
-
-  @Test
-  fun aNameTyped_thenOtherUnpicked_isNotSaved() =
-      runTest(dispatcher) {
-        val viewModel = viewModel()
-        viewModel.toggleType(SymptomType.OTHER)
-        viewModel.onOtherNameChange("Hiccups")
-        viewModel.toggleType(SymptomType.PAIN)
-        viewModel.toggleType(SymptomType.OTHER)
-
-        save(viewModel)
-        assertEquals(listOf(SymptomType.PAIN), savedEntry().types)
-        assertNull(savedEntry().otherName)
       }
 
   @Test
@@ -447,26 +419,32 @@ class AddSymptomViewModelTest {
   }
 
   @Test
-  fun aListedName_isntInTheWay_onceOtherIsUnpicked() {
-    val viewModel = viewModel()
-    viewModel.toggleType(SymptomType.OTHER)
-    viewModel.onOtherNameChange("Fever")
-    assertFalse(viewModel.state.canSave)
+  fun aNameTyped_isntInTheWay_norSaved_onceOtherIsUnpicked() =
+      runTest(dispatcher) {
+        val viewModel = formWith(SymptomType.OTHER)
+        viewModel.onOtherNameChange("Fever")
+        assertFalse(viewModel.state.canSave)
 
-    viewModel.toggleType(SymptomType.FEVER)
-    viewModel.toggleType(SymptomType.OTHER)
+        viewModel.toggleType(SymptomType.FEVER)
+        viewModel.toggleType(SymptomType.OTHER)
+        assertFalse(viewModel.state.isOtherNameListed)
+        assertTrue(viewModel.state.canSave)
 
-    assertFalse(viewModel.state.isOtherNameListed)
-    assertTrue(viewModel.state.canSave)
-  }
+        save(viewModel)
+        assertEquals(listOf(SymptomType.FEVER), savedEntry().types)
+        assertNull(savedEntry().otherName)
+      }
 
   // ----- When -----
 
   @Test
-  fun aTimeLaterThanNow_cantBeSaved_untilAnEarlierDayIsChosen() {
-    val viewModel = viewModel()
-    viewModel.toggleType(SymptomType.FATIGUE)
+  fun aLaterDayOrTime_cantBeSaved_untilAnEarlierDayIsChosen() {
+    val viewModel = formWith(SymptomType.FATIGUE)
 
+    viewModel.onDateChange(today.plusDays(1))
+    assertTrue(viewModel.state.isInFuture)
+    assertFalse(viewModel.state.canSave)
+    viewModel.onDateChange(today)
     viewModel.onTimeChange(LocalTime.of(15, 0))
     assertTrue(viewModel.state.isInFuture)
     assertFalse(viewModel.state.canSave)
@@ -474,17 +452,6 @@ class AddSymptomViewModelTest {
     viewModel.onDateChange(today.minusDays(1))
     assertFalse(viewModel.state.isInFuture)
     assertTrue(viewModel.state.canSave)
-  }
-
-  @Test
-  fun aLaterDay_cantBeSaved() {
-    val viewModel = viewModel()
-    viewModel.toggleType(SymptomType.FATIGUE)
-
-    viewModel.onDateChange(today.plusDays(1))
-
-    assertTrue(viewModel.state.isInFuture)
-    assertFalse(viewModel.state.canSave)
   }
 
   @Test
@@ -510,8 +477,7 @@ class AddSymptomViewModelTest {
 
   @Test
   fun aTimeLaterThanNow_canBeSaved_onceThatTimeHasPassed() {
-    val viewModel = viewModel()
-    viewModel.toggleType(SymptomType.FATIGUE)
+    val viewModel = formWith(SymptomType.FATIGUE)
     viewModel.onTimeChange(LocalTime.of(14, 5))
     assertFalse(viewModel.state.canSave)
 
@@ -527,8 +493,7 @@ class AddSymptomViewModelTest {
   @Test
   fun save_checksTheTimeAgain_whenSaving() =
       runTest(dispatcher) {
-        val viewModel = viewModel()
-        viewModel.toggleType(SymptomType.FATIGUE)
+        val viewModel = formWith(SymptomType.FATIGUE)
         viewModel.onTimeChange(LocalTime.of(14, 5))
 
         // The time passed without the screen refreshing it
@@ -543,8 +508,7 @@ class AddSymptomViewModelTest {
   fun save_afterMidnight_keepsTheDayTheTimeWasPickedOn() =
       runTest(dispatcher) {
         current = at(today, 23, 59)
-        val viewModel = viewModel()
-        viewModel.toggleType(SymptomType.FATIGUE)
+        val viewModel = formWith(SymptomType.FATIGUE)
         viewModel.onTimeChange(LocalTime.of(23, 58))
 
         current = at(today.plusDays(1), 0, 1)
@@ -554,10 +518,9 @@ class AddSymptomViewModelTest {
       }
 
   @Test
-  fun save_storesWhatWasEntered_andFinishesTheForm() =
+  fun save_storesWhatWasEntered_unsigned_andFinishesTheForm() =
       runTest(dispatcher) {
-        val viewModel = viewModel()
-        viewModel.toggleType(SymptomType.FATIGUE)
+        val viewModel = formWith(SymptomType.FATIGUE)
         viewModel.onStrengthChange(3)
         viewModel.toggleType(SymptomType.HEADACHE)
         viewModel.onStrengthChange(6)
@@ -578,13 +541,16 @@ class AddSymptomViewModelTest {
         // A new entry has no overall intensity: each symptom says how strong it was
         assertNull(entry.intensity)
         assertEquals("After the walk", entry.notes)
+        // The patient's own symptom: not signed, and nobody is notified
+        assertNull(entry.addedBy)
+        assertNull(entry.addedByName)
+        assertEquals(0, notifications.notifyCalls)
       }
 
   @Test
   fun save_withoutDayTimeStrengthsOrNotes_isTheMomentOfSaving_withNothingElse() =
       runTest(dispatcher) {
-        val viewModel = viewModel()
-        viewModel.toggleType(SymptomType.NAUSEA)
+        val viewModel = formWith(SymptomType.NAUSEA)
         viewModel.onNotesChange("  ")
 
         current = now.plusSeconds(200)
@@ -601,8 +567,7 @@ class AddSymptomViewModelTest {
   fun save_usesTheChosenDayAndTime_inThePhonesTimeZone() =
       runTest(dispatcher) {
         // The other combinations of day and time are checked on occurredAt itself
-        val viewModel = viewModel()
-        viewModel.toggleType(SymptomType.PAIN)
+        val viewModel = formWith(SymptomType.PAIN)
         viewModel.onDateChange(today.minusDays(2))
         viewModel.onTimeChange(LocalTime.of(8, 5))
 
@@ -626,8 +591,7 @@ class AddSymptomViewModelTest {
   fun save_whenSignedOut_showsTheError_andSavesNothing() =
       runTest(dispatcher) {
         auth.signOut()
-        val viewModel = viewModel()
-        viewModel.toggleType(SymptomType.FATIGUE)
+        val viewModel = formWith(SymptomType.FATIGUE)
 
         save(viewModel)
 
@@ -643,8 +607,7 @@ class AddSymptomViewModelTest {
   fun save_failure_keepsTheForm_andRetrySaves() =
       runTest(dispatcher) {
         repository.writeError = IOException("disk full")
-        val viewModel = viewModel()
-        viewModel.toggleType(SymptomType.FATIGUE)
+        val viewModel = formWith(SymptomType.FATIGUE)
 
         save(viewModel)
 
@@ -693,8 +656,7 @@ class AddSymptomViewModelTest {
   @Test
   fun edits_areIgnored_whileSavingAndOnceSaved() =
       runTest(dispatcher) {
-        val viewModel = viewModel()
-        viewModel.toggleType(SymptomType.FATIGUE)
+        val viewModel = formWith(SymptomType.FATIGUE)
 
         viewModel.save()
         viewModel.toggleType(SymptomType.PAIN)
@@ -768,8 +730,7 @@ class AddSymptomViewModelTest {
   @Test
   fun startCheckIn_isIgnored_whileSaving_andWhenEditing() =
       runTest(dispatcher) {
-        val viewModel = viewModel()
-        viewModel.toggleType(SymptomType.FATIGUE)
+        val viewModel = formWith(SymptomType.FATIGUE)
         viewModel.save()
         viewModel.startCheckIn(SymptomType.PAIN)
         assertEquals(SavePhase.SAVING, viewModel.state.save)
@@ -1009,27 +970,18 @@ class AddSymptomViewModelTest {
   @Test
   fun editing_withoutTouchingTheDayOrTime_keepsTheExactMoment() =
       runTest(dispatcher) {
-        val viewModel = editing()
-        viewModel.onStrengthChange(8)
-
-        save(viewModel)
-
-        assertEquals(logged.occurredAt, savedEntry().occurredAt)
-        assertEquals(mapOf(SymptomType.FATIGUE to 8), savedEntry().strengths)
-      }
-
-  @Test
-  fun editing_aMomentInTheRepeatedHour_whenTheClocksGoBack_keepsIt() =
-      runTest(dispatcher) {
-        // 02:30 happens twice in Zurich on 25 October 2026; this is the second one (winter time)
+        // Seconds the form doesn't show, and 02:30 in Zurich on 25 October 2026, which happens
+        // twice: this is the second one (winter time)
         current = Instant.parse("2026-10-26T12:00:00Z")
-        val repeated = logged.copy(occurredAt = Instant.parse("2026-10-25T01:30:00Z"))
-        val viewModel = editing(repeated)
-        viewModel.onStrengthChange(8)
+        for (moment in listOf(logged.occurredAt, Instant.parse("2026-10-25T01:30:00Z"))) {
+          val viewModel = editing(logged.copy(occurredAt = moment))
+          viewModel.onStrengthChange(8)
 
-        save(viewModel)
+          save(viewModel)
 
-        assertEquals(repeated.occurredAt, savedEntry().occurredAt)
+          assertEquals("$moment", moment, savedEntry().occurredAt)
+          assertEquals("$moment", mapOf(SymptomType.FATIGUE to 8), savedEntry().strengths)
+        }
       }
 
   @Test
@@ -1244,45 +1196,41 @@ class AddSymptomViewModelTest {
   @Test
   fun caregiver_logsInThePatientsJournal_signedWithTheirUidAndFirstName() =
       runTest(dispatcher) {
-        val viewModel = caregiverViewModel(sam())
-        viewModel.toggleType(SymptomType.NAUSEA)
+        auth = FakeAuthRepository(onSignIn = { AuthUser(uid = uid, displayName = "Samuel Martin") })
+        auth.signInWithGoogle("token")
+        // Their profile's first name, or their Google name's when the profile has none
+        for ((profiles, name) in listOf(sam() to "Sam", FakeUserProfileRepository() to "Samuel")) {
+          val viewModel = caregiverViewModel(profiles)
+          viewModel.toggleType(SymptomType.NAUSEA)
 
-        save(viewModel)
+          save(viewModel)
 
-        assertEquals(SavePhase.SAVED, viewModel.state.save)
-        assertTrue(repository.symptoms(uid).isEmpty())
-        val entry = repository.symptoms("patient").single()
-        assertEquals(listOf(SymptomType.NAUSEA), entry.types)
-        assertEquals(uid, entry.addedBy)
-        assertEquals("Sam", entry.addedByName)
+          assertEquals(name, SavePhase.SAVED, viewModel.state.save)
+          assertTrue(name, repository.symptoms(uid).isEmpty())
+          val entry = repository.symptoms("patient").last()
+          assertEquals(name, listOf(SymptomType.NAUSEA), entry.types)
+          assertEquals(name, uid, entry.addedBy)
+          assertEquals(name, entry.addedByName)
+        }
       }
 
-  @Test
-  fun caregiver_withoutAProfileName_signsWithTheirGoogleName() =
-      runTest(dispatcher) {
-        auth = FakeAuthRepository(onSignIn = { AuthUser(uid = uid, displayName = "Sam Martin") })
-        auth.signInWithGoogle("token")
-        val viewModel = caregiverViewModel()
-        viewModel.toggleType(SymptomType.NAUSEA)
-
-        save(viewModel)
-
-        assertEquals("Sam", repository.symptoms("patient").single().addedByName)
+  /** [profiles] where reading the caregiver's name waits for [read], as when it isn't cached. */
+  private fun nameReadWaitingFor(
+      read: CompletableDeferred<Unit>,
+      profiles: UserProfileRepository = FakeUserProfileRepository(),
+  ) =
+      object : UserProfileRepository by profiles {
+        override fun observeProfile(uid: String): Flow<UserProfile?> = flow {
+          read.await()
+          emit(UserProfile(uid, Role.CAREGIVER, firstName = "Sam"))
+        }
       }
 
   @Test
   fun caregiver_accountChangesWhileTheNameIsRead_writesNothing() =
       runTest(dispatcher) {
-        // The profile isn't on the phone yet: reading the name waits
         val nameRead = CompletableDeferred<Unit>()
-        val profiles =
-            object : UserProfileRepository by FakeUserProfileRepository() {
-              override fun observeProfile(uid: String): Flow<UserProfile?> = flow {
-                nameRead.await()
-                emit(UserProfile(uid, Role.CAREGIVER, firstName = "Sam"))
-              }
-            }
-        val viewModel = caregiverViewModel(profiles)
+        val viewModel = caregiverViewModel(nameReadWaitingFor(nameRead))
         viewModel.toggleType(SymptomType.NAUSEA)
         save(viewModel)
 
@@ -1361,20 +1309,6 @@ class AddSymptomViewModelTest {
         assertEquals(SavePhase.SAVED, viewModel.state.save)
         assertNull(viewModel.state.error)
         assertEquals(1, repository.symptoms("patient").size)
-      }
-
-  @Test
-  fun patient_ownSymptom_isNotSigned_andNotifiesNobody() =
-      runTest(dispatcher) {
-        val viewModel = viewModel()
-        viewModel.toggleType(SymptomType.NAUSEA)
-
-        save(viewModel)
-
-        assertEquals(SavePhase.SAVED, viewModel.state.save)
-        assertEquals(0, notifications.notifyCalls)
-        assertNull(savedEntry().addedBy)
-        assertNull(savedEntry().addedByName)
       }
 
   // ----- Dictating a symptom -----
@@ -1562,18 +1496,6 @@ class AddSymptomViewModelTest {
       }
 
   @Test
-  fun done_withNothingUnderstood_saysSo() =
-      runTest(dispatcher) {
-        val viewModel = listening()
-
-        viewModel.onDone()
-        hear(SpeechEvent.Failed(SpeechError.NO_SPEECH))
-
-        assertEquals(VoiceUiState.Failed(SpeechError.NO_SPEECH), viewModel.state.voice)
-        assertFalse(viewModel.state.isDrafted)
-      }
-
-  @Test
   fun cancel_andStartOver_controlTheSession() =
       runTest(dispatcher) {
         val viewModel = listening()
@@ -1627,6 +1549,12 @@ class AddSymptomViewModelTest {
           hear(SpeechEvent.Failed(error))
           assertEquals(error.name, expected, viewModel.state.voice)
         }
+        // Nothing understood once Done is tapped: it says so, and fills nothing
+        val done = listening()
+        done.onDone()
+        hear(SpeechEvent.Failed(SpeechError.NO_SPEECH))
+        assertEquals(VoiceUiState.Failed(SpeechError.NO_SPEECH), done.state.voice)
+        assertFalse(done.state.isDrafted)
       }
 
   /** What a form shows after using [transcript], from a form that [before] filled. */
@@ -1895,7 +1823,7 @@ class AddSymptomViewModelTest {
       }
 
   @Test
-  fun openedToSpeak_showsTheVoiceScreenAtOnce_thenListensOnlyOnce() =
+  fun openedToSpeak_showsTheVoiceScreenAtOnce_thenListensOnlyOnce_orExplainsTheMicrophone() =
       runTest(dispatcher) {
         val viewModel = openedToSpeak()
         // The voice screen before the screen is even shown, so the empty form never flashes
@@ -1913,17 +1841,13 @@ class AddSymptomViewModelTest {
         advanceUntilIdle()
         assertEquals(1, speech.languages.size)
         viewModel.cancelVoice()
-      }
 
-  @Test
-  fun openedToSpeak_withoutTheMicrophone_explainsBeforeAndroidAsks() =
-      runTest(dispatcher) {
-        val viewModel = openedToSpeak()
-        viewModel.onOpened(hasMicrophone = false)
+        // Without the microphone, the app explains before Android asks
+        val withoutMicrophone = openedToSpeak()
+        withoutMicrophone.onOpened(hasMicrophone = false)
         advanceUntilIdle()
-
-        assertEquals(VoiceUiState.ExplainingMicrophone, viewModel.state.voice)
-        assertTrue(viewModel.state.leavesOnClose)
+        assertEquals(VoiceUiState.ExplainingMicrophone, withoutMicrophone.state.voice)
+        assertTrue(withoutMicrophone.state.leavesOnClose)
         assertFalse(speech.isListening)
       }
 
@@ -1974,6 +1898,21 @@ class AddSymptomViewModelTest {
       }
 
   // ----- Voice without a connection -----
+
+  /** [viewModel] once the patient accepted the download, with the phone's own dialog over it. */
+  private fun TestScope.inThePhonesDialog(viewModel: AddSymptomViewModel = viewModel()) =
+      viewModel.also {
+        speech.offline = OfflineSpeech.DOWNLOADABLE
+        listening(it).onDownloadForOffline()
+        it.onScreenHidden()
+        advanceTimeBy(60_000)
+      }
+
+  /** [viewModel] after Speak, waiting for a phone that doesn't say if it can listen offline. */
+  private fun askingThePhone(viewModel: AddSymptomViewModel = viewModel()) = viewModel.also {
+    speech.offlineHangs = true
+    it.onSpeak(hasMicrophone = true)
+  }
 
   @Test
   fun beforeListening_theDownloadIsOfferedOnlyWhenThePhoneCanDownloadTheLanguage() =
@@ -2083,47 +2022,15 @@ class AddSymptomViewModelTest {
       }
 
   @Test
-  fun whileThePhoneIsAsked_theScreenShowsAtOnce_andDoneWaits() =
-      runTest(dispatcher) {
-        speech.offlineHangs = true
-        val viewModel = viewModel()
-
-        viewModel.onSpeak(hasMicrophone = true)
-        assertEquals(VoiceUiState.Preparing, viewModel.state.voice)
-        viewModel.onDone()
-
-        assertEquals(0, speech.stops)
-        assertEquals(VoiceUiState.Preparing, viewModel.state.voice)
-        assertFalse(speech.isListening)
-      }
-
-  @Test
   fun savingWhileThePhoneIsAsked_goesBackToTheForm_withoutListening() =
       runTest(dispatcher) {
-        speech.offlineHangs = true
-        val viewModel = viewModel()
-        viewModel.toggleType(SymptomType.PAIN)
-        viewModel.onSpeak(hasMicrophone = true)
+        val viewModel = askingThePhone(formWith(SymptomType.PAIN))
 
         save(viewModel)
 
         assertEquals(SavePhase.SAVED, viewModel.state.save)
         assertNull(viewModel.state.voice)
         assertEquals(emptyList<SpeechLanguage>(), speech.languages)
-      }
-
-  @Test
-  fun notNow_listensWithoutDownloading() =
-      runTest(dispatcher) {
-        speech.offline = OfflineSpeech.DOWNLOADABLE
-        val viewModel = listening()
-
-        viewModel.onNotNow()
-        advanceUntilIdle()
-
-        assertEquals(VoiceUiState.Listening(), viewModel.state.voice)
-        assertTrue(speech.isListening)
-        assertEquals(emptyList<SpeechLanguage>(), speech.downloads)
       }
 
   @Test
@@ -2142,11 +2049,7 @@ class AddSymptomViewModelTest {
                 Triple(OfflineSpeech.DOWNLOADABLE, null, false),
             )
         for ((answer, note, onDevice) in cases) {
-          speech.offline = OfflineSpeech.DOWNLOADABLE
-          val viewModel = listening()
-          viewModel.onDownloadForOffline()
-          viewModel.onScreenHidden()
-          advanceTimeBy(60_000)
+          val viewModel = inThePhonesDialog()
           assertEquals("$answer", VoiceUiState.Preparing, viewModel.state.voice)
           assertFalse("$answer", speech.isListening)
 
@@ -2190,12 +2093,8 @@ class AddSymptomViewModelTest {
   @Test
   fun aCancelledDialog_isNotOfferedAgain_butAPhoneWithoutDialogIs() =
       runTest(dispatcher) {
-        speech.offline = OfflineSpeech.DOWNLOADABLE
         // English: the patient cancels the phone's dialog, still downloadable once it closed
-        val cancelled = listening()
-        cancelled.onDownloadForOffline()
-        cancelled.onScreenHidden()
-        advanceTimeBy(60_000)
+        val cancelled = inThePhonesDialog()
         cancelled.onScreenShown()
         advanceUntilIdle()
         // French: the phone shows no dialog, and hasn't taken the request when asked again
@@ -2212,28 +2111,14 @@ class AddSymptomViewModelTest {
       }
 
   @Test
-  fun leavingWhileThePhonesDialogIsOpen_neverListens() =
+  fun notNow_listensWithoutDownloading_andIsNotOfferedAgainInTheNextForms_forThatLanguage() =
       runTest(dispatcher) {
         speech.offline = OfflineSpeech.DOWNLOADABLE
-        val viewModel = listening()
-        viewModel.onDownloadForOffline()
-        viewModel.onScreenHidden()
-        advanceTimeBy(60_000)
-
-        viewModel.cancelVoice()
-        viewModel.onScreenShown()
+        val declining = listening()
+        declining.onNotNow()
         advanceUntilIdle()
-
-        assertNull(viewModel.state.voice)
-        assertEquals(emptyList<SpeechLanguage>(), speech.languages)
-      }
-
-  @Test
-  fun notNow_isNotOfferedAgainInTheNextForms_onlyForThatLanguage() =
-      runTest(dispatcher) {
-        speech.offline = OfflineSpeech.DOWNLOADABLE
-        listening().onNotNow()
-        advanceUntilIdle()
+        assertEquals(VoiceUiState.Listening(), declining.state.voice)
+        assertTrue(speech.isListening)
 
         // The next symptom, in the same language: listens at once, without the offer
         val next = listening()
@@ -2261,32 +2146,37 @@ class AddSymptomViewModelTest {
       }
 
   @Test
-  fun aPhoneSlowToAnswer_isNotWaitedFor_andASecondTapDoesNotAskAgain() =
+  fun whileThePhoneIsAsked_theScreenShowsAtOnce_andDoneWaits_butNotForASlowPhone() =
       runTest(dispatcher) {
-        speech.offlineHangs = true
-        val viewModel = viewModel()
-
-        viewModel.onSpeak(hasMicrophone = true)
+        val viewModel = askingThePhone()
+        assertEquals(VoiceUiState.Preparing, viewModel.state.voice)
+        viewModel.onDone()
+        // A second tap doesn't ask again
         viewModel.onSpeak(hasMicrophone = true)
         advanceTimeBy(1_900)
+        assertEquals(0, speech.stops)
+        assertEquals(VoiceUiState.Preparing, viewModel.state.voice)
         assertFalse(speech.isListening)
-        advanceUntilIdle()
 
+        advanceUntilIdle()
         assertEquals(VoiceUiState.Listening(), viewModel.state.voice)
         assertEquals(1, speech.languages.size)
       }
 
   @Test
-  fun goingBackWhileThePhoneIsAsked_neverStartsListening() =
+  fun goingBackWhileThePhoneIsAskedOrItsDialogIsOpen_neverStartsListening() =
       runTest(dispatcher) {
-        speech.offlineHangs = true
-        val viewModel = viewModel()
-        viewModel.onSpeak(hasMicrophone = true)
-
-        viewModel.cancelVoice()
+        val dialog = inThePhonesDialog()
+        dialog.cancelVoice()
+        dialog.onScreenShown()
         advanceUntilIdle()
+        assertNull(dialog.state.voice)
+        assertEquals(emptyList<SpeechLanguage>(), speech.languages)
 
-        assertNull(viewModel.state.voice)
+        val asking = askingThePhone()
+        asking.cancelVoice()
+        advanceUntilIdle()
+        assertNull(asking.state.voice)
         assertFalse(speech.isListening)
       }
 
@@ -2349,25 +2239,19 @@ class AddSymptomViewModelTest {
   private fun editor() =
       FollowedPatient(SYMPTOMS, canAdd = setOf(SYMPTOMS), canEditAndDelete = setOf(SYMPTOMS))
 
-  /** Losing edit access during attribution prevents the symptom update. */
   @Test
-  fun caregiverEditRevokedWhileReadingNameWritesNothing() =
+  fun caregiverEdit_revokedWhileTheNameIsRead_writesNothing() =
       runTest(dispatcher) {
         val patient = editor()
-        val nameRequested = CompletableDeferred<Unit>()
         val releaseName = CompletableDeferred<Unit>()
-        val profiles =
-            object : UserProfileRepository by patient.profiles {
-              override fun observeProfile(uid: String): Flow<UserProfile?> = flow {
-                nameRequested.complete(Unit)
-                releaseName.await()
-                emit(UserProfile(uid, Role.CAREGIVER, firstName = "Sam"))
-              }
-            }
-        val vm = caregiverEditing(patient = patient, profiles = profiles)
+        val vm =
+            caregiverEditing(
+                patient = patient,
+                profiles = nameReadWaitingFor(releaseName, patient.profiles),
+            )
         vm.onNotesChange("Unsaved notes")
         save(vm)
-        assertTrue(nameRequested.isCompleted)
+        assertEquals(SavePhase.SAVING, vm.state.save)
 
         patient.shares(SYMPTOMS, canAdd = setOf(SYMPTOMS))
         advanceUntilIdle()
@@ -2378,9 +2262,8 @@ class AddSymptomViewModelTest {
         assertEquals(listOf(logged), repository.symptoms("patient"))
       }
 
-  /** A suspended save cannot restore its success or error after membership is removed. */
   @Test
-  fun caregiverSaveResultAfterRemovalIsIgnored() =
+  fun caregiverEdit_aSaveEndingAfterTheCaregiverIsRemoved_changesNothingShown() =
       runTest(dispatcher) {
         for (fail in listOf(false, true)) {
           val patient = editor()
@@ -2409,9 +2292,8 @@ class AddSymptomViewModelTest {
         }
       }
 
-  /** A failed caregiver read can be retried, including when the record no longer exists. */
   @Test
-  fun caregiverRetryAfterReadFailure() =
+  fun caregiverEdit_aFailedLoad_canBeRetried_evenOnceTheSymptomIsGone() =
       runTest(dispatcher) {
         repository.observeError = IOException("Read failed")
         val viewModel = caregiverEditing()
@@ -2429,9 +2311,8 @@ class AddSymptomViewModelTest {
         assertEquals(logged.types, viewModel.state.types)
       }
 
-  /** A revoked edit grant clears the draft, and regrant loads the saved entry. */
   @Test
-  fun caregiverEditRevocationShowsAccessFeedbackAndRegrantReloads() =
+  fun caregiverEdit_revoked_clearsTheDraft_andGivenBack_reloadsTheSymptom() =
       runTest(dispatcher) {
         val patient = editor()
         val vm = caregiverEditing(patient = patient)
@@ -2453,35 +2334,26 @@ class AddSymptomViewModelTest {
         assertEquals(logged.notes.orEmpty(), vm.state.notes)
       }
 
-  /** Signing out while a caregiver draft is open clears the patient's details. */
   @Test
-  fun caregiverSignOutClearsOpenDraft() =
+  fun caregiverEdit_signedOutOrRemoved_clearsTheOpenDraft_andSavesNothing() =
       runTest(dispatcher) {
-        val patient = editor()
-        val viewModel = caregiverEditing(patient = patient)
-        viewModel.onStrengthChange(6)
+        // Signed out, the form can't load; removed from the circle, it says editing is unavailable
+        for (signedOut in listOf(true, false)) {
+          val patient = editor()
+          val viewModel = caregiverEditing(patient = patient)
+          viewModel.onStrengthChange(6)
 
-        patient.auth.signOut()
-        advanceUntilIdle()
-        assertTrue(viewModel.state.hasLoadError)
-        assertTrue(viewModel.state.types.isEmpty())
-      }
+          if (signedOut) patient.auth.signOut() else patient.removesTheCaregiver()
+          advanceUntilIdle()
 
-  /** Removing membership clears the open symptom draft and prevents an update. */
-  @Test
-  fun caregiverMembershipRemovalClearsOpenDraft() =
-      runTest(dispatcher) {
-        val patient = editor()
-        val viewModel = caregiverEditing(patient = patient)
-        viewModel.onStrengthChange(6)
-
-        patient.removesTheCaregiver()
-        advanceUntilIdle()
-        assertTrue(viewModel.state.types.isEmpty())
-        assertTrue(viewModel.state.isEditUnavailable)
-        assertFalse(viewModel.state.isNotFound)
-        save(viewModel)
-        assertEquals(listOf(logged), repository.symptoms("patient"))
+          val how = if (signedOut) "signed out" else "removed"
+          assertTrue(how, viewModel.state.types.isEmpty())
+          assertEquals(how, signedOut, viewModel.state.hasLoadError)
+          assertEquals(how, !signedOut, viewModel.state.isEditUnavailable)
+          assertFalse(how, viewModel.state.isNotFound)
+          save(viewModel)
+          assertEquals(how, listOf(logged), repository.symptoms("patient"))
+        }
       }
 
   @Test
@@ -2519,37 +2391,40 @@ class AddSymptomViewModelTest {
         assertNull(saved.editedByName)
       }
 
-  /** Access taken away before an offline edit synchronizes: the server undoes it, and says so. */
   @Test
-  fun caregiverEditRejectedByTheServer_isUndoneAndReported() =
+  fun caregiverEdit_rejectedByTheServer_isUndone_andReported() =
       runTest(dispatcher) {
-        val rejectedWrites = RejectedWrites()
-        val symptoms = FakeSymptomRepository(clock = { current }, rejectedWrites = rejectedWrites)
-        symptoms.serverRejectsWrites = true
-        val viewModel = caregiverEditing(symptoms = symptoms)
+        // Access taken away before an offline edit synchronizes, or the patient deleted the
+        // symptom meanwhile: the server refuses the edit, which can't bring the symptom back
+        for (deleted in listOf(false, true)) {
+          val rejectedWrites = RejectedWrites()
+          val symptoms = FakeSymptomRepository(clock = { current }, rejectedWrites = rejectedWrites)
+          val viewModel = caregiverEditing(symptoms = symptoms)
+          if (deleted) symptoms.deleteSymptom("patient", logged.id)
+          symptoms.serverRejectsWrites = true
 
-        viewModel.onStrengthChange(6)
-        save(viewModel)
-        // Saved on the phone before the server answers, as offline: the strength is written
-        assertEquals(SavePhase.SAVED, viewModel.state.save)
-        assertEquals(
-            mapOf(SymptomType.FATIGUE to 6),
-            symptoms.symptoms("patient").single().strengths,
-        )
-        symptoms.rejectPendingWrites()
+          viewModel.onStrengthChange(6)
+          save(viewModel)
+          // Saved on the phone before the server answers, as offline
+          assertEquals("deleted=$deleted", SavePhase.SAVED, viewModel.state.save)
+          if (!deleted) {
+            val written = symptoms.symptoms("patient").single()
+            assertEquals(mapOf(SymptomType.FATIGUE to 6), written.strengths)
+          }
+          symptoms.rejectPendingWrites()
 
-        assertEquals(listOf(logged), symptoms.symptoms("patient"))
-        assertEquals(1, rejectedWrites.unseen.value)
+          val left = if (deleted) emptyList() else listOf(logged)
+          assertEquals("deleted=$deleted", left, symptoms.symptoms("patient"))
+          assertEquals("deleted=$deleted", 1, rejectedWrites.unseen.value)
+        }
       }
 
-  /**
-   * The patient and the caregiver edit the same symptom: the form saves the whole entry it showed,
-   * so the last save wins, as with the patient's own edits on two phones. Merging field by field
-   * would need the server, which an offline save can't wait for.
-   */
   @Test
   fun bothEditTheSameSymptom_theLastSaveWins() =
       runTest(dispatcher) {
+        // The form saves the whole entry it showed, so the last save wins, as with the patient's
+        // own edits on two phones. Merging field by field would need the server, which an offline
+        // save can't wait for
         val viewModel = caregiverEditing()
 
         // The patient changes the intensity after the caregiver opened the form
@@ -2561,25 +2436,5 @@ class AddSymptomViewModelTest {
         assertEquals("Slept badly", saved.notes)
         assertEquals(logged.intensity, saved.intensity)
         assertEquals("caregiver", saved.editedBy)
-      }
-
-  /** The patient deletes the symptom while the caregiver edits it: the save can't bring it back. */
-  @Test
-  fun symptomDeletedWhileTheCaregiverEditsIt_staysDeleted_andTheRejectionIsReported() =
-      runTest(dispatcher) {
-        val rejectedWrites = RejectedWrites()
-        val symptoms = FakeSymptomRepository(clock = { current }, rejectedWrites = rejectedWrites)
-        val viewModel = caregiverEditing(symptoms = symptoms)
-        symptoms.deleteSymptom("patient", logged.id)
-
-        // Saved on the phone, then refused by the server, which no longer has the symptom
-        symptoms.serverRejectsWrites = true
-        viewModel.onStrengthChange(6)
-        save(viewModel)
-        assertEquals(SavePhase.SAVED, viewModel.state.save)
-        symptoms.rejectPendingWrites()
-
-        assertTrue(symptoms.symptoms("patient").isEmpty())
-        assertEquals(1, rejectedWrites.unseen.value)
       }
 }
