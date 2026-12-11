@@ -99,7 +99,7 @@ private fun medicationOf(lines: List<ClassifiedLine>): ScannedMedication {
   val linesSure = lines.all { it.line.confidence >= SURE }
   // A duration word left in the frequency ("twice a day S days") is a duration that couldn't be
   // read: neither the frequency nor "no duration" can be trusted
-  val unreadDuration = hasUnreadDuration(matchable(frequency).replace(EVERY_FEW_DAYS, ""))
+  val unreadDuration = PrescriptionLexicon.hasUnreadDuration(matchable(frequency))
   val days = duration?.days?.takeIf(Medication::isValidDuration)
   return ScannedMedication(
       name =
@@ -195,20 +195,4 @@ private val RENEWAL =
         RegexOption.IGNORE_CASE,
     )
 
-/**
- * Whether [text] has a day, week or month that isn't part of a frequency ("par jour", "2x/jour").
- */
-private fun hasUnreadDuration(text: String): Boolean =
-    DURATION_WORD.findAll(text).any { !PER.containsMatchIn(text.substring(0, it.range.first)) }
-
-private val DURATION_WORD =
-    Regex("""\b(?:jour|day|semaine|week|mois|month|tag|tage|tagen|woche|wochen|monat|monate)s?\b""")
-private val PER = Regex("""(?:\b(?:par|a|per|every|chaque|each|pro|je|alle) |/)$""")
-
-/** A cycle, which says how often and not for how long: "tous les 21 jours", "every 2 days". */
-private val EVERY_FEW_DAYS =
-    Regex(
-        """\b(?:tous les|toutes les|every|alle)\s+\d+\s*""" +
-            """(?:jour|day|semaine|sem|week|tagen|tage|wochen|woche)s?\b"""
-    )
 private val EDGES = charArrayOf(' ', ',', ';', ':', '.', '-', '·', '•', '–')

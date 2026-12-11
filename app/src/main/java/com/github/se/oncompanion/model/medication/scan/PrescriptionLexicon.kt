@@ -63,6 +63,17 @@ internal object PrescriptionLexicon {
   fun hasDuration(text: String): Boolean = durationsIn(text).any()
 
   /**
+   * Whether [text] still has a day, week or month that isn't part of a frequency ("par jour",
+   * "2x/jour") or a cycle ("tous les 21 jours"): a duration that couldn't be read.
+   */
+  fun hasUnreadDuration(text: String): Boolean {
+    val withoutCycles = text.replace(CYCLE, "")
+    return TIME_WORD.findAll(withoutCycles).any {
+      !PER.containsMatchIn(withoutCycles.substring(0, it.range.first))
+    }
+  }
+
+  /**
    * Whether [text] is the heading that opens the list of medications ("Rp/", "Rx", "Ordonnance").
    */
   fun isListStart(text: String): Boolean = text.trim(*PUNCTUATION) in LIST_STARTS
@@ -109,15 +120,8 @@ internal object PrescriptionLexicon {
   /** The first duration in [text] ("pendant 6 mois" is 180 days, not exact), if any. */
   fun durationIn(text: String): Duration? {
     val match = durationsIn(text).firstOrNull() ?: return null
-    val (number, unit) = match.destructured
-    val days =
-        when {
-          unit.startsWith("sem") || unit.startsWith("week") || unit.startsWith("woche") ->
-              DAYS_IN_A_WEEK
-          unit.startsWith("mois") || unit.startsWith("month") || unit.startsWith("monat") ->
-              DAYS_IN_A_MONTH
-          else -> 1
-        }
+    val (number, word) = match.destructured
+    val days = TimeUnit.entries.first { word in it.words || word in it.shortWords }.days
     // The words before it that go with it: "pendant", and before that "au maximum"
     var start = match.range.first
     DURATION_FOR.find(text.substring(0, start))?.let { start = it.range.first }
@@ -146,6 +150,24 @@ internal object PrescriptionLexicon {
 
   private const val DAYS_IN_A_WEEK = 7
   private const val DAYS_IN_A_MONTH = 30
+
+  /**
+   * A unit a duration or a cycle is counted in, with its words in French, English and German: the
+   * one list durations, cycles and unread durations all read, so a new word is added once.
+   * [shortWords] count only after a number ("3 j", "toutes les 3 sem"): alone, "j" is any letter.
+   */
+  private enum class TimeUnit(
+      val days: Int,
+      val words: List<String>,
+      val shortWords: List<String> = emptyList(),
+  ) {
+    DAY(1, listOf("jour", "day", "tag", "tage", "tagen"), shortWords = listOf("j")),
+    WEEK(DAYS_IN_A_WEEK, listOf("semaine", "week", "woche", "wochen"), shortWords = listOf("sem")),
+    MONTH(DAYS_IN_A_MONTH, listOf("mois", "month", "monat", "monate", "monaten")),
+  }
+
+  /** [words] as the alternatives of a regex; the word boundary after them keeps "tagen" whole. */
+  private fun alternativesOf(words: List<String>): String = words.joinToString("|")
 
   // Not when the words before say when something happens ("dans 10 jours", "in 2 weeks") or how
   // often ("tous les 21 jours")
@@ -246,6 +268,22 @@ internal object PrescriptionLexicon {
   private val DOSE_QUANTITY =
       Regex("""(?<![\p{L}\d.,])(?:\d+(?:[.,]\d+)?|1/2|½|une?|deux|trois|one|two)\s*$FORM\b""")
 
+  private const val EVERY = """tous les|toutes les|every|alle"""
+  /** A cycle, which says how often and not for how long: "tous les 21 jours", "alle 2 Wochen". */
+  private val CYCLE =
+      Regex(
+          """\b(?:$EVERY)\s+\d+\s*(?:""" +
+              alternativesOf(
+                  listOf("h", "heure", "hour") +
+                      listOf(TimeUnit.DAY, TimeUnit.WEEK).flatMap { it.words + it.shortWords }
+              ) +
+              """)s?\b"""
+      )
+  /** A day, week or month without its number: unread if it isn't "par jour" or "2x/jour". */
+  private val TIME_WORD =
+      Regex("""\b(?:""" + alternativesOf(TimeUnit.entries.flatMap { it.words }) + """)s?\b""")
+  private val PER = Regex("""(?:\b(?:par|a|per|every|chaque|each|pro|je|alle) |/)$""")
+
   private val FREQUENCIES =
       listOf(
           Regex("""(?<![\d-])\d\s*-\s*\d\s*-\s*\d(?:\s*-\s*\d)?(?![\d-])"""),
@@ -255,9 +293,7 @@ internal object PrescriptionLexicon {
           Regex("""\b(?:bid|tid|qid|qd|q\d+h)\b"""),
           Regex("""\b(?:once|twice|three times|\d+ times)\s+(?:a|per)\s+(?:day|week)\b"""),
           // Also days and weeks: chemotherapy cycles ("tous les 21 jours", "toutes les 3 semaines")
-          Regex(
-              """\b(?:tous les|toutes les|every)\s+\d+\s*(?:h|heure|hour|jour|day|semaine|sem|week)s?\b"""
-          ),
+          CYCLE,
           Regex("""\b(?:matin|midi|soir|coucher|morning|noon|evening|night|bedtime)\b"""),
           Regex("""\b(?:par jour|a day|per day|daily|taglich|pro tag)\b"""),
           Regex("""\b(?:morgens|mittags|abends|zur nacht|bei bedarf)\b"""),
@@ -268,12 +304,12 @@ internal object PrescriptionLexicon {
 
   private val DURATION =
       Regex(
-          """(?<!\d)(\d+)\s*""" +
-              """(jour|j|day|semaine|sem|week|mois|month|tagen|tage|tag|wochen|woche|monaten|monate|monat)""" +
-              """s?\b"""
+          """(?<!\d)(\d+)\s*(""" +
+              alternativesOf(TimeUnit.entries.flatMap { it.words + it.shortWords }) +
+              """)s?\b"""
       )
   // As whole words, so "le matin 3 jours" is a duration
-  private val WHEN_OR_HOW_OFTEN = Regex("""\b(?:dans|in|tous les|toutes les|every|alle)\s$""")
+  private val WHEN_OR_HOW_OFTEN = Regex("""\b(?:dans|in|$EVERY)\s$""")
   private val DURATION_FOR = Regex("""\b(?:pendant|pdt|durant|for|sur|x|wahrend|fur)\s+$""")
   private val DURATION_MAXIMUM_AFTER =
       Regex("""^\s*(?:au maximum|maximum|max\.?|at most|maximal|hochstens)(?![a-z])""")
