@@ -376,7 +376,7 @@ class PrescriptionLexiconTest {
 
   @Test
   fun durationsCyclesAndUnreadDurationsShareTheSameWords() {
-    // Words that durations, cycles and unread durations didn't all know before they shared a list
+    // German words and short forms: durations, cycles and unread durations must all know them
     assertAll(
         PrescriptionLexicon::hasFrequency,
         true,
