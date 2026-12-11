@@ -57,6 +57,31 @@ class CareCircleMemberFormViewModelTest {
 
   private val dispatcher = StandardTestDispatcher()
   private val ownerUid = "uid-owner"
+  private val now = Instant.parse("2026-11-04T10:00:00Z")
+
+  /** How far the phone's clock jumped ahead, e.g. while it slept and no timer ran. */
+  private var clockJump = Duration.ZERO
+
+  /** [now] when each test starts, then moving with the test's virtual time and [clockJump]. */
+  private val clock =
+      object : Clock() {
+        override fun instant(): Instant =
+            now.plusMillis(dispatcher.scheduler.currentTime).plus(clockJump)
+
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+
+        override fun withZone(zone: ZoneId?): Clock = this
+      }
+
+  private val marc =
+      CareCircleMember(
+          uid = "marc",
+          firstName = "Marc",
+          familyName = "Dubois",
+          relationship = Relationship.SON,
+          permissions = setOf(CarePermission.PLANNING, CarePermission.EVENTS),
+          email = "marc.dubois@email.com",
+      )
 
   private val invites = FakeCareCircleInviteRepository().apply { nextInviteCode = { "K7M2PQ9XRT" } }
   private val profiles =
@@ -64,6 +89,11 @@ class CareCircleMemberFormViewModelTest {
         seed(UserProfile(uid = ownerUid, role = Role.PATIENT, firstName = "Anne"))
       }
   private val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = ownerUid) })
+  private val circle = FakeCareCircleRepository().apply { setMembers(ownerUid, listOf(marc)) }
+
+  /** The warnings for Paul's invitation, from [inviteFor]. */
+  private val paulPending = EmailAlreadyInCircle.PendingInvite("Paul", "INVITEPAUL")
+  private val paulExpired = EmailAlreadyInCircle.ExpiredInvite("Paul", "INVITEPAUL")
 
   @Before
   fun setUp() {
@@ -77,8 +107,28 @@ class CareCircleMemberFormViewModelTest {
     Dispatchers.resetMain()
   }
 
-  private fun viewModel(authRepository: AuthRepository = auth) =
-      CareCircleMemberFormViewModel(invites, profiles, authRepository, circle, clock = clock)
+  /** The add form, wired to the fakes and the test's clock. */
+  private fun viewModel(
+      authRepository: AuthRepository = auth,
+      inviteRepository: CareCircleInviteRepository = invites,
+      profileRepository: UserProfileRepository = profiles,
+      careCircleRepository: CareCircleRepository = circle,
+  ) =
+      CareCircleMemberFormViewModel(
+          inviteRepository,
+          profileRepository,
+          authRepository,
+          careCircleRepository,
+          clock = clock,
+      )
+
+  /** The edit form of [memberUid], on the phone's own clock: editing never compares emails. */
+  private fun editViewModel(memberUid: String = marc.uid, authRepository: AuthRepository = auth) =
+      CareCircleMemberFormViewModel(invites, profiles, authRepository, circle, memberUid)
+
+  /** Marc, seeing, adding to, and editing and deleting in [sections]. */
+  private fun marcIn(sections: Set<CarePermission>) =
+      marc.copy(permissions = sections, canAdd = sections, canEditAndDelete = sections)
 
   /** Fills in a complete form: Julie Martin, daughter, julie@example.com. */
   private fun CareCircleMemberFormViewModel.fill() {
@@ -93,6 +143,33 @@ class CareCircleMemberFormViewModelTest {
     advanceUntilIdle()
   }
 
+  private fun inviteFor(
+      email: String?,
+      firstName: String = "Paul",
+      inviteCode: String = "INVITEPAUL",
+      createdAt: Instant? = now,
+  ) =
+      CareCircleInvite(
+          inviteCode = inviteCode,
+          ownerUid = ownerUid,
+          ownerFirstName = "Anne",
+          details = CareCircleMemberDetails(firstName = firstName),
+          email = email,
+          createdAt = createdAt,
+      )
+
+  /**
+   * The add form once it has read the circle. Not [advanceUntilIdle]: that would also run the
+   * expiry timer, days ahead.
+   */
+  private fun TestScope.loadedViewModel() = viewModel().also { runCurrent() }
+
+  /** Types [email], then lets the form compare it with the circle. */
+  private fun TestScope.typeEmail(viewModel: CareCircleMemberFormViewModel, email: String) {
+    viewModel.onEmailChange(email)
+    runCurrent()
+  }
+
   @Test
   fun newForm_isEmpty_withEveryAccessOff_andCantBeSaved() {
     val state = viewModel().uiState.value
@@ -105,7 +182,7 @@ class CareCircleMemberFormViewModelTest {
   }
 
   @Test
-  fun canSave_needsBothAFirstNameAndARelationship() {
+  fun canSave_needsBothAFirstNameAndARelationship_andAFirstNameIsTouchedOnceChanged() {
     val viewModel = viewModel()
     viewModel.onFirstNameChange("Julie")
     assertTrue(viewModel.uiState.value.missingRelationship)
@@ -113,20 +190,12 @@ class CareCircleMemberFormViewModelTest {
 
     viewModel.onFirstNameChange("  ")
     viewModel.onRelationshipChange(Relationship.OTHER)
+    assertTrue(viewModel.uiState.value.firstNameTouched)
     assertTrue(viewModel.uiState.value.missingFirstName)
     assertFalse(viewModel.uiState.value.canSave)
 
     viewModel.onFirstNameChange("Julie")
     assertTrue(viewModel.uiState.value.canSave)
-  }
-
-  @Test
-  fun firstName_isTouchedOnceChanged() {
-    val viewModel = viewModel()
-    viewModel.onFirstNameChange("J")
-    viewModel.onFirstNameChange("")
-    assertTrue(viewModel.uiState.value.firstNameTouched)
-    assertTrue(viewModel.uiState.value.missingFirstName)
   }
 
   @Test
@@ -228,6 +297,11 @@ class CareCircleMemberFormViewModelTest {
         assertEquals("K7M2PQ9XRT", state.savedInviteCode)
         assertFalse(state.saveFailed)
         assertFalse(state.canSave)
+
+        viewModel.consumeSaved()
+
+        assertEquals(SavePhase.EDITING, viewModel.uiState.value.save)
+        assertNull(viewModel.uiState.value.savedInviteCode)
       }
 
   @Test
@@ -256,22 +330,12 @@ class CareCircleMemberFormViewModelTest {
       }
 
   @Test
-  fun doubleTap_createsOneInvite() =
+  fun doubleTap_createsOneInvite_andFieldsCantChangeWhileSaving() =
       runTest(dispatcher) {
         val viewModel = viewModel()
         viewModel.fill()
         viewModel.save()
         assertEquals(SavePhase.SAVING, viewModel.uiState.value.save)
-        viewModel.save()
-        advanceUntilIdle()
-        assertEquals(1, invites.created.size)
-      }
-
-  @Test
-  fun fields_cantChangeWhileSaving() =
-      runTest(dispatcher) {
-        val viewModel = viewModel()
-        viewModel.fill()
         viewModel.save()
         viewModel.onFirstNameChange("Bruno")
         viewModel.onPermissionChange(CarePermission.EVENTS, true)
@@ -282,7 +346,7 @@ class CareCircleMemberFormViewModelTest {
       }
 
   @Test
-  fun saveError_keepsTheDraft_andTheNextEditClearsIt() =
+  fun saveError_keepsTheDraft_theNextEditClearsIt_andItCanBeRetried() =
       runTest(dispatcher) {
         invites.createError = IllegalStateException("boom")
         val viewModel = viewModel()
@@ -299,6 +363,11 @@ class CareCircleMemberFormViewModelTest {
 
         viewModel.onFamilyNameChange("Dupont")
         assertFalse(viewModel.uiState.value.saveFailed)
+
+        invites.createError = null
+        saved(viewModel)
+        assertEquals("Dupont", invites.created.single().details.familyName)
+        assertEquals(SavePhase.SAVED, viewModel.uiState.value.save)
       }
 
   // Only runCurrent: no virtual time passes, so a timeout can't be what unlocks the form
@@ -318,8 +387,7 @@ class CareCircleMemberFormViewModelTest {
                 invites.createInvite(ownerUid, ownerFirstName, details, email)
               }
             }
-        val viewModel =
-            CareCircleMemberFormViewModel(stoppable, profiles, auth, circle, clock = clock)
+        val viewModel = viewModel(inviteRepository = stoppable)
         runCurrent()
         viewModel.fill()
         viewModel.save()
@@ -343,64 +411,32 @@ class CareCircleMemberFormViewModelTest {
       }
 
   @Test
-  fun saveError_canBeRetried() =
+  fun aProfileOrSignedInUserThatCantBeRead_isASaveError() =
       runTest(dispatcher) {
-        invites.createError = IllegalStateException("boom")
-        val viewModel = viewModel()
-        viewModel.fill()
-        saved(viewModel)
-
-        invites.createError = null
-        saved(viewModel)
-
-        assertEquals(1, invites.created.size)
-        assertEquals(SavePhase.SAVED, viewModel.uiState.value.save)
-      }
-
-  @Test
-  fun missingProfile_isASaveError() =
-      runTest(dispatcher) {
-        val viewModel =
-            CareCircleMemberFormViewModel(invites, FakeUserProfileRepository(), auth, circle)
-        viewModel.fill()
-        saved(viewModel)
-        assertTrue(viewModel.uiState.value.saveFailed)
-        assertTrue(invites.created.isEmpty())
-      }
-
-  @Test
-  fun unreadableProfile_isASaveError() =
-      runTest(dispatcher) {
-        profiles.getProfileError = IllegalStateException("boom")
-        val viewModel = viewModel()
-        viewModel.fill()
-        saved(viewModel)
-        assertTrue(viewModel.uiState.value.saveFailed)
-        assertTrue(invites.created.isEmpty())
-      }
-
-  @Test
-  fun nobodySignedIn_isASaveError() =
-      runTest(dispatcher) {
-        val viewModel = viewModel(authRepository = FakeAuthRepository())
-        viewModel.fill()
-        saved(viewModel)
-        assertTrue(viewModel.uiState.value.saveFailed)
-        assertTrue(invites.created.isEmpty())
-      }
-
-  @Test
-  fun unreadableSignedInUser_isASaveError() =
-      runTest(dispatcher) {
-        val broken =
+        val brokenUser =
             object : AuthRepository by auth {
               override val currentUser: AuthUser?
                 get() = throw IllegalStateException("boom")
             }
-        val viewModel = viewModel(authRepository = broken)
-        viewModel.fill()
-        saved(viewModel)
-        assertTrue(viewModel.uiState.value.saveFailed)
+        val cases: List<Pair<String, () -> CareCircleMemberFormViewModel>> =
+            listOf(
+                "missing profile" to { viewModel(profileRepository = FakeUserProfileRepository()) },
+                "nobody signed in" to { viewModel(authRepository = FakeAuthRepository()) },
+                "unreadable signed-in user" to { viewModel(authRepository = brokenUser) },
+                // Last: it breaks the shared profiles
+                "unreadable profile" to
+                    {
+                      profiles.getProfileError = IllegalStateException("boom")
+                      viewModel()
+                    },
+            )
+        for ((case, create) in cases) {
+          val viewModel = create()
+          viewModel.fill()
+          saved(viewModel)
+          assertTrue(case, viewModel.uiState.value.saveFailed)
+          assertTrue(case, invites.created.isEmpty())
+        }
       }
 
   @Test
@@ -413,70 +449,14 @@ class CareCircleMemberFormViewModelTest {
 
               override suspend fun getProfile(uid: String) = error("Asked the server")
             }
-        val viewModel = CareCircleMemberFormViewModel(invites, cachedOnly, auth, circle)
+        val viewModel = viewModel(profileRepository = cachedOnly)
         viewModel.fill()
         saved(viewModel)
         assertEquals("Annie", invites.created.single().ownerFirstName)
       }
 
-  @Test
-  fun consumeSaved_returnsToEditingAndClearsTheInviteCode() =
-      runTest(dispatcher) {
-        val viewModel = viewModel()
-        viewModel.fill()
-        saved(viewModel)
-
-        viewModel.consumeSaved()
-
-        assertEquals(SavePhase.EDITING, viewModel.uiState.value.save)
-        assertNull(viewModel.uiState.value.savedInviteCode)
-      }
-
   // ---- inviting someone already in the circle ----
   // Who matches is tested on emailAlreadyInCircle; these tests check how the form uses it.
-
-  private val now = Instant.parse("2026-11-04T10:00:00Z")
-
-  /** How far the phone's clock jumped ahead, e.g. while it slept and no timer ran. */
-  private var clockJump = Duration.ZERO
-
-  /** [now] when each test starts, then moving with the test's virtual time and [clockJump]. */
-  private val clock =
-      object : Clock() {
-        override fun instant(): Instant =
-            now.plusMillis(dispatcher.scheduler.currentTime).plus(clockJump)
-
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-
-        override fun withZone(zone: ZoneId?): Clock = this
-      }
-
-  private fun inviteFor(
-      email: String?,
-      firstName: String = "Paul",
-      inviteCode: String = "INVITEPAUL",
-      createdAt: Instant? = now,
-  ) =
-      CareCircleInvite(
-          inviteCode = inviteCode,
-          ownerUid = ownerUid,
-          ownerFirstName = "Anne",
-          details = CareCircleMemberDetails(firstName = firstName),
-          email = email,
-          createdAt = createdAt,
-      )
-
-  /**
-   * The add form once it has read the circle. Not [advanceUntilIdle]: that would also run the
-   * expiry timer, days ahead.
-   */
-  private fun TestScope.loadedViewModel() = viewModel().also { runCurrent() }
-
-  /** Types [email], then lets the form compare it with the circle. */
-  private fun TestScope.typeEmail(viewModel: CareCircleMemberFormViewModel, email: String) {
-    viewModel.onEmailChange(email)
-    runCurrent()
-  }
 
   @Test
   fun anEmailAlreadyInTheCircle_isRefused_andTheFormNeverWritesForIt() =
@@ -491,13 +471,9 @@ class CareCircleMemberFormViewModelTest {
                       listOf(marc.copy(firstName = "Paul", email = "paul@example.com")),
                   )
                 } to EmailAlreadyInCircle.Member("Paul"),
-                {
-                  invites.setInvites(listOf(inviteFor("paul@example.com")))
-                } to EmailAlreadyInCircle.PendingInvite("Paul", "INVITEPAUL"),
+                { invites.setInvites(listOf(inviteFor("paul@example.com"))) } to paulPending,
                 // Not renewed from the form: its details may differ from what the form holds
-                {
-                  invites.setInvites(listOf(expired))
-                } to EmailAlreadyInCircle.ExpiredInvite("Paul", "INVITEPAUL"),
+                { invites.setInvites(listOf(expired)) } to paulExpired,
             )
         for ((setUpCircle, expected) in cases) {
           invites.setInvites(emptyList())
@@ -534,13 +510,8 @@ class CareCircleMemberFormViewModelTest {
             )) {
           typeEmail(viewModel, typed)
 
-          val state = viewModel.uiState.value
-          assertEquals(
-              typed,
-              EmailAlreadyInCircle.PendingInvite("Paul", "INVITEPAUL"),
-              state.duplicate,
-          )
-          assertFalse(typed, state.canSave)
+          assertEquals(typed, paulPending, viewModel.uiState.value.duplicate)
+          assertFalse(typed, viewModel.uiState.value.canSave)
         }
       }
 
@@ -574,8 +545,7 @@ class CareCircleMemberFormViewModelTest {
               object : CareCircleRepository by circle {
                 override fun observeMembers(ownerUid: String) = members
               }
-          val viewModel =
-              CareCircleMemberFormViewModel(invites, profiles, auth, unread, clock = clock)
+          val viewModel = viewModel(careCircleRepository = unread)
           viewModel.fill()
           val invitesBefore = invites.created.size
 
@@ -641,36 +611,26 @@ class CareCircleMemberFormViewModelTest {
       }
 
   @Test
-  fun changingTheEmail_liftsTheRefusal() =
+  fun aNewEmail_dropsTheWarningAtOnce_andLiftsTheRefusal_butTheSameEmailKeepsIt() =
       runTest(dispatcher) {
         invites.setInvites(listOf(inviteFor("paul@example.com")))
         val viewModel = loadedViewModel()
         viewModel.fill()
         typeEmail(viewModel, "paul@example.com")
+        assertEquals(paulPending, viewModel.uiState.value.duplicate)
         assertFalse(viewModel.uiState.value.canSave)
-
-        typeEmail(viewModel, "paul.other@example.com")
-
-        assertNull(viewModel.uiState.value.duplicate)
-        assertTrue(viewModel.uiState.value.canSave)
-      }
-
-  @Test
-  fun aNewEmail_dropsTheOldWarningAtOnce_butTheSameEmailKeepsIt() =
-      runTest(dispatcher) {
-        invites.setInvites(listOf(inviteFor("paul@example.com")))
-        val viewModel = loadedViewModel()
-        typeEmail(viewModel, "paul@example.com")
-        val warning = EmailAlreadyInCircle.PendingInvite("Paul", "INVITEPAUL")
-        assertEquals(warning, viewModel.uiState.value.duplicate)
 
         // E.g. typing past the length limit
         typeEmail(viewModel, "paul@example.com")
-        assertEquals(warning, viewModel.uiState.value.duplicate)
+        assertEquals(paulPending, viewModel.uiState.value.duplicate)
 
         // Before the form has compared the new email with the circle
         viewModel.onEmailChange("paul@example.co")
         assertNull(viewModel.uiState.value.duplicate)
+
+        typeEmail(viewModel, "paul.other@example.com")
+        assertNull(viewModel.uiState.value.duplicate)
+        assertTrue(viewModel.uiState.value.canSave)
       }
 
   @Test
@@ -683,10 +643,7 @@ class CareCircleMemberFormViewModelTest {
 
         invites.setInvites(listOf(inviteFor("paul@example.com")))
         runCurrent()
-        assertEquals(
-            EmailAlreadyInCircle.PendingInvite("Paul", "INVITEPAUL"),
-            viewModel.uiState.value.duplicate,
-        )
+        assertEquals(paulPending, viewModel.uiState.value.duplicate)
         assertFalse(viewModel.uiState.value.canSave)
 
         invites.setInvites(emptyList())
@@ -696,29 +653,7 @@ class CareCircleMemberFormViewModelTest {
       }
 
   @Test
-  fun anInvitationExpiringWhileTheFormIsOpen_isShownExpired() =
-      runTest(dispatcher) {
-        val untilExpiry = Duration.ofHours(1)
-        val createdAt = now.minus(CareCircleInvite.VALIDITY).plus(untilExpiry)
-        invites.setInvites(listOf(inviteFor("paul@example.com", createdAt = createdAt)))
-        val viewModel = loadedViewModel()
-        typeEmail(viewModel, "paul@example.com")
-        assertEquals(
-            EmailAlreadyInCircle.PendingInvite("Paul", "INVITEPAUL"),
-            viewModel.uiState.value.duplicate,
-        )
-
-        // The timer wakes up just after the expiry
-        advanceTimeBy(untilExpiry.toMillis() + 1)
-        runCurrent()
-        assertEquals(
-            EmailAlreadyInCircle.ExpiredInvite("Paul", "INVITEPAUL"),
-            viewModel.uiState.value.duplicate,
-        )
-      }
-
-  @Test
-  fun theExpiryTimer_followsTheEmailBeingTyped() =
+  fun anInvitationExpiringWhileTheFormIsOpen_isShownExpired_forTheEmailBeingTyped() =
       runTest(dispatcher) {
         val validFor = Duration.ofHours(1)
         val createdAt = now.minus(CareCircleInvite.VALIDITY).plus(validFor)
@@ -728,17 +663,12 @@ class CareCircleMemberFormViewModelTest {
         assertNull(viewModel.uiState.value.duplicate)
 
         typeEmail(viewModel, "paul@example.com")
-        assertEquals(
-            EmailAlreadyInCircle.PendingInvite("Paul", "INVITEPAUL"),
-            viewModel.uiState.value.duplicate,
-        )
+        assertEquals(paulPending, viewModel.uiState.value.duplicate)
 
+        // The timer wakes up just after the expiry
         advanceTimeBy(validFor.toMillis() + 1)
         runCurrent()
-        assertEquals(
-            EmailAlreadyInCircle.ExpiredInvite("Paul", "INVITEPAUL"),
-            viewModel.uiState.value.duplicate,
-        )
+        assertEquals(paulExpired, viewModel.uiState.value.duplicate)
       }
 
   @Test
@@ -750,18 +680,12 @@ class CareCircleMemberFormViewModelTest {
 
         // The phone slept past the expiry: no timer ran
         clockJump = CareCircleInvite.VALIDITY
-        assertEquals(
-            EmailAlreadyInCircle.PendingInvite("Paul", "INVITEPAUL"),
-            viewModel.uiState.value.duplicate,
-        )
+        assertEquals(paulPending, viewModel.uiState.value.duplicate)
 
         viewModel.refreshExpiry()
         runCurrent()
 
-        assertEquals(
-            EmailAlreadyInCircle.ExpiredInvite("Paul", "INVITEPAUL"),
-            viewModel.uiState.value.duplicate,
-        )
+        assertEquals(paulExpired, viewModel.uiState.value.duplicate)
       }
 
   @Test
@@ -780,10 +704,7 @@ class CareCircleMemberFormViewModelTest {
         invites.setInvites(listOf(inviteFor("paul@example.com")))
         val viewModel = loadedViewModel()
         typeEmail(viewModel, "paul@example.com")
-        assertEquals(
-            EmailAlreadyInCircle.PendingInvite("Paul", "INVITEPAUL"),
-            viewModel.uiState.value.duplicate,
-        )
+        assertEquals(paulPending, viewModel.uiState.value.duplicate)
       }
 
   @Test
@@ -838,17 +759,6 @@ class CareCircleMemberFormViewModelTest {
 
   // ---- editing a member ----
 
-  private val marc =
-      CareCircleMember(
-          uid = "marc",
-          firstName = "Marc",
-          familyName = "Dubois",
-          relationship = Relationship.SON,
-          permissions = setOf(CarePermission.PLANNING, CarePermission.EVENTS),
-          email = "marc.dubois@email.com",
-      )
-  private val circle = FakeCareCircleRepository().apply { setMembers(ownerUid, listOf(marc)) }
-
   @Test
   fun edit_neverComparesTheEmail() =
       runTest(dispatcher) {
@@ -863,9 +773,6 @@ class CareCircleMemberFormViewModelTest {
         // Only the member being edited is read, not the whole circle
         assertEquals(listOf(ownerUid), circle.observedOwners)
       }
-
-  private fun editViewModel(memberUid: String = marc.uid, authRepository: AuthRepository = auth) =
-      CareCircleMemberFormViewModel(invites, profiles, authRepository, circle, memberUid)
 
   @Test
   fun edit_isLoadingAtFirst_thenFilledInWithTheMember() =
@@ -891,24 +798,22 @@ class CareCircleMemberFormViewModelTest {
       }
 
   @Test
-  fun edit_memberWhoAddsSymptoms_keepsItWhenSavingOtherChanges() =
+  fun edit_memberWhoAddsAndEdits_keepsBothWhenSavingOtherChanges() =
       runTest(dispatcher) {
-        val sophie =
-            marc.copy(
-                uid = "sophie",
-                permissions = setOf(CarePermission.SYMPTOMS),
-                canAdd = setOf(CarePermission.SYMPTOMS),
-            )
-        circle.setMembers(ownerUid, listOf(marc, sophie))
-        val viewModel = editViewModel(sophie.uid)
+        val symptoms = setOf(CarePermission.SYMPTOMS)
+        circle.setMembers(ownerUid, listOf(marcIn(symptoms)))
+        val viewModel = editViewModel()
         advanceUntilIdle()
-        assertEquals(setOf(CarePermission.SYMPTOMS), viewModel.uiState.value.canAdd)
+        assertEquals(symptoms, viewModel.uiState.value.canAdd)
+        assertEquals(symptoms, viewModel.uiState.value.canEditAndDelete)
         assertTrue(viewModel.uiState.value.unchanged)
 
-        viewModel.onFirstNameChange("Sophie")
+        viewModel.onFirstNameChange("Marco")
         saved(viewModel)
 
-        assertEquals(setOf(CarePermission.SYMPTOMS), circle.updated.single().second.canAdd)
+        val details = circle.updated.single().second
+        assertEquals(symptoms, details.canAdd)
+        assertEquals(symptoms, details.canEditAndDelete)
       }
 
   @Test
@@ -939,23 +844,21 @@ class CareCircleMemberFormViewModelTest {
       }
 
   @Test
-  fun edit_memberWithBlankLastName_isUnchangedOnceFilledIn() =
+  fun edit_memberWithBlankOrNoLastName_isFilledInEmpty_andUnchanged() =
       runTest(dispatcher) {
-        circle.setMembers(ownerUid, listOf(marc.copy(familyName = " ")))
-        val viewModel = editViewModel()
-        advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.unchanged)
-        assertFalse(viewModel.uiState.value.canSave)
-      }
-
-  @Test
-  fun edit_memberWithoutLastNameOrEmail_isFilledInWithEmptyFields() =
-      runTest(dispatcher) {
-        circle.setMembers(ownerUid, listOf(marc.copy(familyName = null, email = null)))
-        val viewModel = editViewModel()
-        advanceUntilIdle()
-        assertEquals("", viewModel.uiState.value.familyName)
-        assertEquals("", viewModel.uiState.value.email)
+        for (member in
+            listOf(marc.copy(familyName = " "), marc.copy(familyName = null, email = null))) {
+          circle.setMembers(ownerUid, listOf(member))
+          val viewModel = editViewModel()
+          advanceUntilIdle()
+          val state = viewModel.uiState.value
+          assertTrue("$member", state.unchanged)
+          assertFalse("$member", state.canSave)
+          if (member.email == null) {
+            assertEquals("", state.familyName)
+            assertEquals("", state.email)
+          }
+        }
       }
 
   @Test
@@ -1020,7 +923,7 @@ class CareCircleMemberFormViewModelTest {
       }
 
   @Test
-  fun edit_memberNotInTheCircle_isNotFound() =
+  fun edit_memberNotInTheCircle_orRemovedWhileEditing_isNotFound() =
       runTest(dispatcher) {
         val viewModel = editViewModel(memberUid = "someone")
         advanceUntilIdle()
@@ -1029,16 +932,12 @@ class CareCircleMemberFormViewModelTest {
         assertFalse(state.isLoading)
         assertFalse(state.showsForm)
         assertFalse(state.canSave)
-      }
 
-  @Test
-  fun edit_memberRemovedWhileEditing_isNotFound() =
-      runTest(dispatcher) {
-        val viewModel = editViewModel()
+        val removed = editViewModel()
         advanceUntilIdle()
         circle.setMembers(ownerUid, emptyList())
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.notFound)
+        assertTrue(removed.uiState.value.notFound)
       }
 
   @Test
@@ -1122,10 +1021,7 @@ class CareCircleMemberFormViewModelTest {
   fun stoppingAddingOrSharing_alsoStopsEditingAndDeleting_inThatSectionOnly() =
       runTest(dispatcher) {
         val all = CareCircleMemberDetails.ADDABLE_SECTIONS
-        circle.setMembers(
-            ownerUid,
-            listOf(marc.copy(permissions = all, canAdd = all, canEditAndDelete = all)),
-        )
+        circle.setMembers(ownerUid, listOf(marcIn(all)))
         val viewModel = editViewModel()
         advanceUntilIdle()
         assertEquals(all, viewModel.uiState.value.canEditAndDelete)
@@ -1144,34 +1040,10 @@ class CareCircleMemberFormViewModelTest {
       }
 
   @Test
-  fun edit_savesEditingAndDeleting_andKeepsItWhenSavingOtherChanges() =
-      runTest(dispatcher) {
-        val symptoms = setOf(CarePermission.SYMPTOMS)
-        circle.setMembers(
-            ownerUid,
-            listOf(
-                marc.copy(permissions = symptoms, canAdd = symptoms, canEditAndDelete = symptoms)
-            ),
-        )
-        val viewModel = editViewModel()
-        advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.unchanged)
-
-        viewModel.onFirstNameChange("Marco")
-        saved(viewModel)
-        assertEquals(symptoms, circle.updated.last().second.canEditAndDelete)
-      }
-
-  @Test
   fun edit_turningEditingAndDeletingOff_isAChangeToSave() =
       runTest(dispatcher) {
         val planning = setOf(CarePermission.PLANNING)
-        circle.setMembers(
-            ownerUid,
-            listOf(
-                marc.copy(permissions = planning, canAdd = planning, canEditAndDelete = planning)
-            ),
-        )
+        circle.setMembers(ownerUid, listOf(marcIn(planning)))
         val viewModel = editViewModel()
         advanceUntilIdle()
 
