@@ -16,8 +16,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -192,6 +192,21 @@ class OverviewScreenTest {
 
   private val loaded = OverviewUiState(now = morning, isLoading = false)
 
+  /** What [setContent] shows; a test changes it to show another state. */
+  private var state by mutableStateOf(loaded)
+
+  /** The patient whose care [setContent] shows, or `null` for the patient's own Overview. */
+  private var caregiverOf by mutableStateOf<String?>(null)
+
+  /** The theme [setContent] draws in: light, dark, or `null` for no app theme. */
+  private var darkTheme by mutableStateOf<Boolean?>(null)
+
+  /** The boat [setContent] shows on the lake. */
+  private var lakeBoat by mutableStateOf<BoatTone?>(null)
+
+  /** What the user asked [setContent]'s Overview for, in order (e.g. "planning", "tick id-a"). */
+  private val asked = mutableListOf<String>()
+
   /** Records the routes it is asked to open instead of navigating. */
   private class RecordingNavigationActions(navController: NavHostController) :
       NavigationActions(navController) {
@@ -213,25 +228,50 @@ class OverviewScreenTest {
     }
   }
 
+  /** Shows [OverviewContent] with [state], set to [shown], recording each tap in [asked]. */
   private fun setContent(
-      state: OverviewUiState,
-      onRetry: () -> Unit = {},
-      caregiverOf: String? = null,
+      shown: OverviewUiState = state,
+      bottomBar: @Composable () -> Unit = {},
+      circleButton: CareCircleButtonState? = null,
   ) {
+    state = shown
     composeTestRule.setContent {
-      OverviewContent(
-          uiState = state,
-          onShortcutClick = {},
-          onOpenPlanning = {},
-          onOpenAppointment = {},
-          onRetry = onRetry,
-          caregiverOf = caregiverOf,
-      )
+      val content: @Composable () -> Unit = {
+        OverviewContent(
+            uiState = state,
+            onShortcutClick = { asked += "shortcut $it" },
+            onOpenPlanning = { asked += "planning" },
+            onOpenAppointment = { asked += "appointment $it" },
+            onRetry = { asked += "retry" },
+            onOpenEvent = { asked += "event $it" },
+            onSpeak = { asked += "speak" },
+            onTickDose = { asked += "tick $it" },
+            onOpenDoses = { asked += "doses $it" },
+            caregiverOf = caregiverOf,
+            bottomBar = bottomBar,
+            circleButton = circleButton,
+            onOpenCircle = { asked += "circle" },
+            lakeBoat = lakeBoat,
+        )
+      }
+      when (val dark = darkTheme) {
+        null -> content()
+        else -> OncompanionTheme(darkTheme = dark, content = content)
+      }
     }
   }
 
-  /** The caregiver's day, which keeps the appointment card and the "Today" list. */
-  private fun setCaregiverDay(state: OverviewUiState) = setContent(state, caregiverOf = "Anne")
+  /** The caregiver's Overview of Anne's day, which keeps the appointment card and the list. */
+  private fun setCaregiverContent(shown: OverviewUiState = loaded) {
+    caregiverOf = "Anne"
+    setContent(shown)
+  }
+
+  /** Shows [shown] in the content already set, once it is drawn. */
+  private fun show(shown: OverviewUiState) {
+    state = shown
+    composeTestRule.waitForIdle()
+  }
 
   /** The patient's circle at [morning]: Marc in it, and the prescriptions he [added]. */
   private fun circle(
@@ -242,6 +282,19 @@ class OverviewScreenTest {
           now = morning.toInstant(ZoneOffset.UTC),
           added = added,
           members = members ?: listOf(CareCircleMember("marc", "Marc")),
+      )
+
+  /** The Overview's ViewModel on [planning] at [clock], with the doses and journal by default. */
+  private fun viewModel(
+      planning: FakePlanningRepository = FakePlanningRepository(),
+      clock: Clock = clockAt(morning),
+  ) =
+      OverviewViewModel(
+          authRepository = FakeAuthRepository(),
+          profileRepository = FakeUserProfileRepository(),
+          observePlanning = ownPlanning(planning),
+          clock = clock,
+          zoneId = ZoneOffset.UTC,
       )
 
   private fun setOverviewScreen(
@@ -282,39 +335,44 @@ class OverviewScreenTest {
     return navigationActions
   }
 
+  /**
+   * Shows [viewModel]'s Overview and checks it with [before], then rotates the phone, which
+   * recreates the activity while the ViewModel survives, and checks it with [after].
+   */
+  private fun acrossARotation(viewModel: OverviewViewModel, before: () -> Unit, after: () -> Unit) {
+    val show = {
+      composeTestRule.activity.setContent {
+        OverviewScreen(
+            navigationActions =
+                RecordingNavigationActions(TestNavHostController(LocalContext.current)),
+            viewModel = viewModel,
+        )
+      }
+    }
+    composeTestRule.runOnUiThread(show)
+    before()
+    composeTestRule.activityRule.scenario.recreate()
+    composeTestRule.runOnUiThread(show)
+    after()
+  }
+
   // ----- Greeting -----
 
   @Test
-  fun greeting_usesTheTimeOfDay_andTheFirstName() {
-    var state by mutableStateOf(loaded.copy(firstName = "Alex"))
-    composeTestRule.setContent {
-      OverviewContent(
-          uiState = state,
-          onShortcutClick = {},
-          onOpenPlanning = {},
-          onOpenAppointment = {},
-          onRetry = {},
-      )
-    }
+  fun greeting_usesTheTimeOfDay_andTheFirstName_withTodaysDate() {
+    setContent()
+    // (hour, first name) to the greeting
     listOf(
-            9 to R.string.overview_greeting_morning_name,
-            15 to R.string.overview_greeting_afternoon_name,
-            20 to R.string.overview_greeting_evening_name,
+            (9 to "Alex") to context.getString(R.string.overview_greeting_morning_name, "Alex"),
+            (15 to "Alex") to context.getString(R.string.overview_greeting_afternoon_name, "Alex"),
+            (20 to "Alex") to context.getString(R.string.overview_greeting_evening_name, "Alex"),
+            (20 to null) to context.getString(R.string.overview_greeting_evening),
         )
-        .forEach { (hour, greeting) ->
-          composeTestRule.runOnIdle { state = state.copy(now = morning.withHour(hour)) }
-          composeTestRule
-              .onNodeWithTag(C.Tag.overview_greeting)
-              .assertTextEquals(context.getString(greeting, "Alex"))
+        .forEach { (input, greeting) ->
+          val (hour, name) = input
+          show(loaded.copy(now = morning.withHour(hour), firstName = name))
+          composeTestRule.onNodeWithTag(C.Tag.overview_greeting).assertTextEquals(greeting)
         }
-  }
-
-  @Test
-  fun greetingWithoutName_andTodaysDate() {
-    setContent(loaded.copy(now = morning.withHour(20)))
-    composeTestRule
-        .onNodeWithTag(C.Tag.overview_greeting)
-        .assertTextEquals(context.getString(R.string.overview_greeting_evening))
     composeTestRule.onNodeWithTag(C.Tag.overview_date).assertTextEquals("Saturday, Oct 3, 2026")
   }
 
@@ -351,23 +409,26 @@ class OverviewScreenTest {
   // ----- Each state -----
 
   @Test
-  fun loadingState_showsTheIndicator_andTheCheckIn() {
+  fun loadingThenError_showTheIndicatorOrRetry_keepTheCheckIn_andTheHintSuitsWhoReadsIt() {
     setContent(OverviewUiState(now = morning))
     composeTestRule.onNodeWithTag(C.Tag.overview_loading).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.overview_next_appointment).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.overview_check_in).assertExists()
-  }
 
-  @Test
-  fun errorState_showsRetry_andKeepsTheCheckIn() {
-    var retries = 0
-    setContent(loaded.copy(hasError = true), onRetry = { retries++ })
-
+    show(loaded.copy(hasError = true))
     composeTestRule.onNodeWithTag(C.Tag.overview_error).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.overview_retry).performClick()
     composeTestRule.onNodeWithTag(C.Tag.overview_check_in).assertExists()
+    composeTestRule.runOnIdle { assertEquals(listOf("retry"), asked) }
 
-    composeTestRule.runOnIdle { assertEquals(1, retries) }
+    // A caregiver has no shortcuts to fall back on: the hint doesn't mention them
+    val patientHint = context.getString(R.string.overview_error_hint)
+    val caregiverHint = context.getString(R.string.overview_error_hint_caregiver)
+    composeTestRule.onNodeWithText(patientHint).assertExists()
+    caregiverOf = "Anne"
+    composeTestRule.onNodeWithTag(C.Tag.overview_error).assertIsDisplayed()
+    composeTestRule.onNodeWithText(caregiverHint).assertExists()
+    composeTestRule.onNodeWithText(patientHint).assertDoesNotExist()
   }
 
   @Test
@@ -400,52 +461,47 @@ class OverviewScreenTest {
   }
 
   @Test
-  fun caregiverEmptyDay_showsNoAppointment_andNothingToday() {
-    setCaregiverDay(loaded)
-    composeTestRule.onNodeWithTag(C.Tag.overview_no_appointment).assertIsDisplayed()
+  fun caregiverNextAppointment_showsTitleDateAndPlace_orThatThereIsNone_andOpensIt() {
+    setCaregiverContent()
     composeTestRule.assertTextInside(
         context.getString(R.string.overview_no_appointment),
         C.Tag.overview_no_appointment,
     )
     composeTestRule.onNodeWithTag(C.Tag.overview_today_empty).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.overview_today_list).assertDoesNotExist()
-  }
 
-  @Test
-  fun caregiverNextAppointment_showsTitleDateAndPlace() {
-    setCaregiverDay(loaded.copy(nextAppointment = appointment))
-
-    val card = C.Tag.overview_next_appointment
-    composeTestRule.onNodeWithTag(card).assertIsDisplayed()
-    composeTestRule.assertTextInside("Oncology check-up", card)
-    composeTestRule.assertTextInside("Tomorrow, Oct 4, 2026 · 9:30 AM", card)
-    composeTestRule.assertTextInside("HUG, Oncology day unit", card)
-  }
-
-  @Test
-  fun caregiverAppointment_saysTodayOrOnlyItsDate() {
-    var state by mutableStateOf(loaded)
-    composeTestRule.setContent { OverviewContent(state, {}, {}, {}, {}, caregiverOf = "Anne") }
+    // The appointment to what its card says
     listOf(
-            morning.withHour(15) to "Today, Oct 3, 2026 · 3:00 PM",
-            morning.plusDays(5) to "Oct 8, 2026 · 9:00 AM",
+            appointment to
+                listOf("Oncology check-up", "Tomorrow, Oct 4, 2026 · 9:30 AM", appointment.place!!),
+            appointment.copy(dateTime = morning.withHour(15), place = null) to
+                listOf("Today, Oct 3, 2026 · 3:00 PM"),
+            NextAppointment("check-up", "Oncology check-up", morning.plusDays(5)) to
+                listOf("Oct 8, 2026 · 9:00 AM"),
         )
-        .forEach { (time, shown) ->
-          state = loaded.copy(nextAppointment = appointment.copy(dateTime = time, place = null))
-          composeTestRule.waitForIdle()
-          composeTestRule.assertTextInside(shown, C.Tag.overview_next_appointment)
+        .forEach { (next, shown) ->
+          show(loaded.copy(nextAppointment = next))
+          composeTestRule.onNodeWithTag(C.Tag.overview_next_appointment).assertIsDisplayed()
+          shown.forEach { composeTestRule.assertTextInside(it, C.Tag.overview_next_appointment) }
         }
+    // Tapping it opens its read-only page
+    composeTestRule.onNodeWithTag(C.Tag.overview_next_appointment).performClick()
+    composeTestRule.runOnIdle { assertEquals(listOf("appointment check-up"), asked) }
   }
 
   @Test
-  fun caregiverTodayItems_showTimeTitleSubtitleAndStatus() {
+  fun caregiverTodayItems_showTimeTitleSubtitleAndStatus_theTimeBesideTheTitle() {
     val entries =
         listOf(
             entry("med", 8, TodayItemStatus.DONE, TodayItemKind.MEDICATION),
+            entry("chemo", 9, TodayItemStatus.NOW, TodayItemKind.APPOINTMENT),
             entry("yoga", 10, TodayItemStatus.NEXT, TodayItemKind.EVENT),
             entry("visit", 15, TodayItemStatus.LATER, TodayItemKind.APPOINTMENT),
+            // A medication without a time, of a prescription the patient hasn't confirmed yet
+            entry("untimed", null, null, TodayItemKind.MEDICATION)
+                .copy(notConfirmedAddedBy = "Sam"),
         )
-    setCaregiverDay(loaded.copy(todayEntries = entries))
+    setCaregiverContent(loaded.copy(todayEntries = entries))
 
     composeTestRule.onNodeWithTag(C.Tag.overview_today_list).assertIsDisplayed()
     entries.forEach { entry ->
@@ -454,6 +510,11 @@ class OverviewScreenTest {
       composeTestRule.assertTextInside(entry.title, row)
       composeTestRule.assertTextInside(entry.subtitle!!, row)
     }
+    fun textIn(key: String, text: String) =
+        composeTestRule.onNode(
+            hasText(text) and hasAnyAncestor(hasTestTag(C.Tag.overviewTodayItem(key))),
+            useUnmergedTree = true,
+        )
     composeTestRule.assertTextInside("8:00 AM", C.Tag.overviewTodayItem("med"))
     composeTestRule
         .onNode(
@@ -463,9 +524,29 @@ class OverviewScreenTest {
         )
         .assertExists()
     composeTestRule.assertTextInside(
+        context.getString(R.string.overview_now),
+        C.Tag.overviewTodayItem("chemo"),
+    )
+    composeTestRule.assertTextInside(
         context.getString(R.string.overview_next),
         C.Tag.overviewTodayItem("yoga"),
     )
+    composeTestRule.assertTextInside(
+        context.getString(R.string.overview_no_set_time),
+        C.Tag.overviewTodayItem("untimed"),
+    )
+    listOf(R.string.overview_next, R.string.overview_now).forEach {
+      textIn("untimed", context.getString(it)).assertDoesNotExist()
+    }
+    composeTestRule.assertTextInside(
+        context.getString(R.string.added_by_not_confirmed, "Sam"),
+        C.Tag.overviewTodayItem("untimed"),
+    )
+    // At the default font size, the time is on its title's line, before it
+    val time = textIn("med", "8:00 AM").getUnclippedBoundsInRoot()
+    val title = textIn("med", "Title med").getUnclippedBoundsInRoot()
+    assertTrue("same line", time.top < title.bottom && title.top < time.bottom)
+    assertTrue("the time first", time.right <= title.left)
   }
 
   // ----- Screen wired to the ViewModel and navigation -----
@@ -523,18 +604,7 @@ class OverviewScreenTest {
 
   @Test
   fun nextUp_saysWhenAndWhere_andOpensTheAppointmentOrTheEvent() {
-    var state by mutableStateOf(loaded)
-    val opened = mutableListOf<String>()
-    composeTestRule.setContent {
-      OverviewContent(
-          uiState = state,
-          onShortcutClick = {},
-          onOpenPlanning = {},
-          onOpenAppointment = { opened += "appointment $it" },
-          onRetry = {},
-          onOpenEvent = { opened += "event $it" },
-      )
-    }
+    setContent()
     val checkUp = NextUp(TodayItemKind.APPOINTMENT, "check-up", "Check-up", morning.withHour(15))
     listOf(
             checkUp.copy(place = "HUG") to "3:00 PM · HUG",
@@ -544,16 +614,12 @@ class OverviewScreenTest {
             checkUp.copy(kind = TodayItemKind.EVENT, id = "yoga", place = " ") to "3:00 PM",
         )
         .forEach { (nextUp, shown) ->
-          state = loaded.copy(nextUp = nextUp)
-          composeTestRule.waitForIdle()
+          show(loaded.copy(nextUp = nextUp))
           composeTestRule.onNodeWithTag(C.Tag.overview_next_up).assertTextContains(shown)
           composeTestRule.onNodeWithTag(C.Tag.overview_next_up).performClick()
         }
     composeTestRule.runOnIdle {
-      assertEquals(
-          List(3) { "appointment check-up" } + "event yoga",
-          opened,
-      )
+      assertEquals(List(3) { "appointment check-up" } + "event yoga", asked)
     }
   }
 
@@ -618,14 +684,9 @@ class OverviewScreenTest {
 
   @Test
   fun medications_showTheFirstTwo_andMoreOpensPlanning_onlyWhenThereAreMore() {
-    var state by mutableStateOf(loaded)
-    var openedPlanning = 0
-    composeTestRule.setContent {
-      OverviewContent(state, {}, onOpenPlanning = { openedPlanning++ }, {}, {})
-    }
+    setContent()
     listOf(2, 5).forEach { count ->
-      state = loaded.copy(todayMedications = List(count) { medication("m$it") })
-      composeTestRule.waitForIdle()
+      show(loaded.copy(todayMedications = List(count) { medication("m$it") }))
       listOf("m0", "m1").forEach {
         composeTestRule.onNodeWithTag(C.Tag.overviewMedication(it)).assertIsDisplayed()
       }
@@ -638,7 +699,7 @@ class OverviewScreenTest {
       if (count > 2) more.assertTextContains("3 more").assertHeightIsAtLeast(48.dp).performClick()
       else more.assertDoesNotExist()
     }
-    composeTestRule.runOnIdle { assertEquals(1, openedPlanning) }
+    composeTestRule.runOnIdle { assertEquals(listOf("planning"), asked) }
   }
 
   @Test
@@ -655,8 +716,7 @@ class OverviewScreenTest {
 
   @Test
   fun doseRows_showTheCountAndButton_thatSayWhereThePatientIs() {
-    var state by mutableStateOf(loaded)
-    composeTestRule.setContent { OverviewContent(state, {}, {}, {}, {}) }
+    setContent()
     // (doses a day, taken) to (count shown, what TalkBack says a tap does)
     listOf(
             (3 to 0) to ("0 of 3" to "Tick a dose of Medication m, 0 of 3 taken"),
@@ -670,11 +730,11 @@ class OverviewScreenTest {
         .forEach { (input, expected) ->
           val (doses, taken) = input
           val (count, description) = expected
-          state =
+          show(
               loaded.copy(
                   todayMedications = listOf(medication("m", dosesPerDay = doses, taken = taken))
               )
-          composeTestRule.waitForIdle()
+          )
           val row = C.Tag.overviewMedication("m")
           listOf("0 of 3", "1 of 3", "All taken").forEach { text ->
             val node =
@@ -706,8 +766,7 @@ class OverviewScreenTest {
 
   @Test
   fun theFrequencyChip_saysItInWords_orAsWritten() {
-    var state by mutableStateOf(loaded)
-    composeTestRule.setContent { OverviewContent(state, {}, {}, {}, {}) }
+    setContent()
     // (as written, in words) to the chip
     listOf(
             ("1-0-0" to DailyDoses(1, null)) to "Once a day",
@@ -728,12 +787,12 @@ class OverviewScreenTest {
         )
         .forEach { (input, chip) ->
           val (frequency, inWords) = input
-          state =
+          show(
               loaded.copy(
                   todayMedications =
                       listOf(medication("m", frequency = frequency).copy(dailyDoses = inWords))
               )
-          composeTestRule.waitForIdle()
+          )
           composeTestRule
               .onNode(
                   hasText(chip) and hasAnyAncestor(hasTestTag(C.Tag.overviewMedication("m"))),
@@ -745,26 +804,15 @@ class OverviewScreenTest {
 
   @Test
   fun theDoseButton_ticks_andSeveralADay_theRowOrTheCheckOpensTheSheet() {
-    val ticked = mutableListOf<String>()
-    val opened = mutableListOf<String>()
-    var medications by
-        mutableStateOf(
-            listOf(
-                medication("once", dosesPerDay = 1),
-                medication("several", frequency = "3 times a day", dosesPerDay = 3),
-            )
+    setContent(
+        loaded.copy(
+            todayMedications =
+                listOf(
+                    medication("once", dosesPerDay = 1),
+                    medication("several", frequency = "3 times a day", dosesPerDay = 3),
+                )
         )
-    composeTestRule.setContent {
-      OverviewContent(
-          loaded.copy(todayMedications = medications),
-          {},
-          {},
-          {},
-          {},
-          onTickDose = { ticked += it },
-          onOpenDoses = { opened += it },
-      )
-    }
+    )
 
     composeTestRule
         .onNodeWithTag(C.Tag.overviewDoseButton("once"), useUnmergedTree = true)
@@ -774,68 +822,28 @@ class OverviewScreenTest {
         .onNodeWithTag(C.Tag.overviewDoseButton("several"), useUnmergedTree = true)
         .performClick()
     composeTestRule.onNodeWithTag(C.Tag.overviewMedication("several")).performClick()
-    medications = listOf(medication("allTaken", dosesPerDay = 2, taken = 2))
+    show(loaded.copy(todayMedications = listOf(medication("allTaken", dosesPerDay = 2, taken = 2))))
     composeTestRule
         .onNodeWithTag(C.Tag.overviewDoseButton("allTaken"), useUnmergedTree = true)
         .performClick()
 
     composeTestRule.runOnIdle {
-      assertEquals(listOf("id-once", "id-once", "id-several"), ticked)
-      assertEquals(listOf("id-several", "id-allTaken"), opened)
+      assertEquals(
+          listOf(
+              "tick id-once",
+              "tick id-once",
+              "tick id-several",
+              "doses id-several",
+              "doses id-allTaken",
+          ),
+          asked,
+      )
     }
-  }
-
-  @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = LANDSCAPE_PHONE)
-  fun inLandscape_theDoseButtonIsFullyVisible() {
-    setContent(
-        loaded.copy(
-            todayMedications =
-                listOf(medication("a", frequency = "3 times a day", dosesPerDay = 3, taken = 1))
-        )
-    )
-    composeTestRule
-        .onNodeWithTag(C.Tag.overviewDoseButton("a"), useUnmergedTree = true)
-        .performScrollTo()
-        .assertIsFullyVisible()
-  }
-
-  @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
-  fun at200PercentText_eachDoseButtonAndCount_stayOnScreen() {
-    setContent(
-        loaded.copy(
-            todayMedications =
-                listOf(
-                    medication("a", frequency = "3 times a day", dosesPerDay = 3, taken = 1),
-                    medication("b", dosesPerDay = 1),
-                )
-        )
-    )
-    listOf("a", "b").forEach {
-      composeTestRule
-          .onNodeWithTag(C.Tag.overviewDoseButton(it), useUnmergedTree = true)
-          .performScrollTo()
-          .assertIsDisplayed()
-    }
-    composeTestRule
-        .onNode(
-            hasText("1 of 3") and hasAnyAncestor(hasTestTag(C.Tag.overviewMedication("a"))),
-            useUnmergedTree = true,
-        )
-        .performScrollTo()
-        .assertIsDisplayed()
   }
 
   @Test
   fun nothingPlanned_replacesBothCards_andOpensPlanning_butMedicationsAloneShowWithoutNextUp() {
-    var state by mutableStateOf(loaded)
-    var openedPlanning = 0
-    composeTestRule.setContent {
-      OverviewContent(state, {}, onOpenPlanning = { openedPlanning++ }, {}, {})
-    }
+    setContent()
 
     composeTestRule.assertTextInside(
         context.getString(R.string.overview_nothing_today),
@@ -845,14 +853,14 @@ class OverviewScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.overview_medications).assertDoesNotExist()
     // It opens Planning, where the day is filled in
     composeTestRule.onNodeWithTag(C.Tag.overview_nothing_planned).performClick()
-    composeTestRule.runOnIdle { assertEquals(1, openedPlanning) }
+    composeTestRule.runOnIdle { assertEquals(listOf("planning"), asked) }
 
     // Once today's only appointment has started, the day wasn't empty: nothing *else* is planned
-    state =
+    show(
         loaded.copy(
             todayEntries = listOf(entry("a", 8, TodayItemStatus.DONE, TodayItemKind.APPOINTMENT))
         )
-    composeTestRule.waitForIdle()
+    )
     composeTestRule.assertTextInside(
         context.getString(R.string.overview_nothing_else_today),
         C.Tag.overview_nothing_planned,
@@ -865,8 +873,7 @@ class OverviewScreenTest {
         .onNodeWithText(context.getString(R.string.overview_nothing_today))
         .assertDoesNotExist()
 
-    state = loaded.copy(todayMedications = listOf(medication("a")))
-    composeTestRule.waitForIdle()
+    show(loaded.copy(todayMedications = listOf(medication("a"))))
     composeTestRule.onNodeWithTag(C.Tag.overview_medications).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.overview_nothing_planned).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.overview_next_up).assertDoesNotExist()
@@ -908,67 +915,24 @@ class OverviewScreenTest {
   }
 
   @Test
-  fun overviewContent_showsTheGivenBottomBar() {
+  fun overviewContent_showsTheGivenBottomBar_andNoneByDefault() {
+    var given by mutableStateOf(false)
     composeTestRule.setContent {
-      OverviewContent(
-          uiState = loaded,
-          onShortcutClick = {},
-          onOpenPlanning = {},
-          onOpenAppointment = {},
-          onRetry = {},
-          bottomBar = { Text("bar", Modifier.testTag("bar")) },
-      )
-    }
-    composeTestRule.onNodeWithTag("bar").assertIsDisplayed()
-  }
-
-  // ----- Review fixes -----
-
-  @Test
-  fun caregiverHappeningNow_showsANowChip() {
-    setCaregiverDay(
-        loaded.copy(
-            todayEntries = listOf(entry("chemo", 9, TodayItemStatus.NOW, TodayItemKind.APPOINTMENT))
-        )
-    )
-    composeTestRule.assertTextInside(
-        context.getString(R.string.overview_now),
-        C.Tag.overviewTodayItem("chemo"),
-    )
-  }
-
-  @Test
-  fun caregiverMedicationWithoutTime_showsNoSetTime_andNoStatus() {
-    setCaregiverDay(
-        loaded.copy(todayEntries = listOf(entry("med", null, null, TodayItemKind.MEDICATION)))
-    )
-    val row = C.Tag.overviewTodayItem("med")
-    composeTestRule.assertTextInside(context.getString(R.string.overview_no_set_time), row)
-    listOf(R.string.overview_next, R.string.overview_now).forEach {
-      composeTestRule
-          .onNode(
-              hasText(context.getString(it)) and hasAnyAncestor(hasTestTag(row)),
-              useUnmergedTree = true,
+      if (given)
+          OverviewContent(
+              loaded,
+              {},
+              {},
+              {},
+              {},
+              bottomBar = { Text("bar", Modifier.testTag("bar")) },
           )
-          .assertDoesNotExist()
+      else OverviewContent(loaded, {}, {}, {}, {})
     }
-  }
+    composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
 
-  @Test
-  fun caregiverMedicationOfAnUnconfirmedPrescription_saysItIsNotConfirmed() {
-    setCaregiverDay(
-        loaded.copy(
-            todayEntries =
-                listOf(
-                    entry("med", null, null, TodayItemKind.MEDICATION)
-                        .copy(notConfirmedAddedBy = "Sam")
-                )
-        )
-    )
-    composeTestRule.assertTextInside(
-        context.getString(R.string.added_by_not_confirmed, "Sam"),
-        C.Tag.overviewTodayItem("med"),
-    )
+    given = true
+    composeTestRule.onNodeWithTag("bar").assertIsDisplayed()
   }
 
   @Test
@@ -982,14 +946,7 @@ class OverviewScreenTest {
 
           override fun instant(): Instant = time.toInstant(ZoneOffset.UTC)
         }
-    val viewModel =
-        OverviewViewModel(
-            authRepository = FakeAuthRepository(),
-            profileRepository = FakeUserProfileRepository(),
-            observePlanning = ownPlanning(FakePlanningRepository()),
-            clock = clock,
-            zoneId = ZoneOffset.UTC,
-        )
+    val viewModel = viewModel(clock = clock)
     // Hours later, the user comes back to the Overview
     time = morning.withHour(20)
     composeTestRule.setContent {
@@ -1018,42 +975,27 @@ class OverviewScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w412dp-h916dp")
-  fun tiles_areInOneRow_withTheDefaultFontSize() {
-    setCaregiverContent(sharingBoth)
-    assertEquals(1, tileTops().distinct().size)
-  }
-
-  @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = "w412dp-h916dp")
-  fun tiles_stack_withTheLargestFontSize() {
+  fun tiles_areInOneRow_withTheDefaultFontSize_andStack_withTheLargest() {
+    var fontScale by mutableStateOf(1f)
     composeTestRule.setContent {
       val density = LocalDensity.current
-      CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
-        OverviewContent(
-            uiState = sharingBoth,
-            onShortcutClick = {},
-            onOpenPlanning = {},
-            onOpenAppointment = {},
-            onRetry = {},
-            caregiverOf = "Anne",
-        )
+      CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+        OverviewContent(sharingBoth, {}, {}, {}, {}, caregiverOf = "Anne")
       }
     }
+    assertEquals(1, tileTops().distinct().size)
+
+    fontScale = 2f
+    composeTestRule.waitForIdle()
     val tops = tileTops()
     assertTrue("tiles should be one per row: $tops", tops[0] < tops[1])
   }
 
   @Test
-  fun overviewScreen_showsBottomBarWithOverviewSelected() {
-    setOverviewScreen()
+  fun overviewScreen_showsBottomBarWithOverviewSelected_andATabOpensWithTabNavigation() {
+    val navigationActions = setOverviewScreen()
     composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).assertIsDisplayed()
     composeTestRule.onNodeWithTag(Tab.OVERVIEW.testTag).assertIsSelected()
-  }
-
-  @Test
-  fun clickingATab_opensItWithTabNavigation() {
-    val navigationActions = setOverviewScreen()
 
     composeTestRule.onNodeWithTag(Tab.PLANNING.testTag).performClick()
     composeTestRule.onNodeWithTag(Tab.EVENTS.testTag).performClick()
@@ -1064,21 +1006,7 @@ class OverviewScreenTest {
     }
   }
 
-  @Test
-  fun overviewContent_hasNoBottomBarByDefault() {
-    composeTestRule.setContent {
-      OverviewContent(
-          uiState = loaded,
-          onShortcutClick = {},
-          onOpenPlanning = {},
-          onOpenAppointment = {},
-          onRetry = {},
-      )
-    }
-    composeTestRule.onNodeWithTag(C.Tag.bottom_navigation_bar).assertDoesNotExist()
-  }
-
-  // --- Caregiver mode ---
+  // ----- Caregiver mode -----
 
   @Test
   fun caregiverMode_titleNamesThePatient_andOpensWhoseCare() {
@@ -1095,18 +1023,8 @@ class OverviewScreenTest {
   }
 
   @Test
-  fun caregiverMode_hidesTheShortcutsAndThePatientCards_butKeepsTheProfile() {
-    composeTestRule.setContent {
-      OverviewContent(
-          uiState = loaded,
-          onShortcutClick = {},
-          onOpenPlanning = {},
-          onOpenAppointment = {},
-          onRetry = {},
-          caregiverOf = "Anne",
-      )
-    }
-    composeTestRule.onNodeWithTag(C.Tag.overview_shortcuts).assertDoesNotExist()
+  fun caregiverMode_hidesThePatientCards_butKeepsTheProfile() {
+    setCaregiverContent()
     composeTestRule.onNodeWithTag(C.Tag.overview_no_appointment).assertIsDisplayed()
     // The patient's cards aren't shown to a caregiver
     listOf(
@@ -1120,42 +1038,29 @@ class OverviewScreenTest {
   }
 
   @Test
-  fun caregiverMode_errorDoesntMentionTheShortcuts() {
-    composeTestRule.setContent {
-      OverviewContent(
-          uiState = loaded.copy(hasError = true),
-          onShortcutClick = {},
-          onOpenPlanning = {},
-          onOpenAppointment = {},
-          onRetry = {},
-          caregiverOf = "Anne",
-      )
-    }
-    composeTestRule.onNodeWithTag(C.Tag.overview_error).assertIsDisplayed()
-    composeTestRule
-        .onNodeWithText(context.getString(R.string.overview_error_hint_caregiver))
-        .assertExists()
-    composeTestRule
-        .onNodeWithText(context.getString(R.string.overview_error_hint))
-        .assertDoesNotExist()
-  }
-
-  // ----- Caregiver mode -----
-
-  private fun setCaregiverContent(
-      state: OverviewUiState,
-      onOpenAppointment: (String) -> Unit = {},
-  ) {
-    composeTestRule.setContent {
-      OverviewContent(
-          uiState = state,
-          onShortcutClick = {},
-          onOpenPlanning = {},
-          onOpenAppointment = onOpenAppointment,
-          onRetry = {},
-          caregiverOf = "Anne",
-      )
-    }
+  fun caregiver_getsATileForEachSectionShared_andNeverTheCareCircleTile() {
+    setCaregiverContent()
+    val tiles = listOf(OverviewShortcut.SYMPTOMS, OverviewShortcut.PRESCRIPTIONS)
+    // The sections shared to the tiles shown
+    listOf(
+            emptySet<CarePermission>() to emptyList(),
+            setOf(CarePermission.SYMPTOMS) to listOf(OverviewShortcut.SYMPTOMS),
+            setOf(CarePermission.PRESCRIPTIONS) to listOf(OverviewShortcut.PRESCRIPTIONS),
+            CarePermission.entries.toSet() to tiles,
+        )
+        .forEach { (shared, shown) ->
+          show(loaded.copy(sharedSections = shared))
+          tiles.forEach {
+            val tile = composeTestRule.onNodeWithTag(it.testTag)
+            if (it in shown) tile.assertIsDisplayed() else tile.assertDoesNotExist()
+          }
+          if (shown.isEmpty()) {
+            composeTestRule.onNodeWithTag(C.Tag.overview_shortcuts).assertDoesNotExist()
+          }
+          composeTestRule
+              .onNodeWithText(context.getString(R.string.care_circle_title))
+              .assertDoesNotExist()
+        }
   }
 
   @Test
@@ -1164,64 +1069,6 @@ class OverviewScreenTest {
 
     composeTestRule.onNodeWithText("Anne doesn't share Planning with you").assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.overview_next_appointment).assertDoesNotExist()
-  }
-
-  @Test
-  fun caregiver_tappingTheNextAppointment_opensItsReadOnlyPage() {
-    var opened: String? = null
-    setCaregiverContent(
-        loaded.copy(
-            nextAppointment = NextAppointment("chemo", "Chemotherapy", morning.plusDays(1))
-        ),
-        onOpenAppointment = { opened = it },
-    )
-
-    composeTestRule.onNodeWithTag(C.Tag.overview_next_appointment).performClick()
-
-    assertEquals("chemo", opened)
-  }
-
-  @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = LANDSCAPE_PHONE)
-  fun caregiver_planningNotShared_isFullyVisibleInLandscape() {
-    setCaregiverContent(loaded.copy(isNotShared = true))
-
-    composeTestRule.onNodeWithTag(C.Tag.not_shared).assertIsFullyVisible()
-  }
-
-  @Test
-  fun caregiver_getsTheSymptomsTile_onlyWhenShared() {
-    setCaregiverContent(loaded.copy(sharedSections = setOf(CarePermission.SYMPTOMS)))
-
-    composeTestRule.onNodeWithTag(OverviewShortcut.SYMPTOMS.testTag).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(OverviewShortcut.PRESCRIPTIONS.testTag).assertDoesNotExist()
-  }
-
-  @Test
-  fun caregiver_getsThePrescriptionsTile_onlyWhenShared() {
-    setCaregiverContent(loaded.copy(sharedSections = setOf(CarePermission.PRESCRIPTIONS)))
-
-    composeTestRule.onNodeWithTag(OverviewShortcut.PRESCRIPTIONS.testTag).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(OverviewShortcut.SYMPTOMS.testTag).assertDoesNotExist()
-  }
-
-  @Test
-  fun caregiver_withEverythingShared_neverGetsTheCareCircleTile() {
-    setCaregiverContent(loaded.copy(sharedSections = CarePermission.entries.toSet()))
-
-    composeTestRule.onNodeWithTag(OverviewShortcut.SYMPTOMS.testTag).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(OverviewShortcut.PRESCRIPTIONS.testTag).assertIsDisplayed()
-    composeTestRule
-        .onNodeWithText(context.getString(R.string.care_circle_title))
-        .assertDoesNotExist()
-  }
-
-  @Test
-  fun caregiver_withNothingShared_hasNoShortcuts() {
-    setCaregiverContent(loaded)
-
-    composeTestRule.onNodeWithTag(C.Tag.overview_shortcuts).assertDoesNotExist()
   }
 
   // ----- Check-in -----
@@ -1280,8 +1127,8 @@ class OverviewScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w390dp-h874dp")
-  fun checkIn_hasTwoRowsOfThreeEqualTiles_andA48dpJournalLink_asInTheFigma() {
-    setContent(loaded)
+  fun atTheFigmasWidth_checkInHasTwoRowsOfThreeEqualTiles_andSpeakUnder_andA48dpJournalLink() {
+    setContent(loaded.copy(canSpeak = true))
     val tops = checkInTileTops()
     assertEquals(listOf(tops[0], tops[0], tops[0], tops[3], tops[3], tops[3]), tops)
     assertTrue(tops[0] < tops[3])
@@ -1294,26 +1141,18 @@ class OverviewScreenTest {
         .onNodeWithTag(C.Tag.overview_journal_link)
         .assertHeightIsAtLeast(48.dp)
         .assertWidthIsAtLeast(48.dp)
-  }
-
-  @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = LANDSCAPE_PHONE)
-  fun checkIn_fitsInOneRow_inLandscape() {
-    setContent(loaded)
-    assertEquals(1, checkInTileTops().distinct().size)
-  }
-
-  @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
-  fun checkIn_atTheLargestFont_hasAtMostTwoTilesPerRow_eachWhole() {
-    setContent(loaded)
-    val tops = checkInTileTops()
-    assertTrue("at most two tiles per row: $tops", tops.groupBy { it }.values.all { it.size <= 2 })
-    checkInTileTags.forEach {
-      composeTestRule.onNodeWithTag(it).performScrollTo().assertIsFullyVisible()
-    }
+    // Speak is under the tiles, as wide as them
+    composeTestRule.onNodeWithTag(C.Tag.overview_speak).performScrollTo()
+    val speak = bounds(C.Tag.overview_speak)
+    assertTrue("under the tiles", speak.top >= tiles.maxOf { it.bottom })
+    assertEquals(tiles.minOf { it.left }.value, speak.left.value, 1f)
+    assertEquals(tiles.maxOf { it.right }.value, speak.right.value, 1f)
+    // The title row keeps the heart, the title and Journal, with no mic
+    val title =
+        composeTestRule
+            .onNodeWithText(context.getString(R.string.overview_check_in_title))
+            .getUnclippedBoundsInRoot()
+    assertTrue("Journal beside the title", bounds(C.Tag.overview_journal_link).top < title.bottom)
   }
 
   // The check-in's sheet shows every symptom, as tiles that say whether they are picked
@@ -1432,9 +1271,7 @@ class OverviewScreenTest {
 
   @Test
   fun checkIn_offersSpeakHowYouFeel_onlyWhenThePhoneCanListen() {
-    var state by mutableStateOf(loaded.copy(canSpeak = true))
-    var spoken = 0
-    composeTestRule.setContent { OverviewContent(state, {}, {}, {}, {}, onSpeak = { spoken++ }) }
+    setContent(loaded.copy(canSpeak = true))
 
     composeTestRule
         .onNodeWithTag(C.Tag.overview_speak)
@@ -1442,7 +1279,7 @@ class OverviewScreenTest {
         .assertTextEquals(context.getString(R.string.overview_speak))
         .assertHeightIsAtLeast(48.dp)
         .performClick()
-    composeTestRule.runOnIdle { assertEquals(1, spoken) }
+    composeTestRule.runOnIdle { assertEquals(listOf("speak"), asked) }
 
     // A phone that can't listen keeps the card as it was
     state = loaded
@@ -1461,111 +1298,89 @@ class OverviewScreenTest {
     }
   }
 
+  // ----- Landscape and the largest font -----
+
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun speak_isFullyVisible_inLandscape() {
-    setContent(loaded.copy(canSpeak = true))
+  fun inLandscape_theHeaderIsTheBand_theCheckInOneRow_andEachActionIsWhole() {
+    setContent(
+        loaded.copy(
+            nextUp = nextUp,
+            todayMedications =
+                listOf(medication("a", frequency = "3 times a day", dosesPerDay = 3, taken = 1)),
+            canSpeak = true,
+        )
+    )
+
+    val header = bounds(C.Tag.overview_header)
+    assertTrue("the band, not the 210 dp header: ${header.height}", header.height < 210.dp)
+    assertTrue(bounds(C.Tag.overview_next_up).top >= header.bottom)
+    assertEquals(1, checkInTileTops().distinct().size)
+    composeTestRule
+        .onNodeWithTag(C.Tag.overviewDoseButton("a"), useUnmergedTree = true)
+        .performScrollTo()
+        .assertIsFullyVisible()
     composeTestRule.onNodeWithTag(C.Tag.overview_speak).performScrollTo().assertIsFullyVisible()
+
+    // A caregiver's "not shared" card too
+    caregiverOf = "Anne"
+    show(loaded.copy(isNotShared = true))
+    composeTestRule.onNodeWithTag(C.Tag.not_shared).assertIsFullyVisible()
   }
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
-  fun atTheLargestFont_journalGoesUnderTheTitle_andSpeakStaysWhole() {
-    setContent(loaded.copy(canSpeak = true))
+  fun patientAt200Percent_everyCardLinkAndDose_canBeScrolledToWhole() {
+    setContent(
+        loaded.copy(
+            nextUp = nextUp,
+            todayMedications =
+                listOf(
+                        medication("m0", frequency = "3 times a day", dosesPerDay = 3, taken = 1),
+                        medication("m1", dosesPerDay = 1),
+                        medication("m2"),
+                    )
+                    .map { it.copy(name = "Dexamethasone 4 mg, long name ${it.key}") },
+            canSpeak = true,
+        )
+    )
+    listOf(
+            C.Tag.overview_next_up,
+            C.Tag.overview_next_up_planning_link,
+            C.Tag.overview_planning_link,
+            C.Tag.overviewMedication("m1"),
+            C.Tag.overview_more_medications,
+            C.Tag.overview_journal_link,
+            C.Tag.overview_speak,
+            *checkInTileTags.toTypedArray(),
+        )
+        .forEach { composeTestRule.onNodeWithTag(it).performScrollTo().assertIsFullyVisible() }
+    listOf("m0", "m1").forEach {
+      composeTestRule
+          .onNodeWithTag(C.Tag.overviewDoseButton(it), useUnmergedTree = true)
+          .performScrollTo()
+          .assertIsDisplayed()
+    }
+    composeTestRule
+        .onNode(
+            hasText("1 of 3") and hasAnyAncestor(hasTestTag(C.Tag.overviewMedication("m0"))),
+            useUnmergedTree = true,
+        )
+        .performScrollTo()
+        .assertIsDisplayed()
+    // The check-in's tiles: at most two per row
+    val tops = checkInTileTops()
+    assertTrue("at most two tiles per row: $tops", tops.groupBy { it }.values.all { it.size <= 2 })
+    // Journal goes under the check-in's title, so no word is broken
     val title = composeTestRule.onNodeWithText(context.getString(R.string.overview_check_in_title))
     title.performScrollTo().assertIsFullyVisible()
     composeTestRule.onNodeWithTag(C.Tag.overview_journal_link).performScrollTo()
     assertTrue(
-        "Journal under the title, so no word is broken",
+        "Journal under the title",
         bounds(C.Tag.overview_journal_link).top >= title.getUnclippedBoundsInRoot().bottom,
     )
-    composeTestRule.onNodeWithTag(C.Tag.overview_speak).performScrollTo().assertIsFullyVisible()
-  }
-
-  @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = "w390dp-h874dp")
-  fun speak_atTheFigmasWidth_isUnderTheTiles_asWideAsThem() {
-    setContent(loaded.copy(canSpeak = true))
-    composeTestRule.onNodeWithTag(C.Tag.overview_speak).performScrollTo()
-    val tiles = checkInTileTags.map { bounds(it) }
-    val speak = bounds(C.Tag.overview_speak)
-    assertTrue("under the tiles", speak.top >= tiles.maxOf { it.bottom })
-    assertEquals(tiles.minOf { it.left }.value, speak.left.value, 1f)
-    assertEquals(tiles.maxOf { it.right }.value, speak.right.value, 1f)
-    // The title row keeps the heart, the title and Journal, with no mic
-    val title =
-        composeTestRule
-            .onNodeWithText(context.getString(R.string.overview_check_in_title))
-            .getUnclippedBoundsInRoot()
-    assertTrue("Journal beside the title", bounds(C.Tag.overview_journal_link).top < title.bottom)
-  }
-
-  // ----- Look (design: M3, "Overview · Patient · Home") -----
-
-  private fun bounds(tag: String) =
-      composeTestRule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
-
-  @Test
-  fun header_isOnTop_andTheFirstCardOverlapsItsLowerEdge_whateverTheDay() {
-    var state by mutableStateOf(loaded)
-    composeTestRule.setContent { OverviewContent(state, {}, {}, {}, {}) }
-
-    listOf(
-            loaded.copy(nextUp = nextUp) to C.Tag.overview_next_up,
-            loaded.copy(todayMedications = listOf(medication("a"))) to C.Tag.overview_medications,
-            loaded to C.Tag.overview_nothing_planned,
-        )
-        .forEach { (shown, cardTag) ->
-          state = shown
-          composeTestRule.waitForIdle()
-          val header = bounds(C.Tag.overview_header)
-          val card = bounds(cardTag)
-          assertEquals(0.dp, header.top)
-          // The strip behind the status bar, so scrolled cards never pass under its icons (its
-          // look is checked in PaperLakeTest: Robolectric's status bar has no height)
-          composeTestRule
-              .onNodeWithTag(C.Tag.overview_status_bar, useUnmergedTree = true)
-              .assertExists()
-          assertTrue("the full header, $cardTag", header.height >= 210.dp)
-          assertTrue(
-              "the card starts on the header, $cardTag",
-              card.top > header.top && card.top < header.bottom,
-          )
-          assertTrue(
-              "the greeting stays above the card",
-              bounds(C.Tag.overview_greeting).bottom <= card.top,
-          )
-        }
-  }
-
-  @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = LANDSCAPE_PHONE)
-  fun landscape_headerIsTheBand_andTheCardIsBelowIt() {
-    setContent(loaded.copy(nextUp = nextUp))
-
-    val header = bounds(C.Tag.overview_header)
-    assertTrue("the band, not the 210 dp header: ${header.height}", header.height < 210.dp)
-    assertTrue(bounds(C.Tag.overview_next_up).top >= header.bottom)
-  }
-
-  @Test
-  fun withoutADay_nothingOverlapsTheHeader() {
-    var state by mutableStateOf(OverviewUiState(now = morning))
-    composeTestRule.setContent { OverviewContent(state, {}, {}, {}, {}) }
-
-    listOf(
-            OverviewUiState(now = morning) to C.Tag.overview_loading,
-            loaded.copy(hasError = true) to C.Tag.overview_error,
-        )
-        .forEach { (shown, tag) ->
-          state = shown
-          composeTestRule.waitForIdle()
-          assertTrue(tag, bounds(tag).top >= bounds(C.Tag.overview_header).bottom)
-        }
   }
 
   @Test
@@ -1573,7 +1388,7 @@ class OverviewScreenTest {
   @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
   fun caregiverAt200Percent_aRowsTimeGoesAboveItsTitle_andEverythingCanBeScrolledToWhole() {
     val med = entry("med", 8, TodayItemStatus.DONE, TodayItemKind.MEDICATION)
-    setCaregiverDay(
+    setCaregiverContent(
         loaded.copy(
             nextAppointment = appointment,
             todayEntries = listOf(med),
@@ -1598,71 +1413,67 @@ class OverviewScreenTest {
         .forEach { composeTestRule.onNodeWithTag(it).performScrollTo().assertIsFullyVisible() }
   }
 
+  // ----- Look (design: M3, "Overview · Patient · Home") -----
+
+  private fun bounds(tag: String) =
+      composeTestRule.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
   @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
-  fun patientAt200Percent_everyCardAndLinkCanBeScrolledToWhole() {
-    setContent(
-        loaded.copy(
-            nextUp = nextUp,
-            todayMedications =
-                List(3) { medication("m$it").copy(name = "Dexamethasone 4 mg, long name $it") },
-        )
-    )
+  fun header_isOnTop_andTheFirstCardOverlapsItsLowerEdge_whateverTheDay() {
+    setContent()
+
     listOf(
-            C.Tag.overview_next_up,
-            C.Tag.overview_next_up_planning_link,
-            C.Tag.overview_planning_link,
-            C.Tag.overviewMedication("m1"),
-            C.Tag.overview_more_medications,
-            C.Tag.overview_journal_link,
-            *checkInTileTags.toTypedArray(),
+            loaded.copy(nextUp = nextUp) to C.Tag.overview_next_up,
+            loaded.copy(todayMedications = listOf(medication("a"))) to C.Tag.overview_medications,
+            loaded to C.Tag.overview_nothing_planned,
         )
-        .forEach { composeTestRule.onNodeWithTag(it).performScrollTo().assertIsFullyVisible() }
+        .forEach { (shown, cardTag) ->
+          show(shown)
+          val header = bounds(C.Tag.overview_header)
+          val card = bounds(cardTag)
+          assertEquals(0.dp, header.top)
+          // The strip behind the status bar, so scrolled cards never pass under its icons (its
+          // look is checked in PaperLakeTest: Robolectric's status bar has no height)
+          composeTestRule
+              .onNodeWithTag(C.Tag.overview_status_bar, useUnmergedTree = true)
+              .assertExists()
+          assertTrue("the full header, $cardTag", header.height >= 210.dp)
+          assertTrue(
+              "the card starts on the header, $cardTag",
+              card.top > header.top && card.top < header.bottom,
+          )
+          assertTrue(
+              "the greeting stays above the card",
+              bounds(C.Tag.overview_greeting).bottom <= card.top,
+          )
+        }
   }
 
   @Test
-  fun caregiverDefaultFont_aRowsTimeIsBesideItsTitle() {
-    setCaregiverDay(
-        loaded.copy(todayEntries = listOf(entry("med", 8, null, TodayItemKind.MEDICATION)))
-    )
+  fun withoutADay_nothingOverlapsTheHeader() {
+    setContent(OverviewUiState(now = morning))
 
-    val row = C.Tag.overviewTodayItem("med")
-    fun textIn(text: String) =
-        composeTestRule
-            .onNode(hasText(text) and hasAnyAncestor(hasTestTag(row)), useUnmergedTree = true)
-            .getUnclippedBoundsInRoot()
-    val time = textIn("8:00 AM")
-    val title = textIn("Title med")
-    assertTrue("same line", time.top < title.bottom && title.top < time.bottom)
-    assertTrue("the time first", time.right <= title.left)
+    listOf(
+            OverviewUiState(now = morning) to C.Tag.overview_loading,
+            loaded.copy(hasError = true) to C.Tag.overview_error,
+        )
+        .forEach { (shown, tag) ->
+          show(shown)
+          assertTrue(tag, bounds(tag).top >= bounds(C.Tag.overview_header).bottom)
+        }
   }
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun caregiverCardsAreWhite_withATonalDatePill_tilesTonal_andTheSkyFollowsTheTime_inBothThemes() {
-    var dark by mutableStateOf(false)
-    var now by mutableStateOf(morning)
-    var empty by mutableStateOf(false)
-    composeTestRule.setContent {
-      OncompanionTheme(darkTheme = dark) {
-        OverviewContent(
-            loaded.copy(
-                now = now,
-                nextAppointment = appointment.takeIf { !empty },
-                todayEntries =
-                    if (empty) emptyList()
-                    else listOf(entry("med", 8, null, TodayItemKind.MEDICATION)),
-                sharedSections = setOf(CarePermission.SYMPTOMS),
-            ),
-            {},
-            {},
-            {},
-            {},
-            caregiverOf = "Anne",
+    val day =
+        loaded.copy(
+            nextAppointment = appointment,
+            todayEntries = listOf(entry("med", 8, null, TodayItemKind.MEDICATION)),
+            sharedSections = setOf(CarePermission.SYMPTOMS),
         )
-      }
-    }
+    darkTheme = false
+    setCaregiverContent(day)
 
     listOf(
             Triple(false, SurfaceContainerLowestLight, PrimaryContainerLight) to LightLakeColors,
@@ -1670,11 +1481,10 @@ class OverviewScreenTest {
         )
         .forEach { (colors, lake) ->
           val (isDark, card, tile) = colors
-          dark = isDark
+          darkTheme = isDark
           listOf(morning to lake.dawn.top, morning.withHour(20) to lake.dusk.top).forEach {
               (time, sky) ->
-            now = time
-            composeTestRule.waitForIdle()
+            show(day.copy(now = time))
             val header = composeTestRule.onNodeWithTag(C.Tag.overview_header)
             assertSameColor("sky at ${time.hour}h, dark=$isDark", sky, header.colorAt(4.dp, 4.dp))
           }
@@ -1706,14 +1516,13 @@ class OverviewScreenTest {
           assertSameColor("tile, dark=$isDark", tile, symptoms.colorAt(8.dp, 36.dp))
 
           // The empty cards are the same white cards
-          empty = true
-          composeTestRule.waitForIdle()
+          show(day.copy(nextAppointment = null, todayEntries = emptyList()))
           val noAppointment = composeTestRule.onNodeWithTag(C.Tag.overview_no_appointment)
           assertSameColor("empty card, dark=$isDark", card, noAppointment.colorAt(8.dp, 60.dp))
           val nothingToday =
               composeTestRule.onNodeWithTag(C.Tag.overview_today_empty).performScrollTo()
           assertSameColor("nothing today, dark=$isDark", card, nothingToday.colorAt(4.dp, 4.dp))
-          empty = false
+          show(day)
         }
   }
 
@@ -1726,33 +1535,15 @@ class OverviewScreenTest {
             appointment.title,
             subtitle = appointment.place,
         )
-    val viewModel =
-        OverviewViewModel(
-            authRepository = FakeAuthRepository(),
-            profileRepository = FakeUserProfileRepository(),
-            observePlanning =
-                ownPlanning(FakePlanningRepository().apply { items.value = listOf(checkUp) }),
-            clock = clockAt(morning),
-            zoneId = ZoneOffset.UTC,
-        )
-    val show = {
-      composeTestRule.activity.setContent {
-        OverviewScreen(
-            navigationActions =
-                RecordingNavigationActions(TestNavHostController(LocalContext.current)),
-            viewModel = viewModel,
-        )
-      }
-    }
-    composeTestRule.runOnUiThread(show)
-    composeTestRule.onNodeWithTag(C.Tag.overview_next_up).assertIsDisplayed()
-
-    // Rotating recreates the activity; the Overview's ViewModel survives it
-    composeTestRule.activityRule.scenario.recreate()
-    composeTestRule.runOnUiThread(show)
-
-    composeTestRule.onNodeWithTag(C.Tag.overview_header).assertIsDisplayed()
-    composeTestRule.assertTextInside(appointment.title, C.Tag.overview_next_up)
+    val viewModel = viewModel(FakePlanningRepository().apply { items.value = listOf(checkUp) })
+    acrossARotation(
+        viewModel,
+        before = { composeTestRule.onNodeWithTag(C.Tag.overview_next_up).assertIsDisplayed() },
+        after = {
+          composeTestRule.onNodeWithTag(C.Tag.overview_header).assertIsDisplayed()
+          composeTestRule.assertTextInside(appointment.title, C.Tag.overview_next_up)
+        },
+    )
   }
 
   @Test
@@ -1784,44 +1575,32 @@ class OverviewScreenTest {
             takenDosesRepository = FakeTakenDosesRepository(),
             symptomRepository = FakeSymptomRepository(),
         )
-    val show = {
-      composeTestRule.activity.setContent {
-        OverviewScreen(
-            navigationActions =
-                RecordingNavigationActions(TestNavHostController(LocalContext.current)),
-            viewModel = viewModel,
-        )
-      }
-    }
-    composeTestRule.runOnUiThread(show)
     val key = viewModel.uiState.value.todayMedications.single().key
-    composeTestRule
-        .onNodeWithTag(C.Tag.overviewDoseButton(key), useUnmergedTree = true)
-        .performScrollTo()
-        .performClick()
-
-    composeTestRule.activityRule.scenario.recreate()
-    composeTestRule.runOnUiThread(show)
-
-    composeTestRule
-        .onNode(
-            hasText("1 of 3") and hasAnyAncestor(hasTestTag(C.Tag.overviewMedication(key))),
-            useUnmergedTree = true,
-        )
-        .performScrollTo()
-        .assertIsDisplayed()
+    acrossARotation(
+        viewModel,
+        before = {
+          composeTestRule
+              .onNodeWithTag(C.Tag.overviewDoseButton(key), useUnmergedTree = true)
+              .performScrollTo()
+              .performClick()
+        },
+        after = {
+          composeTestRule
+              .onNode(
+                  hasText("1 of 3") and hasAnyAncestor(hasTestTag(C.Tag.overviewMedication(key))),
+                  useUnmergedTree = true,
+              )
+              .performScrollTo()
+              .assertIsDisplayed()
+        },
+    )
   }
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun thePatientsPageIsStone_andACaregiversKeepsTheBackground() {
-    var dark by mutableStateOf(false)
-    var caregiverOf by mutableStateOf<String?>(null)
-    composeTestRule.setContent {
-      OncompanionTheme(darkTheme = dark) {
-        OverviewContent(loaded, {}, {}, {}, {}, caregiverOf = caregiverOf)
-      }
-    }
+    darkTheme = false
+    setContent()
     // (dark, caregiver of) to the page's color, in the side margin at the bottom of the screen
     listOf(
             Triple(false, null, StonePageLight),
@@ -1830,7 +1609,7 @@ class OverviewScreenTest {
             Triple(true, "Anne", SurfaceDark),
         )
         .forEach { (isDark, caregiver, page) ->
-          dark = isDark
+          darkTheme = isDark
           caregiverOf = caregiver
           composeTestRule.waitForIdle()
           val screen = composeTestRule.onNodeWithTag(C.Tag.overview_screen)
@@ -1847,18 +1626,15 @@ class OverviewScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun patientCardsUseTheStonePalette_inBothThemes() {
-    var dark by mutableStateOf(false)
-    var state by mutableStateOf(loaded)
-    composeTestRule.setContent {
-      OncompanionTheme(darkTheme = dark) { OverviewContent(state, {}, {}, {}, {}) }
-    }
+    darkTheme = false
+    setContent()
     // At night the check-in dock is lighter than the other cards (design: M3, "Home · Dusk")
     listOf(
             Triple(false, StoneCardLight, StoneDockLight),
             Triple(true, StoneCardDark, StoneDockDark),
         )
         .forEach { (isDark, card, dock) ->
-          dark = isDark
+          darkTheme = isDark
           listOf(
                   loaded.copy(nextUp = nextUp, todayMedications = listOf(medication("a"))) to
                       listOf(
@@ -1869,8 +1645,7 @@ class OverviewScreenTest {
                   loaded to listOf(C.Tag.overview_nothing_planned to card),
               )
               .forEach { (shown, cards) ->
-                state = shown
-                composeTestRule.waitForIdle()
+                show(shown)
                 cards.forEach { (tag, color) ->
                   // In the card's bottom-left corner padding, away from the badge and the text
                   val node = composeTestRule.onNodeWithTag(tag).performScrollTo()
@@ -1903,25 +1678,12 @@ class OverviewScreenTest {
 
   @Test
   fun theCircleButton_showsTheCirclesBadge_andAsksToOpenTheSheet_forThePatientOnly() {
-    var opened = 0
-    var caregiverOf by mutableStateOf<String?>(null)
-    composeTestRule.setContent {
-      OverviewContent(
-          uiState = loaded,
-          onShortcutClick = {},
-          onOpenPlanning = {},
-          onOpenAppointment = {},
-          onRetry = {},
-          caregiverOf = caregiverOf,
-          circleButton = CareCircleButtonState(newsKey = "n1"),
-          onOpenCircle = { opened++ },
-      )
-    }
+    setContent(circleButton = CareCircleButtonState(newsKey = "n1"))
     composeTestRule
         .onNodeWithTag(C.Tag.circle_button)
         .assertContentDescriptionEquals(context.getString(R.string.circle_button_new))
         .performClick()
-    assertEquals(1, opened)
+    assertEquals(listOf("circle"), asked)
 
     // A caregiver's Overview has no "Your circle" button (it would open something else for them)
     caregiverOf = "Anne"
@@ -2043,26 +1805,15 @@ class OverviewScreenTest {
 
   @Test
   fun theLakeBoat_isThePatientsOnly_andNoneWhileTheCircleIsUnknown() {
-    var caregiverOf by mutableStateOf<String?>(null)
-    var boat by mutableStateOf<BoatTone?>(BoatTone.DAWN)
-    composeTestRule.setContent {
-      OverviewContent(
-          uiState = loaded,
-          onShortcutClick = {},
-          onOpenPlanning = {},
-          onOpenAppointment = {},
-          onRetry = {},
-          caregiverOf = caregiverOf,
-          lakeBoat = boat,
-      )
-    }
+    lakeBoat = BoatTone.DAWN
+    setContent()
     lakeBoat().assertExists()
 
     caregiverOf = "Anne"
     lakeBoat().assertDoesNotExist()
 
     caregiverOf = null
-    boat = null
+    lakeBoat = null
     lakeBoat().assertDoesNotExist()
   }
 
@@ -2081,14 +1832,7 @@ class OverviewScreenTest {
 
   @Test
   fun anOpenSheet_staysOpen_whenTheScreenIsRecreated() {
-    val viewModel =
-        OverviewViewModel(
-            authRepository = FakeAuthRepository(),
-            profileRepository = FakeUserProfileRepository(),
-            observePlanning = ownPlanning(FakePlanningRepository()),
-            clock = clockAt(morning),
-            zoneId = ZoneOffset.UTC,
-        )
+    val viewModel = viewModel()
     val circle = circle()
     val restoration = StateRestorationTester(composeTestRule)
     restoration.setContent {
@@ -2107,28 +1851,14 @@ class OverviewScreenTest {
 
   // ----- Fitting the screen -----
 
-  /** The patient's Overview over an 80 dp bar, as the app's bottom navigation. */
-  private fun setFitted(state: OverviewUiState, caregiverOf: String? = null) =
-      setFitted(mutableStateOf(state), caregiverOf)
-
-  /** The same, showing what [state] holds, which the test can change. */
-  private fun setFitted(state: MutableState<OverviewUiState>, caregiverOf: String? = null) {
-    composeTestRule.setContent {
-      OverviewContent(
-          uiState = state.value,
-          onShortcutClick = {},
-          onOpenPlanning = {},
-          onOpenAppointment = {},
-          onRetry = {},
-          caregiverOf = caregiverOf,
-          bottomBar = { Box(Modifier.fillMaxWidth().height(80.dp).testTag("bar")) },
-      )
-    }
+  /** An 80 dp bar under the patient's Overview, as the app's bottom navigation. */
+  private val navigationBar: @Composable () -> Unit = {
+    Box(Modifier.fillMaxWidth().height(80.dp).testTag("bar"))
   }
 
   @Test
   @Config(qualifiers = "w390dp-h844dp")
-  fun aShortDay_endsOnTheNavBar_withOpenWaterAbove() {
+  fun aShortDay_endsOnTheNavBar_withOpenWaterAbove_andACaregiversKeepsTheHeadersHeight() {
     // Whatever the day shows, the check-in is the last card: it ends one margin above the bar
     val days =
         mapOf(
@@ -2136,28 +1866,31 @@ class OverviewScreenTest {
             "loading" to loaded.copy(isLoading = true),
             "error" to loaded.copy(hasError = true),
         )
-    val shown = mutableStateOf(loaded)
-    setFitted(shown)
-    days.forEach { (name, state) ->
-      shown.value = state
-      composeTestRule.waitForIdle()
+    setContent(bottomBar = navigationBar)
+    days.forEach { (name, day) ->
+      show(day)
       val gap = bounds("bar").top - bounds(C.Tag.overview_check_in).bottom
       assertEquals("$name: gap above the bar", Spacing.lg.value, gap.value, 1f)
       composeTestRule
           .onNodeWithTag(C.Tag.paper_lake_open_water, useUnmergedTree = true)
           .assertExists("$name: the lake opens up")
     }
+
+    caregiverOf = "Anne"
+    show(loaded)
+    assertEquals(210f, bounds(C.Tag.overview_header).height.value, 1f)
   }
 
   @Test
   @Config(qualifiers = "w390dp-h640dp")
   fun aLongDay_keepsTheHeadersHeight_andScrolls() {
-    setFitted(
+    setContent(
         loaded.copy(
             nextUp = nextUp,
             todayMedications = listOf(medication("a"), medication("b")),
             canSpeak = true,
-        )
+        ),
+        bottomBar = navigationBar,
     )
 
     assertEquals(210f, bounds(C.Tag.overview_header).height.value, 1f)
@@ -2172,7 +1905,8 @@ class OverviewScreenTest {
   @Config(qualifiers = "w390dp-h2000dp", fontScale = 2f)
   fun theBand_doesNotGrow_evenWithRoomLeft() {
     // A large font gives the band; this tall screen leaves room it must not take
-    setFitted(loaded)
+    // A large font gives the band; this tall screen leaves room it must not take
+    setContent(bottomBar = navigationBar)
 
     composeTestRule
         .onNodeWithTag(C.Tag.paper_lake_open_water, useUnmergedTree = true)
@@ -2180,13 +1914,5 @@ class OverviewScreenTest {
     // As tall as its text, far from the room left on this screen
     val height = bounds(C.Tag.overview_header).height.value
     assertTrue("band $height dp", height < 200f)
-  }
-
-  @Test
-  @Config(qualifiers = "w390dp-h844dp")
-  fun aCaregiversDay_keepsTheHeadersHeight() {
-    setFitted(loaded, caregiverOf = "Anne")
-
-    assertEquals(210f, bounds(C.Tag.overview_header).height.value, 1f)
   }
 }
