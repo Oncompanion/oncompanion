@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
@@ -38,6 +39,7 @@ import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
+import com.github.se.oncompanion.ui.common.rememberTimeColumnWidth
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.buttonLabel
 import com.github.se.oncompanion.ui.theme.full
@@ -193,6 +195,15 @@ internal fun TodaySection(entries: List<TodayEntry>, onOpenPlanning: () -> Unit)
         Column(
             modifier = Modifier.padding(vertical = Spacing.xs).testTag(C.Tag.overview_today_list),
         ) {
+          // One column of times for the whole list, as wide as its widest text, so an entry
+          // without a time ("No set time") keeps its icon in line with the others
+          val formats = displayDateTimeFormats()
+          val noSetTime = stringResource(R.string.overview_no_set_time)
+          val timeColumnWidth =
+              rememberTimeColumnWidth(
+                  entries.map { entry -> entry.time?.let { formats.time(it) } ?: noSetTime },
+                  MaterialTheme.typography.titleMedium,
+              )
           entries.forEachIndexed { index, entry ->
             if (index > 0) {
               HorizontalDivider(
@@ -200,7 +211,7 @@ internal fun TodaySection(entries: List<TodayEntry>, onOpenPlanning: () -> Unit)
                   color = MaterialTheme.colorScheme.outlineVariant,
               )
             }
-            TodayRow(entry)
+            TodayRow(entry, timeColumnWidth)
           }
         }
       }
@@ -231,9 +242,6 @@ private fun NothingToday() {
   }
 }
 
-/** The column of times, so titles line up (DESIGN.md: at least 52 dp, growing with the text). */
-private val TIME_COLUMN_WIDTH = 52.dp
-
 /** The filled circle of a done entry, inside its 48 dp target. */
 private val CHECK_SIZE = 28.dp
 private val CHECK_ICON_SIZE = 18.dp
@@ -242,9 +250,12 @@ private val CHECK_ICON_SIZE = 18.dp
  * One of today's entries (design: Brand & Theme, "Today row"): time (or "No set time"), icon,
  * title, detail and, for a timed entry, its status. The kind's icon is kept: the detail line
  * doesn't say whether it's a medication, an event or an appointment.
+ *
+ * [timeColumnWidth] is the list's, from [rememberTimeColumnWidth], so every row's icon and title
+ * start in the same place, with or without a time.
  */
 @Composable
-private fun TodayRow(entry: TodayEntry) {
+private fun TodayRow(entry: TodayEntry, timeColumnWidth: Dp) {
   val colors = MaterialTheme.colorScheme
   val done = entry.status == TodayItemStatus.DONE
   // At a large font (as for the header's band), the time goes above the title, so a long name
@@ -269,7 +280,7 @@ private fun TodayRow(entry: TodayEntry) {
               modifier = modifier,
           )
         }
-    if (!stacked) time(Modifier.widthIn(min = TIME_COLUMN_WIDTH))
+    if (!stacked) time(Modifier.width(timeColumnWidth))
     Box(
         modifier = Modifier.size(40.dp).background(colors.secondaryContainer, CircleShape),
         contentAlignment = Alignment.Center,
