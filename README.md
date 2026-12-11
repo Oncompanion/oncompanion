@@ -29,32 +29,37 @@ People in active cancer therapy live with exhaustion, "chemo brain" and complica
 ## Screenshots
 
 <p align="center">
-  <img src="docs/readme/planning.png" alt="Planning: today's medications and appointments" width="19%">
-  <img src="docs/readme/log-symptoms.png" alt="Log symptoms: tap what you feel and how bad it is" width="19%">
-  <img src="docs/readme/prescriptions.png" alt="My prescriptions, with Scan and Enter manually" width="19%">
-  <img src="docs/readme/events.png" alt="Upcoming Ligue events" width="19%">
-  <img src="docs/readme/care-circle.png" alt="Care circle: members and what each one can see" width="19%">
+  <img src="docs/readme/overview.png" alt="Overview: the next appointment, today's medications and today's symptoms" width="30%">
+  <img src="docs/readme/planning.png" alt="Planning: today's medications and appointments" width="30%">
+  <img src="docs/readme/log-symptoms.png" alt="Log symptoms: tap what you feel and how strong each one is" width="30%">
+</p>
+<p align="center">
+  <img src="docs/readme/prescriptions.png" alt="My prescriptions, with Scan and Enter manually" width="30%">
+  <img src="docs/readme/events.png" alt="Upcoming events" width="30%">
+  <img src="docs/readme/care-circle.png" alt="Care circle: a member, an invitation waiting, and what each one can see" width="30%">
 </p>
 
-<p align="center"><sub>Designs from our <a href="https://www.figma.com/design/LoQ2CmgkxNQhODegJmo7wd/OnCompanion">Figma file</a>, with fictional data.</sub></p>
+<p align="center"><sub>Screenshots of the app, with a fictional patient.</sub></p>
 
 ## Features
 
 - **Your day at a glance.** The Overview shows the next appointment, today's medications and the events organized by the [Ligue genevoise contre le cancer](https://geneve.liguecancer.ch/) you signed up for.
-- **Planning.** A week calendar of appointments, active medications and confirmed events. Appointments can be added, edited and deleted.
+- **Planning.** Appointments, active medications and confirmed events as a list, or over 3 days, a week or a month. Appointments can be added, edited and deleted.
 - **Symptom journal.** Tap what you feel or say it out loud, choose how bad it is, add a note if you want, and look back over your history. What you said is drafted into the form for you to check before saving.
 - **Prescriptions without retyping.** Photograph a prescription and on-device text recognition (ML Kit) drafts it. You check every field before anything is saved. The app warns you when a prescription is already saved or looks like a renewal.
 - **Ligue events.** Browse the Ligue genevoise's events and note that you registered with the organizer.
+- **Reminders.** Appointments, events and medications remind you at the time you choose, even offline. A relative in your circle can be reminded of them too.
+- **A summary for your doctor.** See how you've been since your last appointment or over a period you choose, ready when the next one starts, and share it as a PDF.
 - **Care circle.** Invite relatives with a code and choose which sections each one can see: planning, symptoms, prescriptions, events. You can also let a relative add entries for you, signed with their name. A prescription a relative adds stays unconfirmed until you have checked it.
 - **Find your hospital.** Search explicitly from Edit profile, select a hospital suggestion, or enter the location manually. New searches need connectivity and valid app attestation; manual entry remains available if search fails.
 - **Works offline.** Everything is saved on the phone first and syncs once you're back online. Prescription scanning works offline too, and so does voice once the phone has your language: on Android 13 and later, the app offers to download it. The app keeps only the words you said, never the recording, so nothing is sent for transcription once you're back online.
 - **Made for tired days.** Light and dark themes, landscape, and text that stays usable at 200% font size.
 
-**Coming next:** reminders for appointments, events and medications; a summary of how you've been to show your doctor (on screen or as a PDF); and the Ligue's directory of contacts and support programs.
+**Coming next:** the Ligue's emergency contacts and support programs; past events on the Events tab; logging anxiety and low mood; and a summary of the patient's symptoms for their relatives.
 
 ## Design
 
-The theme is called *Morning on the lake*. It is warm and quiet, and Lake Geneva is drawn in cut paper behind each screen title, coloured for the time of day. Everyone in the care circle is a small paper boat on the lake. The tokens, components and rules are in [DESIGN.md](DESIGN.md), and every screen with its states is in [Figma](https://www.figma.com/design/LoQ2CmgkxNQhODegJmo7wd/OnCompanion).
+The theme is called *Morning on the lake*. It is warm and quiet, and Lake Geneva is drawn in cut paper behind each screen title, colored for the time of day. Everyone in the care circle is a small paper boat on the lake. The tokens, components and rules are in [DESIGN.md](DESIGN.md), and every screen with its states is in [Figma](https://www.figma.com/design/LoQ2CmgkxNQhODegJmo7wd/OnCompanion).
 
 ## Download
 
