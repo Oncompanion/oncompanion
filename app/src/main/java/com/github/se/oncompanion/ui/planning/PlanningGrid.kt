@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -315,8 +316,10 @@ private fun BoxScope.NowMarker(
 }
 
 /**
- * The name and number of [date] above its column, in the primary color when it is today. With
- * [narrowName], the name shrinks to its first letter, so it fits a week's narrow column.
+ * The name and number of [date] above its column. Today's name is in the primary color and its
+ * number in a primary disc, so today stands out in the row (design: M3, "Planning · Week ·
+ * Overlapping entries"). With [narrowName], the name shrinks to its first letter, so it fits a
+ * week's narrow column.
  */
 @Composable
 private fun GridDayHeader(
@@ -330,12 +333,13 @@ private fun GridDayHeader(
   val formatted = displayDateTimeFormats().date(date)
   val description = if (isToday) "$formatted, $todayText" else formatted
   val nameStyle = if (narrowName) TextStyle.NARROW_STANDALONE else TextStyle.SHORT
-  val color =
-      if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+  val colors = MaterialTheme.colorScheme
+  val color = if (isToday) colors.primary else colors.onSurface
   Column(
       modifier.clearAndSetSemantics {
         contentDescription = description
         heading()
+        this[SemanticsProperties.TestTag] = C.Tag.planningGridDayHeader(date.toString())
       },
       horizontalAlignment = Alignment.CenterHorizontally,
   ) {
@@ -347,9 +351,30 @@ private fun GridDayHeader(
     )
     Text(
         String.format(Locale.ROOT, "%02d", date.dayOfMonth),
+        // The disc stays round and grows with the font, keeping a margin around the number
+        if (isToday)
+            Modifier.background(colors.primary, MaterialTheme.shapes.full)
+                .roundAtLeast(TodayDisc)
+                .padding(Spacing.xxs)
+        else Modifier,
         style = MaterialTheme.typography.titleMedium,
-        color = color,
+        color = if (isToday) colors.onPrimary else color,
+        maxLines = 1,
     )
+  }
+}
+
+/**
+ * Centers the content in a square as wide as its longer side, at least [size] wide, and never wider
+ * than the room it has: in a week's narrow column at a large font, the disc stops at the column's
+ * edges rather than covering the next day's number.
+ */
+private fun Modifier.roundAtLeast(size: Dp): Modifier = layout { measurable, constraints ->
+  val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+  val side =
+      maxOf(placeable.width, placeable.height, size.roundToPx()).coerceAtMost(constraints.maxWidth)
+  layout(side, side) {
+    placeable.place((side - placeable.width) / 2, (side - placeable.height) / 2)
   }
 }
 
@@ -521,6 +546,9 @@ private val NowDot = 10.dp
 private val NowHalo = 18.dp
 private val NowBorder = 2.dp
 private val NowPillPadding = Spacing.xs + Spacing.xxs
+
+/** The smallest the disc behind today's number gets, at the normal font. */
+private val TodayDisc = 28.dp
 
 /** Hours whose times are the widest in 24 h and in 12 h clocks (22:58 and 10:58 PM). */
 private val NOW_PILL_SAMPLES = listOf(22, 10)

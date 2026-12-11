@@ -233,8 +233,8 @@ class PlanningGridNowTest {
               .getBoundsInRoot()
               .left
               .value
-      // Inside the dot, past the end of the pill and below the line
-      val pixel = compose.onRoot().captureToImage().at(start + 3f, pill.centerY().value + 3.5f)
+      // Inside the dot, past the end of the pill and below the line, away from the dot's edge
+      val pixel = compose.onRoot().captureToImage().at(start + 3f, pill.centerY().value + 2.5f)
       val primary = colors.primary
       val isPrimary =
           abs(pixel.red - primary.red) +

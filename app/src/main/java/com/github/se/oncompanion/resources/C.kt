@@ -102,6 +102,8 @@ object C {
 
     fun planningGridDay(date: String) = "planning_grid_day_$date"
 
+    fun planningGridDayHeader(date: String) = "planning_grid_day_header_$date"
+
     fun planningGridBlock(key: String, date: String) = "planning_grid_block_${key}_$date"
 
     fun planningGridMore(key: String, date: String) = "planning_grid_more_${key}_$date"

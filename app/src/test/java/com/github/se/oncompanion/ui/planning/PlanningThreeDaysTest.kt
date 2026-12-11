@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -14,11 +16,13 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.core.app.ApplicationProvider
@@ -29,14 +33,19 @@ import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertTextIsNotClipped
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import com.github.se.oncompanion.ui.theme.PrimaryDark
+import com.github.se.oncompanion.ui.theme.PrimaryLight
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -241,4 +250,64 @@ class PlanningThreeDaysTest {
     compose.onNodeWithTag(C.Tag.planning_view_three_days).assertIsSelected()
     compose.onNodeWithTag(C.Tag.planningGridDay(date.plusDays(3).toString())).assertExists()
   }
+
+  // Today's date disc
+
+  /** Each day's header in a week around [date], with its count of [primary]-colored pixels. */
+  private fun primaryPixelsPerDay(
+      primary: Color,
+      darkTheme: Boolean,
+      fontScale: Float,
+  ): Map<LocalDate, Int> {
+    val week = PlanningPeriod.of(PlanningView.WEEK, date)
+    render(threeDays().copy(period = week), fontScale, darkTheme)
+    return generateSequence(week.start) { it.plusDays(1) }
+        .takeWhile { it < week.end }
+        .associateWith { day ->
+          val image =
+              compose
+                  .onNodeWithTag(C.Tag.planningGridDayHeader(day.toString()))
+                  .captureToImage()
+                  .toPixelMap()
+          var count = 0
+          for (x in 0 until image.width) for (y in 0 until image.height) {
+            if (image[x, y].isNear(primary)) count++
+          }
+          count
+        }
+  }
+
+  private fun Color.isNear(other: Color) =
+      abs(red - other.red) + abs(green - other.green) + abs(blue - other.blue) < 0.05f
+
+  // A disc wider than its column would spill over its neighbors' headers, which would count it
+  private fun assertOnlyTodayHasADisc(
+      primary: Color,
+      darkTheme: Boolean = false,
+      fontScale: Float = 1f,
+  ) {
+    val pixels = primaryPixelsPerDay(primary, darkTheme, fontScale)
+    // Most of a 28 dp disc, less its number: far more than the name's teal letters alone
+    val disc = with(compose.density) { (DISC_AREA_AT_LEAST.toPx() * DISC_AREA_AT_LEAST.toPx()) }
+    assertTrue("$pixels", pixels.getValue(date) > disc)
+    for ((day, count) in pixels - date) assertEquals("$day", 0, count)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun onlyTodaysNumberSitsInAPrimaryDisc() = assertOnlyTodayHasADisc(PrimaryLight)
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun onlyTodaysNumberSitsInAPrimaryDiscInDarkTheme() =
+      assertOnlyTodayHasADisc(PrimaryDark, darkTheme = true)
+
+  @Test
+  @Config(qualifiers = PHONE)
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun atDoubleFontTodaysDiscStaysInItsColumn() =
+      assertOnlyTodayHasADisc(PrimaryLight, fontScale = 2f)
 }
+
+/** The side of a square smaller than today's disc less its number. */
+private val DISC_AREA_AT_LEAST = 18.dp
