@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.ui.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -63,6 +64,9 @@ fun RoleScreen(
 /**
  * Stateless content of the role step.
  *
+ * Nothing is saved before this step, so its back arrow and the system Back lead back to the sign-in
+ * the way "Use another account" does: [onUseAnotherAccount], only while [canSwitchAccount].
+ *
  * @param email the signed-in account's, shown above "Use another account" when known; both sit just
  *   above Continue, which stays at the bottom of the screen
  */
@@ -76,11 +80,18 @@ fun RoleContent(
     canSwitchAccount: Boolean = true,
     onUseAnotherAccount: () -> Unit = {},
 ) {
+  BackHandler(enabled = canSwitchAccount, onBack = onUseAnotherAccount)
   Scaffold(modifier = modifier.testTag(C.Tag.onboarding_role_screen)) { innerPadding ->
     OnboardingStep(
         title = stringResource(R.string.onboarding_role_title),
         subtitle = stringResource(R.string.onboarding_role_subtitle),
         innerPadding = innerPadding,
+        back =
+            OnboardingBack(
+                description = stringResource(R.string.onboarding_role_back),
+                enabled = canSwitchAccount,
+                onClick = onUseAnotherAccount,
+            ),
         actions = {
           SignedInAs(email, canSwitchAccount, onUseAnotherAccount)
           Spacer(Modifier.height(Spacing.xs))

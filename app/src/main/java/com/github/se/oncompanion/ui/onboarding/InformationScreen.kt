@@ -107,6 +107,7 @@ fun InformationContent(
         title = stringResource(R.string.onboarding_information_title),
         subtitle = stringResource(R.string.onboarding_information_subtitle),
         innerPadding = innerPadding,
+        back = null,
         actions = {
           SignedInAs(uiState.email, uiState.canSwitchAccount, onUseAnotherAccount)
           Spacer(Modifier.height(Spacing.xs))
