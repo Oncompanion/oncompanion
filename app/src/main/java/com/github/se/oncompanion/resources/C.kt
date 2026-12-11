@@ -400,6 +400,7 @@ object C {
     const val settings_format_preview = "settings_format_preview"
     const val settings_text_size = "settings_text_size"
     const val settings_notifications = "settings_notifications"
+    const val settings_care_circle = "settings_care_circle"
     const val settings_tour = "settings_tour"
     const val notification_settings_screen = "notification_settings_screen"
     const val notification_settings_access = "notification_settings_access"

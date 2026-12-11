@@ -1375,6 +1375,7 @@
     <!-- The Notifications settings: one switch per kind of reminder the patient gets -->
     <string name="notification_settings_title">Notifications</string>
     <string name="notification_settings_summary">Choose which reminders you get</string>
+    <string name="settings_care_circle_summary">Choose what each member sees and adds</string>
     <string name="notification_settings_intro">Choose which reminders oncompanion sends you. Your choices are saved with your account.</string>
     <string name="notification_settings_appointments">Appointments</string>
     <string name="notification_settings_appointments_hint">Before the appointments you set a reminder for</string>
