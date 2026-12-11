@@ -87,6 +87,7 @@ import com.github.se.oncompanion.model.planning.PlanningTiming
 import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.model.speech.FakeSpeechRecognizer
 import com.github.se.oncompanion.model.speech.SpeechRecognizer
+import com.github.se.oncompanion.model.speech.SpeechRecognizerProvider
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
@@ -284,10 +285,14 @@ class OverviewScreenTest {
           members = members ?: listOf(CareCircleMember("marc", "Marc")),
       )
 
-  /** The Overview's ViewModel on [planning] at [clock], with the doses and journal by default. */
+  /**
+   * The Overview's ViewModel on [planning] at [clock], listening through [speech], with the doses
+   * and journal by default.
+   */
   private fun viewModel(
       planning: FakePlanningRepository = FakePlanningRepository(),
       clock: Clock = clockAt(morning),
+      speech: SpeechRecognizer? = SpeechRecognizerProvider.installed,
   ) =
       OverviewViewModel(
           authRepository = FakeAuthRepository(),
@@ -295,6 +300,7 @@ class OverviewScreenTest {
           observePlanning = ownPlanning(planning),
           clock = clock,
           zoneId = ZoneOffset.UTC,
+          speechRecognizer = speech,
       )
 
   private fun setOverviewScreen(
@@ -311,15 +317,7 @@ class OverviewScreenTest {
           ),
       circle: CircleSheetViewModel = circle(),
   ): RecordingNavigationActions {
-    val viewModel =
-        OverviewViewModel(
-            authRepository = FakeAuthRepository(),
-            profileRepository = FakeUserProfileRepository(),
-            observePlanning = ownPlanning(planning),
-            clock = clockAt(morning),
-            zoneId = ZoneOffset.UTC,
-            speechRecognizer = speech,
-        )
+    val viewModel = viewModel(planning, speech = speech)
     lateinit var navigationActions: RecordingNavigationActions
     composeTestRule.setContent {
       navigationActions = RecordingNavigationActions(TestNavHostController(LocalContext.current))
