@@ -188,6 +188,9 @@ class CareCircleMemberFormViewModelTest {
     assertTrue(viewModel.uiState.value.missingRelationship)
     assertFalse(viewModel.uiState.value.canSave)
 
+    // Erased, it still counts as touched, so the field shows its error
+    viewModel.onFirstNameChange("")
+    assertTrue(viewModel.uiState.value.firstNameTouched)
     viewModel.onFirstNameChange("  ")
     viewModel.onRelationshipChange(Relationship.OTHER)
     assertTrue(viewModel.uiState.value.firstNameTouched)
