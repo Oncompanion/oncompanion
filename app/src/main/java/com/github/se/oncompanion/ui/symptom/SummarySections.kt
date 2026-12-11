@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.symptom.SummarySymptom
@@ -33,6 +34,7 @@ import com.github.se.oncompanion.model.symptom.severity
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.AddedBy
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
+import com.github.se.oncompanion.ui.common.rememberTimeColumnWidth
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDate
 
@@ -144,10 +146,16 @@ internal fun SummaryDayHeader(date: LocalDate, today: LocalDate) {
  * One entry, as a row of its day's card (design: M3, "Symptoms · Summary · Scrolled to the
  * entries"): its time, what was logged, how strong and the whole notes, so the doctor sees the
  * details, and who added it. Read-only: it opens nothing. Only the day's first and last rows round
- * their corners.
+ * their corners. [timeColumnWidth] is the list's, from [rememberSummaryTimeColumnWidth], so every
+ * entry's title starts in the same place, whatever its time.
  */
 @Composable
-internal fun SummaryEntryRow(journalEntry: JournalEntry, isFirst: Boolean, isLast: Boolean) {
+internal fun SummaryEntryRow(
+    journalEntry: JournalEntry,
+    isFirst: Boolean,
+    isLast: Boolean,
+    timeColumnWidth: Dp,
+) {
   val entry = journalEntry.entry
   val corners = MaterialTheme.shapes.large
   val square = CornerSize(0)
@@ -176,7 +184,7 @@ internal fun SummaryEntryRow(journalEntry: JournalEntry, isFirst: Boolean, isLas
         Text(
             text = displayDateTimeFormats().time(journalEntry.time),
             style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.widthIn(min = TIME_WIDTH),
+            modifier = Modifier.width(timeColumnWidth),
         )
         Column(Modifier.weight(1f)) {
           Text(entry.title(), style = MaterialTheme.typography.titleMedium)
@@ -209,5 +217,19 @@ internal fun SymptomEntry.details(resources: Resources): String? {
   }
 }
 
-// The column of the entries' times, so their titles line up
-private val TIME_WIDTH = 56.dp
+/**
+ * The column of the times of every entry in [days], as wide as the widest ("12:30 PM"), so the
+ * titles of the whole list line up.
+ */
+@Composable
+internal fun rememberSummaryTimeColumnWidth(days: List<JournalDay>): Dp {
+  val formats = displayDateTimeFormats()
+  return rememberTimeColumnWidth(
+      days.flatMap { day -> day.entries.map { formats.time(it.time) } },
+      MaterialTheme.typography.titleSmall,
+      minWidth = MIN_TIME_WIDTH,
+  )
+}
+
+// The narrowest column of the entries' times
+private val MIN_TIME_WIDTH = 56.dp

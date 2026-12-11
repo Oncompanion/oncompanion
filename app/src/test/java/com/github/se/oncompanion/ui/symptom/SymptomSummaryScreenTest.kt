@@ -387,6 +387,56 @@ class SymptomSummaryScreenTest {
     assertEquals(first.bottom, second.top, 0.5f)
   }
 
+  /** Entries at 9:00 AM, 12:30 PM (the widest time) and 7:00 PM, with the title each shows. */
+  private val entriesAndTitles =
+      listOf(
+          tired to "Fatigue",
+          pain.copy(id = "lunch", occurredAt = Instant.parse("2026-11-04T11:30:00Z")) to "Pain",
+          nausea to "Nausea",
+          evening to "Fatigue",
+      )
+
+  /**
+   * Where each title of [entriesAndTitles] starts, once [scroll] has brought its entry on screen.
+   */
+  private fun titleStarts(scroll: (String) -> SemanticsNodeInteraction) =
+      entriesAndTitles.map { (entry, title) ->
+        val tag = C.Tag.symptomSummaryEntry(entry.id)
+        scroll(tag)
+        composeTestRule
+            .onNode(hasText(title) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+            .left
+      }
+
+  /**
+   * At each font size, the titles of the summary's entries, then of the doctor's view, start in the
+   * same place whatever the time before them. [sideways]: the button to the doctor's view scrolls
+   * with the summary, rather than staying pinned below it.
+   */
+  private fun assertEntryTitlesLineUp(fontScales: List<Float>, sideways: Boolean = false) {
+    for (fontScale in fontScales) {
+      showThemed(shown(symptoms = entriesAndTitles.map { it.first }), fontScale)
+      val summary = titleStarts(::scrollTo)
+      assertEquals(List(summary.size) { summary.first() }, summary)
+      if (sideways) scrollTo(C.Tag.symptom_summary_show_doctor)
+      openDoctorView()
+      val doctor = titleStarts(::scrollDoctorTo)
+      assertEquals(List(doctor.size) { doctor.first() }, doctor)
+      composeTestRule.onNodeWithTag(C.Tag.symptom_summary_doctor_close).performClick()
+    }
+  }
+
+  // Native graphics measure the times as a phone does; Robolectric's default doesn't
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun entries_lineUpTheirTitles_whateverTheirTime() = assertEntryTitlesLineUp(listOf(1f, 2f))
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun entries_lineUpTheirTitles_inLandscape() = assertEntryTitlesLineUp(listOf(1f), sideways = true)
+
   @Test
   fun anOlderEntry_showsItsSingleSeverity() {
     setContent(shown(symptoms = listOf(evening.copy(intensity = 5, notes = "  "))))

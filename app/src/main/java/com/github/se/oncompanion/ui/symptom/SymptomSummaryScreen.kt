@@ -224,6 +224,7 @@ private fun SummaryList(
     onShowDoctor: (() -> Unit)?,
 ) {
   val summary = state.summary
+  val timeColumnWidth = rememberSummaryTimeColumnWidth(state.days)
   LazyColumn(
       state = listState,
       modifier = Modifier.fillMaxSize().testTag(C.Tag.symptom_summary_list),
@@ -272,7 +273,12 @@ private fun SummaryList(
       state.days.forEach { day ->
         item(key = "day-${day.date}") { SummaryDayHeader(day.date, state.today) }
         itemsIndexed(day.entries, key = { _, it -> it.entry.id }) { index, entry ->
-          SummaryEntryRow(entry, isFirst = index == 0, isLast = index == day.entries.lastIndex)
+          SummaryEntryRow(
+              entry,
+              isFirst = index == 0,
+              isLast = index == day.entries.lastIndex,
+              timeColumnWidth = timeColumnWidth,
+          )
         }
       }
     }
