@@ -278,7 +278,7 @@ class M2EndToEndTest {
         "LOG_SYMPTOM",
         C.Tag.symptom_add_notes,
         C.Tag.symptom_add_save,
-        C.Tag.symptom_add_close,
+        C.Tag.symptom_add_back,
         R.string.symptom_add_unavailable_hint,
     )
     assertAddRevocation(

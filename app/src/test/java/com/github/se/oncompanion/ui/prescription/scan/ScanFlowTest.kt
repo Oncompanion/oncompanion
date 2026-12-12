@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.prescription.scan
@@ -15,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
@@ -29,7 +32,9 @@ import com.github.se.oncompanion.model.medication.scan.TextRecognizerProvider
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.navigation.AppNavHost
+import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Route
+import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.navigation.Tab
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -41,9 +46,9 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 
 /**
- * Scanning a prescription through the app's navigation, from the prescriptions list to the saved
- * prescription, with a fake camera and a fake text recognizer that reads the fictional test sheets
- * as ML Kit read them on a phone. Refusing the camera is in AppNavHostTest.
+ * Scanning a prescription through the app's navigation, from the prescriptions list or Overview to
+ * its review, with a fake camera and a fake text recognizer that reads the fictional test sheets as
+ * ML Kit read them on a phone. Refusing the camera is in AppNavHostTest.
  */
 @RunWith(AndroidJUnit4::class)
 class ScanFlowTest {
@@ -89,14 +94,23 @@ class ScanFlowTest {
   private fun reason(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
 
   /**
-   * From the Prescriptions tab to the scan, a photo of a prescription ML Kit reads as [text], then
-   * Use.
+   * Reads [text] after opening Scan from its list or [directlyFromOverview] without a list below
+   * it, then accepts the photo.
    */
-  private fun scan(text: RecognizedText) {
+  private fun scan(text: RecognizedText, directlyFromOverview: Boolean = false) {
     recognizer.result = text
-    compose.setContent { AppNavHost(startRoute = Route.OVERVIEW) }
-    compose.onNodeWithTag(Tab.PRESCRIPTIONS.testTag).performClick()
-    compose.onNodeWithTag(C.Tag.prescriptions_scan_button).performClick()
+    lateinit var controller: NavHostController
+    compose.setContent {
+      controller = rememberNavController()
+      AppNavHost(startRoute = Route.OVERVIEW, navController = controller)
+    }
+    if (directlyFromOverview) {
+      // Help can open Scan without a prescription list underneath it.
+      compose.runOnIdle { NavigationActions(controller).navigateTo(Screen.PRESCRIPTION_SCAN) }
+    } else {
+      compose.onNodeWithTag(Tab.PRESCRIPTIONS.testTag).performClick()
+      compose.onNodeWithTag(C.Tag.prescriptions_scan_button).performClick()
+    }
     // The tip to hold the phone upright shows first, as on a first scan
     waitFor(hasTestTag(C.Tag.prescription_scan_tip_got_it))
     compose.onNodeWithTag(C.Tag.prescription_scan_tip_got_it).performClick()
@@ -164,9 +178,25 @@ class ScanFlowTest {
     scan(sheet(1))
     waitFor(hasTestTag(C.Tag.prescription_form_screen))
 
-    compose.onNodeWithTag(C.Tag.prescription_form_close_button).performClick()
+    compose.onNodeWithTag(C.Tag.prescription_form_back_button).performClick()
 
     waitFor(hasTestTag(C.Tag.prescriptions_screen))
+    assertEquals(emptyList<Any>(), medications.prescriptionsOf(uid))
+  }
+
+  @Test
+  fun scanOpenedDirectlyFromOverview_keepsTheDraft_andItsFormArrowReturnsToOverview() {
+    scan(sheet(1), directlyFromOverview = true)
+    waitFor(hasTestTag(C.Tag.prescription_form_screen))
+    compose
+        .onNodeWithTag(C.Tag.prescription_form_prescribed_by_field)
+        .assertTextContains("Anna Martin", substring = true)
+    compose
+        .onNodeWithTag(C.Tag.prescription_form_medication_name_field)
+        .assertTextContains("Ondansetron 8 mg")
+    compose.onNodeWithTag(C.Tag.prescription_form_back_button).performClick()
+    waitFor(hasTestTag(C.Tag.overview_screen))
+    compose.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
     assertEquals(emptyList<Any>(), medications.prescriptionsOf(uid))
   }
 

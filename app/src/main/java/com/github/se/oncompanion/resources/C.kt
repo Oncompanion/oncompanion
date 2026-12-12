@@ -291,7 +291,7 @@ object C {
     const val symptom_detail_intensity = "symptom_detail_intensity"
     const val symptom_detail_notes = "symptom_detail_notes"
     const val symptom_add_screen = "symptom_add_screen"
-    const val symptom_add_close = "symptom_add_close"
+    const val symptom_add_back = "symptom_add_back"
     const val symptom_add_intensity = "symptom_add_intensity"
     const val symptom_add_intensity_value = "symptom_add_intensity_value"
     const val symptom_add_intensity_clear = "symptom_add_intensity_clear"
@@ -714,7 +714,7 @@ object C {
     // Prescriptions
     const val prescription_form_screen = "prescription_form_screen"
     const val prescription_form_band = "prescription_form_band"
-    const val prescription_form_close_button = "prescription_form_close_button"
+    const val prescription_form_back_button = "prescription_form_back_button"
     const val prescription_form_prescribed_by_field = "prescription_form_prescribed_by_field"
     const val prescription_form_date_field = "prescription_form_date_field"
     const val prescription_form_medication_title = "prescription_form_medication_title"

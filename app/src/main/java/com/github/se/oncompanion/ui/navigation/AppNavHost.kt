@@ -857,7 +857,7 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
                   },
               caregiverOf = chosenPatient?.firstName,
               // A second tap while the form is already leaving is dropped, so Back happens once
-              onClose = { navigationActions.goBack() },
+              onBack = { navigationActions.goBack() },
               // Saving returns to the detail, which shows the correction
               onSaved = { navigationActions.complete { goBack() } },
               // A rejected prescription has no detail any more: back to the list
@@ -895,7 +895,7 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
                   },
               // A second tap while the form is already leaving is dropped, so Back happens
               // once. The scan's photo is no longer needed once the form is done
-              onClose = {
+              onBack = {
                 navigationActions.perform {
                   handoff.finish()
                   goBack()

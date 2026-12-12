@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.common
@@ -22,7 +23,7 @@ import java.time.LocalTime
  * title and its back or close button on the 100 dp [PaperLakeBand], which also fills the status bar
  * above them.
  *
- * @param navigationIcon the back arrow, or the close button of a form or a flow
+ * @param navigationIcon the back arrow, or a close button that exits a temporary mode
  * @param time the time whose light the sky shows; now by default
  * @param windowInsets the insets the bar keeps clear, e.g. none when it scrolls with a short form
  */

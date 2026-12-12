@@ -119,8 +119,8 @@ class SymptomAddAccessScreenTest {
     compose.activityRule.scenario.recreate()
     compose.runOnUiThread(show)
     compose.onNodeWithText(message).assertIsDisplayed()
-    compose.onNodeWithTag(C.Tag.symptom_add_close).assertIsFullyVisible()
-    compose.onNodeWithTag(C.Tag.symptom_add_close).performClick()
+    compose.onNodeWithTag(C.Tag.symptom_add_back).assertIsFullyVisible()
+    compose.onNodeWithTag(C.Tag.symptom_add_back).performClick()
     compose.runOnIdle { assertEquals(1, backs) }
     compose.runOnIdle { patient.shares(SYMPTOMS, canAdd = setOf(SYMPTOMS)) }
     compose

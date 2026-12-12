@@ -325,7 +325,7 @@
     <!-- Severity · start of the notes, under a journal entry, e.g. "Moderate · Hiccups since lunch" -->
     <string name="symptom_journal_summary">%1$s · %2$s</string>
     <string name="symptom_add_title">Log symptoms</string>
-    <string name="symptom_add_close">Close</string>
+    <string name="symptom_add_back">Back</string>
     <string name="symptom_add_types">What are you feeling?</string>
     <!-- The intensity and its severity in words, e.g. "6/10 · Moderate", also a symptom's strength on its detail and over the slider -->
     <string name="symptom_add_intensity_value">%1$d/10 · %2$s</string>
@@ -947,7 +947,7 @@
     <string name="care_circle_invite_not_found_body">It was cancelled, or the person has just joined. Your care circle shows who\'s in it.</string>
     <!-- Prescriptions -->
     <string name="prescription_form_add_title">Add prescription</string>
-    <string name="prescription_form_close">Close</string>
+    <string name="prescription_form_back">Back</string>
     <string name="prescription_form_prescribed_by">Prescribed by</string>
     <string name="prescription_form_date">Date</string>
     <string name="prescription_form_pick_date">Choose a date</string>

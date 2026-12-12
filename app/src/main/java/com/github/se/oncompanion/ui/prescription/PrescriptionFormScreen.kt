@@ -23,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -99,7 +99,7 @@ import java.time.LocalTime
  * view model that corrects a saved prescription, it shows that prescription once read, or why it
  * can't.
  *
- * @param onClose called when the user leaves the form without saving
+ * @param onBack called when the user leaves the form without saving
  * @param onSaved called once the prescription is saved
  * @param caregiverOf the first name of the patient a caregiver adds or edits the prescription for,
  *   `null` for a patient
@@ -109,7 +109,7 @@ import java.time.LocalTime
 @Composable
 fun PrescriptionFormScreen(
     viewModel: PrescriptionFormViewModel,
-    onClose: () -> Unit,
+    onBack: () -> Unit,
     onSaved: () -> Unit,
     modifier: Modifier = Modifier,
     caregiverOf: String? = null,
@@ -128,7 +128,7 @@ fun PrescriptionFormScreen(
 
   PrescriptionFormContent(
       uiState = uiState,
-      onClose = onClose,
+      onBack = onBack,
       onPrescribedByChange = viewModel::onPrescribedByChange,
       onPrescribedOnChange = viewModel::onPrescribedOnChange,
       onNoteChange = viewModel::onNoteChange,
@@ -180,7 +180,7 @@ fun PrescriptionFormScreen(
 @Composable
 fun PrescriptionFormContent(
     uiState: PrescriptionFormUiState,
-    onClose: () -> Unit,
+    onBack: () -> Unit,
     onPrescribedByChange: (String) -> Unit,
     onPrescribedOnChange: (LocalDate) -> Unit,
     onMedicationNameChange: (String) -> Unit,
@@ -245,7 +245,7 @@ fun PrescriptionFormContent(
       // The cards of the form sit on the stone page (design: M3, "Add and review")
       containerColor = MaterialTheme.lakeColors.stone.page,
       // Without fields there is no keyboard, so the top bar can stay fixed
-      topBar = { if (!scrollsEverything || !isReady) FormTopBar(uiState, onClose, caregiverOf) },
+      topBar = { if (!scrollsEverything || !isReady) FormTopBar(uiState, onBack, caregiverOf) },
       snackbarHost = { LakeSnackbarHost(snackbarHostState) },
       // Save stays at the bottom of the screen while the fields scroll
       bottomBar = { if (!scrollsEverything && isReady) SaveBar(uiState, onSave, onReject) },
@@ -259,7 +259,7 @@ fun PrescriptionFormContent(
             Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState())
     ) {
       // The Scaffold already keeps the content clear of the status bar
-      if (scrollsEverything) FormTopBar(uiState, onClose, caregiverOf, WindowInsets(0))
+      if (scrollsEverything) FormTopBar(uiState, onBack, caregiverOf, WindowInsets(0))
       Column(
           modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md),
           verticalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -448,14 +448,14 @@ private fun FormCard(modifier: Modifier, content: @Composable ColumnScope.() -> 
 @Composable
 private fun FormTopBar(
     uiState: PrescriptionFormUiState,
-    onClose: () -> Unit,
+    onBack: () -> Unit,
     caregiverOf: String?,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
 ) {
   // The light of when the form opened: the sky doesn't change while the patient types
   val openedAt = remember { LocalTime.now() }
   PaperLakeBand(openedAt, Modifier.testTag(C.Tag.prescription_form_band)) {
-    FormTopAppBar(uiState, onClose, caregiverOf, windowInsets)
+    FormTopAppBar(uiState, onBack, caregiverOf, windowInsets)
   }
 }
 
@@ -463,7 +463,7 @@ private fun FormTopBar(
 @Composable
 private fun FormTopAppBar(
     uiState: PrescriptionFormUiState,
-    onClose: () -> Unit,
+    onBack: () -> Unit,
     caregiverOf: String?,
     windowInsets: WindowInsets,
 ) {
@@ -497,13 +497,13 @@ private fun FormTopAppBar(
         // Not while saving or once saved: the form then leaves by itself, and a second way
         // out would go back twice
         IconButton(
-            onClick = onClose,
+            onClick = onBack,
             enabled = uiState.save == SavePhase.EDITING,
-            modifier = Modifier.testTag(C.Tag.prescription_form_close_button),
+            modifier = Modifier.testTag(C.Tag.prescription_form_back_button),
         ) {
           Icon(
-              imageVector = Icons.Default.Close,
-              contentDescription = stringResource(R.string.prescription_form_close),
+              painter = painterResource(R.drawable.ic_arrow_back),
+              contentDescription = stringResource(R.string.prescription_form_back),
           )
         }
       },
