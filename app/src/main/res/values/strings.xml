@@ -1372,6 +1372,7 @@
     <string name="settings_help">Help</string>
     <string name="settings_tour">Take the tour</string>
     <string name="settings_tour_summary">See where things are in oncompanion</string>
+    <string name="settings_care_circle_summary">Choose what each member sees and adds</string>
     <!-- The Notifications settings: one switch per kind of reminder the patient gets -->
     <string name="notification_settings_title">Notifications</string>
     <string name="notification_settings_summary">Choose which reminders you get</string>
