@@ -8,6 +8,7 @@ import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.assertEachRejectionIsReported
+import com.github.se.oncompanion.utils.assertRefusedOnDevice
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CompletableDeferred
@@ -283,10 +284,10 @@ class CareCircleInviteRepositoryFirestoreTest {
   @Test
   fun invalidDetailsOrEmail_areRefusedBeforeWriting(): Unit = runBlocking {
     val tooLong = "a".repeat(CareCircleMemberDetails.MAX_NAME_LENGTH + 1)
-    assertRefused { create(CareCircleMemberDetails(" ")) }
-    assertRefused { create(CareCircleMemberDetails(tooLong)) }
-    assertRefused { create(email = "julie") }
-    assertRefused { repository.updateInvite("ABCDEFGHJK", julie, "not an email") }
+    assertRefusedOnDevice { create(CareCircleMemberDetails(" ")) }
+    assertRefusedOnDevice { create(CareCircleMemberDetails(tooLong)) }
+    assertRefusedOnDevice { create(email = "julie") }
+    assertRefusedOnDevice { repository.updateInvite("ABCDEFGHJK", julie, "not an email") }
     // An invite never lets edit and delete, even where it lets add
     val editing =
         julie.copy(
@@ -294,8 +295,8 @@ class CareCircleInviteRepositoryFirestoreTest {
             canAdd = setOf(CarePermission.PLANNING),
             canEditAndDelete = setOf(CarePermission.PLANNING),
         )
-    assertRefused { create(editing) }
-    assertRefused { repository.updateInvite("ABCDEFGHJK", editing, null) }
+    assertRefusedOnDevice { create(editing) }
+    assertRefusedOnDevice { repository.updateInvite("ABCDEFGHJK", editing, null) }
   }
 
   @Test
@@ -327,12 +328,5 @@ class CareCircleInviteRepositoryFirestoreTest {
             "the renewal of someone else's invite" to { repository.renewInvite(othersInvite) },
         ),
     )
-  }
-
-  private suspend fun assertRefused(block: suspend () -> Unit) {
-    try {
-      block()
-      throw AssertionError("Expected IllegalArgumentException")
-    } catch (_: IllegalArgumentException) {}
   }
 }

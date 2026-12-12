@@ -43,7 +43,7 @@ internal fun OpenWater(lake: Color, drawing: Float, modifier: Modifier = Modifie
   val fishLeft = remember { PathParser().parsePathString(FISH_LEFT).toPath() }
   Canvas(modifier) {
     // One unit of the 390 × 210 drawing; it covers the width and is cut evenly on the sides
-    val unit = drawing / ART_HEIGHT
+    val unit = drawing / LAKE_ART_HEIGHT
     val art = Size(ART_WIDTH * unit, drawing)
     val left = (size.width - art.width) / 2
     val waterline = WATERLINE * unit
@@ -98,7 +98,7 @@ internal fun OpenWater(lake: Color, drawing: Float, modifier: Modifier = Modifie
           }
         }
     // The shore stays on the bottom edge, where the first card sits; only its bands, not its light
-    clipRect(top = size.height - SHORE * unit) {
+    clipRect(top = size.height - LAKE_SHORE * unit) {
       translate(left, size.height - drawing) { draw(front, art) }
     }
   }
@@ -128,13 +128,10 @@ private fun DrawScope.stroke(
 private data class Fish(val x: Float, val top: Float, val scale: Float, val facesLeft: Boolean)
 
 private const val ART_WIDTH = 390f
-private const val ART_HEIGHT = 210f
 /** Where the far water starts in the drawing (paper_lake_header_water). */
 private const val WATERLINE = 156f
 /** Where the sun stands in the drawing, for its glitter. */
 private const val SUN_X = 262f
-/** The shore's bands at the bottom of the drawing: the middle and near water. */
-private const val SHORE = 34f
 /** Room kept clear above the shore's bottom edge, under the first card. */
 private const val SHORE_MARGIN = 26f
 

@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
+import com.github.se.oncompanion.utils.assertPermissionDenied
 import com.github.se.oncompanion.utils.assertReturnsOffline
 import com.github.se.oncompanion.utils.assertReturnsWithoutServer
 import com.github.se.oncompanion.utils.assertSameContent
@@ -366,16 +367,6 @@ class SymptomRepositoryFirestoreTest {
     val bobUid = EmulatorTestData.createUser("bob")
     EmulatorTestData.signIn("alice")
     assertPermissionDenied { repository.observeSymptom(bobUid, "any").first() }
-  }
-
-  /** Checks that [block] fails with PERMISSION_DENIED, not with a timeout or another error. */
-  private suspend fun assertPermissionDenied(block: suspend () -> Unit) {
-    try {
-      withTimeout(10_000) { block() }
-      fail("Expected PERMISSION_DENIED")
-    } catch (e: FirebaseFirestoreException) {
-      assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, e.code)
-    }
   }
 
   // ---- update ----
