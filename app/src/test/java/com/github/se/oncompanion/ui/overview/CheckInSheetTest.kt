@@ -134,7 +134,7 @@ class CheckInSheetTest {
     showSheet(nausea.copy(strengths = emptyMap()))
 
     composeTestRule.onNodeWithText("Tap the scale to rate it").performScrollTo().assertIsDisplayed()
-    for (end in listOf("1 · Mild", "Severe · 10")) {
+    for (end in listOf("1 · Mild", "Severe ·\u00A010")) {
       composeTestRule.onNodeWithText(end, useUnmergedTree = true).assertIsDisplayed()
     }
   }

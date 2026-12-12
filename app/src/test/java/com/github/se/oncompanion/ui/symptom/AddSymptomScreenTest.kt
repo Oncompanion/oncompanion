@@ -515,6 +515,21 @@ class AddSymptomScreenTest {
     node(C.Tag.symptom_add_save).assertIsFullyVisible()
   }
 
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-" + SMALL_PHONE, fontScale = 2f)
+  fun inFrenchAt200Percent_settingTheFirstStrength_doesntMoveTheSlider() {
+    // The prompt takes more lines than a value here: its room is kept once a value is set
+    setContent(filled)
+    val slider = scrolledTo(C.Tag.symptom_add_intensity)
+    val before = slider.getBoundsInRoot()
+
+    slider.performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
+
+    node(C.Tag.symptom_add_intensity_value).assertTextEquals("7/10 · Forte")
+    assertEquals(before, node(C.Tag.symptom_add_intensity).getBoundsInRoot())
+  }
+
   // ----- System Back -----
 
   @Test
@@ -561,7 +576,7 @@ class AddSymptomScreenTest {
 
   /** Where the slider draws the stop of [intensity], on a track [width] pixels wide. */
   private fun androidx.compose.ui.test.TouchInjectionScope.stopX(intensity: Int): Float {
-    val inset = 8.dp.toPx()
+    val inset = 12.dp.toPx()
     return inset + (intensity - 1) / 9f * (width - 2 * inset)
   }
 
@@ -1170,9 +1185,9 @@ class AddSymptomScreenTest {
   private fun boundsOf(text: String) =
       composeTestRule.onNodeWithText(text, useUnmergedTree = true).getBoundsInRoot()
 
-  /** The bounds of "1 · Mild", "Moderate" and "Severe · 10", then of the track over them. */
+  /** The bounds of "1 · Mild", "Moderate" and "Severe ·\u00A010", then of the track over them. */
   private fun scaleBounds() =
-      listOf("1 · Mild", "Moderate", "Severe · 10").map { boundsOf(it) } +
+      listOf("1 · Mild", "Moderate", "Severe ·\u00A010").map { boundsOf(it) } +
           node(C.Tag.symptom_add_intensity_track).getBoundsInRoot()
 
   @Test
@@ -1234,7 +1249,7 @@ class AddSymptomScreenTest {
     setContent(filled)
     val feeling = boundsOf(string(R.string.symptom_add_types))
     val chip = node(C.Tag.symptomAddType("FATIGUE")).getBoundsInRoot()
-    val severe = boundsOf("Severe · 10")
+    val severe = boundsOf("Severe ·\u00A010")
     val whenQuestion = boundsOf(string(R.string.symptom_add_when))
 
     assertEquals(16f, feeling.left.value, 0.5f)

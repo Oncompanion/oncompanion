@@ -335,8 +335,8 @@
     <string name="symptom_add_intensity_not_set">Optional rating from %1$d to %2$d, not set</string>
     <!-- The start of the scale under the strength slider: its lowest value and its severity, e.g. "1 · Mild" -->
     <string name="symptom_add_scale_start">%1$d · %2$s</string>
-    <!-- The end of the scale under the strength slider: its severity and its highest value, e.g. "Severe · 10" -->
-    <string name="symptom_add_scale_end">%1$s · %2$d</string>
+    <!-- The end of the scale under the strength slider: its severity and its highest value, e.g. "Severe · 10". A no-break space keeps the number with its dot when the label wraps -->
+    <string name="symptom_add_scale_end">%1$s ·\u00A0%2$d</string>
     <string name="symptom_add_intensity_clear">Clear</string>
     <string name="symptom_add_when">When did you feel it?</string>
     <string name="symptom_add_date_time">Date &amp; time</string>
