@@ -157,6 +157,11 @@ class AddSymptomScreenTest {
     }
   }
 
+  /** Shows [state] instead of what the content shows, and lets it recompose. */
+  private fun show(state: AddSymptomUiState) {
+    composeTestRule.runOnIdle { uiState = state }
+  }
+
   private fun string(id: Int, vararg args: Any) = context.getString(id, *args)
 
   private fun node(tag: String) = composeTestRule.onNodeWithTag(tag)
@@ -176,7 +181,7 @@ class AddSymptomScreenTest {
   // ----- States -----
 
   @Test
-  fun emptyForm_showsEveryField_andSaveIsDisabled() {
+  fun emptyForm_showsEveryField_andSaveIsDisabled_untilASymptomIsPicked() {
     setContent(empty)
 
     SymptomType.entries.forEach { type ->
@@ -190,12 +195,9 @@ class AddSymptomScreenTest {
     node(C.Tag.symptom_add_other_name).assertDoesNotExist()
     node(C.Tag.symptom_add_save).assertIsNotEnabled()
     node(C.Tag.symptom_add_close).assertIsEnabled()
-  }
 
-  @Test
-  fun pickedSymptoms_areSelected_andSaveIsEnabled() {
-    setContent(empty.copy(types = listOf(SymptomType.PAIN, SymptomType.FEVER)))
-
+    // Picked symptoms are selected, and enable Save
+    show(empty.copy(types = listOf(SymptomType.PAIN, SymptomType.FEVER)))
     scrolledTo(C.Tag.symptomAddType(SymptomType.PAIN.name)).assertIsSelected()
     scrolledTo(C.Tag.symptomAddType(SymptomType.FEVER.name)).assertIsSelected()
     scrolledTo(C.Tag.symptomAddType(SymptomType.NAUSEA.name)).assertIsNotSelected()
@@ -203,7 +205,7 @@ class AddSymptomScreenTest {
   }
 
   @Test
-  fun oneSymptom_asksHowStrongItIs_withoutChips() {
+  fun oneSymptom_asksHowStrongItIs_withoutChips_andShowsItsSeverity() {
     setContent(filled)
 
     scrolledTo(C.Tag.symptom_add_intensity_value)
@@ -212,12 +214,9 @@ class AddSymptomScreenTest {
     composeTestRule.onNodeWithText("How strong is your fatigue? (optional)").assertExists()
     node(C.Tag.symptomAddStrengthChip(SymptomType.FATIGUE.name)).assertDoesNotExist()
     node(C.Tag.symptom_add_overall).assertDoesNotExist()
-  }
 
-  @Test
-  fun pickedStrength_showsItsSeverity_andClear() {
-    setContent(filled.copy(strengths = mapOf(SymptomType.FATIGUE to 6)))
-
+    // Once set, it says how severe it is, and offers to clear it
+    show(filled.copy(strengths = mapOf(SymptomType.FATIGUE to 6)))
     scrolledTo(C.Tag.symptom_add_intensity_value).assertTextEquals("6/10 · Moderate")
     scrolledTo(C.Tag.symptom_add_intensity_clear).assertIsDisplayed()
   }
@@ -297,7 +296,7 @@ class AddSymptomScreenTest {
   }
 
   @Test
-  fun otherNotNamedYet_asksWhichSymptom_andHowStrongItIs_andSaveIsDisabled() {
+  fun otherNotNamedYet_asksWhichSymptom_andHowStrongItIs_andCanBeSavedOnceNamed() {
     setContent(empty.copy(types = listOf(SymptomType.OTHER), strengthOf = SymptomType.OTHER))
 
     // Not "your other": it has no name yet (design: M3, "Check-in · Other, not named yet")
@@ -307,6 +306,11 @@ class AddSymptomScreenTest {
     scrolledTo(C.Tag.symptom_add_other_name)
         .assert(hasText(string(R.string.symptom_add_other_name_placeholder)))
     node(C.Tag.symptom_add_save).assertIsNotEnabled()
+
+    // Typing the name reports it, and a named Other can be saved
+    scrolledTo(C.Tag.symptom_add_other_name).performTextInput("Hiccups")
+    assertEquals(listOf("otherName=Hiccups"), events)
+    node(C.Tag.symptom_add_save).assertIsEnabled()
   }
 
   @Test
@@ -329,16 +333,6 @@ class AddSymptomScreenTest {
   }
 
   @Test
-  fun typingTheName_reportsIt_andANamedOtherCanBeSaved() {
-    setContent(empty.copy(types = listOf(SymptomType.OTHER)))
-
-    scrolledTo(C.Tag.symptom_add_other_name).performTextInput("Hiccups")
-
-    assertEquals(listOf("otherName=Hiccups"), events)
-    node(C.Tag.symptom_add_save).assertIsEnabled()
-  }
-
-  @Test
   fun aTimeInTheFuture_isFlagged_andSaveIsDisabled() {
     setContent(filled.copy(date = today, time = LocalTime.of(23, 0), isInFuture = true))
 
@@ -348,84 +342,78 @@ class AddSymptomScreenTest {
   }
 
   @Test
-  fun chosenDayAndTime_areShown_withoutTheNowHint() {
-    setContent(filled.copy(date = LocalDate.of(2026, 10, 3), time = LocalTime.of(8, 5)))
-
-    assertWhen("Oct 3, 2026 · 8:05 AM")
-    composeTestRule.onNodeWithText(string(R.string.symptom_add_date_time_hint)).assertDoesNotExist()
+  fun when_showsTheChosenDayAndTime_orNow_withTheNowHintOnlyForNow() {
+    val yesterday = string(R.string.symptom_journal_yesterday)
+    // The state → what "When" shows
+    val cases =
+        listOf(
+            filled.copy(date = LocalDate.of(2026, 10, 3), time = LocalTime.of(8, 5)) to
+                "Oct 3, 2026 · 8:05 AM",
+            filled.copy(date = today.minusDays(1)) to "$yesterday · 2:00 PM",
+            // A day of another year shows the year
+            filled.copy(date = LocalDate.of(2025, 10, 4)) to "Oct 4, 2025 · 2:00 PM",
+            // The time shown follows the state's now
+            empty.copy(now = today.atTime(9, 41)) to
+                "${string(R.string.symptom_journal_today)} · 9:41 AM",
+        )
+    setContent(empty)
+    for ((state, shown) in cases) {
+      show(state)
+      assertWhen(shown)
+      val hint = composeTestRule.onNodeWithText(string(R.string.symptom_add_date_time_hint))
+      if (state.isNow) hint.assertExists() else hint.assertDoesNotExist()
+    }
   }
 
   @Test
-  fun yesterday_isCalledYesterday() {
-    setContent(filled.copy(date = today.minusDays(1)))
-
-    assertWhen("${string(R.string.symptom_journal_yesterday)} · 2:00 PM")
-  }
-
-  @Test
-  fun aDayOfAnotherYear_showsTheYear() {
-    setContent(filled.copy(date = LocalDate.of(2025, 10, 4)))
-
-    assertWhen("Oct 4, 2025 · 2:00 PM")
-  }
-
-  @Test
-  fun theTimeShown_followsTheStatesNow() {
-    setContent(empty.copy(now = today.atTime(9, 41)))
-
-    assertWhen("${string(R.string.symptom_journal_today)} · 9:41 AM")
-  }
-
-  @Test
-  fun saving_showsTheSpinner_andDisablesSaveAndClose() {
+  fun savingOrSaved_disablesClose_andSaving_showsTheSpinner_andDisablesSave() {
     setContent(filled.copy(save = SavePhase.SAVING))
 
     node(C.Tag.symptom_add_saving).assertIsDisplayed()
     node(C.Tag.symptom_add_save).assertIsNotEnabled()
     node(C.Tag.symptom_add_close).assertIsNotEnabled()
-  }
 
-  @Test
-  fun saved_disablesClose() {
-    setContent(filled.copy(save = SavePhase.SAVED))
-
+    show(filled.copy(save = SavePhase.SAVED))
     node(C.Tag.symptom_add_close).assertIsNotEnabled()
   }
 
   @Test
-  fun saveFailure_isShownOnce() {
-    setContent(filled.copy(error = AddSymptomError.SAVE_FAILED))
-    val message = string(R.string.symptom_add_error_save_failed)
-
-    composeTestRule.waitForText(message)
-    composeTestRule.waitForNoText(message)
-
-    assertEquals(listOf("errorShown"), events)
-  }
-
-  @Test
-  fun signedOutError_hasItsOwnMessage() {
-    setContent(filled.copy(error = AddSymptomError.NOT_SIGNED_IN))
-
-    composeTestRule.waitForText(string(R.string.symptom_add_error_not_signed_in))
-  }
-
-  @Test
-  fun savingErrors_nameThePatient_forTheirCaregiver() {
-    caregiverOf = "Alex"
-    setContent(filled)
+  fun savingErrors_areShownOnce_eachWithItsMessage_namingThePatientForTheirCaregiver() {
+    // Whose form, and the error → its message
     val cases =
         listOf(
-            AddSymptomError.SAVE_FAILED to "Couldn't save Alex's symptoms. Please try again.",
-            AddSymptomError.NOT_SIGNED_IN to
+            Triple(
+                null,
+                AddSymptomError.SAVE_FAILED,
+                string(R.string.symptom_add_error_save_failed),
+            ),
+            Triple(
+                null,
+                AddSymptomError.NOT_SIGNED_IN,
+                string(R.string.symptom_add_error_not_signed_in),
+            ),
+            Triple(
+                "Alex",
+                AddSymptomError.SAVE_FAILED,
+                "Couldn't save Alex's symptoms. Please try again.",
+            ),
+            Triple(
+                "Alex",
+                AddSymptomError.NOT_SIGNED_IN,
                 "You're signed out. Sign in again to save Alex's symptoms.",
+            ),
         )
+    setContent(filled)
 
-    for ((error, message) in cases) {
-      composeTestRule.runOnIdle { uiState = filled.copy(error = error) }
+    for ((patient, error, message) in cases) {
+      composeTestRule.runOnIdle {
+        caregiverOf = patient
+        uiState = filled.copy(error = error)
+      }
       composeTestRule.waitForText(message)
       composeTestRule.waitForNoText(message)
     }
+    assertEquals(List(cases.size) { "errorShown" }, events)
   }
 
   @Test
@@ -521,58 +509,45 @@ class AddSymptomScreenTest {
   // ----- System Back -----
 
   @Test
-  fun systemBack_leaves_whileFillingTheForm() {
+  fun systemBack_leaves_whileFillingTheForm_butIsIgnored_whileSavingAndOnceSaved() {
     setContent(filled)
 
-    composeTestRule.runOnIdle { backDispatcher.onBackPressed() }
+    for (save in SavePhase.entries) {
+      show(filled.copy(save = save))
+      composeTestRule.runOnIdle { backDispatcher.onBackPressed() }
+    }
 
     assertEquals(listOf("systemBack"), events)
-  }
-
-  @Test
-  fun systemBack_isIgnored_whileSavingAndOnceSaved() {
-    setContent(filled.copy(save = SavePhase.SAVING))
-    composeTestRule.runOnIdle { backDispatcher.onBackPressed() }
-
-    uiState = filled.copy(save = SavePhase.SAVED)
-    composeTestRule.runOnIdle { backDispatcher.onBackPressed() }
-
-    assertTrue(events.isEmpty())
   }
 
   // ----- Events -----
 
   @Test
-  fun tappingASymptom_reportsIt() {
-    setContent(empty)
+  fun eachControl_reportsWhatWasDone() {
+    setContent(filled.copy(strengths = mapOf(SymptomType.FATIGUE to 4)))
 
     scrolledTo(C.Tag.symptomAddType(SymptomType.NAUSEA.name)).performClick()
+    scrolledTo(C.Tag.symptom_add_intensity_clear).performClick()
+    scrolledTo(C.Tag.symptom_add_notes).performTextInput("Hiccups")
+    node(C.Tag.symptom_add_save).performClick()
+    node(C.Tag.symptom_add_close).performClick()
 
-    assertEquals(listOf("type=NAUSEA"), events)
+    assertEquals(listOf("type=NAUSEA", "clearStrength", "notes=Hiccups", "save", "close"), events)
   }
 
   @Test
-  fun movingTheSlider_reportsTheIntensity() {
-    setContent(filled.copy(strengths = mapOf(SymptomType.FATIGUE to 3)))
-
-    scrolledTo(C.Tag.symptom_add_intensity).performSemanticsAction(SemanticsActions.SetProgress) {
-      it(8f)
-    }
-
-    assertEquals(listOf("strength=8"), events)
-    node(C.Tag.symptom_add_intensity_value).assertTextEquals("8/10 · Severe")
-  }
-
-  @Test
-  fun aScreenReader_canSetOne_whileNotSet() {
+  fun movingTheSlider_reportsTheIntensity_evenFromNotSet() {
+    // A screen reader sets 1 while it isn't set yet, then moves it
     setContent(filled)
 
-    scrolledTo(C.Tag.symptom_add_intensity).performSemanticsAction(SemanticsActions.SetProgress) {
-      it(1f)
+    for ((strength, shown) in listOf(1 to "1/10 · Mild", 8 to "8/10 · Severe")) {
+      scrolledTo(C.Tag.symptom_add_intensity).performSemanticsAction(SemanticsActions.SetProgress) {
+        it(strength.toFloat())
+      }
+      node(C.Tag.symptom_add_intensity_value).assertTextEquals(shown)
     }
 
-    assertEquals("strength=1", events.last())
-    node(C.Tag.symptom_add_intensity_value).assertTextEquals("1/10 · Mild")
+    assertEquals(listOf("strength=1", "strength=8"), events)
   }
 
   /** Where the slider draws the stop of [intensity], on a track [width] pixels wide. */
@@ -582,30 +557,16 @@ class AddSymptomScreenTest {
   }
 
   @Test
-  fun tappingTheFirstStopWhileNotSet_setsOne() {
+  fun tappingAStopWhileNotSet_setsThatStop() {
     setContent(filled)
 
-    tapTrack { stopX(1) }
+    // The first, one in between, and the last
+    for (stop in listOf(1, 4, 10)) {
+      show(filled)
+      tapTrack { stopX(stop) }
+    }
 
-    assertEquals(listOf("strength=1"), events)
-  }
-
-  @Test
-  fun tappingAnotherStopWhileNotSet_setsThatStop() {
-    setContent(filled)
-
-    tapTrack { stopX(4) }
-
-    assertEquals(listOf("strength=4"), events)
-  }
-
-  @Test
-  fun tappingTheLastStopWhileNotSet_setsTen() {
-    setContent(filled)
-
-    tapTrack { stopX(10) }
-
-    assertEquals(listOf("strength=10"), events)
+    assertEquals(listOf("strength=1", "strength=4", "strength=10"), events)
   }
 
   @Test
@@ -627,35 +588,7 @@ class AddSymptomScreenTest {
   }
 
   @Test
-  fun clear_reportsIt() {
-    setContent(filled.copy(strengths = mapOf(SymptomType.FATIGUE to 4)))
-
-    scrolledTo(C.Tag.symptom_add_intensity_clear).performClick()
-
-    assertEquals(listOf("clearStrength"), events)
-  }
-
-  @Test
-  fun typingNotes_reportsThem() {
-    setContent(filled)
-
-    scrolledTo(C.Tag.symptom_add_notes).performTextInput("Hiccups")
-
-    assertEquals(listOf("notes=Hiccups"), events)
-  }
-
-  @Test
-  fun saveAndClose_reportTheirClicks() {
-    setContent(filled)
-
-    node(C.Tag.symptom_add_save).performClick()
-    node(C.Tag.symptom_add_close).performClick()
-
-    assertEquals(listOf("save", "close"), events)
-  }
-
-  @Test
-  fun tappingWhen_picksTheDay_thenTheTime() {
+  fun tappingWhen_picksTheDay_thenTheTime_startingOnTheChosenOnes() {
     setContent(filled)
 
     scrolledTo(C.Tag.symptom_add_when).performClick()
@@ -664,9 +597,18 @@ class AddSymptomScreenTest {
     node(C.Tag.symptom_add_date_picker).assertDoesNotExist()
     node(C.Tag.symptom_add_time_picker).assertExists()
     node(C.Tag.symptom_add_picker_confirm).performClick()
-
-    assertEquals(listOf("date=2026-10-05", "time=14:00"), events)
     node(C.Tag.symptom_add_time_picker).assertDoesNotExist()
+
+    // With a day and time chosen, the pickers start on them
+    show(filled.copy(date = LocalDate.of(2026, 10, 3), time = LocalTime.of(8, 5)))
+    scrolledTo(C.Tag.symptom_add_when).performClick()
+    node(C.Tag.symptom_add_picker_confirm).performClick()
+    node(C.Tag.symptom_add_picker_confirm).performClick()
+
+    assertEquals(
+        listOf("date=2026-10-05", "time=14:00", "date=2026-10-03", "time=08:05"),
+        events,
+    )
   }
 
   @Test
@@ -699,36 +641,18 @@ class AddSymptomScreenTest {
   }
 
   @Test
-  fun thePickers_startOnTheChosenDayAndTime() {
-    setContent(filled.copy(date = LocalDate.of(2026, 10, 3), time = LocalTime.of(8, 5)))
-
-    scrolledTo(C.Tag.symptom_add_when).performClick()
-    node(C.Tag.symptom_add_picker_confirm).performClick()
-    node(C.Tag.symptom_add_picker_confirm).performClick()
-
-    assertEquals(listOf("date=2026-10-03", "time=08:05"), events)
-  }
-
-  @Test
-  fun cancellingTheDay_reportsNothing() {
+  fun cancellingTheDay_reportsNothing_andCancellingTheTime_keepsTheConfirmedDay() {
     setContent(filled)
 
     scrolledTo(C.Tag.symptom_add_when).performClick()
     node(C.Tag.symptom_add_picker_cancel).performClick()
-
     assertTrue(events.isEmpty())
     node(C.Tag.symptom_add_date_picker).assertDoesNotExist()
     node(C.Tag.symptom_add_time_picker).assertDoesNotExist()
-  }
-
-  @Test
-  fun cancellingTheTime_keepsTheConfirmedDay() {
-    setContent(filled)
 
     scrolledTo(C.Tag.symptom_add_when).performClick()
     node(C.Tag.symptom_add_picker_confirm).performClick()
     node(C.Tag.symptom_add_picker_cancel).performClick()
-
     assertEquals(listOf("date=2026-10-05"), events)
     node(C.Tag.symptom_add_time_picker).assertDoesNotExist()
   }
@@ -981,13 +905,18 @@ class AddSymptomScreenTest {
     }
   }
 
+  /** Shows an unnamed Other, with the focus on its name and a [keyboardHeight] pixel keyboard. */
+  private fun typeTheNameWithKeyboard(keyboardHeight: Int) {
+    setContent(empty.copy(types = listOf(SymptomType.OTHER)))
+    scrolledTo(C.Tag.symptom_add_other_name).requestFocus()
+    composeTestRule.showKeyboard(keyboardHeight)
+  }
+
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun keyboardOpenOnTheName_keepsItAndSaveAboveIt_inPortraitAndLandscape() {
     // Portrait here; landscape in the test below
-    setContent(empty.copy(types = listOf(SymptomType.OTHER)))
-    scrolledTo(C.Tag.symptom_add_other_name).requestFocus()
-    composeTestRule.showKeyboard(600)
+    typeTheNameWithKeyboard(600)
 
     node(C.Tag.symptom_add_save).assertIsDisplayed().assertIsAboveKeyboard(600)
     node(C.Tag.symptom_add_other_name).assertIsDisplayed().assertIsAboveKeyboard(600)
@@ -997,9 +926,7 @@ class AddSymptomScreenTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun landscape_keyboardOpenOnTheName_keepsTheWholeFieldVisible() {
-    setContent(empty.copy(types = listOf(SymptomType.OTHER)))
-    scrolledTo(C.Tag.symptom_add_other_name).requestFocus()
-    composeTestRule.showKeyboard(500)
+    typeTheNameWithKeyboard(500)
 
     val name = scrolledTo(C.Tag.symptom_add_other_name)
     name.assertIsDisplayed().assertIsFullyVisible()
@@ -1080,23 +1007,28 @@ class AddSymptomScreenTest {
 
   // ----- Screen with its ViewModel -----
 
+  private val zone = ZoneId.of("Europe/Zurich")
+  private val clock = Clock.fixed(now.atZone(zone).toInstant(), zone)
+
+  /** Alice's symptoms, stamped with the test's [clock]. */
+  private val repository = FakeSymptomRepository(clock = clock::instant)
+
+  /** The form of the signed-in Alice, editing [symptomId] if given. */
+  private fun viewModel(symptomId: String? = null) =
+      AddSymptomViewModel(
+          FakeAuthRepository(onSignIn = { AuthUser(uid = "alice") }).also {
+            runBlocking { it.signInWithGoogle("token") }
+          },
+          repository,
+          clock,
+          symptomId = symptomId,
+          speechRecognizer = FakeSpeechRecognizer(),
+          symptomName = { context.getString(it.label) },
+      )
+
   @Test
   fun screen_showsTheViewModelsTime_savesThePickedSymptoms_andLeaves() {
-    val zone = ZoneId.of("Europe/Zurich")
-    val clock = Clock.fixed(now.atZone(zone).toInstant(), zone)
-    val repository = FakeSymptomRepository(clock = clock::instant)
-    val auth =
-        FakeAuthRepository(onSignIn = { AuthUser(uid = "alice") }).also {
-          runBlocking { it.signInWithGoogle("token") }
-        }
-    val viewModel =
-        AddSymptomViewModel(
-            auth,
-            repository,
-            clock,
-            speechRecognizer = FakeSpeechRecognizer(),
-            symptomName = { context.getString(it.label) },
-        )
+    val viewModel = viewModel()
     var savedCount = 0
     composeTestRule.setContent {
       AddSymptomScreen(viewModel = viewModel, onBack = {}, onSaved = { savedCount++ })
@@ -1119,22 +1051,8 @@ class AddSymptomScreenTest {
 
   @Test
   fun screen_editing_loadsTheSymptom_savesTheChange_andLeaves() {
-    val zone = ZoneId.of("Europe/Zurich")
-    val clock = Clock.fixed(now.atZone(zone).toInstant(), zone)
-    val repository = FakeSymptomRepository(clock = clock::instant).apply { seed("alice", logged) }
-    val auth =
-        FakeAuthRepository(onSignIn = { AuthUser(uid = "alice") }).also {
-          runBlocking { it.signInWithGoogle("token") }
-        }
-    val viewModel =
-        AddSymptomViewModel(
-            auth,
-            repository,
-            clock,
-            symptomId = logged.id,
-            speechRecognizer = FakeSpeechRecognizer(),
-            symptomName = { context.getString(it.label) },
-        )
+    repository.seed("alice", logged)
+    val viewModel = viewModel(logged.id)
     val settings =
         FakeSettingsRepository(
             DeviceSettings(timeFormat = TimeFormatPreference.TWELVE_HOUR),
@@ -1169,10 +1087,12 @@ class AddSymptomScreenTest {
   }
 
   @Test
-  fun caregiver_titleSaysWhoseJournalGetsTheSymptom() {
+  fun caregiver_titleSaysWhoseJournalGetsTheSymptom_orWhoseEntryIsEdited() {
+    var shown by mutableStateOf(empty)
+    // Without the callbacks a form can leave out
     composeTestRule.setContent {
       AddSymptomContent(
-          uiState = AddSymptomUiState(now = java.time.LocalDateTime.of(2026, 10, 5, 9, 0)),
+          uiState = shown,
           onBack = {},
           onToggleType = {},
           onSelectStrengthOf = {},
@@ -1188,28 +1108,7 @@ class AddSymptomScreenTest {
     }
 
     composeTestRule.onNodeWithText("Log symptoms for Anne").assertIsDisplayed()
-  }
-
-  /** A caregiver editing the patient's symptom sees whose entry it is in the title. */
-  @Test
-  fun caregiverEdit_titleSaysWhoseEntryItIs() {
-    composeTestRule.setContent {
-      AddSymptomContent(
-          uiState = editingForm,
-          onBack = {},
-          onToggleType = {},
-          onSelectStrengthOf = {},
-          onStrengthChange = {},
-          onClearStrength = {},
-          onDateChange = {},
-          onTimeChange = {},
-          onNotesChange = {},
-          onSave = {},
-          onErrorShown = {},
-          caregiverOf = "Anne",
-      )
-    }
-
+    shown = editingForm
     composeTestRule.onNodeWithText("Edit Anne's entry").assertIsDisplayed()
   }
 
@@ -1250,6 +1149,15 @@ class AddSymptomScreenTest {
   private fun boundsOf(text: String) =
       composeTestRule.onNodeWithText(text, useUnmergedTree = true).getBoundsInRoot()
 
+  /** The bounds of the words Mild, Moderate and Severe, then of the track under them. */
+  private fun scaleBounds() =
+      listOf(
+              R.string.symptom_severity_mild,
+              R.string.symptom_severity_moderate,
+              R.string.symptom_severity_severe,
+          )
+          .map { boundsOf(string(it)) } + node(C.Tag.symptom_add_intensity_track).getBoundsInRoot()
+
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun pickingSymptoms_doesntMoveTheChips() {
@@ -1267,10 +1175,7 @@ class AddSymptomScreenTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun intensityScale_isMildModerateSevere_acrossTheTrack_withoutNumbers() {
     setContent(filled)
-    val mild = boundsOf(string(R.string.symptom_severity_mild))
-    val moderate = boundsOf(string(R.string.symptom_severity_moderate))
-    val severe = boundsOf(string(R.string.symptom_severity_severe))
-    val track = node(C.Tag.symptom_add_intensity_track).getBoundsInRoot()
+    val (mild, moderate, severe, track) = scaleBounds()
 
     // Start, middle and end of the track, in this order
     assertEquals(track.left.value, mild.left.value, 0.5f)
@@ -1291,10 +1196,7 @@ class AddSymptomScreenTest {
   @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
   fun intensityScale_wordsDontOverlap_onANarrowPhoneAt200PercentFont() {
     setContent(filled)
-    val mild = boundsOf(string(R.string.symptom_severity_mild))
-    val moderate = boundsOf(string(R.string.symptom_severity_moderate))
-    val severe = boundsOf(string(R.string.symptom_severity_severe))
-    val track = node(C.Tag.symptom_add_intensity_track).getBoundsInRoot()
+    val (mild, moderate, severe, track) = scaleBounds()
 
     // In this order, and all within the track's width
     assertTrue(mild.right <= moderate.left && moderate.right <= severe.left)
