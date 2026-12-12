@@ -128,17 +128,17 @@ private fun BoxScope.HeaderLake(lake: Color) {
  * [width] wide (not the band). Content laid over the header's lower edge stays within it, so it
  * never covers the lighter water above.
  */
-fun paperLakeDeepWater(width: Dp): Dp = headerArtUnit(width) * DEEP_WATER
+fun paperLakeDeepWater(width: Dp): Dp = headerArtUnit(width) * LAKE_DEEP_WATER
 
 /**
  * The height of the header lake's shore, its darkest and middle bands, at the bottom of
  * [PaperLakeHeader] when it is [width] wide (not the band). Above it starts the open water, where a
  * boat sails.
  */
-fun paperLakeShore(width: Dp): Dp = headerArtUnit(width) * SHORE
+fun paperLakeShore(width: Dp): Dp = headerArtUnit(width) * LAKE_SHORE
 
 /** One unit of the 390 × 210 header drawing, which covers [width] and is at least 210 dp tall. */
-private fun headerArtUnit(width: Dp): Dp = max(HEADER_HEIGHT, width * ART_RATIO) / ART_HEIGHT
+private fun headerArtUnit(width: Dp): Dp = max(HEADER_HEIGHT, width * ART_RATIO) / LAKE_ART_HEIGHT
 
 /**
  * Whether [PaperLakeHeader] is drawn as the 100 dp band: in landscape or at a large font scale. A
@@ -279,11 +279,12 @@ private val DUSK_START = LocalTime.of(18, 0)
 private val HEADER_HEIGHT = 210.dp
 /** The header drawing's height for its width (390 × 210). */
 private const val ART_RATIO = 210f / 390f
-private const val ART_HEIGHT = 210f
+/** The header drawing's height in its own units, which [OpenWater] draws in too. */
+internal const val LAKE_ART_HEIGHT = 210f
 // The bands at the bottom of the header drawing (paper_lake_header_front), in its units: the
-// darkest one, and the whole shore with the middle band above it
-private const val DEEP_WATER = 16f
-private const val SHORE = 34f
+// darkest one, and the whole shore with the middle band above it, which [OpenWater] draws too
+internal const val LAKE_DEEP_WATER = 16f
+internal const val LAKE_SHORE = 34f
 private val LIFTED_HEADER_HEIGHT = 315.dp
 private val BAND_HEIGHT = 100.dp
 private val WATERLINE_HEIGHT = 4.dp
