@@ -3288,6 +3288,45 @@ class AppNavHostTest {
   }
 
   @Test
+  fun prescriptionDetail_repeatedEditAndBack_keepExactlyOneFormAndTheList() {
+    val prescription = samsPrescription().copy(confirmation = PrescriptionConfirmation.CONFIRMED)
+    openPrescriptionsFromOverview(FakeMedicationRepository().apply { seed("owner", prescription) })
+    composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("sams")).performClick()
+    val edit =
+        composeTestRule
+            .onNodeWithTag(C.Tag.prescription_detail_edit_button)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.OnClick]
+            .action!!
+    composeTestRule.runOnUiThread {
+      edit()
+      edit()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_close_button).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(
+          1,
+          navController.backStack.count { it.destination.route == Screen.PRESCRIPTION_EDIT },
+      )
+    }
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_close_button).performClick()
+    val back =
+        composeTestRule
+            .onNodeWithTag(C.Tag.prescription_detail_back_button)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.OnClick]
+            .action!!
+    composeTestRule.runOnUiThread {
+      back()
+      back()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.prescriptions_screen).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.PRESCRIPTIONS, navController.currentDestination?.route)
+    }
+  }
+
+  @Test
   fun prescriptionEdit_savesTheCorrection_shownInTheDetailAndTheList() {
     val date = LocalDate.of(2026, 9, 29)
     val chemo =
