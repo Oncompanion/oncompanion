@@ -378,6 +378,7 @@ private fun NavGraphBuilder.accountGraphs(graph: SessionGraph) =
               // Onboarding is done: Back must not return to it. The tour comes first
               onSaved = { role -> navigationActions.navigateAndClearBackStack(Screen.tour(role)) },
               onSignedOut = signOut,
+              onBack = dropUnlessResumed { navigationActions.goBack() },
               credentialProvider = credentialProvider,
           )
         }
