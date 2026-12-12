@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -99,7 +100,15 @@ fun TourScreen(
   val finished by rememberUpdatedState(onFinish)
   BackHandler(enabled = uiState.end == null, onBack = viewModel::back)
   val shown = steps[uiState.step].target
-  SideEffect { targets.shown = shown }
+  // A part scrolled into view stays clear of the bars the screen is drawn behind
+  val density = LocalDensity.current
+  val clearAbove = WindowInsets.systemBars.getTop(density) + with(density) { Spacing.sm.toPx() }
+  val clearBelow = WindowInsets.systemBars.getBottom(density) + with(density) { Spacing.sm.toPx() }
+  SideEffect {
+    targets.clearAbove = clearAbove
+    targets.clearBelow = clearBelow
+    targets.shown = shown
+  }
   LaunchedEffect(uiState.end) {
     when (viewModel.takeEnd()) {
       TourEnd.SKIPPED -> skipped()
