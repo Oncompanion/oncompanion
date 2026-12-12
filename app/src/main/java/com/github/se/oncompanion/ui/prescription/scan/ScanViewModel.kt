@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.prescription.scan
@@ -58,7 +59,8 @@ enum class NothingRead {
  * @property isCapturing a photo is being taken
  * @property photo the photo just taken, shown so the user checks it before it's used; `null` while
  *   the camera is shown
- * @property captureFailed the last photo couldn't be taken (message to show once)
+ * @property captureFailed the last photo couldn't be taken; inline feedback stays until retry
+ *   starts
  * @property isReading the prescription on [photo] is being read
  * @property nothingRead why no prescription could be read on [photo], if none was: the user retakes
  *   it or enters the prescription manually
@@ -191,11 +193,6 @@ class ScanViewModel(
         _uiState.update { it.copy(isCapturing = false, captureFailed = true) }
       }
     }
-  }
-
-  /** The message about the last photo has been shown. */
-  fun onMessageShown() {
-    _uiState.update { it.copy(captureFailed = false) }
   }
 
   /**

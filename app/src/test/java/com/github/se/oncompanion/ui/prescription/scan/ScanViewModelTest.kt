@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.prescription.scan
@@ -565,18 +566,6 @@ class ScanViewModelTest {
     assertFalse(state.isReading)
     assertTrue(recognizer.photos.isEmpty())
   }
-
-  @Test
-  fun failedCaptureMessageShown_isForgotten() =
-      runTest(dispatcher) {
-        cameraReady()
-        viewModel.capture { throw IOException("camera error") }
-        advanceUntilIdle()
-
-        viewModel.onMessageShown()
-
-        assertFalse(state.captureFailed)
-      }
 
   // ---- deleting the photo ----
 
