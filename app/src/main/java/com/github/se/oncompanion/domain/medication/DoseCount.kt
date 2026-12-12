@@ -2,8 +2,9 @@
 
 package com.github.se.oncompanion.domain.medication
 
-import com.github.se.oncompanion.domain.medication.TimeUnit.Companion.alternativesOf
 import com.github.se.oncompanion.model.medication.TakenDosesRepository.Companion.MAX_TAKEN_PER_DAY
+import com.github.se.oncompanion.model.medication.scan.TimeUnit
+import com.github.se.oncompanion.model.medication.scan.TimeUnit.Companion.alternativesOf
 import com.github.se.oncompanion.model.medication.scan.comparable
 
 /**

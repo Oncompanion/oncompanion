@@ -2,9 +2,8 @@
 
 package com.github.se.oncompanion.model.medication.scan
 
-import com.github.se.oncompanion.domain.medication.TimeUnit
-import com.github.se.oncompanion.domain.medication.TimeUnit.Companion.EVERY
-import com.github.se.oncompanion.domain.medication.TimeUnit.Companion.alternativesOf
+import com.github.se.oncompanion.model.medication.scan.TimeUnit.Companion.EVERY
+import com.github.se.oncompanion.model.medication.scan.TimeUnit.Companion.alternativesOf
 import java.time.DateTimeException
 import java.time.LocalDate
 
