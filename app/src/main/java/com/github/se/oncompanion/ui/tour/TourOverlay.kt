@@ -84,6 +84,7 @@ data class TourStep(val target: String, val title: String, val text: String)
  * they finish the last step, even if the screen is recreated before it is left.
  *
  * @param steps the tour's steps, the same for its whole life: [viewModel] counts them once
+ * @param bars the bars the screen is drawn behind: a part scrolled into view stays clear of them
  */
 @Composable
 fun TourScreen(
@@ -92,6 +93,7 @@ fun TourScreen(
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TourViewModel = viewModel { TourViewModel(steps.size, createSavedStateHandle()) },
+    bars: WindowInsets = WindowInsets.systemBars,
     content: @Composable () -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -102,8 +104,8 @@ fun TourScreen(
   val shown = steps[uiState.step].target
   // A part scrolled into view stays clear of the bars the screen is drawn behind
   val density = LocalDensity.current
-  val clearAbove = WindowInsets.systemBars.getTop(density) + with(density) { Spacing.sm.toPx() }
-  val clearBelow = WindowInsets.systemBars.getBottom(density) + with(density) { Spacing.sm.toPx() }
+  val clearAbove = bars.getTop(density) + with(density) { Spacing.sm.toPx() }
+  val clearBelow = bars.getBottom(density) + with(density) { Spacing.sm.toPx() }
   SideEffect {
     targets.clearAbove = clearAbove
     targets.clearBelow = clearBelow
