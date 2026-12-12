@@ -2,8 +2,10 @@
 
 package com.github.se.oncompanion.ui.symptom
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,15 +14,17 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,15 +43,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.symptom.Severity
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
-import com.github.se.oncompanion.ui.common.LakeButton
-import com.github.se.oncompanion.ui.common.LakeButtonDefaults
-import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeFilterChip
 import com.github.se.oncompanion.ui.theme.Spacing
 import kotlin.math.roundToInt
@@ -55,16 +57,14 @@ import kotlin.math.roundToInt
 private const val MIN_INTENSITY = SymptomEntry.MIN_INTENSITY
 private const val MAX_INTENSITY = SymptomEntry.MAX_INTENSITY
 
-/**
- * How far the Material slider draws its first and last stops from its edges (half its track
- * height), to line the taps up with the stops. Checked against the rendered slider.
- */
-private val SliderStopInset = 8.dp
+/** The round handle of the slider, as wide as it is tall. */
+private val ThumbSize = 24.dp
 
 /**
- * The gap around the handle, Material's "active handle leading space" (private in SliderDefaults).
+ * How far the Material slider puts its first and last values from its edges (half its handle's
+ * width), to line the taps up with the stops.
  */
-private val THUMB_TRACK_GAP = 6.dp
+private val SliderStopInset = ThumbSize / 2
 
 /**
  * How strong each picked symptom was (design: M3, "Edit and delete · Edit entry"), shared by the
@@ -116,12 +116,12 @@ fun SymptomStrengths(
         }
       }
     }
-    Text(
-        text = strengthQuestion(strengthOf, otherName, caregiverOf),
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.semantics { heading() },
+    StrengthSlider(
+        question = strengthQuestion(strengthOf, otherName, caregiverOf),
+        strength = strengths[strengthOf],
+        onStrengthChange = onStrengthChange,
+        onClear = onClear,
     )
-    StrengthSlider(strengths[strengthOf], onStrengthChange, onClear)
   }
 }
 
@@ -179,63 +179,94 @@ private fun StrengthChip(
 }
 
 /**
- * The optional strength of one symptom: "Not set" until the user moves the slider, then the value
- * and its severity in words with Clear to go back to "Not set". It only restates what the user
- * picks.
+ * The optional strength of one symptom (design: M3, "Overview · Patient · Check-in · One symptom"):
+ * its [question], with Clear at its end once there is a strength, then "Tap the scale to rate it"
+ * until the user moves the slider, and the value and its severity in words after. The scale says
+ * its ends ("1 · Mild", "Severe · 10") in both states, so there is a value to start from without
+ * one being picked for the user: a symptom left unrated saves no strength. It only restates what
+ * the user picks.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StrengthSlider(
+    question: String,
     strength: Int?,
     onStrengthChange: (Int) -> Unit,
     onClear: () -> Unit,
 ) {
-  val valueText =
-      if (strength == null) stringResource(R.string.symptom_add_intensity_not_set)
-      else
-          stringResource(
-              R.string.symptom_add_intensity_value,
-              strength,
-              stringResource(Severity.of(strength).label),
-          )
+  val prompt = stringResource(R.string.symptom_add_intensity_prompt)
+  val valueText = strength?.let {
+    stringResource(
+        R.string.symptom_add_intensity_value,
+        it,
+        stringResource(Severity.of(it).label),
+    )
+  }
+  val stateText =
+      valueText
+          ?: stringResource(R.string.symptom_add_intensity_not_set, MIN_INTENSITY, MAX_INTENSITY)
 
-  // The value in words, and Clear once there is one: as tall as Clear from the start, so the slider
-  // doesn't move down when the first value is set
-  Row(
-      modifier = Modifier.fillMaxWidth().heightIn(min = LakeButtonDefaults.MinHeight),
-      verticalAlignment = Alignment.CenterVertically,
-  ) {
-    // The longest value is laid out unseen, so a value on more lines than "Not set" (large text)
-    // doesn't push the slider down
-    Box(Modifier.weight(1f)) {
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      Text(
+          text = question,
+          style = MaterialTheme.typography.titleMedium,
+          modifier = Modifier.weight(1f).semantics { heading() },
+      )
+      // Clear takes its room before there is a value too, unseen and unread, so the question
+      // doesn't wrap differently once the first value is set
+      Text(
+          text = stringResource(R.string.symptom_add_intensity_clear),
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.primary,
+          modifier =
+              if (strength != null)
+                  Modifier.minimumInteractiveComponentSize()
+                      .clickable(role = Role.Button, onClick = onClear)
+                      .padding(start = Spacing.sm)
+                      .testTag(C.Tag.symptom_add_intensity_clear)
+              else
+                  Modifier.minimumInteractiveComponentSize()
+                      .padding(start = Spacing.sm)
+                      .alpha(0f)
+                      .clearAndSetSemantics {},
+      )
+    }
+
+    // The longest value and the prompt are laid out unseen, so whichever takes more lines (large
+    // text) keeps its room and setting the first value doesn't move the slider
+    Box(Modifier.fillMaxWidth()) {
       Text(
           text = longestValue(),
-          style = MaterialTheme.typography.titleLarge,
+          style = MaterialTheme.typography.bodyMedium,
           modifier = Modifier.alpha(0f).clearAndSetSemantics {},
       )
       Text(
-          text = valueText,
-          style = MaterialTheme.typography.titleLarge,
-          color =
-              if (strength == null) MaterialTheme.colorScheme.onSurfaceVariant
-              else MaterialTheme.colorScheme.onSurface,
+          text = prompt,
+          style = MaterialTheme.typography.bodyMedium,
+          modifier = Modifier.alpha(0f).clearAndSetSemantics {},
+      )
+      Text(
+          text = valueText ?: prompt,
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.testTag(C.Tag.symptom_add_intensity_value),
       )
     }
-    // Clear takes its room before there is a value too, unseen and unread
-    LakeButton(
-        text = stringResource(R.string.symptom_add_intensity_clear),
-        onClick = onClear,
-        style = LakeButtonStyle.Text,
-        enabled = strength != null,
-        modifier =
-            if (strength != null) Modifier.testTag(C.Tag.symptom_add_intensity_clear)
-            else Modifier.alpha(0f).clearAndSetSemantics {},
-    )
-  }
 
+    StrengthTrack(strength, stateText, onStrengthChange)
+    StrengthScale()
+  }
+}
+
+/**
+ * The slider itself, [strength] still unset or set, read out as [stateText]: before a strength is
+ * set it has no handle, so no value looks picked already.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StrengthTrack(strength: Int?, stateText: String, onStrengthChange: (Int) -> Unit) {
   // The track is light teal where it isn't picked; "Not set" shows all of it so, without a handle
-  // or the gap around it
   val inactive = MaterialTheme.colorScheme.primaryContainer
   val colors =
       if (strength == null)
@@ -250,6 +281,7 @@ private fun StrengthSlider(
   // drag, and it handles every other touch itself
   val currentStrength by rememberUpdatedState(strength)
   val currentOnStrengthChange by rememberUpdatedState(onStrengthChange)
+  val interactionSource = remember { MutableInteractionSource() }
   Box(
       Modifier.pointerInput(Unit) {
             awaitEachGesture {
@@ -268,6 +300,15 @@ private fun StrengthSlider(
         valueRange = MIN_INTENSITY.toFloat()..MAX_INTENSITY.toFloat(),
         steps = MAX_INTENSITY - MIN_INTENSITY - 1,
         colors = colors,
+        interactionSource = interactionSource,
+        // A round handle sitting on the track, without a gap around it
+        thumb = {
+          SliderDefaults.Thumb(
+              interactionSource = interactionSource,
+              colors = colors,
+              thumbSize = DpSize(ThumbSize, ThumbSize),
+          )
+        },
         // No dots on the track: the value above says what is picked
         track = { state ->
           SliderDefaults.Track(
@@ -275,13 +316,13 @@ private fun StrengthSlider(
               colors = colors,
               drawStopIndicator = null,
               drawTick = { _, _ -> },
-              thumbTrackGapSize = if (strength == null) 0.dp else THUMB_TRACK_GAP,
+              thumbTrackGapSize = 0.dp,
           )
         },
         modifier =
             Modifier.fillMaxWidth()
                 .semantics {
-                  stateDescription = valueText
+                  stateDescription = stateText
                   // Screen readers can set 1 too, which the slider would ignore while "Not set"
                   if (strength == null) {
                     setProgress { target ->
@@ -293,13 +334,37 @@ private fun StrengthSlider(
                 .testTag(C.Tag.symptom_add_intensity),
     )
   }
+}
 
-  // The words at the start, middle and end of the track, each in its own third so they never
-  // overlap (a word too long for it wraps); the slider already says the value
-  Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
-    ScaleLabel(Severity.MILD, Alignment.Start, TextAlign.Start)
-    ScaleLabel(Severity.MODERATE, Alignment.CenterHorizontally, TextAlign.Center)
-    ScaleLabel(Severity.SEVERE, Alignment.End, TextAlign.End)
+/** The ends of the scale and its words, under the track. */
+@Composable
+private fun StrengthScale() {
+  // The ends of the scale and the words at its start, middle and end, each in its own third so
+  // they never overlap (a word too long for it wraps); the slider already says the value
+  Row(Modifier.fillMaxWidth().testTag(C.Tag.symptom_add_intensity_scale).clearAndSetSemantics {}) {
+    ScaleLabel(
+        stringResource(
+            R.string.symptom_add_scale_start,
+            MIN_INTENSITY,
+            stringResource(Severity.MILD.label),
+        ),
+        Alignment.Start,
+        TextAlign.Start,
+    )
+    ScaleLabel(
+        stringResource(Severity.MODERATE.label),
+        Alignment.CenterHorizontally,
+        TextAlign.Center,
+    )
+    ScaleLabel(
+        stringResource(
+            R.string.symptom_add_scale_end,
+            stringResource(Severity.SEVERE.label),
+            MAX_INTENSITY,
+        ),
+        Alignment.End,
+        TextAlign.End,
+    )
   }
 }
 
@@ -316,15 +381,15 @@ private fun longestValue(): String =
         }
         .maxBy { it.length }
 
-/** A word of the scale under the slider, put at [alignment] in its third of the width. */
+/** A [text] of the scale under the slider, put at [alignment] in its third of the width. */
 @Composable
 private fun RowScope.ScaleLabel(
-    severity: Severity,
+    text: String,
     alignment: Alignment.Horizontal,
     textAlign: TextAlign,
 ) {
   Text(
-      text = stringResource(severity.label),
+      text = text,
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       textAlign = textAlign,

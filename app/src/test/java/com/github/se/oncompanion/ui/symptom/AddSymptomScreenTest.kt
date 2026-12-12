@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties.StateDescription
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -208,8 +210,13 @@ class AddSymptomScreenTest {
   fun oneSymptom_asksHowStrongItIs_withoutChips_andShowsItsSeverity() {
     setContent(filled)
 
+    // Before it's set, the slider says how to rate it and, to TalkBack, that rating is optional
     scrolledTo(C.Tag.symptom_add_intensity_value)
-        .assertTextEquals(string(R.string.symptom_add_intensity_not_set))
+        .assertTextEquals(string(R.string.symptom_add_intensity_prompt))
+    node(C.Tag.symptom_add_intensity)
+        .assert(
+            SemanticsMatcher.expectValue(StateDescription, "Optional rating from 1 to 10, not set")
+        )
     node(C.Tag.symptom_add_intensity_clear).assertDoesNotExist()
     composeTestRule.onNodeWithText("How strong is your fatigue? (optional)").assertExists()
     node(C.Tag.symptomAddStrengthChip(SymptomType.FATIGUE.name)).assertDoesNotExist()
@@ -218,6 +225,8 @@ class AddSymptomScreenTest {
     // Once set, it says how severe it is, and offers to clear it
     show(filled.copy(strengths = mapOf(SymptomType.FATIGUE to 6)))
     scrolledTo(C.Tag.symptom_add_intensity_value).assertTextEquals("6/10 · Moderate")
+    node(C.Tag.symptom_add_intensity)
+        .assert(SemanticsMatcher.expectValue(StateDescription, "6/10 · Moderate"))
     scrolledTo(C.Tag.symptom_add_intensity_clear).assertIsDisplayed()
   }
 
@@ -241,7 +250,7 @@ class AddSymptomScreenTest {
         .assertIsSelected()
     composeTestRule.onNodeWithText("How strong is your fatigue? (optional)").assertExists()
     node(C.Tag.symptom_add_intensity_value)
-        .assertTextEquals(string(R.string.symptom_add_intensity_not_set))
+        .assertTextEquals(string(R.string.symptom_add_intensity_prompt))
 
     node(C.Tag.symptomAddStrengthChip(SymptomType.NAUSEA.name)).performClick()
 
@@ -506,6 +515,21 @@ class AddSymptomScreenTest {
     node(C.Tag.symptom_add_save).assertIsFullyVisible()
   }
 
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-" + SMALL_PHONE, fontScale = 2f)
+  fun inFrenchAt200Percent_settingTheFirstStrength_doesntMoveTheSlider() {
+    // The prompt takes more lines than a value here: its room is kept once a value is set
+    setContent(filled)
+    val slider = scrolledTo(C.Tag.symptom_add_intensity)
+    val before = slider.getBoundsInRoot()
+
+    slider.performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
+
+    node(C.Tag.symptom_add_intensity_value).assertTextEquals("7/10 · Forte")
+    assertEquals(before, node(C.Tag.symptom_add_intensity).getBoundsInRoot())
+  }
+
   // ----- System Back -----
 
   @Test
@@ -552,7 +576,7 @@ class AddSymptomScreenTest {
 
   /** Where the slider draws the stop of [intensity], on a track [width] pixels wide. */
   private fun androidx.compose.ui.test.TouchInjectionScope.stopX(intensity: Int): Float {
-    val inset = 8.dp.toPx()
+    val inset = 12.dp.toPx()
     return inset + (intensity - 1) / 9f * (width - 2 * inset)
   }
 
@@ -812,7 +836,7 @@ class AddSymptomScreenTest {
     scrolledTo(C.Tag.symptom_add_overall)
         .assertTextEquals(string(R.string.symptom_add_overall_from_before, 4))
     node(C.Tag.symptom_add_intensity_value)
-        .assertTextEquals(string(R.string.symptom_add_intensity_not_set))
+        .assertTextEquals(string(R.string.symptom_add_intensity_prompt))
     assertWhen("${string(R.string.symptom_journal_yesterday)} · 9:12 AM")
     composeTestRule.onNodeWithText(string(R.string.symptom_add_date_time_hint)).assertDoesNotExist()
     scrolledTo(C.Tag.symptom_add_notes).assert(hasText("After lunch"))
@@ -1142,6 +1166,18 @@ class AddSymptomScreenTest {
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun landscape_largeText_strengthsCanBeReachedAndSet() = assertStrengthsReachableAtLargeText()
 
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscape_thePromptAndTheScale_areFullyVisible() {
+    setContent(filled)
+
+    scrolledTo(C.Tag.symptom_add_intensity_scale).assertIsFullyVisible()
+    scrolledTo(C.Tag.symptom_add_intensity_value)
+        .assertTextEquals(string(R.string.symptom_add_intensity_prompt))
+        .assertIsFullyVisible()
+  }
+
   // ----- Look (design: M2, "Log symptoms") -----
   // Native graphics, so texts have their real width (the default mode measures them almost 0 wide)
 
@@ -1149,14 +1185,10 @@ class AddSymptomScreenTest {
   private fun boundsOf(text: String) =
       composeTestRule.onNodeWithText(text, useUnmergedTree = true).getBoundsInRoot()
 
-  /** The bounds of the words Mild, Moderate and Severe, then of the track under them. */
+  /** The bounds of "1 · Mild", "Moderate" and "Severe ·\u00A010", then of the track over them. */
   private fun scaleBounds() =
-      listOf(
-              R.string.symptom_severity_mild,
-              R.string.symptom_severity_moderate,
-              R.string.symptom_severity_severe,
-          )
-          .map { boundsOf(string(it)) } + node(C.Tag.symptom_add_intensity_track).getBoundsInRoot()
+      listOf("1 · Mild", "Moderate", "Severe ·\u00A010").map { boundsOf(it) } +
+          node(C.Tag.symptom_add_intensity_track).getBoundsInRoot()
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -1173,8 +1205,16 @@ class AddSymptomScreenTest {
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun intensityScale_isMildModerateSevere_acrossTheTrack_withoutNumbers() {
+  fun intensityScale_isMildModerateSevere_acrossTheTrack_withOnlyItsEndsNumbered() {
+    // The same set or not, so the scale reads the same before and after rating
     setContent(filled)
+    for (state in listOf(filled, filled.copy(strengths = mapOf(SymptomType.FATIGUE to 6)))) {
+      show(state)
+      assertScaleAcrossTheTrack_withOnlyItsEndsNumbered()
+    }
+  }
+
+  private fun assertScaleAcrossTheTrack_withOnlyItsEndsNumbered() {
     val (mild, moderate, severe, track) = scaleBounds()
 
     // Start, middle and end of the track, in this order
@@ -1183,8 +1223,8 @@ class AddSymptomScreenTest {
     val middle = track.left + track.width / 2
     assertEquals(middle.value, (moderate.left + moderate.width / 2).value, 0.5f)
     assertTrue(mild.right <= moderate.left && moderate.right <= severe.left)
-    // The value above says what is picked: no number under each stop
-    for (number in 1..10) {
+    // The value above says what is picked: no number under the stops between the ends
+    for (number in 2..9) {
       composeTestRule
           .onNode(hasText(number.toString()), useUnmergedTree = true)
           .assertDoesNotExist()
@@ -1209,7 +1249,7 @@ class AddSymptomScreenTest {
     setContent(filled)
     val feeling = boundsOf(string(R.string.symptom_add_types))
     val chip = node(C.Tag.symptomAddType("FATIGUE")).getBoundsInRoot()
-    val severe = boundsOf(string(R.string.symptom_severity_severe))
+    val severe = boundsOf("Severe ·\u00A010")
     val whenQuestion = boundsOf(string(R.string.symptom_add_when))
 
     assertEquals(16f, feeling.left.value, 0.5f)
