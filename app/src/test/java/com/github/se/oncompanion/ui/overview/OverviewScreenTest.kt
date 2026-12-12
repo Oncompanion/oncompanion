@@ -548,6 +548,47 @@ class OverviewScreenTest {
     assertTrue("the time first", time.right <= title.left)
   }
 
+  /**
+   * Shows an appointment with a time, then a medication with "No set time" and an event with a
+   * time, and checks every row's icon and title start in the same place, each title whole.
+   */
+  private fun assertTodayRowsLineUp() {
+    val entries =
+        listOf(
+            entry("visit", 15, TodayItemStatus.LATER, TodayItemKind.APPOINTMENT),
+            entry("med", null, null, TodayItemKind.MEDICATION),
+            entry("yoga", 10, TodayItemStatus.NEXT, TodayItemKind.EVENT),
+        )
+    setCaregiverContent(loaded.copy(todayEntries = entries))
+    val starts = entries.map { entry ->
+      composeTestRule.onNodeWithTag(C.Tag.overviewTodayItem(entry.key)).performScrollTo()
+      val title =
+          composeTestRule.onNode(
+              hasText(entry.title) and
+                  hasAnyAncestor(hasTestTag(C.Tag.overviewTodayItem(entry.key))),
+              useUnmergedTree = true,
+          )
+      title.assertIsFullyVisible()
+      title.getUnclippedBoundsInRoot().left
+    }
+    assertEquals(List(starts.size) { starts.first() }, starts)
+  }
+
+  // Native graphics, so the times are measured at their real width
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun todayRows_lineUpTheirIcons_withOrWithoutATime() = assertTodayRowsLineUp()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun todayRows_lineUpTheirIcons_inLandscape() = assertTodayRowsLineUp()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
+  fun todayRows_lineUpTheirIcons_at200PercentText() = assertTodayRowsLineUp()
+
   // ----- Screen wired to the ViewModel and navigation -----
 
   @Test

@@ -73,6 +73,7 @@ internal fun SummaryDoctorView(
   ) { innerPadding ->
     val summary = state.summary
     val sideways = isCompactHeight()
+    val timeColumnWidth = rememberSummaryTimeColumnWidth(state.days)
     LazyColumn(
         modifier =
             Modifier.fillMaxSize().padding(innerPadding).testTag(C.Tag.symptom_summary_doctor_list),
@@ -122,7 +123,12 @@ internal fun SummaryDoctorView(
         state.days.forEach { day ->
           item(key = "day-${day.date}") { SummaryDayHeader(day.date, state.today) }
           itemsIndexed(day.entries, key = { _, it -> it.entry.id }) { index, entry ->
-            SummaryEntryRow(entry, isFirst = index == 0, isLast = index == day.entries.lastIndex)
+            SummaryEntryRow(
+                entry,
+                isFirst = index == 0,
+                isLast = index == day.entries.lastIndex,
+                timeColumnWidth = timeColumnWidth,
+            )
           }
         }
       }
