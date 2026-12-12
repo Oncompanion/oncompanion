@@ -176,6 +176,10 @@ class DoseCountTest {
               "every other day" to null,
               "un jour sur deux" to null,
               "alle 3 Tage" to null,
+              // The scan's short and German forms too, which a scheme alone would count daily
+              "1-0-1 alle 3 Tagen" to null,
+              "1-0-1 tous les 3 j" to null,
+              "1-0-0 toutes les 3 sem" to null,
               // Ambiguous: "2 par jour" or "2 daily" can mean two tablets at once
               "2 par jour" to null,
               "2 daily" to null,
