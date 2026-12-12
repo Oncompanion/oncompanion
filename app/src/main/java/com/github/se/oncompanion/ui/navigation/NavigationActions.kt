@@ -236,6 +236,7 @@ object Screen {
   const val TIME_FORMAT_SETTINGS = "settings_time_format"
   const val DATE_FORMAT_SETTINGS = "settings_date_format"
   const val NOTIFICATION_SETTINGS = "settings_notifications"
+  const val HELP_CONTACTS = "settings_help_contacts"
 
   // Route.PROFILE
   const val PROFILE = "profile_home"

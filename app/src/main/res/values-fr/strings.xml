@@ -1389,4 +1389,21 @@
     <!-- After the phone number: the call costs nothing -->
     <string name="directory_infocancer_free">Appel gratuit</string>
     <string name="directory_infocancer_hours">Téléphone et chat\u202F: du lundi au vendredi, de 10\u00A0h à 18\u00A0h</string>
+    <!-- The page itself, and its row under Help in Settings -->
+    <string name="settings_help_contacts">Aide et contacts</string>
+    <string name="settings_help_contacts_summary">Numéros d’urgence et soutien</string>
+    <string name="help_contacts_title">Aide et contacts</string>
+    <string name="help_contacts_intro">Qui appeler, et l’aide que propose la Ligue. La liste est sur votre téléphone, elle fonctionne donc aussi sans connexion.</string>
+    <string name="help_contacts_emergencies">En cas d’urgence</string>
+    <string name="help_contacts_ligue_genevoise">Le soutien de la Ligue genevoise contre le cancer</string>
+    <string name="help_contacts_ligue_genevoise_note">Pour les personnes atteintes de cancer et leurs proches. Gratuit, sauf mention contraire.</string>
+    <string name="help_contacts_ligue_suisse">Le soutien de la Ligue suisse contre le cancer</string>
+    <!-- A phone number, then what to know before calling: "022 322 13 33 · By appointment" -->
+    <string name="help_contacts_phone_note">%1$s · %2$s</string>
+    <!-- Opens the phone app with the number filled in: "Call 144" -->
+    <string name="help_contacts_call">Appeler le %1$s</string>
+    <!-- At the end of the page: the day each entry was compared with its source -->
+    <string name="help_contacts_checked">Vérifié le %1$s sur la page officielle de chaque service.</string>
+    <!-- Shown briefly when Call finds no phone app, e.g. on a tablet -->
+    <string name="help_contacts_no_phone_app">Cet appareil n’a pas d’app Téléphone. Appelez le numéro depuis un autre téléphone.</string>
 </resources>
