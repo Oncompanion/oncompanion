@@ -19,6 +19,7 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.relocation.bringIntoView
+import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.launch
 
 /**
@@ -35,6 +36,15 @@ class TourTargets {
    */
   var shown: String? by mutableStateOf(null)
     internal set
+
+  /**
+   * The room, in pixels, kept free above the part [shown] when it scrolls into view: the status bar
+   * and a margin, which a screen drawn behind the bars would otherwise leave over it.
+   */
+  internal var clearAbove = 0f
+
+  /** The room, in pixels, kept free below the part [shown]: the navigation bar and a margin. */
+  internal var clearBelow = 0f
 
   /**
    * Where the part marked [key] is drawn, in window coordinates, or `null` while it isn't drawn
@@ -83,15 +93,24 @@ private class TourTargetNode(var key: String) :
   /** The tour this part was last placed in, so it leaves it when detached or moved to another. */
   var targets: TourTargets? = null
 
+  /** This part's size when last placed, in pixels. */
+  private var size = IntSize.Zero
+
   override fun onObservedReadsChanged() = followShown()
 
   /**
-   * Scrolls this part into view while the tour's step points at it, and again each time it does.
+   * Scrolls this part into view while the tour's step points at it, and again each time it does,
+   * with the tour's room around it so a bar drawn over the screen never hides it.
    */
   private fun followShown() {
-    var pointedAt = false
-    observeReads { pointedAt = targets?.shown == key }
-    if (pointedAt) coroutineScope.launch { bringIntoView() }
+    var pointedAt: TourTargets? = null
+    observeReads { pointedAt = targets?.takeIf { it.shown == key } }
+    val tour = pointedAt ?: return
+    coroutineScope.launch {
+      bringIntoView {
+        Rect(0f, -tour.clearAbove, size.width.toFloat(), size.height + tour.clearBelow)
+      }
+    }
   }
 
   override fun onDetach() {
@@ -100,6 +119,7 @@ private class TourTargetNode(var key: String) :
   }
 
   override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+    size = coordinates.size
     val current = currentValueOf(LocalTourTargets)
     if (current !== targets) {
       targets?.remove(key)

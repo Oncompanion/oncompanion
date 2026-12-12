@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -83,6 +84,7 @@ data class TourStep(val target: String, val title: String, val text: String)
  * they finish the last step, even if the screen is recreated before it is left.
  *
  * @param steps the tour's steps, the same for its whole life: [viewModel] counts them once
+ * @param bars the bars the screen is drawn behind: a part scrolled into view stays clear of them
  */
 @Composable
 fun TourScreen(
@@ -91,6 +93,7 @@ fun TourScreen(
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TourViewModel = viewModel { TourViewModel(steps.size, createSavedStateHandle()) },
+    bars: WindowInsets = WindowInsets.systemBars,
     content: @Composable () -> Unit,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -99,7 +102,15 @@ fun TourScreen(
   val finished by rememberUpdatedState(onFinish)
   BackHandler(enabled = uiState.end == null, onBack = viewModel::back)
   val shown = steps[uiState.step].target
-  SideEffect { targets.shown = shown }
+  // A part scrolled into view stays clear of the bars the screen is drawn behind
+  val density = LocalDensity.current
+  val clearAbove = bars.getTop(density) + with(density) { Spacing.sm.toPx() }
+  val clearBelow = bars.getBottom(density) + with(density) { Spacing.sm.toPx() }
+  SideEffect {
+    targets.clearAbove = clearAbove
+    targets.clearBelow = clearBelow
+    targets.shown = shown
+  }
   LaunchedEffect(uiState.end) {
     when (viewModel.takeEnd()) {
       TourEnd.SKIPPED -> skipped()

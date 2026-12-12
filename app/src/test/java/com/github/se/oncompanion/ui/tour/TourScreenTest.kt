@@ -8,11 +8,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -20,9 +25,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -337,5 +345,43 @@ class TourScreenTest {
         compose.onNodeWithTag(tag).performScrollTo().assertIsFullyVisible()
       }
     }
+  }
+
+  @Test
+  fun aPartScrolledIntoView_staysClearOfTheBarsTheScreenIsDrawnBehind() {
+    val bars = WindowInsets(top = 24.dp, bottom = 48.dp)
+    val tour = listOf(TourStep("bottom", "Planning", "b"), TourStep("top", "Next up", "t"))
+    var bottomPart = Rect.Zero
+    var topPart = Rect.Zero
+    val viewModel = TourViewModel(tour.size, SavedStateHandle())
+    compose.setContent {
+      OncompanionTheme {
+        TourScreen(tour, {}, {}, viewModel = viewModel, bars = bars) {
+          Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Spacer(Modifier.height(100.dp))
+            Box(
+                Modifier.size(40.dp).tourTarget("top").onGloballyPositioned {
+                  topPart = it.boundsInRoot()
+                }
+            )
+            Spacer(Modifier.height(2000.dp))
+            Box(
+                Modifier.size(40.dp).tourTarget("bottom").onGloballyPositioned {
+                  bottomPart = it.boundsInRoot()
+                }
+            )
+            Spacer(Modifier.height(200.dp))
+          }
+        }
+      }
+    }
+    compose.waitForIdle()
+    val screen = compose.onRoot().getUnclippedBoundsInRoot().bottom
+    // Scrolled down to the part: above the navigation bar and a margin
+    with(compose.density) { assertEquals((screen - 48.dp - 8.dp).toPx(), bottomPart.bottom, 1f) }
+    // Back up to the part: below the status bar and a margin
+    compose.onNodeWithTag(C.Tag.tour_next).performClick()
+    compose.waitForIdle()
+    with(compose.density) { assertEquals((24.dp + 8.dp).toPx(), topPart.top, 1f) }
   }
 }

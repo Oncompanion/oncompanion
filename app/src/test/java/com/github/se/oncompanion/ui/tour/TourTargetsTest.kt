@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.ui.tour
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -136,5 +137,39 @@ class TourTargetsTest {
       compose.waitForIdle()
       assertTrue(key, inView(key))
     }
+  }
+
+  @Test
+  fun aPartScrolledIntoView_staysClearOfTheBarsDrawnOverTheScreen() {
+    val targets = TourTargets()
+    val scroll = ScrollState(0)
+    compose.setContent {
+      CompositionLocalProvider(LocalTourTargets provides targets) {
+        Column(Modifier.height(300.dp).verticalScroll(scroll)) {
+          // A header that starts under the status bar, as on a screen drawn behind it
+          Spacer(Modifier.height(40.dp))
+          Box(Modifier.size(40.dp).tourTarget("top"))
+          Spacer(Modifier.height(1000.dp))
+          Box(Modifier.size(40.dp).tourTarget("bottom"))
+          // Room below it, so the screen can scroll it clear of the navigation bar
+          Spacer(Modifier.height(100.dp))
+        }
+      }
+    }
+    val density = compose.density
+    val bar = with(density) { 60.dp.toPx() }
+    targets.clearAbove = bar
+    targets.clearBelow = bar
+    val viewport = with(density) { 300.dp.toPx() }
+
+    // Down to the last part, then back up to the first, as the tour's steps go
+    compose.runOnIdle { targets.shown = "bottom" }
+    compose.waitForIdle()
+    assertEquals(viewport - bar, targets.boundsOf("bottom")!!.bottom, 1f)
+    compose.runOnIdle { targets.shown = "top" }
+    compose.waitForIdle()
+    // Scrolled back to the top, the part sits where the screen draws it, below the bar's room
+    assertEquals(0, scroll.value)
+    assertEquals(with(density) { 40.dp.toPx() }, targets.boundsOf("top")!!.top, 1f)
   }
 }
