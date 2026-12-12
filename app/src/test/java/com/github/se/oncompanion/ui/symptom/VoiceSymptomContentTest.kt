@@ -234,6 +234,8 @@ class VoiceSymptomContentTest {
             VoiceUiState.Failed(SpeechError.UNAVAILABLE) to
                 (R.string.symptom_voice_unavailable_message to
                     R.string.symptom_voice_unavailable_message_for),
+            VoiceUiState.Listening(connection = ConnectionNote.OnlineOnly) to
+                (R.string.symptom_voice_online_only to R.string.symptom_voice_online_only_for),
         )
     show(cases.first().first)
     for ((state, texts) in cases) {
@@ -274,6 +276,13 @@ class VoiceSymptomContentTest {
     compose.runOnIdle { voice = VoiceUiState.Failed(SpeechError.UNAVAILABLE) }
     compose
         .onNodeWithText("Vous pouvez saisir les symptômes de Alex au clavier.")
+        .assertIsDisplayed()
+    compose.runOnIdle { voice = VoiceUiState.Listening(connection = ConnectionNote.OnlineOnly) }
+    compose
+        .onNodeWithText(
+            "Votre téléphone a besoin d’une connexion pour vous comprendre. " +
+                "Sans connexion, saisissez le symptôme de Alex au clavier."
+        )
         .assertIsDisplayed()
   }
 

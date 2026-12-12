@@ -370,6 +370,7 @@
     <string name="symptom_voice_hint_for">Dites ce que ressent %1$s, à quel point et depuis quand.</string>
     <string name="symptom_voice_refused_message_for">Autorisez-le dans les paramètres du téléphone pour dicter les symptômes de %1$s. Vous pouvez toujours les saisir au clavier.</string>
     <string name="symptom_voice_unavailable_message_for">Vous pouvez saisir les symptômes de %1$s au clavier.</string>
+    <string name="symptom_voice_online_only_for">Votre téléphone a besoin d’une connexion pour vous comprendre. Sans connexion, saisissez le symptôme de %1$s au clavier.</string>
     <string name="symptom_share_title">Partager en PDF</string>
     <string name="symptom_share_preview_description">Première page du PDF</string>
     <plurals name="symptom_share_pages">

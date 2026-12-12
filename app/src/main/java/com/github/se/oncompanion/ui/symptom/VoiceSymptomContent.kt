@@ -363,7 +363,7 @@ private fun SpeechError.kind(): FailureKind =
 private fun VoiceMessage(voice: VoiceUiState, today: LocalDate, caregiverOf: String?) {
   val message = voice.message()
   // While listening, a note says when voice may not work without a connection
-  (voice as? VoiceUiState.Listening)?.connection?.let { ConnectionBanner(it) }
+  (voice as? VoiceUiState.Listening)?.connection?.let { ConnectionBanner(it, caregiverOf) }
   val headline =
       when {
         message != null -> stringResource(message.title)
@@ -397,9 +397,12 @@ private fun VoiceMessage(voice: VoiceUiState, today: LocalDate, caregiverOf: Str
   }
 }
 
-/** Why voice may not work without a connection right now, while listening. */
+/**
+ * Why voice may not work without a connection right now, while listening; what to type instead
+ * names the patient [caregiverOf] for their caregiver.
+ */
 @Composable
-private fun ConnectionBanner(note: ConnectionNote) {
+private fun ConnectionBanner(note: ConnectionNote, caregiverOf: String?) {
   val (message, tag) =
       when (note) {
         is ConnectionNote.Downloading ->
@@ -408,7 +411,11 @@ private fun ConnectionBanner(note: ConnectionNote) {
                 stringResource(note.language.label),
             ) to C.Tag.symptom_voice_downloading
         ConnectionNote.OnlineOnly ->
-            stringResource(R.string.symptom_voice_online_only) to C.Tag.symptom_voice_online_only
+            textFor(
+                caregiverOf,
+                R.string.symptom_voice_online_only,
+                R.string.symptom_voice_online_only_for,
+            ) to C.Tag.symptom_voice_online_only
       }
   LakeBanner(message = message, tone = LakeBannerTone.Waiting, modifier = Modifier.testTag(tag))
 }

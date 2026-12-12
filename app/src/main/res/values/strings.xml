@@ -585,6 +585,7 @@
     <string name="symptom_voice_hint_for">Say what %1$s feels, how bad it is, and when.</string>
     <string name="symptom_voice_refused_message_for">Allow it in your phone\'s settings to speak %1$s\'s symptoms. You can always type instead.</string>
     <string name="symptom_voice_unavailable_message_for">You can type %1$s\'s symptoms instead.</string>
+    <string name="symptom_voice_online_only_for">Your phone needs a connection to understand you. Without one, type %1$s\'s symptom instead.</string>
     <!-- The summary's share icon, and the title of the screen it opens to share the summary as a PDF -->
     <string name="symptom_share_title">Share as PDF</string>
     <!-- What screen readers say for the preview of the PDF's first page -->
