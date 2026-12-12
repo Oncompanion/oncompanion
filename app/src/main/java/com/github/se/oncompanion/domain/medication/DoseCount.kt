@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.domain.medication
 
+import com.github.se.oncompanion.domain.medication.TimeUnit.Companion.alternativesOf
 import com.github.se.oncompanion.model.medication.TakenDosesRepository.Companion.MAX_TAKEN_PER_DAY
 import com.github.se.oncompanion.model.medication.scan.comparable
 
@@ -212,11 +213,16 @@ object DoseCount {
   private val LESS_THAN_DAILY =
       listOf(
           // Weekly or monthly: "1x/semaine", "once a week", "2 mal pro Woche", "hebdomadaire"
-          Regex("""(?:\b(?:par|per|a|pro)\s+|/\s*)(?:semaine|sem|week|woche|mois|month|monat)\b"""),
+          Regex(
+              """(?:\b(?:par|per|a|pro)\s+|/\s*)(?:""" +
+                  alternativesOf(
+                      listOf(TimeUnit.WEEK, TimeUnit.MONTH).flatMap { it.words + it.shortWords }
+                  ) +
+                  """)\b"""
+          ),
           Regex("""\b(?:weekly|monthly|hebdomadaire|mensuel(?:le)?|wochentlich|monatlich)\b"""),
-          // Every few days or weeks: "tous les 21 jours", "every 2 days", "alle 3 Wochen"
-          Regex("""\b(?:tous les|toutes les|every|alle)\s+\d+\s*(?:jours?|days?|tage?)\b"""),
-          Regex("""\b(?:toutes les|every|alle)\s+\d+\s*(?:semaines?|weeks?|wochen?)\b"""),
+          // Every few days, weeks or months: "tous les 21 jours", "alle 3 Tagen", "every 3 months"
+          TimeUnit.CYCLE,
           Regex("""\b(?:every other day|un jour sur deux|1 jour sur 2|jeden zweiten tag)\b"""),
       )
 

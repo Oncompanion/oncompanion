@@ -2,6 +2,9 @@
 
 package com.github.se.oncompanion.model.medication.scan
 
+import com.github.se.oncompanion.domain.medication.TimeUnit
+import com.github.se.oncompanion.domain.medication.TimeUnit.Companion.EVERY
+import com.github.se.oncompanion.domain.medication.TimeUnit.Companion.alternativesOf
 import java.time.DateTimeException
 import java.time.LocalDate
 
@@ -148,27 +151,6 @@ internal object PrescriptionLexicon {
           .mapNotNull { it?.first }
           .minOrNull()
 
-  private const val DAYS_IN_A_WEEK = 7
-  private const val DAYS_IN_A_MONTH = 30
-
-  /**
-   * A unit a duration or a cycle is counted in, with its words in French, English and German: the
-   * one list durations, cycles and unread durations all read, so a new word is added once.
-   * [shortWords] count only after a number ("3 j", "toutes les 3 sem"): alone, "j" is any letter.
-   */
-  private enum class TimeUnit(
-      val days: Int,
-      val words: List<String>,
-      val shortWords: List<String> = emptyList(),
-  ) {
-    DAY(1, listOf("jour", "day", "tag", "tage", "tagen"), shortWords = listOf("j")),
-    WEEK(DAYS_IN_A_WEEK, listOf("semaine", "week", "woche", "wochen"), shortWords = listOf("sem")),
-    MONTH(DAYS_IN_A_MONTH, listOf("mois", "month", "monat", "monate", "monaten")),
-  }
-
-  /** [words] as the alternatives of a regex; the word boundary after them keeps "tagen" whole. */
-  private fun alternativesOf(words: List<String>): String = words.joinToString("|")
-
   // Not when the words before say when something happens ("dans 10 jours", "in 2 weeks") or how
   // often ("tous les 21 jours")
   private fun durationsIn(text: String): Sequence<MatchResult> =
@@ -268,17 +250,9 @@ internal object PrescriptionLexicon {
   private val DOSE_QUANTITY =
       Regex("""(?<![\p{L}\d.,])(?:\d+(?:[.,]\d+)?|1/2|½|une?|deux|trois|one|two)\s*$FORM\b""")
 
-  private const val EVERY = """tous les|toutes les|every|alle"""
-  /** A cycle, which says how often and not for how long: "tous les 21 jours", "alle 2 Wochen". */
+  /** A cycle, which says how often and not for how long: "tous les 21 jours", "toutes les 8 h". */
   private val CYCLE =
-      Regex(
-          """\b(?:$EVERY)\s+\d+\s*(?:""" +
-              alternativesOf(
-                  listOf("h", "heure", "hour") +
-                      listOf(TimeUnit.DAY, TimeUnit.WEEK).flatMap { it.words + it.shortWords }
-              ) +
-              """)s?\b"""
-      )
+      Regex(TimeUnit.CYCLE.pattern + """|\b(?:$EVERY)\s+\d+\s*(?:h|heure|hour)s?\b""")
   /** A day, week or month without its number: unread if it isn't "par jour" or "2x/jour". */
   private val TIME_WORD =
       Regex("""\b(?:""" + alternativesOf(TimeUnit.entries.flatMap { it.words }) + """)s?\b""")
