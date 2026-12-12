@@ -465,13 +465,14 @@ class AddSymptomViewModelTest {
   }
 
   @Test
-  fun refreshNow_updatesTheTime_andSaysWhenTheNextMinuteStarts() {
+  fun refreshNow_updatesNow_butNotTheTimeLogged_andSaysWhenTheNextMinuteStarts() {
     val viewModel = viewModel()
     current = now.plusSeconds(80)
 
     val untilNextMinute = viewModel.refreshNow()
 
     assertEquals(today.atTime(14, 1, 20), viewModel.state.now)
+    assertEquals(now.atZone(zurich), viewModel.state.startedAt)
     assertEquals(Duration.ofSeconds(40), untilNextMinute)
   }
 
@@ -548,19 +549,43 @@ class AddSymptomViewModelTest {
       }
 
   @Test
-  fun save_withoutDayTimeStrengthsOrNotes_isTheMomentOfSaving_withNothingElse() =
+  fun save_withoutDayTimeStrengthsOrNotes_isWhenTheFormOpened_withNothingElse() =
       runTest(dispatcher) {
-        val viewModel = formWith(SymptomType.NAUSEA)
-        viewModel.onNotesChange("  ")
+        // Opened at 14:00; just before midnight, saved the next day; and at 02:30 in Zurich on 25
+        // October 2026, which happens twice: the second one (winter time)
+        val openings = listOf(now, at(today, 23, 59), Instant.parse("2026-10-25T01:30:00Z"))
+        for (opened in openings) {
+          current = opened
+          val symptoms = FakeSymptomRepository(clock = { current })
+          val viewModel = viewModel(symptoms = symptoms)
+          viewModel.toggleType(SymptomType.NAUSEA)
+          viewModel.onNotesChange("  ")
+          // Three minutes on the form, the screen refreshing it each minute
+          repeat(3) {
+            current = current.plusSeconds(60)
+            viewModel.refreshNow()
+          }
 
-        current = now.plusSeconds(200)
+          save(viewModel)
+
+          val entry = symptoms.symptoms(uid).single()
+          assertEquals("$opened", opened, entry.occurredAt)
+          assertNull("$opened", entry.intensity)
+          assertEquals("$opened", emptyMap<SymptomType, Int>(), entry.strengths)
+          assertNull("$opened", entry.notes)
+        }
+      }
+
+  @Test
+  fun aDayChosenWithoutATime_isAtTheTimeTheFormOpened() =
+      runTest(dispatcher) {
+        val viewModel = formWith(SymptomType.PAIN)
+        current = now.plusSeconds(300)
+        viewModel.onDateChange(today.minusDays(2))
+
         save(viewModel)
 
-        val entry = savedEntry()
-        assertEquals(now.plusSeconds(200), entry.occurredAt)
-        assertNull(entry.intensity)
-        assertEquals(emptyMap<SymptomType, Int>(), entry.strengths)
-        assertNull(entry.notes)
+        assertEquals(at(today.minusDays(2), 14, 0), savedEntry().occurredAt)
       }
 
   @Test
@@ -672,6 +697,7 @@ class AddSymptomViewModelTest {
         assertEquals(
             AddSymptomUiState(
                 now = today.atTime(14, 0),
+                startedAt = now.atZone(zurich),
                 types = listOf(SymptomType.FATIGUE),
                 strengthOf = SymptomType.FATIGUE,
                 save = SavePhase.SAVED,
@@ -688,6 +714,7 @@ class AddSymptomViewModelTest {
   private fun freshCheckIn(picked: SymptomType?) =
       AddSymptomUiState(
           now = LocalDateTime.ofInstant(current, zurich),
+          startedAt = current.atZone(zurich),
           types = listOfNotNull(picked),
           strengthOf = picked,
           canDictate = true,

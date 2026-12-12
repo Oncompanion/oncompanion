@@ -43,6 +43,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -77,8 +78,13 @@ data class EditedSymptom(val entry: SymptomEntry, val date: LocalDate, val time:
 /**
  * What the symptom form shows, when logging a new symptom or editing one.
  *
- * @property now the current day and time, in the phone's time zone: what the form shows until the
- *   user picks a day or a time, kept up to date by [AddSymptomViewModel.refreshNow]
+ * @property now the current day and time, in the phone's time zone, kept up to date by
+ *   [AddSymptomViewModel.refreshNow]: the day "Today" and "Yesterday" are counted from, and the
+ *   latest day that can be picked
+ * @property startedAt when the form opened, or the check-in sheet started a new check-in: the day
+ *   and time the symptom is logged at until the user picks others. It doesn't move while the form
+ *   is open, so the time shown is the one saved. Zoned, so a form opened in the hour repeated when
+ *   the clocks go back saves the moment it opened
  * @property types the symptoms picked, in the order the user picked them
  * @property strengths how strong each picked symptom was, for those the user gave a strength
  *   (optional, so logging takes as few taps as possible)
@@ -91,10 +97,10 @@ data class EditedSymptom(val entry: SymptomEntry, val date: LocalDate, val time:
  *   see [isOverallReplaced]), never copied onto the symptoms (it said how bad the whole entry
  *   felt). It comes back once no symptom has a strength again, so clearing a strength undoes it.
  *   `null` otherwise
- * @property date the day the user chose, or `null` for today. Choosing only a time sets it to the
- *   day the time was chosen, so the entry doesn't move a day ahead if the form stays open past
- *   midnight
- * @property time the time the user chose, or `null` for the current time
+ * @property date the day the user chose, or `null` for [startedAt]'s. Choosing only a time sets it
+ *   to the day the time was chosen, so the entry doesn't move a day ahead if the form stays open
+ *   past midnight
+ * @property time the time the user chose, or `null` for [startedAt]'s
  * @property otherName which symptom [SymptomType.OTHER] is ("Hiccups"); required when it is picked
  * @property otherNameListedAs the symptom of the list [otherName] already names ("Nausea"), if any:
  *   it is picked there, so one entry never names it twice
@@ -118,6 +124,7 @@ data class EditedSymptom(val entry: SymptomEntry, val date: LocalDate, val time:
  */
 data class AddSymptomUiState(
     val now: LocalDateTime,
+    val startedAt: ZonedDateTime = now.atZone(ZoneId.systemDefault()),
     val types: List<SymptomType> = emptyList(),
     val strengths: Map<SymptomType, Int> = emptyMap(),
     val strengthOf: SymptomType? = null,
@@ -287,8 +294,8 @@ class AddSymptomViewModel(
 
   private val _uiState =
       MutableStateFlow(
-          AddSymptomUiState(
-                  now = LocalDateTime.now(clock),
+          startedNow()
+              .copy(
                   types = startPicks.types,
                   // Only the picked symptoms' strengths, within what can be saved
                   strengths =
@@ -435,17 +442,17 @@ class AddSymptomViewModel(
     addGrantSeen = true
     cancelVoice()
     _uiState.value =
-        AddSymptomUiState(
-            now = LocalDateTime.now(clock),
-            isEditing = symptomId != null,
-            isAddingForPatient = caregiverForm && symptomId == null,
-            discardedDraft = discarded,
-            canDictate = canDictate,
-            isLoading = feedback == EditFeedback.LOADING,
-            hasLoadError = feedback == EditFeedback.FAILED,
-            isNotFound = feedback == EditFeedback.NOT_FOUND,
-            isEditUnavailable = feedback == EditFeedback.UNAVAILABLE,
-        )
+        startedNow()
+            .copy(
+                isEditing = symptomId != null,
+                isAddingForPatient = caregiverForm && symptomId == null,
+                discardedDraft = discarded,
+                canDictate = canDictate,
+                isLoading = feedback == EditFeedback.LOADING,
+                hasLoadError = feedback == EditFeedback.FAILED,
+                isNotFound = feedback == EditFeedback.NOT_FOUND,
+                isEditUnavailable = feedback == EditFeedback.UNAVAILABLE,
+            )
   }
 
   private fun canFinishMutation(uid: String, attempt: Int): Boolean =
@@ -479,12 +486,12 @@ class AddSymptomViewModel(
     _uiState.update { state ->
       if (state.isEditing || !state.isFormShown || state.save == SavePhase.SAVING) state
       else
-          AddSymptomUiState(
-              now = LocalDateTime.now(clock),
-              types = listOfNotNull(picked),
-              strengthOf = picked,
-              canDictate = canDictate,
-          )
+          startedNow()
+              .copy(
+                  types = listOfNotNull(picked),
+                  strengthOf = picked,
+                  canDictate = canDictate,
+              )
     }
   }
 
@@ -568,8 +575,9 @@ class AddSymptomViewModel(
 
   /**
    * Updates [AddSymptomUiState.now] and checks again whether the chosen day and time are later than
-   * now, since time passes while the form is open. Returns how long until the next minute starts,
-   * when the screen should call it again.
+   * now, since time passes while the form is open. The time the symptom is logged at stays at
+   * [AddSymptomUiState.startedAt]. Returns how long until the next minute starts, when the screen
+   * should call it again.
    */
   fun refreshNow(): Duration {
     val now = LocalDateTime.now(clock)
@@ -599,8 +607,8 @@ class AddSymptomViewModel(
 
   /**
    * Saves the symptom for the signed-in user, if [AddSymptomUiState.canSave]: a new one, or the
-   * changes to the one being edited. Without a chosen day or time, it is today or now, at the
-   * moment of saving; an edit that doesn't change the day and time keeps the exact moment it had.
+   * changes to the one being edited. Without a chosen day or time, it is when the form opened, as
+   * the form shows; an edit that doesn't change the day and time keeps the exact moment it had.
    * Saving returns as soon as the symptom is stored on the device, also offline.
    *
    * [AddSymptomError.SAVE_FAILED] only covers what fails before that, on the device. If the server
@@ -620,7 +628,7 @@ class AddSymptomViewModel(
         SymptomEntry(
             id = symptomId.orEmpty(),
             types = state.types,
-            occurredAt = state.effectiveOccurredAt(ZonedDateTime.now(clock)),
+            occurredAt = state.effectiveOccurredAt(),
             intensity = state.intensity,
             strengths = state.strengths,
             notes = state.notes.trim().ifEmpty { null },
@@ -986,19 +994,24 @@ class AddSymptomViewModel(
   private val AddSymptomUiState.canStartDictating: Boolean
     get() = canDictate && save == SavePhase.EDITING && isFormShown
 
-  private fun AddSymptomUiState.withFutureCheck(): AddSymptomUiState {
-    val now = ZonedDateTime.now(clock)
-    return copy(isInFuture = effectiveOccurredAt(now).isAfter(now.toInstant()))
-  }
+  private fun AddSymptomUiState.withFutureCheck(): AddSymptomUiState =
+      copy(isInFuture = effectiveOccurredAt().isAfter(clock.instant()))
 
   /**
-   * When the symptom was felt, as the form says at [now]: [occurredAt] from the chosen day and
-   * time, except that an edit leaving them as they were keeps the exact moment logged. Rebuilding
-   * it from the day and time shown could move it (by its seconds, or by an hour when the clocks go
-   * back).
+   * When the symptom was felt, as the form says: [occurredAt] from the chosen day and time,
+   * completed with [AddSymptomUiState.startedAt], except that an edit leaving them as they were
+   * keeps the exact moment logged. Rebuilding it from the day and time shown could move it (by its
+   * seconds, or by an hour when the clocks go back).
    */
-  private fun AddSymptomUiState.effectiveOccurredAt(now: ZonedDateTime): Instant =
-      if (edited != null && !isWhenChanged) edited.entry.occurredAt else occurredAt(date, time, now)
+  private fun AddSymptomUiState.effectiveOccurredAt(): Instant =
+      if (edited != null && !isWhenChanged) edited.entry.occurredAt
+      else occurredAt(date, time, startedAt)
+
+  /** An empty form, started now. */
+  private fun startedNow(): AddSymptomUiState {
+    val now = ZonedDateTime.now(clock)
+    return AddSymptomUiState(now = now.toLocalDateTime(), startedAt = now)
+  }
 
   private companion object {
     const val TAG = "AddSymptomViewModel"

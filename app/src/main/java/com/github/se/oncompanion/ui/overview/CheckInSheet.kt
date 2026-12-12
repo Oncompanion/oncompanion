@@ -264,13 +264,13 @@ private fun WhenRow(
 ) {
   var picker by rememberSaveable { mutableStateOf(WhenPicker.NONE) }
   val today = uiState.now.toLocalDate()
-  val time = displayDateTimeFormats().time(uiState.time ?: uiState.now.toLocalTime())
+  val time = displayDateTimeFormats().time(uiState.time ?: uiState.startedAt.toLocalTime())
   val text =
       if (uiState.isNow) stringResource(R.string.overview_check_in_sheet_now, time)
       else
           stringResource(
               R.string.overview_check_in_sheet_when,
-              dayLabel(uiState.date ?: today, today),
+              dayLabel(uiState.date ?: uiState.startedAt.toLocalDate(), today),
               time,
           )
   val color =
