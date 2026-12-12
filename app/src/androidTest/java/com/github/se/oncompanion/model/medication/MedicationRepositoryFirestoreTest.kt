@@ -14,6 +14,8 @@ import com.github.se.oncompanion.model.notification.NotificationRepositoryFirest
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
+import com.github.se.oncompanion.utils.assertPermissionDenied
+import com.github.se.oncompanion.utils.assertRefusedOnDevice
 import com.github.se.oncompanion.utils.assertReturnsOffline
 import com.github.se.oncompanion.utils.assertReturnsWithoutServer
 import com.github.se.oncompanion.utils.assertSameContent
@@ -24,7 +26,6 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
 import java.time.Instant
 import java.time.LocalDate
@@ -45,7 +46,6 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -185,22 +185,6 @@ class MedicationRepositoryFirestoreTest {
   /** Waits until the server's rejection of one write was reported, so the user is told. */
   private suspend fun awaitRejectionReported() {
     withTimeout(10.seconds) { rejectedWrites.unseen.first { it == 1 } }
-  }
-
-  /** Checks that [write] is refused on the device, before anything is written. */
-  private suspend fun assertRefused(what: String, write: suspend () -> Unit) {
-    val error = runCatching { write() }.exceptionOrNull()
-    assertTrue("$what: $error", error is IllegalArgumentException)
-  }
-
-  /** Collects [stream] until it fails: it may first emit what this device has cached. */
-  private suspend fun assertPermissionDenied(stream: Flow<*>) {
-    try {
-      withTimeout(10.seconds) { stream.collect {} }
-      fail("Expected FirebaseFirestoreException")
-    } catch (e: FirebaseFirestoreException) {
-      assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, e.code)
-    }
   }
 
   private fun prescriptionDocument(id: String) =
@@ -415,13 +399,13 @@ class MedicationRepositoryFirestoreTest {
             prescription().copy(medications = emptyList()),
             prescription().copy(editedBy = "carol", editedByName = "Carol"),
         )) {
-      assertRefused("add $invalid") { repository.addPrescription(aliceUid, invalid) }
+      assertRefusedOnDevice("add $invalid") { repository.addPrescription(aliceUid, invalid) }
     }
     awaitServerAck()
     assertFalse(serverPrescription("presc-1").exists())
 
     addAndAck(prescription())
-    assertRefused("update without medications") {
+    assertRefusedOnDevice("update without medications") {
       repository.updatePrescription(aliceUid, edited().copy(medications = emptyList()))
     }
     // A notice that isn't this prescription's deletion
@@ -441,7 +425,7 @@ class MedicationRepositoryFirestoreTest {
             notice.copy(kind = NotificationKind.SYMPTOM_DELETED),
             notice.copy(actorFirstName = " "),
         )) {
-      assertRefused("delete with $wrong") {
+      assertRefusedOnDevice("delete with $wrong") {
         repository.deletePrescription(aliceUid, "presc-1", wrong)
       }
     }
@@ -456,8 +440,8 @@ class MedicationRepositoryFirestoreTest {
     val bobUid = EmulatorTestData.createUser("bob")
 
     assertNull(repository.observePrescription(bobUid, "presc-1").awaitFirst())
-    assertPermissionDenied(repository.observePrescriptions(aliceUid))
-    assertPermissionDenied(repository.observePrescription(aliceUid, "presc-1"))
+    assertPermissionDenied { repository.observePrescriptions(aliceUid).collect {} }
+    assertPermissionDenied { repository.observePrescription(aliceUid, "presc-1").collect {} }
   }
 
   @Test
@@ -1375,7 +1359,7 @@ class MedicationRepositoryFirestoreTest {
 
         // Carol may only read her own rejected ones: reading all of Alice's is refused
         EmulatorTestData.signIn("presc-repo-carol")
-        assertPermissionDenied(repository.observePrescriptionsWithRejected(aliceUid))
+        assertPermissionDenied { repository.observePrescriptionsWithRejected(aliceUid).collect {} }
 
         // Once Carol deleted hers, Alice only has Dave's left
         repository.deleteRejectedPrescription(aliceUid, "presc-1")
