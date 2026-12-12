@@ -185,6 +185,7 @@ class DoseCountTest {
               "1-0-0 tous les 6 mois" to null,
               "1-0-0 alle 3 Monate" to null,
               "1-0-0 every 3 months" to null,
+              "1-0-0 une fois par mois" to null,
               // Ambiguous: "2 par jour" or "2 daily" can mean two tablets at once
               "2 par jour" to null,
               "2 daily" to null,
