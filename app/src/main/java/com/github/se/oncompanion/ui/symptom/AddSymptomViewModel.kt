@@ -98,8 +98,7 @@ data class EditedSymptom(val entry: SymptomEntry, val date: LocalDate, val time:
  *   felt). It comes back once no symptom has a strength again, so clearing a strength undoes it.
  *   `null` otherwise
  * @property date the day the user chose, or `null` for [startedAt]'s. Choosing only a time sets it
- *   to the day the time was chosen, so the entry doesn't move a day ahead if the form stays open
- *   past midnight
+ *   to [startedAt]'s day, the one the form shows, also if the form stays open past midnight
  * @property time the time the user chose, or `null` for [startedAt]'s
  * @property otherName which symptom [SymptomType.OTHER] is ("Hiccups"); required when it is picked
  * @property otherNameListedAs the symptom of the list [otherName] already names ("Nausea"), if any:
@@ -568,9 +567,12 @@ class AddSymptomViewModel(
     edit { it.copy(date = date).withFutureCheck() }
   }
 
-  /** Chooses the time the symptom was felt, today unless a day is already chosen. */
+  /**
+   * Chooses the time the symptom was felt, on the day the form shows: the day chosen, or the day it
+   * opened.
+   */
   fun onTimeChange(time: LocalTime) {
-    edit { it.copy(date = it.date ?: LocalDate.now(clock), time = time).withFutureCheck() }
+    edit { it.copy(date = it.date ?: it.startedAt.toLocalDate(), time = time).withFutureCheck() }
   }
 
   /**

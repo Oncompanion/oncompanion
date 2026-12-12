@@ -591,7 +591,8 @@ class AddSymptomScreenTest {
 
   @Test
   fun tappingWhen_picksTheDay_thenTheTime_startingOnTheChosenOnes() {
-    setContent(filled)
+    // Opened at 2 PM and still open after midnight: the pickers start when the form opened
+    setContent(filled.copy(now = today.plusDays(1).atTime(0, 3)))
 
     scrolledTo(C.Tag.symptom_add_when).performClick()
     node(C.Tag.symptom_add_date_picker).assertExists()

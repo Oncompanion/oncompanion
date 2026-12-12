@@ -577,6 +577,20 @@ class AddSymptomViewModelTest {
       }
 
   @Test
+  fun aTimeChosenAfterMidnight_isOnTheDayTheFormShows() {
+    // Opened at 23:58, the form still shows that day at 00:01
+    current = at(today, 23, 58)
+    val viewModel = viewModel()
+    current = at(today.plusDays(1), 0, 1)
+    viewModel.refreshNow()
+
+    viewModel.onTimeChange(LocalTime.of(23, 50))
+
+    assertEquals(today, viewModel.state.date)
+    assertFalse(viewModel.state.isInFuture)
+  }
+
+  @Test
   fun aDayChosenWithoutATime_isAtTheTimeTheFormOpened() =
       runTest(dispatcher) {
         val viewModel = formWith(SymptomType.PAIN)
