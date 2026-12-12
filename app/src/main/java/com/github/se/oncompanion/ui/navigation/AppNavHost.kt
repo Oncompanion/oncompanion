@@ -223,38 +223,25 @@ private fun SessionNavHost(
 
   val currentEntry by navController.currentBackStackEntryAsState()
   LaunchedEffect(reminderTarget, currentEntry, chosenPatient.value) {
-    if (
-        reminderTarget != null &&
-            reminderTarget.kind in
-                setOf(
-                    ReminderTarget.Kind.CAREGIVER_APPOINTMENT,
-                    ReminderTarget.Kind.CAREGIVER_EVENT,
-                ) &&
-            canOpenReminder(currentEntry?.destination)
-    ) {
-      val patient = reminderTarget.id.substringBefore('/')
-      if (chosenPatient.value?.uid != patient) {
-        caregiverMode.choose(
-            FollowedPatient(
-                patient,
-                requireNotNull(reminderTarget.patientFirstName),
-                setOf(
-                    if (reminderTarget.kind == ReminderTarget.Kind.CAREGIVER_EVENT)
-                        CarePermission.EVENTS
-                    else CarePermission.PLANNING
-                ),
-            )
-        )
-        navigationActions.navigateAndClearBackStack(Route.OVERVIEW)
-        return@LaunchedEffect
-      }
-    }
     // Wait until sign-in/onboarding/account resolution has installed the patient's graph.
-    if (
-        canOpenReminder(currentEntry?.destination) && reminderTarget != null && onReminderHandled()
-    ) {
-      navigationActions.navigateTo(reminderTarget.route())
+    if (reminderTarget == null || !canOpenReminder(currentEntry?.destination)) return@LaunchedEffect
+    // The section a caregiver's reminder opens, which its access check confirmed is shared
+    val shared =
+        when (reminderTarget.kind) {
+          ReminderTarget.Kind.CAREGIVER_APPOINTMENT -> CarePermission.PLANNING
+          ReminderTarget.Kind.CAREGIVER_EVENT -> CarePermission.EVENTS
+          ReminderTarget.Kind.CAREGIVER_PRESCRIPTION -> CarePermission.PRESCRIPTIONS
+          else -> null
+        }
+    val patient = reminderTarget.id.substringBefore('/')
+    if (shared != null && chosenPatient.value?.uid != patient) {
+      caregiverMode.choose(
+          FollowedPatient(patient, requireNotNull(reminderTarget.patientFirstName), setOf(shared))
+      )
+      navigationActions.navigateAndClearBackStack(Route.OVERVIEW)
+      return@LaunchedEffect
     }
+    if (onReminderHandled()) navigationActions.navigateTo(reminderTarget.route())
   }
 
   NavHost(navController = navController, startDestination = startRoute) {
