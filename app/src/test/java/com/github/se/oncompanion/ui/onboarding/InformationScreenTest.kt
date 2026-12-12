@@ -731,7 +731,7 @@ class InformationScreenTest {
   }
 
   @Test
-  fun systemBack_whileSaving_staysOnTheStep_likeTheArrow_andGoesBackOnceSaved() {
+  fun systemBack_whileSaving_staysOnTheStep_likeTheArrow_andGoesBackOnceEditingAgain() {
     var state by mutableStateOf(OnboardingUiState(firstName = "Alex", save = SavePhase.SAVING))
     var poppedBack = 0
     lateinit var dispatcher: OnBackPressedDispatcher
