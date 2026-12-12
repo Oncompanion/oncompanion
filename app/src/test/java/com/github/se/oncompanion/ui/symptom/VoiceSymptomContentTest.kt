@@ -38,6 +38,7 @@ import com.github.se.oncompanion.ui.textLayout
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -298,7 +299,7 @@ class VoiceSymptomContentTest {
     // The whole name is read: the title wraps rather than ending in "…"
     val layout = title.textLayout()
     assertTrue((0 until layout.lineCount).none { layout.isLineEllipsized(it) })
-    assertTrue(!layout.hasVisualOverflow)
+    assertFalse(layout.hasVisualOverflow)
     compose
         .onNodeWithText("Dites ce que ressent $name, à quel point et depuis quand.")
         .performScrollTo()

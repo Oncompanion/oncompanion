@@ -269,14 +269,14 @@ private fun VoiceTopBar(onClose: () -> Unit, leaves: Boolean, caregiverOf: Strin
 
 /**
  * The wording of a state that has only a message: a title and what to do, naming [language] when
- * the text is about one. [textForPatient] is the text a caregiver reads when it speaks of the
+ * the text is about one. [textForCaregiver] is the text a caregiver reads when it speaks of the
  * patient's symptoms; a text about the phone is the same for both.
  */
 private data class Message(
     val title: Int,
     val text: Int,
     val language: SpeechLanguage? = null,
-    val textForPatient: Int? = null,
+    val textForCaregiver: Int? = null,
 )
 
 /** What to do, naming the language, or the patient [caregiverOf] for their caregiver. */
@@ -284,7 +284,7 @@ private data class Message(
 private fun Message.text(caregiverOf: String?): String =
     when {
       language != null -> stringResource(text, stringResource(language.label))
-      textForPatient != null -> textFor(caregiverOf, text, textForPatient)
+      textForCaregiver != null -> textFor(caregiverOf, text, textForCaregiver)
       else -> stringResource(text)
     }
 
@@ -303,7 +303,7 @@ private fun VoiceUiState.message(): Message? =
           Message(
               R.string.symptom_voice_refused_title,
               R.string.symptom_voice_refused_message,
-              textForPatient = R.string.symptom_voice_refused_message_for,
+              textForCaregiver = R.string.symptom_voice_refused_message_for,
           )
       is VoiceUiState.Failed ->
           when (error.kind()) {
@@ -323,7 +323,7 @@ private fun VoiceUiState.message(): Message? =
                 Message(
                     R.string.symptom_voice_unavailable_title,
                     R.string.symptom_voice_unavailable_message,
-                    textForPatient = R.string.symptom_voice_unavailable_message_for,
+                    textForCaregiver = R.string.symptom_voice_unavailable_message_for,
                 )
           }
       VoiceUiState.Preparing,
