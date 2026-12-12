@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.ui.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -103,6 +104,8 @@ fun InformationContent(
   var firstNameEdited by rememberSaveable { mutableStateOf(false) }
   val firstNameMissing = firstNameEdited && uiState.firstName.isBlank()
 
+  // While saving or signing out, the system Back stays on this step, as the arrow does
+  BackHandler(enabled = !uiState.canSwitchAccount) {}
   Scaffold(
       // Ends the screen at the keyboard (the activity is adjustResize): Continue can be scrolled to
       modifier = modifier.testTag(C.Tag.onboarding_information_screen).imePadding(),

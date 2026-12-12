@@ -4,6 +4,9 @@
 package com.github.se.oncompanion.ui.onboarding
 
 import android.content.Context
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -725,5 +728,25 @@ class InformationScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.onboarding_first_name_field).assert(hasError)
     composeTestRule.onNodeWithTag(C.Tag.onboarding_save_button).assertIsNotEnabled()
+  }
+
+  @Test
+  fun systemBack_whileSaving_staysOnTheStep_likeTheArrow_andGoesBackOnceSaved() {
+    var state by mutableStateOf(OnboardingUiState(firstName = "Alex", save = SavePhase.SAVING))
+    var poppedBack = 0
+    lateinit var dispatcher: OnBackPressedDispatcher
+    composeTestRule.setContent {
+      dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+      // The navigation's own Back, which returns to the role step
+      BackHandler { poppedBack++ }
+      InformationContent(state, {}, {}, {}, {}, {})
+    }
+    composeTestRule.runOnIdle { dispatcher.onBackPressed() }
+    composeTestRule.runOnIdle { assertEquals(0, poppedBack) }
+
+    // Editing again (the save failed), Back returns to the role step
+    state = state.copy(save = SavePhase.EDITING)
+    composeTestRule.runOnIdle { dispatcher.onBackPressed() }
+    composeTestRule.runOnIdle { assertEquals(1, poppedBack) }
   }
 }
