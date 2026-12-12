@@ -47,7 +47,7 @@ For people with cancer and their relatives. Every service is free unless said ot
 
 ## Left out, and points for the team
 
-- **InfoCancer's WhatsApp**: the page writes +41 31 38 99 241, but its button opens +41 31 38 99 240. Left out until the Ligue says which one is right.
+- **InfoCancer's WhatsApp**: the page and its WhatsApp buttons give +41 31 38 99 241, but the chat panel's "aller au Chat" link opens +41 31 38 99 240. Left out until the Ligue says which one is right.
 - **The Ligue genevoise's address**: every page says Rue Sautter 29, but the "Plan" link in the site's footer points to Rue Leschot 11. The list keeps Rue Sautter 29; to confirm with the Ligue.
 - **The "Guide du réseau de soutien"** (PDF, November 2026) lists the wider Geneva network. It is too large to check here; the Ligue's staff could tell us which of its entries the app should add.
 - **The hospital visit dates** change each month, so the list links to the page instead of copying them.
