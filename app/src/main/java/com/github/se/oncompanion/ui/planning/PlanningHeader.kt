@@ -123,8 +123,9 @@ private fun ViewSegment(
 
 /**
  * Planning's Paper lake band, like the other main tabs: the patient's or the caregiver's title. On
- * a short window the view switcher joins the bar, unless the font is large; at a large font in
- * portrait the Add button does, so it never floats over the rows.
+ * a short window the view switcher joins the bar, unless the font is large; the Add button does at
+ * a large font in portrait, and in 3 days and Week on a short window, so it never floats over the
+ * rows or the blocks.
  *
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
  * @param view the view the switcher shows as selected
