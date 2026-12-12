@@ -155,8 +155,10 @@ without medical interpretation.
 
 `EventRepository` supplies public event information. `EventRegistrationRepository` records the
 patient's confirmation that they registered with the organizer; the app links out for registration.
-Confirmed events feed Planning and event reminders. The diagram also identifies the directory and
-its repository as planned components. The app has no production directory repository.
+Confirmed events feed Planning and event reminders. The directory of the Ligue's contacts and
+support programs, `LigueDirectory`, ships with the app rather than living in Firestore, so the Help &
+contacts page works offline from its first visit; it copies the verified list in
+[ligue-directory.md](ligue-directory.md), and updates reach phones with each release.
 
 ### Reminders
 
