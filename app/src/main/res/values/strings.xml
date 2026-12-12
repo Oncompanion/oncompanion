@@ -580,6 +580,12 @@
     <string name="symptom_add_strength_question_plural_for">How strong are %1$s\'s %2$s? (optional)</string>
     <!-- Under the week card of the patient's journal, e.g. "Bar height = how hard the day felt for Anne" -->
     <string name="symptom_week_hint_for">Bar height = how hard the day felt for %1$s</string>
+    <!-- Caregiver mode: the voice screen names the patient whose symptoms are spoken, e.g. "Speak Anne\'s symptoms" -->
+    <string name="symptom_voice_title_for">Speak %1$s\'s symptoms</string>
+    <string name="symptom_voice_hint_for">Say what %1$s feels, how bad it is, and when.</string>
+    <string name="symptom_voice_refused_message_for">Allow it in your phone\'s settings to speak %1$s\'s symptoms. You can always type instead.</string>
+    <string name="symptom_voice_unavailable_message_for">You can type %1$s\'s symptoms instead.</string>
+    <string name="symptom_voice_online_only_for">Your phone needs a connection to understand you. Without one, type %1$s\'s symptom instead.</string>
     <!-- The summary's share icon, and the title of the screen it opens to share the summary as a PDF -->
     <string name="symptom_share_title">Share as PDF</string>
     <!-- What screen readers say for the preview of the PDF's first page -->
@@ -617,6 +623,8 @@
     <string name="onboarding_continue">Continue</string>
     <string name="onboarding_signed_in_as">Signed in as %1$s</string>
     <string name="onboarding_use_another_account">Use another account</string>
+    <string name="onboarding_role_back">Back to sign-in</string>
+    <string name="onboarding_information_back">Back to the role</string>
     <string name="onboarding_information_subtitle">This helps us personalize oncompanion for you. You can change it later.</string>
     <string name="onboarding_first_name">First name*</string>
     <string name="onboarding_required">*Required</string>
@@ -1372,6 +1380,7 @@
     <string name="settings_help">Help</string>
     <string name="settings_tour">Take the tour</string>
     <string name="settings_tour_summary">See where things are in oncompanion</string>
+    <string name="settings_care_circle_summary">Choose what each member sees and adds</string>
     <!-- The Notifications settings: one switch per kind of reminder the patient gets -->
     <string name="notification_settings_title">Notifications</string>
     <string name="notification_settings_summary">Choose which reminders you get</string>

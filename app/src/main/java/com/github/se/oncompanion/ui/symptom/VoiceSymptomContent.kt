@@ -71,6 +71,8 @@ private val RIGHT_HALF_SIDES =
  * "Speak your symptoms" (design: M3, "Speak · Listening"): the patient dictates the symptom, sees
  * what is picked up, then goes back to the form to check it. Shown by the add symptom screen
  * instead of its form while [voice] isn't null; stateless, so each state can be tested on its own.
+ * A caregiver logging for the patient reads the patient's name instead of "your" (design: M3,
+ * "Symptoms · Log for Alex · Speak · Listening").
  *
  * @param today the day it is, for when a symptom was felt ("Yesterday · 21:00")
  * @param onClose leaves without what was said (close, system Back): back to the form, or out of it
@@ -84,6 +86,8 @@ private val RIGHT_HALF_SIDES =
  * @param onTypeInstead goes back to the form without what was said
  * @param leavesOnClose the close button leaves the form (opened from "Speak how you feel" on the
  *   Overview) instead of going back to it, which screen readers say
+ * @param caregiverOf in caregiver mode, the first name of the patient whose symptoms are spoken;
+ *   `null` in the user's own journal
  */
 @Composable
 fun VoiceSymptomContent(
@@ -99,6 +103,7 @@ fun VoiceSymptomContent(
     modifier: Modifier = Modifier,
     onTypeInstead: () -> Unit = onClose,
     leavesOnClose: Boolean = false,
+    caregiverOf: String? = null,
 ) {
   val actions =
       VoiceActionHandlers(
@@ -119,7 +124,7 @@ fun VoiceSymptomContent(
       Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxHeight()) {
           VoiceLake(sun, level, Modifier.fillMaxSize().testTag(C.Tag.symptom_voice_lake))
-          VoiceTopBar(onClose, leavesOnClose)
+          VoiceTopBar(onClose, leavesOnClose, caregiverOf)
         }
         // Clear of the status bar, the navigation bar and a camera cutout on this side
         Column(
@@ -130,7 +135,7 @@ fun VoiceSymptomContent(
                 .padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
-          VoiceMessage(voice, today)
+          VoiceMessage(voice, today, caregiverOf)
           VoiceActions(voice, actions)
         }
       }
@@ -142,7 +147,7 @@ fun VoiceSymptomContent(
               level,
               Modifier.fillMaxWidth().aspectRatio(LAKE_RATIO).testTag(C.Tag.symptom_voice_lake),
           )
-          VoiceTopBar(onClose, leavesOnClose)
+          VoiceTopBar(onClose, leavesOnClose, caregiverOf)
         }
         Column(
             Modifier.weight(1f)
@@ -150,7 +155,7 @@ fun VoiceSymptomContent(
                 .padding(horizontal = Spacing.lg, vertical = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.lg),
         ) {
-          VoiceMessage(voice, today)
+          VoiceMessage(voice, today, caregiverOf)
         }
         // The buttons stay at the bottom while the words scroll
         Column(
@@ -230,14 +235,19 @@ private fun VoiceUiState.sun(): VoiceSun =
       is VoiceUiState.Failed -> VoiceSun.HIDDEN
     }
 
-/** The title on the sky, with the button back to the form (or out of it, when [leaves]). */
+/**
+ * The title on the sky, naming the patient [caregiverOf] for their caregiver, with the button back
+ * to the form (or out of it, when [leaves]).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VoiceTopBar(onClose: () -> Unit, leaves: Boolean) {
+private fun VoiceTopBar(onClose: () -> Unit, leaves: Boolean, caregiverOf: String?) {
   val onHorizon = MaterialTheme.lakeColors.onHorizon
   // Transparent, so the sky shows behind the title
   TopAppBar(
-      title = { Text(stringResource(R.string.symptom_voice_title)) },
+      title = {
+        Text(textFor(caregiverOf, R.string.symptom_voice_title, R.string.symptom_voice_title_for))
+      },
       navigationIcon = {
         IconButton(onClick = onClose, modifier = Modifier.testTag(C.Tag.symptom_voice_close)) {
           Icon(
@@ -259,9 +269,24 @@ private fun VoiceTopBar(onClose: () -> Unit, leaves: Boolean) {
 
 /**
  * The wording of a state that has only a message: a title and what to do, naming [language] when
- * the text is about one.
+ * the text is about one. [textForCaregiver] is the text a caregiver reads when it speaks of the
+ * patient's symptoms; a text about the phone is the same for both.
  */
-private data class Message(val title: Int, val text: Int, val language: SpeechLanguage? = null)
+private data class Message(
+    val title: Int,
+    val text: Int,
+    val language: SpeechLanguage? = null,
+    val textForCaregiver: Int? = null,
+)
+
+/** What to do, naming the language, or the patient [caregiverOf] for their caregiver. */
+@Composable
+private fun Message.text(caregiverOf: String?): String =
+    when {
+      language != null -> stringResource(text, stringResource(language.label))
+      textForCaregiver != null -> textFor(caregiverOf, text, textForCaregiver)
+      else -> stringResource(text)
+    }
 
 /** The message of [this] state, or `null` when it shows what was said instead. */
 private fun VoiceUiState.message(): Message? =
@@ -275,7 +300,11 @@ private fun VoiceUiState.message(): Message? =
               language,
           )
       VoiceUiState.MicrophoneRefused ->
-          Message(R.string.symptom_voice_refused_title, R.string.symptom_voice_refused_message)
+          Message(
+              R.string.symptom_voice_refused_title,
+              R.string.symptom_voice_refused_message,
+              textForCaregiver = R.string.symptom_voice_refused_message_for,
+          )
       is VoiceUiState.Failed ->
           when (error.kind()) {
             FailureKind.NOTHING_HEARD ->
@@ -294,6 +323,7 @@ private fun VoiceUiState.message(): Message? =
                 Message(
                     R.string.symptom_voice_unavailable_title,
                     R.string.symptom_voice_unavailable_message,
+                    textForCaregiver = R.string.symptom_voice_unavailable_message_for,
                 )
           }
       VoiceUiState.Preparing,
@@ -325,12 +355,15 @@ private fun SpeechError.kind(): FailureKind =
       SpeechError.FAILED -> FailureKind.FAILED
     }
 
-/** The headline, then what was said and picked up, or a message. */
+/**
+ * The headline, then what was said and picked up, or a message; the texts about the symptoms name
+ * the patient [caregiverOf] for their caregiver.
+ */
 @Composable
-private fun VoiceMessage(voice: VoiceUiState, today: LocalDate) {
+private fun VoiceMessage(voice: VoiceUiState, today: LocalDate, caregiverOf: String?) {
   val message = voice.message()
   // While listening, a note says when voice may not work without a connection
-  (voice as? VoiceUiState.Listening)?.connection?.let { ConnectionBanner(it) }
+  (voice as? VoiceUiState.Listening)?.connection?.let { ConnectionBanner(it, caregiverOf) }
   val headline =
       when {
         message != null -> stringResource(message.title)
@@ -351,13 +384,12 @@ private fun VoiceMessage(voice: VoiceUiState, today: LocalDate) {
   when {
     // Nothing is heard yet: no hint, so the patient doesn't start speaking too early
     voice == VoiceUiState.Preparing -> Unit
-    message != null ->
-        CenteredText(
-            message.language?.let { stringResource(message.text, stringResource(it.label)) }
-                ?: stringResource(message.text)
-        )
+    message != null -> CenteredText(message.text(caregiverOf))
     // No words yet: what to say
-    text.isEmpty() -> CenteredText(stringResource(R.string.symptom_voice_hint))
+    text.isEmpty() ->
+        CenteredText(
+            textFor(caregiverOf, R.string.symptom_voice_hint, R.string.symptom_voice_hint_for)
+        )
     else -> {
       Transcript(text)
       PickedUp(draft, today)
@@ -365,9 +397,12 @@ private fun VoiceMessage(voice: VoiceUiState, today: LocalDate) {
   }
 }
 
-/** Why voice may not work without a connection right now, while listening. */
+/**
+ * Why voice may not work without a connection right now, while listening; what to type instead
+ * names the patient [caregiverOf] for their caregiver.
+ */
 @Composable
-private fun ConnectionBanner(note: ConnectionNote) {
+private fun ConnectionBanner(note: ConnectionNote, caregiverOf: String?) {
   val (message, tag) =
       when (note) {
         is ConnectionNote.Downloading ->
@@ -376,7 +411,11 @@ private fun ConnectionBanner(note: ConnectionNote) {
                 stringResource(note.language.label),
             ) to C.Tag.symptom_voice_downloading
         ConnectionNote.OnlineOnly ->
-            stringResource(R.string.symptom_voice_online_only) to C.Tag.symptom_voice_online_only
+            textFor(
+                caregiverOf,
+                R.string.symptom_voice_online_only,
+                R.string.symptom_voice_online_only_for,
+            ) to C.Tag.symptom_voice_online_only
       }
   LakeBanner(message = message, tone = LakeBannerTone.Waiting, modifier = Modifier.testTag(tag))
 }

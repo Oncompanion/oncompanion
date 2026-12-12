@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -66,7 +65,7 @@ fun ActionSheet(
         .launch { sheetState.hide() }
         .invokeOnCompletion { if (it == null && pending != null) finish() }
   }
-  ModalBottomSheet(
+  LakeSheet(
       onDismissRequest = finish,
       sheetState = sheetState,
       containerColor = MaterialTheme.lakeColors.stone.page,

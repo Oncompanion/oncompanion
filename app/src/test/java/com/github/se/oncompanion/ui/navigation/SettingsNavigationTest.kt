@@ -14,6 +14,8 @@ import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
+import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.reminder.FakeNotificationPreferencesRepository
 import com.github.se.oncompanion.model.reminder.NotificationCategory
 import com.github.se.oncompanion.model.reminder.NotificationPreferences
@@ -46,6 +48,7 @@ class SettingsNavigationTest {
   private val originalAuth = AuthRepositoryProvider.repository
   private val originalProfiles = UserProfileRepositoryProvider.repository
   private val originalPreferences = NotificationPreferencesRepositoryProvider.repository
+  private val originalCareCircle = CareCircleRepositoryProvider.repository
 
   @After
   fun restoreProviders() {
@@ -53,6 +56,7 @@ class SettingsNavigationTest {
     AuthRepositoryProvider.repository = originalAuth
     UserProfileRepositoryProvider.repository = originalProfiles
     NotificationPreferencesRepositoryProvider.repository = originalPreferences
+    CareCircleRepositoryProvider.repository = originalCareCircle
   }
 
   @Test
@@ -255,11 +259,33 @@ class SettingsNavigationTest {
   }
 
   @Test
-  fun settingsOpenedWithoutARole_offersNoTour() {
+  fun aPatientOpensTheirCareCircleFromSettings_andBackReturnsToSettings() {
+    CareCircleRepositoryProvider.repository = FakeCareCircleRepository()
+    val nav = openSettingsFromProfile(Role.PATIENT)
+    compose.onNodeWithTag(C.Tag.settings_care_circle).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.care_circle_screen).assertIsDisplayed()
+    compose.runOnIdle { assertEquals(Screen.CARE_CIRCLE, nav.currentDestination?.route) }
+    compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    compose.onNodeWithTag(C.Tag.settings_screen).assertIsDisplayed()
+    compose.runOnIdle { assertEquals(Screen.SETTINGS, nav.currentDestination?.route) }
+    compose.onNodeWithTag(C.Tag.settings_back).performClick()
+    compose.onNodeWithTag(C.Tag.profile_screen).assertIsDisplayed()
+  }
+
+  @Test
+  fun aCaregiversSettings_haveNoCareCircleRow() {
+    openSettingsFromProfile(Role.CAREGIVER)
+    compose.onNodeWithTag(C.Tag.settings_tour).performScrollTo().assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.settings_care_circle).assertDoesNotExist()
+  }
+
+  @Test
+  fun settingsOpenedWithoutARole_offersNoTourAndNoCareCircle() {
     signIn(Role.PATIENT)
     setHost(Route.SETTINGS)
     compose.onNodeWithTag(C.Tag.settings_screen).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.settings_tour).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.settings_care_circle).assertDoesNotExist()
   }
 
   /** Signs in someone with [role] and opens Settings from their Profile. */

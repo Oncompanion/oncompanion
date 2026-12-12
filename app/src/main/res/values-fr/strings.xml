@@ -366,6 +366,11 @@
     <string name="symptom_add_strength_question_for">Quelle est l’intensité de ce symptôme chez %1$s (%2$s)\u202F? (facultatif)</string>
     <string name="symptom_add_strength_question_plural_for">Quelle est l’intensité de ces symptômes chez %1$s (%2$s)\u202F? (facultatif)</string>
     <string name="symptom_week_hint_for">La hauteur de la barre représente la gêne ressentie par %1$s ce jour-là.</string>
+    <string name="symptom_voice_title_for">Dicter les symptômes de %1$s</string>
+    <string name="symptom_voice_hint_for">Dites ce que ressent %1$s, à quel point et depuis quand.</string>
+    <string name="symptom_voice_refused_message_for">Autorisez-le dans les paramètres du téléphone pour dicter les symptômes de %1$s. Vous pouvez toujours les saisir au clavier.</string>
+    <string name="symptom_voice_unavailable_message_for">Vous pouvez saisir les symptômes de %1$s au clavier.</string>
+    <string name="symptom_voice_online_only_for">Votre téléphone a besoin d’une connexion pour vous comprendre. Sans connexion, saisissez le symptôme de %1$s au clavier.</string>
     <string name="symptom_share_title">Partager en PDF</string>
     <string name="symptom_share_preview_description">Première page du PDF</string>
     <plurals name="symptom_share_pages">
@@ -919,6 +924,8 @@
     <string name="onboarding_continue">Continuer</string>
     <string name="onboarding_signed_in_as">Connecté en tant que %1$s</string>
     <string name="onboarding_use_another_account">Utiliser un autre compte</string>
+    <string name="onboarding_role_back">Retour à la connexion</string>
+    <string name="onboarding_information_back">Retour au rôle</string>
     <string name="onboarding_information_subtitle">Ces informations nous aident à personnaliser oncompanion. Vous pourrez les modifier plus tard.</string>
     <string name="onboarding_first_name">Prénom*</string>
     <string name="onboarding_required">*Obligatoire</string>
@@ -1197,6 +1204,7 @@
     <string name="settings_help">Aide</string>
     <string name="settings_tour">Faire la visite</string>
     <string name="settings_tour_summary">Voir où se trouve chaque chose dans oncompanion</string>
+    <string name="settings_care_circle_summary">Choisissez ce que chaque membre voit et ajoute</string>
     <string name="notification_settings_title">Notifications</string>
     <string name="notification_settings_summary">Choisissez les rappels que vous recevez</string>
     <string name="notification_settings_intro">Choisissez les rappels qu’oncompanion vous envoie. Vos choix sont enregistrés avec votre compte.</string>

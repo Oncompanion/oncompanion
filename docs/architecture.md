@@ -72,6 +72,8 @@ through the authenticated hospital proxy, while manual entry stays available.
 The guided tour opens once after onboarding, where Skip or Finish clears the back stack to the role's
 first screen, and again from Settings › Help; Profile passes the role to Settings, so the Help row
 shows only once the role is known, and that tour returns to Settings.
+The same role shows a patient a Care circle row, a shortcut to the care circle screen reached
+from the Overview; Back returns to Settings.
 
 ### Care circle
 

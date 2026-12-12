@@ -378,6 +378,7 @@ private fun NavGraphBuilder.accountGraphs(graph: SessionGraph) =
               // Onboarding is done: Back must not return to it. The tour comes first
               onSaved = { role -> navigationActions.navigateAndClearBackStack(Screen.tour(role)) },
               onSignedOut = signOut,
+              onBack = dropUnlessResumed { navigationActions.goBack() },
               credentialProvider = credentialProvider,
           )
         }
@@ -963,7 +964,8 @@ private fun NavGraphBuilder.settingsAndProfileGraphs(graph: SessionGraph) =
                     }
                 ),
         ) { entry ->
-          // The role comes from Profile, which read it: without it, Settings offers no tour
+          // The role comes from Profile, which read it: without it, Settings offers no tour and no
+          // care circle
           val tourRole =
               entry.savedStateHandle.get<String>(Screen.SETTINGS_TOUR_ROLE)?.let(Role::valueOf)
           SettingsScreen(
@@ -973,6 +975,11 @@ private fun NavGraphBuilder.settingsAndProfileGraphs(graph: SessionGraph) =
               onLanguage = { navigationActions.navigateTo(Screen.LANGUAGE) },
               onDateTime = { navigationActions.navigateTo(Screen.DATE_TIME_SETTINGS) },
               onNotifications = { navigationActions.navigateTo(Screen.NOTIFICATION_SETTINGS) },
+              // Only a patient has a care circle to manage
+              onCareCircle =
+                  { navigationActions.navigateTo(Screen.CARE_CIRCLE) }.takeIf {
+                    tourRole == Role.PATIENT
+                  },
               onTour =
                   tourRole?.let { role ->
                     { navigationActions.navigateTo(Screen.tour(role, fromSettings = true)) }

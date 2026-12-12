@@ -40,7 +40,8 @@ import kotlin.math.roundToInt
 
 /**
  * Opens the device preferences; unfinished categories remain hidden. The Notifications row shows
- * only when [onNotifications] is given, and Help's "Take the tour" only when [onTour] is.
+ * only when [onNotifications] is given, the Care circle row only when [onCareCircle] is (a
+ * patient), and Help's "Take the tour" only when [onTour] is.
  */
 @Composable
 fun SettingsScreen(
@@ -51,6 +52,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onLanguage: () -> Unit = {},
     onNotifications: (() -> Unit)? = null,
+    onCareCircle: (() -> Unit)? = null,
     onTour: (() -> Unit)? = null,
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -74,6 +76,7 @@ fun SettingsScreen(
       textSizePercent = textSizePercent,
       onTextSize = { openTextSizeSettings(context) },
       onNotifications = onNotifications,
+      onCareCircle = onCareCircle,
       onTour = onTour,
   )
 }
@@ -92,6 +95,7 @@ internal fun SettingsContent(
     textSizePercent: Int = 100,
     onTextSize: () -> Unit = {},
     onNotifications: (() -> Unit)? = null,
+    onCareCircle: (() -> Unit)? = null,
     onTour: (() -> Unit)? = null,
 ) {
   SettingsLayout(
@@ -152,6 +156,19 @@ internal fun SettingsContent(
             stringResource(R.string.notification_settings_summary),
             onNotifications,
             Modifier.testTag(C.Tag.settings_notifications),
+        )
+      }
+    }
+    if (onCareCircle != null) {
+      Surface(
+          shape = MaterialTheme.shapes.large,
+          color = MaterialTheme.colorScheme.surfaceContainerLowest,
+      ) {
+        SettingsLinkRow(
+            stringResource(R.string.care_circle_title),
+            stringResource(R.string.settings_care_circle_summary),
+            onCareCircle,
+            Modifier.testTag(C.Tag.settings_care_circle),
         )
       }
     }

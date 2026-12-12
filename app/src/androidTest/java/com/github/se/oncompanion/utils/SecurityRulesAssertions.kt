@@ -10,6 +10,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 
 /** How long a security rules test waits for the Firestore emulator to answer one operation. */
@@ -36,4 +37,26 @@ suspend fun denied(task: Task<*>, what: String = "the operation") {
   } catch (e: FirebaseFirestoreException) {
     assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, e.code)
   }
+}
+
+/**
+ * Fails unless [block] fails with PERMISSION_DENIED, not with a timeout or another error: for a
+ * read the rules refuse, such as collecting a stream that may first emit what the device cached.
+ */
+suspend fun assertPermissionDenied(block: suspend () -> Unit) {
+  try {
+    withTimeout(RULES_TIMEOUT) { block() }
+    fail("Expected PERMISSION_DENIED")
+  } catch (e: FirebaseFirestoreException) {
+    assertEquals(FirebaseFirestoreException.Code.PERMISSION_DENIED, e.code)
+  }
+}
+
+/**
+ * Fails unless [write] is refused on the device with an [IllegalArgumentException], before anything
+ * reaches the server. [what] names the case in the failure, for a test that checks several.
+ */
+suspend fun assertRefusedOnDevice(what: String = "the write", write: suspend () -> Unit) {
+  val error = runCatching { write() }.exceptionOrNull()
+  assertTrue("$what: $error", error is IllegalArgumentException)
 }

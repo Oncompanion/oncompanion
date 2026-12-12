@@ -4,6 +4,9 @@
 package com.github.se.oncompanion.ui.onboarding
 
 import android.content.Context
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,6 +23,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -428,7 +432,12 @@ class InformationScreenTest {
   private fun setScreen(): OnboardingViewModel {
     val viewModel = OnboardingViewModel(auth, profiles)
     composeTestRule.setContent {
-      InformationScreen(viewModel = viewModel, onSaved = { savedCalls++ }, onSignedOut = {})
+      InformationScreen(
+          viewModel = viewModel,
+          onSaved = { savedCalls++ },
+          onSignedOut = {},
+          onBack = {},
+      )
     }
     return viewModel
   }
@@ -518,7 +527,12 @@ class InformationScreenTest {
     val viewModel = OnboardingViewModel(auth, profiles)
     viewModel.selectRole(Role.CAREGIVER)
     composeTestRule.setContent {
-      InformationScreen(viewModel = viewModel, onSaved = { savedCalls++ }, onSignedOut = {})
+      InformationScreen(
+          viewModel = viewModel,
+          onSaved = { savedCalls++ },
+          onSignedOut = {},
+          onBack = {},
+      )
     }
     cancerTypeField().assertDoesNotExist()
 
@@ -612,7 +626,27 @@ class InformationScreenTest {
   }
 
   @Test
-  fun useAnotherAccount_isDisabled_whileSavingOrOnceSavedOrSwitching() {
+  fun theBackArrow_returnsToTheRoleStep() {
+    var backs = 0
+    composeTestRule.setContent {
+      InformationContent(
+          uiState = OnboardingUiState(),
+          onFirstNameChange = {},
+          onFamilyNameChange = {},
+          onCancerTypeChange = {},
+          onContinue = {},
+          onErrorShown = {},
+          onBack = { backs++ },
+      )
+    }
+    composeTestRule
+        .onNodeWithContentDescription(context.getString(R.string.onboarding_information_back))
+        .performClick()
+    composeTestRule.runOnIdle { assertEquals(1, backs) }
+  }
+
+  @Test
+  fun useAnotherAccountAndBack_areDisabled_whileSavingOrOnceSavedOrSwitching() {
     var uiState by mutableStateOf(OnboardingUiState())
     composeTestRule.setContent {
       InformationContent(
@@ -625,7 +659,9 @@ class InformationScreenTest {
       )
     }
     val button = composeTestRule.onNodeWithTag(C.Tag.onboarding_use_another_account)
+    val back = composeTestRule.onNodeWithTag(C.Tag.onboarding_back)
     button.performScrollTo().assertIsEnabled()
+    back.performScrollTo().assertIsEnabled()
     for (busy in
         listOf(
             OnboardingUiState(save = SavePhase.SAVING),
@@ -634,6 +670,7 @@ class InformationScreenTest {
         )) {
       uiState = busy
       button.performScrollTo().assertIsNotEnabled()
+      back.performScrollTo().assertIsNotEnabled()
     }
   }
 
@@ -645,10 +682,25 @@ class InformationScreenTest {
 
     listOf(
             C.Tag.onboarding_band,
+            C.Tag.onboarding_back,
             C.Tag.onboarding_first_name_field,
             C.Tag.onboarding_family_name_field,
             C.Tag.cancer_type_field,
             C.Tag.onboarding_use_another_account,
+            C.Tag.onboarding_save_button,
+        )
+        .forEach { composeTestRule.onNodeWithTag(it).performScrollTo().assertIsFullyVisible() }
+  }
+
+  @Test
+  @Config(qualifiers = "w640dp-h360dp")
+  fun content_inLandscape_theBackArrowAndEveryFieldCanBeReached() {
+    setContent(OnboardingUiState(firstName = "Alex", email = "alex.martin@example.com"))
+
+    listOf(
+            C.Tag.onboarding_back,
+            C.Tag.onboarding_first_name_field,
+            C.Tag.cancer_type_field,
             C.Tag.onboarding_save_button,
         )
         .forEach { composeTestRule.onNodeWithTag(it).performScrollTo().assertIsFullyVisible() }
@@ -676,5 +728,25 @@ class InformationScreenTest {
 
     composeTestRule.onNodeWithTag(C.Tag.onboarding_first_name_field).assert(hasError)
     composeTestRule.onNodeWithTag(C.Tag.onboarding_save_button).assertIsNotEnabled()
+  }
+
+  @Test
+  fun systemBack_whileSaving_staysOnTheStep_likeTheArrow_andGoesBackOnceEditingAgain() {
+    var state by mutableStateOf(OnboardingUiState(firstName = "Alex", save = SavePhase.SAVING))
+    var poppedBack = 0
+    lateinit var dispatcher: OnBackPressedDispatcher
+    composeTestRule.setContent {
+      dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+      // The navigation's own Back, which returns to the role step
+      BackHandler { poppedBack++ }
+      InformationContent(state, {}, {}, {}, {}, {})
+    }
+    composeTestRule.runOnIdle { dispatcher.onBackPressed() }
+    composeTestRule.runOnIdle { assertEquals(0, poppedBack) }
+
+    // Editing again (the save failed), Back returns to the role step
+    state = state.copy(save = SavePhase.EDITING)
+    composeTestRule.runOnIdle { dispatcher.onBackPressed() }
+    composeTestRule.runOnIdle { assertEquals(1, poppedBack) }
   }
 }

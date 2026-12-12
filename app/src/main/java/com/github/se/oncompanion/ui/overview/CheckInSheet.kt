@@ -19,7 +19,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -46,6 +45,7 @@ import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
+import com.github.se.oncompanion.ui.common.LakeSheet
 import com.github.se.oncompanion.ui.common.LakeTextField
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
@@ -148,7 +148,7 @@ internal fun CheckInSheet(uiState: AddSymptomUiState, actions: CheckInActions) {
           skipPartiallyExpanded = true,
           confirmValueChange = { it != SheetValue.Hidden || currentCanClose },
       )
-  ModalBottomSheet(
+  LakeSheet(
       onDismissRequest = { if (currentCanClose) actions.onClose() },
       sheetState = sheetState,
       containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,

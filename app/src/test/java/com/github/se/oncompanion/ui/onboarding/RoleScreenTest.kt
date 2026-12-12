@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -281,6 +282,52 @@ class RoleScreenTest {
     button().assertIsNotEnabled()
   }
 
+  // --- Back to the sign-in ---
+
+  private fun back() = composeTestRule.onNodeWithTag(C.Tag.onboarding_back)
+
+  private fun pressSystemBack() = composeTestRule.runOnUiThread {
+    composeTestRule.activity.onBackPressedDispatcher.onBackPressed()
+  }
+
+  @Test
+  fun content_theBackArrowAndSystemBack_useAnotherAccount_onlyWhileItCanBeUsed() {
+    var enabled by mutableStateOf(true)
+    var clicks = 0
+    composeTestRule.setContent {
+      RoleContent(
+          selectedRole = Role.PATIENT,
+          onRoleSelected = {},
+          onContinue = {},
+          canSwitchAccount = enabled,
+          onUseAnotherAccount = { clicks++ },
+      )
+    }
+    composeTestRule
+        .onNodeWithContentDescription(string(R.string.onboarding_role_back))
+        .assertIsDisplayed()
+    back().performClick()
+    pressSystemBack()
+    composeTestRule.runOnIdle { assertEquals(2, clicks) }
+
+    // While signing out or saving, neither leaves the step
+    enabled = false
+    back().assertIsNotEnabled()
+    pressSystemBack()
+    composeTestRule.runOnIdle { assertEquals(2, clicks) }
+  }
+
+  @Test
+  fun screen_systemBackPressedTwice_signsOutOnce() {
+    switchingScreen()
+    // Both presses land before the step redraws with Back turned off
+    composeTestRule.runOnUiThread {
+      repeat(2) { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
+    }
+    composeTestRule.waitUntil { signedOut == 1 }
+    composeTestRule.runOnIdle { assertEquals(1, credentials.clearRequests.size) }
+  }
+
   private val local = FakeLocalSessionRepository()
   private val credentials = FakeGoogleCredentialProvider()
   private var signedOut = 0
@@ -434,6 +481,11 @@ class RoleScreenTest {
             .onNodeWithText(context.getString(R.string.onboarding_role_title))
             .getUnclippedBoundsInRoot()
     assertTrue("The question is under the band", title.top >= band.bottom)
+    val arrow = bounds(C.Tag.onboarding_back)
+    assertTrue(
+        "The back arrow is on the band",
+        arrow.top >= band.top && arrow.bottom <= band.bottom,
+    )
     val account = bounds(C.Tag.onboarding_use_another_account)
     val continueButton = bounds(C.Tag.onboarding_continue_button)
     assertTrue("Use another account is above Continue", account.bottom <= continueButton.top)
@@ -450,6 +502,22 @@ class RoleScreenTest {
 
     listOf(
             C.Tag.onboarding_role_patient,
+            C.Tag.onboarding_role_caregiver,
+            C.Tag.onboarding_use_another_account,
+            C.Tag.onboarding_continue_button,
+        )
+        .forEach { composeTestRule.onNodeWithTag(it).performScrollTo().assertIsFullyVisible() }
+  }
+
+  @Test
+  @Config(qualifiers = "w640dp-h360dp")
+  fun content_inLandscape_theBackArrowAndEveryActionCanBeReached() {
+    composeTestRule.setContent {
+      RoleContent(Role.PATIENT, {}, {}, email = "alex.martin@example.com")
+    }
+
+    listOf(
+            C.Tag.onboarding_back,
             C.Tag.onboarding_role_caregiver,
             C.Tag.onboarding_use_another_account,
             C.Tag.onboarding_continue_button,

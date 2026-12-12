@@ -215,6 +215,39 @@ class SignOutNavigationTest {
   }
 
   @Test
+  fun theRoleStepsBackArrow_returnsToSignIn_savingNothing() {
+    auth.onSignIn = { AuthUser(uid = "uid-$it", email = "first@example.com") }
+    content(start = Route.ONBOARDING, onboarded = false)
+
+    compose.onNodeWithTag(C.Tag.onboarding_back).performClick()
+
+    compose.onNodeWithTag(C.Tag.sign_in_screen).assertIsDisplayed()
+    compose.runOnIdle {
+      assertNull(auth.currentUser)
+      assertEquals(1, credentials.clearRequests.size)
+      assertTrue(profiles.profiles.isEmpty())
+      assertNull(nav.previousBackStackEntry)
+    }
+  }
+
+  @Test
+  fun systemBackOnTheRoleStep_whenSigningOutFails_offersRetry_thenSignIn() {
+    auth.onSignIn = { AuthUser(uid = "uid-$it", email = "first@example.com") }
+    content(start = Route.ONBOARDING, onboarded = false)
+    compose.runOnIdle { auth.signOutError = IllegalStateException("Immediate failure") }
+
+    compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+    // The user isn't stuck: told it failed, with a way to try again
+    compose.onNodeWithTag(C.Tag.auth_cleanup_retry).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.onboarding_role_screen).assertDoesNotExist()
+    compose.runOnIdle { auth.signOutError = null }
+    compose.onNodeWithTag(C.Tag.auth_cleanup_retry).performClick()
+    compose.onNodeWithTag(C.Tag.sign_in_screen).assertIsDisplayed()
+    compose.runOnIdle { assertNull(auth.currentUser) }
+  }
+
+  @Test
   fun firebaseSignOutFailureBlocksAllPersonalScreensUntilCleanupRetry() {
     content()
     compose.onNodeWithTag(C.Tag.overview_shortcut_profile).performClick()

@@ -375,6 +375,42 @@ class PrescriptionLexiconTest {
   }
 
   @Test
+  fun durationsCyclesAndUnreadDurationsShareTheSameWords() {
+    // German words and short forms: durations, cycles and unread durations must all know them
+    assertAll(
+        PrescriptionLexicon::hasFrequency,
+        true,
+        "1 Injektion alle 2 Wochen",
+        "1 Infusion alle 21 Tage",
+        "alle 3 Tagen",
+        "1 perfusion tous les 21 j",
+    )
+    val days = mapOf("2 Monaten" to 60, "3 Wochen" to 21, "3 sem" to 21, "5 j" to 5, "2 tag" to 2)
+    for ((text, expected) in days) {
+      assertEquals("\"$text\"", expected, PrescriptionLexicon.durationIn(c(text))?.days)
+    }
+    assertAll(
+        PrescriptionLexicon::hasUnreadDuration,
+        true,
+        "twice a day S days",
+        "1-0-1 Monaten",
+        "morgens Wochen",
+        "matin et soir semaines",
+    )
+    assertAll(
+        PrescriptionLexicon::hasUnreadDuration,
+        false,
+        "2x/jour",
+        "1 x pro Tag",
+        "1 injection toutes les 3 sem",
+        "1 Injektion alle 2 Wochen",
+        "every 8 hours",
+        // Alone, a short word is any letter
+        "matin j",
+    )
+  }
+
+  @Test
   fun headingsAndLabelsAreRecognizedOnlyWhenAlone() {
     assertAll(PrescriptionLexicon::isListStart, true, "Rp/", "Rx", "ORDONNANCE", "Ordonnance :")
     assertAll(PrescriptionLexicon::isListStart, false, "cIMEN Ordonnance", "Rx Ondansetron")
