@@ -106,6 +106,9 @@ class PrescriptionsScreenTest {
   /** Wednesday 30 September 2026. */
   private val today = LocalDate.of(2026, 9, 30)
 
+  /** 9:30 on [today]. */
+  private val clock = Clock.fixed(today.atTime(9, 30).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
+
   /** A prescription [id] of [prescribedOn] with one medication per name. */
   private fun prescription(
       id: String,
@@ -135,6 +138,16 @@ class PrescriptionsScreenTest {
   private fun Prescription.lasting(vararg days: Int?) =
       copy(medications = medications.zip(days) { it, d -> it.copy(durationDays = d) })
 
+  /** This prescription, added by the caregiver [uid] named Sam. */
+  private fun Prescription.addedBy(
+      uid: String,
+      confirmation: PrescriptionConfirmation = PrescriptionConfirmation.PENDING,
+  ) = copy(addedBy = uid, addedByName = "Sam", confirmation = confirmation)
+
+  /** [count] prescriptions "p1" to "p<count>", one a day before [today], each with "Med <n>". */
+  private fun many(count: Int) =
+      (1..count).map { prescription("p$it", today.minusDays(it.toLong()).toString(), "Med $it") }
+
   /** Ondansetron until 3 October; Dexamethasone only on 29 September, so completed. */
   private val chemo =
       prescription("chemo", "2026-09-29", "Ondansetron", "Dexamethasone").lasting(5, 1)
@@ -148,52 +161,100 @@ class PrescriptionsScreenTest {
   /** The patient's own list: they can add to it. */
   private val loading = PrescriptionsUiState(today = today, canAdd = true)
   private val loaded = loading.copy(load = PrescriptionsLoad.SHOWN)
+  private val failed = loaded.copy(load = PrescriptionsLoad.FAILED)
 
   /** Two active prescriptions, then a completed one. */
   private val filled = loaded.copy(prescriptions = listOf(chemo, fever, nausea))
 
+  /** What the caregiver "caregiver" added for Anne: one waiting, one accepted, one rejected. */
+  private val addedByYou =
+      filled.copy(
+          prescriptions =
+              listOf(
+                  chemo.addedBy("caregiver"),
+                  fever.addedBy("caregiver", PrescriptionConfirmation.CONFIRMED),
+                  nausea.addedBy("caregiver", PrescriptionConfirmation.REJECTED),
+              ),
+          caregiverUid = "caregiver",
+      )
+
+  /** The state and patient on screen: [show] changes them without composing again. */
+  private var shown by mutableStateOf(loaded)
+  private var patient: String? by mutableStateOf(null)
+
+  private fun show(state: PrescriptionsUiState, caregiverOf: String? = patient) =
+      composeTestRule.runOnIdle {
+        shown = state
+        patient = caregiverOf
+      }
+
+  /** [PrescriptionsContent] showing [state], as the caregiver of [caregiverOf] if given. */
   private fun setContent(
       state: PrescriptionsUiState,
+      caregiverOf: String? = null,
       onBack: (() -> Unit)? = {},
       onAdd: () -> Unit = {},
       onScan: () -> Unit = {},
       onRetry: () -> Unit = {},
       onOpen: (String) -> Unit = {},
+      onReview: ((String) -> Unit)? = null,
+      onDismiss: (String) -> Unit = {},
       bottomBar: (@Composable () -> Unit)? = null,
+      inTheme: Boolean = false,
   ) {
+    shown = state
+    patient = caregiverOf
     composeTestRule.setContent {
-      PrescriptionsContent(
-          uiState = state,
-          onBack = onBack,
-          onAdd = onAdd,
-          onScan = onScan,
-          onRetry = onRetry,
-          onOpen = onOpen,
-          bottomBar = bottomBar,
-      )
+      val content =
+          @Composable {
+            PrescriptionsContent(
+                uiState = shown,
+                onBack = onBack,
+                onAdd = onAdd,
+                onScan = onScan,
+                onRetry = onRetry,
+                onOpen = onOpen,
+                caregiverOf = patient,
+                onReview = onReview ?: onOpen,
+                onDismiss = onDismiss,
+                bottomBar = bottomBar,
+            )
+          }
+      if (inTheme) OncompanionTheme { content() } else content()
     }
   }
 
   /**
    * The patient's list, as their Prescriptions tab: no back arrow, the navigation beside or below.
    */
-  private fun setPatientTab(state: PrescriptionsUiState) = composeTestRule.setContent {
-    TopLevelNavigation(
-        Tab.PRESCRIPTIONS,
-        {},
-        BottomBarUiState(prescriptionsToReview = 1),
-    ) { navigationBar ->
-      PrescriptionsContent(
-          uiState = state,
-          onBack = null,
-          onAdd = {},
-          onScan = {},
-          onRetry = {},
-          onOpen = {},
-          bottomBar = navigationBar,
-      )
+  private fun setPatientTab(
+      state: PrescriptionsUiState,
+      bar: BottomBarUiState = BottomBarUiState(prescriptionsToReview = 1),
+  ) {
+    shown = state
+    composeTestRule.setContent {
+      TopLevelNavigation(Tab.PRESCRIPTIONS, {}, bar) { navigationBar ->
+        PrescriptionsContent(
+            uiState = shown,
+            onBack = null,
+            onAdd = {},
+            onScan = {},
+            onRetry = {},
+            onOpen = {},
+            bottomBar = navigationBar,
+        )
+      }
     }
   }
+
+  /** [PrescriptionsScreen] on [viewModel]. */
+  private fun setScreen(
+      viewModel: PrescriptionsViewModel,
+      onBack: (() -> Unit)? = {},
+      onAdd: () -> Unit = {},
+      onScan: () -> Unit = {},
+      onOpen: (String) -> Unit = {},
+  ) = composeTestRule.setContent { PrescriptionsScreen(viewModel, onBack, onAdd, onScan, onOpen) }
 
   private fun boundsOf(tag: String) =
       composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
@@ -205,46 +266,81 @@ class PrescriptionsScreenTest {
           .positionInRoot
           .y
 
+  /** The node showing [text] inside the card of the prescription [id]. */
+  private fun textInCard(text: String, id: String) =
+      composeTestRule.onNode(
+          hasText(text) and hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem(id))),
+          useUnmergedTree = true,
+      )
+
+  private val addButtons =
+      listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)
+
   // ----- States -----
 
   @Test
   fun everyState_showsTheScreenItsTitleAndBothButtons() {
     var adds = 0
     var scans = 0
-    val states = listOf(loading, loaded.copy(load = PrescriptionsLoad.FAILED), loaded, filled)
-    var state by mutableStateOf(states.first())
-    composeTestRule.setContent {
-      PrescriptionsContent(
-          uiState = state,
-          onBack = {},
-          onAdd = { adds++ },
-          onScan = { scans++ },
-          onRetry = {},
-          onOpen = {},
-      )
-    }
+    val states = listOf(loading, failed, loaded, filled)
+    setContent(states.first(), onAdd = { adds++ }, onScan = { scans++ })
 
     states.forEachIndexed { index, next ->
-      composeTestRule.runOnIdle { state = next }
+      show(next)
 
       composeTestRule.onNodeWithTag(C.Tag.prescriptions_screen).assertIsDisplayed()
-      composeTestRule
-          .onNodeWithText(context.getString(R.string.prescriptions_list_title))
-          .assertIsDisplayed()
+      composeTestRule.onNodeWithText("My prescriptions").assertIsDisplayed()
       // Saving works whatever the list could load
       composeTestRule
           .onNodeWithTag(C.Tag.prescriptions_enter_manually_button)
           .assertIsDisplayed()
-          .assertTextEquals(context.getString(R.string.prescriptions_enter_manually))
+          .assertTextEquals("Enter manually")
           .performClick()
       composeTestRule.runOnIdle { assertEquals(index + 1 to index, adds to scans) }
       composeTestRule
           .onNodeWithTag(C.Tag.prescriptions_scan_button)
           .assertIsDisplayed()
-          .assertTextEquals(context.getString(R.string.prescriptions_scan))
+          .assertTextEquals("Scan")
           .performClick()
       composeTestRule.runOnIdle { assertEquals(index + 1 to index + 1, adds to scans) }
     }
+  }
+
+  @Test
+  fun eachLoad_showsOnlyItsOwnBlock_andRetryOnlyAfterAnError() {
+    var retries = 0
+    setContent(loading, onRetry = { retries++ })
+    val blocks =
+        listOf(
+            loading to C.Tag.prescriptions_loading,
+            loaded to C.Tag.prescriptions_empty,
+            failed to C.Tag.prescriptions_error,
+            filled to C.Tag.prescriptions_list,
+        )
+    for ((state, block) in blocks) {
+      show(state)
+      for (other in blocks.map { it.second } - block) {
+        composeTestRule.onNodeWithTag(other).assertDoesNotExist()
+      }
+      composeTestRule.onNodeWithTag(block).assertIsDisplayed()
+      if (state != failed) {
+        composeTestRule.onNodeWithTag(C.Tag.prescriptions_retry_button).assertDoesNotExist()
+      }
+    }
+
+    show(loaded)
+    composeTestRule.assertTextInside("No prescriptions yet", C.Tag.prescriptions_empty)
+    composeTestRule.assertTextInside(
+        "Scan a prescription or enter it manually to keep it here.",
+        C.Tag.prescriptions_empty,
+    )
+    show(failed)
+    composeTestRule.assertTextInside(
+        context.getString(R.string.prescriptions_error_title),
+        C.Tag.prescriptions_error,
+    )
+    composeTestRule.onNodeWithTag(C.Tag.prescriptions_retry_button).performClick()
+    assertEquals(1, retries)
   }
 
   @Test
@@ -286,50 +382,32 @@ class PrescriptionsScreenTest {
   }
 
   @Test
-  fun buttons_showTheirLabels() {
-    setContent(loaded)
-
-    composeTestRule.assertTextInside("Enter manually", C.Tag.prescriptions_enter_manually_button)
-    composeTestRule.assertTextInside("Scan", C.Tag.prescriptions_scan_button)
-  }
-
-  @Test
-  fun lastPrescription_isNotHiddenBehindTheButtons() {
-    val many =
-        (1..30).map { prescription("p$it", today.minusDays(it.toLong()).toString(), "Med $it") }
-    setContent(loaded.copy(prescriptions = many))
+  fun longList_scrollsToItsLastPrescription_whichIsNotHiddenBehindTheButtons() {
+    setContent(loaded.copy(prescriptions = many(30)))
 
     composeTestRule
         .onNodeWithTag(C.Tag.prescriptions_list)
         .performScrollToNode(hasTestTag(C.Tag.prescriptionsItem("p30")))
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_list).performTouchInput { swipeUp() }
+    composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("p30")).assertIsDisplayed()
+    composeTestRule.assertTextInside("Med 30", C.Tag.prescriptionsItem("p30"))
+    // The button stays above the list
+    composeTestRule.onNodeWithTag(C.Tag.prescriptions_enter_manually_button).assertIsDisplayed()
 
-    val last = boundsOf(C.Tag.prescriptionsItem("p30"))
+    composeTestRule.onNodeWithTag(C.Tag.prescriptions_list).performTouchInput { swipeUp() }
     assertTrue(
         "The last prescription ends above the buttons",
-        last.bottom <= boundsOf(C.Tag.prescriptions_scan_button).top,
+        boundsOf(C.Tag.prescriptionsItem("p30")).bottom <=
+            boundsOf(C.Tag.prescriptions_scan_button).top,
     )
   }
 
   @Test
   fun emptyAndErrorBlocks_stayAboveTheButtons() {
-    var state by mutableStateOf(loaded)
-    composeTestRule.setContent {
-      PrescriptionsContent(
-          uiState = state,
-          onBack = {},
-          onAdd = {},
-          onScan = {},
-          onRetry = {},
-          onOpen = {},
-      )
-    }
+    setContent(loaded)
 
-    listOf(loaded, loaded.copy(load = PrescriptionsLoad.FAILED)).forEach { next ->
-      composeTestRule.runOnIdle { state = next }
-      val block =
-          if (next.load == PrescriptionsLoad.FAILED) C.Tag.prescriptions_error
-          else C.Tag.prescriptions_empty
+    listOf(loaded to C.Tag.prescriptions_empty, failed to C.Tag.prescriptions_error).forEach {
+        (next, block) ->
+      show(next)
       // The lowest text or button of the block
       val lowest =
           composeTestRule
@@ -341,82 +419,11 @@ class PrescriptionsScreenTest {
   }
 
   @Test
-  fun title_isMyPrescriptions() {
-    setContent(loaded)
-
-    composeTestRule.onNodeWithText("My prescriptions").assertIsDisplayed()
-  }
-
-  @Test
-  fun loading_showsOnlyTheProgress() {
-    setContent(loading)
-
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_loading).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_list).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_empty).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_error).assertDoesNotExist()
-  }
-
-  @Test
-  fun empty_showsTheEmptyState() {
-    setContent(loaded)
-
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_empty).assertIsDisplayed()
-    composeTestRule.assertTextInside("No prescriptions yet", C.Tag.prescriptions_empty)
-    composeTestRule.assertTextInside(
-        context.getString(R.string.prescriptions_empty_hint),
-        C.Tag.prescriptions_empty,
-    )
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_retry_button).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_list).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_error).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_loading).assertDoesNotExist()
-  }
-
-  @Test
-  fun empty_saysBothWaysToAddAPrescription() {
-    setContent(loaded)
-
-    composeTestRule.assertTextInside(
-        "Scan a prescription or enter it manually to keep it here.",
-        C.Tag.prescriptions_empty,
-    )
-  }
-
-  @Test
-  fun error_showsRetry_whichCallsBack() {
-    var retries = 0
-    setContent(loaded.copy(load = PrescriptionsLoad.FAILED), onRetry = { retries++ })
-
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_error).assertIsDisplayed()
-    composeTestRule.assertTextInside(
-        context.getString(R.string.prescriptions_error_title),
-        C.Tag.prescriptions_error,
-    )
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_list).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_empty).assertDoesNotExist()
-
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_retry_button).performClick()
-    assertEquals(1, retries)
-  }
-
-  @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun error_retryCanBeReachedAndTappedInLandscape() {
     var retries = 0
-    composeTestRule.setContent {
-      OncompanionTheme {
-        PrescriptionsContent(
-            loaded.copy(load = PrescriptionsLoad.FAILED),
-            {},
-            {},
-            {},
-            { retries++ },
-            {},
-        )
-      }
-    }
+    setContent(failed, onRetry = { retries++ }, inTheme = true)
 
     // Native text can overflow the short viewport; the message intentionally scrolls.
     val retry = composeTestRule.onNodeWithTag(C.Tag.prescriptions_retry_button)
@@ -431,7 +438,7 @@ class PrescriptionsScreenTest {
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
   fun error_retryCanBeReached_onASmallPhoneSidewaysWithTheLargestFont() {
     // Taller than the screen there: the message scrolls so Retry can still be tapped
-    setContent(loaded.copy(load = PrescriptionsLoad.FAILED))
+    setContent(failed)
     composeTestRule
         .onNodeWithTag(C.Tag.prescriptions_retry_button)
         .performScrollTo()
@@ -439,21 +446,16 @@ class PrescriptionsScreenTest {
   }
 
   @Test
-  fun error_spansTheWholeWidth_soItWrapsLikeOnTheOtherPrescriptionScreens() {
-    // The message state brings its own side padding: nothing is added around it
-    setContent(loaded.copy(load = PrescriptionsLoad.FAILED))
+  fun error_spansTheWholeWidth_andNeverBlamesTheConnection() {
+    // The message state brings its own side padding: nothing is added around it, so it wraps like
+    // on the other prescription screens
+    setContent(failed)
     val screen = composeTestRule.onRoot().fetchSemanticsNode().boundsInRoot
-    val message =
-        composeTestRule.onNodeWithTag(C.Tag.prescriptions_error).fetchSemanticsNode().boundsInRoot
+    val message = boundsOf(C.Tag.prescriptions_error)
     assertEquals(screen.left, message.left)
     assertEquals(screen.right, message.right)
-  }
 
-  @Test
-  fun error_neverBlamesTheConnection() {
     // Offline, Firestore serves its cache: an error is not a connection problem
-    setContent(loaded.copy(load = PrescriptionsLoad.FAILED))
-
     composeTestRule
         .onNode(
             hasText("connection", substring = true, ignoreCase = true) or
@@ -466,56 +468,26 @@ class PrescriptionsScreenTest {
 
   @Test
   fun noAccess_saysWhy_evenAfterTheCaregiverLeft() {
-    var state by mutableStateOf(loaded.copy(load = PrescriptionsLoad.NO_ACCESS, canAdd = false))
-    var caregiverOf: String? by mutableStateOf(null)
-    composeTestRule.setContent {
-      PrescriptionsContent(
-          uiState = state,
-          onBack = {},
-          onAdd = {},
-          onScan = {},
-          onRetry = {},
-          onOpen = {},
-          caregiverOf = caregiverOf,
-      )
-    }
+    val signedOutState = loaded.copy(load = PrescriptionsLoad.NOT_SIGNED_IN, canAdd = false)
+    val noAccess = loaded.copy(load = PrescriptionsLoad.NO_ACCESS, canAdd = false)
+    setContent(noAccess)
     // Signed out, patient or caregiver: "You're signed out", even while the patient's name is
     // still known. Signed in but no longer in the circle (a caregiver): "no longer in the care
     // circle", named or not, since leave() clears the name before Whose care?
-    val anne = "Anne"
     val cases =
         listOf(
-            Triple(
-                loaded.copy(load = PrescriptionsLoad.NOT_SIGNED_IN, canAdd = false),
-                null as String?,
-                signedOut,
-            ),
-            Triple(
-                loaded.copy(load = PrescriptionsLoad.NOT_SIGNED_IN, canAdd = false),
-                anne,
-                signedOut,
-            ),
-            Triple(
-                loaded.copy(load = PrescriptionsLoad.NO_ACCESS, canAdd = false),
-                anne,
-                removedFrom(anne),
-            ),
-            Triple(
-                loaded.copy(load = PrescriptionsLoad.NO_ACCESS, canAdd = false),
-                null,
-                removedUnnamed,
-            ),
+            Triple(signedOutState, null, signedOut),
+            Triple(signedOutState, "Anne", signedOut),
+            Triple(noAccess, "Anne", removedFrom("Anne")),
+            Triple(noAccess, null, removedUnnamed),
             Triple(
                 loaded.copy(load = PrescriptionsLoad.NOT_SHARED, canAdd = false),
                 null,
                 removedUnnamed,
             ),
         )
-    for ((shown, patient, texts) in cases) {
-      composeTestRule.runOnIdle {
-        state = shown
-        caregiverOf = patient
-      }
+    for ((state, caregiverOf, texts) in cases) {
+      show(state, caregiverOf)
       composeTestRule.assertTextInside(texts.first, C.Tag.prescriptions_no_access)
       composeTestRule.assertTextInside(texts.second, C.Tag.prescriptions_no_access)
       // Never a title with no name, never a Retry that can't work
@@ -560,9 +532,6 @@ class PrescriptionsScreenTest {
     composeTestRule.assertTextInside("Aug 20, 2026", nauseaTag)
 
     composeTestRule.onAllNodesWithTag(chemoTag).assertCountEquals(1)
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_empty).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_error).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_loading).assertDoesNotExist()
   }
 
   @Test
@@ -597,31 +566,21 @@ class PrescriptionsScreenTest {
   }
 
   @Test
-  fun withoutPrescriber_onlyTheDateIsShown() {
-    setContent(filled)
+  fun withoutPrescriber_orABlankOne_onlyTheDateIsShown() {
+    setContent(loaded)
 
-    val feverTag = C.Tag.prescriptionsItem("fever")
-    composeTestRule.assertTextInside("Paracetamol 1 g", feverTag)
-    composeTestRule.assertTextInside("Sep 1, 2026", feverTag)
-    composeTestRule
-        .onNode(
-            hasText("Dr.", substring = true) and hasAnyAncestor(hasTestTag(feverTag)),
-            useUnmergedTree = true,
-        )
-        .assertDoesNotExist()
-  }
-
-  @Test
-  fun blankPrescriber_isTreatedAsMissing() {
-    setContent(loaded.copy(prescriptions = listOf(fever.copy(prescribedBy = "  "))))
-
-    composeTestRule.assertTextInside("Sep 1, 2026", C.Tag.prescriptionsItem("fever"))
-    composeTestRule
-        .onNode(
-            hasText("  ") and hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("fever"))),
-            useUnmergedTree = true,
-        )
-        .assertDoesNotExist()
+    for (prescriber in listOf(null, "  ")) {
+      show(loaded.copy(prescriptions = listOf(fever.copy(prescribedBy = prescriber))))
+      composeTestRule.assertTextInside("Paracetamol 1 g", C.Tag.prescriptionsItem("fever"))
+      composeTestRule.assertTextInside("Sep 1, 2026", C.Tag.prescriptionsItem("fever"))
+      composeTestRule
+          .onNode(
+              (hasText("Dr.", substring = true) or hasText("  ")) and
+                  hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("fever"))),
+              useUnmergedTree = true,
+          )
+          .assertDoesNotExist()
+    }
   }
 
   @Test
@@ -650,20 +609,12 @@ class PrescriptionsScreenTest {
             .map { composeTestRule.yOf(it) }
     assertEquals(positions.sorted(), positions)
     assertEquals(positions.size, positions.distinct().size)
-  }
 
-  @Test
-  fun onlyActive_showsNoCompletedHeader() {
-    setContent(loaded.copy(prescriptions = listOf(chemo, fever)))
-
+    // A group with nothing in it has no header
+    show(loaded.copy(prescriptions = listOf(chemo, fever)))
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_active_header).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_completed_header).assertDoesNotExist()
-  }
-
-  @Test
-  fun onlyCompleted_showsNoActiveHeader() {
-    setContent(loaded.copy(prescriptions = listOf(nausea)))
-
+    show(loaded.copy(prescriptions = listOf(nausea)))
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_completed_header).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_active_header).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("nausea")).assertIsDisplayed()
@@ -671,55 +622,31 @@ class PrescriptionsScreenTest {
 
   @Test
   @Config(fontScale = 2f)
-  fun longMedicationName_wrapsAtTheLargestFont_insteadOfBeingCut() {
-    val long = prescription("long", "2026-09-29", "Medication with a very long name to read")
-    setContent(loaded.copy(prescriptions = listOf(long.lasting(5))))
+  // Measures text as a device does, so the name takes its real width
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun longMedicationName_atTheLargestFont_wraps_andPutsItsStatusUnderIt() {
+    val name = "Medication with a very long name to read"
+    setContent(
+        loaded.copy(prescriptions = listOf(prescription("long", "2026-09-29", name).lasting(5)))
+    )
 
     val layout = mutableListOf<TextLayoutResult>()
-    composeTestRule
-        .onNode(
-            hasText("Medication with a very long name to read") and
-                hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("long"))),
-            useUnmergedTree = true,
-        )
+    val nameNode = textInCard(name, "long")
+    nameNode
         .fetchSemanticsNode()
         .config
         .getOrNull(SemanticsActions.GetTextLayoutResult)
         ?.action
         ?.invoke(layout)
-    // Robolectric doesn't measure text like a device: check nothing limits its lines or cuts it
+    // Nothing limits its lines or cuts it
     assertEquals(Int.MAX_VALUE, layout.single().layoutInput.maxLines)
     assertEquals(TextOverflow.Clip, layout.single().layoutInput.overflow)
-    composeTestRule
-        .onNodeWithTag(C.Tag.prescriptionsMedicationStatus("long-0"), useUnmergedTree = true)
-        .assertIsDisplayed()
-  }
-
-  @Test
-  fun tappingAnItem_opensThatPrescription() {
-    val opened = mutableListOf<String>()
-    setContent(filled, onOpen = { opened += it })
-
-    composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("fever")).performClick()
-    composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("chemo")).performClick()
-
-    assertEquals(listOf("fever", "chemo"), opened)
-  }
-
-  @Test
-  fun longList_canBeScrolledToItsLastPrescription() {
-    val many =
-        (1..30).map { prescription("p$it", today.minusDays(it.toLong()).toString(), "Med $it") }
-    setContent(loaded.copy(prescriptions = many))
-
-    composeTestRule
-        .onNodeWithTag(C.Tag.prescriptions_list)
-        .performScrollToNode(hasTestTag(C.Tag.prescriptionsItem("p30")))
-
-    composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("p30")).assertIsDisplayed()
-    composeTestRule.assertTextInside("Med 30", C.Tag.prescriptionsItem("p30"))
-    // The button stays above the list
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_enter_manually_button).assertIsDisplayed()
+    val status =
+        composeTestRule
+            .onNodeWithTag(C.Tag.prescriptionsMedicationStatus("long-0"), useUnmergedTree = true)
+            .assertIsDisplayed()
+            .getBoundsInRoot()
+    assertTrue("status under the name", status.top >= nameNode.getBoundsInRoot().bottom)
   }
 
   @Test
@@ -745,10 +672,7 @@ class PrescriptionsScreenTest {
     composeTestRule
         .onNodeWithTag(C.Tag.prescriptions_list)
         .performScrollToNode(hasTestTag(C.Tag.prescriptions_add_dock))
-    for (tag in
-        listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
-      composeTestRule.onNodeWithTag(tag).assertIsFullyVisible()
-    }
+    addButtons.forEach { composeTestRule.onNodeWithTag(it).assertIsFullyVisible() }
     Tab.entries.forEach {
       composeTestRule.onNodeWithTag(it.testTag).performScrollTo().assertIsFullyVisible()
     }
@@ -758,6 +682,14 @@ class PrescriptionsScreenTest {
 
   /** [dp] in pixels on the screen under test. */
   private fun px(dp: Int) = with(composeTestRule.density) { dp.dp.roundToPx() }
+
+  /** Asserts both add buttons end above a 48 dp navigation bar at the bottom of the screen. */
+  private fun assertButtonsAboveTheNavigation(where: String) {
+    val navigationTop = boundsOf(C.Tag.prescriptions_screen).bottom - px(48)
+    for (tag in addButtons) {
+      assertTrue("$where: $tag is under the navigation", boundsOf(tag).bottom <= navigationTop)
+    }
+  }
 
   @Test
   fun dock_aboveACaregiversTabBar_leavesNoGapForTheNavigation() {
@@ -783,11 +715,7 @@ class PrescriptionsScreenTest {
     setContent(filled, bottomBar = null)
     composeTestRule.showNavigationBar(Insets.of(0, 0, 0, px(48)))
 
-    val navigationTop = boundsOf(C.Tag.prescriptions_screen).bottom - px(48)
-    for (tag in
-        listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
-      assertTrue("$tag is under the navigation", boundsOf(tag).bottom <= navigationTop)
-    }
+    assertButtonsAboveTheNavigation("no tab bar")
   }
 
   @Test
@@ -795,27 +723,16 @@ class PrescriptionsScreenTest {
   fun dock_inLandscape_keepsClearOfThreeButtonNavigationOnEitherSide() {
     // Without a list to end, the add bar stays pinned, also on a short window: an empty list, or
     // one still loading
-    var state by mutableStateOf(loaded)
-    composeTestRule.setContent {
-      PrescriptionsContent(
-          uiState = state,
-          onBack = null,
-          onAdd = {},
-          onScan = {},
-          onRetry = {},
-          onOpen = {},
-          bottomBar = { BottomNavigationBar(Tab.PRESCRIPTIONS, {}) },
-      )
-    }
-    for (shown in listOf(loaded, filled.copy(load = PrescriptionsLoad.LOADING))) {
-      composeTestRule.runOnIdle { state = shown }
+    setContent(loaded, onBack = null, bottomBar = { BottomNavigationBar(Tab.PRESCRIPTIONS, {}) })
+    for (state in listOf(loaded, filled.copy(load = PrescriptionsLoad.LOADING))) {
+      show(state)
       for (side in listOf("left", "right")) {
         val left = if (side == "left") px(48) else 0
         val right = if (side == "right") px(48) else 0
         composeTestRule.showNavigationBar(Insets.of(left, 0, right, 0))
 
         val screen = boundsOf(C.Tag.prescriptions_screen)
-        val where = "${shown.load}, navigation on the $side"
+        val where = "${state.load}, navigation on the $side"
         assertTrue(
             "$where: Scan is under it",
             boundsOf(C.Tag.prescriptions_scan_button).left >= screen.left + left,
@@ -832,42 +749,20 @@ class PrescriptionsScreenTest {
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun dock_besideTheRail_keepsItsButtonsAboveTheNavigation() {
     // The patient's tab sideways: no tab bar under the pinned add bar to keep clear of it
-    var state by mutableStateOf(loaded)
-    composeTestRule.setContent {
-      TopLevelNavigation(Tab.PRESCRIPTIONS, {}) { navigationBar ->
-        PrescriptionsContent(
-            uiState = state,
-            onBack = null,
-            onAdd = {},
-            onScan = {},
-            onRetry = {},
-            onOpen = {},
-            bottomBar = navigationBar,
-        )
-      }
-    }
+    setPatientTab(loaded, BottomBarUiState())
     composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
-    for (shown in listOf(loaded, filled.copy(load = PrescriptionsLoad.LOADING))) {
-      composeTestRule.runOnIdle { state = shown }
+    for (state in listOf(loaded, filled.copy(load = PrescriptionsLoad.LOADING))) {
+      show(state)
       composeTestRule.showNavigationBar(Insets.of(0, 0, 0, px(48)))
 
-      val navigationTop = boundsOf(C.Tag.prescriptions_screen).bottom - px(48)
-      for (tag in
-          listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
-        assertTrue(
-            "${shown.load}: $tag is under the navigation",
-            boundsOf(tag).bottom <= navigationTop,
-        )
-      }
+      assertButtonsAboveTheNavigation("${state.load}")
     }
   }
 
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun shortWindow_listEndsWithTheAddButtons_soThePrescriptionsKeepTheRoom() {
-    val many =
-        (1..10).map { prescription("p$it", today.minusDays(it.toLong()).toString(), "Med $it") }
-    setPatientTab(loaded.copy(prescriptions = many))
+    setPatientTab(loaded.copy(prescriptions = many(10)))
 
     // Beside the rail, nothing is pinned under the lake band but the list, down to the bottom
     composeTestRule.onNodeWithTag(C.Tag.navigation_rail).assertIsDisplayed()
@@ -883,10 +778,7 @@ class PrescriptionsScreenTest {
         boundsOf(C.Tag.prescriptionsItem("p10")).bottom <=
             boundsOf(C.Tag.prescriptions_add_dock).top
     )
-    for (tag in
-        listOf(C.Tag.prescriptions_scan_button, C.Tag.prescriptions_enter_manually_button)) {
-      composeTestRule.onNodeWithTag(tag).assertIsFullyVisible()
-    }
+    addButtons.forEach { composeTestRule.onNodeWithTag(it).assertIsFullyVisible() }
   }
 
   @Test
@@ -906,16 +798,6 @@ class PrescriptionsScreenTest {
     }
   }
 
-  @Test
-  fun backButton_callsBack() {
-    var backs = 0
-    setContent(loaded, onBack = { backs++ })
-
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_back_button).performClick()
-
-    assertEquals(1, backs)
-  }
-
   // ----- With the ViewModel -----
 
   @Test
@@ -926,21 +808,14 @@ class PrescriptionsScreenTest {
           seed("alice", nausea)
           seed("bob", fever)
         }
-    val clock = Clock.fixed(today.atTime(9, 30).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
-    val viewModel = PrescriptionsViewModel(signedIn("alice"), repository, clock)
-    var backs = 0
-    var adds = 0
-    var scans = 0
-    val opened = mutableListOf<String>()
-    composeTestRule.setContent {
-      PrescriptionsScreen(
-          viewModel = viewModel,
-          onBack = { backs++ },
-          onAdd = { adds++ },
-          onScan = { scans++ },
-          onOpen = { opened += it },
-      )
-    }
+    val events = mutableListOf<String>()
+    setScreen(
+        PrescriptionsViewModel(signedIn("alice"), repository, clock),
+        onBack = { events += "back" },
+        onAdd = { events += "add" },
+        onScan = { events += "scan" },
+        onOpen = { events += "open $it" },
+    )
 
     // Grouped with the ViewModel's date
     val positions =
@@ -958,19 +833,15 @@ class PrescriptionsScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_scan_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_back_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("nausea")).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("chemo")).performClick()
 
     composeTestRule.runOnIdle {
-      assertEquals(1, adds)
-      assertEquals(1, scans)
-      assertEquals(1, backs)
-      assertEquals(listOf("nausea"), opened)
+      assertEquals(listOf("add", "scan", "back", "open nausea", "open chemo"), events)
     }
   }
 
   @Test
   fun screen_onScreen_marksThePatientsNotificationsAboutItsPrescriptionsSeen() {
-    val repository = FakeMedicationRepository().apply { seed("alice", chemo) }
-    val clock = Clock.fixed(today.atTime(9, 30).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
     val notifications = FakeNotificationRepository { clock.instant() }
     notifications.deliver(
         "alice",
@@ -982,23 +853,16 @@ class PrescriptionsScreenTest {
             createdAt = clock.instant().minusSeconds(60),
         ),
     )
-    val viewModel =
+    val repository = FakeMedicationRepository().apply { seed("alice", chemo) }
+    setScreen(
         PrescriptionsViewModel(
             signedIn("alice"),
             repository,
             clock,
             notificationRepository = notifications,
-        )
-
-    composeTestRule.setContent {
-      PrescriptionsScreen(
-          viewModel = viewModel,
-          onBack = null,
-          onAdd = {},
-          onScan = {},
-          onOpen = {},
-      )
-    }
+        ),
+        onBack = null,
+    )
 
     composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("chemo")).assertIsDisplayed()
     composeTestRule.waitUntil { notifications.notificationsOf("alice").single().seen }
@@ -1011,10 +875,7 @@ class PrescriptionsScreenTest {
           seed("alice", chemo)
           readError = IllegalStateException("no cache")
         }
-    val viewModel = PrescriptionsViewModel(signedIn("alice"), repository)
-    composeTestRule.setContent {
-      PrescriptionsScreen(viewModel = viewModel, onBack = {}, onAdd = {}, onScan = {}, onOpen = {})
-    }
+    setScreen(PrescriptionsViewModel(signedIn("alice"), repository))
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_error).assertIsDisplayed()
 
     repository.readError = null
@@ -1026,10 +887,7 @@ class PrescriptionsScreenTest {
   @Test
   fun screen_signedOut_saysSo_insteadOfAnError() {
     val repository = FakeMedicationRepository().apply { seed("alice", chemo) }
-    val viewModel = PrescriptionsViewModel(FakeAuthRepository(), repository)
-    composeTestRule.setContent {
-      PrescriptionsScreen(viewModel = viewModel, onBack = {}, onAdd = {}, onScan = {}, onOpen = {})
-    }
+    setScreen(PrescriptionsViewModel(FakeAuthRepository(), repository))
 
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_no_access).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_retry_button).assertDoesNotExist()
@@ -1038,41 +896,24 @@ class PrescriptionsScreenTest {
   // ----- Waiting for the patient -----
 
   @Test
-  fun waitingForThePatient_showsFirst_underWhoAddedIt() {
-    val waiting =
+  fun waitingForThePatient_showsFirst_underWhoAddedIt_andOpensTheReviewForThePatientOnly() {
+    val opened = mutableListOf<String>()
+    setContent(
         filled.copy(
-            prescriptions =
-                listOf(
-                    chemo.copy(
-                        addedBy = "caregiver",
-                        addedByName = "Sam",
-                        confirmation = PrescriptionConfirmation.PENDING,
-                    ),
-                    fever,
-                    nausea,
-                ),
+            prescriptions = listOf(chemo.addedBy("caregiver"), fever, nausea),
             caregiverUid = "caregiver",
-        )
+        ),
+        onOpen = { opened += "open $it" },
+        onReview = { opened += "review $it" },
+    )
     // The patient sees "Added by a caregiver", the caregiver who added it "Added by you"
-    var caregiverOf: String? by mutableStateOf(null)
-    composeTestRule.setContent {
-      PrescriptionsContent(
-          uiState = waiting,
-          onBack = {},
-          onAdd = {},
-          onScan = {},
-          onRetry = {},
-          onOpen = {},
-          caregiverOf = caregiverOf,
-      )
-    }
     val cases =
         listOf(
             null to R.string.prescriptions_added_by_a_caregiver,
             "Anne" to R.string.prescriptions_added_by_you,
         )
-    for ((patient, title) in cases) {
-      composeTestRule.runOnIdle { caregiverOf = patient }
+    for ((caregiverOf, title) in cases) {
+      show(shown, caregiverOf)
       composeTestRule
           .onNodeWithTag(C.Tag.prescriptions_waiting_header)
           .assertTextEquals(context.getString(title), "1 prescription")
@@ -1082,79 +923,23 @@ class PrescriptionsScreenTest {
               composeTestRule.yOf(C.Tag.prescriptionsItem("chemo")) <
                   composeTestRule.yOf(C.Tag.prescriptions_active_header)
       )
-    }
-  }
-
-  @Test
-  fun waitingForThePatient_tappingItOpensTheReview_forThePatientOnly() {
-    val state =
-        filled.copy(
-            prescriptions =
-                listOf(
-                    chemo.copy(
-                        addedBy = "caregiver",
-                        addedByName = "Sam",
-                        confirmation = PrescriptionConfirmation.PENDING,
-                    ),
-                    fever,
-                ),
-            caregiverUid = "caregiver",
-        )
-    val opened = mutableListOf<String>()
-    var caregiverOf: String? by mutableStateOf(null)
-    composeTestRule.setContent {
-      PrescriptionsContent(
-          uiState = state,
-          onBack = {},
-          onAdd = {},
-          onScan = {},
-          onRetry = {},
-          onOpen = { opened += "open $it" },
-          caregiverOf = caregiverOf,
-          onReview = { opened += "review $it" },
-      )
-    }
-
-    for (patient in listOf(null, "Anne")) {
-      composeTestRule.runOnIdle { caregiverOf = patient }
       composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("chemo")).performClick()
       composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("fever")).performClick()
     }
 
     // The caregiver who added it only opens its detail: only the patient confirms it
-    assertEquals(
-        listOf("review chemo", "open fever", "open chemo", "open fever"),
-        opened,
-    )
+    assertEquals(listOf("review chemo", "open fever", "open chemo", "open fever"), opened)
   }
 
   @Test
   fun addedByYou_showsWhereEachIs_andClosesOnlyTheDecidedOnes() {
-    fun added(p: Prescription, confirmation: PrescriptionConfirmation) =
-        p.copy(addedBy = "caregiver", addedByName = "Sam", confirmation = confirmation)
-    val state =
-        filled.copy(
-            prescriptions =
-                listOf(
-                    added(chemo, PrescriptionConfirmation.PENDING),
-                    added(fever, PrescriptionConfirmation.CONFIRMED),
-                    added(nausea, PrescriptionConfirmation.REJECTED),
-                ),
-            caregiverUid = "caregiver",
-        )
     val events = mutableListOf<String>()
-    composeTestRule.setContent {
-      PrescriptionsContent(
-          uiState = state,
-          onBack = {},
-          onAdd = {},
-          onScan = {},
-          onRetry = {},
-          onOpen = { events += "open $it" },
-          caregiverOf = "Anne",
-          onDismiss = { events += "dismiss $it" },
-      )
-    }
+    setContent(
+        addedByYou,
+        caregiverOf = "Anne",
+        onOpen = { events += "open $it" },
+        onDismiss = { events += "dismiss $it" },
+    )
     // Each says where it is, and only a decided one can be closed
     val cases =
         listOf(
@@ -1191,37 +976,55 @@ class PrescriptionsScreenTest {
     }
 
     // A rejected one has no detail to open
-    assertEquals(
-        listOf("open chemo", "dismiss fever", "open fever", "dismiss nausea"),
-        events,
-    )
+    assertEquals(listOf("open chemo", "dismiss fever", "open fever", "dismiss nausea"), events)
   }
 
   @Test
-  fun anotherCaregiversPrescription_notConfirmedYet_saysSo() {
-    // Marc sees what Sam added: it is not grouped as his, but must not look confirmed
-    val pending =
-        chemo.copy(
-            addedBy = "sam",
-            addedByName = "Sam",
-            confirmation = PrescriptionConfirmation.PENDING,
-        )
-    setCaregiverContent(filled.copy(prescriptions = listOf(pending), caregiverUid = "marc"))
-
-    composeTestRule.assertTextInside(
-        context.getString(R.string.added_by_not_confirmed, "Sam"),
-        C.Tag.prescriptionsItem(pending.id),
+  fun addedByYou_saysWhereItIsUnderThePrescriber_soALongNameKeepsTheCardsWidth() {
+    val accepted = nausea.addedBy("caregiver", PrescriptionConfirmation.CONFIRMED)
+    setContent(
+        filled.copy(prescriptions = listOf(accepted), caregiverUid = "caregiver"),
+        caregiverOf = "Anne",
     )
+
+    val prescriber = textInCard("Dr. Dubois", "nausea").getBoundsInRoot()
+    val state =
+        composeTestRule
+            .onNodeWithText(
+                context.getString(R.string.prescriptions_accepted_by, "Anne"),
+                useUnmergedTree = true,
+            )
+            .getBoundsInRoot()
+    assertTrue("state under the prescriber", state.top >= prescriber.bottom)
+  }
+
+  @Test
+  fun aCaregiversPrescription_saysWhoAddedIt_andWhetherItIsConfirmed_toThePatientAndOthers() {
+    // The patient, then Marc seeing what Sam added: not grouped as his, but must not look confirmed
+    val pending = chemo.addedBy("sam")
+    val confirmed = nausea.addedBy("sam", PrescriptionConfirmation.CONFIRMED)
+    val notConfirmed = context.getString(R.string.added_by_not_confirmed, "Sam")
+    setContent(loaded.copy(prescriptions = listOf(pending, fever, confirmed)))
+    composeTestRule.assertTextInside(notConfirmed, C.Tag.prescriptionsItem(pending.id))
+    composeTestRule.assertTextInside(
+        context.getString(R.string.symptom_added_by, "Sam"),
+        C.Tag.prescriptionsItem(confirmed.id),
+    )
+    composeTestRule
+        .onNode(
+            hasTestTag(C.Tag.added_by) and
+                hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem(fever.id))),
+            useUnmergedTree = true,
+        )
+        .assertDoesNotExist()
+
+    show(filled.copy(prescriptions = listOf(pending), caregiverUid = "marc"), "Anne")
+    composeTestRule.assertTextInside(notConfirmed, C.Tag.prescriptionsItem(pending.id))
   }
 
   @Test
   fun toReview_showsItsDatePrescriberEveryMedicationAndWhoAddedIt() {
-    val pending =
-        chemo.copy(
-            addedBy = "sam",
-            addedByName = "Sam",
-            confirmation = PrescriptionConfirmation.PENDING,
-        )
+    val pending = chemo.addedBy("sam")
     setContent(loaded.copy(prescriptions = listOf(pending)))
 
     val card = C.Tag.prescriptionsItem(pending.id)
@@ -1238,6 +1041,18 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun prescriptionNotConfirmed_isFullyVisibleInLandscape() {
+    val pending = chemo.addedBy("sam")
+    setContent(loaded.copy(prescriptions = listOf(pending)))
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescriptionsItem(pending.id))
+        .performScrollTo()
+        .assertIsFullyVisible()
+  }
+
+  @Test
   // Draws real pixels, so the colors can be read
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun cardsAndChips_showWhatRunsEndedOrIsToReview_inTheirColors_inBothThemes() {
@@ -1245,13 +1060,7 @@ class PrescriptionsScreenTest {
     lateinit var lake: LakeColors
     lateinit var type: Typography
     var dark by mutableStateOf(false)
-    val toReview =
-        prescription("review", "2026-09-28", "Aprepitant")
-            .copy(
-                addedBy = "sam",
-                addedByName = "Sam",
-                confirmation = PrescriptionConfirmation.PENDING,
-            )
+    val toReview = prescription("review", "2026-09-28", "Aprepitant").addedBy("sam")
     composeTestRule.setContent {
       OncompanionTheme(darkTheme = dark) {
         scheme = MaterialTheme.colorScheme
@@ -1273,6 +1082,7 @@ class PrescriptionsScreenTest {
         with(card(id).fetchSemanticsNode()) {
           (boundsInRoot.height / layoutInfo.density.density / 2).dp
         }
+    fun cardColor(id: String) = card(id).colorAt(6.dp, middleOf(id))
     fun status(id: String) =
         composeTestRule.onNodeWithTag(
             C.Tag.prescriptionsMedicationStatus(id),
@@ -1299,25 +1109,13 @@ class PrescriptionsScreenTest {
           .onNodeWithText("Dexamethasone", useUnmergedTree = true)
           .assertTextStyle(type.titleMedium, scheme.onSurfaceVariant)
       // An active prescription on a stone card; a completed one keeps only its outline, dimmed
-      assertSameColor(
-          "$where: active card",
-          lake.stone.card,
-          card("chemo").colorAt(6.dp, middleOf("chemo")),
-      )
-      assertSameColor(
-          "$where: completed card",
-          lake.stone.page,
-          card("nausea").colorAt(6.dp, middleOf("nausea")),
-      )
+      assertSameColor("$where: active card", lake.stone.card, cardColor("chemo"))
+      assertSameColor("$where: completed card", lake.stone.page, cardColor("nausea"))
       composeTestRule
           .onNodeWithText("Dr. Dubois", useUnmergedTree = true)
           .assertTextStyle(type.titleMedium, scheme.onSurfaceVariant)
       // The one to review stands out: dawn container inside a secondary border
-      assertSameColor(
-          "$where: to review",
-          scheme.secondaryContainer,
-          card("review").colorAt(6.dp, middleOf("review")),
-      )
+      assertSameColor("$where: to review", scheme.secondaryContainer, cardColor("review"))
       assertSameColor(
           "$where: to review border",
           scheme.secondary,
@@ -1332,23 +1130,12 @@ class PrescriptionsScreenTest {
   fun addedByYou_chipIsColoredByWhereThePrescriptionIs() {
     lateinit var scheme: ColorScheme
     lateinit var lake: LakeColors
-    fun added(p: Prescription, confirmation: PrescriptionConfirmation) =
-        p.copy(addedBy = "caregiver", addedByName = "Sam", confirmation = confirmation)
     composeTestRule.setContent {
       OncompanionTheme(darkTheme = false) {
         scheme = MaterialTheme.colorScheme
         lake = MaterialTheme.lakeColors
         PrescriptionsContent(
-            uiState =
-                filled.copy(
-                    prescriptions =
-                        listOf(
-                            added(chemo, PrescriptionConfirmation.PENDING),
-                            added(fever, PrescriptionConfirmation.CONFIRMED),
-                            added(nausea, PrescriptionConfirmation.REJECTED),
-                        ),
-                    caregiverUid = "caregiver",
-                ),
+            uiState = addedByYou,
             onBack = {},
             onAdd = {},
             onScan = {},
@@ -1383,100 +1170,21 @@ class PrescriptionsScreenTest {
     return pixels[x.toInt(), node.boundsInRoot.center.y.toInt()]
   }
 
-  @Test
-  fun addedByYou_saysWhereItIsUnderThePrescriber_soALongNameKeepsTheCardsWidth() {
-    val accepted =
-        nausea.copy(
-            addedBy = "caregiver",
-            addedByName = "Sam",
-            confirmation = PrescriptionConfirmation.CONFIRMED,
-        )
-    setCaregiverContent(filled.copy(prescriptions = listOf(accepted), caregiverUid = "caregiver"))
-
-    val prescriber =
-        composeTestRule
-            .onNode(
-                hasText("Dr. Dubois") and
-                    hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("nausea"))),
-                useUnmergedTree = true,
-            )
-            .getBoundsInRoot()
-    val state =
-        composeTestRule
-            .onNodeWithText(
-                context.getString(R.string.prescriptions_accepted_by, "Anne"),
-                useUnmergedTree = true,
-            )
-            .getBoundsInRoot()
-    assertTrue("state under the prescriber", state.top >= prescriber.bottom)
-  }
-
   // ----- Caregiver mode -----
 
-  private fun setCaregiverContent(state: PrescriptionsUiState) {
-    composeTestRule.setContent {
-      PrescriptionsContent(
-          uiState = state,
-          onBack = {},
-          onAdd = {},
-          onScan = {},
-          onRetry = {},
-          onOpen = {},
-          caregiverOf = "Anne",
-      )
-    }
-  }
-
   @Test
-  fun caregiver_seesThePatientsPrescriptions_withoutScanOrAdd() {
-    setCaregiverContent(filled.copy(canAdd = false))
-
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_list).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_scan_button).assertDoesNotExist()
-    composeTestRule.onNodeWithTag(C.Tag.prescriptions_enter_manually_button).assertDoesNotExist()
-  }
-
-  @Test
-  fun caregiver_prescriptionsNotShared_saysSo_insteadOfAnEmptyList() {
-    setCaregiverContent(loaded.copy(load = PrescriptionsLoad.NOT_SHARED, canAdd = false))
-
-    composeTestRule.onNodeWithText("Anne doesn't share Prescriptions with you").assertIsDisplayed()
-  }
-
-  @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = LANDSCAPE_PHONE)
-  fun caregiver_prescriptionsNotShared_isFullyVisibleInLandscape() {
-    setCaregiverContent(loaded.copy(load = PrescriptionsLoad.NOT_SHARED, canAdd = false))
-
-    composeTestRule.onNodeWithTag(C.Tag.not_shared).assertIsFullyVisible()
-  }
-
-  @Test
-  fun caregiver_isShownThePatientsList_neverTheirOwn() {
+  fun caregiver_isShownThePatientsList_neverTheirOwn_withoutScanOrAdd() {
     // "Anne's prescriptions", and nothing tells the caregiver to add one
     val cases =
         listOf(
             filled.copy(canAdd = false) to null,
             loaded.copy(canAdd = false) to "When Anne saves a prescription, it will appear here.",
-            loaded.copy(load = PrescriptionsLoad.FAILED, canAdd = false) to
-                "Couldn't load Anne's prescriptions",
+            failed.copy(canAdd = false) to "Couldn't load Anne's prescriptions",
         )
-    var state by mutableStateOf(cases.first().first)
-    composeTestRule.setContent {
-      PrescriptionsContent(
-          uiState = state,
-          onBack = {},
-          onAdd = {},
-          onScan = {},
-          onRetry = {},
-          onOpen = {},
-          caregiverOf = "Anne",
-      )
-    }
+    setContent(cases.first().first, caregiverOf = "Anne")
 
-    for ((next, message) in cases) {
-      composeTestRule.runOnIdle { state = next }
+    for ((state, message) in cases) {
+      show(state)
       composeTestRule.onNodeWithText("Anne's prescriptions").assertIsDisplayed()
       message?.let { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
       for (patientText in
@@ -1487,95 +1195,41 @@ class PrescriptionsScreenTest {
           )) {
         composeTestRule.onNodeWithText(patientText).assertDoesNotExist()
       }
+      addButtons.forEach { composeTestRule.onNodeWithTag(it).assertDoesNotExist() }
     }
+    show(filled.copy(canAdd = false))
+    composeTestRule.onNodeWithTag(C.Tag.prescriptions_list).assertIsDisplayed()
+  }
+
+  @Test
+  fun caregiver_prescriptionsNotShared_saysSo_insteadOfAnEmptyList() {
+    setContent(loaded.copy(load = PrescriptionsLoad.NOT_SHARED, canAdd = false), "Anne")
+
+    composeTestRule.onNodeWithText("Anne doesn't share Prescriptions with you").assertIsDisplayed()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun caregiver_prescriptionsNotShared_isFullyVisibleInLandscape() {
+    setContent(loaded.copy(load = PrescriptionsLoad.NOT_SHARED, canAdd = false), "Anne")
+
+    composeTestRule.onNodeWithTag(C.Tag.not_shared).assertIsFullyVisible()
   }
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun caregiver_longList_endsWithoutTheButtonsSpace() {
-    val many =
-        (1..30).map { prescription("p$it", today.minusDays(it.toLong()).toString(), "Med $it") }
-    setCaregiverContent(loaded.copy(prescriptions = many, canAdd = false))
+    setContent(loaded.copy(prescriptions = many(30), canAdd = false), "Anne")
 
     composeTestRule
         .onNodeWithTag(C.Tag.prescriptions_list)
         .performScrollToNode(hasTestTag(C.Tag.prescriptionsItem("p30")))
 
     // Without the buttons, no room is kept for them under the last prescription
-    val list = composeTestRule.onNodeWithTag(C.Tag.prescriptions_list).getBoundsInRoot()
-    val last = composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("p30")).getBoundsInRoot()
-    val gap = list.bottom - last.bottom
-    assertTrue("gap $gap", gap < 24.dp)
-  }
-
-  @Test
-  @Config(fontScale = 2f)
-  // Measures text as a device does, so the name takes its real width
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun longMedicationName_atTheLargestFont_putsItsStatusUnderIt() {
-    val long = prescription("long", "2026-09-29", "Medication with a very long name to read")
-    setContent(loaded.copy(prescriptions = listOf(long.lasting(5))))
-
-    val name =
-        composeTestRule
-            .onNode(
-                hasText("Medication with a very long name to read") and
-                    hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem("long"))),
-                useUnmergedTree = true,
-            )
-            .getBoundsInRoot()
-    val status =
-        composeTestRule
-            .onNodeWithTag(C.Tag.prescriptionsMedicationStatus("long-0"), useUnmergedTree = true)
-            .getBoundsInRoot()
-    assertTrue("status under the name", status.top >= name.bottom)
-  }
-
-  // ---- a prescription a caregiver added ----
-
-  @Test
-  fun prescriptionAddedByACaregiver_saysWho_andWhetherItIsConfirmed() {
-    val pending =
-        chemo.copy(
-            addedBy = "sam",
-            addedByName = "Sam",
-            confirmation = PrescriptionConfirmation.PENDING,
-        )
-    val confirmed = nausea.copy(addedBy = "sam", addedByName = "Sam")
-    setContent(loaded.copy(prescriptions = listOf(pending, fever, confirmed)))
-
-    composeTestRule.assertTextInside(
-        context.getString(R.string.added_by_not_confirmed, "Sam"),
-        C.Tag.prescriptionsItem(pending.id),
-    )
-    composeTestRule.assertTextInside(
-        context.getString(R.string.symptom_added_by, "Sam"),
-        C.Tag.prescriptionsItem(confirmed.id),
-    )
-    composeTestRule
-        .onNode(
-            hasTestTag(C.Tag.added_by) and
-                hasAnyAncestor(hasTestTag(C.Tag.prescriptionsItem(fever.id))),
-            useUnmergedTree = true,
-        )
-        .assertDoesNotExist()
-  }
-
-  @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = LANDSCAPE_PHONE)
-  fun prescriptionNotConfirmed_isFullyVisibleInLandscape() {
-    val pending =
-        chemo.copy(
-            addedBy = "sam",
-            addedByName = "Sam",
-            confirmation = PrescriptionConfirmation.PENDING,
-        )
-    setContent(loaded.copy(prescriptions = listOf(pending)))
-    composeTestRule
-        .onNodeWithTag(C.Tag.prescriptionsItem(pending.id))
-        .performScrollTo()
-        .assertIsFullyVisible()
+    val gap =
+        boundsOf(C.Tag.prescriptions_list).bottom - boundsOf(C.Tag.prescriptionsItem("p30")).bottom
+    assertTrue("gap $gap", gap < px(24))
   }
 }
