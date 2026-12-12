@@ -1197,6 +1197,7 @@
     <string name="settings_help">Aide</string>
     <string name="settings_tour">Faire la visite</string>
     <string name="settings_tour_summary">Voir où se trouve chaque chose dans oncompanion</string>
+    <string name="settings_care_circle_summary">Choisissez ce que chaque membre voit et ajoute</string>
     <string name="notification_settings_title">Notifications</string>
     <string name="notification_settings_summary">Choisissez les rappels que vous recevez</string>
     <string name="notification_settings_intro">Choisissez les rappels qu’oncompanion vous envoie. Vos choix sont enregistrés avec votre compte.</string>
