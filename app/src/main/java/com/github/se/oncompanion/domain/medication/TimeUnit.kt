@@ -30,13 +30,13 @@ internal enum class TimeUnit(
     fun alternativesOf(words: List<String>): String = words.joinToString("|")
 
     /**
-     * A cycle of days or weeks, which says how often and not for how long: "tous les 21 jours",
-     * "toutes les 3 sem", "alle 3 Tagen".
+     * A cycle of days, weeks or months, which says how often and not for how long: "tous les 21
+     * jours", "toutes les 3 sem", "alle 3 Monate".
      */
     val CYCLE =
         Regex(
             """\b(?:$EVERY)\s+\d+\s*(?:""" +
-                alternativesOf(listOf(DAY, WEEK).flatMap { it.words + it.shortWords }) +
+                alternativesOf(entries.flatMap { it.words + it.shortWords }) +
                 """)s?\b"""
         )
   }

@@ -411,6 +411,17 @@ class PrescriptionLexiconTest {
   }
 
   @Test
+  fun everyFewMonthsIsAFrequency_butForSomeMonthsStaysADuration() {
+    val cycles = arrayOf("1 injection tous les 6 mois", "alle 3 Monate", "every 3 months")
+    assertAll(PrescriptionLexicon::hasFrequency, true, *cycles)
+    assertAll(PrescriptionLexicon::hasUnreadDuration, false, *cycles)
+    val days = mapOf("pendant 6 mois" to 180, "fur 3 Monate" to 90, "for 2 months" to 60)
+    for ((text, expected) in days) {
+      assertEquals("\"$text\"", expected, PrescriptionLexicon.durationIn(c(text))?.days)
+    }
+  }
+
+  @Test
   fun headingsAndLabelsAreRecognizedOnlyWhenAlone() {
     assertAll(PrescriptionLexicon::isListStart, true, "Rp/", "Rx", "ORDONNANCE", "Ordonnance :")
     assertAll(PrescriptionLexicon::isListStart, false, "cIMEN Ordonnance", "Rx Ondansetron")

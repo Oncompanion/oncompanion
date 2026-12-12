@@ -78,6 +78,7 @@ class DoseCountTest {
               "le soir au coucher" to 1,
               "matin, midi et soir" to 3,
               "3x/jour pendant 5 jours" to 3,
+              "1-0-1 pendant 6 mois" to 2,
               "2x täglich" to 2,
               "3 mal täglich" to 3,
               "zweimal täglich" to 2,
@@ -180,6 +181,10 @@ class DoseCountTest {
               "1-0-1 alle 3 Tagen" to null,
               "1-0-1 tous les 3 j" to null,
               "1-0-0 toutes les 3 sem" to null,
+              // Every few months: never a daily dose, but a course of months still counts
+              "1-0-0 tous les 6 mois" to null,
+              "1-0-0 alle 3 Monate" to null,
+              "1-0-0 every 3 months" to null,
               // Ambiguous: "2 par jour" or "2 daily" can mean two tablets at once
               "2 par jour" to null,
               "2 daily" to null,
