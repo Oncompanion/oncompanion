@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -79,6 +80,8 @@ import com.github.se.oncompanion.ui.common.PaperLakeHeader
 import com.github.se.oncompanion.ui.common.PaperLakeStatusBar
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isPaperLakeHeaderBand
+import com.github.se.oncompanion.ui.common.paperLakeDeepWater
+import com.github.se.oncompanion.ui.common.paperLakeShore
 import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -372,6 +375,9 @@ fun OverviewContent(
             )
     ) {
       val band = isPaperLakeHeaderBand()
+      // The first card covers only the lake's darkest band, so the lighter water stays open
+      val overlap = paperLakeDeepWater(maxWidth)
+      val boatAbove = paperLakeShore(maxWidth) + BOAT_ABOVE_SHORE
       HeaderAboveContent(
           // The patient's cards end on the nav bar, the lake taking the room they leave; the band
           // (sideways, large font) keeps its height
@@ -379,13 +385,13 @@ fun OverviewContent(
           modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
           header = {
             PaperLakeHeader(uiState.now.toLocalTime(), Modifier.testTag(C.Tag.overview_header)) {
-              // On the water, above the card over the header's edge; none on the band, no room
+              // On the open water, just above the shore; none on the band, no room
               if (!band && caregiverOf == null) {
                 lakeBoat?.let { tone ->
                   PatientLakeBoat(
                       tone,
                       Modifier.align(Alignment.BottomEnd)
-                          .padding(end = BOAT_END, bottom = HEADER_OVERLAP + BOAT_ABOVE_CARD),
+                          .padding(end = BOAT_END, bottom = boatAbove),
                   )
                 }
               }
@@ -395,6 +401,7 @@ fun OverviewContent(
                   onSwitchPatient,
                   onProfileClick = { onShortcutClick(OverviewShortcut.PROFILE) },
                   band = band,
+                  overlap = overlap,
                   // The patient's only: only they manage their care circle
                   circleButton =
                       circleButton
@@ -429,7 +436,7 @@ fun OverviewContent(
                     onOpenPlanning,
                     onOpenAppointment,
                     onOpenEvent,
-                    modifier = if (overlaps) Modifier.overlapLayout() else Modifier,
+                    modifier = if (overlaps) Modifier.overlapLayout(overlap) else Modifier,
                     onTickDose = onTickDose,
                     onOpenDoses = onOpenDoses,
                     onOpenSummary = onOpenSummary,
@@ -441,7 +448,7 @@ fun OverviewContent(
                   uiState.now.toLocalDate(),
                   onOpenPlanning,
                   onOpenAppointment,
-                  modifier = if (overlaps) Modifier.overlapHeader() else Modifier,
+                  modifier = if (overlaps) Modifier.overlapHeader(overlap) else Modifier,
               )
               TodaySection(uiState.todayEntries, onOpenPlanning)
             }
@@ -469,24 +476,23 @@ fun OverviewContent(
   }
 }
 
-/** How far the first card reaches up over the header (header 210, card at 168). */
-private val HEADER_OVERLAP = 42.dp
-
-// The patient's boat: from the header's right edge, and above the card, its ripples on the water
+// The patient's boat: from the header's right edge, and its hull just above the shore (design: M3,
+// "Home · Dawn", 36 dp from the header's bottom at 390 dp wide)
 private val BOAT_END = 12.dp
-private val BOAT_ABOVE_CARD = 10.dp
+private val BOAT_ABOVE_SHORE = 2.dp
 
 /**
- * Moves the card up over the header's lower edge without leaving a gap under it, and raises it with
- * Elevation 1, the shadow DESIGN.md keeps for this card.
+ * Moves the card [overlap] up over the header's lower edge without leaving a gap under it, and
+ * raises it with Elevation 1, the shadow DESIGN.md keeps for this card.
  */
-private fun Modifier.overlapHeader(): Modifier = overlapLayout().elevation1(Shapes.large)
+private fun Modifier.overlapHeader(overlap: Dp): Modifier =
+    overlapLayout(overlap).elevation1(Shapes.large)
 
-/** Moves the card up over the header's lower edge without leaving a gap under it. */
-private fun Modifier.overlapLayout(): Modifier = layout { measurable, constraints ->
+/** Moves the card [overlap] up over the header's lower edge without leaving a gap under it. */
+private fun Modifier.overlapLayout(overlap: Dp): Modifier = layout { measurable, constraints ->
   val placeable = measurable.measure(constraints)
-  val overlap = HEADER_OVERLAP.roundToPx()
-  layout(placeable.width, placeable.height - overlap) { placeable.place(0, -overlap) }
+  val up = overlap.roundToPx()
+  layout(placeable.width, placeable.height - up) { placeable.place(0, -up) }
 }
 
 /**
@@ -495,6 +501,7 @@ private fun Modifier.overlapLayout(): Modifier = layout { measurable, constraint
  * the overlapping card.
  *
  * @param band whether the header is the small band, where the title is one size smaller
+ * @param overlap how far the first card reaches up over the full header, kept free under the title
  * @param circleButton the patient's "Your circle" button, just before the profile; none for a
  *   caregiver
  */
@@ -505,6 +512,7 @@ private fun OverviewHeader(
     onSwitchPatient: () -> Unit,
     onProfileClick: () -> Unit,
     band: Boolean,
+    overlap: Dp,
     circleButton: (@Composable () -> Unit)? = null,
 ) {
   val titleStyle =
@@ -518,7 +526,7 @@ private fun OverviewHeader(
                     start = Spacing.lgPlus,
                     top = Spacing.lg,
                     end = Spacing.sm,
-                    bottom = if (band) Spacing.lg else HEADER_OVERLAP + Spacing.lg,
+                    bottom = if (band) Spacing.lg else overlap + Spacing.lg,
                 ),
     ) {
       Box(Modifier.weight(1f)) {
