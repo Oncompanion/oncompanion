@@ -169,7 +169,10 @@
     <string name="symptom_add_close">Fermer</string>
     <string name="symptom_add_types">Que ressentez-vous\u202F?</string>
     <string name="symptom_add_intensity_value">%1$d/10 · %2$s</string>
-    <string name="symptom_add_intensity_not_set">Non renseignée</string>
+    <string name="symptom_add_intensity_prompt">Touchez l’échelle pour l’évaluer</string>
+    <string name="symptom_add_intensity_not_set">Évaluation facultative de %1$d à %2$d, non renseignée</string>
+    <string name="symptom_add_scale_start">%1$d · %2$s</string>
+    <string name="symptom_add_scale_end">%1$s · %2$d</string>
     <string name="symptom_add_intensity_clear">Effacer</string>
     <string name="symptom_add_when">Quand avez-vous ressenti ces symptômes\u202F?</string>
     <string name="symptom_add_date_time">Date et heure</string>

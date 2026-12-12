@@ -179,9 +179,10 @@ private fun StrengthChip(
 }
 
 /**
- * The optional strength of one symptom: "Not set" until the user moves the slider, then the value
- * and its severity in words with Clear to go back to "Not set". It only restates what the user
- * picks.
+ * The optional strength of one symptom: "Tap the scale to rate it" until the user moves the slider,
+ * then the value and its severity in words with Clear to go back. The scale says its ends ("1 ·
+ * Mild", "Severe · 10") in both states, so there is a value to start from without one being picked
+ * for the user: a symptom left unrated saves no strength. It only restates what the user picks.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -190,14 +191,17 @@ private fun StrengthSlider(
     onStrengthChange: (Int) -> Unit,
     onClear: () -> Unit,
 ) {
-  val valueText =
-      if (strength == null) stringResource(R.string.symptom_add_intensity_not_set)
-      else
-          stringResource(
-              R.string.symptom_add_intensity_value,
-              strength,
-              stringResource(Severity.of(strength).label),
-          )
+  val prompt = stringResource(R.string.symptom_add_intensity_prompt)
+  val valueText = strength?.let {
+    stringResource(
+        R.string.symptom_add_intensity_value,
+        it,
+        stringResource(Severity.of(it).label),
+    )
+  }
+  val stateText =
+      valueText
+          ?: stringResource(R.string.symptom_add_intensity_not_set, MIN_INTENSITY, MAX_INTENSITY)
 
   // The value in words, and Clear once there is one: as tall as Clear from the start, so the slider
   // doesn't move down when the first value is set
@@ -205,8 +209,8 @@ private fun StrengthSlider(
       modifier = Modifier.fillMaxWidth().heightIn(min = LakeButtonDefaults.MinHeight),
       verticalAlignment = Alignment.CenterVertically,
   ) {
-    // The longest value is laid out unseen, so a value on more lines than "Not set" (large text)
-    // doesn't push the slider down
+    // The longest value and the prompt are laid out unseen, so whichever takes more lines (large
+    // text) keeps its room and setting the first value doesn't move the slider
     Box(Modifier.weight(1f)) {
       Text(
           text = longestValue(),
@@ -214,10 +218,17 @@ private fun StrengthSlider(
           modifier = Modifier.alpha(0f).clearAndSetSemantics {},
       )
       Text(
-          text = valueText,
-          style = MaterialTheme.typography.titleLarge,
+          text = prompt,
+          style = MaterialTheme.typography.bodyLarge,
+          modifier = Modifier.alpha(0f).clearAndSetSemantics {},
+      )
+      Text(
+          text = valueText ?: prompt,
+          style =
+              if (valueText == null) MaterialTheme.typography.bodyLarge
+              else MaterialTheme.typography.titleLarge,
           color =
-              if (strength == null) MaterialTheme.colorScheme.onSurfaceVariant
+              if (valueText == null) MaterialTheme.colorScheme.onSurfaceVariant
               else MaterialTheme.colorScheme.onSurface,
           modifier = Modifier.testTag(C.Tag.symptom_add_intensity_value),
       )
@@ -281,7 +292,7 @@ private fun StrengthSlider(
         modifier =
             Modifier.fillMaxWidth()
                 .semantics {
-                  stateDescription = valueText
+                  stateDescription = stateText
                   // Screen readers can set 1 too, which the slider would ignore while "Not set"
                   if (strength == null) {
                     setProgress { target ->
@@ -294,12 +305,32 @@ private fun StrengthSlider(
     )
   }
 
-  // The words at the start, middle and end of the track, each in its own third so they never
-  // overlap (a word too long for it wraps); the slider already says the value
-  Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
-    ScaleLabel(Severity.MILD, Alignment.Start, TextAlign.Start)
-    ScaleLabel(Severity.MODERATE, Alignment.CenterHorizontally, TextAlign.Center)
-    ScaleLabel(Severity.SEVERE, Alignment.End, TextAlign.End)
+  // The ends of the scale and the words at its start, middle and end, each in its own third so
+  // they never overlap (a word too long for it wraps); the slider already says the value
+  Row(Modifier.fillMaxWidth().testTag(C.Tag.symptom_add_intensity_scale).clearAndSetSemantics {}) {
+    ScaleLabel(
+        stringResource(
+            R.string.symptom_add_scale_start,
+            MIN_INTENSITY,
+            stringResource(Severity.MILD.label),
+        ),
+        Alignment.Start,
+        TextAlign.Start,
+    )
+    ScaleLabel(
+        stringResource(Severity.MODERATE.label),
+        Alignment.CenterHorizontally,
+        TextAlign.Center,
+    )
+    ScaleLabel(
+        stringResource(
+            R.string.symptom_add_scale_end,
+            stringResource(Severity.SEVERE.label),
+            MAX_INTENSITY,
+        ),
+        Alignment.End,
+        TextAlign.End,
+    )
   }
 }
 
@@ -316,15 +347,15 @@ private fun longestValue(): String =
         }
         .maxBy { it.length }
 
-/** A word of the scale under the slider, put at [alignment] in its third of the width. */
+/** A [text] of the scale under the slider, put at [alignment] in its third of the width. */
 @Composable
 private fun RowScope.ScaleLabel(
-    severity: Severity,
+    text: String,
     alignment: Alignment.Horizontal,
     textAlign: TextAlign,
 ) {
   Text(
-      text = stringResource(severity.label),
+      text = text,
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       textAlign = textAlign,

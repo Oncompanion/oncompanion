@@ -130,6 +130,16 @@ class CheckInSheetTest {
   }
 
   @Test
+  fun aSymptomNotRatedYet_saysHowToRateIt_overTheScaleAndItsEnds() {
+    showSheet(nausea.copy(strengths = emptyMap()))
+
+    composeTestRule.onNodeWithText("Tap the scale to rate it").performScrollTo().assertIsDisplayed()
+    for (end in listOf("1 · Mild", "Severe · 10")) {
+      composeTestRule.onNodeWithText(end, useUnmergedTree = true).assertIsDisplayed()
+    }
+  }
+
+  @Test
   @Config(qualifiers = "fr-rCH")
   fun checkInSheetShowsFrenchLabelsAndFormattedTime() {
     showSheet(nausea)
