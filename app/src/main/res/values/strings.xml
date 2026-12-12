@@ -580,6 +580,11 @@
     <string name="symptom_add_strength_question_plural_for">How strong are %1$s\'s %2$s? (optional)</string>
     <!-- Under the week card of the patient's journal, e.g. "Bar height = how hard the day felt for Anne" -->
     <string name="symptom_week_hint_for">Bar height = how hard the day felt for %1$s</string>
+    <!-- Caregiver mode: the voice screen names the patient whose symptoms are spoken, e.g. "Speak Anne\'s symptoms" -->
+    <string name="symptom_voice_title_for">Speak %1$s\'s symptoms</string>
+    <string name="symptom_voice_hint_for">Say what %1$s feels, how bad it is, and when.</string>
+    <string name="symptom_voice_refused_message_for">Allow it in your phone\'s settings to speak %1$s\'s symptoms. You can always type instead.</string>
+    <string name="symptom_voice_unavailable_message_for">You can type %1$s\'s symptoms instead.</string>
     <!-- The summary's share icon, and the title of the screen it opens to share the summary as a PDF -->
     <string name="symptom_share_title">Share as PDF</string>
     <!-- What screen readers say for the preview of the PDF's first page -->

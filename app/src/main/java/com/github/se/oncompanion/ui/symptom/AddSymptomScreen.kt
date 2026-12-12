@@ -132,6 +132,7 @@ fun AddSymptomScreen(
         onClose = closeVoice,
         onTypeInstead = viewModel::cancelVoice,
         leavesOnClose = uiState.leavesOnClose,
+        caregiverOf = caregiverOf,
         onAllowMicrophone = { microphone.launch(Manifest.permission.RECORD_AUDIO) },
         onOpenSettings = { context.startActivity(appSettingsIntent(context)) },
         onDone = viewModel::onDone,

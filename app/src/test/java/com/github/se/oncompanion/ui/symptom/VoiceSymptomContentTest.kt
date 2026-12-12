@@ -32,7 +32,9 @@ import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.textLayout
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
@@ -63,6 +65,8 @@ class VoiceSymptomContentTest {
   /** What the screen reported, in order: `close`, `allow`, `settings`, `done`, `startOver`. */
   private val events = mutableListOf<String>()
   private var voice by mutableStateOf<VoiceUiState>(VoiceUiState.Listening())
+  /** The patient a caregiver logs for; `null` for the user's own journal. */
+  private var caregiverOf by mutableStateOf<String?>(null)
 
   private fun show(state: VoiceUiState) {
     voice = state
@@ -77,6 +81,7 @@ class VoiceSymptomContentTest {
           onStartOver = { events += "startOver" },
           onDownloadForOffline = { events += "download" },
           onNotNow = { events += "notNow" },
+          caregiverOf = caregiverOf,
       )
     }
   }
@@ -213,6 +218,82 @@ class VoiceSymptomContentTest {
       node(C.Tag.symptom_voice_close).performClick()
       assertEquals(name, listOf("close"), events)
     }
+  }
+
+  @Test
+  fun forACaregiver_theTextsAboutTheSymptomsNameThePatient_andTheTextsAboutThePhoneStay() {
+    caregiverOf = "Alex"
+    // What the patient reads, then what their caregiver reads instead
+    val cases =
+        listOf(
+            VoiceUiState.Listening() to
+                (R.string.symptom_voice_hint to R.string.symptom_voice_hint_for),
+            VoiceUiState.MicrophoneRefused to
+                (R.string.symptom_voice_refused_message to
+                    R.string.symptom_voice_refused_message_for),
+            VoiceUiState.Failed(SpeechError.UNAVAILABLE) to
+                (R.string.symptom_voice_unavailable_message to
+                    R.string.symptom_voice_unavailable_message_for),
+        )
+    show(cases.first().first)
+    for ((state, texts) in cases) {
+      compose.runOnIdle { voice = state }
+      compose.onNodeWithText(string(R.string.symptom_voice_title_for, "Alex")).assertIsDisplayed()
+      compose.onNodeWithText(string(texts.second, "Alex")).assertIsDisplayed()
+      compose.onNodeWithText(string(texts.first)).assertDoesNotExist()
+    }
+    // A text about the caregiver's own phone is the same as the patient's
+    compose.runOnIdle { voice = VoiceUiState.Failed(SpeechError.NEEDS_CONNECTION) }
+    compose.onNodeWithText(string(R.string.symptom_voice_offline_message)).assertIsDisplayed()
+
+    // The patient's own screen doesn't name anyone
+    compose.runOnIdle {
+      caregiverOf = null
+      voice = VoiceUiState.Listening()
+    }
+    compose.onNodeWithText(string(R.string.symptom_voice_title)).assertIsDisplayed()
+    compose.onNodeWithText(string(R.string.symptom_voice_hint)).assertIsDisplayed()
+  }
+
+  @Test
+  @Config(qualifiers = "fr")
+  fun inFrench_theCaregiversTextsNameThePatient() {
+    caregiverOf = "Alex"
+    show(VoiceUiState.Listening())
+    compose.onNodeWithText("Dicter les symptômes de Alex").assertIsDisplayed()
+    compose
+        .onNodeWithText("Dites ce que ressent Alex, à quel point et depuis quand.")
+        .assertIsDisplayed()
+    compose.runOnIdle { voice = VoiceUiState.MicrophoneRefused }
+    compose
+        .onNodeWithText(
+            "Autorisez-le dans les paramètres du téléphone pour dicter les symptômes de Alex. " +
+                "Vous pouvez toujours les saisir au clavier."
+        )
+        .assertIsDisplayed()
+    compose.runOnIdle { voice = VoiceUiState.Failed(SpeechError.UNAVAILABLE) }
+    compose
+        .onNodeWithText("Vous pouvez saisir les symptômes de Alex au clavier.")
+        .assertIsDisplayed()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-" + SMALL_PHONE, fontScale = 2f)
+  fun inFrenchAt200Percent_aLongNamesTitleAndHint_fitOnASmallPhone() {
+    val name = "Marie-Christine"
+    caregiverOf = name
+    show(VoiceUiState.Listening())
+    val title = compose.onNodeWithText("Dicter les symptômes de $name")
+    title.assertIsFullyVisible()
+    // The whole name is read: the title wraps rather than ending in "…"
+    val layout = title.textLayout()
+    assertTrue((0 until layout.lineCount).none { layout.isLineEllipsized(it) })
+    assertTrue(!layout.hasVisualOverflow)
+    compose
+        .onNodeWithText("Dites ce que ressent $name, à quel point et depuis quand.")
+        .performScrollTo()
+        .assertIsFullyVisible()
   }
 
   @Test

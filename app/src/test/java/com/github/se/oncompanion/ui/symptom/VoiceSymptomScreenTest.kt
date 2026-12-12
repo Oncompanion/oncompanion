@@ -169,6 +169,22 @@ class VoiceSymptomScreenTest {
   }
 
   @Test
+  fun forACaregiver_speakingInstead_namesThePatient() {
+    microphone(allowed = true)
+    compose.setContent {
+      AddSymptomScreen(viewModel = viewModel, onBack = {}, onSaved = {}, caregiverOf = "Alex")
+    }
+
+    speak()
+    compose
+        .onNodeWithText(app.getString(R.string.symptom_voice_title_for, "Alex"))
+        .assertIsDisplayed()
+    compose
+        .onNodeWithText(app.getString(R.string.symptom_voice_hint_for, "Alex"))
+        .assertIsDisplayed()
+  }
+
+  @Test
   fun typeInstead_goesBackToTheForm() {
     microphone(allowed = false)
     showScreen()
