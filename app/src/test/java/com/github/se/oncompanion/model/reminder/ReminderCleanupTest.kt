@@ -110,19 +110,26 @@ class ReminderCleanupTest {
   }
 
   @Test
-  fun signOutCancelsCaregiverEventAlarmAndClearsItsReceipts_withoutTouchingAnotherAccount() {
-    val event = ReminderKey("one", "caregiver-event", "patient/workshop")
-    val otherEvent = ReminderKey("two", "caregiver-event", "patient/workshop")
-    for (key in listOf(event, otherEvent)) {
-      prefs("reminder_deliveries").edit().putString(key.uri().toString(), "version").commit()
-      scheduler.schedule(Reminder(key, java.time.Instant.EPOCH, "Event", "Room"))
+  fun signOutCancelsCaregiverAlarmsAndClearsTheirReceipts_withoutTouchingAnotherAccount() {
+    for ((feature, store) in
+        listOf(
+            "caregiver-event" to "caregiver_event_reminder_plans",
+            "caregiver-medication" to "caregiver_medication_reminder_plans",
+        )) {
+      val alarm = ReminderKey("one", feature, "patient/item")
+      val otherAlarm = ReminderKey("two", feature, "patient/item")
+      for (key in listOf(alarm, otherAlarm)) {
+        prefs("reminder_deliveries").edit().putString(key.uri().toString(), "version").commit()
+        scheduler.schedule(Reminder(key, java.time.Instant.EPOCH, "Title", "Text"))
+      }
+      prefs(store).edit().putString("one", "receipts").commit()
+      ReminderCleanupPreferences(context, scheduler).clear("one")
+      assertTrue(feature, scheduler.cancelled.contains(alarm))
+      assertFalse(feature, scheduler.reminders.containsKey(alarm))
+      assertTrue(feature, scheduler.reminders.containsKey(otherAlarm))
+      assertFalse(feature, prefs(store).contains("one"))
+      assertEquals(feature, "other receipts", prefs(store).getString("two", null))
     }
-    ReminderCleanupPreferences(context, scheduler).clear("one")
-    assertTrue(scheduler.cancelled.contains(event))
-    assertFalse(scheduler.reminders.containsKey(event))
-    assertTrue(scheduler.reminders.containsKey(otherEvent))
-    assertFalse(prefs("caregiver_event_reminder_plans").contains("one"))
-    assertEquals("other receipts", prefs("caregiver_event_reminder_plans").getString("two", null))
   }
 
   @Test

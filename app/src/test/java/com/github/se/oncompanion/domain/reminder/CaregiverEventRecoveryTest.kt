@@ -1,4 +1,5 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.domain.reminder
 
@@ -408,7 +409,7 @@ class CaregiverEventRecoveryTest {
   }
 
   @Test
-  fun combinedRecoveryAttemptsBothKinds_andPreservesOutcomePriority() = runTest {
+  fun combinedRecoveryAttemptsEveryKind_andPreservesOutcomePriority() = runTest {
     for ((first, second, expected) in
         listOf(
             Triple(
@@ -443,11 +444,16 @@ class CaregiverEventRecoveryTest {
                 calls++
                 second
               },
+              ReminderRestorer {
+                calls++
+                ReminderRestoration.COMPLETE
+              },
           )
       assertEquals(expected, both.restore())
-      assertEquals(2, calls)
+      assertEquals(3, calls)
     }
     var eventAttempted = false
+    var medicationAttempted = false
     assertEquals(
         ReminderRestoration.RETRY,
         RestoreCaregiverReminders(
@@ -456,13 +462,22 @@ class CaregiverEventRecoveryTest {
                   eventAttempted = true
                   ReminderRestoration.COMPLETE
                 },
+                ReminderRestorer {
+                  medicationAttempted = true
+                  ReminderRestoration.COMPLETE
+                },
             )
             .restore(),
     )
     assertTrue(eventAttempted)
+    assertTrue(medicationAttempted)
     try {
       RestoreCaregiverReminders(
               ReminderRestorer { throw CancellationException() },
+              ReminderRestorer {
+                fail("Cancelled work must stop")
+                ReminderRestoration.COMPLETE
+              },
               ReminderRestorer {
                 fail("Cancelled work must stop")
                 ReminderRestoration.COMPLETE

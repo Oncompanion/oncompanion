@@ -85,6 +85,43 @@ class ReconcileCaregiverMedicationReminders(
             emit(MedicationReminderSync.FAILED)
           }
 
+  /**
+   * Schedules again, after the phone restarts or the app stays closed, [patient]'s reminders still
+   * to come from the [entries] in the phone's cache, or cancels them all unless [enabled]. A
+   * reminder whose medication isn't in the cache keeps its record, since a cache can miss what the
+   * server still has; one whose time passed is never caught up.
+   */
+  fun restore(
+      caregiver: String,
+      patient: JoinedCareCircle,
+      entries: List<Medication>,
+      enabled: Boolean,
+  ): MedicationReminderSync = SessionAccess.immediate {
+    // A restore that outlives a sign-out can't schedule for the account that left
+    if (auth.currentUser?.uid != caregiver) return@immediate MedicationReminderSync.IDLE
+    val saved = plans.read(caregiver).toMutableMap()
+    val ofPatient = saved.keys.filter { it.startsWith(prefix(patient.patientUid)) }
+    if (!enabled) {
+      cancelAll(caregiver, ofPatient, saved)
+      plans.write(caregiver, saved)
+      return@immediate MedicationReminderSync.SYNCHRONIZED
+    }
+    val now = clock.instant()
+    val zone = zoneId ?: ZoneId.systemDefault()
+    val wanted =
+        entries
+            .flatMap { upcoming(caregiver, patient, it, now, zone) }
+            .associateBy { it.key.itemId }
+    val known = entries.map { prefix(patient.patientUid) + "${it.prescriptionId}/${it.id}" }.toSet()
+    for (id in ofPatient.filter { it !in wanted && it.substringBeforeLast('@') in known }) {
+      if (saved.getValue(id).due > now) scheduler.cancel(key(caregiver, id))
+      saved.remove(id)
+    }
+    val blocked = scheduler.scheduleWanted(wanted, saved, repair = true)
+    plans.write(caregiver, saved)
+    if (blocked) MedicationReminderSync.BLOCKED else MedicationReminderSync.SYNCHRONIZED
+  }
+
   @OptIn(ExperimentalCoroutinesApi::class)
   private fun observePatients(
       caregiver: String,
