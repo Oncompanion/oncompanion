@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -43,6 +42,7 @@ import com.github.se.oncompanion.ui.common.CardLink
 import com.github.se.oncompanion.ui.common.LINK_HEIGHT
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeMessageState
+import com.github.se.oncompanion.ui.common.LakeSheet
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
@@ -64,7 +64,7 @@ fun CircleSheet(
     onAddSomeone: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
-  ModalBottomSheet(
+  LakeSheet(
       onDismissRequest = onDismiss,
       // Opens as tall as its content, so all of it shows without scrolling when it fits
       sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
