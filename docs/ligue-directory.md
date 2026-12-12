@@ -16,7 +16,7 @@ For a danger to life or health, right now. Kept apart from the general support b
 | Name | What it is for | How to reach it | When | Official source | Checked |
 |---|---|---|---|---|---|
 | Ambulance (Urgences Santé) | A medical emergency: someone injured or unwell who needs an ambulance or first aid. | Phone **144** | 24/7 | [hug.ch/urgences](https://www.hug.ch/urgences) | 12.12.2026 |
-| HUG adult emergencies | Geneva's emergency department, for any health problem, psychiatric ones included. From 16 years old. | Rue Gabrielle-Perret-Gentil 4, 1205 Genève (no phone: call 144 in an emergency) | 24/7 | [hug.ch/urgences](https://www.hug.ch/urgences) | 12.12.2026 |
+| HUG adult emergencies | Geneva's emergency department, for any health problem, psychiatric ones included. Over 16 years old. | Rue Gabrielle-Perret-Gentil 2, 1205 Genève; phone 022 372 81 20 (in an emergency, call 144) | 24/7 | [hug.ch/urgences](https://www.hug.ch/urgences) | 12.12.2026 |
 | Tox Info Suisse | Poisoning, for example a medication taken twice or by a child. | Phone **145** | 24/7 | [toxinfo.ch](https://www.toxinfo.ch/) | 12.12.2026 |
 | La Main Tendue | Someone to talk to, anonymously, when things get too heavy (a crisis, dark thoughts). | Phone **143**; in English 0800 143 000 | 143: 24/7; English line: 6 to 11 pm | [143.ch](https://www.143.ch/) | 12.12.2026 |
 
