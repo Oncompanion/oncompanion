@@ -353,9 +353,10 @@ class TourScreenTest {
     val tour = listOf(TourStep("bottom", "Planning", "b"), TourStep("top", "Next up", "t"))
     var bottomPart = Rect.Zero
     var topPart = Rect.Zero
+    val viewModel = TourViewModel(tour.size, SavedStateHandle())
     compose.setContent {
       OncompanionTheme {
-        TourScreen(tour, {}, {}, viewModel = TourViewModel(2, SavedStateHandle()), bars = bars) {
+        TourScreen(tour, {}, {}, viewModel = viewModel, bars = bars) {
           Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(100.dp))
             Box(
