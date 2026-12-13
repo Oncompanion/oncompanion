@@ -17,16 +17,47 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Verifies the concurrency fence independently of Firebase or connectivity. */
+/**
+ * Verifies the concurrency fence independently of Firebase or connectivity, and that it keeps the
+ * [SyncStatus] up to date.
+ */
 @RunWith(AndroidJUnit4::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionAccessTest {
+  private val appSyncStatus = SyncStatusProvider.syncStatus
+  private val syncStatus = FakeSyncStatus()
+
+  @Before
+  fun useFakeSyncStatus() {
+    SyncStatusProvider.syncStatus = syncStatus
+  }
+
   @After
   fun restoreGate() {
     SessionAccess.reopen()
+    SyncStatusProvider.syncStatus = appSyncStatus
+  }
+
+  @Test
+  fun aCallThatReturnsRefreshesTheSyncStatus_aFailedOneDoesnt() = runTest {
+    SessionAccess.operation { "saved" }
+    SessionAccess.immediate { "enqueued" }
+    assertEquals(2, syncStatus.refreshes)
+    runCatching { SessionAccess.operation { error("Invalid symptom entry") } }
+    runCatching { SessionAccess.immediate { error("Invalid registration") } }
+    assertEquals(2, syncStatus.refreshes)
+  }
+
+  @Test
+  fun endingTheSessionResetsTheSyncStatus() {
+    syncStatus.state.value = SyncState.PENDING
+    SessionAccess.block()
+    assertEquals(1, syncStatus.resets)
+    assertEquals(SyncState.SYNCED, syncStatus.state.value)
   }
 
   @Test
