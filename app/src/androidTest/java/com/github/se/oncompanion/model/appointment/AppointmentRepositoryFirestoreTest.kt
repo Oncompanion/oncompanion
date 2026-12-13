@@ -837,6 +837,44 @@ class AppointmentRepositoryFirestoreTest {
     assertEquals(1, rejectedWrites.unseen.value)
   }
 
+  /**
+   * A caregiver's deletion with its notice, made offline: it returns and the appointment is gone
+   * from the phone at once; once back online, both reach the server.
+   */
+  @Test
+  fun aCaregiversOfflineDeletion_andItsNotice_reachTheServerOnceBackOnline(): Unit = runBlocking {
+    val time = Instant.parse("2026-10-16T13:30:00Z")
+    val id = repository.addAppointment(uid, appointment("2026-10-16T13:30:00Z"))
+    acknowledgeWrites()
+    val carolUid = carolMayEditThePlanning()
+    EmulatorTestData.signIn("appointment-editor")
+    requireNotNull(storedAppointment(id))
+
+    db.disableNetwork().await()
+    try {
+      assertReturnsWithoutServer("deleteAppointment") {
+        repository.deleteAppointment(
+            uid,
+            id,
+            deletionNotice(id, carolUid, "Oncology consultation", time),
+        )
+      }
+      withTimeout(10_000) { repository.observeAppointment(uid, id).first { it == null } }
+      assertFalse(collection().document(id).get(Source.CACHE).await().exists())
+    } finally {
+      db.enableNetwork().await()
+    }
+    acknowledgeWrites()
+    assertFalse(serverDocument(id).exists())
+    assertEquals(0, rejectedWrites.unseen.value)
+
+    EmulatorTestData.signIn("appointment-owner")
+    val notice = ownersNotification("APPOINTMENT_DELETED_$id")
+    assertEquals("Carol", notice.getString("actorFirstName"))
+    assertEquals(listOf("Oncology consultation"), notice.get("title"))
+    assertEquals(time, notice.getTimestamp("date")!!.toInstant())
+  }
+
   @Test
   fun aNoticeThatIsntThisAppointmentsDeletion_isRefusedLocally_andNothingIsDeleted(): Unit =
       runBlocking {

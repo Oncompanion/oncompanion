@@ -15,14 +15,20 @@ import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
+import com.github.se.oncompanion.model.user.Role
+import com.github.se.oncompanion.model.user.UserProfile
+import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.DeletePhase
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.*
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.*
 import org.junit.*
@@ -631,6 +637,7 @@ class AppointmentDetailViewModelTest {
   private fun viewModelOf(
       followed: FollowedPatient,
       appointments: AppointmentRepository = repository,
+      profiles: UserProfileRepository = followed.profiles,
   ) =
       AppointmentDetailViewModel(
           "visit",
@@ -638,8 +645,17 @@ class AppointmentDetailViewModelTest {
           followed.auth,
           patientUid = "patient",
           resolveSection = followed.sectionAccess,
-          profileRepository = followed.profiles,
+          profileRepository = profiles,
       )
+
+  /** The caregiver's profile, read only once [nameRead] completes, as a slow first read. */
+  private fun slowProfiles(followed: FollowedPatient, nameRead: CompletableDeferred<Unit>) =
+      object : UserProfileRepository by followed.profiles {
+        override fun observeProfile(uid: String): Flow<UserProfile?> = flow {
+          nameRead.await()
+          emitAll(followed.profiles.observeProfile(uid))
+        }
+      }
 
   @Test
   fun allowedCaregiver_deletesThePatientsAppointment_afterConfirming() =
@@ -698,6 +714,92 @@ class AppointmentDetailViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(appointment), repository.appointments("patient"))
+        assertTrue(repository.deletionNotices.isEmpty())
+      }
+
+  @Test
+  fun caregiverLosingDeleteAccess_whileTheirNameIsRead_queuesNoDeletionNorNotice() =
+      runTest(dispatcher) {
+        repository.seed("patient", appointment)
+        val followed = allowedCaregiver()
+        val nameRead = CompletableDeferred<Unit>()
+        val vm = viewModelOf(followed, profiles = slowProfiles(followed, nameRead))
+        advanceUntilIdle()
+        vm.requestDelete()
+        vm.confirmDelete()
+        advanceUntilIdle()
+
+        // The patient turns the switch off while the caregiver's name is read
+        followed.shares(CarePermission.PLANNING, canAdd = setOf(CarePermission.PLANNING))
+        advanceUntilIdle()
+        nameRead.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(repository.deleteRequests.isEmpty())
+        assertTrue(repository.deletionNotices.isEmpty())
+        assertEquals(listOf(appointment), repository.appointments("patient"))
+        assertFalse(vm.canLeaveAfterDeletion())
+        // The page shows the appointment again, without Delete
+        assertEquals(appointment, (vm.uiState.value as AppointmentDetailUiState.Loaded).appointment)
+        assertFalse(vm.uiState.value.canDelete)
+        assertFalse(vm.uiState.value.isDeleteDialogShown)
+      }
+
+  @Test
+  fun caregiverSigningOut_whileTheirNameIsRead_queuesNoDeletionNorNotice() =
+      runTest(dispatcher) {
+        repository.seed("patient", appointment)
+        val followed = allowedCaregiver()
+        val nameRead = CompletableDeferred<Unit>()
+        val vm = viewModelOf(followed, profiles = slowProfiles(followed, nameRead))
+        advanceUntilIdle()
+        vm.requestDelete()
+        vm.confirmDelete()
+        advanceUntilIdle()
+
+        followed.auth.signOut()
+        advanceUntilIdle()
+        nameRead.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(repository.deleteRequests.isEmpty())
+        assertTrue(repository.deletionNotices.isEmpty())
+        assertFalse(vm.canLeaveAfterDeletion())
+      }
+
+  @Test
+  fun anotherCaregiverSigningIn_whileTheNameIsRead_queuesNoDeletionNorNotice() =
+      runTest(dispatcher) {
+        repository.seed("patient", appointment)
+        val followed = allowedCaregiver()
+        // A second member of the circle, with the same rights, on the same phone
+        val planning = setOf(CarePermission.PLANNING)
+        followed.circle.setMembers(
+            "patient",
+            listOf("caregiver" to "Sam", "dana" to "Dana").map { (uid, name) ->
+              CareCircleMember(
+                  uid = uid,
+                  firstName = name,
+                  permissions = planning,
+                  canAdd = planning,
+                  canEditAndDelete = planning,
+              )
+            },
+        )
+        followed.profiles.seed(UserProfile("dana", Role.CAREGIVER, firstName = "Dana"))
+        val nameRead = CompletableDeferred<Unit>()
+        val vm = viewModelOf(followed, profiles = slowProfiles(followed, nameRead))
+        advanceUntilIdle()
+        vm.requestDelete()
+        vm.confirmDelete()
+        advanceUntilIdle()
+
+        followed.auth.signInWithGoogle("dana")
+        advanceUntilIdle()
+        nameRead.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(repository.deleteRequests.isEmpty())
         assertTrue(repository.deletionNotices.isEmpty())
       }
 
