@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -93,7 +94,7 @@ class HospitalProfileTest {
         .performScrollTo()
         .performTextInput("Manual hospital")
     compose.onNodeWithTag(C.Tag.hospital_search).performScrollTo().assertIsNotEnabled()
-    compose.onNodeWithTag(C.Tag.edit_profile_save).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.edit_profile_save).assertIsDisplayed().performClick()
 
     // A local-only assertion can pass just before obsolete rules roll the write back.
     runBlocking {
@@ -119,7 +120,7 @@ class HospitalProfileTest {
     compose.onNodeWithTag(C.Tag.hospital_search).performScrollTo().assertIsNotEnabled()
     compose
         .onNodeWithTag(C.Tag.edit_profile_save)
-        .performScrollTo()
+        .assertIsDisplayed()
         .assertIsEnabled()
         .performClick()
     runBlocking {
@@ -175,7 +176,7 @@ class HospitalProfileTest {
         .assertIsNotEnabled()
         .performTouchInput { click() }
     compose.onNodeWithTag(C.Tag.hospital_results).assertDoesNotExist()
-    compose.onNodeWithTag(C.Tag.edit_profile_save).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.edit_profile_save).assertIsDisplayed().performClick()
     compose.onNodeWithTag(C.Tag.profile_hospital).performScrollTo().assertIsDisplayed()
     compose.onNodeWithText("Manual hospital").assertIsDisplayed()
     runBlocking { assertEquals("Manual hospital", repository.getCachedProfile(uid)!!.hospital) }
@@ -188,7 +189,7 @@ class HospitalProfileTest {
         .performTextClearance()
     compose
         .onNodeWithTag(C.Tag.edit_profile_save)
-        .performScrollTo()
+        .assertIsDisplayed()
         .assertIsEnabled()
         .performClick()
     compose.onNodeWithTag(C.Tag.profile_hospital).assertDoesNotExist()

@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -22,20 +23,19 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.oncompanion.R
@@ -48,10 +48,14 @@ import com.github.se.oncompanion.ui.common.HospitalFieldViewModel
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeTextField
+import com.github.se.oncompanion.ui.common.LakeTopAppBar
+import com.github.se.oncompanion.ui.common.PaperLakeStatusBar
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.onboarding.CancerTypeField
+import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** Owns no navigation controller: save and cancellation return through the host's callbacks. */
 @Composable
@@ -125,20 +129,30 @@ fun EditProfileContent(
   // A short screen (a phone held sideways) lets the top bar scroll with the form: with the
   // keyboard open, a fixed one would leave no room for the field being typed
   val topBarScrolls = isCompactHeight() && state.status == EditProfileStatus.READY
+  val openedAt = remember { LocalTime.now() }
+  val scrollState = rememberScrollState()
   Scaffold(
-      // Ends the screen at the keyboard (the activity is adjustResize): Save can be scrolled to
+      // Keeps the form and its actions above the keyboard (the activity is adjustResize).
       modifier = modifier.testTag(C.Tag.edit_profile_screen).imePadding(),
-      topBar = { if (!topBarScrolls) EditProfileTopBar(state, onBack) },
+      topBar = {
+        if (topBarScrolls) PaperLakeStatusBar(openedAt)
+        else EditProfileTopBar(state, onBack, openedAt)
+      },
   ) { padding ->
     if (state.status == EditProfileStatus.READY) {
       Column(
-          modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
+          modifier =
+              Modifier.fillMaxSize()
+                  .padding(padding)
+                  .then(if (topBarScrolls) Modifier.verticalScroll(scrollState) else Modifier)
       ) {
         // The Scaffold already keeps the content clear of the status bar
-        if (topBarScrolls) EditProfileTopBar(state, onBack, WindowInsets(0))
+        if (topBarScrolls) EditProfileTopBar(state, onBack, openedAt, WindowInsets(0))
         Column(
-            modifier = Modifier.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier =
+                (if (topBarScrolls) Modifier else Modifier.weight(1f).verticalScroll(scrollState))
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
           val missing = state.firstName.isBlank()
           LakeTextField(
@@ -203,6 +217,17 @@ fun EditProfileContent(
                 modifier = Modifier.testTag(C.Tag.edit_profile_save_error),
             )
           }
+        }
+        Column(
+            Modifier.fillMaxWidth()
+                .padding(
+                    start = Spacing.lg,
+                    end = Spacing.lg,
+                    top = Spacing.md,
+                    bottom = Spacing.xl,
+                ),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
           LakeButton(
               text = stringResource(R.string.edit_profile_save),
               onClick = onSave,
@@ -222,7 +247,7 @@ fun EditProfileContent(
       }
     } else {
       Box(
-          Modifier.fillMaxSize().padding(padding).padding(24.dp),
+          Modifier.fillMaxSize().padding(padding).padding(Spacing.xl),
           contentAlignment = Alignment.Center,
       ) {
         when (state.status) {
@@ -263,10 +288,13 @@ fun EditProfileContent(
 private fun EditProfileTopBar(
     state: EditProfileUiState,
     onBack: () -> Unit,
+    time: LocalTime,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
 ) {
-  MediumTopAppBar(
-      title = { Text(stringResource(R.string.edit_profile_title)) },
+  LakeTopAppBar(
+      time = time,
+      modifier = Modifier.testTag(C.Tag.edit_profile_top_bar),
+      title = stringResource(R.string.edit_profile_title),
       navigationIcon = {
         IconButton(
             onClick = onBack,

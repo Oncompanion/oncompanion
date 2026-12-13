@@ -1,6 +1,3 @@
-// Co-authored-by: ChatGPT <noreply@openai.com>
-// Co-authored-by: Claude Code <noreply@anthropic.com>
-
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
@@ -8,7 +5,6 @@
 package com.github.se.oncompanion.ui.profile
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,20 +13,17 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,13 +31,13 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.oncompanion.R
@@ -53,16 +46,20 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.auth.GoogleCredentialProvider
 import com.github.se.oncompanion.ui.auth.SignOutDialog
 import com.github.se.oncompanion.ui.auth.rememberGoogleCredentialProvider
+import com.github.se.oncompanion.ui.common.BoatTone
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeMessageState
+import com.github.se.oncompanion.ui.common.LakeTopAppBar
+import com.github.se.oncompanion.ui.common.MemberBoat
 import com.github.se.oncompanion.ui.common.MessageArea
+import com.github.se.oncompanion.ui.common.PaperLakeStatusBar
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.common.rememberAppDateFormatter
 import com.github.se.oncompanion.ui.onboarding.cancerTypeText
 import com.github.se.oncompanion.ui.theme.Spacing
+import java.time.LocalTime
 import java.time.ZoneId
-import java.util.Locale
 
 private val memberSinceFormatter
   @Composable get() = rememberAppDateFormatter("MMM yyyy")
@@ -131,9 +128,12 @@ fun ProfileContent(
   }
   val compact = isCompactHeight()
   val bodyModifier = if (compact) Modifier.fillMaxWidth() else Modifier.fillMaxSize()
+  val openedAt = remember { LocalTime.now() }
   Scaffold(
       modifier = modifier.testTag(C.Tag.profile_screen),
-      topBar = { if (!compact) ProfileTopBar(onBack, signingOut) },
+      topBar = {
+        if (compact) PaperLakeStatusBar(openedAt) else ProfileTopBar(onBack, signingOut, openedAt)
+      },
   ) { innerPadding ->
     // On short windows the toolbar, details and actions share one scroll, as in Edit Profile.
     Column(
@@ -141,7 +141,7 @@ fun ProfileContent(
             .padding(innerPadding)
             .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
     ) {
-      if (compact) ProfileTopBar(onBack, signingOut, WindowInsets(0))
+      if (compact) ProfileTopBar(onBack, signingOut, openedAt, WindowInsets(0))
       Box(if (compact) Modifier.fillMaxWidth() else Modifier.weight(1f)) {
         when (profile) {
           ProfileUiState.Loading -> ProfileLoading(modifier = bodyModifier)
@@ -172,23 +172,33 @@ fun ProfileContent(
           ProfileUiState.SignOutComplete -> Unit
         }
       }
-      if (profile is ProfileUiState.Loaded) {
-        LakeButton(
-            text = stringResource(R.string.edit_profile_title),
-            onClick = onEdit,
-            enabled = !signingOut,
-            modifier =
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(C.Tag.profile_edit),
-        )
-      }
-      if (profile != ProfileUiState.SignedOut && profile != ProfileUiState.SignOutComplete) {
-        LakeButton(
-            text = stringResource(R.string.profile_sign_out),
-            onClick = onSignOut,
-            style = LakeButtonStyle.Text,
-            enabled = !signingOut,
-            modifier = Modifier.fillMaxWidth().padding(16.dp).testTag(C.Tag.profile_sign_out),
-        )
+      Column(
+          Modifier.fillMaxWidth()
+              .padding(
+                  start = Spacing.lg,
+                  end = Spacing.lg,
+                  top = Spacing.md,
+                  bottom = Spacing.xl,
+              ),
+          verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+      ) {
+        if (profile is ProfileUiState.Loaded) {
+          LakeButton(
+              text = stringResource(R.string.edit_profile_title),
+              onClick = onEdit,
+              enabled = !signingOut,
+              modifier = Modifier.fillMaxWidth().testTag(C.Tag.profile_edit),
+          )
+        }
+        if (profile != ProfileUiState.SignedOut && profile != ProfileUiState.SignOutComplete) {
+          LakeButton(
+              text = stringResource(R.string.profile_sign_out),
+              onClick = onSignOut,
+              style = LakeButtonStyle.Text,
+              enabled = !signingOut,
+              modifier = Modifier.fillMaxWidth().testTag(C.Tag.profile_sign_out),
+          )
+        }
       }
     }
   }
@@ -199,11 +209,14 @@ fun ProfileContent(
 private fun ProfileTopBar(
     onBack: () -> Unit,
     signingOut: Boolean,
+    time: LocalTime,
     insets: WindowInsets = TopAppBarDefaults.windowInsets,
 ) {
-  MediumTopAppBar(
+  LakeTopAppBar(
+      time = time,
+      modifier = Modifier.testTag(C.Tag.profile_top_bar),
       windowInsets = insets,
-      title = { Text(stringResource(R.string.profile_screen_title)) },
+      title = stringResource(R.string.profile_screen_title),
       navigationIcon = {
         IconButton(
             onClick = onBack,
@@ -230,111 +243,104 @@ private fun ProfileDetailsContent(
       modifier =
           modifier
               .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-              .padding(horizontal = 16.dp, vertical = 24.dp),
-      verticalArrangement = Arrangement.spacedBy(24.dp),
+              .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+      verticalArrangement = Arrangement.spacedBy(Spacing.md),
   ) {
-    Surface(
+    Row(
         modifier = Modifier.fillMaxWidth().testTag(C.Tag.profile_header),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-      Row(
-          modifier = Modifier.padding(20.dp),
-          horizontalArrangement = Arrangement.spacedBy(16.dp),
-          verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Box(
-            modifier =
-                Modifier.size(56.dp)
-                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
-                    .testTag(C.Tag.profile_initial),
-            contentAlignment = Alignment.Center,
-        ) {
-          Text(
-              text = details.firstName.take(1).uppercase(Locale.ENGLISH),
-              style = MaterialTheme.typography.titleLarge,
-              color = MaterialTheme.colorScheme.onPrimaryContainer,
-          )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          val memberLabel =
-              details.memberSince?.let {
-                stringResource(
-                    R.string.profile_member_since,
-                    memberSinceFormatter.format(it.atZone(ZoneId.systemDefault())),
-                )
-              } ?: stringResource(R.string.profile_member)
-          Text(
-              text =
-                  listOfNotNull(details.firstName, details.familyName?.takeIf(String::isNotBlank))
-                      .joinToString(" "),
-              style = MaterialTheme.typography.titleLarge,
-              modifier = Modifier.testTag(C.Tag.profile_name),
-          )
-          Text(
-              text = memberLabel,
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.testTag(C.Tag.profile_member_since),
-          )
-        }
+      MemberBoat(details.firstName, BoatTone.DAWN, Modifier.testTag(C.Tag.profile_initial))
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+        val memberLabel =
+            details.memberSince?.let {
+              stringResource(
+                  R.string.profile_member_since,
+                  memberSinceFormatter.format(it.atZone(ZoneId.systemDefault())),
+              )
+            } ?: stringResource(R.string.profile_member)
+        Text(
+            text =
+                listOfNotNull(details.firstName, details.familyName?.takeIf(String::isNotBlank))
+                    .joinToString(" "),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.testTag(C.Tag.profile_name),
+        )
+        Text(
+            text = memberLabel,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(C.Tag.profile_member_since),
+        )
       }
     }
 
     Column(
         modifier = Modifier.fillMaxWidth().testTag(C.Tag.profile_information),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
       Text(
           text = stringResource(R.string.profile_personal_information),
           style = MaterialTheme.typography.titleMedium,
       )
-      ProfileField(
-          label = stringResource(R.string.profile_first_name),
-          value = details.firstName,
-          testTag = C.Tag.profile_first_name,
-      )
-      details.familyName?.takeIf(String::isNotBlank)?.let { familyName ->
-        ProfileField(
-            label = stringResource(R.string.profile_family_name),
-            value = familyName,
-            testTag = C.Tag.profile_family_name,
-        )
-      }
-      details.dateOfBirth?.let { dateOfBirth ->
-        ProfileField(
-            label = stringResource(R.string.profile_date_of_birth),
-            value = dateOfBirthText(dateOfBirth),
-            testTag = C.Tag.profile_date_of_birth,
-        )
-      }
-      details.email?.takeIf(String::isNotBlank)?.let { email ->
-        ProfileField(
-            label = stringResource(R.string.profile_email),
-            value = email,
-            testTag = C.Tag.profile_email,
-        )
-      }
-      details.hospital?.takeIf(String::isNotBlank)?.let { hospital ->
-        ProfileField(
-            label = stringResource(R.string.profile_hospital),
-            value = hospital,
-            testTag = C.Tag.profile_hospital,
-        )
-      }
-      details.cancerType?.takeIf(String::isNotBlank)?.let { cancerType ->
-        ProfileField(
-            label = stringResource(R.string.cancer_type_label),
-            value = cancerTypeText(cancerType),
-            testTag = C.Tag.profile_cancer_type,
-        )
+      Surface(
+          modifier = Modifier.testTag(C.Tag.profile_information_card),
+          shape = MaterialTheme.shapes.large,
+          color = MaterialTheme.colorScheme.surfaceContainerLowest,
+      ) {
+        Column(Modifier.padding(vertical = Spacing.xxs)) {
+          ProfileField(
+              label = stringResource(R.string.profile_first_name),
+              value = details.firstName,
+              testTag = C.Tag.profile_first_name,
+              divider = false,
+          )
+          details.familyName?.takeIf(String::isNotBlank)?.let { familyName ->
+            ProfileField(
+                label = stringResource(R.string.profile_family_name),
+                value = familyName,
+                testTag = C.Tag.profile_family_name,
+            )
+          }
+          details.dateOfBirth?.let { dateOfBirth ->
+            ProfileField(
+                label = stringResource(R.string.profile_date_of_birth),
+                value = dateOfBirthText(dateOfBirth),
+                testTag = C.Tag.profile_date_of_birth,
+            )
+          }
+          details.email?.takeIf(String::isNotBlank)?.let { email ->
+            ProfileField(
+                label = stringResource(R.string.profile_email),
+                value = email,
+                testTag = C.Tag.profile_email,
+            )
+          }
+          details.hospital?.takeIf(String::isNotBlank)?.let { hospital ->
+            ProfileField(
+                label = stringResource(R.string.profile_hospital),
+                value = hospital,
+                testTag = C.Tag.profile_hospital,
+            )
+          }
+          details.cancerType?.takeIf(String::isNotBlank)?.let { cancerType ->
+            ProfileField(
+                label = stringResource(R.string.cancer_type_label),
+                value = cancerTypeText(cancerType),
+                testTag = C.Tag.profile_cancer_type,
+            )
+          }
+        }
       }
     }
+
     Surface(
         onClick = { onSettings(details.role) },
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        modifier = Modifier.fillMaxWidth().testTag(C.Tag.profile_settings),
+        modifier =
+            Modifier.fillMaxWidth().padding(top = Spacing.md).testTag(C.Tag.profile_settings),
     ) {
       Row(Modifier.padding(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -355,17 +361,20 @@ private fun ProfileDetailsContent(
 }
 
 @Composable
-private fun ProfileField(label: String, value: String, testTag: String) {
+private fun ProfileField(label: String, value: String, testTag: String, divider: Boolean = true) {
+  if (divider) HorizontalDivider(Modifier.padding(horizontal = Spacing.lg))
   Column(
-      modifier = Modifier.fillMaxWidth().testTag(testTag),
-      verticalArrangement = Arrangement.spacedBy(4.dp),
+      modifier =
+          Modifier.fillMaxWidth()
+              .testTag(testTag)
+              .padding(horizontal = Spacing.lg, vertical = Spacing.sm + Spacing.xxs),
   ) {
+    Text(text = value, style = MaterialTheme.typography.titleMedium)
     Text(
         text = label,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Text(text = value, style = MaterialTheme.typography.bodyLarge)
   }
 }
 
@@ -375,7 +384,7 @@ private fun ProfileMessage(
     testTag: String,
     modifier: Modifier = Modifier,
 ) {
-  Box(modifier = modifier.padding(24.dp), contentAlignment = Alignment.Center) {
+  Box(modifier = modifier.padding(Spacing.xl), contentAlignment = Alignment.Center) {
     Text(
         text = message,
         style = MaterialTheme.typography.bodyLarge,
@@ -387,7 +396,7 @@ private fun ProfileMessage(
 
 @Composable
 private fun ProfileLoading(modifier: Modifier = Modifier) {
-  Box(modifier = modifier.padding(24.dp), contentAlignment = Alignment.Center) {
+  Box(modifier = modifier.padding(Spacing.xl), contentAlignment = Alignment.Center) {
     CircularProgressIndicator(Modifier.testTag(C.Tag.profile_loading))
   }
 }
