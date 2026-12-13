@@ -2,7 +2,6 @@
 
 package com.github.se.oncompanion.ui.symptom
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -21,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -50,8 +49,11 @@ import com.github.se.oncompanion.model.symptom.Severity
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.common.LINK_HEIGHT
 import com.github.se.oncompanion.ui.common.LakeFilterChip
+import com.github.se.oncompanion.ui.common.LinkAction
 import com.github.se.oncompanion.ui.theme.Spacing
+import com.github.se.oncompanion.ui.theme.lakeColors
 import kotlin.math.roundToInt
 
 private const val MIN_INTENSITY = SymptomEntry.MIN_INTENSITY
@@ -213,24 +215,27 @@ private fun StrengthSlider(
           style = MaterialTheme.typography.titleMedium,
           modifier = Modifier.weight(1f).semantics { heading() },
       )
-      // Clear takes its room before there is a value too, unseen and unread, so the question
-      // doesn't wrap differently once the first value is set
-      Text(
-          text = stringResource(R.string.symptom_add_intensity_clear),
-          style = MaterialTheme.typography.labelLarge,
-          color = MaterialTheme.colorScheme.primary,
-          modifier =
-              if (strength != null)
-                  Modifier.minimumInteractiveComponentSize()
-                      .clickable(role = Role.Button, onClick = onClear)
-                      .padding(start = Spacing.sm)
-                      .testTag(C.Tag.symptom_add_intensity_clear)
-              else
-                  Modifier.minimumInteractiveComponentSize()
-                      .padding(start = Spacing.sm)
-                      .alpha(0f)
-                      .clearAndSetSemantics {},
-      )
+      val clear = stringResource(R.string.symptom_add_intensity_clear)
+      if (strength != null) {
+        LinkAction(
+            label = clear,
+            color = MaterialTheme.lakeColors.primaryText,
+            onClick = onClear,
+            modifier = Modifier.testTag(C.Tag.symptom_add_intensity_clear),
+        )
+      } else {
+        // Clear takes its room before there is a value too, as wide and tall as the action, unseen
+        // and unread, so the question doesn't wrap differently once the first value is set
+        Text(
+            text = clear,
+            style = MaterialTheme.typography.labelLarge,
+            modifier =
+                Modifier.heightIn(min = LINK_HEIGHT)
+                    .padding(horizontal = Spacing.sm)
+                    .alpha(0f)
+                    .clearAndSetSemantics {},
+        )
+      }
     }
 
     // The longest value and the prompt are laid out unseen, so whichever takes more lines (large
