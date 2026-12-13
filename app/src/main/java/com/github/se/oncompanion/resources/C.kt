@@ -339,6 +339,7 @@ object C {
     const val symptom_voice_not_now = "symptom_voice_not_now"
     const val symptom_voice_downloading = "symptom_voice_downloading"
     const val symptom_voice_online_only = "symptom_voice_online_only"
+    const val symptom_add_intensity_scale = "symptom_add_intensity_scale"
     // Symptoms summary
     const val symptom_summary_screen = "symptom_summary_screen"
     const val symptom_summary_loading = "symptom_summary_loading"
@@ -840,6 +841,7 @@ object C {
     const val prescription_scan_camera_off = "prescription_scan_camera_off"
     const val prescription_scan_enter_manually_button = "prescription_scan_enter_manually_button"
     const val prescription_scan_open_settings_button = "prescription_scan_open_settings_button"
+    const val prescription_scan_capture_error = "prescription_scan_capture_error"
     const val prescription_scan_capture_button = "prescription_scan_capture_button"
     const val prescription_scan_capturing = "prescription_scan_capturing"
     const val prescription_scan_framing_guide = "prescription_scan_framing_guide"

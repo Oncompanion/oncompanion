@@ -465,13 +465,14 @@ class AddSymptomViewModelTest {
   }
 
   @Test
-  fun refreshNow_updatesTheTime_andSaysWhenTheNextMinuteStarts() {
+  fun refreshNow_updatesNow_butNotTheTimeLogged_andSaysWhenTheNextMinuteStarts() {
     val viewModel = viewModel()
     current = now.plusSeconds(80)
 
     val untilNextMinute = viewModel.refreshNow()
 
     assertEquals(today.atTime(14, 1, 20), viewModel.state.now)
+    assertEquals(now.atZone(zurich), viewModel.state.startedAt)
     assertEquals(Duration.ofSeconds(40), untilNextMinute)
   }
 
@@ -548,19 +549,57 @@ class AddSymptomViewModelTest {
       }
 
   @Test
-  fun save_withoutDayTimeStrengthsOrNotes_isTheMomentOfSaving_withNothingElse() =
+  fun save_withoutDayTimeStrengthsOrNotes_isWhenTheFormOpened_withNothingElse() =
       runTest(dispatcher) {
-        val viewModel = formWith(SymptomType.NAUSEA)
-        viewModel.onNotesChange("  ")
+        // Opened at 14:00; just before midnight, saved the next day; and at 02:30 in Zurich on 25
+        // October 2026, which happens twice: the second one (winter time)
+        val openings = listOf(now, at(today, 23, 59), Instant.parse("2026-10-25T01:30:00Z"))
+        for (opened in openings) {
+          current = opened
+          val symptoms = FakeSymptomRepository(clock = { current })
+          val viewModel = viewModel(symptoms = symptoms)
+          viewModel.toggleType(SymptomType.NAUSEA)
+          viewModel.onNotesChange("  ")
+          // Three minutes on the form, the screen refreshing it each minute
+          repeat(3) {
+            current = current.plusSeconds(60)
+            viewModel.refreshNow()
+          }
 
-        current = now.plusSeconds(200)
+          save(viewModel)
+
+          val entry = symptoms.symptoms(uid).single()
+          assertEquals("$opened", opened, entry.occurredAt)
+          assertNull("$opened", entry.intensity)
+          assertEquals("$opened", emptyMap<SymptomType, Int>(), entry.strengths)
+          assertNull("$opened", entry.notes)
+        }
+      }
+
+  @Test
+  fun aTimeChosenAfterMidnight_isOnTheDayTheFormShows() {
+    // Opened at 23:58, the form still shows that day at 00:01
+    current = at(today, 23, 58)
+    val viewModel = viewModel()
+    current = at(today.plusDays(1), 0, 1)
+    viewModel.refreshNow()
+
+    viewModel.onTimeChange(LocalTime.of(23, 50))
+
+    assertEquals(today, viewModel.state.date)
+    assertFalse(viewModel.state.isInFuture)
+  }
+
+  @Test
+  fun aDayChosenWithoutATime_isAtTheTimeTheFormOpened() =
+      runTest(dispatcher) {
+        val viewModel = formWith(SymptomType.PAIN)
+        current = now.plusSeconds(300)
+        viewModel.onDateChange(today.minusDays(2))
+
         save(viewModel)
 
-        val entry = savedEntry()
-        assertEquals(now.plusSeconds(200), entry.occurredAt)
-        assertNull(entry.intensity)
-        assertEquals(emptyMap<SymptomType, Int>(), entry.strengths)
-        assertNull(entry.notes)
+        assertEquals(at(today.minusDays(2), 14, 0), savedEntry().occurredAt)
       }
 
   @Test
@@ -672,6 +711,7 @@ class AddSymptomViewModelTest {
         assertEquals(
             AddSymptomUiState(
                 now = today.atTime(14, 0),
+                startedAt = now.atZone(zurich),
                 types = listOf(SymptomType.FATIGUE),
                 strengthOf = SymptomType.FATIGUE,
                 save = SavePhase.SAVED,
@@ -688,6 +728,7 @@ class AddSymptomViewModelTest {
   private fun freshCheckIn(picked: SymptomType?) =
       AddSymptomUiState(
           now = LocalDateTime.ofInstant(current, zurich),
+          startedAt = current.atZone(zurich),
           types = listOfNotNull(picked),
           strengthOf = picked,
           canDictate = true,
@@ -2222,6 +2263,7 @@ class AddSymptomViewModelTest {
       patient: FollowedPatient = editor(),
       writes: SymptomRepository = symptoms,
       profiles: UserProfileRepository = patient.profiles,
+      notifier: NotificationRepository = notifications,
   ): AddSymptomViewModel {
     symptoms.seed("patient", entry)
     return viewModel(
@@ -2229,6 +2271,7 @@ class AddSymptomViewModelTest {
             patientUid = "patient",
             symptoms = writes,
             profiles = profiles,
+            notifier = notifier,
             signedIn = patient.auth,
             resolveSection = patient.sectionAccess,
         )
@@ -2357,7 +2400,7 @@ class AddSymptomViewModelTest {
       }
 
   @Test
-  fun caregiver_editsThePatientsSymptom_signedAsEditor_keepingWhoAddedIt_notifyingNobody() =
+  fun caregiver_editsThePatientsSymptom_signedAsEditor_keepingWhoAddedIt() =
       runTest(dispatcher) {
         val viewModel = caregiverEditing(logged.copy(addedBy = "bob", addedByName = "Bob"))
         assertEquals(logged.types, viewModel.state.types)
@@ -2373,7 +2416,55 @@ class AddSymptomViewModelTest {
         assertEquals("Sam", saved.editedByName)
         assertEquals("bob", saved.addedBy)
         assertEquals("Bob", saved.addedByName)
-        // Only a new symptom is announced to the patient
+      }
+
+  @Test
+  fun caregiver_editingASymptom_notifiesThePatientOnce_afterTheEditIsSaved() =
+      runTest(dispatcher) {
+        var strengthsWhenNotified: Map<SymptomType, Int>? = null
+        val notifier =
+            object : NotificationRepository by notifications {
+              override suspend fun notify(recipientUid: String, notification: CircleNotification) {
+                strengthsWhenNotified = repository.symptoms("patient").single().strengths
+                notifications.notify(recipientUid, notification)
+              }
+            }
+        val viewModel = caregiverEditing(notifier = notifier)
+
+        viewModel.onStrengthChange(6)
+        save(viewModel)
+
+        val sent = notifications.notificationsOf("patient").single()
+        assertEquals(NotificationKind.SYMPTOM_EDITED, sent.kind)
+        assertEquals(logged.id, sent.itemId)
+        assertEquals("caregiver", sent.actorUid)
+        assertEquals("Sam", sent.actorFirstName)
+        assertEquals(1, notifications.notifyCalls)
+        assertEquals(mapOf(SymptomType.FATIGUE to 6), strengthsWhenNotified)
+      }
+
+  @Test
+  fun caregiver_eachEdit_notifiesAgain() =
+      runTest(dispatcher) {
+        for (strength in listOf(6, 7)) {
+          val viewModel = caregiverEditing(repository.symptoms("patient").singleOrNull() ?: logged)
+          viewModel.onStrengthChange(strength)
+          save(viewModel)
+        }
+
+        assertEquals(2, notifications.notifyCalls)
+      }
+
+  @Test
+  fun caregiver_anEditThatFails_notifiesNobody() =
+      runTest(dispatcher) {
+        val viewModel = caregiverEditing()
+        repository.writeError = IllegalStateException("disk full")
+
+        viewModel.onStrengthChange(6)
+        save(viewModel)
+
+        assertEquals(AddSymptomError.SAVE_FAILED, viewModel.state.error)
         assertEquals(0, notifications.notifyCalls)
       }
 
@@ -2389,6 +2480,8 @@ class AddSymptomViewModelTest {
         assertEquals(mapOf(SymptomType.FATIGUE to 2), saved.strengths)
         assertNull(saved.editedBy)
         assertNull(saved.editedByName)
+        // The patient's own edit is news to nobody
+        assertEquals(0, notifications.notifyCalls)
       }
 
   @Test

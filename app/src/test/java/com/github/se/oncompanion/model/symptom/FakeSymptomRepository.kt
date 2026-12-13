@@ -2,6 +2,8 @@
 
 package com.github.se.oncompanion.model.symptom
 
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.RejectingServer
 import java.time.Instant
@@ -25,7 +27,8 @@ import kotlinx.coroutines.flow.update
  * - [observeSymptom] emits the entry (or null), then every change.
  * - [updateSymptom] requires a non-blank ID and [SymptomEntry.isValid] at `clock()`, replaces the
  *   entry keeping its `createdAt` and who added it, and does nothing if it doesn't exist.
- * - [deleteSymptom] removes the entry, and does nothing if it doesn't exist.
+ * - [deleteSymptom] requires a valid deletion notice of the entry, if any, removes the entry, and
+ *   does nothing if it doesn't exist. It keeps the notice sent with it in [deletionNotices].
  *
  * Test hooks: [observeError] and [writeError] simulate failures, [symptomsNeverAnswer] a journal
  * that hasn't been read yet, [serverRejectsWrites] and [rejectPendingWrites] a server that rejects
@@ -121,8 +124,20 @@ class FakeSymptomRepository(
     }
   }
 
-  override suspend fun deleteSymptom(uid: String, id: String) {
+  /** The notices sent with each deletion, in order: the patient's uid and the notice. */
+  val deletionNotices = mutableListOf<Pair<String, CircleNotification>>()
+
+  override suspend fun deleteSymptom(uid: String, id: String, notice: CircleNotification?) {
     writeError?.let { throw it }
+    require(
+        notice == null ||
+            (notice.isValid() &&
+                notice.kind == NotificationKind.SYMPTOM_DELETED &&
+                notice.itemId == id)
+    ) {
+      "Invalid deletion notice"
+    }
+    notice?.let { deletionNotices += uid to it }
     server.saving(store.value)
     store.update { current -> current + (uid to current[uid].orEmpty() - id) }
   }
