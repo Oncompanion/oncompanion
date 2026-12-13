@@ -6,7 +6,11 @@ import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -14,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.directory.DirectoryGroup
 import com.github.se.oncompanion.model.directory.LigueDirectory
 import com.github.se.oncompanion.resources.C
@@ -68,6 +73,37 @@ class HelpContactsScreenTest {
   }
 
   @Test
+  fun eachCard_showsExactlyItsEntrysDetails_inOrder_insideItsGroup() {
+    setContent()
+    val context = compose.activity
+    for (entry in entries) {
+      val tag = C.Tag.helpContactsEntry(entry.id)
+      compose
+          .onNode(
+              hasTestTag(tag) and
+                  hasAnyAncestor(hasTestTag(C.Tag.helpContactsGroup(entry.group.name)))
+          )
+          .assertExists()
+      // Every optional detail that is missing shows nothing, not an empty line
+      val expected =
+          listOfNotNull(
+              context.getString(entry.name),
+              context.getString(entry.purpose),
+              entry.phone?.let { phone ->
+                entry.phoneNote?.let {
+                  context.getString(R.string.help_contacts_phone_note, phone, context.getString(it))
+                } ?: phone
+              },
+              entry.email,
+              entry.address,
+              entry.hours?.let(context::getString),
+              entry.phone?.let { context.getString(R.string.help_contacts_call, it) },
+          )
+      assertEquals(entry.id, expected, textsUnder(tag))
+    }
+  }
+
+  @Test
   fun callGivesTheEntrysNumber_andBackLeaves() {
     val called = mutableListOf<String>()
     var backs = 0
@@ -111,6 +147,14 @@ class HelpContactsScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun portraitAt200Percent_keepsEveryCallAndBackReachable() = checkLargeText()
+
+  /** The texts under the node tagged [tag], in the order they are drawn. */
+  private fun textsUnder(tag: String): List<String> {
+    fun texts(node: SemanticsNode): List<String> =
+        node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text } +
+            node.children.flatMap(::texts)
+    return texts(compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode())
+  }
 
   private fun checkLargeText() {
     compose.setContent {
