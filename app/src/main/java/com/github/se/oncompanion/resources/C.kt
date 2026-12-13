@@ -339,6 +339,7 @@ object C {
     const val symptom_voice_not_now = "symptom_voice_not_now"
     const val symptom_voice_downloading = "symptom_voice_downloading"
     const val symptom_voice_online_only = "symptom_voice_online_only"
+    const val symptom_add_intensity_scale = "symptom_add_intensity_scale"
     // Symptoms summary
     const val symptom_summary_screen = "symptom_summary_screen"
     const val symptom_summary_loading = "symptom_summary_loading"

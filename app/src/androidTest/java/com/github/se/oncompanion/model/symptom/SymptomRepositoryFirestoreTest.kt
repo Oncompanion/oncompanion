@@ -3,6 +3,10 @@
 package com.github.se.oncompanion.model.symptom
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.domain.notification.NotifyThePatient
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.notification.NotificationRepositoryFirestore
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
@@ -10,7 +14,9 @@ import com.github.se.oncompanion.utils.assertPermissionDenied
 import com.github.se.oncompanion.utils.assertReturnsOffline
 import com.github.se.oncompanion.utils.assertReturnsWithoutServer
 import com.github.se.oncompanion.utils.assertSameContent
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
 import java.time.Instant
@@ -695,14 +701,8 @@ class SymptomRepositoryFirestoreTest {
 
   // ---- a caregiver the patient lets edit and delete ----
 
-  /**
-   * A caregiver the patient lets edit and delete symptoms signs their edit; the patient's next edit
-   * removes their name.
-   */
-  @Test
-  fun caregiverEdit_isSigned_andThePatientsNextEditRemovesTheName(): Unit = runBlocking {
-    val id = repository.addSymptom(aliceUid, fatigue())
-    awaitServerAck()
+  /** Carol, in Alice's circle, may add to, edit and delete Alice's symptoms. Returns her uid. */
+  private suspend fun carolMayEditAlicesSymptoms(): String {
     val carolUid = EmulatorTestData.createUser("symptom-editor")
     EmulatorTestData.replaceRawDocument(
         "users/$aliceUid/circle",
@@ -714,12 +714,38 @@ class SymptomRepositoryFirestoreTest {
             "canEditAndDelete": {"arrayValue": {"values": [{"stringValue": "SYMPTOMS"}]}},
             "inviteCode": {"stringValue": "ABCDEFGHJK"}}""",
     )
+    return carolUid
+  }
+
+  /** Alice's symptom [id] as the server stores it. */
+  private suspend fun serverSymptom(id: String): DocumentSnapshot =
+      withTimeout(10_000) {
+        db.collection(symptomsPath(aliceUid)).document(id).get(Source.SERVER).await()
+      }
+
+  /** Alice's notification [id] as the server has it, read as Alice. */
+  private suspend fun alicesNotification(id: String): DocumentSnapshot =
+      withTimeout(10_000) {
+        db.collection("users/$aliceUid/notifications").document(id).get(Source.SERVER).await()
+      }
+
+  /**
+   * A caregiver the patient lets edit and delete symptoms signs their edit, at the server's time;
+   * the patient's next edit removes their name and keeps the time.
+   */
+  @Test
+  fun caregiverEdit_isSigned_andThePatientsNextEditRemovesTheName(): Unit = runBlocking {
+    val id = repository.addSymptom(aliceUid, fatigue())
+    awaitServerAck()
+    val carolUid = carolMayEditAlicesSymptoms()
     EmulatorTestData.signIn("symptom-editor")
     val edited = fatigue().copy(id = id, intensity = 4, editedBy = carolUid, editedByName = "Carol")
     repository.updateSymptom(aliceUid, edited)
     awaitServerAck()
     assertEquals(0, rejectedWrites.unseen.value)
     assertSameContent(edited, observeOnce(id))
+    val editedAt = serverSymptom(id).getTimestamp(SymptomRepositoryFirestore.FIELD_EDITED_AT)
+    assertNotNull("edited at the server's time", editedAt)
 
     EmulatorTestData.signIn("alice")
     repository.updateSymptom(aliceUid, fatigue().copy(id = id, intensity = 2))
@@ -729,5 +755,118 @@ class SymptomRepositoryFirestoreTest {
     assertNull(stored.editedBy)
     assertNull(stored.editedByName)
     assertEquals(2, stored.intensity)
+    assertEquals(editedAt, serverSymptom(id).getTimestamp("editedAt"))
   }
+
+  @Test
+  fun eachCaregiverEdit_tellsAlice_againButNotOnARetry(): Unit = runBlocking {
+    val id = repository.addSymptom(aliceUid, fatigue())
+    awaitServerAck()
+    val carolUid = carolMayEditAlicesSymptoms()
+    val notify = NotifyThePatient(NotificationRepositoryFirestore(db))
+    val news = "SYMPTOM_EDITED_$id"
+    val sent = mutableListOf<Timestamp?>()
+    for (intensity in listOf(4, 5)) {
+      EmulatorTestData.signIn("symptom-editor")
+      val edited =
+          fatigue()
+              .copy(id = id, intensity = intensity, editedBy = carolUid, editedByName = "Carol")
+      notify.saveThenNotify(aliceUid, NotificationKind.SYMPTOM_EDITED, carolUid, "Carol") {
+        repository.updateSymptom(aliceUid, edited)
+        id
+      }
+      awaitServerAck()
+      EmulatorTestData.signIn("alice")
+      val notification = alicesNotification(news)
+      assertEquals("Carol", notification.getString("actorFirstName"))
+      sent += notification.getTimestamp("createdAt")
+    }
+    // The second edit, newer, came again
+    assertTrue(sent[1]!! > sent[0]!!)
+
+    // Sending it again without a newer edit is refused, and only logged
+    EmulatorTestData.signIn("symptom-editor")
+    notify(aliceUid, NotificationKind.SYMPTOM_EDITED, id, carolUid, "Carol")
+    awaitServerAck()
+    EmulatorTestData.signIn("alice")
+    assertEquals(sent[1], alicesNotification(news).getTimestamp("createdAt"))
+    assertEquals(0, rejectedWrites.unseen.value)
+  }
+
+  /** Carol's notice of deleting Alice's symptom [id], with its [title] and [date]. */
+  private fun deletionNotice(
+      id: String,
+      carolUid: String,
+      title: List<String>,
+      date: Instant,
+  ) =
+      CircleNotification(
+          kind = NotificationKind.SYMPTOM_DELETED,
+          itemId = id,
+          actorUid = carolUid,
+          actorFirstName = "Carol",
+          createdAt = Instant.now(),
+          title = title,
+          date = date,
+      )
+
+  @Test
+  fun aCaregiversDeletion_andItsNotice_areOneWrite_acceptedOrRefusedTogether(): Unit = runBlocking {
+    val kept = repository.addSymptom(aliceUid, fatigue())
+    val deleted = repository.addSymptom(aliceUid, hiccups())
+    awaitServerAck()
+    val carolUid = carolMayEditAlicesSymptoms()
+    EmulatorTestData.signIn("symptom-editor")
+
+    // A notice that doesn't copy the symptom: the server refuses the deletion too
+    repository.deleteSymptom(
+        aliceUid,
+        kept,
+        deletionNotice(kept, carolUid, listOf("NAUSEA"), fatigue().occurredAt),
+    )
+    awaitRejectionReported()
+    assertTrue(serverSymptom(kept).exists())
+
+    val hiccups = hiccups()
+    repository.deleteSymptom(
+        aliceUid,
+        deleted,
+        deletionNotice(
+            deleted,
+            carolUid,
+            listOf("HEADACHE", "OTHER", "Hiccups"),
+            hiccups.occurredAt,
+        ),
+    )
+    awaitServerAck()
+    assertFalse(serverSymptom(deleted).exists())
+
+    EmulatorTestData.signIn("alice")
+    val notice = alicesNotification("SYMPTOM_DELETED_$deleted")
+    assertEquals("Carol", notice.getString("actorFirstName"))
+    assertEquals(listOf("HEADACHE", "OTHER", "Hiccups"), notice.get("title"))
+    assertEquals(hiccups.occurredAt, notice.getTimestamp("date")!!.toInstant())
+    assertFalse(alicesNotification("SYMPTOM_DELETED_$kept").exists())
+    // Only the refused one was reported
+    assertEquals(1, rejectedWrites.unseen.value)
+  }
+
+  @Test
+  fun aNoticeThatIsntThisSymptomsDeletion_isRefusedLocally_andNothingIsDeleted(): Unit =
+      runBlocking {
+        val id = repository.addSymptom(aliceUid, fatigue())
+        awaitServerAck()
+        val notice = deletionNotice(id, "carol", listOf("FATIGUE"), fatigue().occurredAt)
+
+        for (wrong in
+            listOf(
+                notice.copy(itemId = "another"),
+                notice.copy(kind = NotificationKind.PRESCRIPTION_DELETED),
+                notice.copy(title = emptyList()),
+            )) {
+          val result = runCatching { repository.deleteSymptom(aliceUid, id, wrong) }
+          assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+        }
+        assertTrue(serverSymptom(id).exists())
+      }
 }
