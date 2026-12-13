@@ -39,6 +39,8 @@ import com.github.se.oncompanion.ui.navigation.Tab
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -58,6 +60,7 @@ class ScanFlowTest {
   private val application: Application = ApplicationProvider.getApplicationContext()
   private val uid = "patient"
   private val recognizer = FakeTextRecognizer()
+  private val camera = FakeScanCamera()
   private val medications = FakeMedicationRepository()
 
   private val appAuth = AuthRepositoryProvider.repository
@@ -72,7 +75,7 @@ class ScanFlowTest {
     AuthRepositoryProvider.repository = auth
     MedicationRepositoryProvider.repository = medications
     TextRecognizerProvider.recognizer = recognizer
-    ScanCameraProvider.newCamera = { FakeScanCamera() }
+    ScanCameraProvider.newCamera = { camera }
     shadowOf(application).grantPermissions(Manifest.permission.CAMERA)
   }
 
@@ -174,13 +177,18 @@ class ScanFlowTest {
   }
 
   @Test
-  fun closingTheReviewSavesNothing() {
+  fun backFromReviewDeletesPhotoWithoutSaving() {
     scan(sheet(1))
     waitFor(hasTestTag(C.Tag.prescription_form_screen))
+    assertEquals(1, camera.photos.size)
+    val photo = camera.photos.single()
+    assertTrue("The handoff keeps the photo while the review form is open", photo.exists())
 
     compose.onNodeWithTag(C.Tag.prescription_form_back_button).performClick()
 
+    // Returning to the list keeps the graph alive: its disposal must not mask missing cleanup.
     waitFor(hasTestTag(C.Tag.prescriptions_screen))
+    assertFalse("Back from the review deletes its photo", photo.exists())
     assertEquals(emptyList<Any>(), medications.prescriptionsOf(uid))
   }
 
