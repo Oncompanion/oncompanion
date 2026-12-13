@@ -12,6 +12,8 @@ import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomEntry
@@ -23,6 +25,7 @@ import com.github.se.oncompanion.ui.common.DeletePhase
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -294,7 +297,7 @@ class SymptomDetailViewModelTest {
     var deletes = 0
     val slow =
         object : SymptomRepository by repository {
-          override suspend fun deleteSymptom(uid: String, id: String) {
+          override suspend fun deleteSymptom(uid: String, id: String, notice: CircleNotification?) {
             deletes++
             deleted.await()
             repository.deleteSymptom(uid, id)
@@ -429,6 +432,7 @@ class SymptomDetailViewModelTest {
           patientUid = "patient",
           resolveSection = patient.sectionAccess,
           careCircleRepository = patient.circle,
+          profileRepository = patient.profiles,
       )
 
   @Test
@@ -541,6 +545,65 @@ class SymptomDetailViewModelTest {
     assertTrue(repository.symptoms("patient").isEmpty())
   }
 
+  @Test
+  fun caregiversDeletion_tellsThePatient_whatAndWhen_signedWithTheirProfileName() {
+    val named = fatigue.copy(types = listOf(SymptomType.OTHER, SymptomType.NAUSEA))
+    val entries =
+        listOf(
+            // Its types in the order stored, then the name of "Other", always last
+            named.copy(otherName = "Hiccups") to listOf("OTHER", "NAUSEA", "Hiccups"),
+            named.copy(otherName = null) to listOf("OTHER", "NAUSEA", ""),
+            fatigue to listOf("FATIGUE"),
+        )
+    for ((entry, title) in entries) {
+      repository.deletionNotices.clear()
+      repository.seed("patient", entry)
+      val vm = followedViewModel(allowedCaregiver())
+      vm.requestDelete()
+      vm.confirmDelete()
+      idle()
+
+      assertEquals(DeletePhase.DELETED, vm.uiState.value.delete)
+      val (patientUid, notice) = repository.deletionNotices.single()
+      assertEquals("patient", patientUid)
+      assertEquals(NotificationKind.SYMPTOM_DELETED, notice.kind)
+      assertEquals("s1", notice.itemId)
+      assertEquals("caregiver", notice.actorUid)
+      assertEquals("Sam", notice.actorFirstName)
+      assertEquals(title, notice.title)
+      assertEquals(entry.occurredAt, notice.date)
+    }
+  }
+
+  @Test
+  fun caregiversDeletion_ofASymptomAlreadyGoneFromThePhone_writesNothing() {
+    repository.seed("patient", fatigue)
+    var gone = false
+    // The page still shows it, but the phone no longer has it when the deletion reads it
+    val symptoms =
+        object : SymptomRepository by repository {
+          override fun observeSymptom(uid: String, id: String): Flow<SymptomEntry?> =
+              if (gone) flowOf(null) else repository.observeSymptom(uid, id)
+        }
+    val vm = followedViewModel(allowedCaregiver(), symptoms)
+    vm.requestDelete()
+    gone = true
+    vm.confirmDelete()
+    idle()
+
+    assertEquals(listOf(fatigue), repository.symptoms("patient"))
+    assertTrue(repository.deletionNotices.isEmpty())
+  }
+
+  @Test
+  fun patientsOwnDeletion_tellsNobody() {
+    confirmingDelete().confirmDelete()
+    idle()
+
+    assertTrue(repository.symptoms("alice").isEmpty())
+    assertTrue(repository.deletionNotices.isEmpty())
+  }
+
   /** A delete result from lost access cannot reopen a dialog or navigate away. */
   @Test
   fun caregiverDeleteResultAfterRevocationIsIgnored() {
@@ -550,7 +613,11 @@ class SymptomDetailViewModelTest {
       val release = CompletableDeferred<Unit>()
       val slow =
           object : SymptomRepository by repository {
-            override suspend fun deleteSymptom(uid: String, id: String) {
+            override suspend fun deleteSymptom(
+                uid: String,
+                id: String,
+                notice: CircleNotification?,
+            ) {
               release.await()
               if (fail) error("Write failed")
             }
