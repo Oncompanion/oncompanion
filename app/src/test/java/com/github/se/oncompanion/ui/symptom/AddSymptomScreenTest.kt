@@ -586,8 +586,13 @@ class AddSymptomScreenTest {
     assertEquals(listOf("strength=1", "strength=8"), events)
   }
 
-  /** Where the slider draws the stop of [intensity], on a track [width] pixels wide. */
-  private fun androidx.compose.ui.test.TouchInjectionScope.stopX(intensity: Int): Float {
+  /**
+   * Where the slider draws the stop of [intensity], on a track [width] pixels wide, or a point
+   * between two stops for a fractional one.
+   */
+  private fun androidx.compose.ui.test.TouchInjectionScope.stopX(intensity: Float): Float {
+    // Half the 24 dp round handle, stated here rather than read from the slider, so a change there
+    // shows up as a tap on the wrong stop
     val inset = 12.dp.toPx()
     return inset + (intensity - 1) / 9f * (width - 2 * inset)
   }
@@ -599,10 +604,25 @@ class AddSymptomScreenTest {
     // The first, one in between, and the last
     for (stop in listOf(1, 4, 10)) {
       show(filled)
-      tapTrack { stopX(stop) }
+      tapTrack { stopX(stop.toFloat()) }
     }
 
     assertEquals(listOf("strength=1", "strength=4", "strength=10"), events)
+  }
+
+  @Test
+  fun tappingBetweenTwoStopsWhileNotSet_setsTheCloserOne() {
+    setContent(filled)
+
+    // Just before and just after halfway, at both ends of the track, where a wrong inset moves
+    // the stops the most
+    val taps = listOf(1.45f to 1, 1.55f to 2, 9.45f to 9, 9.55f to 10)
+    for ((between, _) in taps) {
+      show(filled)
+      tapTrack { stopX(between) }
+    }
+
+    assertEquals(taps.map { (_, closer) -> "strength=$closer" }, events)
   }
 
   @Test
@@ -610,7 +630,7 @@ class AddSymptomScreenTest {
     setContent(filled)
 
     scrolledTo(C.Tag.symptom_add_intensity_track).performTouchInput {
-      down(Offset(stopX(1), centerY))
+      down(Offset(stopX(1f), centerY))
       moveTo(Offset(width / 2f, centerY))
       moveTo(Offset(width.toFloat(), centerY))
       up()
