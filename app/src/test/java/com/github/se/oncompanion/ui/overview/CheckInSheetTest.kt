@@ -486,17 +486,17 @@ class CheckInSheetTest {
   }
 
   @Test
-  fun whileOpen_theTimeFollowsTheClock_andATimeItPassesCanBeSaved() {
+  fun whileOpen_theTimeStaysWhenTheSheetOpened_andATimeTheClockPassesCanBeSaved() {
     val clock = MovingClock(morning.toInstant(ZoneOffset.UTC))
     val overview = overview(clock)
     tapCheckInTile(SymptomType.NAUSEA)
     val whenRow = node(C.Tag.overview_check_in_sheet_when).performScrollTo()
     whenRow.assertTextContains(context.getString(R.string.overview_check_in_sheet_now, "9:30 AM"))
 
-    // Ten minutes later, at the next tick
+    // Ten minutes later, at the next tick: the time logged doesn't move under the patient
     clock.now = morning.plusMinutes(10).toInstant(ZoneOffset.UTC)
     composeTestRule.mainClock.advanceTimeBy(60_000)
-    whenRow.assertTextContains(context.getString(R.string.overview_check_in_sheet_now, "9:40 AM"))
+    whenRow.assertTextContains(context.getString(R.string.overview_check_in_sheet_now, "9:30 AM"))
 
     // A time still to come can't be saved, until the clock passes it
     composeTestRule.runOnIdle { overview.checkIn.onTimeChange(LocalTime.of(9, 45)) }

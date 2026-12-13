@@ -54,8 +54,8 @@ internal fun WhenField(
 ) {
   var picker by rememberSaveable { mutableStateOf(WhenPicker.NONE) }
   val today = uiState.now.toLocalDate()
-  val date = uiState.date ?: today
-  val time = uiState.time ?: uiState.now.toLocalTime()
+  val date = uiState.date ?: uiState.startedAt.toLocalDate()
+  val time = uiState.time ?: uiState.startedAt.toLocalTime()
 
   ClickableReadOnlyField(
       value =
@@ -112,7 +112,7 @@ internal fun WhenPickers(
   when (picker) {
     WhenPicker.DATE ->
         DayPickerDialog(
-            date = uiState.date ?: today,
+            date = uiState.date ?: uiState.startedAt.toLocalDate(),
             onConfirm = {
               onDateChange(it)
               onPickerChange(WhenPicker.TIME)
@@ -131,7 +131,7 @@ internal fun WhenPickers(
         )
     WhenPicker.TIME ->
         TimePickerDialog(
-            time = uiState.time ?: uiState.now.toLocalTime(),
+            time = uiState.time ?: uiState.startedAt.toLocalTime(),
             onConfirm = {
               onTimeChange(it)
               onPickerChange(WhenPicker.NONE)
@@ -153,9 +153,9 @@ internal fun WhenPickers(
 }
 
 /**
- * Keeps "now" current while the form or the check-in sheet is on screen, for the time shown and the
+ * Keeps "now" current while the form or the check-in sheet is on screen, for the day labels and the
  * check that the chosen time isn't later: refreshes when it comes back, then each time a new minute
- * starts. Stops while it's hidden.
+ * starts. Stops while it's hidden. The time the symptom is logged at doesn't move.
  */
 @Composable
 internal fun KeepNowCurrent(viewModel: AddSymptomViewModel) {

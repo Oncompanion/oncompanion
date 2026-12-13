@@ -352,9 +352,11 @@ class AddSymptomScreenTest {
             filled.copy(date = today.minusDays(1)) to "$yesterday · 2:00 PM",
             // A day of another year shows the year
             filled.copy(date = LocalDate.of(2025, 10, 4)) to "Oct 4, 2025 · 2:00 PM",
-            // The time shown follows the state's now
-            empty.copy(now = today.atTime(9, 41)) to
+            // The time shown is when the form opened, however late it is now
+            empty.copy(startedAt = today.atTime(9, 41).atZone(zone)) to
                 "${string(R.string.symptom_journal_today)} · 9:41 AM",
+            empty.copy(now = today.atTime(14, 3)) to
+                "${string(R.string.symptom_journal_today)} · 2:00 PM",
         )
     setContent(empty)
     for ((state, shown) in cases) {
@@ -589,7 +591,8 @@ class AddSymptomScreenTest {
 
   @Test
   fun tappingWhen_picksTheDay_thenTheTime_startingOnTheChosenOnes() {
-    setContent(filled)
+    // Opened at 2 PM and still open after midnight: the pickers start when the form opened
+    setContent(filled.copy(now = today.plusDays(1).atTime(0, 3)))
 
     scrolledTo(C.Tag.symptom_add_when).performClick()
     node(C.Tag.symptom_add_date_picker).assertExists()
