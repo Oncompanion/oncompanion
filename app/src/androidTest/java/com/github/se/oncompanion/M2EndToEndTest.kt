@@ -180,8 +180,8 @@ class M2EndToEndTest {
 
   /**
    * The patient lets the caregiver edit and delete symptoms, the caregiver edits the patient's
-   * entry and deletes their own, then the patient takes back editing and deleting but keeps sharing
-   * and adding.
+   * entry and deletes their own, which the patient is told of, then the patient takes back editing
+   * and deleting but keeps sharing and adding.
    */
   @Test
   fun patientLetsTheCaregiverEditAndDeleteSymptoms_thenTakesItBack() {
@@ -211,6 +211,23 @@ class M2EndToEndTest {
 
     // The patient sees the edit, signed with the name they gave the member, on their own entry
     journey.signIn(patient, journey.patientGreeting())
+    // They learn of both in "Your circle": the deleted entry by its symptom, with nothing to open,
+    // and the edited one as it is now, with its link
+    val deleted = cardOf(NotificationKind.SYMPTOM_DELETED)
+    ui.open(C.Tag.circle_button, deleted)
+    ui.waitFor(
+            hasText(compose.activity.getString(R.string.symptom_type_nausea)) and
+                hasAnyAncestor(deleted)
+        )
+        .assertIsDisplayed()
+    compose.onNode(opensNewsOf(NotificationKind.SYMPTOM_DELETED), true).assertDoesNotExist()
+    ui.waitFor(
+        hasText(compose.activity.getString(R.string.symptom_type_fatigue), substring = true) and
+            hasAnyAncestor(cardOf(NotificationKind.SYMPTOM_EDITED))
+    )
+    compose.onNode(opensNewsOf(NotificationKind.SYMPTOM_EDITED), true).assertExists()
+    androidx.test.espresso.Espresso.pressBack()
+    ui.waitFor(hasTestTag(C.Tag.circle_sheet), gone = true)
     openSymptoms(asPatient = true)
     // Once the journal has loaded, the deleted entry is gone for the patient too
     assertSymptom("FATIGUE", editedNotes)

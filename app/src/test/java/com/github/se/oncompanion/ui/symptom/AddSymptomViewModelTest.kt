@@ -2263,6 +2263,7 @@ class AddSymptomViewModelTest {
       patient: FollowedPatient = editor(),
       writes: SymptomRepository = symptoms,
       profiles: UserProfileRepository = patient.profiles,
+      notifier: NotificationRepository = notifications,
   ): AddSymptomViewModel {
     symptoms.seed("patient", entry)
     return viewModel(
@@ -2270,6 +2271,7 @@ class AddSymptomViewModelTest {
             patientUid = "patient",
             symptoms = writes,
             profiles = profiles,
+            notifier = notifier,
             signedIn = patient.auth,
             resolveSection = patient.sectionAccess,
         )
@@ -2398,7 +2400,7 @@ class AddSymptomViewModelTest {
       }
 
   @Test
-  fun caregiver_editsThePatientsSymptom_signedAsEditor_keepingWhoAddedIt_notifyingNobody() =
+  fun caregiver_editsThePatientsSymptom_signedAsEditor_keepingWhoAddedIt() =
       runTest(dispatcher) {
         val viewModel = caregiverEditing(logged.copy(addedBy = "bob", addedByName = "Bob"))
         assertEquals(logged.types, viewModel.state.types)
@@ -2414,7 +2416,55 @@ class AddSymptomViewModelTest {
         assertEquals("Sam", saved.editedByName)
         assertEquals("bob", saved.addedBy)
         assertEquals("Bob", saved.addedByName)
-        // Only a new symptom is announced to the patient
+      }
+
+  @Test
+  fun caregiver_editingASymptom_notifiesThePatientOnce_afterTheEditIsSaved() =
+      runTest(dispatcher) {
+        var strengthsWhenNotified: Map<SymptomType, Int>? = null
+        val notifier =
+            object : NotificationRepository by notifications {
+              override suspend fun notify(recipientUid: String, notification: CircleNotification) {
+                strengthsWhenNotified = repository.symptoms("patient").single().strengths
+                notifications.notify(recipientUid, notification)
+              }
+            }
+        val viewModel = caregiverEditing(notifier = notifier)
+
+        viewModel.onStrengthChange(6)
+        save(viewModel)
+
+        val sent = notifications.notificationsOf("patient").single()
+        assertEquals(NotificationKind.SYMPTOM_EDITED, sent.kind)
+        assertEquals(logged.id, sent.itemId)
+        assertEquals("caregiver", sent.actorUid)
+        assertEquals("Sam", sent.actorFirstName)
+        assertEquals(1, notifications.notifyCalls)
+        assertEquals(mapOf(SymptomType.FATIGUE to 6), strengthsWhenNotified)
+      }
+
+  @Test
+  fun caregiver_eachEdit_notifiesAgain() =
+      runTest(dispatcher) {
+        for (strength in listOf(6, 7)) {
+          val viewModel = caregiverEditing(repository.symptoms("patient").singleOrNull() ?: logged)
+          viewModel.onStrengthChange(strength)
+          save(viewModel)
+        }
+
+        assertEquals(2, notifications.notifyCalls)
+      }
+
+  @Test
+  fun caregiver_anEditThatFails_notifiesNobody() =
+      runTest(dispatcher) {
+        val viewModel = caregiverEditing()
+        repository.writeError = IllegalStateException("disk full")
+
+        viewModel.onStrengthChange(6)
+        save(viewModel)
+
+        assertEquals(AddSymptomError.SAVE_FAILED, viewModel.state.error)
         assertEquals(0, notifications.notifyCalls)
       }
 
@@ -2430,6 +2480,8 @@ class AddSymptomViewModelTest {
         assertEquals(mapOf(SymptomType.FATIGUE to 2), saved.strengths)
         assertNull(saved.editedBy)
         assertNull(saved.editedByName)
+        // The patient's own edit is news to nobody
+        assertEquals(0, notifications.notifyCalls)
       }
 
   @Test
