@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsProperties.StateDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -175,6 +176,10 @@ class AddSymptomScreenTest {
     scrolledTo(C.Tag.symptom_add_when).assert(hasText(text))
   }
 
+  /** A node TalkBack skips, as the text under the question repeats what the slider says. */
+  private val hiddenFromTalkBack =
+      SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility)
+
   /** Taps the strength track [x] pixels from its left edge, as computed from its size. */
   private fun tapTrack(x: androidx.compose.ui.test.TouchInjectionScope.() -> Float) {
     scrolledTo(C.Tag.symptom_add_intensity_track).performTouchInput { click(Offset(x(), centerY)) }
@@ -213,6 +218,7 @@ class AddSymptomScreenTest {
     // Before it's set, the slider says how to rate it and, to TalkBack, that rating is optional
     scrolledTo(C.Tag.symptom_add_intensity_value)
         .assertTextEquals(string(R.string.symptom_add_intensity_prompt))
+        .assert(hiddenFromTalkBack)
     node(C.Tag.symptom_add_intensity)
         .assert(
             SemanticsMatcher.expectValue(StateDescription, "Optional rating from 1 to 10, not set")
@@ -228,7 +234,9 @@ class AddSymptomScreenTest {
 
     // Once set, it says how severe it is, and offers to clear it
     show(filled.copy(strengths = mapOf(SymptomType.FATIGUE to 6)))
-    scrolledTo(C.Tag.symptom_add_intensity_value).assertTextEquals("6/10 · Moderate")
+    scrolledTo(C.Tag.symptom_add_intensity_value)
+        .assertTextEquals("6/10 · Moderate")
+        .assert(hiddenFromTalkBack)
     node(C.Tag.symptom_add_intensity)
         .assert(SemanticsMatcher.expectValue(StateDescription, "6/10 · Moderate"))
     scrolledTo(C.Tag.symptom_add_intensity_clear).assertIsDisplayed()

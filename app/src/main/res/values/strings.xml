@@ -332,7 +332,7 @@
     <!-- Over the strength slider until the user sets a strength, which is optional -->
     <string name="symptom_add_intensity_prompt">Tap the scale to rate it</string>
     <!-- What TalkBack says of the strength slider until a strength is set: its lowest and highest values -->
-    <string name="symptom_add_intensity_not_set">Optional rating from %1$d to %2$d, not set</string>
+    <string name="symptom_add_intensity_unset_description">Optional rating from %1$d to %2$d, not set</string>
     <!-- The start of the scale under the strength slider: its lowest value and its severity, e.g. "1 · Mild" -->
     <string name="symptom_add_scale_start">%1$d · %2$s</string>
     <!-- The end of the scale under the strength slider: its severity and its highest value, e.g. "Severe · 10". A no-break space keeps the number with its dot when the label wraps -->

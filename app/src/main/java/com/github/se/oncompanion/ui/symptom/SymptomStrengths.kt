@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
@@ -206,7 +207,11 @@ private fun StrengthSlider(
   }
   val stateText =
       valueText
-          ?: stringResource(R.string.symptom_add_intensity_not_set, MIN_INTENSITY, MAX_INTENSITY)
+          ?: stringResource(
+              R.string.symptom_add_intensity_unset_description,
+              MIN_INTENSITY,
+              MAX_INTENSITY,
+          )
 
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -255,7 +260,11 @@ private fun StrengthSlider(
           text = valueText ?: prompt,
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.testTag(C.Tag.symptom_add_intensity_value),
+          // TalkBack hears the value, or that rating is optional, from the slider itself: not
+          // twice, and without "Tap", as a screen reader moves a slider by swiping
+          modifier =
+              Modifier.semantics { hideFromAccessibility() }
+                  .testTag(C.Tag.symptom_add_intensity_value),
       )
     }
 
@@ -271,7 +280,8 @@ private fun StrengthSlider(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StrengthTrack(strength: Int?, stateText: String, onStrengthChange: (Int) -> Unit) {
-  // The track is light teal where it isn't picked; "Not set" shows all of it so, without a handle
+  // The track is light teal where it isn't picked; before a strength is set, all of it is, with no
+  // handle
   val inactive = MaterialTheme.colorScheme.primaryContainer
   val colors =
       if (strength == null)
@@ -281,9 +291,9 @@ private fun StrengthTrack(strength: Int?, stateText: String, onStrengthChange: (
               inactiveTrackColor = inactive,
           )
       else SliderDefaults.colors(inactiveTrackColor = inactive)
-  // While "Not set" the slider sits on 1 and ignores a touch there, as nothing changes for it: a
-  // touch closest to 1 sets it here. The touch isn't taken away, so the slider still follows a
-  // drag, and it handles every other touch itself
+  // Before a strength is set, the slider sits on 1 and ignores a touch there, as nothing changes
+  // for it: a touch closest to 1 sets it here. The touch isn't taken away, so the slider still
+  // follows a drag, and it handles every other touch itself
   val currentStrength by rememberUpdatedState(strength)
   val currentOnStrengthChange by rememberUpdatedState(onStrengthChange)
   val interactionSource = remember { MutableInteractionSource() }
@@ -328,7 +338,8 @@ private fun StrengthTrack(strength: Int?, stateText: String, onStrengthChange: (
             Modifier.fillMaxWidth()
                 .semantics {
                   stateDescription = stateText
-                  // Screen readers can set 1 too, which the slider would ignore while "Not set"
+                  // Screen readers can set 1 too, which the slider would ignore before a strength
+                  // is set
                   if (strength == null) {
                     setProgress { target ->
                       onStrengthChange(target.roundToInt().coerceIn(MIN_INTENSITY, MAX_INTENSITY))
