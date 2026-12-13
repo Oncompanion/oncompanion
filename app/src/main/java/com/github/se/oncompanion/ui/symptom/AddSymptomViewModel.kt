@@ -944,34 +944,36 @@ class AddSymptomViewModel(
 
   /**
    * Logs or updates [entry] in the journal it belongs to. A caregiver's goes in the patient's
-   * journal, signed with who added or edited it. Returns false, saving nothing, if the account
-   * changed while the caregiver's name was read.
+   * journal, signed with who added or edited it, and tells the patient once saved. Returns false,
+   * saving nothing, if the account changed while the caregiver's name was read.
    */
   private suspend fun store(uid: String, entry: SymptomEntry, attempt: Int): Boolean {
-    val owner = patientUid ?: uid
-    val signed =
-        if (patientUid == null) entry
-        else {
-          val name = caregiverName(uid)
-          // Reading the name can take a while: the account may have changed meanwhile
-          currentCoroutineContext().ensureActive()
-          val currentUid = authRepository.signedInUid(TAG)
-          val canWrite =
-              if (caregiverForm) editAccess.permitsCurrent(currentUid, uid, attempt)
-              else currentUid == uid
-          if (!canWrite) return false
-          if (symptomId != null) entry.copy(editedBy = uid, editedByName = name)
-          else entry.copy(addedBy = uid, addedByName = name)
-        }
-    if (symptomId != null) symptomRepository.updateSymptom(owner, signed)
-    else {
-      // Only a caregiver's new entry is signed as added: the patient's own is news to nobody
-      val name = signed.addedByName
-      if (name == null) symptomRepository.addSymptom(owner, signed)
-      else
-          notifyThePatient.saveThenNotify(owner, NotificationKind.SYMPTOM_LOGGED, uid, name) {
-            symptomRepository.addSymptom(owner, signed)
-          }
+    val patient = patientUid
+    if (patient == null) {
+      // The patient's own entry is news to nobody
+      if (symptomId != null) symptomRepository.updateSymptom(uid, entry)
+      else symptomRepository.addSymptom(uid, entry)
+      return true
+    }
+    val name = caregiverName(uid)
+    // Reading the name can take a while: the account may have changed meanwhile
+    currentCoroutineContext().ensureActive()
+    val currentUid = authRepository.signedInUid(TAG)
+    val canWrite =
+        if (caregiverForm) editAccess.permitsCurrent(currentUid, uid, attempt)
+        else currentUid == uid
+    if (!canWrite) return false
+    if (symptomId != null) {
+      val edited = entry.copy(editedBy = uid, editedByName = name)
+      notifyThePatient.saveThenNotify(patient, NotificationKind.SYMPTOM_EDITED, uid, name) {
+        symptomRepository.updateSymptom(patient, edited)
+        symptomId
+      }
+    } else {
+      val added = entry.copy(addedBy = uid, addedByName = name)
+      notifyThePatient.saveThenNotify(patient, NotificationKind.SYMPTOM_LOGGED, uid, name) {
+        symptomRepository.addSymptom(patient, added)
+      }
     }
     return true
   }

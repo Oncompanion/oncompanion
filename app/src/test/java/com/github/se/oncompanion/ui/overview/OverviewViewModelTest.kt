@@ -19,6 +19,7 @@ import com.github.se.oncompanion.model.medication.FakeTakenDosesRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.TakenDosesRepository
+import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.planning.FakePlanningRepository
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningRepository
@@ -1372,7 +1373,7 @@ class OverviewViewModelTest {
   private class SlowDeletes(val fake: FakeSymptomRepository) : SymptomRepository by fake {
     val gate = CompletableDeferred<Unit>()
 
-    override suspend fun deleteSymptom(uid: String, id: String) {
+    override suspend fun deleteSymptom(uid: String, id: String, notice: CircleNotification?) {
       gate.await()
       fake.deleteSymptom(uid, id)
     }
