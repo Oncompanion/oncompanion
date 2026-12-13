@@ -746,6 +746,60 @@ class AppointmentDetailViewModelTest {
       }
 
   @Test
+  fun caregiverLosingPlanning_whileTheirNameIsRead_queuesNoDeletionNorNotice() =
+      runTest(dispatcher) {
+        // Planning no longer shared, or the caregiver removed from the circle
+        for (patientChange in
+            listOf<FollowedPatient.() -> Unit>({ shares() }, { removesTheCaregiver() })) {
+          repository.seed("patient", appointment)
+          val followed = allowedCaregiver()
+          val nameRead = CompletableDeferred<Unit>()
+          val vm = viewModelOf(followed, profiles = slowProfiles(followed, nameRead))
+          advanceUntilIdle()
+          vm.requestDelete()
+          vm.confirmDelete()
+          advanceUntilIdle()
+
+          followed.patientChange()
+          advanceUntilIdle()
+          nameRead.complete(Unit)
+          advanceUntilIdle()
+
+          assertTrue(repository.deleteRequests.isEmpty())
+          assertTrue(repository.deletionNotices.isEmpty())
+          assertFalse(vm.canLeaveAfterDeletion())
+        }
+      }
+
+  @Test
+  fun caregiversAccessUnknownForAMoment_whileTheirNameIsRead_stillDeletes() =
+      runTest(dispatcher) {
+        // E.g. the circle read again offline: the server decides, as for any offline deletion
+        repository.seed("patient", appointment)
+        val followed = allowedCaregiver()
+        val nameRead = CompletableDeferred<Unit>()
+        val vm = viewModelOf(followed, profiles = slowProfiles(followed, nameRead))
+        advanceUntilIdle()
+        vm.requestDelete()
+        vm.confirmDelete()
+        advanceUntilIdle()
+
+        followed.isUnconfirmed()
+        followed.shares(
+            CarePermission.PLANNING,
+            canAdd = setOf(CarePermission.PLANNING),
+            canEditAndDelete = setOf(CarePermission.PLANNING),
+        )
+        advanceUntilIdle()
+        nameRead.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("patient" to "visit"), repository.deleteRequests)
+        assertEquals(1, repository.deletionNotices.size)
+        assertTrue(vm.canLeaveAfterDeletion())
+      }
+
+  @Test
   fun caregiverSigningOut_whileTheirNameIsRead_queuesNoDeletionNorNotice() =
       runTest(dispatcher) {
         repository.seed("patient", appointment)

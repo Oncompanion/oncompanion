@@ -213,13 +213,10 @@ class AppointmentDetailViewModel(
   private fun confirmPatientDelete(patientUid: String) {
     deletion.confirm(
         signedInUid = { runCatching { authRepository.currentUser?.uid }.getOrNull() },
-        stopObserving = {
-          authentication?.cancel()
-          watchAccessWhileDeleting(patientUid)
-        },
+        stopObserving = { authentication?.cancel() },
         delete = { caregiverUid -> deleteForThePatient(patientUid, caregiverUid) },
         onFailure = {
-          deletionAccess?.cancel()
+          deletionAccess.cancel()
           followPatient(patientUid)
         },
         isCurrent = { !deletionAccessLost },
@@ -227,22 +224,21 @@ class AppointmentDetailViewModel(
   }
 
   /** Watches the caregiver's access while their deletion reads what it needs; see below. */
-  private var deletionAccess: Job? = null
+  private var deletionAccess: Job = Job().apply { cancel() }
 
   /** The caregiver's account or their permission to delete changed during the deletion. */
   private var deletionAccessLost = false
 
   /**
    * While a caregiver's deletion reads their name and the appointment, the page no longer follows
-   * the access (it would show the appointment as missing before it closes): this follows the
-   * account and the permission to delete in its place. Once either changes, the deletion is dropped
-   * before anything is queued, and the page reads the appointment again, which closes the dialog
-   * when deleting is no longer allowed.
+   * the access (it would show the appointment as missing before it closes): this follows
+   * [caregiverUid]'s account and permission to delete in its place. Once either changes, the
+   * deletion is dropped before anything is queued, and the page reads the appointment again, which
+   * closes the dialog when deleting is no longer allowed.
    */
-  private fun watchAccessWhileDeleting(patientUid: String) {
-    val caregiverUid = runCatching { authRepository.currentUser?.uid }.getOrNull()
+  private fun watchAccessWhileDeleting(patientUid: String, caregiverUid: String) {
     deletionAccessLost = false
-    deletionAccess?.cancel()
+    deletionAccess.cancel()
     deletionAccess = viewModelScope.launch {
       combine(
               flow { emitAll(authRepository.observeCurrentUser()) }.map { it?.uid },
@@ -268,12 +264,13 @@ class AppointmentDetailViewModel(
    * permission changed while it was read.
    */
   private suspend fun deleteForThePatient(patient: String, caregiverUid: String) {
+    watchAccessWhileDeleting(patient, caregiverUid)
     val name = caregiverName(caregiverUid)
     // What the patient knew of it, from this device: the server checks it is what it deletes
     val saved = repository.observeAppointment(patient, appointmentId).first() ?: return
     if (deletionAccessLost) return
     // Queued from here on: the page then closes, whatever the access does
-    deletionAccess?.cancel()
+    deletionAccess.cancel()
     repository.deleteAppointment(
         patient,
         appointmentId,
