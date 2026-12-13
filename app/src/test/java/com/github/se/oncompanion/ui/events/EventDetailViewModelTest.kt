@@ -236,6 +236,8 @@ class EventDetailViewModelTest {
     assertTrue(registrations.registeredEventIds("alice").isEmpty())
     assertEquals(RegistrationStatus.CAN_CONFIRM, viewModel.uiState.value.registration)
     assertFalse(viewModel.uiState.value.isConfirmingRemoval)
+    // The patient's own removal is news to nobody
+    assertTrue(registrations.removalNotices.isEmpty())
   }
 
   @Test
@@ -752,6 +754,10 @@ class EventDetailViewModelTest {
     assertEquals(0, notifications.notifyCalls)
   }
 
+  /** Sam's news that they removed alice's registration for the event [eventId]. */
+  private fun removedFor(eventId: String) =
+      confirmedFor(eventId).copy(kind = NotificationKind.REGISTRATION_REMOVED)
+
   /** Sam's news about the event [eventId], confirmed for alice a minute ago. */
   private fun confirmedFor(eventId: String) =
       CircleNotification(
@@ -797,6 +803,48 @@ class EventDetailViewModelTest {
   }
 
   @Test
+  fun patient_pageWithoutTheConfirmation_marksItsRemovalSeen_notAnOlderConfirmation() {
+    // Sam confirmed it, then removed it: the page shows the removal, not the confirmation
+    notifications.deliver("alice", confirmedFor("yoga"))
+    notifications.deliver("alice", removedFor("yoga"))
+    notifications.deliver("alice", removedFor("choir"))
+    val viewModel = viewModel()
+    assertEquals(RegistrationStatus.CAN_CONFIRM, viewModel.uiState.value.registration)
+
+    val marking = viewModel.markSeenWhileShown()
+    try {
+      ShadowLooper.idleMainLooper()
+      val seen = notifications.notificationsOf("alice").associate { it.id to it.seen }
+      assertEquals(
+          mapOf(
+              confirmedFor("yoga").id to false,
+              removedFor("yoga").id to true,
+              removedFor("choir").id to false,
+          ),
+          seen,
+      )
+    } finally {
+      marking.cancel()
+    }
+  }
+
+  @Test
+  fun patient_pageShowingTheConfirmation_marksAnEarlierRemovalSeen_too() {
+    registrations.confirm("alice", "yoga")
+    notifications.deliver("alice", removedFor("yoga"))
+    val viewModel = viewModel()
+    assertEquals(RegistrationStatus.CONFIRMED, viewModel.uiState.value.registration)
+
+    val marking = viewModel.markSeenWhileShown()
+    try {
+      ShadowLooper.idleMainLooper()
+      assertTrue(notifications.notificationsOf("alice").single().seen)
+    } finally {
+      marking.cancel()
+    }
+  }
+
+  @Test
   fun caregiver_page_marksNothing() {
     registrations.confirm("patient", "yoga", EventRegistration("caregiver", "Sam"))
     // The caregiver's own news, about the same event
@@ -833,6 +881,83 @@ class EventDetailViewModelTest {
 
     assertTrue(registrations.registeredEventIds("patient").isEmpty())
     assertEquals(setOf("yoga"), registrations.registeredEventIds("caregiver"))
+    assertEquals(RegistrationStatus.CAN_CONFIRM, viewModel.uiState.value.registration)
+  }
+
+  @Test
+  fun caregiverRemoving_tellsThePatient_inTheSameWrite_signedWithTheirProfileName() {
+    val events = setOf(CarePermission.EVENTS)
+    val patient = FollowedPatient(CarePermission.EVENTS, canAdd = events, canEditAndDelete = events)
+    registrations.confirm("patient", "yoga")
+    val viewModel = caregiverViewModel(patient)
+
+    viewModel.requestRemoval()
+    viewModel.removeRegistration()
+    ShadowLooper.idleMainLooper()
+
+    assertTrue(registrations.registeredEventIds("patient").isEmpty())
+    val (patientUid, notice) = registrations.removalNotices.single()
+    assertEquals("patient", patientUid)
+    assertEquals(NotificationKind.REGISTRATION_REMOVED, notice.kind)
+    assertEquals("yoga", notice.itemId)
+    assertEquals("caregiver", notice.actorUid)
+    assertEquals("Sam", notice.actorFirstName)
+    // Written with the removal, not through a separate notification
+    assertEquals(0, notifications.notifyCalls)
+  }
+
+  @Test
+  fun caregiverLosingRemovalPermission_whileTheirNameIsRead_removesNothing() {
+    val events = setOf(CarePermission.EVENTS)
+    val patient = FollowedPatient(CarePermission.EVENTS, canAdd = events, canEditAndDelete = events)
+    registrations.confirm("patient", "yoga")
+    val nameRead = CompletableDeferred<Unit>()
+    val profiles =
+        object : UserProfileRepository by patient.profiles {
+          override fun observeProfile(uid: String): Flow<UserProfile?> = flow {
+            nameRead.await()
+            emitAll(patient.profiles.observeProfile(uid))
+          }
+        }
+    val viewModel = caregiverViewModel(patient, profiles = profiles)
+    viewModel.requestRemoval()
+    viewModel.removeRegistration()
+    ShadowLooper.idleMainLooper()
+
+    patient.shares(CarePermission.EVENTS, canAdd = events)
+    ShadowLooper.idleMainLooper()
+    nameRead.complete(Unit)
+    ShadowLooper.idleMainLooper()
+
+    assertEquals(setOf("yoga"), registrations.registeredEventIds("patient"))
+    assertTrue(registrations.removalNotices.isEmpty())
+  }
+
+  @Test
+  fun caregiverRemoving_aRegistrationRemovedElsewhere_whileTheirNameIsRead_sendsNothing() {
+    val events = setOf(CarePermission.EVENTS)
+    val patient = FollowedPatient(CarePermission.EVENTS, canAdd = events, canEditAndDelete = events)
+    registrations.confirm("patient", "yoga")
+    val nameRead = CompletableDeferred<Unit>()
+    val profiles =
+        object : UserProfileRepository by patient.profiles {
+          override fun observeProfile(uid: String): Flow<UserProfile?> = flow {
+            nameRead.await()
+            emitAll(patient.profiles.observeProfile(uid))
+          }
+        }
+    val viewModel = caregiverViewModel(patient, profiles = profiles)
+    viewModel.requestRemoval()
+    viewModel.removeRegistration()
+    ShadowLooper.idleMainLooper()
+
+    // The patient removes it on their phone meanwhile
+    registrations.remove("patient", "yoga")
+    ShadowLooper.idleMainLooper()
+    nameRead.complete(Unit)
+    ShadowLooper.idleMainLooper()
+
+    assertTrue(registrations.removalNotices.isEmpty())
     assertEquals(RegistrationStatus.CAN_CONFIRM, viewModel.uiState.value.registration)
   }
 

@@ -195,7 +195,7 @@ class M2EndToEndTest {
     // An invitation can't let edit and delete: the patient turns it on for the member
     journey.signIn(patient, journey.patientGreeting())
     journey.assertAcceptedMember()
-    setSymptomEditing(on = true)
+    setEditing(on = true)
     leaveMember()
     journey.signOutThroughProfile()
 
@@ -244,7 +244,7 @@ class M2EndToEndTest {
     ui.open(C.Tag.symptom_back_button, hasTestTag(C.Tag.symptom_journal_list))
     ui.open(C.Tag.symptom_back_button, journey.patientGreeting())
     journey.assertAcceptedMember()
-    setSymptomEditing(on = false)
+    setEditing(on = false)
     leaveMember()
     journey.signOutThroughProfile()
 
@@ -352,7 +352,8 @@ class M2EndToEndTest {
   /**
    * The caregiver confirms the patient's registration to a Ligue event: the patient's page of the
    * event, showing it confirmed, clears the news from the care circle button, and its card in the
-   * "Your circle" sheet opens the event.
+   * "Your circle" sheet opens the event. Once the patient lets them, the caregiver removes it, and
+   * the patient is told.
    */
   @Test
   fun caregiversConfirmation_isNewsThePatientCanOpen() {
@@ -406,6 +407,40 @@ class M2EndToEndTest {
     ui.tag(C.Tag.circle_sheet).performTouchInput { swipeUp() }
     ui.open(opensIt, hasTestTag(C.Tag.event_detail_registration_confirmed))
     ui.open(C.Tag.event_detail_back, journey.patientGreeting())
+
+    // The patient lets the caregiver remove confirmations, and the caregiver removes this one
+    journey.assertAcceptedMember()
+    setEditing(on = true, section = "EVENTS")
+    leaveMember()
+    journey.signOutThroughProfile()
+    journey.signIn(caregiver, journey.caregiverTitle())
+    ui.open(C.Tag.bottom_navigation_tab_events, hasTestTag(C.Tag.events_list))
+        .performScrollToKey(ligueEvent)
+    ui.open(
+        hasTestTag(C.Tag.eventCard(ligueEvent)),
+        hasTestTag(C.Tag.event_detail_registration_confirmed),
+    )
+    ui.waitFor(hasTestTag(C.Tag.event_detail_remove)).reveal()
+    ui.open(C.Tag.event_detail_remove, hasTestTag(C.Tag.event_detail_remove_dialog))
+    ui.open(C.Tag.event_detail_remove_confirm, hasTestTag(C.Tag.event_detail_confirm))
+    ui.open(C.Tag.event_detail_back, hasTestTag(C.Tag.events_list))
+    ui.open(C.Tag.bottom_navigation_tab_overview, journey.caregiverTitle())
+    journey.signOutThroughProfile()
+
+    // The patient is told; their page of the event, no longer confirmed, clears the news
+    journey.signIn(patient, journey.patientGreeting())
+    ui.waitFor(hasTestTag(C.Tag.circle_button_dot), unmerged = true)
+    ui.open(C.Tag.bottom_navigation_tab_events, hasTestTag(C.Tag.events_list))
+        .performScrollToKey(ligueEvent)
+    ui.open(hasTestTag(C.Tag.eventCard(ligueEvent)), hasTestTag(C.Tag.event_detail_confirm))
+    ui.open(C.Tag.event_detail_back, hasTestTag(C.Tag.events_list))
+    ui.open(C.Tag.bottom_navigation_tab_overview, journey.patientGreeting())
+    ui.waitFor(hasTestTag(C.Tag.circle_button_dot), unmerged = true, gone = true)
+    val removed = cardOf(NotificationKind.REGISTRATION_REMOVED)
+    ui.open(C.Tag.circle_button, removed)
+    ui.waitFor(hasText(title) and hasAnyAncestor(removed)).assertIsDisplayed()
+    androidx.test.espresso.Espresso.pressBack()
+    ui.waitFor(hasTestTag(C.Tag.circle_sheet), gone = true)
   }
 
   /**
@@ -792,29 +827,29 @@ class M2EndToEndTest {
   }
 
   /**
-   * Turns "Allow editing and deleting" in Symptoms [on] or off for the caregiver, through the form
+   * Turns "Allow editing and deleting" in [section] [on] or off for the caregiver, through the form
    * the patient uses, keeping sharing and adding.
    */
-  private fun setSymptomEditing(on: Boolean) {
+  private fun setEditing(on: Boolean, section: String = "SYMPTOMS") {
     ui.open(
         C.Tag.careCircleMember(checkNotNull(caregiver.uid)),
         hasTestTag(C.Tag.care_circle_member_details),
     )
-    val editing = C.Tag.careCircleFormCanEditAndDelete("SYMPTOMS")
+    val editing = C.Tag.careCircleFormCanEditAndDelete(section)
     ui.open(C.Tag.care_circle_member_edit_button, hasTestTag(editing))
-    ui.tag(C.Tag.careCircleFormPermission("SYMPTOMS")).reveal().assertIsOn()
-    ui.tag(C.Tag.careCircleFormCanAdd("SYMPTOMS")).reveal().assertIsOn()
+    ui.tag(C.Tag.careCircleFormPermission(section)).reveal().assertIsOn()
+    ui.tag(C.Tag.careCircleFormCanAdd(section)).reveal().assertIsOn()
     val switch = ui.tag(editing).reveal().assertIsEnabled()
     if (on) switch.assertIsOff() else switch.assertIsOn()
     switch.performClick()
     if (on) ui.tag(editing).assertIsOn() else ui.tag(editing).assertIsOff()
     ui.open(C.Tag.care_circle_form_save_button, hasTestTag(C.Tag.care_circle_member_details))
     // The member's saved rights, read back from the circle
-    val saved = hasTestTag(C.Tag.careCircleMemberCanEditAndDelete("SYMPTOMS"))
+    val saved = hasTestTag(C.Tag.careCircleMemberCanEditAndDelete(section))
     ui.waitFor(saved, gone = !on)
-    if (on) ui.tag(C.Tag.careCircleMemberCanEditAndDelete("SYMPTOMS")).reveal().assertIsDisplayed()
-    ui.waitFor(hasTestTag(C.Tag.careCircleMemberPermission("SYMPTOMS")))
-    ui.waitFor(hasTestTag(C.Tag.careCircleMemberCanAdd("SYMPTOMS")))
+    if (on) ui.tag(C.Tag.careCircleMemberCanEditAndDelete(section)).reveal().assertIsDisplayed()
+    ui.waitFor(hasTestTag(C.Tag.careCircleMemberPermission(section)))
+    ui.waitFor(hasTestTag(C.Tag.careCircleMemberCanAdd(section)))
   }
 
   private fun leaveMember() {

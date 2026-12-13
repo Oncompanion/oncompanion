@@ -5,10 +5,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.model.event.EventRegistrationRepositoryFirestore.Companion.COLLECTION
 import com.github.se.oncompanion.model.event.EventRegistrationRepositoryFirestore.Companion.FIELD_CONFIRMED_AT
 import com.github.se.oncompanion.model.event.EventRegistrationRepositoryFirestore.Companion.USERS_COLLECTION
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.assertEachRejectionIsReported
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
 import java.time.Duration
@@ -323,5 +327,104 @@ class EventRegistrationRepositoryFirestoreTest {
     assertThrows(IllegalArgumentException::class.java) { repository.confirm("", upcomingId) }
     assertThrows(IllegalArgumentException::class.java) { repository.remove(uid, " ") }
     assertThrows(IllegalArgumentException::class.java) { repository.observeRegisteredEventIds("") }
+  }
+
+  // ---- a caregiver the patient lets remove confirmations ----
+
+  /** Carol, in the patient's circle, may confirm and remove their registrations. Her uid. */
+  private suspend fun carolMayRemoveRegistrations(): String {
+    val carolUid = EmulatorTestData.createUser("registration-carol")
+    EmulatorTestData.replaceRawDocument(
+        "users/$uid/circle",
+        carolUid,
+        """{"firstName": {"stringValue": "Carol"},
+            "relationship": {"stringValue": "SISTER"},
+            "permissions": {"arrayValue": {"values": [{"stringValue": "EVENTS"}]}},
+            "canAdd": {"arrayValue": {"values": [{"stringValue": "EVENTS"}]}},
+            "canEditAndDelete": {"arrayValue": {"values": [{"stringValue": "EVENTS"}]}},
+            "inviteCode": {"stringValue": "ABCDEFGHJK"}}""",
+    )
+    return carolUid
+  }
+
+  /** Carol's notice that she removed the patient's registration for [eventId]. */
+  private fun removalNotice(eventId: String, carolUid: String) =
+      CircleNotification(
+          kind = NotificationKind.REGISTRATION_REMOVED,
+          itemId = eventId,
+          actorUid = carolUid,
+          actorFirstName = "Carol",
+          createdAt = Instant.now(),
+      )
+
+  /** The patient's notification [id] as the server has it, read as the patient. */
+  private suspend fun patientsNotification(id: String): DocumentSnapshot =
+      withTimeout(10_000) {
+        db.collection("users/$uid/notifications").document(id).get(Source.SERVER).await()
+      }
+
+  @Test
+  fun aCaregiversRemoval_andItsNotice_areOneWrite_sentAgainAfterANewConfirmation(): Unit =
+      runBlocking {
+        val carolUid = carolMayRemoveRegistrations()
+        val news = "REGISTRATION_REMOVED_$upcomingId"
+        val sent = mutableListOf<Timestamp?>()
+        for (time in 1..2) {
+          EmulatorTestData.signIn("registration-repo")
+          repository.confirm(uid, upcomingId)
+          awaitSynced()
+          EmulatorTestData.signIn("registration-carol")
+          repository.remove(uid, upcomingId, removalNotice(upcomingId, carolUid))
+          awaitSynced()
+          assertFalse(registrations().document(upcomingId).get(Source.SERVER).await().exists())
+          EmulatorTestData.signIn("registration-repo")
+          val notice = patientsNotification(news)
+          assertEquals("Carol", notice.getString("actorFirstName"))
+          assertFalse(notice.contains("title"))
+          sent += notice.getTimestamp("createdAt")
+        }
+        // Removed again after a newer confirmation: the news came again
+        assertTrue(sent[1]!! > sent[0]!!)
+        assertEquals(0, rejectedWrites.unseen.value)
+
+        // A retry, once it is removed: the server refuses it and keeps the news as it was
+        EmulatorTestData.signIn("registration-carol")
+        repository.remove(uid, upcomingId, removalNotice(upcomingId, carolUid))
+        withTimeout(10_000) { rejectedWrites.unseen.first { it == 1 } }
+        EmulatorTestData.signIn("registration-repo")
+        assertEquals(sent[1], patientsNotification(news).getTimestamp("createdAt"))
+      }
+
+  @Test
+  fun aRefusedNotice_keepsTheRegistration(): Unit = runBlocking {
+    repository.confirm(uid, upcomingId)
+    awaitSynced()
+    val carolUid = carolMayRemoveRegistrations()
+    EmulatorTestData.signIn("registration-carol")
+
+    // Signed with someone else's uid: the server refuses the removal with it
+    repository.remove(uid, upcomingId, removalNotice(upcomingId, carolUid).copy(actorUid = uid))
+    withTimeout(10_000) { rejectedWrites.unseen.first { it == 1 } }
+
+    EmulatorTestData.signIn("registration-repo")
+    assertTrue(registrations().document(upcomingId).get(Source.SERVER).await().exists())
+  }
+
+  @Test
+  fun aNoticeThatIsntThisRemoval_isRefusedLocally_andNothingIsRemoved(): Unit = runBlocking {
+    repository.confirm(uid, upcomingId)
+    awaitSynced()
+    val notice = removalNotice(upcomingId, "carol")
+
+    for (wrong in
+        listOf(
+            notice.copy(itemId = otherUpcomingId),
+            notice.copy(kind = NotificationKind.EVENT_CONFIRMED),
+            notice.copy(actorFirstName = " "),
+        )) {
+      val result = runCatching { repository.remove(uid, upcomingId, wrong) }
+      assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+    }
+    assertTrue(registrations().document(upcomingId).get(Source.SERVER).await().exists())
   }
 }

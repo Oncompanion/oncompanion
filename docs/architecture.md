@@ -157,8 +157,11 @@ without medical interpretation.
 
 `EventRepository` supplies public event information. `EventRegistrationRepository` records the
 patient's confirmation that they registered with the organizer; the app links out for registration.
-Confirmed events feed Planning and event reminders. The diagram also identifies the directory and
-its repository as planned components. The app has no production directory repository.
+Confirmed events feed Planning and event reminders. A caregiver's confirmation tells the patient
+through `NotifyThePatient`; their removal carries its notification to
+`EventRegistrationRepository.remove`, which writes both in one batch. The diagram also identifies
+the directory and its repository as planned components. The app has no production directory
+repository.
 
 ### Reminders
 
