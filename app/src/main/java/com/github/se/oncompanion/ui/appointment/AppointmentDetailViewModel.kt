@@ -6,6 +6,7 @@ package com.github.se.oncompanion.ui.appointment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.oncompanion.domain.carecircle.CareSection
+import com.github.se.oncompanion.domain.carecircle.CaregiverName
 import com.github.se.oncompanion.domain.carecircle.ObserveCareSection
 import com.github.se.oncompanion.domain.carecircle.ResolveCareCircleAccess
 import com.github.se.oncompanion.domain.carecircle.ResolveSectionAccess
@@ -22,12 +23,17 @@ import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.addedByName
 import com.github.se.oncompanion.model.carecircle.observeMemberNames
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.symptom.SymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomRepositoryProvider
+import com.github.se.oncompanion.model.user.UserProfileRepository
+import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import com.github.se.oncompanion.ui.common.DeleteConfirmation
 import com.github.se.oncompanion.ui.common.DeletePhase
 import com.github.se.oncompanion.ui.common.HasDeletePhase
 import java.time.Clock
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -39,6 +45,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -128,6 +135,8 @@ enum class SummaryCountPeriod {
  * @param careCircleRepository the patient's circle, for the name of the caregiver who added it
  * @param symptomRepository the patient's symptoms, counted for the summary of their own appointment
  * @param clock the current time and the phone's time zone, in which the summary's days are counted
+ * @param profileRepository the caregiver's profile, for the first name the patient is told deleted
+ *   it
  */
 class AppointmentDetailViewModel(
     private val appointmentId: String,
@@ -140,7 +149,9 @@ class AppointmentDetailViewModel(
         CareCircleRepositoryProvider.repository,
     symptomRepository: SymptomRepository = SymptomRepositoryProvider.repository,
     clock: Clock = Clock.systemDefaultZone(),
+    profileRepository: UserProfileRepository = UserProfileRepositoryProvider.repository,
 ) : ViewModel() {
+  private val caregiverName = CaregiverName(profileRepository, authRepository)
   private val generateSummary = GenerateAppointmentSummary(symptomRepository, repository, clock)
   private val state = MutableStateFlow<AppointmentDetailUiState>(AppointmentDetailUiState.Loading)
   /** Current read state, cleared when its owner changes. */
@@ -193,15 +204,40 @@ class AppointmentDetailViewModel(
 
   /**
    * In caregiver mode, deletes the patient's appointment, which the rules only accept while the
-   * patient lets the caregiver edit and delete in Planning. A failure reads it again, keeping the
-   * dialog and its error.
+   * patient lets the caregiver edit and delete in Planning. The patient is told in the same write,
+   * with the appointment's title and time, as they will no longer find it. A failure reads it
+   * again, keeping the dialog and its error.
    */
   private fun confirmPatientDelete(patientUid: String) {
     deletion.confirm(
         signedInUid = { runCatching { authRepository.currentUser?.uid }.getOrNull() },
         stopObserving = { authentication?.cancel() },
-        delete = { repository.deleteAppointment(patientUid, appointmentId) },
+        delete = { caregiverUid -> deleteForThePatient(patientUid, caregiverUid) },
         onFailure = { followPatient(patientUid) },
+    )
+  }
+
+  /**
+   * Deletes the appointment of [patient] for the caregiver [caregiverUid], with the notice that
+   * tells the patient. Does nothing if it is already gone.
+   */
+  private suspend fun deleteForThePatient(patient: String, caregiverUid: String) {
+    val name = caregiverName(caregiverUid)
+    // What the patient knew of it, from this device: the server checks it is what it deletes
+    val saved = repository.observeAppointment(patient, appointmentId).first() ?: return
+    repository.deleteAppointment(
+        patient,
+        appointmentId,
+        CircleNotification(
+            kind = NotificationKind.APPOINTMENT_DELETED,
+            itemId = appointmentId,
+            actorUid = caregiverUid,
+            actorFirstName = name,
+            // Ignored: the server sets it
+            createdAt = Instant.now(),
+            title = listOf(saved.title),
+            date = saved.scheduledAt,
+        ),
     )
   }
 

@@ -5,10 +5,15 @@
 package com.github.se.oncompanion.model.appointment
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.domain.notification.NotifyThePatient
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.notification.NotificationRepositoryFirestore
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.assertReturnsWithoutServer
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Source
@@ -697,14 +702,8 @@ class AppointmentRepositoryFirestoreTest {
     assertFalse(document.get(Source.CACHE).await().exists())
   }
 
-  /**
-   * A caregiver the patient lets edit and delete in Planning signs their edit; the patient's next
-   * edit removes their name, and who added it never changes.
-   */
-  @Test
-  fun caregiverEdit_isSigned_andThePatientsNextEditRemovesTheName(): Unit = runBlocking {
-    val id = repository.addAppointment(uid, appointment())
-    acknowledgeWrites()
+  /** Carol, in the owner's circle, may add to, edit and delete in Planning. Returns her uid. */
+  private suspend fun carolMayEditThePlanning(): String {
     val carolUid = EmulatorTestData.createUser("appointment-editor")
     EmulatorTestData.replaceRawDocument(
         "users/$uid/circle",
@@ -716,6 +715,25 @@ class AppointmentRepositoryFirestoreTest {
             "canEditAndDelete": {"arrayValue": {"values": [{"stringValue": "PLANNING"}]}},
             "inviteCode": {"stringValue": "ABCDEFGHJK"}}""",
     )
+    return carolUid
+  }
+
+  /** The owner's notification [id] as the server has it, read as the owner. */
+  private suspend fun ownersNotification(id: String): DocumentSnapshot =
+      withTimeout(10_000) {
+        db.collection("users/$uid/notifications").document(id).get(Source.SERVER).await()
+      }
+
+  /**
+   * A caregiver the patient lets edit and delete in Planning signs their edit, at the server's
+   * time; the patient's next edit removes their name and keeps the time, and who added it never
+   * changes.
+   */
+  @Test
+  fun caregiverEdit_isSigned_andThePatientsNextEditRemovesTheName(): Unit = runBlocking {
+    val id = repository.addAppointment(uid, appointment())
+    acknowledgeWrites()
+    val carolUid = carolMayEditThePlanning()
     EmulatorTestData.signIn("appointment-editor")
     val edited =
         appointment().copy(id = id, notes = "Fasting", editedBy = carolUid, editedByName = "Carol")
@@ -723,6 +741,8 @@ class AppointmentRepositoryFirestoreTest {
     acknowledgeWrites()
     assertEquals(0, rejectedWrites.unseen.value)
     assertContent(edited, storedAppointment(id))
+    val editedAt = serverDocument(id).getTimestamp(AppointmentRepositoryFirestore.FIELD_EDITED_AT)
+    assertNotNull("edited at the server's time", editedAt)
 
     EmulatorTestData.signIn("appointment-owner")
     repository.updateAppointment(uid, appointment().copy(id = id, notes = "Mine"))
@@ -732,5 +752,107 @@ class AppointmentRepositoryFirestoreTest {
     assertFalse(document.contains(AppointmentRepositoryFirestore.FIELD_EDITED_BY))
     assertFalse(document.contains(AppointmentRepositoryFirestore.FIELD_EDITED_BY_NAME))
     assertEquals("Mine", document.getString(AppointmentRepositoryFirestore.FIELD_NOTES))
+    assertEquals(editedAt, document.getTimestamp("editedAt"))
   }
+
+  @Test
+  fun eachCaregiverEdit_tellsThePatient_againButNotOnARetry(): Unit = runBlocking {
+    val id = repository.addAppointment(uid, appointment())
+    acknowledgeWrites()
+    val carolUid = carolMayEditThePlanning()
+    val notify = NotifyThePatient(NotificationRepositoryFirestore(db))
+    val news = "APPOINTMENT_EDITED_$id"
+    val sent = mutableListOf<Timestamp?>()
+    for (notes in listOf("Fasting", "Bring the scan")) {
+      EmulatorTestData.signIn("appointment-editor")
+      val edited =
+          appointment().copy(id = id, notes = notes, editedBy = carolUid, editedByName = "Carol")
+      notify.saveThenNotify(uid, NotificationKind.APPOINTMENT_EDITED, carolUid, "Carol") {
+        repository.updateAppointment(uid, edited)
+        id
+      }
+      acknowledgeWrites()
+      EmulatorTestData.signIn("appointment-owner")
+      val notification = ownersNotification(news)
+      assertEquals("Carol", notification.getString("actorFirstName"))
+      sent += notification.getTimestamp("createdAt")
+    }
+    // The second edit, newer, came again
+    assertTrue(sent[1]!! > sent[0]!!)
+
+    // Sending it again without a newer edit is refused, and only logged
+    EmulatorTestData.signIn("appointment-editor")
+    notify(uid, NotificationKind.APPOINTMENT_EDITED, id, carolUid, "Carol")
+    acknowledgeWrites()
+    EmulatorTestData.signIn("appointment-owner")
+    assertEquals(sent[1], ownersNotification(news).getTimestamp("createdAt"))
+    assertEquals(0, rejectedWrites.unseen.value)
+  }
+
+  /** Carol's notice of deleting the appointment [id], with its [title] and [date]. */
+  private fun deletionNotice(id: String, carolUid: String, title: String, date: Instant) =
+      CircleNotification(
+          kind = NotificationKind.APPOINTMENT_DELETED,
+          itemId = id,
+          actorUid = carolUid,
+          actorFirstName = "Carol",
+          createdAt = Instant.now(),
+          title = listOf(title),
+          date = date,
+      )
+
+  @Test
+  fun aCaregiversDeletion_andItsNotice_areOneWrite_acceptedOrRefusedTogether(): Unit = runBlocking {
+    val kept = repository.addAppointment(uid, appointment())
+    val deleted = repository.addAppointment(uid, appointment("2026-10-16T13:30:00Z"))
+    acknowledgeWrites()
+    val carolUid = carolMayEditThePlanning()
+    EmulatorTestData.signIn("appointment-editor")
+
+    // A notice that doesn't copy the appointment: the server refuses the deletion too
+    repository.deleteAppointment(
+        uid,
+        kept,
+        deletionNotice(kept, carolUid, "Something else", appointment().scheduledAt),
+    )
+    withTimeout(10_000) { rejectedWrites.unseen.first { it == 1 } }
+    assertTrue(serverDocument(kept).exists())
+
+    val time = Instant.parse("2026-10-16T13:30:00Z")
+    repository.deleteAppointment(
+        uid,
+        deleted,
+        deletionNotice(deleted, carolUid, "Oncology consultation", time),
+    )
+    acknowledgeWrites()
+    assertFalse(serverDocument(deleted).exists())
+
+    EmulatorTestData.signIn("appointment-owner")
+    val notice = ownersNotification("APPOINTMENT_DELETED_$deleted")
+    assertEquals("Carol", notice.getString("actorFirstName"))
+    assertEquals(listOf("Oncology consultation"), notice.get("title"))
+    assertEquals(time, notice.getTimestamp("date")!!.toInstant())
+    assertFalse(ownersNotification("APPOINTMENT_DELETED_$kept").exists())
+    // Only the refused one was reported
+    assertEquals(1, rejectedWrites.unseen.value)
+  }
+
+  @Test
+  fun aNoticeThatIsntThisAppointmentsDeletion_isRefusedLocally_andNothingIsDeleted(): Unit =
+      runBlocking {
+        val id = repository.addAppointment(uid, appointment())
+        acknowledgeWrites()
+        val notice = deletionNotice(id, "carol", "Oncology consultation", appointment().scheduledAt)
+
+        for (wrong in
+            listOf(
+                notice.copy(itemId = "another"),
+                notice.copy(kind = NotificationKind.SYMPTOM_DELETED),
+                notice.copy(title = emptyList()),
+            )) {
+          val result = runCatching { repository.deleteAppointment(uid, id, wrong) }
+          assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+        }
+        assertTrue(serverDocument(id).exists())
+      }
 }

@@ -6,10 +6,12 @@ package com.github.se.oncompanion.ui.appointment
 import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.domain.carecircle.followedPatientAccess
 import com.github.se.oncompanion.model.appointment.*
+import com.github.se.oncompanion.model.appointment.AppointmentRepository
 import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CareCircleRepository
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
@@ -19,7 +21,9 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.*
 import org.junit.*
 import org.junit.Assert.*
@@ -386,6 +390,8 @@ class AppointmentDetailViewModelTest {
         advanceUntilIdle()
         assertTrue(vm.canLeaveAfterDeletion())
         assertFalse(vm.uiState.value.isDeleteDialogShown)
+        // The patient's own deletion tells nobody
+        assertTrue(repository.deletionNotices.isEmpty())
         assertTrue(repository.appointments("uid-patient").isEmpty())
         vm.requestDelete()
         vm.confirmDelete()
@@ -622,13 +628,17 @@ class AppointmentDetailViewModelTest {
           canEditAndDelete = setOf(CarePermission.PLANNING),
       )
 
-  private fun viewModelOf(followed: FollowedPatient) =
+  private fun viewModelOf(
+      followed: FollowedPatient,
+      appointments: AppointmentRepository = repository,
+  ) =
       AppointmentDetailViewModel(
           "visit",
-          repository,
+          appointments,
           followed.auth,
           patientUid = "patient",
           resolveSection = followed.sectionAccess,
+          profileRepository = followed.profiles,
       )
 
   @Test
@@ -647,6 +657,48 @@ class AppointmentDetailViewModelTest {
         assertEquals(listOf("patient" to "visit"), repository.deleteRequests)
         assertTrue(repository.appointments("patient").isEmpty())
         assertTrue(vm.canLeaveAfterDeletion())
+      }
+
+  @Test
+  fun caregiversDeletion_tellsThePatient_itsTitleAndTime_signedWithTheirProfileName() =
+      runTest(dispatcher) {
+        repository.seed("patient", appointment)
+        val vm = viewModelOf(allowedCaregiver())
+        advanceUntilIdle()
+        vm.requestDelete()
+        vm.confirmDelete()
+        advanceUntilIdle()
+
+        val (patientUid, notice) = repository.deletionNotices.single()
+        assertEquals("patient", patientUid)
+        assertEquals(NotificationKind.APPOINTMENT_DELETED, notice.kind)
+        assertEquals("visit", notice.itemId)
+        assertEquals("caregiver", notice.actorUid)
+        assertEquals("Sam", notice.actorFirstName)
+        assertEquals(listOf("Consultation"), notice.title)
+        assertEquals(appointment.scheduledAt, notice.date)
+      }
+
+  @Test
+  fun caregiversDeletion_ofAnAppointmentAlreadyGoneFromThePhone_writesNothing() =
+      runTest(dispatcher) {
+        repository.seed("patient", appointment)
+        var gone = false
+        // The page still shows it, but the phone no longer has it when the deletion reads it
+        val appointments =
+            object : AppointmentRepository by repository {
+              override fun observeAppointment(uid: String, id: String): Flow<Appointment?> =
+                  if (gone) flowOf(null) else repository.observeAppointment(uid, id)
+            }
+        val vm = viewModelOf(allowedCaregiver(), appointments)
+        advanceUntilIdle()
+        vm.requestDelete()
+        gone = true
+        vm.confirmDelete()
+        advanceUntilIdle()
+
+        assertEquals(listOf(appointment), repository.appointments("patient"))
+        assertTrue(repository.deletionNotices.isEmpty())
       }
 
   @Test

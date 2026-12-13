@@ -161,8 +161,8 @@ data class AppointmentFormUiState(
  *   appointment; null for the user's own
  * @param profileRepository the caregiver's profile, for the first name the appointment is signed
  *   with
- * @param notificationRepository where the patient is told of an appointment a caregiver added for
- *   them
+ * @param notificationRepository where the patient is told of an appointment a caregiver added or
+ *   edited for them
  */
 class AppointmentFormViewModel(
     private val initialDate: LocalDate,
@@ -475,30 +475,32 @@ class AppointmentFormViewModel(
 
   /**
    * Adds or updates [appointment] in the planning it belongs to. A caregiver's goes in the
-   * patient's planning, signed with who added or edited it. Returns false, writing nothing, if the
-   * account changed while the caregiver's name was read.
+   * patient's planning, signed with who added or edited it, and tells the patient once saved.
+   * Returns false, writing nothing, if the account changed while the caregiver's name was read.
    */
   private suspend fun store(uid: String, appointment: Appointment, attempt: Int): Boolean {
-    val owner = patientUid ?: uid
-    val signed =
-        if (patientUid == null) appointment
-        else {
-          val name = caregiverName(uid)
-          // Reading the name can take a while: the account may have changed meanwhile
-          currentCoroutineContext().ensureActive()
-          if (!isCurrentAttempt(uid, attempt)) return false
-          if (appointmentId != null) appointment.copy(editedBy = uid, editedByName = name)
-          else appointment.copy(addedBy = uid, addedByName = name)
-        }
-    if (appointmentId != null) repository.updateAppointment(owner, signed)
-    else {
-      // Only a caregiver's new appointment is signed as added: the patient's own is news to nobody
-      val name = signed.addedByName
-      if (name == null) repository.addAppointment(owner, signed)
-      else
-          notifyThePatient.saveThenNotify(owner, NotificationKind.APPOINTMENT_ADDED, uid, name) {
-            repository.addAppointment(owner, signed)
-          }
+    val patient = patientUid
+    if (patient == null) {
+      // The patient's own appointment is news to nobody
+      if (appointmentId != null) repository.updateAppointment(uid, appointment)
+      else repository.addAppointment(uid, appointment)
+      return true
+    }
+    val name = caregiverName(uid)
+    // Reading the name can take a while: the account may have changed meanwhile
+    currentCoroutineContext().ensureActive()
+    if (!isCurrentAttempt(uid, attempt)) return false
+    if (appointmentId != null) {
+      val edited = appointment.copy(editedBy = uid, editedByName = name)
+      notifyThePatient.saveThenNotify(patient, NotificationKind.APPOINTMENT_EDITED, uid, name) {
+        repository.updateAppointment(patient, edited)
+        appointmentId
+      }
+    } else {
+      val added = appointment.copy(addedBy = uid, addedByName = name)
+      notifyThePatient.saveThenNotify(patient, NotificationKind.APPOINTMENT_ADDED, uid, name) {
+        repository.addAppointment(patient, added)
+      }
     }
     return true
   }
