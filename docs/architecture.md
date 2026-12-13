@@ -101,9 +101,11 @@ available without a back arrow.
 ![Symptom journal, forms and voice input](architecture-symptoms.svg)
 
 The journal and forms use `SymptomRepository`. Overview's check-in reuses the symptom form's
-ViewModel, so both entry points apply the same validation. Dictation uses `SpeechRecognizer` and a
-plain Kotlin parser to fill a draft for the user to check. The symptom summary reads symptoms and
-appointments through `GenerateAppointmentSummary` and displays what was recorded.
+ViewModel, so both entry points apply the same validation. A caregiver's new entry or edit tells the
+patient through `NotifyThePatient`; their deletion carries its notification to
+`SymptomRepository.deleteSymptom`, which writes both in one batch. Dictation uses `SpeechRecognizer`
+and a plain Kotlin parser to fill a draft for the user to check. The symptom summary reads symptoms
+and appointments through `GenerateAppointmentSummary` and displays what was recorded.
 
 ### Prescriptions and medications
 

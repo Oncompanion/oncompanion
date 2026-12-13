@@ -2,6 +2,8 @@
 
 package com.github.se.oncompanion.model.symptom
 
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -50,6 +52,12 @@ interface SymptomRepository {
    * Deletes the symptom [id] of [uid]. Does nothing if it doesn't exist. Like [addSymptom], returns
    * as soon as the entry is deleted on the device (also offline), so it disappears from
    * [observeSymptoms] right away; the server deletes it when there is a connection.
+   *
+   * A caregiver deleting it for [uid] gives the [notice] that tells them, a
+   * [NotificationKind.SYMPTOM_DELETED] about [id]: it is written in the same write as the deletion,
+   * so the server accepts or refuses the two together.
+   *
+   * @throws IllegalArgumentException if [notice] isn't a valid deletion notice of [id]
    */
-  suspend fun deleteSymptom(uid: String, id: String)
+  suspend fun deleteSymptom(uid: String, id: String, notice: CircleNotification? = null)
 }
