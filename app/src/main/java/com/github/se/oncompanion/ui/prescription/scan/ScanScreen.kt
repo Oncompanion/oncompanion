@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -9,6 +10,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.ImageDecoder
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -85,6 +87,7 @@ import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.signedInUid
 import com.github.se.oncompanion.model.medication.scan.PreferencesScanTipSettings
+import com.github.se.oncompanion.model.medication.scan.ScanNoticeSettingsProvider
 import com.github.se.oncompanion.model.medication.scan.ScanPhotoStore
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.DialogTags
@@ -108,9 +111,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * Scan a paper prescription with the camera (design: M3, "Scan · Camera"). The camera permission is
- * asked when the screen opens, the first time the user scans: asked at app start, without context,
- * it is refused more often. If it's refused, the screen explains why the camera is needed and
- * offers to enter the prescription manually instead.
+ * asked after the notice is acknowledged and the upright tip is closed: at app start, without
+ * context, it is refused more often. If it's refused, the screen explains why the camera is needed
+ * and offers to enter the prescription manually instead.
  *
  * @param onEnterManually opens the manual entry form
  * @param onBack leaves the scan screen
@@ -129,6 +132,17 @@ fun ScanScreen(
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
+
+  // No camera permission, preview, or dark-camera styling exists behind the notice.
+  if (uiState.showNotice) {
+    val leave = {
+      viewModel.onClose()
+      onBack()
+    }
+    BackHandler(onBack = leave)
+    ScanNoticeContent(viewModel::onNoticeAccepted, leave, modifier, uiState.noticeSaveFailed)
+    return
+  }
 
   // A prescription was read: the form opens with it, once
   LaunchedEffect(uiState.read) {
@@ -232,13 +246,19 @@ fun ScanScreen(
 @Composable
 private fun scanViewModel(): ScanViewModel {
   val context = LocalContext.current
+  ScanNoticeSettingsProvider.install(context.applicationContext)
   return viewModel {
     ScanViewModel(
         ScanPhotoStore(context.cacheDir),
-        PreferencesScanTipSettings(
-            context.getSharedPreferences(SCAN_SETTINGS, Context.MODE_PRIVATE),
-            AuthRepositoryProvider.repository.signedInUid(TAG),
-        ),
+        noticeSettings =
+            ScanNoticeSettingsProvider.forAccount(
+                AuthRepositoryProvider.repository.signedInUid(TAG)
+            ),
+        tipSettings =
+            PreferencesScanTipSettings(
+                context.getSharedPreferences(SCAN_SETTINGS, Context.MODE_PRIVATE),
+                AuthRepositoryProvider.repository.signedInUid(TAG),
+            ),
     )
   }
 }
@@ -252,6 +272,7 @@ private const val SCAN_SETTINGS = "scan_settings"
  * @param onOpenSettings opens this app's page in the phone's settings, where the camera can be
  *   allowed after it was refused
  * @param onCapture takes a photo
+ * @param onNoticeAccepted acknowledges the scan limits before continuing
  * @param onUprightTipDismissed closes the tip to hold the phone upright, never to show again when
  *   its checkbox is ticked
  * @param onRetake deletes the photo being checked and shows the camera again
@@ -272,9 +293,14 @@ fun ScanContent(
     onRetake: () -> Unit = {},
     onUsePhoto: () -> Unit = {},
     onUprightTipDismissed: (dontShowAgain: Boolean) -> Unit = {},
+    onNoticeAccepted: () -> Unit = {},
     viewfinder: @Composable (Modifier) -> Unit = {},
     photoDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
+  if (uiState.showNotice) {
+    ScanNoticeContent(onNoticeAccepted, onBack, modifier, uiState.noticeSaveFailed)
+    return
+  }
   val cameraOff =
       uiState.permission == CameraPermission.REFUSED ||
           (uiState.permission == CameraPermission.GRANTED &&

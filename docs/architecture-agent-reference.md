@@ -663,6 +663,16 @@ shutter in portrait or landscape.
 
 The scan screen (`ui/prescription/scan/`) uses the camera through CameraX. The camera stays in the UI layer, behind a small `ScanCamera` interface so the screen can be tested with a fake: its preview has to be drawn inside the screen, so it can't sit behind a device service like `TextRecognizer`. Only its result, the photo file, leaves the screen. Each scan screen gets its camera from `ScanCameraProvider`, so tests can also give a fake one through the app's navigation.
 
+Before the upright tip or camera permission, `ScanNoticeContent` explains the app's limits and asks
+for acknowledgment. `ScanViewModel` keeps this gate across rotation. `ScanNoticeSettings` stores
+acknowledgment on the phone per signed-in account, using `SessionAccess.immediate` and checking the
+captured account against current authentication. A failed write keeps the notice visible with Retry;
+Back leaves without accepting. The same scan route serves patients and caregivers. MainActivity
+registers `ScanNoticeSettingsProvider` with `SignOut`: cleanup clears all acknowledgment entries
+synchronously, so the notice shows again after signing out, even for the same account. This is
+independent of the upright tip's preference. No camera permission, preview or camera styling is
+created behind the notice. The localized limits are kept in one body resource.
+
 Before the camera is asked for or opened, the scan shows a tip to hold the phone upright, since a prescription photographed sideways is read less well and its lines can come out in the wrong order. Its "Don't show this again" is kept on the phone, not in the account, but for each user: `ScanTipSettings` (`model/medication/scan/`) keeps it in the app's `SharedPreferences` under the signed-in user's uid, so one user hiding it doesn't hide it for another on the same phone, and `ScanViewModel` reads it when the screen opens and writes it when the tip is closed with the box ticked. Android's permission dialog and the camera wait until the tip is closed, so the two dialogs never show at once.
 
 Under its top bar, the camera and the photo show where the person is in the scan, "Photo · Check · Review" (`ScanSteps`): the camera is Photo, the photo to check and a photo nothing could be read on are Check, and the photo being read is Review, which leads to the form. `ScanUiState.step` gives the step from the screen's state, and none while the camera is refused, unavailable or being asked for. Screen readers hear the steps as one sentence, "Step 2 of 3: Check". On a short screen (`isCompactHeight`, a phone held sideways), the steps stand one under the other in a column at the start, beside the camera or the photo, so the photo keeps its whole height.

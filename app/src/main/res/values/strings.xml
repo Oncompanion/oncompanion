@@ -1133,6 +1133,13 @@
     <string name="prescription_form_note_counter">%1$d / %2$d</string>
 
     <!-- Prescription scan -->
+    <!-- Plain-language scan limits; keep the paragraphs together when translating. -->
+    <string name="prescription_scan_notice_screen_title">Scan prescription</string>
+    <string name="prescription_scan_notice_title">Before you scan</string>
+    <string name="prescription_scan_notice_body">oncompanion helps you keep track of prescriptions and doses.\n\nIt does not check your treatment or replace your doctor or pharmacist.\n\nText read from a photo can be wrong. Before saving, compare every field with the paper prescription and correct any mistakes.</string>
+    <string name="prescription_scan_notice_accept">I understand</string>
+    <string name="prescription_scan_notice_back">Back</string>
+    <string name="prescription_scan_notice_save_failed">Couldn\'t save your acknowledgment. Try again.</string>
     <string name="prescription_scan_title">Scan prescription</string>
     <string name="prescription_scan_close">Close</string>
     <string name="prescription_scan_frame_hint">Place the prescription inside the frame</string>

@@ -830,6 +830,10 @@ object C {
     const val medication_detail_dock = "medication_detail_dock"
 
     // Prescription scan
+    const val prescription_scan_notice = "prescription_scan_notice"
+    const val prescription_scan_notice_body = "prescription_scan_notice_body"
+    const val prescription_scan_notice_accept = "prescription_scan_notice_accept"
+    const val prescription_scan_notice_back = "prescription_scan_notice_back"
     const val prescription_scan_screen = "prescription_scan_screen"
     const val prescription_scan_tip = "prescription_scan_tip"
     const val prescription_scan_tip_dont_show_again = "prescription_scan_tip_dont_show_again"

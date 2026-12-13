@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -8,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.oncompanion.domain.medication.scan.DraftPrescriptionFromScan
 import com.github.se.oncompanion.domain.medication.scan.ScanOutcome
+import com.github.se.oncompanion.model.medication.scan.ScanNoticeSettings
 import com.github.se.oncompanion.model.medication.scan.ScanPhotoStore
 import com.github.se.oncompanion.model.medication.scan.ScanTipSettings
 import java.io.File
@@ -50,6 +52,8 @@ enum class NothingRead {
 /**
  * What the scan screen shows.
  *
+ * @property showNotice the account must acknowledge the scan limits before the tip or camera
+ * @property noticeSaveFailed acknowledgment could not be kept; the user can retry or leave
  * @property showUprightTip the tip to hold the phone upright shows, before the camera is asked for
  *   and opened
  * @property permission whether the camera can be used
@@ -68,6 +72,8 @@ enum class NothingRead {
  *   then its own, no longer this screen's
  */
 data class ScanUiState(
+    val showNotice: Boolean = false,
+    val noticeSaveFailed: Boolean = false,
     val showUprightTip: Boolean = false,
     val permission: CameraPermission = CameraPermission.UNKNOWN,
     val permissionRequested: Boolean = false,
@@ -85,7 +91,9 @@ data class ScanUiState(
    */
   val canCapture: Boolean
     get() =
-        permission == CameraPermission.GRANTED &&
+        !showNotice &&
+            !showUprightTip &&
+            permission == CameraPermission.GRANTED &&
             camera == CameraStatus.READY &&
             !isCapturing &&
             photo == null
@@ -101,16 +109,24 @@ data class ScanUiState(
  * deleted when the screen opens. Once a prescription is read on it, the photo goes with it to the
  * form (see [ScanUiState.read]).
  *
+ * @param noticeSettings acknowledgment of the scan limits for the signed-in account
  * @param tipSettings whether to show the tip to hold the phone upright before the camera opens
  * @param draftFromScan reads the prescription on the photo
  */
 class ScanViewModel(
     private val photoStore: ScanPhotoStore,
     private val tipSettings: ScanTipSettings,
+    private val noticeSettings: ScanNoticeSettings,
     private val draftFromScan: DraftPrescriptionFromScan = DraftPrescriptionFromScan(),
 ) : ViewModel() {
 
-  private val _uiState = MutableStateFlow(ScanUiState(showUprightTip = tipSettings.showUprightTip))
+  private val _uiState =
+      MutableStateFlow(
+          ScanUiState(
+              showNotice = !noticeSettings.accepted,
+              showUprightTip = tipSettings.showUprightTip,
+          )
+      )
   val uiState: StateFlow<ScanUiState> = _uiState.asStateFlow()
 
   /** The user closed the screen: a photo that finishes after that must not be kept. */
@@ -128,6 +144,13 @@ class ScanViewModel(
   fun onUprightTipDismissed(dontShowAgain: Boolean) {
     if (dontShowAgain) tipSettings.hideUprightTip()
     _uiState.update { it.copy(showUprightTip = false) }
+  }
+
+  /** Acknowledges the notice before the upright tip or camera can open. */
+  fun onNoticeAccepted() {
+    if (closed || !_uiState.value.showNotice) return
+    val saved = noticeSettings.accept()
+    _uiState.update { it.copy(showNotice = !saved, noticeSaveFailed = !saved) }
   }
 
   /** Android's permission dialog is about to be shown. */

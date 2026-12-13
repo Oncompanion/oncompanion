@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 
 package com.github.se.oncompanion.ui.prescription.scan
@@ -61,7 +62,8 @@ class ScanCaptureRetryTest {
         ScanViewModel(
             ScanPhotoStore(folder.newFolder()),
             FakeScanTipSettings(),
-            DraftPrescriptionFromScan(recognizer),
+            draftFromScan = DraftPrescriptionFromScan(recognizer),
+            noticeSettings = FakeScanNoticeSettings(),
         )
     compose.setContent {
       CompositionLocalProvider(

@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -68,7 +69,12 @@ class ScanViewModelTest {
     Dispatchers.setMain(dispatcher)
     cacheDir = temporaryFolder.newFolder("cache")
     viewModel =
-        ScanViewModel(ScanPhotoStore(cacheDir), tips, DraftPrescriptionFromScan(recognizer, clock))
+        ScanViewModel(
+            ScanPhotoStore(cacheDir),
+            tips,
+            draftFromScan = DraftPrescriptionFromScan(recognizer, clock),
+            noticeSettings = FakeScanNoticeSettings(),
+        )
   }
 
   @After
@@ -83,13 +89,23 @@ class ScanViewModelTest {
     // Closed with or without "Don't show this again": is it shown on the next scan?
     listOf(false to true, true to false).forEach { (dontShowAgain, shownNextTime) ->
       val settings = FakeScanTipSettings(showUprightTip = true)
-      val scan = ScanViewModel(ScanPhotoStore(cacheDir), settings)
+      val scan =
+          ScanViewModel(
+              ScanPhotoStore(cacheDir),
+              settings,
+              noticeSettings = FakeScanNoticeSettings(),
+          )
       assertTrue(scan.uiState.value.showUprightTip)
 
       scan.onUprightTipDismissed(dontShowAgain)
 
       assertFalse(scan.uiState.value.showUprightTip)
-      val next = ScanViewModel(ScanPhotoStore(cacheDir), settings)
+      val next =
+          ScanViewModel(
+              ScanPhotoStore(cacheDir),
+              settings,
+              noticeSettings = FakeScanNoticeSettings(),
+          )
       assertEquals("dontShowAgain=$dontShowAgain", shownNextTime, next.uiState.value.showUprightTip)
     }
   }
@@ -609,7 +625,15 @@ class ScanViewModelTest {
         val scoped =
             ViewModelProvider(
                 store,
-                viewModelFactory { initializer { ScanViewModel(ScanPhotoStore(cacheDir), tips) } },
+                viewModelFactory {
+                  initializer {
+                    ScanViewModel(
+                        ScanPhotoStore(cacheDir),
+                        tips,
+                        noticeSettings = FakeScanNoticeSettings(),
+                    )
+                  }
+                },
             )[ScanViewModel::class.java]
         scoped.onPermissionGranted()
         scoped.onCameraReady()
@@ -629,7 +653,15 @@ class ScanViewModelTest {
         val scoped =
             ViewModelProvider(
                 store,
-                viewModelFactory { initializer { ScanViewModel(ScanPhotoStore(cacheDir), tips) } },
+                viewModelFactory {
+                  initializer {
+                    ScanViewModel(
+                        ScanPhotoStore(cacheDir),
+                        tips,
+                        noticeSettings = FakeScanNoticeSettings(),
+                    )
+                  }
+                },
             )[ScanViewModel::class.java]
         scoped.onPermissionGranted()
         scoped.onCameraReady()
@@ -655,7 +687,8 @@ class ScanViewModelTest {
               ScanViewModel(
                   ScanPhotoStore(cacheDir),
                   tips,
-                  DraftPrescriptionFromScan(recognizer, clock),
+                  draftFromScan = DraftPrescriptionFromScan(recognizer, clock),
+                  noticeSettings = FakeScanNoticeSettings(),
               )
             }
           },
@@ -844,7 +877,7 @@ class ScanViewModelTest {
   fun openingTheScreen_deletesPhotosLeftByAnEarlierScan() {
     val leftover = ScanPhotoStore(cacheDir).newPhotoFile().apply { writeText("old photo") }
 
-    ScanViewModel(ScanPhotoStore(cacheDir), tips)
+    ScanViewModel(ScanPhotoStore(cacheDir), tips, noticeSettings = FakeScanNoticeSettings())
 
     assertFalse(leftover.exists())
   }
