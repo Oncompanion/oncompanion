@@ -55,6 +55,49 @@ Unknown access hides patient data while it is checked. Access changes update ope
 invalidate pending edits. Firestore security rules independently enforce the permissions when
 requests reach the server.
 
+## Offline changes and sync
+
+What happens to a change made on the phone, from the moment it is saved until the server has it,
+as the repositories in `model/` do it. Each case below is checked by the test named in brackets.
+
+**Save.** A write returns as soon as Firestore has it in its cache on the phone; the repositories
+never wait for the server. Firestore keeps the queue of writes on disk, so closing the app loses
+nothing, and sends them in order once the phone is back online
+(`NotificationPreferencesRepositoryFirestoreTest.anOfflineChoice_isKeptAfterReopeningTheApp_beforeItSyncs`).
+While the queue isn't empty, `SyncStatus` is `PENDING` and the main tabs say "Saved on this phone.
+It will sync when you're online." (`SyncStatusFirestoreOfflineTest`).
+
+**Conflicts.** There is no merge of two people's edits: the last write to reach the server wins.
+- A new item gets a new ID and is written whole (`set`), so two new items never collide.
+- An edit (`update`) sends **every editable field** of the item, not only the ones changed. When two
+  phones edit the same symptom, appointment or prescription offline, the edit that syncs last
+  replaces all those fields, even the ones its author didn't touch
+  (`SymptomOfflineConflictsTest.twoEditsOfDifferentFields_theLastToSyncWinsForBoth`). What the edit
+  doesn't send, such as when the item was created and who added it, stays as it was.
+- Taken doses and notification preferences are merged (`SetOptions.merge`): one key per medication
+  or per category, so ticks of different medications and choices of different categories all
+  survive, and only the same key keeps the last value
+  (`NotificationPreferencesRepositoryFirestoreTest.twoPhonesChangingDifferentCategories_keepBothChoices`,
+  `TakenDosesRepositoryFirestoreTest.tickingOneMedication_keepsTheOthers_andZeroUnticks`).
+
+**Edit vs. delete.** An edit can only change an item that still exists. If someone deleted it
+while this phone was offline, the server refuses the edit: Firestore rolls it back, the item
+disappears from the phone, and the app-wide snackbar says "A change couldn't be saved and was
+undone" (`SymptomOfflineConflictsTest.anEditOfAnEntryDeletedElsewhere_isUndone_andTheUserIsTold`).
+The other way around, a deletion that syncs after someone else's edit removes the item, edit
+included (`SymptomOfflineConflictsTest.aDeleteThatSyncsAfterAnEditElsewhere_removesTheEntry`).
+
+**Revoked access.** A caregiver's offline write that reaches the server after the patient removed
+them, or stopped sharing that section, is refused by the security rules. Firestore rolls it back
+(what they added disappears, what they removed comes back) and the snackbar tells them the change
+was undone (`CaregiverOfflineTest.additionsWithCachedGrantsRollBackAfterServerRevocation`,
+`CaregiverEventRegistrationSecurityRulesTest.caregiverRemovalWhileOffline_isRestoredIfPermissionIsRevokedBeforeSync`).
+
+**Online only.** Joining a care circle with an invite code is a server transaction: offline it
+saves nothing, and the screen says "You need a connection to join a care circle. Please try again
+online." (`CareCircleInviteRedeemTest.redeem_offline_isOffline_andSavesNothing`,
+`JoinCareCircleScreenTest.content_eachError_showsItsMessageUnderTheField`).
+
 ## Feature diagrams
 
 ### Account and settings
