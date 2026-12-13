@@ -68,7 +68,6 @@ class ScanContentTest {
   private var manualEntries = 0
   private var settingsOpened = 0
   private var captures = 0
-  private var messagesShown = 0
   private var retakes = 0
   private var usedPhotos = 0
 
@@ -95,7 +94,6 @@ class ScanContentTest {
           onEnterManually = { manualEntries++ },
           onOpenSettings = { settingsOpened++ },
           onCapture = { captures++ },
-          onMessageShown = { messagesShown++ },
           onRetake = { retakes++ },
           onUsePhoto = { usedPhotos++ },
           viewfinder = { camera.Viewfinder(it) },
@@ -215,13 +213,15 @@ class ScanContentTest {
   // ---- messages ----
 
   @Test
-  fun failedCapture_isSaidOnce() {
+  fun failedCapture_staysVisibleUntilRetry_andReplacesTheHint() {
     show(granted().copy(captureFailed = true))
 
     compose.onNodeWithText(string(R.string.prescription_scan_capture_failed)).assertIsDisplayed()
     compose.mainClock.advanceTimeBy(10_000)
     compose.waitForIdle()
-    assertEquals(1, messagesShown)
+    compose.onNodeWithTag(C.Tag.prescription_scan_capture_error).assertIsDisplayed()
+    compose.onNodeWithText(string(R.string.prescription_scan_frame_hint)).assertDoesNotExist()
+    compose.onNodeWithText(string(R.string.prescription_scan_capture_failed)).assertIsDisplayed()
   }
 
   // ---- photo preview ----
@@ -294,7 +294,6 @@ class ScanContentTest {
           onEnterManually = {},
           onOpenSettings = {},
           onCapture = {},
-          onMessageShown = {},
           onRetake = {},
           onUsePhoto = {},
           viewfinder = { camera.Viewfinder(it) },
