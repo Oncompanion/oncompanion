@@ -218,6 +218,10 @@ class AddSymptomScreenTest {
             SemanticsMatcher.expectValue(StateDescription, "Optional rating from 1 to 10, not set")
         )
     node(C.Tag.symptom_add_intensity_clear).assertDoesNotExist()
+    // Clear keeps its room unseen, and TalkBack doesn't offer it either
+    composeTestRule
+        .onNodeWithText(string(R.string.symptom_add_intensity_clear), useUnmergedTree = true)
+        .assertDoesNotExist()
     composeTestRule.onNodeWithText("How strong is your fatigue? (optional)").assertExists()
     node(C.Tag.symptomAddStrengthChip(SymptomType.FATIGUE.name)).assertDoesNotExist()
     node(C.Tag.symptom_add_overall).assertDoesNotExist()
