@@ -1291,6 +1291,8 @@
 
     <!-- A change the server rejected and was undone, shown over every screen -->
     <string name="rejected_write_message">A change couldn\'t be saved and was undone</string>
+    <!-- Under the title of the main tabs while a change saved offline waits to reach the server. Calm, not an error -->
+    <string name="sync_status_pending">Saved on this phone. It will sync when you\'re online.</string>
 
     <!-- Shared day picker, above the selected day -->
     <string name="day_picker_title">Select date</string>

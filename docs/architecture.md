@@ -46,7 +46,9 @@ that session's UI state and observations.
 applies the write to its cache on the phone, and live observations update the UI. Synchronization
 with Cloud Firestore follows when connectivity allows. A server refusal rolls the local write back.
 Repositories report these rejections through `RejectedWrites`, and an app-wide snackbar tells the
-user a change was undone. Invite redemption is a server transaction and requires connectivity.
+user a change was undone. While a change still waits for the server, `SyncStatus` shows a calm
+line under the title of the main tabs. Invite redemption is a server transaction and requires
+connectivity.
 
 **2. Read a patient's shared data.** Caregiver screens use `ObserveCareSection`, or
 `ObserveCarePlanning` for an agenda. `ResolveSectionAccess` and `ResolveCareCircleAccess` check the

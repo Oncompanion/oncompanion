@@ -4729,8 +4729,8 @@
       "updated": 1796389200000,
       "link": null,
       "locked": false,
-      "text": "Form \u2192 feature repository \u2192 Firestore cache \u2192 server synchronization. A refused write is rolled back.\nRepositories report it to RejectedWrites; the app-wide snackbar shows and acknowledges the message. Invite redemption needs connectivity.",
-      "originalText": "Form \u2192 feature repository \u2192 Firestore cache \u2192 server synchronization. A refused write is rolled back.\nRepositories report it to RejectedWrites; the app-wide snackbar shows and acknowledges the message. Invite redemption needs connectivity.",
+      "text": "Form \u2192 feature repository \u2192 Firestore cache \u2192 server synchronization. A refused write is rolled back.\nRepositories report it to RejectedWrites; the app-wide snackbar shows and acknowledges the message. Invite redemption needs connectivity. SyncStatus tells the main tabs while a change still waits for the server.",
+      "originalText": "Form \u2192 feature repository \u2192 Firestore cache \u2192 server synchronization. A refused write is rolled back.\nRepositories report it to RejectedWrites; the app-wide snackbar shows and acknowledges the message. Invite redemption needs connectivity. SyncStatus tells the main tabs while a change still waits for the server.",
       "fontSize": 20,
       "fontFamily": 2,
       "textAlign": "left",
@@ -5032,7 +5032,7 @@
       "type": "rectangle",
       "x": 510,
       "y": 950,
-      "width": 2790,
+      "width": 3260,
       "height": 100,
       "angle": 0,
       "strokeColor": "#495057",
@@ -5063,6 +5063,10 @@
         {
           "id": "flow1_refusal",
           "type": "arrow"
+        },
+        {
+          "id": "flow1_acknowledged",
+          "type": "arrow"
         }
       ],
       "updated": 1796389200000,
@@ -5074,7 +5078,7 @@
       "type": "text",
       "x": 520,
       "y": 975.0,
-      "width": 2770,
+      "width": 3240,
       "height": 50,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -7276,6 +7280,300 @@
       "customData": {
         "flow": "2"
       }
+    },
+    {
+      "id": "sync_status_line",
+      "type": "rectangle",
+      "x": 3330,
+      "y": 175,
+      "width": 440,
+      "height": 90,
+      "angle": 0,
+      "strokeColor": "#7048e8",
+      "backgroundColor": "#e5dbff",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 1053238462,
+      "version": 1,
+      "versionNonce": 1585757736,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "sync_status_line_label",
+          "type": "text"
+        },
+        {
+          "id": "flow1_sync_status",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796389200000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "sync_status_line_label",
+      "type": "text",
+      "x": 3340,
+      "y": 195.0,
+      "width": 420,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 1572702963,
+      "version": 1,
+      "versionNonce": 798433319,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796389200000,
+      "link": null,
+      "locked": false,
+      "text": "SyncStatusLine\nMain tabs, while a change waits",
+      "originalText": "SyncStatusLine\nMain tabs, while a change waits",
+      "fontSize": 20,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "sync_status_line",
+      "lineHeight": 1.25,
+      "autoResize": false
+    },
+    {
+      "id": "sync_status",
+      "type": "rectangle",
+      "x": 3330,
+      "y": 500,
+      "width": 440,
+      "height": 150,
+      "angle": 0,
+      "strokeColor": "#2f9e44",
+      "backgroundColor": "#d3f9d8",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 1210444361,
+      "version": 1,
+      "versionNonce": 1604290433,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "id": "sync_status_label",
+          "type": "text"
+        },
+        {
+          "id": "flow1_sync_status",
+          "type": "arrow"
+        },
+        {
+          "id": "flow1_acknowledged",
+          "type": "arrow"
+        }
+      ],
+      "updated": 1796389200000,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "sync_status_label",
+      "type": "text",
+      "x": 3340,
+      "y": 537.5,
+      "width": 420,
+      "height": 75,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 565508995,
+      "version": 1,
+      "versionNonce": 1601126108,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796389200000,
+      "link": null,
+      "locked": false,
+      "text": "SyncStatus\nPENDING until the server\nhas every queued write",
+      "originalText": "SyncStatus\nPENDING until the server\nhas every queued write",
+      "fontSize": 20,
+      "fontFamily": 2,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "containerId": "sync_status",
+      "lineHeight": 1.25,
+      "autoResize": false
+    },
+    {
+      "id": "flow1_sync_status",
+      "type": "arrow",
+      "x": 3550,
+      "y": 495,
+      "width": 0,
+      "height": 225,
+      "angle": 0,
+      "strokeColor": "#1971c2",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 840741838,
+      "version": 1,
+      "versionNonce": 2094304865,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796389200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          -225
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "sync_status",
+        "focus": 0.0,
+        "gap": 5
+      },
+      "endBinding": {
+        "elementId": "sync_status_line",
+        "focus": 0.0,
+        "gap": 5
+      },
+      "customData": {
+        "flow": "1"
+      }
+    },
+    {
+      "id": "flow1_acknowledged",
+      "type": "arrow",
+      "x": 3550,
+      "y": 945,
+      "width": 0,
+      "height": 290,
+      "angle": 0,
+      "strokeColor": "#1971c2",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 713827369,
+      "version": 1,
+      "versionNonce": 433912865,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796389200000,
+      "link": null,
+      "locked": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          -290
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "cloud_firestore",
+        "focus": 0.8422939068100358,
+        "gap": 5
+      },
+      "endBinding": {
+        "elementId": "sync_status",
+        "focus": 0.0,
+        "gap": 5
+      },
+      "customData": {
+        "flow": "1"
+      }
+    },
+    {
+      "id": "flow1_acknowledged_label",
+      "type": "text",
+      "x": 3570,
+      "y": 760,
+      "width": 210,
+      "height": 50,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 1,
+      "strokeStyle": "solid",
+      "roughness": 0,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 451079957,
+      "version": 1,
+      "versionNonce": 2056073854,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1796389200000,
+      "link": null,
+      "locked": false,
+      "text": "1 acknowledged\nby the server",
+      "originalText": "1 acknowledged\nby the server",
+      "fontSize": 18,
+      "fontFamily": 2,
+      "textAlign": "left",
+      "verticalAlign": "middle",
+      "containerId": null,
+      "lineHeight": 1.3888888888888888,
+      "autoResize": false
     }
   ],
   "appState": {

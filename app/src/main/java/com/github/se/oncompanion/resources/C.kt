@@ -871,6 +871,10 @@ object C {
     // A change the server rejected and was undone
     const val rejected_write_snackbar = "rejected_write_snackbar"
 
+    // Changes saved on the phone that wait to sync
+    const val sync_status_line = "sync_status_line"
+    const val sync_status_icon = "sync_status_icon"
+
     // Local reminder permissions
     const val reminder_permission_notice = "reminder_permission_notice"
     const val reminder_permission_action = "reminder_permission_action"
