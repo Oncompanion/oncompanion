@@ -126,9 +126,9 @@ fun EditProfileContent(
 ) {
   // Local writes finish immediately; keep toolbar, Cancel and system Back consistent in flight.
   BackHandler { if (state.save != SavePhase.SAVING) onBack() }
-  // A short screen (a phone held sideways) lets the top bar scroll with the form: with the
-  // keyboard open, a fixed one would leave no room for the field being typed
-  val topBarScrolls = isCompactHeight() && state.status == EditProfileStatus.READY
+  // Use the space above the keyboard: fixed controls can crowd out a large-text field
+  // even when the full portrait window is tall.
+  val topBarScrolls = isCompactHeight(excludeIme = true) && state.status == EditProfileStatus.READY
   val openedAt = remember { LocalTime.now() }
   val scrollState = rememberScrollState()
   Scaffold(

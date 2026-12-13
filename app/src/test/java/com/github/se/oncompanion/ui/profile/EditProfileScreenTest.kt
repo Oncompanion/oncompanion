@@ -25,6 +25,7 @@ import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoTextIsClipped
@@ -180,14 +181,14 @@ class EditProfileScreenTest {
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun keyboardOpenSaveAndCancelStayPinnedAboveIt() {
+  fun keyboardOpenSaveAndCancelRemainReachable() {
     content()
     val keyboardHeight = 600
     compose.showKeyboard(keyboardHeight)
-    node(C.Tag.edit_profile_save).assertIsFullyVisible()
-    node(C.Tag.edit_profile_cancel).assertIsFullyVisible()
-    node(C.Tag.edit_profile_save).assertIsAboveKeyboard(keyboardHeight)
-    node(C.Tag.edit_profile_cancel).assertIsAboveKeyboard(keyboardHeight)
+    for (tag in listOf(C.Tag.edit_profile_save, C.Tag.edit_profile_cancel)) {
+      node(tag).performScrollTo().assertIsFullyVisible()
+      node(tag).assertIsAboveKeyboard(keyboardHeight)
+    }
   }
 
   @Test
@@ -254,10 +255,30 @@ class EditProfileScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(fontScale = 2f)
-  fun largeTextPortraitKeyboardKeepsActionsReachable() =
-      checkLargeTextKeyboard(600, scrollsBack = false)
+  fun largeTextPortraitKeyboardKeepsActionsReachable() = checkLargeTextKeyboard(600)
 
-  private fun checkLargeTextKeyboard(keyboardHeight: Int, scrollsBack: Boolean = true) {
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
+  fun smallPortraitLargeTextKeyboardKeepsFieldsAndActionsFullyVisible() {
+    checkLargeTextKeyboard(640)
+    compose.runOnIdle { state = state.copy(isPatient = false) }
+    for (tag in
+        listOf(
+            C.Tag.edit_profile_family_name,
+            C.Tag.edit_profile_save,
+            C.Tag.edit_profile_cancel,
+        )) {
+      node(tag).performScrollTo().assertIsFullyVisible()
+      node(tag).assertIsAboveKeyboard(640)
+    }
+    // Closing the keyboard restores the portrait layout and its pinned actions.
+    compose.showKeyboard(0)
+    node(C.Tag.edit_profile_save).assertIsFullyVisible()
+    node(C.Tag.edit_profile_cancel).assertIsFullyVisible()
+  }
+
+  private fun checkLargeTextKeyboard(keyboardHeight: Int) {
     content()
     node(C.Tag.edit_profile_family_name).performScrollTo().requestFocus()
     compose.showKeyboard(keyboardHeight)
@@ -267,11 +288,11 @@ class EditProfileScreenTest {
             C.Tag.edit_profile_save,
             C.Tag.edit_profile_cancel,
         )) {
-      if (scrollsBack || tag == C.Tag.edit_profile_family_name) node(tag).performScrollTo()
+      node(tag).performScrollTo()
       node(tag).assertIsFullyVisible()
       node(tag).assertIsAboveKeyboard(keyboardHeight)
     }
-    if (scrollsBack) node(C.Tag.edit_profile_back).performScrollTo()
+    node(C.Tag.edit_profile_back).performScrollTo()
     node(C.Tag.edit_profile_back).assertIsFullyVisible()
     node(C.Tag.edit_profile_back).assertIsAboveKeyboard(keyboardHeight)
     compose.assertNoTextIsClipped()
@@ -488,7 +509,7 @@ class EditProfileScreenTest {
     node(C.Tag.hospital_field).performScrollTo().requestFocus()
     compose.showKeyboard(600)
     node(C.Tag.hospital_field).performScrollTo().assertIsAboveKeyboard(600)
-    node(C.Tag.edit_profile_save).assertIsAboveKeyboard(600)
+    node(C.Tag.edit_profile_save).performScrollTo().assertIsAboveKeyboard(600)
   }
 
   /** The patient can edit a hospital and return even in landscape with the keyboard open. */

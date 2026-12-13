@@ -883,8 +883,10 @@ the scrolling content, with Edit profile keeping its fields and actions above th
 compact windows the lake toolbar and actions scroll with the content; a fixed sky strip protects
 the status bar. Form fields, draft state and save callbacks keep their existing owners.
 
-These screens reuse `isCompactHeight()` (window height below 480 dp). Planning puts its shared
-calendar header in the agenda's lazy list on compact windows and keeps its fixed header otherwise.
+These screens reuse `isCompactHeight()` (window height below 480 dp). Edit profile excludes the
+keyboard from this height, so its toolbar and actions also scroll on a short portrait viewport.
+Planning puts its shared calendar header in the agenda's lazy list on compact windows and keeps its
+fixed header otherwise.
 Calendar selection remains in PlanningViewModel; scroll positions use saveable state. Navigation,
 access rules and repositories are unchanged. The Account and Planning feature diagrams document
 the layout behavior.

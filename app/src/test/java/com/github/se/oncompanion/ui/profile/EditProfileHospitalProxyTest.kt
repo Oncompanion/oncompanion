@@ -142,7 +142,7 @@ class EditProfileHospitalProxyTest {
   }
 
   /** The existing scrolling form keeps results and Save reachable above the keyboard. */
-  private fun resultsAndSaveRemainReachableWithKeyboard(compact: Boolean = false) {
+  private fun resultsAndSaveRemainReachableWithKeyboard() {
     fixture.body = "[${HospitalProxyTestFixture.HOSPITAL}]"
     show()
     field().performScrollTo().performTextReplacement("Genève")
@@ -155,7 +155,7 @@ class EditProfileHospitalProxyTest {
     result.assertIsAboveKeyboard(keyboardHeight)
     result.performClick()
     val save = compose.onNodeWithTag(C.Tag.edit_profile_save)
-    if (compact) save.performScrollTo()
+    save.performScrollTo()
     save.assertIsFullyVisible()
     save.assertIsAboveKeyboard(keyboardHeight)
     save.performClick()
@@ -170,7 +170,7 @@ class EditProfileHospitalProxyTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun resultsAndSaveRemainReachableWithKeyboardInLandscape() =
-      resultsAndSaveRemainReachableWithKeyboard(compact = true)
+      resultsAndSaveRemainReachableWithKeyboard()
 
   /** Normal screen-owned ViewModels retain selection across recreation without another search. */
   @Test
