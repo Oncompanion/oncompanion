@@ -656,7 +656,8 @@ list/detail observations, with no second Planning write. Detail, editing and con
 ## Prescription scan
 
 Capture failures replace the camera framing hint with a shared `LakeBanner` above the shutter.
-The ViewModel keeps the error visible until another capture starts; retry clears it immediately.
+The ViewModel clears the error when another capture starts or the camera becomes unavailable.
+Camera loss also invalidates late capture failures; restarting for rotation preserves feedback.
 The banner participates in layout and announces its message politely, so it cannot intercept the
 shutter in portrait or landscape.
 

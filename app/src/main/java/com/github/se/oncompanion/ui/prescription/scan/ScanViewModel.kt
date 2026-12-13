@@ -60,7 +60,7 @@ enum class NothingRead {
  * @property photo the photo just taken, shown so the user checks it before it's used; `null` while
  *   the camera is shown
  * @property captureFailed the last photo couldn't be taken; inline feedback stays until retry
- *   starts
+ *   starts or the camera becomes unavailable
  * @property isReading the prescription on [photo] is being read
  * @property nothingRead why no prescription could be read on [photo], if none was: the user retakes
  *   it or enters the prescription manually
@@ -115,6 +115,7 @@ class ScanViewModel(
 
   /** The user closed the screen: a photo that finishes after that must not be kept. */
   private var closed = false
+  private var cameraAvailabilityVersion = 0L
 
   init {
     photoStore.clear()
@@ -159,7 +160,8 @@ class ScanViewModel(
 
   /** The camera can't be used: it couldn't be turned on, or it failed. */
   fun onCameraUnavailable() {
-    _uiState.update { it.copy(camera = CameraStatus.UNAVAILABLE) }
+    cameraAvailabilityVersion++
+    _uiState.update { it.copy(camera = CameraStatus.UNAVAILABLE, captureFailed = false) }
   }
 
   /**
@@ -169,6 +171,7 @@ class ScanViewModel(
   fun capture(takePhoto: suspend (File) -> Unit) {
     if (!_uiState.value.canCapture) return
     val file = photoStore.newPhotoFile()
+    val availabilityVersion = cameraAvailabilityVersion
     _uiState.update { it.copy(isCapturing = true, captureFailed = false) }
     viewModelScope.launch {
       try {
@@ -190,7 +193,13 @@ class ScanViewModel(
       } catch (e: Exception) {
         Log.w(TAG, "Couldn't take the photo", e)
         photoStore.delete(file)
-        _uiState.update { it.copy(isCapturing = false, captureFailed = true) }
+        // A lost camera invalidates its pending error, even if the camera has reopened since.
+        _uiState.update {
+          it.copy(
+              isCapturing = false,
+              captureFailed = availabilityVersion == cameraAvailabilityVersion,
+          )
+        }
       }
     }
   }

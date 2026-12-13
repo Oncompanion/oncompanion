@@ -792,6 +792,55 @@ class ScanViewModelTest {
       }
 
   @Test
+  fun cameraLoss_discardsCaptureErrors_beforeDuringAndAfterRecovery() =
+      runTest(dispatcher) {
+        for (failureAt in listOf("before loss", "while unavailable", "after recovery")) {
+          cameraReady()
+          val finish = CompletableDeferred<Unit>()
+          viewModel.capture {
+            finish.await()
+            throw IOException("capture failed")
+          }
+          advanceUntilIdle()
+          if (failureAt == "before loss") {
+            finish.complete(Unit)
+            advanceUntilIdle()
+            assertTrue(state.captureFailed)
+          }
+
+          viewModel.onCameraUnavailable()
+          assertFalse(state.captureFailed)
+          if (failureAt == "while unavailable") {
+            finish.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(state.captureFailed)
+          }
+          viewModel.onCameraStarting()
+          viewModel.onCameraReady()
+          if (failureAt == "after recovery") {
+            finish.complete(Unit)
+            advanceUntilIdle()
+          }
+          assertFalse(failureAt, state.captureFailed)
+          assertTrue(state.canCapture)
+          assertTrue(photosOnDisk.isEmpty())
+        }
+      }
+
+  @Test
+  fun restartingTheCameraForRotation_preservesCaptureFeedback() =
+      runTest(dispatcher) {
+        cameraReady()
+        viewModel.capture { throw IOException("capture failed") }
+        advanceUntilIdle()
+
+        viewModel.onCameraStarting()
+        assertTrue(state.captureFailed)
+        viewModel.onCameraReady()
+        assertTrue(state.captureFailed)
+      }
+
+  @Test
   fun openingTheScreen_deletesPhotosLeftByAnEarlierScan() {
     val leftover = ScanPhotoStore(cacheDir).newPhotoFile().apply { writeText("old photo") }
 

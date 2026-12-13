@@ -114,7 +114,7 @@ added by a caregiver appears in Planning marked "Not confirmed." Its reminders w
 confirmation.
 Scanning uses CameraX, a private temporary photo and on-device ML Kit recognition. The prescription
 form lets the user check the extracted draft before saving it. Capture errors appear inline above
-the shutter until retry starts, so the shutter remains available in either orientation.
+the shutter until retry starts or the camera becomes unavailable, so retry stays available in either orientation.
 
 ### Planning and Overview
 
