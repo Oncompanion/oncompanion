@@ -6,6 +6,8 @@
 package com.github.se.oncompanion.ui.navigation
 
 import android.net.Uri
+import androidx.lifecycle.Lifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.model.user.Role
@@ -242,11 +244,42 @@ object Screen {
   const val EDIT_PROFILE = "edit_profile"
 }
 
-/** Navigation helpers shared by all screens, so screens never use the NavController directly. */
-open class NavigationActions(private val navController: NavHostController) {
+/**
+ * Navigation helpers shared by all screens, so screens never use the NavController directly.
+ *
+ * @property navController the host whose stack is changed
+ * @property source the originating screen, or null for host-owned redirects
+ */
+open class NavigationActions
+private constructor(
+    private val navController: NavHostController,
+    private val source: NavBackStackEntry?,
+) {
+  /** Creates host-owned navigation for startup, session changes and notification delivery. */
+  constructor(navController: NavHostController) : this(navController, null)
+
+  /** Binds screen actions to [entry], so a departing screen cannot move the screen below it. */
+  fun forEntry(entry: NavBackStackEntry): NavigationActions =
+      NavigationActions(navController, entry)
+
+  /** Runs a user [action], including its side effects, only while its screen is ready. */
+  fun perform(action: NavigationActions.() -> Unit) {
+    if (
+        source == null || (isCurrent() && source.lifecycle.currentState == Lifecycle.State.RESUMED)
+    ) {
+      (if (source == null) this else NavigationActions(navController)).action()
+    }
+  }
+
+  /** Applies a completed result [action] only to its originating screen, even during entry. */
+  fun complete(action: NavigationActions.() -> Unit) {
+    if (isCurrent()) (if (source == null) this else NavigationActions(navController)).action()
+  }
+
+  private fun isCurrent(): Boolean = source == null || navController.currentBackStackEntry == source
 
   /** Opens [screen] on top of the current one. Back returns to the current screen. */
-  open fun navigateTo(screen: String) {
+  open fun navigateTo(screen: String) = perform {
     navController.navigate(screen) { launchSingleTop = true }
   }
 
@@ -255,8 +288,8 @@ open class NavigationActions(private val navController: NavHostController) {
    * is saved, Back from the result returns to where the form was opened, not to the filled form.
    * Does nothing before the graph is set: there is no screen to replace yet.
    */
-  open fun navigateReplacing(screen: String) {
-    val current = navController.currentDestination?.id ?: return
+  open fun navigateReplacing(screen: String) = perform {
+    val current = navController.currentDestination?.id ?: return@perform
     navController.navigate(screen) { popUpTo(current) { inclusive = true } }
   }
 
@@ -265,7 +298,7 @@ open class NavigationActions(private val navController: NavHostController) {
    * after signing in or finishing onboarding). Not for switching between bottom-bar tabs, which
    * should keep each tab's state.
    */
-  open fun navigateAndClearBackStack(route: String) {
+  open fun navigateAndClearBackStack(route: String) = perform {
     // Saved tab stacks also own ViewModels; never carry them across authentication flows.
     Tab.entries.forEach { tab -> navController.clearBackStack(tab.route) }
     navController.navigate(route) {
@@ -279,7 +312,7 @@ open class NavigationActions(private val navController: NavHostController) {
    * the current tab, so Back from another tab returns to Overview, and re-selecting the current tab
    * does nothing. Each tab keeps its state when you switch away.
    */
-  open fun navigateToTab(route: String) {
+  open fun navigateToTab(route: String) = perform {
     navController.navigate(route) {
       popUpTo(Screen.OVERVIEW) { saveState = true }
       launchSingleTop = true
@@ -292,7 +325,7 @@ open class NavigationActions(private val navController: NavHostController) {
    * left first, so the tab opens as it would from the day, and Overview is the day again. Through
    * [navigateToTab] alone, the Overview tab's saved state would bring the page back.
    */
-  open fun navigateToTabFromPage(route: String) {
+  open fun navigateToTabFromPage(route: String) = perform {
     navController.popBackStack(Screen.OVERVIEW, inclusive = false)
     navigateToTab(route)
   }
@@ -301,7 +334,7 @@ open class NavigationActions(private val navController: NavHostController) {
    * Opens the Planning tab on [date], whatever day it showed last: the Overview's links show the
    * day they're about, while the bottom bar's tab still returns to the last day seen.
    */
-  open fun navigateToPlanningOn(date: LocalDate) {
+  open fun navigateToPlanningOn(date: LocalDate) = perform {
     navigateToTab(Route.PLANNING)
     navController
         .getBackStackEntry(Screen.PLANNING)
@@ -312,9 +345,12 @@ open class NavigationActions(private val navController: NavHostController) {
    * Returns to the previous screen. Does nothing on the first screen of the back stack, so the
    * NavHost is never left empty (blank screen).
    */
-  open fun goBack() {
+  open fun goBack() = perform {
     if (navController.previousBackStackEntry != null) navController.popBackStack()
   }
+
+  /** Returns to the existing [screen] without recreating the destinations below it. */
+  fun returnTo(screen: String) = perform { navController.popBackStack(screen, inclusive = false) }
 
   /** The current screen's [Screen] constant, or an empty string before the graph is set. */
   open fun currentRoute(): String = navController.currentDestination?.route ?: ""

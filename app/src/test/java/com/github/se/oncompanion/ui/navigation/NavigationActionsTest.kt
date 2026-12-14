@@ -388,6 +388,143 @@ class NavigationActionsTest {
     assertEquals("medication_detail/p%20%3F%23/m%2F1", Screen.medicationDetail("p ?#", "m/1"))
   }
 
+  @Test
+  fun scopedBack_twiceBeforeAFrame_removesOnlyTheOrigin_andWorksAgainOnReturn() {
+    setNavHost(Route.ONBOARDING)
+    composeTestRule.runOnIdle { navigationActions.navigateTo(Screen.ONBOARDING_INFORMATION) }
+    lateinit var information: NavigationActions
+    composeTestRule.runOnIdle {
+      information = navigationActions.forEntry(navController.currentBackStackEntry!!)
+      navigationActions.navigateTo(Screen.LANGUAGE)
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.runOnUiThread {
+      val language = navigationActions.forEntry(navController.currentBackStackEntry!!)
+      language.goBack()
+      language.goBack()
+    }
+    composeTestRule.runOnIdle {
+      assertEquals(
+          listOf(Screen.ONBOARDING_ROLE, Screen.ONBOARDING_INFORMATION),
+          screensInBackStack(),
+      )
+      information.goBack()
+    }
+    composeTestRule.runOnIdle { assertEquals(listOf(Screen.ONBOARDING_ROLE), screensInBackStack()) }
+  }
+
+  @Test
+  fun scopedOpen_ignoresRepeatedAndCompetingActions_fromTheLeavingScreen() {
+    setNavHost(Route.ONBOARDING)
+    composeTestRule.runOnUiThread {
+      val source = navigationActions.forEntry(navController.currentBackStackEntry!!)
+      source.navigateTo(Screen.ONBOARDING_INFORMATION)
+      source.navigateTo(Screen.ONBOARDING_INFORMATION)
+      source.navigateTo(Screen.LANGUAGE)
+    }
+    composeTestRule.runOnIdle {
+      assertEquals(
+          listOf(Screen.ONBOARDING_ROLE, Screen.ONBOARDING_INFORMATION),
+          screensInBackStack(),
+      )
+    }
+  }
+
+  @Test
+  fun scopedRootBack_doesNotLockTheNextAction() {
+    setNavHost(Route.ONBOARDING)
+    composeTestRule.runOnUiThread {
+      val source = navigationActions.forEntry(navController.currentBackStackEntry!!)
+      source.goBack()
+      source.navigateTo(Screen.ONBOARDING_INFORMATION)
+    }
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.ONBOARDING_INFORMATION, navigationActions.currentRoute())
+    }
+  }
+
+  @Test
+  fun scopedReplacement_keepsTheOriginBelow_andDropsLateCompletions() {
+    setNavHost(Route.ONBOARDING)
+    composeTestRule.runOnIdle { navigationActions.navigateTo(Screen.ONBOARDING_INFORMATION) }
+    var handoffs = 0
+    composeTestRule.runOnUiThread {
+      val source = navigationActions.forEntry(navController.currentBackStackEntry!!)
+      repeat(2) {
+        source.complete {
+          handoffs++
+          navigateReplacing(Screen.LANGUAGE)
+        }
+      }
+      source.complete { goBack() }
+    }
+    composeTestRule.runOnIdle {
+      assertEquals(1, handoffs)
+      assertEquals(listOf(Screen.ONBOARDING_ROLE, Screen.LANGUAGE), screensInBackStack())
+    }
+    composeTestRule.runOnIdle {
+      navigationActions.forEntry(navController.currentBackStackEntry!!).goBack()
+    }
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.ONBOARDING_ROLE, navigationActions.currentRoute())
+    }
+  }
+
+  @Test
+  fun scopedCompletion_canLeaveAnEnteringScreen_butUserActionsWaitUntilResumed() {
+    setNavHost(Route.ONBOARDING)
+    var accepted = 0
+    composeTestRule.runOnUiThread {
+      navigationActions.navigateTo(Screen.ONBOARDING_INFORMATION)
+      val entering = navigationActions.forEntry(navController.currentBackStackEntry!!)
+      entering.perform { accepted++ }
+      entering.complete { navigateReplacing(Screen.LANGUAGE) }
+    }
+    composeTestRule.runOnIdle {
+      assertEquals(0, accepted)
+      assertEquals(listOf(Screen.ONBOARDING_ROLE, Screen.LANGUAGE), screensInBackStack())
+    }
+  }
+
+  @Test
+  fun scopedCompositeMove_keepsBothLegitimateSteps_andRunsItsSideEffectsOnce() {
+    setNavHost(Route.ONBOARDING)
+    var accepted = 0
+    composeTestRule.runOnUiThread {
+      val source = navigationActions.forEntry(navController.currentBackStackEntry!!)
+      repeat(2) {
+        source.perform {
+          accepted++
+          navigateTo(Screen.ONBOARDING_INFORMATION)
+          navigateTo(Screen.LANGUAGE)
+        }
+      }
+    }
+    composeTestRule.runOnIdle {
+      assertEquals(1, accepted)
+      assertEquals(
+          listOf(Screen.ONBOARDING_ROLE, Screen.ONBOARDING_INFORMATION, Screen.LANGUAGE),
+          screensInBackStack(),
+      )
+    }
+  }
+
+  @Test
+  fun scopedTabMoveAndDateHandoff_remainAtomic_andReselectingDoesNotLockNavigation() {
+    setNavHost(Route.OVERVIEW)
+    val date = java.time.LocalDate.of(2026, 12, 12)
+    composeTestRule.runOnIdle {
+      val source = navigationActions.forEntry(navController.currentBackStackEntry!!)
+      source.navigateToTab(Route.OVERVIEW)
+      // singleTop can replace the entry object even though the screen did not change.
+      navigationActions.forEntry(navController.currentBackStackEntry!!).navigateToPlanningOn(date)
+    }
+    composeTestRule.runOnIdle {
+      assertEquals(listOf(Screen.OVERVIEW, Screen.PLANNING), screensInBackStack())
+    }
+    composeTestRule.onNodeWithTag(C.Tag.planning_screen).assertIsDisplayed()
+  }
+
   private companion object {
     /**
      * What a tab keeps in its saved state, in [navigateAndClearBackStack_forgetsWhatEveryTabKept].

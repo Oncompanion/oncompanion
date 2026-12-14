@@ -34,7 +34,10 @@ Feature diagrams also use gray dashed boxes for planned components and dotted ar
   supply implementations, and tests inject shared fakes. Device services such as text recognition
   and reminder scheduling also sit behind interfaces.
 
-Navigation supplies callbacks and destination state. The top-level screens (Overview, Planning,
+Navigation supplies callbacks and destination state. Screen actions belong to their back-stack
+entry and ignore repeated taps while leaving; host-owned redirects remain available during startup
+and session changes. Prescription and symptom forms return through back arrows, and the scanned
+prescription form replaces the scan so Back returns to its origin. The top-level screens (Overview, Planning,
 Prescriptions, Events) share their tabs through `TopLevelNavigation`: a bottom bar, or a navigation
 rail on the start side when the window is short (`isCompactHeight()`, e.g. a phone held sideways).
 Personal drafts belong to ViewModels scoped to the authenticated session. Account changes replace
@@ -115,7 +118,8 @@ coordinates prescription mutations and the notifications of a caregiver's additi
 added by a caregiver appears in Planning marked "Not confirmed." Its reminders wait for patient
 confirmation.
 Scanning uses CameraX, a private temporary photo and on-device ML Kit recognition. The prescription
-form lets the user check the extracted draft before saving it.
+form lets the user check the extracted draft before saving it. Capture errors appear inline above
+the shutter until retry starts or the camera becomes unavailable, so retry stays available in either orientation.
 
 ### Planning and Overview
 

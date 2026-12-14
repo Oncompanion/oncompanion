@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.prescription.scan
@@ -41,6 +42,13 @@ class FakeScanCamera(
    */
   var opening: CompletableDeferred<Unit>? = null
 
+  /** Number of capture attempts, including failures. */
+  var captureAttempts = 0
+    private set
+
+  /** Pauses a capture until completed, so retry state can be checked before its result. */
+  var capturing: CompletableDeferred<Unit>? = null
+
   private val failed = MutableStateFlow(false)
 
   /** The files the camera wrote, in order. */
@@ -67,6 +75,8 @@ class FakeScanCamera(
   }
 
   override suspend fun takePhoto(context: Context, file: File) {
+    captureAttempts++
+    capturing?.await()
     photoError?.let { throw it }
     file.writeText("photo")
     photos += file

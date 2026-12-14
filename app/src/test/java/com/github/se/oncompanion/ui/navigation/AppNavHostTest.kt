@@ -1417,7 +1417,7 @@ class AppNavHostTest {
     composeTestRule.runOnIdle {
       assertEquals(Screen.PRESCRIPTION_ADD, NavigationActions(navController).currentRoute())
     }
-    composeTestRule.onNodeWithTag(C.Tag.prescription_form_close_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_back_button).performClick()
     waitForTag(C.Tag.caregiver_overview_screen)
     composeTestRule.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
   }
@@ -3076,7 +3076,7 @@ class AppNavHostTest {
       assertEquals(Screen.SYMPTOM_ADD, NavigationActions(navController).currentRoute())
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.symptom_add_close).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_add_back).performClick()
     composeTestRule.onNodeWithTag(C.Tag.symptoms_screen).assertIsDisplayed()
   }
 
@@ -3157,7 +3157,7 @@ class AppNavHostTest {
   fun closingTheEditScreen_returnsToTheDetail_withoutSaving() {
     val symptoms = openTheEditScreenFromTheJournal()
 
-    composeTestRule.onNodeWithTag(C.Tag.symptom_add_close).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_add_back).performClick()
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_detail_screen).assertIsDisplayed()
     composeTestRule.runOnIdle {
@@ -3288,6 +3288,45 @@ class AppNavHostTest {
   }
 
   @Test
+  fun prescriptionDetail_repeatedEditAndBack_keepExactlyOneFormAndTheList() {
+    val prescription = samsPrescription().copy(confirmation = PrescriptionConfirmation.CONFIRMED)
+    openPrescriptionsFromOverview(FakeMedicationRepository().apply { seed("owner", prescription) })
+    composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("sams")).performClick()
+    val edit =
+        composeTestRule
+            .onNodeWithTag(C.Tag.prescription_detail_edit_button)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.OnClick]
+            .action!!
+    composeTestRule.runOnUiThread {
+      edit()
+      edit()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_back_button).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(
+          1,
+          navController.backStack.count { it.destination.route == Screen.PRESCRIPTION_EDIT },
+      )
+    }
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_back_button).performClick()
+    val back =
+        composeTestRule
+            .onNodeWithTag(C.Tag.prescription_detail_back_button)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.OnClick]
+            .action!!
+    composeTestRule.runOnUiThread {
+      back()
+      back()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.prescriptions_screen).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.PRESCRIPTIONS, navController.currentDestination?.route)
+    }
+  }
+
+  @Test
   fun prescriptionEdit_savesTheCorrection_shownInTheDetailAndTheList() {
     val date = LocalDate.of(2026, 9, 29)
     val chemo =
@@ -3405,7 +3444,7 @@ class AppNavHostTest {
       assertEquals(Screen.PRESCRIPTION_ADD, NavigationActions(navController).currentRoute())
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.prescription_form_close_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_back_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_screen).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_empty).assertIsDisplayed()
     composeTestRule.runOnIdle {
@@ -3466,7 +3505,7 @@ class AppNavHostTest {
     }
 
     // The form replaced the scan screen: leaving it doesn't return to "Camera access is off"
-    composeTestRule.onNodeWithTag(C.Tag.prescription_form_close_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_back_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_screen).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
     composeTestRule.runOnIdle {

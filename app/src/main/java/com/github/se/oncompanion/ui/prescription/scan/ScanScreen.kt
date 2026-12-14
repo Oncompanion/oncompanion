@@ -42,7 +42,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -69,8 +68,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -87,12 +88,12 @@ import com.github.se.oncompanion.model.medication.scan.PreferencesScanTipSetting
 import com.github.se.oncompanion.model.medication.scan.ScanPhotoStore
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.DialogTags
+import com.github.se.oncompanion.ui.common.LakeBanner
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonDefaults
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeDialog
 import com.github.se.oncompanion.ui.common.LakeMessageState
-import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.appSettingsIntent
 import com.github.se.oncompanion.ui.common.hasPermission
@@ -216,7 +217,6 @@ fun ScanScreen(
       },
       onOpenSettings = { context.startActivity(appSettingsIntent(context)) },
       onCapture = { viewModel.capture { file -> camera.takePhoto(context, file) } },
-      onMessageShown = viewModel::onMessageShown,
       onRetake = viewModel::retake,
       onUsePhoto = viewModel::usePhoto,
       onUprightTipDismissed = viewModel::onUprightTipDismissed,
@@ -252,7 +252,6 @@ private const val SCAN_SETTINGS = "scan_settings"
  * @param onOpenSettings opens this app's page in the phone's settings, where the camera can be
  *   allowed after it was refused
  * @param onCapture takes a photo
- * @param onMessageShown called once the message about the failed photo is gone
  * @param onUprightTipDismissed closes the tip to hold the phone upright, never to show again when
  *   its checkbox is ticked
  * @param onRetake deletes the photo being checked and shows the camera again
@@ -270,22 +269,12 @@ fun ScanContent(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onCapture: () -> Unit = {},
-    onMessageShown: () -> Unit = {},
     onRetake: () -> Unit = {},
     onUsePhoto: () -> Unit = {},
     onUprightTipDismissed: (dontShowAgain: Boolean) -> Unit = {},
     viewfinder: @Composable (Modifier) -> Unit = {},
     photoDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-  // The message about the failed photo, then the view model forgets it
-  val snackbarHostState = remember { SnackbarHostState() }
-  val captureFailed = stringResource(R.string.prescription_scan_capture_failed)
-  LaunchedEffect(uiState.captureFailed) {
-    if (!uiState.captureFailed) return@LaunchedEffect
-    snackbarHostState.showSnackbar(captureFailed)
-    onMessageShown()
-  }
-
   val cameraOff =
       uiState.permission == CameraPermission.REFUSED ||
           (uiState.permission == CameraPermission.GRANTED &&
@@ -297,7 +286,6 @@ fun ScanContent(
     if (uiState.showUprightTip) UprightTip(onUprightTipDismissed)
     Scaffold(
         modifier = modifier.testTag(C.Tag.prescription_scan_screen),
-        snackbarHost = { LakeSnackbarHost(snackbarHostState) },
         topBar = {
           TopAppBar(
               title = {
@@ -493,7 +481,8 @@ private fun UprightTip(onDismiss: (dontShowAgain: Boolean) -> Unit) {
 /**
  * The camera (design: M3, "Scan · Camera"): its preview on a darker panel, with the framing guide
  * over it and a spinner in the guide while the camera starts, then the framing hint and the
- * shutter.
+ * shutter. Capture failures replace the hint with inline feedback until retry starts (design: M3,
+ * "Scan · Capture failed · Portrait", "Scan · Capture failed · Landscape").
  */
 @Composable
 private fun CameraView(
@@ -522,11 +511,22 @@ private fun CameraView(
         CircularProgressIndicator(Modifier.testTag(C.Tag.prescription_scan_camera_starting))
       }
     }
-    Text(
-        text = stringResource(R.string.prescription_scan_frame_hint),
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(Spacing.lg),
-    )
+    // Feedback takes the hint's place in the layout, so it never overlays the retry control.
+    if (uiState.captureFailed) {
+      LakeBanner(
+          message = stringResource(R.string.prescription_scan_capture_failed),
+          modifier =
+              Modifier.padding(Spacing.lg)
+                  .testTag(C.Tag.prescription_scan_capture_error)
+                  .semantics { liveRegion = LiveRegionMode.Polite },
+      )
+    } else {
+      Text(
+          text = stringResource(R.string.prescription_scan_frame_hint),
+          style = MaterialTheme.typography.bodyMedium,
+          modifier = Modifier.padding(Spacing.lg),
+      )
+    }
     Shutter(enabled = uiState.canCapture, isCapturing = uiState.isCapturing, onClick = onCapture)
     Spacer(Modifier.navigationBarsPadding().height(Spacing.xl))
   }

@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -169,7 +170,7 @@ class PrescriptionFormScreenTest {
       val content: @Composable () -> Unit = {
         PrescriptionFormContent(
             uiState = uiState,
-            onClose = { events += "close" },
+            onBack = { events += "back" },
             onPrescribedByChange = {
               events += "prescribedBy=$it"
               uiState = uiState.copy(draft = uiState.draft.copy(prescribedBy = it))
@@ -286,10 +287,12 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
-  fun closeIsEnabledWhileTheFormIsBeingFilled() {
+  fun backIsEnabledWhileTheFormIsBeingFilled() {
     setContent(empty)
 
-    node(C.Tag.prescription_form_close_button).assertIsEnabled()
+    node(C.Tag.prescription_form_back_button)
+        .assertContentDescriptionEquals("Back")
+        .assertIsEnabled()
   }
 
   // ---------- Filled form ----------
@@ -503,10 +506,10 @@ class PrescriptionFormScreenTest {
     field(C.Tag.prescription_form_remove_medication_button).performClick()
     field(C.Tag.prescription_form_add_medication_button).performClick()
     node(C.Tag.prescription_form_save_button).performClick()
-    node(C.Tag.prescription_form_close_button).performClick()
+    node(C.Tag.prescription_form_back_button).performClick()
 
     // The row reports its position, Remove the open medication's
-    assertEquals(listOf("open=1", "remove=2", "add", "save", "close"), events)
+    assertEquals(listOf("open=1", "remove=2", "add", "save", "back"), events)
   }
 
   @Test
@@ -524,14 +527,14 @@ class PrescriptionFormScreenTest {
 
     node(C.Tag.prescription_form_saving).assertExists()
     node(C.Tag.prescription_form_save_button).assertIsNotEnabled()
-    node(C.Tag.prescription_form_close_button).assertIsNotEnabled()
+    node(C.Tag.prescription_form_back_button).assertIsNotEnabled()
   }
 
   @Test
-  fun closeIsDisabledOnceSaved() {
+  fun backIsDisabledOnceSaved() {
     setContent(filled.copy(save = SavePhase.SAVED))
 
-    node(C.Tag.prescription_form_close_button).assertIsNotEnabled()
+    node(C.Tag.prescription_form_back_button).assertIsNotEnabled()
   }
 
   @Test
@@ -587,12 +590,12 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
-  fun closeLeavesWhileLoading() {
+  fun backLeavesWhileLoading() {
     setContent(editing(PrescriptionFormLoad.LOADING))
 
-    node(C.Tag.prescription_form_close_button).assertIsEnabled().performClick()
+    node(C.Tag.prescription_form_back_button).assertIsEnabled().performClick()
 
-    assertEquals(listOf("close"), events)
+    assertEquals(listOf("back"), events)
   }
 
   @Test
@@ -722,7 +725,7 @@ class PrescriptionFormScreenTest {
           composeTestRule.waitForIdle()
           val band = node(C.Tag.prescription_form_band).fetchSemanticsNode().boundsInRoot
           val bar = composeTestRule.onNodeWithText(string(title)).fetchSemanticsNode().boundsInRoot
-          val close = node(C.Tag.prescription_form_close_button).fetchSemanticsNode().boundsInRoot
+          val close = node(C.Tag.prescription_form_back_button).fetchSemanticsNode().boundsInRoot
           assertEquals(0f, band.top)
           assertTrue("title $bar in the band $band", band.contains(bar.center))
           assertTrue("close $close in the band $band", band.contains(close.center))
@@ -947,7 +950,7 @@ class PrescriptionFormScreenTest {
     composeTestRule
         .onNodeWithText(string(R.string.prescription_form_edit_title))
         .assertIsFullyVisible()
-    node(C.Tag.prescription_form_close_button).assertIsFullyVisible()
+    node(C.Tag.prescription_form_back_button).assertIsFullyVisible()
     node(C.Tag.prescription_form_loading).assertExists()
   }
 
@@ -964,7 +967,7 @@ class PrescriptionFormScreenTest {
     val save = node(C.Tag.prescription_form_save_button)
     save.performScrollTo().assertIsFullyVisible()
     save.assertIsAboveKeyboard(keyboardHeight)
-    node(C.Tag.prescription_form_close_button).performScrollTo().assertIsFullyVisible()
+    node(C.Tag.prescription_form_back_button).performScrollTo().assertIsFullyVisible()
   }
 
   // ---------- The patient reviews a caregiver's prescription ----------
@@ -1075,7 +1078,7 @@ class PrescriptionFormScreenTest {
         .onNodeWithText(context.getString(R.string.prescription_review_title_for, "Anne"))
         .performScrollTo()
         .assertIsFullyVisible()
-    node(C.Tag.prescription_form_close_button).performScrollTo().assertIsFullyVisible()
+    node(C.Tag.prescription_form_back_button).performScrollTo().assertIsFullyVisible()
     val save = node(C.Tag.prescription_form_save_button)
     save.performScrollTo().assertIsFullyVisible()
     save.assertIsAboveKeyboard(keyboardHeight)
@@ -1103,7 +1106,7 @@ class PrescriptionFormScreenTest {
     composeTestRule.setContent {
       PrescriptionFormScreen(
           viewModel = viewModel,
-          onClose = { events += "close" },
+          onBack = { events += "back" },
           onSaved = { events += "saved" },
       )
     }
@@ -1116,7 +1119,7 @@ class PrescriptionFormScreenTest {
   private fun showRotatable(viewModel: PrescriptionFormViewModel): () -> Unit {
     val show = {
       composeTestRule.activity.setContent {
-        PrescriptionFormScreen(viewModel = viewModel, onClose = {}, onSaved = {})
+        PrescriptionFormScreen(viewModel = viewModel, onBack = {}, onSaved = {})
       }
     }
     composeTestRule.runOnUiThread(show)
@@ -1181,13 +1184,13 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
-  fun screen_closeLeavesWithoutSaving() {
+  fun screen_backArrowLeavesWithoutSaving() {
     setScreen()
     field(C.Tag.prescription_form_medication_name_field).performTextInput("Ondansetron")
 
-    node(C.Tag.prescription_form_close_button).performClick()
+    node(C.Tag.prescription_form_back_button).performClick()
 
-    assertEquals(listOf("close"), events)
+    assertEquals(listOf("back"), events)
     assertTrue(medications.prescriptionsOf(uid).isEmpty())
     assertFalse("saved" in events)
   }
@@ -1428,8 +1431,8 @@ class PrescriptionFormScreenTest {
         .assertIsDisplayed()
     node(C.Tag.prescription_form_medication_name_field).assertDoesNotExist()
     node(C.Tag.prescription_form_save_button).assertDoesNotExist()
-    node(C.Tag.prescription_form_close_button).assertIsDisplayed().performClick()
-    assertTrue("close" in events)
+    node(C.Tag.prescription_form_back_button).assertIsDisplayed().performClick()
+    assertTrue("back" in events)
   }
 
   @Test
@@ -1470,7 +1473,7 @@ class PrescriptionFormScreenTest {
         .onNodeWithText(context.getString(R.string.prescription_form_edit_title_for, "Anne"))
         .performScrollTo()
         .assertIsFullyVisible()
-    node(C.Tag.prescription_form_close_button).performScrollTo().assertIsFullyVisible()
+    node(C.Tag.prescription_form_back_button).performScrollTo().assertIsFullyVisible()
     node(C.Tag.prescription_form_save_button).performScrollTo().assertIsFullyVisible()
     node(C.Tag.prescription_form_save_button).assertIsAboveKeyboard(keyboardHeight)
   }
@@ -1839,7 +1842,7 @@ class PrescriptionFormScreenTest {
   fun eachChange_reachesTheViewModel() {
     val viewModel = PrescriptionFormViewModel(signedIn(uid), FakeMedicationRepository())
     composeTestRule.setContent {
-      PrescriptionFormScreen(viewModel = viewModel, onClose = {}, onSaved = {})
+      PrescriptionFormScreen(viewModel = viewModel, onBack = {}, onSaved = {})
     }
     val times = { viewModel.uiState.value.draft.medications.single().reminderTimes }
 
