@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.prescription
@@ -96,7 +97,7 @@ class PrescriptionNoteTest {
     compose.setContent {
       PrescriptionFormContent(
           uiState = uiState,
-          onClose = {},
+          onBack = {},
           onPrescribedByChange = {},
           onPrescribedOnChange = {},
           onMedicationNameChange = {},
@@ -192,7 +193,7 @@ class PrescriptionNoteTest {
   fun typedNote_isSavedWithoutTheSpacesAroundIt() {
     val medications = FakeMedicationRepository()
     val viewModel = viewModel(medications)
-    compose.setContent { PrescriptionFormScreen(viewModel, onClose = {}, onSaved = {}) }
+    compose.setContent { PrescriptionFormScreen(viewModel, onBack = {}, onSaved = {}) }
 
     node(C.Tag.prescription_form_medication_name_field)
         .performScrollTo()
@@ -208,7 +209,7 @@ class PrescriptionNoteTest {
   fun editing_showsTheSavedNote_andErasingItSavesNone() {
     val medications = FakeMedicationRepository().apply { seed(uid, saved) }
     val viewModel = viewModel(medications, prescriptionId = saved.id)
-    compose.setContent { PrescriptionFormScreen(viewModel, onClose = {}, onSaved = {}) }
+    compose.setContent { PrescriptionFormScreen(viewModel, onBack = {}, onSaved = {}) }
 
     noteField().assertTextContains(note)
     noteField().performTextClearance()
@@ -222,7 +223,7 @@ class PrescriptionNoteTest {
   fun phoneRotated_keepsTheTypedNote() {
     val viewModel = viewModel(FakeMedicationRepository())
     val show = {
-      compose.activity.setContent { PrescriptionFormScreen(viewModel, onClose = {}, onSaved = {}) }
+      compose.activity.setContent { PrescriptionFormScreen(viewModel, onBack = {}, onSaved = {}) }
     }
     compose.runOnUiThread(show)
     noteField().performTextInput("With food")

@@ -325,9 +325,9 @@ private fun FormTopBar(
         IconButton(
             onClick = onBack,
             enabled = uiState.save == SavePhase.EDITING,
-            modifier = Modifier.testTag(C.Tag.symptom_add_close),
+            modifier = Modifier.testTag(C.Tag.symptom_add_back),
         ) {
-          Icon(painterResource(R.drawable.ic_close), stringResource(R.string.symptom_add_close))
+          Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.symptom_add_back))
         }
       },
       windowInsets = windowInsets,
