@@ -211,33 +211,42 @@ class AppointmentDetailViewModel(
    * again, keeping the dialog and its error.
    */
   private fun confirmPatientDelete(patientUid: String) {
+    // Its own state: a previous attempt dropped for lost access doesn't stop this one
+    val attempt = DeletionAttempt()
     deletion.confirm(
         signedInUid = { runCatching { authRepository.currentUser?.uid }.getOrNull() },
         stopObserving = { authentication?.cancel() },
-        delete = { caregiverUid -> deleteForThePatient(patientUid, caregiverUid) },
+        delete = { caregiverUid -> deleteForThePatient(patientUid, caregiverUid, attempt) },
         onFailure = {
           deletionAccess.cancel()
           followPatient(patientUid)
         },
-        isCurrent = { !deletionAccessLost },
+        isCurrent = { !attempt.accessLost },
     )
   }
+
+  /**
+   * One confirmed deletion by a caregiver.
+   *
+   * @property accessLost their account or their permission to delete changed while it was read
+   */
+  private class DeletionAttempt(var accessLost: Boolean = false)
 
   /** Watches the caregiver's access while their deletion reads what it needs; see below. */
   private var deletionAccess: Job = Job().apply { cancel() }
 
-  /** The caregiver's account or their permission to delete changed during the deletion. */
-  private var deletionAccessLost = false
-
   /**
    * While a caregiver's deletion reads their name and the appointment, the page no longer follows
    * the access (it would show the appointment as missing before it closes): this follows
-   * [caregiverUid]'s account and permission to delete in its place. Once either changes, the
-   * deletion is dropped before anything is queued, and the page reads the appointment again, which
-   * closes the dialog when deleting is no longer allowed.
+   * [caregiverUid]'s account and permission to delete in its place. Once either changes, [attempt]
+   * is dropped before anything is queued, and the page reads the appointment again, which closes
+   * the dialog when deleting is no longer allowed.
    */
-  private fun watchAccessWhileDeleting(patientUid: String, caregiverUid: String) {
-    deletionAccessLost = false
+  private fun watchAccessWhileDeleting(
+      patientUid: String,
+      caregiverUid: String,
+      attempt: DeletionAttempt,
+  ) {
     deletionAccess.cancel()
     deletionAccess = viewModelScope.launch {
       combine(
@@ -249,7 +258,7 @@ class AppointmentDetailViewModel(
                     (access as? SectionAccess.Readable)?.canEditEntries != true)
           }
           .first { it }
-      deletionAccessLost = true
+      attempt.accessLost = true
       // The deletion is dropped: its dialog closes, and the page shows the access as it is now
       state.update {
         if (it is AppointmentDetailUiState.Loaded) it.copy(delete = DeletePhase.IDLE) else it
@@ -261,14 +270,18 @@ class AppointmentDetailViewModel(
   /**
    * Deletes the appointment of [patient] for the caregiver [caregiverUid], with the notice that
    * tells the patient. Does nothing if it is already gone, or if the caregiver's account or
-   * permission changed while it was read.
+   * permission changed during [attempt].
    */
-  private suspend fun deleteForThePatient(patient: String, caregiverUid: String) {
-    watchAccessWhileDeleting(patient, caregiverUid)
+  private suspend fun deleteForThePatient(
+      patient: String,
+      caregiverUid: String,
+      attempt: DeletionAttempt,
+  ) {
+    watchAccessWhileDeleting(patient, caregiverUid, attempt)
     val name = caregiverName(caregiverUid)
     // What the patient knew of it, from this device: the server checks it is what it deletes
     val saved = repository.observeAppointment(patient, appointmentId).first() ?: return
-    if (deletionAccessLost) return
+    if (attempt.accessLost) return
     // Queued from here on: the page then closes, whatever the access does
     deletionAccess.cancel()
     repository.deleteAppointment(

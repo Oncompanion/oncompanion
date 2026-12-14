@@ -800,6 +800,42 @@ class AppointmentDetailViewModelTest {
       }
 
   @Test
+  fun aDeletionDroppedForLostAccess_doesntBlockTheNextOne_onceTheAccessIsBack() =
+      runTest(dispatcher) {
+        repository.seed("patient", appointment)
+        val followed = allowedCaregiver()
+        val nameRead = CompletableDeferred<Unit>()
+        val vm = viewModelOf(followed, profiles = slowProfiles(followed, nameRead))
+        advanceUntilIdle()
+        vm.requestDelete()
+        vm.confirmDelete()
+        advanceUntilIdle()
+        // Revoked during the first attempt, which is dropped
+        followed.shares(CarePermission.PLANNING, canAdd = setOf(CarePermission.PLANNING))
+        advanceUntilIdle()
+        nameRead.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(repository.deleteRequests.isEmpty())
+
+        // Restored: a new deletion goes through
+        followed.shares(
+            CarePermission.PLANNING,
+            canAdd = setOf(CarePermission.PLANNING),
+            canEditAndDelete = setOf(CarePermission.PLANNING),
+        )
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.canDelete)
+        vm.requestDelete()
+        vm.confirmDelete()
+        advanceUntilIdle()
+
+        assertEquals(listOf("patient" to "visit"), repository.deleteRequests)
+        assertEquals(1, repository.deletionNotices.size)
+        assertEquals(DeletePhase.DELETED, vm.uiState.value.delete)
+        assertTrue(vm.canLeaveAfterDeletion())
+      }
+
+  @Test
   fun caregiverSigningOut_whileTheirNameIsRead_queuesNoDeletionNorNotice() =
       runTest(dispatcher) {
         repository.seed("patient", appointment)
