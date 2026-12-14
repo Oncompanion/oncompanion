@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsProperties.StateDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -123,7 +124,7 @@ class AddSymptomScreenTest {
       BackHandler { events += "systemBack" }
       AddSymptomContent(
           uiState = uiState,
-          onBack = { events += "close" },
+          onBack = { events += "back" },
           onToggleType = { events += "type=$it" },
           onSelectStrengthOf = {
             events += "strengthOf=$it"
@@ -201,7 +202,7 @@ class AddSymptomScreenTest {
     composeTestRule.onNodeWithText(string(R.string.symptom_add_in_future)).assertDoesNotExist()
     node(C.Tag.symptom_add_other_name).assertDoesNotExist()
     node(C.Tag.symptom_add_save).assertIsNotEnabled()
-    node(C.Tag.symptom_add_close).assertIsEnabled()
+    node(C.Tag.symptom_add_back).assertContentDescriptionEquals("Back").assertIsEnabled()
 
     // Picked symptoms are selected, and enable Save
     show(empty.copy(types = listOf(SymptomType.PAIN, SymptomType.FEVER)))
@@ -389,15 +390,15 @@ class AddSymptomScreenTest {
   }
 
   @Test
-  fun savingOrSaved_disablesClose_andSaving_showsTheSpinner_andDisablesSave() {
+  fun savingOrSaved_disablesBack_andSaving_showsTheSpinner_andDisablesSave() {
     setContent(filled.copy(save = SavePhase.SAVING))
 
     node(C.Tag.symptom_add_saving).assertIsDisplayed()
     node(C.Tag.symptom_add_save).assertIsNotEnabled()
-    node(C.Tag.symptom_add_close).assertIsNotEnabled()
+    node(C.Tag.symptom_add_back).assertIsNotEnabled()
 
     show(filled.copy(save = SavePhase.SAVED))
-    node(C.Tag.symptom_add_close).assertIsNotEnabled()
+    node(C.Tag.symptom_add_back).assertIsNotEnabled()
   }
 
   @Test
@@ -568,9 +569,9 @@ class AddSymptomScreenTest {
     scrolledTo(C.Tag.symptom_add_intensity_clear).performClick()
     scrolledTo(C.Tag.symptom_add_notes).performTextInput("Hiccups")
     node(C.Tag.symptom_add_save).performClick()
-    node(C.Tag.symptom_add_close).performClick()
+    node(C.Tag.symptom_add_back).performClick()
 
-    assertEquals(listOf("type=NAUSEA", "clearStrength", "notes=Hiccups", "save", "close"), events)
+    assertEquals(listOf("type=NAUSEA", "clearStrength", "notes=Hiccups", "save", "back"), events)
   }
 
   @Test
@@ -857,8 +858,8 @@ class AddSymptomScreenTest {
     node(C.Tag.symptom_edit_not_found).assertDoesNotExist()
     node(C.Tag.symptom_add_notes).assertDoesNotExist()
     node(C.Tag.symptom_add_save).assertDoesNotExist()
-    node(C.Tag.symptom_add_close).performClick()
-    assertEquals("close", events.last())
+    node(C.Tag.symptom_add_back).performClick()
+    assertEquals("back", events.last())
   }
 
   @Test
@@ -995,20 +996,20 @@ class AddSymptomScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun landscape_keyboardOpen_saveAndCloseCanBeScrolledTo() {
+  fun landscape_keyboardOpen_saveAndBackCanBeScrolledTo() {
     setContent(filled)
     composeTestRule.showKeyboard(500)
 
     val save = scrolledTo(C.Tag.symptom_add_save)
     save.assertIsDisplayed().assertIsFullyVisible()
     save.assertIsAboveKeyboard(500)
-    scrolledTo(C.Tag.symptom_add_close).assertIsDisplayed().assertIsFullyVisible()
+    scrolledTo(C.Tag.symptom_add_back).assertIsDisplayed().assertIsFullyVisible()
   }
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun landscape_loadingErrorAndNotFound_keepTitleAndCloseOnScreen_withoutSave() {
+  fun landscape_loadingErrorAndNotFound_keepTitleAndBackOnScreen_withoutSave() {
     val editing = empty.copy(isEditing = true)
     val withoutForm =
         listOf(
@@ -1018,7 +1019,7 @@ class AddSymptomScreenTest {
         )
     forEachState(withoutForm) {
       composeTestRule.onNodeWithText(string(R.string.symptom_edit_title)).assertIsFullyVisible()
-      node(C.Tag.symptom_add_close).assertIsFullyVisible()
+      node(C.Tag.symptom_add_back).assertIsFullyVisible()
       node(C.Tag.symptom_add_save).assertDoesNotExist()
     }
   }

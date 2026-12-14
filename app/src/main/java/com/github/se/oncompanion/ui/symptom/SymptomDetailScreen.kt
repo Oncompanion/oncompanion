@@ -89,7 +89,7 @@ fun SymptomDetailScreen(
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
   // Back to the journal, which no longer shows the symptom, once it is deleted
-  val goBack by rememberUpdatedState(navigationActions::goBack)
+  val goBack by rememberUpdatedState { navigationActions.complete { goBack() } }
   LaunchedEffect(uiState.delete) { if (uiState.delete == DeletePhase.DELETED) goBack() }
 
   SymptomDetailContent(
