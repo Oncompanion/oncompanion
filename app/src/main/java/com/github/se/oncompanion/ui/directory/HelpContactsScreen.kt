@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.directory.DirectoryEntry
 import com.github.se.oncompanion.model.directory.DirectoryGroup
+import com.github.se.oncompanion.model.directory.DirectoryText
 import com.github.se.oncompanion.model.directory.LigueDirectory
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeButton
@@ -147,7 +148,7 @@ private fun ContactEntry(entry: DirectoryEntry, emergency: Boolean, onCall: () -
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     entry.phone?.let { phone ->
-      val note = entry.phoneNote?.let { stringResource(it) }
+      val note = entry.phoneNote?.let { text(it) }
       Detail(
           Icons.Outlined.Phone,
           if (note == null) phone
@@ -156,7 +157,7 @@ private fun ContactEntry(entry: DirectoryEntry, emergency: Boolean, onCall: () -
     }
     entry.email?.let { Detail(Icons.Outlined.Email, it) }
     entry.address?.let { Detail(R.drawable.ic_location, it) }
-    entry.hours?.let { Detail(R.drawable.ic_clock, stringResource(it)) }
+    entry.hours?.let { Detail(R.drawable.ic_clock, text(it)) }
     entry.phone?.let { phone ->
       LakeButton(
           stringResource(R.string.help_contacts_call, phone),
@@ -168,6 +169,14 @@ private fun ContactEntry(entry: DirectoryEntry, emergency: Boolean, onCall: () -
       )
     }
   }
+}
+
+/** [text]'s words, with its times on the clock the user chose in Settings. */
+@Composable
+private fun text(text: DirectoryText): String {
+  if (text.times.isEmpty()) return stringResource(text.text)
+  val formats = displayDateTimeFormats()
+  return stringResource(text.text, *text.times.map { formats.time(it) }.toTypedArray())
 }
 
 @Composable

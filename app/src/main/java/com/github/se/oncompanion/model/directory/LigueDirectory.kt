@@ -4,6 +4,7 @@ package com.github.se.oncompanion.model.directory
 
 import com.github.se.oncompanion.R
 import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * The Ligue's emergency contacts and support programs, shipped with the app so the Help & contacts
@@ -18,6 +19,9 @@ object LigueDirectory {
   private const val LIGUE_PHONE = "022 322 13 33"
   private const val LIGUE_EMAIL = "info@lgc.ch"
   private const val LIGUE_ADDRESS = "Rue Sautter 29, 1205 Genève"
+  private val LIGUE_HOURS = listOf(at(9), at(17, 30))
+
+  private fun at(hour: Int, minute: Int = 0): LocalTime = LocalTime.of(hour, minute)
 
   /** Every entry, emergencies first, in the order the page shows them. */
   val entries: List<DirectoryEntry> =
@@ -29,7 +33,7 @@ object LigueDirectory {
               R.string.directory_ambulance,
               R.string.directory_ambulance_purpose,
               phone = "144",
-              hours = R.string.directory_hours_always,
+              hours = DirectoryText(R.string.directory_hours_always),
           ),
           DirectoryEntry(
               "tox-info",
@@ -37,7 +41,7 @@ object LigueDirectory {
               R.string.directory_tox_info,
               R.string.directory_tox_info_purpose,
               phone = "145",
-              hours = R.string.directory_hours_always,
+              hours = DirectoryText(R.string.directory_hours_always),
           ),
           DirectoryEntry(
               "main-tendue",
@@ -45,8 +49,9 @@ object LigueDirectory {
               R.string.directory_main_tendue,
               R.string.directory_main_tendue_purpose,
               phone = "143",
-              phoneNote = R.string.directory_main_tendue_english,
-              hours = R.string.directory_hours_always,
+              phoneNote =
+                  DirectoryText(R.string.directory_main_tendue_english, listOf(at(18), at(23))),
+              hours = DirectoryText(R.string.directory_hours_always),
           ),
           DirectoryEntry(
               "hug-emergencies",
@@ -54,9 +59,9 @@ object LigueDirectory {
               R.string.directory_hug_emergencies,
               R.string.directory_hug_emergencies_purpose,
               phone = "022 372 81 20",
-              phoneNote = R.string.directory_hug_emergencies_call_144,
+              phoneNote = DirectoryText(R.string.directory_hug_emergencies_call_144),
               address = "Rue Gabrielle-Perret-Gentil 2, 1205 Genève",
-              hours = R.string.directory_hours_always,
+              hours = DirectoryText(R.string.directory_hours_always),
           ),
           // Ligue genevoise contre le cancer
           DirectoryEntry(
@@ -67,7 +72,7 @@ object LigueDirectory {
               phone = LIGUE_PHONE,
               email = LIGUE_EMAIL,
               address = LIGUE_ADDRESS,
-              hours = R.string.directory_hours_ligue_phone,
+              hours = DirectoryText(R.string.directory_hours_ligue_phone, LIGUE_HOURS),
           ),
           DirectoryEntry(
               "drop-in",
@@ -75,7 +80,7 @@ object LigueDirectory {
               R.string.directory_drop_in,
               R.string.directory_drop_in_purpose,
               address = LIGUE_ADDRESS,
-              hours = R.string.directory_drop_in_hours,
+              hours = DirectoryText(R.string.directory_drop_in_hours, listOf(at(13, 30), at(17))),
           ),
           DirectoryEntry(
               "nurse-consultation",
@@ -83,8 +88,8 @@ object LigueDirectory {
               R.string.directory_nurse_consultation,
               R.string.directory_nurse_consultation_purpose,
               phone = LIGUE_PHONE,
-              phoneNote = R.string.directory_by_appointment,
-              hours = R.string.directory_hours_ligue,
+              phoneNote = DirectoryText(R.string.directory_by_appointment),
+              hours = DirectoryText(R.string.directory_hours_ligue, LIGUE_HOURS),
           ),
           DirectoryEntry(
               "after-cancer",
@@ -92,7 +97,7 @@ object LigueDirectory {
               R.string.directory_after_cancer,
               R.string.directory_after_cancer_purpose,
               phone = LIGUE_PHONE,
-              phoneNote = R.string.directory_by_appointment,
+              phoneNote = DirectoryText(R.string.directory_by_appointment),
           ),
           DirectoryEntry(
               "intimacy",
@@ -100,7 +105,7 @@ object LigueDirectory {
               R.string.directory_intimacy,
               R.string.directory_intimacy_purpose,
               phone = LIGUE_PHONE,
-              phoneNote = R.string.directory_by_appointment,
+              phoneNote = DirectoryText(R.string.directory_by_appointment),
           ),
           DirectoryEntry(
               "social-support",
@@ -108,7 +113,7 @@ object LigueDirectory {
               R.string.directory_social_support,
               R.string.directory_social_support_purpose,
               phone = LIGUE_PHONE,
-              phoneNote = R.string.directory_social_support_when,
+              phoneNote = DirectoryText(R.string.directory_social_support_when),
           ),
           DirectoryEntry(
               "financial-support",
@@ -116,7 +121,7 @@ object LigueDirectory {
               R.string.directory_financial_support,
               R.string.directory_financial_support_purpose,
               phone = LIGUE_PHONE,
-              phoneNote = R.string.directory_by_appointment,
+              phoneNote = DirectoryText(R.string.directory_by_appointment),
           ),
           DirectoryEntry(
               "family-mediation",
@@ -124,7 +129,7 @@ object LigueDirectory {
               R.string.directory_family_mediation,
               R.string.directory_family_mediation_purpose,
               phone = LIGUE_PHONE,
-              phoneNote = R.string.directory_family_mediation_where,
+              phoneNote = DirectoryText(R.string.directory_family_mediation_where),
           ),
           DirectoryEntry(
               "domilys",
@@ -132,7 +137,7 @@ object LigueDirectory {
               R.string.directory_domilys,
               R.string.directory_domilys_purpose,
               phone = LIGUE_PHONE,
-              phoneNote = R.string.directory_domilys_who,
+              phoneNote = DirectoryText(R.string.directory_domilys_who),
           ),
           DirectoryEntry(
               "talking-groups",
@@ -140,9 +145,9 @@ object LigueDirectory {
               R.string.directory_talking_groups,
               R.string.directory_talking_groups_purpose,
               phone = LIGUE_PHONE,
-              phoneNote = R.string.directory_talking_groups_sign_up,
+              phoneNote = DirectoryText(R.string.directory_talking_groups_sign_up),
               email = LIGUE_EMAIL,
-              hours = R.string.directory_talking_groups_hours,
+              hours = DirectoryText(R.string.directory_talking_groups_hours),
           ),
           DirectoryEntry(
               "relatives-group",
@@ -150,10 +155,14 @@ object LigueDirectory {
               R.string.directory_relatives_group,
               R.string.directory_relatives_group_purpose,
               phone = LIGUE_PHONE,
-              phoneNote = R.string.directory_relatives_group_where,
+              phoneNote = DirectoryText(R.string.directory_relatives_group_where),
               email = LIGUE_EMAIL,
               address = LIGUE_ADDRESS,
-              hours = R.string.directory_relatives_group_hours,
+              hours =
+                  DirectoryText(
+                      R.string.directory_relatives_group_hours,
+                      listOf(at(13, 30), at(15)),
+                  ),
           ),
           DirectoryEntry(
               "hospital-nurses",
@@ -162,7 +171,7 @@ object LigueDirectory {
               R.string.directory_hospital_nurses_purpose,
               phone = LIGUE_PHONE,
               email = LIGUE_EMAIL,
-              hours = R.string.directory_hospital_nurses_hours,
+              hours = DirectoryText(R.string.directory_hospital_nurses_hours),
           ),
           // Ligue suisse contre le cancer
           DirectoryEntry(
@@ -171,9 +180,9 @@ object LigueDirectory {
               R.string.directory_infocancer,
               R.string.directory_infocancer_purpose,
               phone = "0800 11 88 11",
-              phoneNote = R.string.directory_infocancer_free,
+              phoneNote = DirectoryText(R.string.directory_infocancer_free),
               email = "infocancer@liguecancer.ch",
-              hours = R.string.directory_infocancer_hours,
+              hours = DirectoryText(R.string.directory_infocancer_hours, listOf(at(10), at(18))),
           ),
       )
 }

@@ -1579,8 +1579,8 @@
     <string name="directory_tox_info_purpose">Poisoning, for example a medication taken twice or by a child.</string>
     <string name="directory_main_tendue" translatable="false">La Main Tendue</string>
     <string name="directory_main_tendue_purpose">Someone to talk to, anonymously, in a crisis, with dark thoughts, or when things get too heavy.</string>
-    <!-- After the number 143 -->
-    <string name="directory_main_tendue_english">In English: 0800 143 000, 6 to 11\u00A0pm</string>
+    <!-- After the number 143. %1$s and %2$s are times of day, on the user's 12- or 24-hour clock -->
+    <string name="directory_main_tendue_english">In English: 0800 143 000, %1$s to %2$s</string>
     <string name="directory_hug_emergencies">HUG adult emergencies</string>
     <string name="directory_hug_emergencies_purpose">Geneva\'s emergency department, for any health problem, psychiatric ones included. Over 16 years old.</string>
     <!-- After the department's own number: in an emergency, the ambulance number is the one to use -->
@@ -1590,13 +1590,14 @@
     <!-- Ligue genevoise contre le cancer -->
     <string name="directory_ligue_genevoise" translatable="false">Ligue genevoise contre le cancer</string>
     <string name="directory_ligue_genevoise_purpose">The front desk: information, appointments, and the way in to every service below.</string>
-    <string name="directory_hours_ligue_phone">Phone: Mon to Fri, 9\u00A0am to 5:30\u00A0pm</string>
-    <string name="directory_hours_ligue">Mon to Fri, 9\u00A0am to 5:30\u00A0pm</string>
+    <!-- In the hours, %1$s and %2$s are times of day, on the user's 12- or 24-hour clock: "Mon to Fri, 9:00 AM to 5:30 PM" -->
+    <string name="directory_hours_ligue_phone">Phone: Mon to Fri, %1$s to %2$s</string>
+    <string name="directory_hours_ligue">Mon to Fri, %1$s to %2$s</string>
     <!-- After a phone number -->
     <string name="directory_by_appointment">By appointment</string>
     <string name="directory_drop_in">Drop-in hours</string>
     <string name="directory_drop_in_purpose">Talk to a nurse specialized in oncology, without an appointment.</string>
-    <string name="directory_drop_in_hours">Mon and Fri, 1:30 to 5\u00A0pm</string>
+    <string name="directory_drop_in_hours">Mon and Fri, %1$s to %2$s</string>
     <string name="directory_nurse_consultation">Nurse consultation</string>
     <string name="directory_nurse_consultation_purpose">Listening, advice on the illness, treatments and side effects, help with advance directives, and finding the right service in Geneva.</string>
     <string name="directory_after_cancer">After-cancer consultation</string>
@@ -1621,7 +1622,7 @@
     <string name="directory_relatives_group" translatable="false">Partageons entre proches</string>
     <string name="directory_relatives_group_purpose">A talking group for relatives who care for someone with cancer.</string>
     <string name="directory_relatives_group_where">Sign up; at the Ligue or by video</string>
-    <string name="directory_relatives_group_hours">2nd Friday of the month, 1:30 to 3\u00A0pm</string>
+    <string name="directory_relatives_group_hours">2nd Friday of the month, %1$s to %2$s</string>
     <string name="directory_hospital_nurses">Nurses in hospitals and clinics</string>
     <string name="directory_hospital_nurses_purpose">A Ligue nurse visits Hôpital de la Tour, Clinique Générale-Beaulieu, Clinique des Grangettes and HUG pediatric hemato-oncology, with or without an appointment.</string>
     <string name="directory_hospital_nurses_hours">Twice a month in each. The dates change each month: ask the Ligue.</string>
@@ -1630,7 +1631,7 @@
     <string name="directory_infocancer_purpose">Free advice from nurses on any question about cancer, also anonymously, in French, German, Italian and English. Not a medical service: no diagnosis or treatment advice.</string>
     <!-- After the phone number: the call costs nothing -->
     <string name="directory_infocancer_free">Free call</string>
-    <string name="directory_infocancer_hours">Phone: Mon to Fri, 10\u00A0am to 6\u00A0pm</string>
+    <string name="directory_infocancer_hours">Phone: Mon to Fri, %1$s to %2$s</string>
     <!-- The page itself, and its row under Help in Settings -->
     <string name="settings_help_contacts">Help and contacts</string>
     <string name="settings_help_contacts_summary">Emergency numbers and support</string>
