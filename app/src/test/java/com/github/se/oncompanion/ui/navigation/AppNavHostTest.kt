@@ -312,8 +312,7 @@ class AppNavHostTest {
 
   @Test
   fun reminderTap_opensMissingAppointmentDetailOnce_andBackReturnsToOverview() {
-    val auth = FakeAuthRepository { AuthUser("patient") }
-    runBlocking { auth.signInWithGoogle("token") }
+    val auth = signedInAs("patient")
     var consumed = 0
     setNavHost(
         Route.OVERVIEW,
@@ -562,8 +561,7 @@ class AppNavHostTest {
   @Test
   fun medicationReminderTap_opensItsPrescription() {
     var opened = false
-    val auth = FakeAuthRepository { AuthUser("patient") }
-    runBlocking { auth.signInWithGoogle("token") }
+    val auth = signedInAs("patient")
     val day = LocalDate.of(2026, 9, 29)
     val rx =
         Prescription(
@@ -591,8 +589,7 @@ class AppNavHostTest {
 
   @Test
   fun eventReminderTap_opensItsEventOnce_andBackReturnsToOverview() {
-    val auth = FakeAuthRepository { AuthUser("patient") }
-    runBlocking { auth.signInWithGoogle("token") }
+    val auth = signedInAs("patient")
     var opened = false
     setNavHost(
         Route.OVERVIEW,
@@ -926,12 +923,7 @@ class AppNavHostTest {
         Route.WHOSE_CARE,
         caregiver = followingCaregiver("p-anne" to "Anne", "p-paul" to "Paul"),
     )
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule
-          .onAllNodesWithTag(C.Tag.whoseCarePatient("p-paul"))
-          .fetchSemanticsNodes()
-          .isNotEmpty()
-    }
+    waitForTag(C.Tag.whoseCarePatient("p-paul"))
     // The first screen: no back arrow
     gone(C.Tag.whose_care_back)
 
@@ -1317,23 +1309,13 @@ class AppNavHostTest {
         planningRepository = planning,
         caregiver = caregiver,
     )
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule
-          .onAllNodesWithTag(C.Tag.whoseCarePatient("p-paul"))
-          .fetchSemanticsNodes()
-          .isNotEmpty()
-    }
+    waitForTag(C.Tag.whoseCarePatient("p-paul"))
     tap(C.Tag.whoseCarePatient("p-paul"))
     waitForText("Paul's scan")
 
     // The header's "Whose care?" opens the list again, to choose Anne instead
     tap(C.Tag.overview_whose_care)
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule
-          .onAllNodesWithTag(C.Tag.whoseCarePatient("p-anne"))
-          .fetchSemanticsNodes()
-          .isNotEmpty()
-    }
+    waitForTag(C.Tag.whoseCarePatient("p-anne"))
     tap(C.Tag.whoseCarePatient("p-anne"))
     tag(C.Tag.caregiver_overview_day_title)
         .assertTextContains(context.getString(R.string.caregiver_overview_day, "Anne"))
@@ -1772,12 +1754,7 @@ class AppNavHostTest {
         caregiver = followingCaregiver("p-anne" to "Anne"),
     )
     composeTestRule.runOnIdle { navController.navigate(Screen.WHOSE_CARE_SWITCH) }
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule
-          .onAllNodesWithTag(C.Tag.whoseCarePatient("p-anne"))
-          .fetchSemanticsNodes()
-          .isNotEmpty()
-    }
+    waitForTag(C.Tag.whoseCarePatient("p-anne"))
     tap(C.Tag.whose_care_back)
     shown(C.Tag.overview_screen)
   }
