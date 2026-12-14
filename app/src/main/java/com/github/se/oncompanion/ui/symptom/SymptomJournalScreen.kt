@@ -367,7 +367,8 @@ private fun EntryRow(
  */
 @Composable
 private fun SymptomTile(entry: SymptomEntry) {
-  val first = entry.types.firstOrNull()
+  // Every saved entry has a symptom: SymptomEntry.isValid and the Firestore rules require one
+  val first = entry.types.first()
   // A Box the tile's size, so the badge hangs over its corner without moving the title
   Box(Modifier.size(TILE_SIZE)) {
     Surface(
@@ -378,11 +379,9 @@ private fun SymptomTile(entry: SymptomEntry) {
     ) {
       Box(contentAlignment = Alignment.Center) {
         Icon(
-            painterResource(first?.entryIcon ?: R.drawable.ic_symptoms),
+            painterResource(first.entryIcon),
             contentDescription = null,
-            modifier =
-                Modifier.size(TILE_ICON_SIZE)
-                    .then(first?.let { Modifier.testTag(C.Tag.symptomIcon(it.name)) } ?: Modifier),
+            modifier = Modifier.size(TILE_ICON_SIZE).testTag(C.Tag.symptomIcon(first.name)),
         )
       }
     }
@@ -404,7 +403,7 @@ private fun SymptomTile(entry: SymptomEntry) {
  * larger, it would hide the icon it sits on. Hidden from TalkBack, like the icon.
  */
 @Composable
-private fun MoreBadge(count: Int, modifier: Modifier = Modifier) {
+private fun MoreBadge(count: Int, modifier: Modifier) {
   val fontScale = LocalDensity.current.fontScale
   val shrink = min(fontScale, MAX_BADGE_FONT_SCALE) / fontScale
   val style = MaterialTheme.typography.labelSmall
