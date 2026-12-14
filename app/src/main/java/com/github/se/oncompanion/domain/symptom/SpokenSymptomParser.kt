@@ -686,14 +686,15 @@ private class SpokenWhen(
   /**
    * The minutes said as a number alone at [i], right after an hour, where
    * [SpokenVocabulary.bareMinutes] says they can be, and how many words they take. A number that
-   * says something else isn't minutes: a strength ("à 9h 7 sur 10"), a count ("à 9 heures 3 fois")
-   * or another hour.
+   * says something else isn't minutes: a strength ("à 9h 7 sur 10"), a quantity ("à 9 heures 3
+   * fois", "à 9h 38 degrés") or another hour.
    */
   private fun bareMinutesAt(i: Int): Pair<Int, Int>? {
     if (!vocabulary.bareMinutes) return null
     val (length, minutes) = minutesNumberAt(words, i, vocabulary) ?: return null
     val next = i + length
-    val saysOther = anyAt(words, next, vocabulary.outOf + vocabulary.counts + vocabulary.clockWords)
+    val saysOther =
+        anyAt(words, next, vocabulary.outOf + vocabulary.quantities + vocabulary.clockWords)
     return if (saysOther > 0) null else length to minutes
   }
 

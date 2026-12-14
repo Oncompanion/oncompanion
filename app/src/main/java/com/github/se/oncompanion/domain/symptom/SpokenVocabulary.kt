@@ -67,7 +67,8 @@ internal typealias Phrase = List<String>
  *   y a 2 heures 30")
  * @param minus what takes the minutes said as a number after it from the hour before it ("10h moins
  *   20")
- * @param counts what says the number before it counts something ("3 fois"), so it isn't minutes
+ * @param quantities what says the number before it is a quantity: a count ("3 fois"), a temperature
+ *   ("38 degrés") or a dose ("2 comprimés"), so it isn't minutes
  * @param minutesBeforeHour what adds minutes to, or takes them from, the hour said after it ("half
  *   past 9 am", "quarter to 9 am")
  * @param minuteJoinsBeforeHour what joins minutes said as a number to the hour after it, with 1
@@ -117,7 +118,7 @@ internal class SpokenVocabulary(
     minuteJoins: List<String>,
     val bareMinutes: Boolean,
     minus: List<String>,
-    counts: List<String>,
+    quantities: List<String>,
     minutesBeforeHour: Map<String, Int>,
     minuteJoinsBeforeHour: Map<String, Int>,
     morning: List<String>,
@@ -155,7 +156,7 @@ internal class SpokenVocabulary(
   val minutesAfterHour: List<Pair<Phrase, Int>> = minutesOf(minutesAfterHour)
   val minuteJoins: List<Phrase> = phrases(minuteJoins)
   val minus: List<Phrase> = phrases(minus)
-  val counts: List<Phrase> = phrases(counts)
+  val quantities: List<Phrase> = phrases(quantities)
   val minutesBeforeHour: List<Pair<Phrase, Int>> = minutesOf(minutesBeforeHour)
   val minuteJoinsBeforeHour: List<Pair<Phrase, Int>> = minutesOf(minuteJoinsBeforeHour)
   val morning: List<Phrase> = phrases(morning)
@@ -368,7 +369,7 @@ internal class SpokenVocabulary(
             // "9 o'clock 30" isn't said: minutes come before the hour ("half past 9")
             bareMinutes = false,
             minus = emptyList(),
-            counts = emptyList(),
+            quantities = emptyList(),
             minutesBeforeHour = mapOf("half past" to 30, "quarter past" to 15, "quarter to" to -15),
             minuteJoinsBeforeHour = mapOf("past" to 1, "to" to -1),
             morning = listOf("am", "in the morning"),
@@ -549,7 +550,7 @@ internal class SpokenVocabulary(
             minuteJoins = listOf("et"),
             bareMinutes = true,
             minus = listOf("moins"),
-            counts = listOf("fois"),
+            quantities = listOf("fois", "degré*", "de fièvre", "de température", "comprimé*"),
             minutesBeforeHour = emptyMap(),
             minuteJoinsBeforeHour = emptyMap(),
             morning = listOf("du matin"),

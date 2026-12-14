@@ -291,6 +291,10 @@ class SpokenSymptomParserTest {
                 time = at(9),
             ),
             Case("vomi à 9 heures 3 fois", listOf(NAUSEA), time = at(9)),
+            Case("fièvre à 9h 38 degrés", listOf(FEVER), time = at(9)),
+            Case("fièvre à 9h 38 de fièvre", listOf(FEVER), time = at(9)),
+            Case("de la fièvre à 9h 38 de température", listOf(FEVER), time = at(9)),
+            Case("nausées à 9h 2 comprimés", listOf(NAUSEA), time = at(9)),
             Case("nausées à 9 heures 10 heures", listOf(NAUSEA)),
             Case("nausées à 9h 75", listOf(NAUSEA), time = at(9)),
             Case(
