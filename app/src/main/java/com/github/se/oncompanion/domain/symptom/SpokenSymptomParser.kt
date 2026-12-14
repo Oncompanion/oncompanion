@@ -633,12 +633,42 @@ private class SpokenWhen(
 
   /**
    * [hours] said in the [length] words from [i], in minutes, with the minutes that may follow ("2h
-   * et demie", "an hour and a quarter", "une heure moins le quart"), and how many words they all
-   * take.
+   * et demie", "an hour and a quarter", "il y a 2h 30"), and how many words they all take.
    */
   private fun hoursAt(i: Int, hours: Long, length: Int): Pair<Long, Int> {
-    val (said, minutes) = longestAt(words, i + length, vocabulary.minutesAfterHour) ?: (0 to 0)
+    val (said, minutes) = minutesAfterHourAt(i + length) ?: (0 to 0)
     return hours * 60 + minutes to length + said
+  }
+
+  /**
+   * The minutes said at [i] after an hour, or after the hours of a duration: a phrase ("et demie",
+   * "moins le quart"), a number ("9h 30", "9 heures trente") or a number taken from the hour ("10h
+   * moins 20"). Returns how many words they take and the minutes, negative when taken from the
+   * hour, or `null`.
+   */
+  private fun minutesAfterHourAt(i: Int): Pair<Int, Int>? {
+    longestAt(words, i, vocabulary.minutesAfterHour)?.let {
+      return it
+    }
+    bareMinutesAt(i)?.let {
+      return 1 to it
+    }
+    val minus = anyAt(words, i, vocabulary.minus)
+    return if (minus > 0) bareMinutesAt(i + minus)?.let { minus + 1 to -it } else null
+  }
+
+  /**
+   * The minutes said as a number alone at [i], right after an hour, where
+   * [SpokenVocabulary.bareMinutes] says they can be. A number that says something else isn't
+   * minutes: a strength ("à 9h 7 sur 10"), a count ("à 9 heures 3 fois") or another hour.
+   */
+  private fun bareMinutesAt(i: Int): Int? {
+    if (!vocabulary.bareMinutes) return null
+    val minutes = numberAt(words, i, vocabulary)?.takeIf { it <= 59 } ?: return null
+    val saysOther =
+        anyAt(words, i + 1, vocabulary.outOf + vocabulary.counts + vocabulary.clockWords) > 0 ||
+            words.getOrNull(i + 1) in vocabulary.hourUnits
+    return minutes.takeUnless { saysOther }
   }
 
   /** "yesterday", "avant-hier": how many words it takes, or 0. */
@@ -662,9 +692,9 @@ private class SpokenWhen(
       anyAt(words, i, vocabulary.otherDays).also { if (it > 0) otherDay = true }
 
   /**
-   * A time of day: "15h30", "3:30 pm", "9 o'clock", "à 8 heures du soir". A number alone isn't one,
-   * and neither is one said without [SpokenVocabulary.clockBefore] or "am" or "pm", which could be
-   * a duration ("j'ai dormi 4 heures"). Returns how many words it takes, or 0.
+   * A time of day: "15h30", "9h 30", "3:30 pm", "9 o'clock", "à 8 heures du soir". A number alone
+   * isn't one, and neither is one said without [SpokenVocabulary.clockBefore] or "am" or "pm",
+   * which could be a duration ("j'ai dormi 4 heures"). Returns how many words it takes, or 0.
    */
   private fun readClock(i: Int): Int {
     val clock = clockAt(i) ?: return 0
@@ -693,9 +723,9 @@ private class SpokenWhen(
       minutes = 0
       length = 1 + anyAt(words, i + 1, vocabulary.clockWords)
     }
-    // "9h et demie", "9 heures moins le quart": only after an hour said as one
+    // "9h et demie", "9 heures 30": only after an hour said as one
     if (clock?.groupValues?.get(2).isNullOrEmpty() && (clock != null || length > 1)) {
-      longestAt(words, i + length, vocabulary.minutesAfterHour)?.let { (said, more) ->
+      minutesAfterHourAt(i + length)?.let { (said, more) ->
         minutes += more
         length += said
       }
