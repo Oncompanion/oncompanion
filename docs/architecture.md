@@ -176,6 +176,9 @@ with separate receipts and sign-out cleanup. Before delivery, current access, re
 and an upcoming event are required. Taps select the matching patient and reuse the event detail screen.
 Cache-only caregiver event reboot recovery checks cached Events membership, per-patient choices and
 registration confirmations before repairing alarms. It does not start live observations.
+Caregiver medication reminders use shared Prescriptions access and per-patient choices. Before
+delivery, current access and the choice are required; a tap rechecks access, selects the matching
+patient and opens the prescription. Reboot recovery checks cached Prescriptions membership and choices.
 
 ## Storage and external services
 

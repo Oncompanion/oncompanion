@@ -18,9 +18,10 @@ import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Tells whether the signed-in caregiver may open the patient's prescription a tapped medication
- * reminder is about: they are still in the patient's circle and the patient still shares
- * Prescriptions with them. Access not known yet counts as none, so no patient data shows.
+ * Tells whether the signed-in caregiver may see a medication reminder about the patient's
+ * prescription: they are still in the patient's circle and the patient still shares Prescriptions
+ * with them. Before the reminder shows, their medication reminders for this patient must also be
+ * on. Access not known yet counts as none, so no patient data shows.
  *
  * @param auth identifies the signed-in caregiver
  * @param profiles tells whether the signed-in account is a caregiver
@@ -40,14 +41,19 @@ class CaregiverMedicationReminderAccess(
 
   /**
    * The patient of [prescription], written `patient/prescription`, while [owner] may open it, or
-   * `null` while they may not.
+   * `null` while they may not. With [delivery], the reminder is about to show, so it also needs
+   * [owner]'s medication reminders for this patient on.
    */
-  fun observe(owner: String, prescription: String): Flow<JoinedCareCircle?> =
+  fun observe(
+      owner: String,
+      prescription: String,
+      delivery: Boolean = false,
+  ): Flow<JoinedCareCircle?> =
       access.observe(
           owner,
           prescription,
           CarePermission.PRESCRIPTIONS,
           NotificationCategory.MEDICATIONS,
-          delivery = false,
+          delivery,
       )
 }
