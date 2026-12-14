@@ -751,9 +751,9 @@ private class SpokenWhen(
         length += said
       }
     }
-    // "half past 9 am", "quarter to 9 am"
-    val before = vocabulary.minutesBeforeHour.firstOrNull { lengthEndingAt(i, it.first) > 0 }
-    minutes += before?.second ?: 0
+    // "half past 9 am", "twenty to 10 am"
+    val (wordsBefore, minutesBefore) = minutesBeforeHourEndingAt(i) ?: (0 to 0)
+    minutes += minutesBefore
     val morning = anyAt(words, i + length, vocabulary.morning)
     val afternoon = anyAt(words, i + length, vocabulary.afternoon)
     // A number needs "o'clock", "heures", "am" or "pm" to be a time
@@ -769,7 +769,32 @@ private class SpokenWhen(
         }
     // "moins le quart" takes the time back into the hour before
     val minutesOfDay = hours.map { Math.floorMod(it * 60 + minutes, MINUTES_PER_DAY) }
-    return Clock(minutesOfDay, before?.first?.size ?: 0, length, morning + afternoon > 0)
+    return Clock(minutesOfDay, wordsBefore, length, morning + afternoon > 0)
+  }
+
+  /**
+   * The minutes said just before the hour at [i]: a phrase ("half past", "quarter to") or a number
+   * and a join ("ten past", "twenty five to"). Returns how many words they take and the minutes,
+   * negative when taken from the hour, or `null`. A join that also joins a range ("to") only takes
+   * minutes over 12: "5 to 10 am" could be from 5 to 10, so it says no time.
+   */
+  private fun minutesBeforeHourEndingAt(i: Int): Pair<Int, Int>? {
+    vocabulary.minutesBeforeHour
+        .firstOrNull { lengthEndingAt(i, it.first) > 0 }
+        ?.let { (phrase, minutes) ->
+          return phrase.size to minutes
+        }
+    val (join, sign) =
+        vocabulary.minuteJoinsBeforeHour.firstOrNull { lengthEndingAt(i, it.first) > 0 }
+            ?: return null
+    val end = i - join.size
+    // "twenty five past": the two words of the number, or else its last one
+    val (length, minutes) =
+        minutesNumberAt(words, end - 2, vocabulary)?.takeIf { it.first == 2 }
+            ?: minutesNumberAt(words, end - 1, vocabulary)?.takeIf { it.first == 1 }
+            ?: return null
+    if (join in vocabulary.rangeJoins && minutes <= 12) return null
+    return length + join.size to sign * minutes
   }
 
   /**

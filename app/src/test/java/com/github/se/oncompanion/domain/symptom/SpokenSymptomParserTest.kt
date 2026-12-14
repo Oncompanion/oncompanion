@@ -92,6 +92,15 @@ class SpokenSymptomParserTest {
             Case("headache at half past 9 am", listOf(HEADACHE), time = at(9, 30)),
             Case("headache at quarter past 1 pm", listOf(HEADACHE), time = at(13, 15)),
             Case("headache at quarter to 10 am", listOf(HEADACHE), time = at(9, 45)),
+            Case("headache at ten past 9 am", listOf(HEADACHE), time = at(9, 10)),
+            Case("headache at 5 past 9 am", listOf(HEADACHE), time = at(9, 5)),
+            Case("headache at 25 past 9 am", listOf(HEADACHE), time = at(9, 25)),
+            Case("headache at twenty five past 9 am", listOf(HEADACHE), time = at(9, 25)),
+            Case("headache at twenty to 10 am", listOf(HEADACHE), time = at(9, 40)),
+            Case("headache at 25 to 10 am", listOf(HEADACHE), time = at(9, 35)),
+            Case("headache at ten past 1 pm", listOf(HEADACHE), time = at(13, 10)),
+            // "5 to 10 am" could also be from 5 to 10 am: not guessed
+            Case("headache at 5 to 10 am", listOf(HEADACHE)),
             // 9 pm hasn't come yet, so only 9 in the morning is possible
             Case("headache at 9 o'clock", listOf(HEADACHE), time = at(9)),
             // Both 9:00 and 21:00 are possible yesterday: not guessed

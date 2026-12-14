@@ -68,6 +68,9 @@ internal typealias Phrase = List<String>
  * @param counts what says the number before it counts something ("3 fois"), so it isn't minutes
  * @param minutesBeforeHour what adds minutes to, or takes them from, the hour said after it ("half
  *   past 9 am", "quarter to 9 am")
+ * @param minuteJoinsBeforeHour what joins minutes said as a number to the hour after it, with 1
+ *   when they are added to it ("ten past 9 am") and -1 when they are taken from it ("twenty to 10
+ *   am")
  * @param morning what says a time is before noon
  * @param afternoon what says a time is after noon
  * @param thisMorning what says, anywhere in what was said, that the times said are before noon ("ce
@@ -113,6 +116,7 @@ internal class SpokenVocabulary(
     minus: List<String>,
     counts: List<String>,
     minutesBeforeHour: Map<String, Int>,
+    minuteJoinsBeforeHour: Map<String, Int>,
     morning: List<String>,
     afternoon: List<String>,
     thisMorning: List<String>,
@@ -149,6 +153,7 @@ internal class SpokenVocabulary(
   val minus: List<Phrase> = phrases(minus)
   val counts: List<Phrase> = phrases(counts)
   val minutesBeforeHour: List<Pair<Phrase, Int>> = minutesOf(minutesBeforeHour)
+  val minuteJoinsBeforeHour: List<Pair<Phrase, Int>> = minutesOf(minuteJoinsBeforeHour)
   val morning: List<Phrase> = phrases(morning)
   val afternoon: List<Phrase> = phrases(afternoon)
   val thisMorning: List<Phrase> = phrases(thisMorning)
@@ -288,6 +293,20 @@ internal class SpokenVocabulary(
                     "eight" to 8,
                     "nine" to 9,
                     "ten" to 10,
+                    // For minutes ("twenty past 9 am"), and too high to be a strength
+                    "eleven" to 11,
+                    "twelve" to 12,
+                    "thirteen" to 13,
+                    "fourteen" to 14,
+                    "fifteen" to 15,
+                    "sixteen" to 16,
+                    "seventeen" to 17,
+                    "eighteen" to 18,
+                    "nineteen" to 19,
+                    "twenty" to 20,
+                    "thirty" to 30,
+                    "forty" to 40,
+                    "fifty" to 50,
                 ),
             outOf = listOf("out of", "on", "over", "/"),
             // "and" for "between 7 and 8"
@@ -346,6 +365,7 @@ internal class SpokenVocabulary(
             minus = emptyList(),
             counts = emptyList(),
             minutesBeforeHour = mapOf("half past" to 30, "quarter past" to 15, "quarter to" to -15),
+            minuteJoinsBeforeHour = mapOf("past" to 1, "to" to -1),
             morning = listOf("am", "in the morning"),
             afternoon = listOf("pm", "in the afternoon", "in the evening", "at night"),
             thisMorning = listOf("this morning"),
@@ -525,6 +545,7 @@ internal class SpokenVocabulary(
             minus = listOf("moins"),
             counts = listOf("fois"),
             minutesBeforeHour = emptyMap(),
+            minuteJoinsBeforeHour = emptyMap(),
             morning = listOf("du matin"),
             afternoon = listOf("de l'après-midi", "du soir"),
             thisMorning = listOf("ce matin"),
