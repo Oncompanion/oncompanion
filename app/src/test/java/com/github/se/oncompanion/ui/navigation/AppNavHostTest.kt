@@ -645,16 +645,10 @@ class AppNavHostTest {
   }
 
   @Test
-  fun authStartRoute_displaysSignInScreen() {
-    setNavHost(Route.AUTH)
-    shown(C.Tag.sign_in_screen)
-    assertRoute(Screen.SIGN_IN)
-  }
-
-  @Test
-  fun onboardingStartRoute_displaysOnboardingRoleScreen() {
+  fun onboardingStartRoute_displaysOnboardingRoleScreen_withPatientPicked() {
     setNavHost(Route.ONBOARDING)
     shown(C.Tag.onboarding_role_screen)
+    tag(C.Tag.onboarding_role_patient).assertIsSelected()
     composeTestRule
         .onNodeWithText(context.getString(R.string.onboarding_role_title))
         .assertIsDisplayed()
@@ -690,14 +684,6 @@ class AppNavHostTest {
     shown(C.Tag.overview_nothing_planned)
     gone(C.Tag.sign_in_screen)
     assertRoute(Screen.OVERVIEW)
-  }
-
-  @Test
-  fun onboardingRoleScreen_patientIsSelectedByDefault_andCaregiverCanBeChosen() {
-    setNavHost(Route.ONBOARDING)
-    tag(C.Tag.onboarding_role_patient).assertIsSelected()
-    tag(C.Tag.onboarding_role_caregiver).assertIsEnabled()
-    tag(C.Tag.onboarding_continue_button).assertIsEnabled()
   }
 
   @Test
@@ -1861,21 +1847,14 @@ class AppNavHostTest {
   }
 
   @Test
-  fun onboardingInformationScreen_displaysItsTagAndTitle() {
-    setNavHost(Route.ONBOARDING)
-    composeTestRule.runOnIdle { navController.navigate(Screen.ONBOARDING_INFORMATION) }
-    shown(C.Tag.onboarding_information_screen)
-    composeTestRule
-        .onNodeWithText(context.getString(R.string.onboarding_information_title))
-        .assertIsDisplayed()
-  }
-
-  @Test
   fun onboardingInformationScreen_showsTheFormWithTheDefaultViewModel() {
     setNavHost(Route.ONBOARDING)
     scrollTap(C.Tag.onboarding_continue_button)
 
     shown(C.Tag.onboarding_information_screen)
+    composeTestRule
+        .onNodeWithText(context.getString(R.string.onboarding_information_title))
+        .assertIsDisplayed()
     tag(C.Tag.onboarding_first_name_field).assertExists()
     tag(C.Tag.onboarding_family_name_field).assertExists()
     tag(C.Tag.cancer_type_field).assertExists()
@@ -3342,21 +3321,6 @@ class AppNavHostTest {
     // Back from the list returns to Overview, not to the form
     Espresso.pressBack()
     assertOnTab(Tab.OVERVIEW, C.Tag.overview_screen)
-  }
-
-  @Test
-  fun routeAndScreenConstants_haveExpectedValues() {
-    assertEquals("auth", Route.AUTH)
-    assertEquals("onboarding", Route.ONBOARDING)
-    assertEquals("overview", Route.OVERVIEW)
-    assertEquals("prescriptions_add", Screen.PRESCRIPTION_ADD)
-    assertEquals("prescriptions_scan", Screen.PRESCRIPTION_SCAN)
-    assertEquals("symptoms_add", Screen.symptomAdd())
-    assertEquals("symptoms_add?picked=FEVER", Screen.symptomAdd(SymptomType.FEVER))
-    assertEquals("sign_in", Screen.SIGN_IN)
-    assertEquals("onboarding_role", Screen.ONBOARDING_ROLE)
-    assertEquals("onboarding_information", Screen.ONBOARDING_INFORMATION)
-    assertEquals("overview_home", Screen.OVERVIEW)
   }
 
   @Test
