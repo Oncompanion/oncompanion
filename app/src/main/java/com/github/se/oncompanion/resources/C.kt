@@ -291,7 +291,7 @@ object C {
     const val symptom_detail_intensity = "symptom_detail_intensity"
     const val symptom_detail_notes = "symptom_detail_notes"
     const val symptom_add_screen = "symptom_add_screen"
-    const val symptom_add_close = "symptom_add_close"
+    const val symptom_add_back = "symptom_add_back"
     const val symptom_add_intensity = "symptom_add_intensity"
     const val symptom_add_intensity_value = "symptom_add_intensity_value"
     const val symptom_add_intensity_clear = "symptom_add_intensity_clear"
@@ -468,6 +468,9 @@ object C {
     const val cancer_type_field = "cancer_type_field"
     const val cancer_type_suggestions = "cancer_type_suggestions"
     const val cancer_type_suggestion = "cancer_type_suggestion"
+    const val profile_top_bar = "profile_top_bar"
+    const val edit_profile_top_bar = "edit_profile_top_bar"
+    const val profile_information_card = "profile_information_card"
 
     fun overviewTodayItem(itemId: String) = "overview_today_item_$itemId"
 
@@ -715,7 +718,7 @@ object C {
     // Prescriptions
     const val prescription_form_screen = "prescription_form_screen"
     const val prescription_form_band = "prescription_form_band"
-    const val prescription_form_close_button = "prescription_form_close_button"
+    const val prescription_form_back_button = "prescription_form_back_button"
     const val prescription_form_prescribed_by_field = "prescription_form_prescribed_by_field"
     const val prescription_form_date_field = "prescription_form_date_field"
     const val prescription_form_medication_title = "prescription_form_medication_title"
@@ -830,6 +833,10 @@ object C {
     const val medication_detail_dock = "medication_detail_dock"
 
     // Prescription scan
+    const val prescription_scan_notice = "prescription_scan_notice"
+    const val prescription_scan_notice_body = "prescription_scan_notice_body"
+    const val prescription_scan_notice_accept = "prescription_scan_notice_accept"
+    const val prescription_scan_notice_back = "prescription_scan_notice_back"
     const val prescription_scan_screen = "prescription_scan_screen"
     const val prescription_scan_tip = "prescription_scan_tip"
     const val prescription_scan_tip_dont_show_again = "prescription_scan_tip_dont_show_again"
@@ -841,6 +848,7 @@ object C {
     const val prescription_scan_camera_off = "prescription_scan_camera_off"
     const val prescription_scan_enter_manually_button = "prescription_scan_enter_manually_button"
     const val prescription_scan_open_settings_button = "prescription_scan_open_settings_button"
+    const val prescription_scan_capture_error = "prescription_scan_capture_error"
     const val prescription_scan_capture_button = "prescription_scan_capture_button"
     const val prescription_scan_capturing = "prescription_scan_capturing"
     const val prescription_scan_framing_guide = "prescription_scan_framing_guide"
@@ -871,6 +879,10 @@ object C {
 
     // A change the server rejected and was undone
     const val rejected_write_snackbar = "rejected_write_snackbar"
+
+    // Changes saved on the phone that wait to sync
+    const val sync_status_line = "sync_status_line"
+    const val sync_status_icon = "sync_status_icon"
 
     // Local reminder permissions
     const val reminder_permission_notice = "reminder_permission_notice"
@@ -932,5 +944,18 @@ object C {
 
     /** The button that removes the reminder at [index]. */
     fun medicationReminderRemove(index: Int) = "medication_reminder_remove_$index"
+
+    // Help & contacts, and its row in Settings
+    const val settings_help_contacts = "settings_help_contacts"
+    const val help_contacts_screen = "help_contacts_screen"
+
+    /** The card of the directory group named [group]. */
+    fun helpContactsGroup(group: String) = "help_contacts_group_$group"
+
+    /** The directory entry with this [id]. */
+    fun helpContactsEntry(id: String) = "help_contacts_entry_$id"
+
+    /** The Call button of the directory entry with this [id]. */
+    fun helpContactsCall(id: String) = "help_contacts_call_$id"
   }
 }

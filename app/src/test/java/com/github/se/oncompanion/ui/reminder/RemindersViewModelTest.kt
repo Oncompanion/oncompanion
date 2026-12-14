@@ -11,6 +11,7 @@ import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.domain.reminder.AppointmentReminderSync
 import com.github.se.oncompanion.domain.reminder.CaregiverAppointmentReminderAccess
 import com.github.se.oncompanion.domain.reminder.CaregiverEventReminderAccess
+import com.github.se.oncompanion.domain.reminder.CaregiverMedicationReminderAccess
 import com.github.se.oncompanion.domain.reminder.EventReminderSync
 import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
@@ -214,6 +215,7 @@ class RemindersViewModelTest {
                 events,
                 clock,
             ),
+            CaregiverMedicationReminderAccess(account, profiles, members, circles, preferences),
         )
         .also { store.put("reminders", it) }
   }
@@ -310,6 +312,64 @@ class RemindersViewModelTest {
         runCurrent()
         assertNull(vm.uiState.value.target)
         assertNull(restored.get<List<String>>("reminder_request"))
+      }
+
+  @Test
+  fun caregiverPrescriptionTap_survivesRecreationWhileSignedOut_andOpensOnlyWhileShared() =
+      runTest(dispatcher) {
+        auth.signOut()
+        val wanted = ReminderTarget(ReminderTarget.Kind.CAREGIVER_PRESCRIPTION, "patient/rx")
+        val first = SavedStateHandle()
+        model(first).open("caregiver", wanted)
+        runCurrent()
+        val request = first.get<List<String>>("reminder_request")
+        fun recreated() = SavedStateHandle(mapOf("reminder_request" to request))
+
+        // Recreated, then another account signs in: the request is dropped
+        val dropped = recreated()
+        val other = model(dropped)
+        auth.signInWithGoogle("other")
+        runCurrent()
+        assertNull(other.uiState.value.target)
+        assertNull(dropped.get<List<String>>("reminder_request"))
+        auth.signOut()
+
+        // Recreated, then the caregiver signs in: it opens once
+        val saved = recreated()
+        val vm = model(saved)
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        profiles.seed(UserProfile("caregiver", Role.CAREGIVER, "Sam"))
+        circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("patient", "Alex")))
+        val sharing = { permissions: Set<CarePermission> ->
+          members.setMembers(
+              "patient",
+              listOf(CareCircleMember("caregiver", "Sam", permissions = permissions)),
+          )
+        }
+        sharing(setOf(CarePermission.PRESCRIPTIONS))
+        auth.signInWithGoogle("caregiver")
+        runCurrent()
+        assertEquals(wanted.copy(patientFirstName = "Alex"), vm.uiState.value.target)
+
+        // No longer shared, or removed from the circle: no patient data
+        for (permissions in listOf(setOf(CarePermission.PLANNING), null)) {
+          if (permissions == null) members.setMembers("patient", emptyList())
+          else sharing(permissions)
+          runCurrent()
+          assertNull(vm.uiState.value.target)
+        }
+        sharing(setOf(CarePermission.PRESCRIPTIONS))
+        runCurrent()
+        assertTrue(vm.consume())
+        assertFalse(vm.consume())
+
+        // Another account drops the request
+        vm.open("caregiver", wanted)
+        auth.signInWithGoogle("other")
+        runCurrent()
+        assertNull(vm.uiState.value.target)
+        assertNull(saved.get<List<String>>("reminder_request"))
       }
 
   @Test
@@ -862,6 +922,17 @@ class RemindersViewModelTest {
             "oncompanion-reminder://local/patient/appointment/visit?other=symptoms-summary" to null,
             "oncompanion-reminder://local/patient/event/visit?open=symptoms-summary" to null,
             "oncompanion-reminder://local/patient/caregiver-appointment/visit?open=symptoms-summary" to
+                null,
+            // A caregiver's medication reminder opens the patient's prescription
+            "oncompanion-reminder://local/caregiver/caregiver-medication/" +
+                "patient%2Frx%2Fmed%402030-01-01T18%3A00" to
+                ("caregiver" to
+                    ReminderTarget(ReminderTarget.Kind.CAREGIVER_PRESCRIPTION, "patient/rx")),
+            "oncompanion-reminder://local/caregiver/caregiver-medication/rx%2Fmed%40T18" to null,
+            "oncompanion-reminder://local/caregiver/caregiver-medication/%2Frx%2Fmed%40T18" to null,
+            "oncompanion-reminder://local/caregiver/caregiver-medication/patient%2Frx%2F%40T18" to
+                null,
+            "oncompanion-reminder://local/caregiver/caregiver-medication/p%2Frx%2Fmed%2Fx%40T18" to
                 null,
         )
     for ((uri, expected) in cases) assertEquals(

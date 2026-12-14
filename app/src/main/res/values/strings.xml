@@ -325,7 +325,7 @@
     <!-- Severity · start of the notes, under a journal entry, e.g. "Moderate · Hiccups since lunch" -->
     <string name="symptom_journal_summary">%1$s · %2$s</string>
     <string name="symptom_add_title">Log symptoms</string>
-    <string name="symptom_add_close">Close</string>
+    <string name="symptom_add_back">Back</string>
     <string name="symptom_add_types">What are you feeling?</string>
     <!-- The intensity and its severity in words, e.g. "6/10 · Moderate", also a symptom's strength on its detail and over the slider -->
     <string name="symptom_add_intensity_value">%1$d/10 · %2$s</string>
@@ -954,7 +954,7 @@
     <string name="care_circle_invite_not_found_body">It was cancelled, or the person has just joined. Your care circle shows who\'s in it.</string>
     <!-- Prescriptions -->
     <string name="prescription_form_add_title">Add prescription</string>
-    <string name="prescription_form_close">Close</string>
+    <string name="prescription_form_back">Back</string>
     <string name="prescription_form_prescribed_by">Prescribed by</string>
     <string name="prescription_form_date">Date</string>
     <string name="prescription_form_pick_date">Choose a date</string>
@@ -1133,6 +1133,13 @@
     <string name="prescription_form_note_counter">%1$d / %2$d</string>
 
     <!-- Prescription scan -->
+    <!-- Plain-language scan limits; keep the paragraphs together when translating. -->
+    <string name="prescription_scan_notice_screen_title">Scan prescription</string>
+    <string name="prescription_scan_notice_title">Before you scan</string>
+    <string name="prescription_scan_notice_body">oncompanion helps you keep track of prescriptions and doses.\n\nIt does not check your treatment or replace your doctor or pharmacist.\n\nText read from a photo can be wrong. Before saving, compare every field with the paper prescription and correct any mistakes.</string>
+    <string name="prescription_scan_notice_accept">I understand</string>
+    <string name="prescription_scan_notice_back">Back</string>
+    <string name="prescription_scan_notice_save_failed">Couldn\'t save your acknowledgment. Try again.</string>
     <string name="prescription_scan_title">Scan prescription</string>
     <string name="prescription_scan_close">Close</string>
     <string name="prescription_scan_frame_hint">Place the prescription inside the frame</string>
@@ -1298,6 +1305,8 @@
 
     <!-- A change the server rejected and was undone, shown over every screen -->
     <string name="rejected_write_message">A change couldn\'t be saved and was undone</string>
+    <!-- Under the title of the main tabs while a change saved offline waits to reach the server. Calm, not an error -->
+    <string name="sync_status_pending">Saved on this phone. It will sync when you\'re online.</string>
 
     <!-- Shared day picker, above the selected day -->
     <string name="day_picker_title">Select date</string>
@@ -1559,4 +1568,82 @@
     <string name="tour_sample_event">Gentle yoga for patients</string>
     <string name="tour_sample_place">Wellness center</string>
     <string name="tour_sample_note">Thinking of you. See you on Saturday!</string>
+    <!-- Help & contacts: the Ligue's emergency contacts and support programs, from the verified
+         list (docs/ligue-directory.md). Proper names stay in French. -->
+    <!-- Emergencies -->
+    <string name="directory_ambulance">Ambulance</string>
+    <string name="directory_ambulance_purpose">A medical emergency: someone injured or unwell who needs an ambulance or first aid.</string>
+    <string name="directory_tox_info" translatable="false">Tox Info Suisse</string>
+    <string name="directory_tox_info_purpose">Poisoning, for example a medication taken twice or by a child.</string>
+    <string name="directory_main_tendue" translatable="false">La Main Tendue</string>
+    <string name="directory_main_tendue_purpose">Someone to talk to, anonymously, in a crisis, with dark thoughts, or when things get too heavy.</string>
+    <!-- After the number 143 -->
+    <string name="directory_main_tendue_english">In English: 0800 143 000, 6 to 11\u00A0pm</string>
+    <string name="directory_hug_emergencies">HUG adult emergencies</string>
+    <string name="directory_hug_emergencies_purpose">Geneva\'s emergency department, for any health problem, psychiatric ones included. Over 16 years old.</string>
+    <!-- After the department's own number: in an emergency, the ambulance number is the one to use -->
+    <string name="directory_hug_emergencies_call_144">In an emergency, call 144</string>
+    <!-- When a service can be reached: at any hour, every day -->
+    <string name="directory_hours_always">Day and night</string>
+    <!-- Ligue genevoise contre le cancer -->
+    <string name="directory_ligue_genevoise" translatable="false">Ligue genevoise contre le cancer</string>
+    <string name="directory_ligue_genevoise_purpose">The front desk: information, appointments, and the way in to every service below.</string>
+    <string name="directory_hours_ligue_phone">Phone: Mon to Fri, 9\u00A0am to 5:30\u00A0pm</string>
+    <string name="directory_hours_ligue">Mon to Fri, 9\u00A0am to 5:30\u00A0pm</string>
+    <!-- After a phone number -->
+    <string name="directory_by_appointment">By appointment</string>
+    <string name="directory_drop_in">Drop-in hours</string>
+    <string name="directory_drop_in_purpose">Talk to a nurse specialized in oncology, without an appointment.</string>
+    <string name="directory_drop_in_hours">Mon and Fri, 1:30 to 5\u00A0pm</string>
+    <string name="directory_nurse_consultation">Nurse consultation</string>
+    <string name="directory_nurse_consultation_purpose">Listening, advice on the illness, treatments and side effects, help with advance directives, and finding the right service in Geneva.</string>
+    <string name="directory_after_cancer">After-cancer consultation</string>
+    <string name="directory_after_cancer_purpose">After the treatments: take stock, feel less alone, find resources.</string>
+    <string name="directory_intimacy">Intimacy and cancer consultation</string>
+    <string name="directory_intimacy_purpose">Intimacy and sexuality during and after cancer.</string>
+    <string name="directory_social_support">Social support</string>
+    <string name="directory_social_support_purpose">One-off help with money, housing, debts, social insurance and paperwork linked to cancer. A nurse first checks the need.</string>
+    <string name="directory_social_support_when">By appointment, 2 Fridays a month</string>
+    <string name="directory_financial_support">Financial support</string>
+    <string name="directory_financial_support_purpose">One-off money help when the illness has hurt the budget, until lasting solutions are in place. Each request is assessed.</string>
+    <string name="directory_family_mediation">Family mediation</string>
+    <string name="directory_family_mediation_purpose">When the illness strains a couple or a family: a neutral mediator helps find solutions together.</string>
+    <string name="directory_family_mediation_where">By appointment, at the Ligue or at home</string>
+    <string name="directory_domilys">Domilys home visits</string>
+    <string name="directory_domilys_purpose">Trained volunteers visit people with cancer living at home, and their relatives, to listen and keep them company. No care.</string>
+    <string name="directory_domilys_who">The person or a relative can ask</string>
+    <string name="directory_talking_groups">Talking groups</string>
+    <string name="directory_talking_groups_purpose">Small groups led by specialized nurses, for patients during or after treatment and for relatives. You can just listen.</string>
+    <string name="directory_talking_groups_sign_up">Sign up, giving the group\'s name</string>
+    <string name="directory_talking_groups_hours">Every week, depending on the group</string>
+    <string name="directory_relatives_group" translatable="false">Partageons entre proches</string>
+    <string name="directory_relatives_group_purpose">A talking group for relatives who care for someone with cancer.</string>
+    <string name="directory_relatives_group_where">Sign up; at the Ligue or by video</string>
+    <string name="directory_relatives_group_hours">2nd Friday of the month, 1:30 to 3\u00A0pm</string>
+    <string name="directory_hospital_nurses">Nurses in hospitals and clinics</string>
+    <string name="directory_hospital_nurses_purpose">A Ligue nurse visits Hôpital de la Tour, Clinique Générale-Beaulieu, Clinique des Grangettes and HUG pediatric hemato-oncology, with or without an appointment.</string>
+    <string name="directory_hospital_nurses_hours">Twice a month in each. The dates change each month: ask the Ligue.</string>
+    <!-- Ligue suisse contre le cancer -->
+    <string name="directory_infocancer" translatable="false">InfoCancer</string>
+    <string name="directory_infocancer_purpose">Free advice from nurses on any question about cancer, also anonymously, in French, German, Italian and English. Not a medical service: no diagnosis or treatment advice.</string>
+    <!-- After the phone number: the call costs nothing -->
+    <string name="directory_infocancer_free">Free call</string>
+    <string name="directory_infocancer_hours">Phone: Mon to Fri, 10\u00A0am to 6\u00A0pm</string>
+    <!-- The page itself, and its row under Help in Settings -->
+    <string name="settings_help_contacts">Help and contacts</string>
+    <string name="settings_help_contacts_summary">Emergency numbers and support</string>
+    <string name="help_contacts_title">Help and contacts</string>
+    <string name="help_contacts_intro">Whom to call, and the help the Ligue offers. The list is on your phone, so it also works without a connection.</string>
+    <string name="help_contacts_emergencies">In an emergency</string>
+    <string name="help_contacts_ligue_genevoise">Support from the Ligue genevoise contre le cancer</string>
+    <string name="help_contacts_ligue_genevoise_note">For people with cancer and their relatives. Free unless said otherwise.</string>
+    <string name="help_contacts_ligue_suisse">Support from the Ligue suisse contre le cancer</string>
+    <!-- A phone number, then what to know before calling: "022 322 13 33 · By appointment" -->
+    <string name="help_contacts_phone_note">%1$s · %2$s</string>
+    <!-- Opens the phone app with the number filled in: "Call 144" -->
+    <string name="help_contacts_call">Call %1$s</string>
+    <!-- At the end of the page: the day each entry was compared with its source -->
+    <string name="help_contacts_checked">Checked on %1$s against each service\'s official page.</string>
+    <!-- Shown briefly when Call finds no phone app, e.g. on a tablet -->
+    <string name="help_contacts_no_phone_app">This device has no phone app. Call the number from another phone.</string>
 </resources>

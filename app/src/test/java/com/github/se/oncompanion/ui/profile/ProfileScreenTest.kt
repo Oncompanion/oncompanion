@@ -160,7 +160,7 @@ class ProfileScreenTest {
     )
 
     composeTestRule.onNodeWithTag(C.Tag.profile_header).assertIsDisplayed()
-    composeTestRule.onNodeWithText("A").assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.profile_initial).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.profile_name).assertTextEquals("Alex Moreau")
     composeTestRule
         .onNodeWithTag(C.Tag.profile_member_since)

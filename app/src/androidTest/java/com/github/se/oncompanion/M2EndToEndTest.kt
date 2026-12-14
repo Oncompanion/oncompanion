@@ -43,6 +43,7 @@ import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.EndToEndTestDriver
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.assertReturnsOffline
+import com.github.se.oncompanion.utils.awaitScrolledTo
 import com.google.firebase.firestore.Source
 import java.time.LocalDate
 import java.time.ZoneId
@@ -258,7 +259,8 @@ class M2EndToEndTest {
 
   /**
    * The caregiver adds an appointment for the patient from "+ Help": the patient finds it as news
-   * in the "Your circle" sheet, and its card opens the appointment.
+   * in the "Your circle" sheet, and its card opens the appointment. Once the patient lets them, the
+   * caregiver edits and then deletes it, and the patient is told of both.
    */
   @Test
   fun caregiversAppointment_isNewsThePatientCanOpen() {
@@ -284,8 +286,41 @@ class M2EndToEndTest {
         .assertIsDisplayed()
     ui.open(opensIt, hasTestTag(C.Tag.appointment_detail_content))
     ui.waitFor(hasText(title)).assertIsDisplayed()
-    // Back to the Overview, as the other journeys end
     ui.open(C.Tag.appointment_back, journey.patientGreeting())
+
+    // The patient lets the caregiver edit and delete in Planning: the caregiver renames the
+    // appointment, then deletes it
+    journey.assertAcceptedMember()
+    setEditing(on = true, section = "PLANNING")
+    leaveMember()
+    journey.signOutThroughProfile()
+    journey.signIn(caregiver, journey.caregiverTitle())
+    val renamed = "Blood test moved $run"
+    ui.open(
+        hasTestTag(C.Tag.overview_next_up_planning_link) or
+            hasTestTag(C.Tag.overview_nothing_planned),
+        hasTestTag(C.Tag.planning_screen),
+    )
+    compose.awaitScrolledTo(C.Tag.planning_list, hasText(title), timeoutMillis = 15_000)
+    ui.open(hasText(title), hasTestTag(C.Tag.appointment_detail_content))
+    ui.open(C.Tag.appointment_detail_edit_button, hasTestTag(C.Tag.appointment_title))
+        .replaceText(renamed)
+    ui.open(C.Tag.appointment_save, hasTestTag(C.Tag.appointment_detail_content))
+    ui.waitFor(hasText(renamed)).assertIsDisplayed()
+    ui.open(C.Tag.appointment_detail_delete_button, hasTestTag(C.Tag.appointment_delete_dialog))
+    ui.open(C.Tag.appointment_delete_confirm, hasTestTag(C.Tag.planning_screen))
+    ui.open(C.Tag.planning_back, journey.caregiverTitle())
+    journey.signOutThroughProfile()
+
+    // The patient learns of both: the deletion by the title it had, with nothing to open
+    journey.signIn(patient, journey.patientGreeting())
+    val deleted = cardOf(NotificationKind.APPOINTMENT_DELETED)
+    ui.open(C.Tag.circle_button, deleted)
+    ui.waitFor(hasText(renamed, substring = true) and hasAnyAncestor(deleted)).assertIsDisplayed()
+    compose.onNode(opensNewsOf(NotificationKind.APPOINTMENT_DELETED), true).assertDoesNotExist()
+    compose.onNode(cardOf(NotificationKind.APPOINTMENT_EDITED), true).assertExists()
+    androidx.test.espresso.Espresso.pressBack()
+    ui.waitFor(hasTestTag(C.Tag.circle_sheet), gone = true)
   }
 
   @Test
@@ -295,7 +330,7 @@ class M2EndToEndTest {
         "LOG_SYMPTOM",
         C.Tag.symptom_add_notes,
         C.Tag.symptom_add_save,
-        C.Tag.symptom_add_close,
+        C.Tag.symptom_add_back,
         R.string.symptom_add_unavailable_hint,
     )
     assertAddRevocation(

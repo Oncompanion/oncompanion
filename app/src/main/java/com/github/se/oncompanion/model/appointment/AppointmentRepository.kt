@@ -4,6 +4,8 @@
 
 package com.github.se.oncompanion.model.appointment
 
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -62,9 +64,14 @@ interface AppointmentRepository {
    * Immediate enqueue failures are thrown; deferred server rejection is reported and may restore
    * the locally removed appointment.
    *
-   * @throws IllegalArgumentException if [uid] or [id] is blank or contains a path separator
+   * A caregiver deleting it for [uid] gives the [notice] that tells them, an
+   * [NotificationKind.APPOINTMENT_DELETED] about [id]: it is written in the same write as the
+   * deletion, so the server accepts or refuses the two together.
+   *
+   * @throws IllegalArgumentException if [uid] or [id] is blank or contains a path separator, or if
+   *   [notice] isn't a valid deletion notice of [id]
    */
-  suspend fun deleteAppointment(uid: String, id: String)
+  suspend fun deleteAppointment(uid: String, id: String, notice: CircleNotification? = null)
 
   /**
    * Enqueues a new appointment for [uid] and returns its generated ID without waiting for server

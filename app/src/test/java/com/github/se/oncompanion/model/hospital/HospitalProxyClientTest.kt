@@ -26,6 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
 /** Tests of [HospitalProxyClient]. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -344,6 +345,63 @@ class HospitalProxyClientTest {
   }
 
   @Test
+  fun unexpectedTransportFailuresAreUnavailableWithoutDetailsOrAutomaticRetry() = runTest {
+    val query = "query-canary"
+    tokens.id = "id-token-canary"
+    tokens.app = "app-token-canary"
+    val privateDetails = "$query ${tokens.id} ${tokens.app} response-canary transport-canary"
+    val failures =
+        listOf(
+            IllegalStateException(privateDetails),
+            UnsupportedOperationException(privateDetails),
+            Exception(privateDetails),
+        )
+    val client =
+        HospitalProxyClient(
+            endpoint,
+            tokens,
+            transport,
+            StandardTestDispatcher(testScheduler),
+            clock,
+        )
+    for (failure in failures) {
+      transport.failure = failure
+      val result = client.search(query)
+      assertEquals(HospitalProxyResult.Failure(HospitalProxyError.UNAVAILABLE), result)
+      val visible =
+          result.toString() + ShadowLog.getLogs().joinToString { "${it.msg} ${it.throwable}" }
+      for (privateValue in
+          listOf(query, tokens.id!!, tokens.app!!, "response-canary", "transport-canary")) {
+        assertFalse("Failure exposed private transport details", visible.contains(privateValue))
+      }
+    }
+    assertEquals(failures.size, transport.requests.size)
+    transport.failure = null
+    assertEquals(HospitalProxyResult.Success(emptyList()), client.search(query))
+    assertEquals(failures.size + 1, transport.requests.size)
+  }
+
+  @Test
+  fun fatalTransportErrorsPropagateInsteadOfBecomingServiceFailures() = runTest {
+    val fatal = LinkageError("fatal transport marker")
+    val client =
+        HospitalProxyClient(
+            endpoint,
+            tokens,
+            HospitalProxyTransport { _, _ -> throw fatal },
+            StandardTestDispatcher(testScheduler),
+            clock,
+        )
+    try {
+      client.search("Genève")
+      fail("A JVM error must propagate")
+    } catch (actual: LinkageError) {
+      // Coroutine stack-trace recovery can copy the throwable while preserving its type/message.
+      assertEquals(fatal.message, actual.message)
+    }
+  }
+
+  @Test
   fun retryHintsSupportSecondsDatesAndUnrepresentableLongWaits() {
     val now = Clock.fixed(Instant.parse("2026-11-02T12:00:00.500Z"), ZoneOffset.UTC)
     for (missing in
@@ -441,15 +499,16 @@ class HospitalProxyClientTest {
   }
 
   @Test
-  fun activeHttpCancellationAndSessionFreezeDiscardLateSuccess() = runTest {
-    for (freeze in listOf(false, true)) {
+  fun activeHttpCancellationAndSessionFreezeDiscardLateSuccessOrFailure() = runTest {
+    for ((freeze, fails) in listOf(false to false, true to false, false to true, true to true)) {
       val started = CompletableDeferred<Unit>()
       val release = CompletableDeferred<Unit>()
       var delivered = false
       val lateTransport = HospitalProxyTransport { _, _ ->
         started.complete(Unit)
-        // Model a transport which completes despite cancellation, including a valid late response.
+        // A transport can finish or fail after its caller has already cancelled.
         withContext(NonCancellable) { release.await() }
+        if (fails) throw IllegalStateException("late transport failure")
         HospitalProxyResponse(200, "[$hospital]")
       }
       val client =

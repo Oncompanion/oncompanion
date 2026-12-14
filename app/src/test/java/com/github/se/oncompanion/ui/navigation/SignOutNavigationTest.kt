@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -120,12 +121,12 @@ class SignOutNavigationTest {
     edit.performClick()
     compose.onNodeWithTag(C.Tag.edit_profile_screen).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.edit_profile_family_name).performTextReplacement("Moreau")
-    compose.onNodeWithTag(C.Tag.edit_profile_save).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.edit_profile_save).performClick()
     compose.onNodeWithText("Moreau").assertExists()
     compose.runOnIdle { assertEquals(Screen.PROFILE, actions.currentRoute()) }
     compose.onNodeWithTag(C.Tag.profile_edit).performClick()
     compose.onNodeWithTag(C.Tag.edit_profile_family_name).performTextReplacement("Discard")
-    compose.onNodeWithTag(C.Tag.edit_profile_cancel).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.edit_profile_cancel).performClick()
     compose.onNodeWithText("Moreau").assertExists()
     compose.onNodeWithTag(C.Tag.profile_sign_out).performClick()
     compose.onNodeWithTag(C.Tag.profile_sign_out_dialog).assertIsDisplayed()

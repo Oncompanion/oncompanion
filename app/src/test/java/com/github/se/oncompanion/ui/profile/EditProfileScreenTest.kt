@@ -25,6 +25,7 @@ import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoTextIsClipped
@@ -80,7 +81,7 @@ class EditProfileScreenTest {
     node(C.Tag.edit_profile_first_name).assertTextContains("Alex").performTextReplacement("Sam")
     node(C.Tag.edit_profile_family_name).assertTextContains("Doe").performTextReplacement("Moreau")
     node(C.Tag.cancer_type_field).assertTextContains("Lymphoma").performTextReplacement("Free text")
-    node(C.Tag.edit_profile_save).performScrollTo().performClick()
+    node(C.Tag.edit_profile_save).performClick()
     compose.runOnIdle {
       assertEquals("Sam", state.firstName)
       assertEquals("Moreau", state.familyName)
@@ -96,7 +97,7 @@ class EditProfileScreenTest {
     node(C.Tag.cancer_type_field).assertTextContains("")
     node(C.Tag.edit_profile_first_name).performTextReplacement("  ")
     compose.onNodeWithText("Please enter your first name").assertExists()
-    node(C.Tag.edit_profile_save).performScrollTo().assertIsNotEnabled()
+    node(C.Tag.edit_profile_save).assertIsNotEnabled()
   }
 
   @Test
@@ -144,9 +145,9 @@ class EditProfileScreenTest {
     node(C.Tag.edit_profile_family_name).assertIsNotEnabled()
     node(C.Tag.cancer_type_field).assertIsNotEnabled()
     node(C.Tag.edit_profile_back).assertIsNotEnabled()
-    node(C.Tag.edit_profile_save).performScrollTo().assertIsNotEnabled()
+    node(C.Tag.edit_profile_save).assertIsNotEnabled()
     node(C.Tag.edit_profile_saving).assertIsDisplayed()
-    node(C.Tag.edit_profile_cancel).performScrollTo().assertIsNotEnabled()
+    node(C.Tag.edit_profile_cancel).assertIsNotEnabled()
     compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
     compose.runOnIdle { assertEquals(0, backs) }
   }
@@ -155,10 +156,10 @@ class EditProfileScreenTest {
   fun savedLocksInputsButKeepsTheWaysBack() {
     content(state.copy(save = SavePhase.SAVED))
     node(C.Tag.edit_profile_first_name).assertIsNotEnabled()
-    node(C.Tag.edit_profile_save).performScrollTo().assertIsNotEnabled()
+    node(C.Tag.edit_profile_save).assertIsNotEnabled()
     node(C.Tag.edit_profile_saving).assertDoesNotExist()
     node(C.Tag.edit_profile_back).assertIsEnabled()
-    node(C.Tag.edit_profile_cancel).performScrollTo().assertIsEnabled()
+    node(C.Tag.edit_profile_cancel).assertIsEnabled()
   }
 
   @Test
@@ -173,18 +174,21 @@ class EditProfileScreenTest {
   fun cancelToolbarAndSystemBackCallSameCallback() {
     content()
     node(C.Tag.edit_profile_back).performClick()
-    node(C.Tag.edit_profile_cancel).performScrollTo().performClick()
+    node(C.Tag.edit_profile_cancel).performClick()
     compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
     compose.runOnIdle { assertEquals(3, backs) }
   }
 
   @Test
-  fun keyboardOpenSaveAndCancelCanBeScrolledAboveIt() {
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun keyboardOpenSaveAndCancelRemainReachable() {
     content()
     val keyboardHeight = 600
     compose.showKeyboard(keyboardHeight)
-    node(C.Tag.edit_profile_save).performScrollTo().assertIsAboveKeyboard(keyboardHeight)
-    node(C.Tag.edit_profile_cancel).performScrollTo().assertIsAboveKeyboard(keyboardHeight)
+    for (tag in listOf(C.Tag.edit_profile_save, C.Tag.edit_profile_cancel)) {
+      node(tag).performScrollTo().assertIsFullyVisible()
+      node(tag).assertIsAboveKeyboard(keyboardHeight)
+    }
   }
 
   @Test
@@ -251,10 +255,30 @@ class EditProfileScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(fontScale = 2f)
-  fun largeTextPortraitKeyboardKeepsActionsReachable() =
-      checkLargeTextKeyboard(600, scrollsBack = false)
+  fun largeTextPortraitKeyboardKeepsActionsReachable() = checkLargeTextKeyboard(600)
 
-  private fun checkLargeTextKeyboard(keyboardHeight: Int, scrollsBack: Boolean = true) {
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_PHONE, fontScale = 2f)
+  fun smallPortraitLargeTextKeyboardKeepsFieldsAndActionsFullyVisible() {
+    checkLargeTextKeyboard(640)
+    compose.runOnIdle { state = state.copy(isPatient = false) }
+    for (tag in
+        listOf(
+            C.Tag.edit_profile_family_name,
+            C.Tag.edit_profile_save,
+            C.Tag.edit_profile_cancel,
+        )) {
+      node(tag).performScrollTo().assertIsFullyVisible()
+      node(tag).assertIsAboveKeyboard(640)
+    }
+    // Closing the keyboard restores the portrait layout and its pinned actions.
+    compose.showKeyboard(0)
+    node(C.Tag.edit_profile_save).assertIsFullyVisible()
+    node(C.Tag.edit_profile_cancel).assertIsFullyVisible()
+  }
+
+  private fun checkLargeTextKeyboard(keyboardHeight: Int) {
     content()
     node(C.Tag.edit_profile_family_name).performScrollTo().requestFocus()
     compose.showKeyboard(keyboardHeight)
@@ -264,10 +288,11 @@ class EditProfileScreenTest {
             C.Tag.edit_profile_save,
             C.Tag.edit_profile_cancel,
         )) {
-      node(tag).performScrollTo().assertIsFullyVisible()
+      node(tag).performScrollTo()
+      node(tag).assertIsFullyVisible()
       node(tag).assertIsAboveKeyboard(keyboardHeight)
     }
-    if (scrollsBack) node(C.Tag.edit_profile_back).performScrollTo()
+    node(C.Tag.edit_profile_back).performScrollTo()
     node(C.Tag.edit_profile_back).assertIsFullyVisible()
     node(C.Tag.edit_profile_back).assertIsAboveKeyboard(keyboardHeight)
     compose.assertNoTextIsClipped()
@@ -294,7 +319,7 @@ class EditProfileScreenTest {
     node(C.Tag.edit_profile_first_name).performTextReplacement("  Sam  ")
     node(C.Tag.edit_profile_family_name).performTextClearance()
     node(C.Tag.cancer_type_field).performTextClearance()
-    node(C.Tag.edit_profile_save).performScrollTo().performClick()
+    node(C.Tag.edit_profile_save).performClick()
     compose.waitUntil(5000) { completions == 1 }
     compose.runOnIdle {
       assertEquals("Sam", profiles.profiles["uid-1"]!!.firstName)
@@ -314,7 +339,7 @@ class EditProfileScreenTest {
     }
     compose.waitUntil(5000) { vm.uiState.value.status == EditProfileStatus.READY }
     node(C.Tag.edit_profile_first_name).performTextReplacement("Unsaved")
-    node(C.Tag.edit_profile_cancel).performScrollTo().performClick()
+    node(C.Tag.edit_profile_cancel).performClick()
     compose.runOnIdle {
       assertEquals(1, backs)
       assertEquals("Alex", profiles.profiles["uid-1"]!!.firstName)
@@ -331,7 +356,7 @@ class EditProfileScreenTest {
     }
     compose.waitUntil(5000) { vm.uiState.value.status == EditProfileStatus.READY }
     node(C.Tag.edit_profile_first_name).performTextReplacement("Draft")
-    node(C.Tag.edit_profile_save).performScrollTo().performClick()
+    node(C.Tag.edit_profile_save).performClick()
     compose.waitUntil(5000) { vm.uiState.value.saveFailed }
     node(C.Tag.edit_profile_save_error).performScrollTo().assertIsDisplayed()
     node(C.Tag.edit_profile_first_name).performScrollTo().assertTextContains("Draft")
@@ -339,7 +364,7 @@ class EditProfileScreenTest {
       profiles.writeError = null
       assertEquals(0, completions)
     }
-    node(C.Tag.edit_profile_save).performScrollTo().performClick()
+    node(C.Tag.edit_profile_save).performClick()
     compose.waitUntil(5000) { completions == 1 }
   }
 
@@ -377,12 +402,12 @@ class EditProfileScreenTest {
     }
     node(C.Tag.profile_edit).performClick()
     node(C.Tag.edit_profile_first_name).performTextReplacement("Sam")
-    node(C.Tag.edit_profile_save).performScrollTo().performClick()
+    node(C.Tag.edit_profile_save).performClick()
     node(C.Tag.profile_name).assertTextEquals("Sam")
     compose.runOnIdle { assertEquals(Screen.PROFILE, nav.currentDestination?.route) }
     node(C.Tag.profile_edit).performClick()
     node(C.Tag.edit_profile_first_name).performTextReplacement("Discard")
-    node(C.Tag.edit_profile_cancel).performScrollTo().performClick()
+    node(C.Tag.edit_profile_cancel).performClick()
     node(C.Tag.profile_name).assertTextEquals("Sam")
     node(C.Tag.profile_edit).performClick()
     node(C.Tag.edit_profile_first_name).assertTextContains("Sam")
@@ -408,7 +433,7 @@ class EditProfileScreenTest {
     node(C.Tag.hospital_results).assertDoesNotExist()
     node(C.Tag.hospital_loading).assertDoesNotExist()
     node(C.Tag.hospital_field).performScrollTo().performTextClearance()
-    node(C.Tag.edit_profile_save).performScrollTo().assertIsEnabled().performClick()
+    node(C.Tag.edit_profile_save).assertIsEnabled().performClick()
     compose.runOnIdle {
       assertEquals("", state.hospital)
       assertEquals(1, saves)
@@ -434,13 +459,13 @@ class EditProfileScreenTest {
         .assertTextContains("Saved")
         .performTextReplacement("  My hospital  ")
     node(C.Tag.hospital_search).performScrollTo().assertIsNotEnabled().performTouchInput { click() }
-    node(C.Tag.edit_profile_save).performScrollTo().performClick()
+    node(C.Tag.edit_profile_save).performClick()
     compose.runOnIdle {
       assertEquals("My hospital", profiles.profiles["uid-1"]!!.hospital)
       assertEquals(1, completed)
     }
     node(C.Tag.hospital_field).performScrollTo().performTextClearance()
-    node(C.Tag.edit_profile_save).performScrollTo().performClick()
+    node(C.Tag.edit_profile_save).performClick()
     compose.runOnIdle {
       assertNull(profiles.profiles["uid-1"]!!.hospital)
       assertEquals(2, completed)
@@ -453,7 +478,7 @@ class EditProfileScreenTest {
     val (model, profiles) = model()
     compose.setContent { EditProfileScreen({}, { fail("Must not save") }, model) }
     node(C.Tag.hospital_field).performScrollTo().performTextInput("Unsaved hospital")
-    node(C.Tag.edit_profile_cancel).performScrollTo().performClick()
+    node(C.Tag.edit_profile_cancel).performClick()
     compose.runOnIdle { assertNull(profiles.profiles["uid-1"]!!.hospital) }
   }
 
@@ -474,7 +499,7 @@ class EditProfileScreenTest {
     node(C.Tag.cancer_type_field).performScrollTo().assertTextContains("Lymphoma")
     compose.runOnIdle { state = state.copy(isPatient = false) }
     node(C.Tag.cancer_type_field).assertDoesNotExist()
-    node(C.Tag.edit_profile_save).performScrollTo().assertIsEnabled()
+    node(C.Tag.edit_profile_save).assertIsEnabled()
   }
 
   /** Hospital manual entry and Save remain reachable with the keyboard open in portrait. */

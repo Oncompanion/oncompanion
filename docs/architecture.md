@@ -34,7 +34,10 @@ Feature diagrams also use gray dashed boxes for planned components and dotted ar
   supply implementations, and tests inject shared fakes. Device services such as text recognition
   and reminder scheduling also sit behind interfaces.
 
-Navigation supplies callbacks and destination state. The top-level screens (Overview, Planning,
+Navigation supplies callbacks and destination state. Screen actions belong to their back-stack
+entry and ignore repeated taps while leaving; host-owned redirects remain available during startup
+and session changes. Prescription and symptom forms return through back arrows, and the scanned
+prescription form replaces the scan so Back returns to its origin. The top-level screens (Overview, Planning,
 Prescriptions, Events) share their tabs through `TopLevelNavigation`: a bottom bar, or a navigation
 rail on the start side when the window is short (`isCompactHeight()`, e.g. a phone held sideways).
 Personal drafts belong to ViewModels scoped to the authenticated session. Account changes replace
@@ -46,7 +49,9 @@ that session's UI state and observations.
 applies the write to its cache on the phone, and live observations update the UI. Synchronization
 with Cloud Firestore follows when connectivity allows. A server refusal rolls the local write back.
 Repositories report these rejections through `RejectedWrites`, and an app-wide snackbar tells the
-user a change was undone. Invite redemption is a server transaction and requires connectivity.
+user a change was undone. While a change still waits for the server, `SyncStatus` shows a calm
+line under the title of the main tabs. Invite redemption is a server transaction and requires
+connectivity.
 
 **2. Read a patient's shared data.** Caregiver screens use `ObserveCareSection`, or
 `ObserveCarePlanning` for an agenda. `ResolveSectionAccess` and `ResolveCareCircleAccess` check the
@@ -115,7 +120,8 @@ coordinates prescription mutations and the notifications of a caregiver's additi
 added by a caregiver appears in Planning marked "Not confirmed." Its reminders wait for patient
 confirmation.
 Scanning uses CameraX, a private temporary photo and on-device ML Kit recognition. The prescription
-form lets the user check the extracted draft before saving it.
+form lets the user check the extracted draft before saving it. Capture errors appear inline above
+the shutter until retry starts or the camera becomes unavailable, so retry stays available in either orientation.
 
 ### Planning and Overview
 
@@ -142,14 +148,15 @@ across rotation.
 
 ![Appointment forms, details and symptom summaries](architecture-appointments.svg)
 
-Appointment forms and details use `AppointmentRepository`. The shared Add/Edit form composes
-private header, feedback, field and time-dialog sections; draft state and save callbacks keep
-their existing owners. The form state supplies the trimmed length checks to both field errors
-and Save eligibility. Planning and Overview open the same
-saved appointment, and live observations reflect edits and deletion. Appointment times represent
-instants displayed in the phone's time zone. The journal and eligible appointment detail cards
-open the symptom summary. It combines appointment dates and logged symptoms to summarize a period
-without medical interpretation.
+Appointment forms and details use `AppointmentRepository`. A caregiver's new appointment or edit
+tells the patient through `NotifyThePatient`; their deletion carries its notification to
+`AppointmentRepository.deleteAppointment`, which writes both in one batch. The shared Add/Edit form
+composes private header, feedback, field and time-dialog sections; draft state and save callbacks
+keep their existing owners. The form state supplies the trimmed length checks to both field errors
+and Save eligibility. Planning and Overview open the same saved appointment, and live observations
+reflect edits and deletion. Appointment times represent instants displayed in the phone's time zone.
+The journal and eligible appointment detail cards open the symptom summary. It combines appointment
+dates and logged symptoms to summarize a period without medical interpretation.
 
 ### Ligue events and directory
 
@@ -159,9 +166,10 @@ without medical interpretation.
 patient's confirmation that they registered with the organizer; the app links out for registration.
 Confirmed events feed Planning and event reminders. A caregiver's confirmation tells the patient
 through `NotifyThePatient`; their removal carries its notification to
-`EventRegistrationRepository.remove`, which writes both in one batch. The diagram also identifies
-the directory and its repository as planned components. The app has no production directory
-repository.
+`EventRegistrationRepository.remove`, which writes both in one batch. The directory of the Ligue's
+contacts and support programs, `LigueDirectory`, ships with the app rather than living in Firestore,
+so the Help & contacts page works offline from its first visit; it copies the verified list in
+[ligue-directory.md](ligue-directory.md), and updates reach phones with each release.
 
 ### Reminders
 
@@ -181,6 +189,9 @@ with separate receipts and sign-out cleanup. Before delivery, current access, re
 and an upcoming event are required. Taps select the matching patient and reuse the event detail screen.
 Cache-only caregiver event reboot recovery checks cached Events membership, per-patient choices and
 registration confirmations before repairing alarms. It does not start live observations.
+Caregiver medication reminders use shared Prescriptions access and per-patient choices. Before
+delivery, current access and the choice are required; a tap rechecks access, selects the matching
+patient and opens the prescription. Reboot recovery checks cached Prescriptions membership and choices.
 
 ## Storage and external services
 

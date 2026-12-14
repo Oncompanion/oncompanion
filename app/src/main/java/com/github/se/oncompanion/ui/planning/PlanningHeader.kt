@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.model.session.SyncState
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
@@ -133,6 +134,7 @@ private fun ViewSegment(
  *   the bar's fixed height has no room for its labels at a large font
  * @param onAdd adds an appointment from the bar, `null` to keep the Add button floating
  * @param onBack goes back when Planning opens as a page of the patient's day, `null` on the tab
+ * @param syncStatus the app's sync status, for the line under the title while a change waits
  */
 @Composable
 internal fun PlanningTopBar(
@@ -142,6 +144,7 @@ internal fun PlanningTopBar(
     switcherInBar: Boolean,
     onAdd: (() -> Unit)?,
     onBack: (() -> Unit)? = null,
+    syncStatus: SyncState = SyncState.SYNCED,
 ) {
   LakeTopAppBar(
       title =
@@ -169,6 +172,7 @@ internal fun PlanningTopBar(
           }
         }
       },
+      syncStatus = syncStatus,
   )
 }
 

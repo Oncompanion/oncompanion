@@ -65,6 +65,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.carecircle.CarePermission
+import com.github.se.oncompanion.model.session.SyncState
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.carecircle.CareCircleButton
@@ -78,6 +79,7 @@ import com.github.se.oncompanion.ui.common.MedicationDosesSheet
 import com.github.se.oncompanion.ui.common.NotSharedMessage
 import com.github.se.oncompanion.ui.common.PaperLakeHeader
 import com.github.se.oncompanion.ui.common.PaperLakeStatusBar
+import com.github.se.oncompanion.ui.common.SyncStatusLine
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isPaperLakeHeaderBand
 import com.github.se.oncompanion.ui.common.paperLakeDeepWater
@@ -163,6 +165,7 @@ private val tileShortcuts = listOf(OverviewShortcut.SYMPTOMS, OverviewShortcut.P
  *   created on the first tile tapped
  * @param circle reads the patient's care circle from the start, for its button's dot, and fills the
  *   "Your circle" sheet it opens
+ * @param syncStatus the app's sync status, for the line under the title while a change waits
  */
 @Composable
 fun OverviewScreen(
@@ -178,6 +181,7 @@ fun OverviewScreen(
     bottomBar: BottomBarUiState = BottomBarUiState(),
     checkIn: () -> AddSymptomViewModel = checkInViewModel(),
     circle: CircleSheetViewModel = viewModel { CircleSheetViewModel() },
+    syncStatus: SyncState = SyncState.SYNCED,
 ) {
   // The "Your circle" sheet stays open across a rotation; what it shows stays in [circle]
   var isCircleOpen by rememberSaveable { mutableStateOf(false) }
@@ -234,6 +238,7 @@ fun OverviewScreen(
         circleButton = circleState.circleButton,
         lakeBoat = circleState.lakeBoat,
         onOpenCircle = { isCircleOpen = true },
+        syncStatus = syncStatus,
     )
   }
   uiState.dosesSheet?.let { sheet ->
@@ -269,8 +274,11 @@ fun OverviewScreen(
         onManage = { openFromCircle(Screen.CARE_CIRCLE) },
         // Over the Care circle page, so Back from the invite code shows them waiting to join
         onAddSomeone = {
-          openFromCircle(Screen.CARE_CIRCLE)
-          navigationActions.navigateTo(Screen.CARE_CIRCLE_ADD)
+          navigationActions.perform {
+            isCircleOpen = false
+            navigateTo(Screen.CARE_CIRCLE)
+            navigateTo(Screen.CARE_CIRCLE_ADD)
+          }
         },
         onOpen = openFromCircle,
     )
@@ -329,6 +337,7 @@ private const val CHECK_IN_KEY = "check_in"
  * @param circleButton what the patient's care circle button points out; `null` shows no button
  * @param onOpenCircle opens the "Your circle" sheet from the care circle button
  * @param lakeBoat the patient's boat on their lake, from their care circle; `null` shows none
+ * @param syncStatus the app's sync status, for the line under the title while a change waits
  */
 @Composable
 fun OverviewContent(
@@ -354,6 +363,7 @@ fun OverviewContent(
     circleButton: CareCircleButtonState? = null,
     onOpenCircle: () -> Unit = {},
     lakeBoat: BoatTone? = null,
+    syncStatus: SyncState = SyncState.SYNCED,
 ) {
   Scaffold(
       modifier = modifier.testTag(C.Tag.overview_screen),
@@ -409,6 +419,7 @@ fun OverviewContent(
                           ?.let { state ->
                             { CareCircleButton(CareCircleButtonSide.PATIENT, state, onOpenCircle) }
                           },
+                  syncStatus = syncStatus,
               )
             }
           },
@@ -504,6 +515,7 @@ private fun Modifier.overlapLayout(overlap: Dp): Modifier = layout { measurable,
  * @param overlap how far the first card reaches up over the full header, kept free under the title
  * @param circleButton the patient's "Your circle" button, just before the profile; none for a
  *   caregiver
+ * @param syncStatus the app's sync status, for the line under the title row while a change waits
  */
 @Composable
 private fun OverviewHeader(
@@ -514,11 +526,12 @@ private fun OverviewHeader(
     band: Boolean,
     overlap: Dp,
     circleButton: (@Composable () -> Unit)? = null,
+    syncStatus: SyncState = SyncState.SYNCED,
 ) {
   val titleStyle =
       if (band) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge
   CompositionLocalProvider(LocalContentColor provides MaterialTheme.lakeColors.onHorizon) {
-    Row(
+    Column(
         modifier =
             Modifier.fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
@@ -528,23 +541,28 @@ private fun OverviewHeader(
                     end = Spacing.sm,
                     bottom = if (band) Spacing.lg else overlap + Spacing.lg,
                 ),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-      Box(Modifier.weight(1f)) {
-        if (caregiverOf == null) Greeting(uiState.firstName, uiState.now, titleStyle)
-        else CareTitle(caregiverOf, uiState.now, onSwitchPatient, titleStyle)
+      Row {
+        Box(Modifier.weight(1f)) {
+          if (caregiverOf == null) Greeting(uiState.firstName, uiState.now, titleStyle)
+          else CareTitle(caregiverOf, uiState.now, onSwitchPatient, titleStyle)
+        }
+        // Just before the profile (design: M3, "Something from the circle")
+        circleButton?.invoke()
+        val profile = OverviewShortcut.PROFILE
+        IconButton(
+            onClick = onProfileClick,
+            modifier = Modifier.testTag(profile.testTag).tourTarget(profile.testTag),
+        ) {
+          Icon(
+              painter = painterResource(profile.icon),
+              contentDescription = stringResource(profile.label),
+          )
+        }
       }
-      // Just before the profile (design: M3, "Something from the circle")
-      circleButton?.invoke()
-      val profile = OverviewShortcut.PROFILE
-      IconButton(
-          onClick = onProfileClick,
-          modifier = Modifier.testTag(profile.testTag).tourTarget(profile.testTag),
-      ) {
-        Icon(
-            painter = painterResource(profile.icon),
-            contentDescription = stringResource(profile.label),
-        )
-      }
+      // Across the whole width, under the title and the buttons
+      SyncStatusLine(syncStatus, Modifier.padding(end = Spacing.md))
     }
   }
 }

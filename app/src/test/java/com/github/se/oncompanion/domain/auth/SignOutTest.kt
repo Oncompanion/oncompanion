@@ -5,6 +5,7 @@ package com.github.se.oncompanion.domain.auth
 import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
+import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -315,5 +316,106 @@ class SignOutTest {
     runCurrent()
     assertEquals(SignOutState.COMPLETE, signOut.state.value)
     assertEquals(2L, signOut.generation.value)
+  }
+
+  @Test
+  fun lateRejectionsAreForgottenBeforeReopeningAfterNormalOrDiscardSignOut() = runTest {
+    for (discard in listOf(false, true)) {
+      val local = FakeLocalSessionRepository()
+      val rejections = RejectedWrites()
+      auth.signInWithGoogle("old")
+      val signOut =
+          SignOut(
+                  auth,
+                  local,
+                  backgroundScope,
+                  100,
+                  reminders = FakeReminderCleanup(),
+                  rejectedWrites = rejections,
+              )
+              .apply { initialize(FakeCleanupJournal()) }
+      val snackbar = SessionMemory { rejections.forget() }
+      signOut.register(snackbar)
+      rejections.report()
+      local.clearAction = {
+        assertEquals(0, rejections.unseen.value)
+        rejections.report()
+      }
+      // The next session must never observe the old counter, even briefly during reopen.
+      local.reopenAction = { assertEquals(0, rejections.unseen.value) }
+      val disposeSnackbar: suspend () -> Unit = { signOut.unregister(snackbar) }
+      if (discard) local.synchronizeAction = { CompletableDeferred<Unit>().await() }
+      signOut.begin(disposeSnackbar)
+      runCurrent()
+      if (discard) {
+        advanceTimeBy(100)
+        runCurrent()
+        assertEquals(SignOutState.NEEDS_DISCARD_CONFIRMATION, signOut.state.value)
+        assertEquals(1, rejections.unseen.value)
+        signOut.discard(disposeSnackbar)
+        runCurrent()
+      }
+      assertEquals(SignOutState.COMPLETE, signOut.state.value)
+      assertEquals(0, rejections.unseen.value)
+      auth.signInWithGoogle("next")
+      signOut.sessionStarted()
+      rejections.report()
+      assertEquals(1, rejections.unseen.value)
+    }
+  }
+
+  @Test
+  fun failedCleanupStaysClosedAndRetryForgetsLateRejections() = runTest {
+    for (stage in listOf("credentials", "clear")) {
+      val local = FakeLocalSessionRepository()
+      val journal = FakeCleanupJournal()
+      val rejections = RejectedWrites()
+      auth.signInWithGoogle("old")
+      val signOut =
+          SignOut(
+                  auth,
+                  local,
+                  backgroundScope,
+                  reminders = FakeReminderCleanup(),
+                  rejectedWrites = rejections,
+              )
+              .apply { initialize(journal) }
+      local.clearAction = { rejections.report() }
+      local.clearError = if (stage == "clear") IllegalStateException("clear") else null
+      signOut.begin { if (stage == "credentials") error("credentials") }
+      runCurrent()
+      assertEquals(SignOutState.FAILED, signOut.state.value)
+      assertTrue(journal.pending)
+      assertFalse(local.accepting)
+      assertFalse(local.calls.contains("reopen"))
+      assertEquals(1, rejections.unseen.value)
+      local.clearError = null
+      local.reopenAction = { assertEquals(0, rejections.unseen.value) }
+      signOut.retry {}
+      runCurrent()
+      assertEquals(SignOutState.COMPLETE, signOut.state.value)
+      assertEquals(0, rejections.unseen.value)
+      assertFalse(journal.pending)
+    }
+  }
+
+  @Test
+  fun restartedCleanupForgetsRejectionsWithoutASnackbarOwner() = runTest {
+    val rejections = RejectedWrites()
+    val signOut =
+        SignOut(
+                auth,
+                local,
+                backgroundScope,
+                reminders = FakeReminderCleanup(),
+                rejectedWrites = rejections,
+            )
+            .apply { initialize(FakeCleanupJournal(true)) }
+    local.clearAction = { rejections.report() }
+    local.reopenAction = { assertEquals(0, rejections.unseen.value) }
+    signOut.retry {}
+    runCurrent()
+    assertEquals(SignOutState.COMPLETE, signOut.state.value)
+    assertEquals(0, rejections.unseen.value)
   }
 }

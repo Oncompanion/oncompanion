@@ -41,7 +41,8 @@ import kotlin.math.roundToInt
 /**
  * Opens the device preferences; unfinished categories remain hidden. The Notifications row shows
  * only when [onNotifications] is given, the Care circle row only when [onCareCircle] is (a
- * patient), and Help's "Take the tour" only when [onTour] is.
+ * patient), Help's "Take the tour" only when [onTour] is, and its "Help and contacts" only when
+ * [onHelpContacts] is.
  */
 @Composable
 fun SettingsScreen(
@@ -54,6 +55,7 @@ fun SettingsScreen(
     onNotifications: (() -> Unit)? = null,
     onCareCircle: (() -> Unit)? = null,
     onTour: (() -> Unit)? = null,
+    onHelpContacts: (() -> Unit)? = null,
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
@@ -78,6 +80,7 @@ fun SettingsScreen(
       onNotifications = onNotifications,
       onCareCircle = onCareCircle,
       onTour = onTour,
+      onHelpContacts = onHelpContacts,
   )
 }
 
@@ -97,6 +100,7 @@ internal fun SettingsContent(
     onNotifications: (() -> Unit)? = null,
     onCareCircle: (() -> Unit)? = null,
     onTour: (() -> Unit)? = null,
+    onHelpContacts: (() -> Unit)? = null,
 ) {
   SettingsLayout(
       stringResource(R.string.settings_title),
@@ -199,7 +203,7 @@ internal fun SettingsContent(
           Modifier.testTag(C.Tag.settings_text_size),
       )
     }
-    if (onTour != null) {
+    if (onTour != null || onHelpContacts != null) {
       Text(
           stringResource(R.string.settings_help),
           modifier = Modifier.semantics { heading() },
@@ -209,12 +213,24 @@ internal fun SettingsContent(
           shape = MaterialTheme.shapes.large,
           color = MaterialTheme.colorScheme.surfaceContainerLowest,
       ) {
-        SettingsLinkRow(
-            stringResource(R.string.settings_tour),
-            stringResource(R.string.settings_tour_summary),
-            onTour,
-            Modifier.testTag(C.Tag.settings_tour),
-        )
+        Column {
+          if (onTour != null) {
+            SettingsLinkRow(
+                stringResource(R.string.settings_tour),
+                stringResource(R.string.settings_tour_summary),
+                onTour,
+                Modifier.testTag(C.Tag.settings_tour),
+            )
+          }
+          if (onHelpContacts != null) {
+            SettingsLinkRow(
+                stringResource(R.string.settings_help_contacts),
+                stringResource(R.string.settings_help_contacts_summary),
+                onHelpContacts,
+                Modifier.testTag(C.Tag.settings_help_contacts),
+            )
+          }
+        }
       }
     }
   }

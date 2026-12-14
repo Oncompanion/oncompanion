@@ -16,6 +16,7 @@ import com.github.se.oncompanion.model.medication.scan.ScanPhotoStore
 import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
+import com.github.se.oncompanion.ui.prescription.scan.FakeScanNoticeSettings
 import com.github.se.oncompanion.ui.prescription.scan.FakeScanTipSettings
 import com.github.se.oncompanion.ui.prescription.scan.ScanViewModel
 import kotlinx.coroutines.runBlocking
@@ -143,7 +144,13 @@ class SessionBoundaryTest {
       compose.runOnUiThread {
         compose.activity.setContent {
           SessionBoundary(FakeGoogleCredentialProvider()) { _, _, _ ->
-            scan = viewModel { ScanViewModel(photos, FakeScanTipSettings()) }
+            scan = viewModel {
+              ScanViewModel(
+                  photos,
+                  FakeScanTipSettings(),
+                  noticeSettings = FakeScanNoticeSettings(),
+              )
+            }
           }
         }
       }
