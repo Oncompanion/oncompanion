@@ -1537,7 +1537,7 @@
     <!-- Steps 5 to 7 ring the Planning, Prescriptions and Events tabs; their titles are the tabs' -->
     <string name="tour_patient_planning">Your appointments, and when to take each medication.</string>
     <string name="tour_patient_prescriptions">Scan or type in a prescription, and review the ones your circle added for you.</string>
-    <string name="tour_patient_events">Support events from the Ligue: register, and they show in your planning.</string>
+    <string name="tour_patient_events">Support events from the Ligue: once you\'ve signed up, add them to your planning.</string>
     <!-- Step 8 rings the care circle button; its title is "Your circle" -->
     <string name="tour_patient_circle">Tap here to open your circle. A dot means something new from the people in it.</string>
     <!-- Step 9 shows the circle open. "Manage" is the sheet's link -->

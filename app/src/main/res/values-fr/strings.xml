@@ -1313,7 +1313,7 @@
     <!-- Steps 5 to 7 ring the Planning, Prescriptions and Events tabs; their titles are the tabs' -->
     <string name="tour_patient_planning">Vos rendez-vous, et quand prendre chaque médicament.</string>
     <string name="tour_patient_prescriptions">Scannez ou saisissez une ordonnance, et vérifiez celles que votre cercle a ajoutées pour vous.</string>
-    <string name="tour_patient_events">Les événements de soutien de la Ligue\u00A0: inscrivez-vous, et ils apparaissent dans votre planning.</string>
+    <string name="tour_patient_events">Les événements de soutien de la Ligue\u00A0: une fois votre inscription faite, ajoutez-les à votre planning.</string>
     <!-- Step 8 rings the care circle button; its title is "Your circle" -->
     <string name="tour_patient_circle">Touchez ici pour ouvrir votre cercle. Un point signale du nouveau de la part de ses membres.</string>
     <!-- Step 9 shows the circle open. "Manage" is the sheet's link -->
