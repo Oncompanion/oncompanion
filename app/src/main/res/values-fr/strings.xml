@@ -1339,11 +1339,11 @@
     <string name="directory_ambulance">Ambulance</string>
     <string name="directory_ambulance_purpose">Une urgence médicale\u202F: une personne blessée ou malade qui a besoin d’une ambulance ou des premiers secours.</string>
     <string name="directory_tox_info_purpose">Une intoxication, par exemple un médicament pris deux fois ou par un enfant.</string>
-    <string name="directory_main_tendue_purpose">Quelqu’un à qui parler, de façon anonyme, quand tout devient trop lourd.</string>
+    <string name="directory_main_tendue_purpose">Quelqu’un à qui parler, de façon anonyme, en cas de crise, d’idées noires, ou quand tout devient trop lourd.</string>
     <!-- After the number 143 -->
     <string name="directory_main_tendue_english">En anglais\u202F: 0800 143 000, de 18\u00A0h à 23\u00A0h</string>
     <string name="directory_hug_emergencies">Urgences adultes des HUG</string>
-    <string name="directory_hug_emergencies_purpose">Le service des urgences de Genève, pour tout problème de santé, y compris psychiatrique. Dès 16 ans.</string>
+    <string name="directory_hug_emergencies_purpose">Le service des urgences de Genève, pour tout problème de santé, y compris psychiatrique. Plus de 16 ans.</string>
     <!-- After the department's own number: in an emergency, the ambulance number is the one to use -->
     <string name="directory_hug_emergencies_call_144">En cas d’urgence, appelez le 144</string>
     <!-- When a service can be reached: at any hour, every day -->
@@ -1388,5 +1388,5 @@
     <string name="directory_infocancer_purpose">Des conseils gratuits d’infirmières sur toute question liée au cancer, aussi de façon anonyme, en français, allemand, italien et anglais. Ce n’est pas un service médical\u202F: ni diagnostic ni conseil de traitement.</string>
     <!-- After the phone number: the call costs nothing -->
     <string name="directory_infocancer_free">Appel gratuit</string>
-    <string name="directory_infocancer_hours">Téléphone et chat\u202F: du lundi au vendredi, de 10\u00A0h à 18\u00A0h</string>
+    <string name="directory_infocancer_hours">Téléphone\u202F: du lundi au vendredi, de 10\u00A0h à 18\u00A0h</string>
 </resources>

@@ -37,20 +37,21 @@ For people with cancer and their relatives. Every service is free unless said ot
 | Domilys home visits | Trained volunteers visit people with cancer living at home, and their relatives, to listen and keep them company. No care. | 022 322 13 33 (the person or a relative can ask) | On request | [Consultations](https://geneve.liguecancer.ch/votre-ligue-genevoise/consultations-/-permanences/) | 12.12.2026 |
 | Talking groups | Small groups led by specialized nurses, for patients during or after treatment and for relatives. You can just listen. | Sign up: 022 322 13 33 or info@lgc.ch, giving the group's name | Every week, depending on the group | [Espaces de parole](https://geneve.liguecancer.ch/votre-ligue-genevoise/groupes-de-parole-a-geneve/) | 12.12.2026 |
 | Partageons entre proches | A talking group for relatives who care for someone with cancer. | Sign up: 022 322 13 33 or info@lgc.ch; Rue Sautter 29, 1205 Genève or by video | 2nd Friday of the month, 1:30 to 3 pm | [Partageons entre proches](https://geneve.liguecancer.ch/activites/groupes-de-parole/partageons-entre-proches/) | 12.12.2026 |
-| Nurses in hospitals and clinics | A Ligue nurse visits Hôpital de la Tour, Clinique Générale-Beaulieu, Clinique des Grangettes and HUG pediatric hemato-oncology, with or without an appointment. | 022 322 13 33, info@lgc.ch | Twice a month in each; the dates change each month, so the list links to the page instead | [Permanences hôpitaux](https://geneve.liguecancer.ch/votre-ligue-genevoise/permanence-hopitaux/) | 12.12.2026 |
+| Nurses in hospitals and clinics | A Ligue nurse visits Hôpital de la Tour, Clinique Générale-Beaulieu, Clinique des Grangettes and HUG pediatric hemato-oncology, with or without an appointment. | 022 322 13 33, info@lgc.ch | Twice a month in each; the dates change each month, so the app says to ask the Ligue | [Permanences hôpitaux](https://geneve.liguecancer.ch/votre-ligue-genevoise/permanence-hopitaux/) | 12.12.2026 |
 
 ## Support from the Ligue suisse contre le cancer
 
 | Name | What it is for | How to reach it | When | Official source | Checked |
 |---|---|---|---|---|---|
-| InfoCancer | Free advice from nurses on any question about cancer, also anonymously, in French, German, Italian and English. Not a medical service: no diagnosis or treatment advice. | Phone 0800 11 88 11 (free), infocancer@liguecancer.ch (answer within 2 working days), chat on [liguecancer.ch](https://www.liguecancer.ch/conseil-et-soutien/chat/) | Phone and chat: Mon to Fri, 10 am to 6 pm | [InfoCancer](https://www.liguecancer.ch/conseil-et-soutien/infocancer/) | 12.12.2026 |
+| InfoCancer | Free advice from nurses on any question about cancer, also anonymously, in French, German, Italian and English. Not a medical service: no diagnosis or treatment advice. | Phone 0800 11 88 11 (free), infocancer@liguecancer.ch (answer within 2 working days), chat on [liguecancer.ch](https://www.liguecancer.ch/conseil-et-soutien/chat/), on the website only | Phone and chat: Mon to Fri, 10 am to 6 pm | [InfoCancer](https://www.liguecancer.ch/conseil-et-soutien/infocancer/) | 12.12.2026 |
 
 ## Left out, and points for the team
 
 - **InfoCancer's WhatsApp**: the page and its WhatsApp buttons give +41 31 38 99 241, but the chat panel's "aller au Chat" link opens +41 31 38 99 240. Left out until the Ligue says which one is right.
 - **The Ligue genevoise's address**: every page says Rue Sautter 29, but the "Plan" link in the site's footer points to Rue Leschot 11. The list keeps Rue Sautter 29; to confirm with the Ligue.
 - **The "Guide du réseau de soutien"** (PDF, November 2026) lists the wider Geneva network. It is too large to check here; the Ligue's staff could tell us which of its entries the app should add.
-- **The hospital visit dates** change each month, so the list links to the page instead of copying them.
+- **The hospital visit dates** change each month, so the app says to ask the Ligue instead of copying them.
+- **InfoCancer's chat** is on the website only: the app gives its phone and email, and its phone hours.
 
 ## How to check and update the list
 
