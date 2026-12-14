@@ -1629,4 +1629,21 @@
     <!-- After the phone number: the call costs nothing -->
     <string name="directory_infocancer_free">Free call</string>
     <string name="directory_infocancer_hours">Phone: Mon to Fri, 10\u00A0am to 6\u00A0pm</string>
+    <!-- The page itself, and its row under Help in Settings -->
+    <string name="settings_help_contacts">Help and contacts</string>
+    <string name="settings_help_contacts_summary">Emergency numbers and support</string>
+    <string name="help_contacts_title">Help and contacts</string>
+    <string name="help_contacts_intro">Whom to call, and the help the Ligue offers. The list is on your phone, so it also works without a connection.</string>
+    <string name="help_contacts_emergencies">In an emergency</string>
+    <string name="help_contacts_ligue_genevoise">Support from the Ligue genevoise contre le cancer</string>
+    <string name="help_contacts_ligue_genevoise_note">For people with cancer and their relatives. Free unless said otherwise.</string>
+    <string name="help_contacts_ligue_suisse">Support from the Ligue suisse contre le cancer</string>
+    <!-- A phone number, then what to know before calling: "022 322 13 33 · By appointment" -->
+    <string name="help_contacts_phone_note">%1$s · %2$s</string>
+    <!-- Opens the phone app with the number filled in: "Call 144" -->
+    <string name="help_contacts_call">Call %1$s</string>
+    <!-- At the end of the page: the day each entry was compared with its source -->
+    <string name="help_contacts_checked">Checked on %1$s against each service\'s official page.</string>
+    <!-- Shown briefly when Call finds no phone app, e.g. on a tablet -->
+    <string name="help_contacts_no_phone_app">This device has no phone app. Call the number from another phone.</string>
 </resources>

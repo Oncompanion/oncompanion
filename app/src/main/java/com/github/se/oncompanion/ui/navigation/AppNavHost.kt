@@ -68,6 +68,7 @@ import com.github.se.oncompanion.ui.carecircle.WhoseCareSwitch
 import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
 import com.github.se.oncompanion.ui.common.RejectedWriteSnackbar
 import com.github.se.oncompanion.ui.common.SyncStatusViewModel
+import com.github.se.oncompanion.ui.directory.HelpContactsScreen
 import com.github.se.oncompanion.ui.events.EventDetailScreen
 import com.github.se.oncompanion.ui.events.EventDetailViewModel
 import com.github.se.oncompanion.ui.events.EventsScreen
@@ -1024,7 +1025,12 @@ private fun NavGraphBuilder.settingsAndProfileGraphs(graph: SessionGraph) =
                   tourRole?.let { role ->
                     { navigationActions.navigateTo(Screen.tour(role, fromSettings = true)) }
                   },
+              onHelpContacts = { navigationActions.navigateTo(Screen.HELP_CONTACTS) },
           )
+        }
+        composable(Screen.HELP_CONTACTS) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
+          HelpContactsScreen(onBack = navigationActions::goBack)
         }
         composable(Screen.NOTIFICATION_SETTINGS) { entry ->
           val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
