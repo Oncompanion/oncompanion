@@ -929,29 +929,33 @@ class PrescriptionFormScreenTest {
   @Config(qualifiers = PHONE)
   fun keyboardOpenOnDurationKeepsTheFieldAndSaveAboveIt() {
     setContent(filled)
-    // PHONE is 844 dp tall at density 3: 1,000 px is about 333 dp, not 500 dp.
+    // PHONE is 844 dp tall at density 3, so 1,000 px is about 333 dp: a tall keyboard.
     for (keyboardHeight in listOf(600, 1000)) {
-      val duration = focusDurationWithKeyboard(keyboardHeight)
+      try {
+        val duration = focusDurationWithKeyboard(keyboardHeight)
 
-      // The toolbar and Save overlap rather than clip the form, so full visibility is not enough.
-      duration.assertIsFullyVisible()
-      val field = duration.fetchSemanticsNode().boundsInRoot
-      val topBar = node(C.Tag.prescription_form_band).fetchSemanticsNode().boundsInRoot
-      val save = node(C.Tag.prescription_form_save_button)
-      save.assertIsAboveKeyboard(keyboardHeight)
-      assertTrue(
-          "Field top ${field.top}, top bar ends ${topBar.bottom}",
-          field.top >= topBar.bottom,
-      )
-      val saveTop = save.fetchSemanticsNode().boundsInRoot.top
-      assertTrue("Field bottom ${field.bottom}, Save starts $saveTop", field.bottom <= saveTop)
-      // A lower field alone can miss missing top padding: also return to the first field.
-      val prescriber = node(C.Tag.prescription_form_prescribed_by_field).performScrollTo()
-      prescriber.assertIsFullyVisible()
-      assertTrue(
-          "The first field slips under the toolbar",
-          prescriber.fetchSemanticsNode().boundsInRoot.top >= topBar.bottom,
-      )
+        // The toolbar and Save overlap rather than clip the form, so full visibility is not enough.
+        duration.assertIsFullyVisible()
+        val field = duration.fetchSemanticsNode().boundsInRoot
+        val topBar = node(C.Tag.prescription_form_band).fetchSemanticsNode().boundsInRoot
+        val save = node(C.Tag.prescription_form_save_button)
+        save.assertIsAboveKeyboard(keyboardHeight)
+        assertTrue(
+            "Field top ${field.top}, top bar ends ${topBar.bottom}",
+            field.top >= topBar.bottom,
+        )
+        val saveTop = save.fetchSemanticsNode().boundsInRoot.top
+        assertTrue("Field bottom ${field.bottom}, Save starts $saveTop", field.bottom <= saveTop)
+        // A lower field alone can miss missing top padding: also return to the first field.
+        val prescriber = node(C.Tag.prescription_form_prescribed_by_field).performScrollTo()
+        prescriber.assertIsFullyVisible()
+        assertTrue(
+            "The first field slips under the toolbar",
+            prescriber.fetchSemanticsNode().boundsInRoot.top >= topBar.bottom,
+        )
+      } catch (failure: AssertionError) {
+        throw AssertionError("$keyboardHeight px: ${failure.message}", failure)
+      }
       composeTestRule.showKeyboard(0)
     }
   }
