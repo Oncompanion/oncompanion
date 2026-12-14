@@ -732,7 +732,7 @@
     <string name="prescriptions_added_by_a_caregiver">Ajoutées par un proche aidant</string>
     <string name="prescriptions_added_by_you">Ajoutées par vous</string>
     <string name="prescriptions_waiting_for">À vérifier par %1$s</string>
-    <string name="prescriptions_waiting_why">%1$s la vérifie avant qu\'elle compte. D\'ici là, elle n\'a pas de rappels et n\'est pas dans les médicaments de %1$s.</string>
+    <string name="prescriptions_waiting_why">%1$s la vérifie avant qu’elle compte. D’ici là, %1$s n’a pas de rappels pour elle, et ses médicaments sont marqués comme non confirmés.</string>
     <string name="prescriptions_accepted_by">Acceptée par %1$s</string>
     <string name="prescriptions_rejected_by">Refusée par %1$s</string>
     <string name="prescriptions_dismiss">Fermer</string>

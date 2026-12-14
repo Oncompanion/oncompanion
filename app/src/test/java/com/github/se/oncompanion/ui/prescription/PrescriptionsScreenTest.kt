@@ -988,8 +988,8 @@ class PrescriptionsScreenTest {
     val why = context.getString(R.string.prescriptions_waiting_why, "Anne")
     assertEquals("Waiting for Anne to check it", waiting)
     assertEquals(
-        "Anne checks it before it counts. Until then, it has no reminders and isn't in " +
-            "Anne's medications.",
+        "Anne checks it before it counts. Until then, Anne gets no reminders for it, and its " +
+            "medications show as not confirmed.",
         why,
     )
 
