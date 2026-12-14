@@ -519,6 +519,15 @@ object C {
     fun symptomDetailStrengthBar(type: String) = "symptom_detail_strength_bar_$type"
 
     /**
+     * The icon of a symptom in a journal row or on its detail, by
+     * [com.github.se.oncompanion.model.symptom.SymptomType] name.
+     */
+    fun symptomIcon(type: String) = "symptom_icon_$type"
+
+    /** The "+2" on the icon of a journal entry with several symptoms, by entry id. */
+    fun symptomJournalMore(symptomId: String) = "symptom_journal_more_$symptomId"
+
+    /**
      * A choice of the summary's period sheet, by
      * [com.github.se.oncompanion.domain.symptom.SummaryPeriod] name, e.g. `LastSevenDays`.
      */

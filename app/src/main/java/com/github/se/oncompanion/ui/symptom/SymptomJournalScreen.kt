@@ -3,13 +3,16 @@
 
 package com.github.se.oncompanion.ui.symptom
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,10 +32,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +66,7 @@ import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.elevation1
 import com.github.se.oncompanion.ui.theme.full
 import java.time.LocalDate
+import kotlin.math.min
 
 /**
  * The symptom journal: the user's symptoms grouped by day, newest first (design: M3, "Journal · My
@@ -329,7 +335,7 @@ private fun EntryRow(
           horizontalArrangement = Arrangement.spacedBy(Spacing.md),
           verticalAlignment = Alignment.CenterVertically,
       ) {
-        SymptomTile()
+        SymptomTile(entry)
         Column(Modifier.weight(1f)) {
           Text(entry.title(), style = MaterialTheme.typography.titleMedium)
           summary?.let {
@@ -355,24 +361,73 @@ private fun EntryRow(
 }
 
 /**
- * The round tile at the start of a row, the same for every entry so its color never judges it.
- * Decorative: the title says what was logged.
+ * The round tile at the start of a row: the icon of the entry's first symptom, with "+2" on its
+ * corner when it has more (design: M3, "Journal · Icon per symptom"). The same color for every
+ * entry so it never judges it. Decorative: the title says what was logged.
  */
 @Composable
-private fun SymptomTile() {
-  Surface(
-      modifier = Modifier.size(TILE_SIZE),
-      shape = MaterialTheme.shapes.full,
-      color = MaterialTheme.colorScheme.primaryContainer,
-      contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-  ) {
-    Box(contentAlignment = Alignment.Center) {
-      Icon(
-          painterResource(R.drawable.ic_symptoms),
-          contentDescription = null,
-          modifier = Modifier.size(TILE_ICON_SIZE),
+private fun SymptomTile(entry: SymptomEntry) {
+  val first = entry.types.firstOrNull()
+  // A Box the tile's size, so the badge hangs over its corner without moving the title
+  Box(Modifier.size(TILE_SIZE)) {
+    Surface(
+        modifier = Modifier.size(TILE_SIZE),
+        shape = MaterialTheme.shapes.full,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    ) {
+      Box(contentAlignment = Alignment.Center) {
+        Icon(
+            painterResource(first?.entryIcon ?: R.drawable.ic_symptoms),
+            contentDescription = null,
+            modifier =
+                Modifier.size(TILE_ICON_SIZE)
+                    .then(first?.let { Modifier.testTag(C.Tag.symptomIcon(it.name)) } ?: Modifier),
+        )
+      }
+    }
+    if (entry.types.size > 1) {
+      MoreBadge(
+          count = entry.types.size - 1,
+          modifier =
+              Modifier.align(Alignment.BottomEnd)
+                  .offset(BADGE_OVERHANG, BADGE_OVERHANG)
+                  .testTag(C.Tag.symptomJournalMore(entry.id)),
       )
     }
+  }
+}
+
+/**
+ * How many more symptoms the entry has, "+2", in a Dusk pill ringed with the card's white so it
+ * stands apart from the tile. Its text grows with the font only up to [MAX_BADGE_FONT_SCALE]: any
+ * larger, it would hide the icon it sits on. Hidden from TalkBack, like the icon.
+ */
+@Composable
+private fun MoreBadge(count: Int, modifier: Modifier = Modifier) {
+  val fontScale = LocalDensity.current.fontScale
+  val shrink = min(fontScale, MAX_BADGE_FONT_SCALE) / fontScale
+  val style = MaterialTheme.typography.labelSmall
+  Box(
+      modifier =
+          modifier
+              .semantics { hideFromAccessibility() }
+              .background(
+                  MaterialTheme.colorScheme.surfaceContainerLowest,
+                  MaterialTheme.shapes.full,
+              )
+              .padding(Spacing.xxs)
+              .background(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.shapes.full)
+              .defaultMinSize(minWidth = BADGE_MIN_SIZE, minHeight = BADGE_MIN_SIZE)
+              .padding(horizontal = Spacing.xs),
+      contentAlignment = Alignment.Center,
+  ) {
+    Text(
+        text = stringResource(R.string.symptom_journal_more, count),
+        style =
+            style.copy(fontSize = style.fontSize * shrink, lineHeight = style.lineHeight * shrink),
+        color = MaterialTheme.colorScheme.onTertiaryContainer,
+    )
   }
 }
 
@@ -396,3 +451,9 @@ private fun SymptomEntry.summary(): String? {
 // The round tile of the journal's rows, and its icon
 private val TILE_SIZE = 40.dp
 private val TILE_ICON_SIZE = 20.dp
+
+// The "+2" badge: its smallest size, how far it hangs past the tile's corner, ring included, and
+// the largest font scale its text follows
+private val BADGE_MIN_SIZE = 16.dp
+private val BADGE_OVERHANG = 6.dp
+private const val MAX_BADGE_FONT_SCALE = 1.3f
