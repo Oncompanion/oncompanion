@@ -475,7 +475,8 @@ private fun minutesNumberAt(
 ): Pair<Int, Int>? {
   val number = numberAt(words, i, vocabulary) ?: return null
   val tens = words[i] in vocabulary.numbers && number >= 10 && number % 10 == 0
-  val units = vocabulary.numbers[words.getOrNull(i + 1)]?.takeIf { it in 1..9 }
+  // "vingt dix fois" is 20 and a count, not 30
+  val units = vocabulary.numbers[words.getOrNull(i + 1)]?.takeIf { it < 10 }
   val (length, minutes) = if (tens && units != null) 2 to number + units else 1 to number
   return if (minutes <= 59) length to minutes else null
 }
@@ -692,10 +693,8 @@ private class SpokenWhen(
     if (!vocabulary.bareMinutes) return null
     val (length, minutes) = minutesNumberAt(words, i, vocabulary) ?: return null
     val next = i + length
-    val saysOther =
-        anyAt(words, next, vocabulary.outOf + vocabulary.counts + vocabulary.clockWords) > 0 ||
-            words.getOrNull(next) in vocabulary.hourUnits
-    return if (saysOther) null else length to minutes
+    val saysOther = anyAt(words, next, vocabulary.outOf + vocabulary.counts + vocabulary.clockWords)
+    return if (saysOther > 0) null else length to minutes
   }
 
   /** "yesterday", "avant-hier": how many words it takes, or 0. */
@@ -797,7 +796,7 @@ private class SpokenWhen(
     // "twenty five past": the two words of the number, or else its last one
     val (length, minutes) =
         minutesNumberAt(words, end - 2, vocabulary)?.takeIf { it.first == 2 }
-            ?: minutesNumberAt(words, end - 1, vocabulary)?.takeIf { it.first == 1 }
+            ?: minutesNumberAt(words, end - 1, vocabulary)
             ?: return null
     if (join in vocabulary.rangeJoins && minutes <= 12) return null
     return length + join.size to sign * minutes

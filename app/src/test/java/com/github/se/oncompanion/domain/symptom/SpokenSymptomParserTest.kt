@@ -98,6 +98,7 @@ class SpokenSymptomParserTest {
             Case("headache at twenty five past 9 am", listOf(HEADACHE), time = at(9, 25)),
             Case("headache at twenty to 10 am", listOf(HEADACHE), time = at(9, 40)),
             Case("headache at 25 to 10 am", listOf(HEADACHE), time = at(9, 35)),
+            Case("headache just past 9 am", listOf(HEADACHE), time = at(9)),
             Case("headache at ten past 1 pm", listOf(HEADACHE), time = at(13, 10)),
             // "5 to 10 am" could also be from 5 to 10 am: not guessed
             Case("headache at 5 to 10 am", listOf(HEADACHE)),
@@ -262,6 +263,8 @@ class SpokenSymptomParserTest {
             Case("nausées à 9 heures 30", listOf(NAUSEA), time = at(9, 30)),
             Case("nausées à 9 heures trente", listOf(NAUSEA), time = at(9, 30)),
             Case("nausées à 9 heures dix", listOf(NAUSEA), time = at(9, 10)),
+            Case("nausées à 9 heures cinq", listOf(NAUSEA), time = at(9, 5)),
+            Case("nausées à 9 heures quinze", listOf(NAUSEA), time = at(9, 15)),
             Case("nausées à 10h moins 10", listOf(NAUSEA), time = at(9, 50)),
             Case("nausées à 10h moins dix", listOf(NAUSEA), time = at(9, 50)),
             Case("nausées à 10 heures moins 20", listOf(NAUSEA), time = at(9, 40)),
@@ -270,6 +273,9 @@ class SpokenSymptomParserTest {
             Case("nausées à 9 heures dix-sept", listOf(NAUSEA), time = at(9, 17)),
             Case("nausées à 10h moins vingt-cinq", listOf(NAUSEA), time = at(9, 35)),
             Case("vomi à 9h vingt-cinq fois", listOf(NAUSEA), time = at(9)),
+            Case("vomi à 9 heures vingt dix fois", listOf(NAUSEA), time = at(9, 20)),
+            // "moins" without minutes after it says something else
+            Case("nausées à 10h moins fortes", listOf(NAUSEA), time = at(10)),
             Case("nausées à 9h 30 du soir hier", listOf(NAUSEA), emptyMap(), yesterday, at(21, 30)),
             // A number after the hour that says something else isn't minutes
             Case(
