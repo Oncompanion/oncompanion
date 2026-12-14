@@ -1344,4 +1344,60 @@
     <string name="tour_sample_event">Yoga doux pour patients</string>
     <string name="tour_sample_place">Centre de bien-être</string>
     <string name="tour_sample_note">Je pense à toi. À samedi\u202F!</string>
+    <!-- Help & contacts: the Ligue's emergency contacts and support programs, from the verified
+         list (docs/ligue-directory.md). Proper names stay in French. -->
+    <!-- Emergencies -->
+    <string name="directory_ambulance">Ambulance</string>
+    <string name="directory_ambulance_purpose">Une urgence médicale\u202F: une personne blessée ou malade qui a besoin d’une ambulance ou des premiers secours.</string>
+    <string name="directory_tox_info_purpose">Une intoxication, par exemple un médicament pris deux fois ou par un enfant.</string>
+    <string name="directory_main_tendue_purpose">Quelqu’un à qui parler, de façon anonyme, en cas de crise, d’idées noires, ou quand tout devient trop lourd.</string>
+    <!-- After the number 143 -->
+    <string name="directory_main_tendue_english">En anglais\u202F: 0800 143 000, de 18\u00A0h à 23\u00A0h</string>
+    <string name="directory_hug_emergencies">Urgences adultes des HUG</string>
+    <string name="directory_hug_emergencies_purpose">Le service des urgences de Genève, pour tout problème de santé, y compris psychiatrique. Plus de 16 ans.</string>
+    <!-- After the department's own number: in an emergency, the ambulance number is the one to use -->
+    <string name="directory_hug_emergencies_call_144">En cas d’urgence, appelez le 144</string>
+    <!-- When a service can be reached: at any hour, every day -->
+    <string name="directory_hours_always">Jour et nuit</string>
+    <!-- Ligue genevoise contre le cancer -->
+    <string name="directory_ligue_genevoise_purpose">L’accueil\u202F: informations, rendez-vous, et l’accès à tous les services ci-dessous.</string>
+    <string name="directory_hours_ligue_phone">Téléphone\u202F: du lundi au vendredi, de 9\u00A0h à 17\u00A0h\u00A030</string>
+    <string name="directory_hours_ligue">Du lundi au vendredi, de 9\u00A0h à 17\u00A0h\u00A030</string>
+    <!-- After a phone number -->
+    <string name="directory_by_appointment">Sur rendez-vous</string>
+    <string name="directory_drop_in">Permanences</string>
+    <string name="directory_drop_in_purpose">Parler à une infirmière spécialisée en oncologie, sans rendez-vous.</string>
+    <string name="directory_drop_in_hours">Lundi et vendredi, de 13\u00A0h\u00A030 à 17\u00A0h</string>
+    <string name="directory_nurse_consultation">Consultation infirmière</string>
+    <string name="directory_nurse_consultation_purpose">Écoute, conseils sur la maladie, les traitements et leurs effets secondaires, aide pour les directives anticipées, et orientation vers le bon service à Genève.</string>
+    <string name="directory_after_cancer">Consultation après-cancer</string>
+    <string name="directory_after_cancer_purpose">Après les traitements\u202F: faire le point, se sentir moins seul, trouver des ressources.</string>
+    <string name="directory_intimacy">Consultation intimité et cancer</string>
+    <string name="directory_intimacy_purpose">L’intimité et la sexualité pendant et après un cancer.</string>
+    <string name="directory_social_support">Soutien social</string>
+    <string name="directory_social_support_purpose">Une aide ponctuelle pour l’argent, le logement, les dettes, les assurances sociales et les démarches liées au cancer. Une infirmière évalue d’abord le besoin.</string>
+    <string name="directory_social_support_when">Sur rendez-vous, 2 vendredis par mois</string>
+    <string name="directory_financial_support">Soutien financier</string>
+    <string name="directory_financial_support_purpose">Une aide financière ponctuelle quand la maladie a pesé sur le budget, en attendant des solutions durables. Chaque demande est évaluée.</string>
+    <string name="directory_family_mediation">Médiation familiale</string>
+    <string name="directory_family_mediation_purpose">Quand la maladie met à l’épreuve un couple ou une famille\u202F: un médiateur neutre aide à trouver des solutions ensemble.</string>
+    <string name="directory_family_mediation_where">Sur rendez-vous, à la Ligue ou à domicile</string>
+    <string name="directory_domilys">Visites à domicile Domilys</string>
+    <string name="directory_domilys_purpose">Des bénévoles formés rendent visite aux personnes atteintes de cancer qui vivent chez elles, et à leurs proches, pour les écouter et leur tenir compagnie. Sans soins.</string>
+    <string name="directory_domilys_who">La personne ou un proche peut en faire la demande</string>
+    <string name="directory_talking_groups">Groupes de parole</string>
+    <string name="directory_talking_groups_purpose">Des petits groupes animés par des infirmières spécialisées, pour les patients pendant ou après le traitement et pour les proches. On peut simplement écouter.</string>
+    <string name="directory_talking_groups_sign_up">Inscription en indiquant le nom du groupe</string>
+    <string name="directory_talking_groups_hours">Chaque semaine, selon le groupe</string>
+    <string name="directory_relatives_group_purpose">Un groupe de parole pour les proches qui accompagnent une personne atteinte de cancer.</string>
+    <string name="directory_relatives_group_where">Inscription\u202F; à la Ligue ou en visioconférence</string>
+    <string name="directory_relatives_group_hours">Le 2e vendredi du mois, de 13\u00A0h\u00A030 à 15\u00A0h</string>
+    <string name="directory_hospital_nurses">Infirmières dans les hôpitaux et cliniques</string>
+    <string name="directory_hospital_nurses_purpose">Une infirmière de la Ligue passe à l’Hôpital de la Tour, à la Clinique Générale-Beaulieu, à la Clinique des Grangettes et en onco-hématologie pédiatrique des HUG, avec ou sans rendez-vous.</string>
+    <string name="directory_hospital_nurses_hours">Deux fois par mois dans chacun. Les dates changent chaque mois\u202F: renseignez-vous auprès de la Ligue.</string>
+    <!-- Ligue suisse contre le cancer -->
+    <string name="directory_infocancer_purpose">Des conseils gratuits d’infirmières sur toute question liée au cancer, aussi de façon anonyme, en français, allemand, italien et anglais. Ce n’est pas un service médical\u202F: ni diagnostic ni conseil de traitement.</string>
+    <!-- After the phone number: the call costs nothing -->
+    <string name="directory_infocancer_free">Appel gratuit</string>
+    <string name="directory_infocancer_hours">Téléphone\u202F: du lundi au vendredi, de 10\u00A0h à 18\u00A0h</string>
 </resources>
