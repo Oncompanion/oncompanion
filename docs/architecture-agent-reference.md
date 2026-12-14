@@ -657,6 +657,12 @@ list/detail observations, with no second Planning write. Detail, editing and con
 
 ## Prescription scan
 
+Capture failures replace the camera framing hint with a shared `LakeBanner` above the shutter.
+The ViewModel clears the error when another capture starts or the camera becomes unavailable.
+Camera loss also invalidates late capture failures; restarting for rotation preserves feedback.
+The banner participates in layout and announces its message politely, so it cannot intercept the
+shutter in portrait or landscape.
+
 The scan screen (`ui/prescription/scan/`) uses the camera through CameraX. The camera stays in the UI layer, behind a small `ScanCamera` interface so the screen can be tested with a fake: its preview has to be drawn inside the screen, so it can't sit behind a device service like `TextRecognizer`. Only its result, the photo file, leaves the screen. Each scan screen gets its camera from `ScanCameraProvider`, so tests can also give a fake one through the app's navigation.
 
 Before the camera is asked for or opened, the scan shows a tip to hold the phone upright, since a prescription photographed sideways is read less well and its lines can come out in the wrong order. Its "Don't show this again" is kept on the phone, not in the account, but for each user: `ScanTipSettings` (`model/medication/scan/`) keeps it in the app's `SharedPreferences` under the signed-in user's uid, so one user hiding it doesn't hide it for another on the same phone, and `ScanViewModel` reads it when the screen opens and writes it when the tip is closed with the box ticked. Android's permission dialog and the camera wait until the tip is closed, so the two dialogs never show at once.
