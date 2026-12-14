@@ -894,12 +894,20 @@ without it, Settings shows no Help row. Reminders wait while the tour shows (`ca
 
 ## Compact-height Profile, Planning and prescriptions
 
-Both screens reuse `isCompactHeight()` (window height below 480 dp). Planning puts its shared
-calendar header in the agenda's lazy list on compact windows; Profile lets its toolbar, details
-and actions share one scroll instead of pinning them around a small details viewport. Portrait
-keeps the existing fixed headers. Calendar selection remains in PlanningViewModel; scroll positions
-use saveable state. Navigation, access rules and repositories are unchanged. The Account and Planning
-feature diagrams document the layout behavior.
+Profile and Edit profile use the shared Paper lake top app bar. Profile puts its visible personal
+information in one card, with values above labels and inset dividers. The identity uses the shared
+member boat; Settings remains a separate card. On normal-height windows their actions stay below
+the scrolling content, with Edit profile keeping its fields and actions above the keyboard. On
+compact windows the lake toolbar and actions scroll with the content; a fixed sky strip protects
+the status bar. Form fields, draft state and save callbacks keep their existing owners.
+
+These screens reuse `isCompactHeight()` (window height below 480 dp). Edit profile excludes the
+keyboard from this height, so its toolbar and actions also scroll on a short portrait viewport.
+Planning puts its shared calendar header in the agenda's lazy list on compact windows and keeps its
+fixed header otherwise.
+Calendar selection remains in PlanningViewModel; scroll positions use saveable state. Navigation,
+access rules and repositories are unchanged. The Account and Planning feature diagrams document
+the layout behavior.
 
 The prescriptions list uses it for its Scan and Enter manually buttons: on compact windows they end
 the list instead of being pinned above the tab bar, so the prescriptions keep the room. Its loading,

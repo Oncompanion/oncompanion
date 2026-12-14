@@ -468,6 +468,9 @@ object C {
     const val cancer_type_field = "cancer_type_field"
     const val cancer_type_suggestions = "cancer_type_suggestions"
     const val cancer_type_suggestion = "cancer_type_suggestion"
+    const val profile_top_bar = "profile_top_bar"
+    const val edit_profile_top_bar = "edit_profile_top_bar"
+    const val profile_information_card = "profile_information_card"
 
     fun overviewTodayItem(itemId: String) = "overview_today_item_$itemId"
 
