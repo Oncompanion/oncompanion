@@ -760,6 +760,10 @@ object C {
     /** The close button of a prescription the caregiver added, once decided. */
     fun prescriptionsDismiss(prescriptionId: String) = "prescriptions_dismiss_$prescriptionId"
 
+    /** Under "Waiting for Anne to check it": why the prescription waits for the patient. */
+    fun prescriptionsWaitingWhy(prescriptionId: String) =
+        "prescriptions_waiting_why_$prescriptionId"
+
     /** Where a medication of the list is today, e.g. "Active · until Oct 3". */
     fun prescriptionsMedicationStatus(medicationId: String) =
         "prescriptions_medication_status_$medicationId"
