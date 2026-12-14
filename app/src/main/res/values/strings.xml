@@ -327,6 +327,8 @@
     <string name="symptom_add_title">Log symptoms</string>
     <string name="symptom_add_back">Back</string>
     <string name="symptom_add_types">What are you feeling?</string>
+    <!-- Under "What are you feeling?" and the check-in's "What do you feel?": several symptoms can be picked. Names no one, so it is the same for a caregiver -->
+    <string name="symptom_add_types_hint">Pick all that apply</string>
     <!-- The intensity and its severity in words, e.g. "6/10 · Moderate", also a symptom's strength on its detail and over the slider -->
     <string name="symptom_add_intensity_value">%1$d/10 · %2$s</string>
     <!-- Over the strength slider until the user sets a strength, which is optional -->

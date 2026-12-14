@@ -194,6 +194,7 @@ object C {
     const val overview_check_in_sheet_save = "overview_check_in_sheet_save"
     const val overview_check_in_sheet_saving = "overview_check_in_sheet_saving"
     const val overview_check_in_sheet_speak = "overview_check_in_sheet_speak"
+    const val overview_check_in_sheet_symptoms = "overview_check_in_sheet_symptoms"
     const val overview_saved = "overview_saved"
     const val overview_saved_entry = "overview_saved_entry"
     const val overview_saved_undo = "overview_saved_undo"
@@ -342,6 +343,7 @@ object C {
     const val symptom_voice_downloading = "symptom_voice_downloading"
     const val symptom_voice_online_only = "symptom_voice_online_only"
     const val symptom_add_intensity_scale = "symptom_add_intensity_scale"
+    const val symptom_add_types = "symptom_add_types"
     // Symptoms summary
     const val symptom_summary_screen = "symptom_summary_screen"
     const val symptom_summary_loading = "symptom_summary_loading"
