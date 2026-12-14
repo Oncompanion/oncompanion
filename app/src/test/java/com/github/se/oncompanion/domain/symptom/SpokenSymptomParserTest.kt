@@ -135,6 +135,10 @@ class SpokenSymptomParserTest {
             Case("three quarters of an hour ago", date = today, time = at(13, 15)),
             Case("an hour and a quarter ago", date = today, time = at(12, 45)),
             Case("2 hours and three quarters ago", date = today, time = at(11, 15)),
+            // Hours and minutes
+            Case("2 hours 30 minutes ago", date = today, time = at(11, 30)),
+            Case("an hour and 20 minutes ago", date = today, time = at(12, 40)),
+            Case("1 hour and twenty five minutes ago", date = today, time = at(12, 35)),
             // A duration isn't a time of day
             Case("slept only 4 hours"),
             // Contradicting times or intensities: not guessed
@@ -355,6 +359,9 @@ class SpokenSymptomParserTest {
             Case("il y a 2 heures 30", date = today, time = at(11, 30)),
             Case("il y a 2 heures trente", date = today, time = at(11, 30)),
             Case("il y a une heure quarante-cinq", date = today, time = at(12, 15)),
+            Case("il y a 2 heures et 30 minutes", date = today, time = at(11, 30)),
+            Case("il y a 1h 20 minutes", date = today, time = at(12, 40)),
+            Case("il y a une heure et vingt minutes", date = today, time = at(12, 40)),
             Case("il y a 2h moins 10", date = today, time = at(12, 10)),
             Case("vomi il y a 2 heures 3 fois", listOf(NAUSEA), emptyMap(), today, at(12)),
             // A range of durations could be either end: not guessed

@@ -659,13 +659,19 @@ private class SpokenWhen(
 
   /**
    * The minutes said at [i] after an hour, or after the hours of a duration: a phrase ("et demie",
-   * "moins le quart"), a number ("9h 30", "9 heures trente") or a number taken from the hour ("10h
-   * moins 20"). Returns how many words they take and the minutes, negative when taken from the
-   * hour, or `null`.
+   * "moins le quart"), a number with its unit ("2 hours and 20 minutes"), a number alone ("9h 30",
+   * "9 heures trente") or a number taken from the hour ("10h moins 20"). Returns how many words
+   * they take and the minutes, negative when taken from the hour, or `null`.
    */
   private fun minutesAfterHourAt(i: Int): Pair<Int, Int>? {
     longestAt(words, i, vocabulary.minutesAfterHour)?.let {
       return it
+    }
+    val join = anyAt(words, i, vocabulary.minuteJoins)
+    minutesNumberAt(words, i + join, vocabulary)?.let { (length, minutes) ->
+      if (words.getOrNull(i + join + length) in vocabulary.minuteUnits) {
+        return join + length + 1 to minutes
+      }
     }
     bareMinutesAt(i)?.let {
       return it

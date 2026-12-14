@@ -61,6 +61,8 @@ internal typealias Phrase = List<String>
  *   la tête 7 à 10h")
  * @param minutesAfterHour what adds minutes to, or takes them from, the hour or hours said before
  *   it ("9h et demie", "9h moins le quart", "an hour and a quarter")
+ * @param minuteJoins what joins minutes that say their unit to the hours before them ("2 hours and
+ *   20 minutes")
  * @property bareMinutes whether a number said right after an hour can be its minutes ("9h 30", "il
  *   y a 2 heures 30")
  * @param minus what takes the minutes said as a number after it from the hour before it ("10h moins
@@ -112,6 +114,7 @@ internal class SpokenVocabulary(
     clockBefore: List<String>,
     timeRangeStarts: List<String>,
     minutesAfterHour: Map<String, Int>,
+    minuteJoins: List<String>,
     val bareMinutes: Boolean,
     minus: List<String>,
     counts: List<String>,
@@ -150,6 +153,7 @@ internal class SpokenVocabulary(
   val clockBefore: List<Phrase> = phrases(clockBefore)
   val timeRangeStarts: List<Phrase> = phrases(timeRangeStarts)
   val minutesAfterHour: List<Pair<Phrase, Int>> = minutesOf(minutesAfterHour)
+  val minuteJoins: List<Phrase> = phrases(minuteJoins)
   val minus: List<Phrase> = phrases(minus)
   val counts: List<Phrase> = phrases(counts)
   val minutesBeforeHour: List<Pair<Phrase, Int>> = minutesOf(minutesBeforeHour)
@@ -360,6 +364,7 @@ internal class SpokenVocabulary(
             // For durations ("an hour and a quarter"): no one says them after "o'clock"
             minutesAfterHour =
                 mapOf("and a half" to 30, "and a quarter" to 15, "and three quarters" to 45),
+            minuteJoins = listOf("and"),
             // "9 o'clock 30" isn't said: minutes come before the hour ("half past 9")
             bareMinutes = false,
             minus = emptyList(),
@@ -541,6 +546,7 @@ internal class SpokenVocabulary(
                     "moins le quart" to -15,
                     "moins quart" to -15,
                 ),
+            minuteJoins = listOf("et"),
             bareMinutes = true,
             minus = listOf("moins"),
             counts = listOf("fois"),
