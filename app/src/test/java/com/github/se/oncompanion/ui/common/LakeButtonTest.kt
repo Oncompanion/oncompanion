@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -35,6 +34,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.assertSameColor
@@ -45,6 +45,7 @@ import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.buttonLabel
 import com.github.se.oncompanion.ui.theme.lakeColors
+import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -203,15 +204,23 @@ class LakeButtonTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(fontScale = 2f)
-  fun at200PercentFont_growsToKeepTheWholeLabel() {
+  fun at200PercentFont_aOneLineLabelFits_inThe56dpPill() {
     setContent()
 
     for (style in LakeButtonStyle.entries) {
       val box = button(style).getUnclippedBoundsInRoot()
       val text = label(style).getUnclippedBoundsInRoot()
-      button(style).assertHeightIsAtLeast(56.dp)
+      button(style).assertHeightIsEqualTo(56.dp)
       assertTrue("$style label inside", text.top >= box.top && text.bottom <= box.bottom)
     }
+  }
+
+  @Test
+  @Config(fontScale = 2f)
+  fun at200PercentFont_aDestructiveButtonWithAnIcon_staysA56dpPill() {
+    setContent(isDestructive = true, icon = { painterResource(R.drawable.ic_add) })
+
+    for (style in LakeButtonStyle.entries) button(style).assertHeightIsEqualTo(56.dp)
   }
 
   // As a detail's Delete, full width between the screen's margins: the longest label wraps whole
@@ -238,7 +247,47 @@ class LakeButtonTest {
     assertTrue("label $text in $box", text.top >= box.top && text.bottom <= box.bottom)
   }
 
+  // A long label, a caregiver's in French: on three lines, the pill's ends are at their
+  // roundest
+  @Test
+  @Config(qualifiers = PHONE, fontScale = 2f)
+  fun aWrappedLabel_isCentered_clearOfTheEdges() {
+    composeTestRule.setContent {
+      OncompanionTheme {
+        LakeButton(
+            text = THREE_LINE_LABEL,
+            onClick = {},
+            style = LakeButtonStyle.Outlined,
+            modifier =
+                Modifier.fillMaxWidth().padding(horizontal = Spacing.lg).testTag(THREE_LINE_LABEL),
+        )
+      }
+    }
+
+    val label = composeTestRule.onNodeWithText(THREE_LINE_LABEL, useUnmergedTree = true)
+    val layout = label.textLayout()
+    assertEquals("label lines", 3, layout.lineCount)
+    val text = label.fetchSemanticsNode().boundsInRoot
+    val pill = composeTestRule.onNodeWithTag(THREE_LINE_LABEL).fetchSemanticsNode().boundsInRoot
+    val gap = with(composeTestRule.density) { 8.dp.toPx() }
+    assertTrue("$text 8 dp inside $pill", text.top - pill.top >= gap - 1)
+    assertTrue("$text 8 dp inside $pill", pill.bottom - text.bottom >= gap - 1)
+    val radius = pill.height / 2
+    for (line in 0 until layout.lineCount) {
+      val left = text.left + layout.getLineLeft(line)
+      val right = text.left + layout.getLineRight(line)
+      assertEquals("middle of line $line", pill.center.x, (left + right) / 2, 1f)
+      // How far the rounded end reaches in, at the line's edge farthest from the pill's middle
+      for (y in listOf(layout.getLineTop(line), layout.getLineBottom(line))) {
+        val fromMiddle = (text.top + y - pill.center.y).coerceIn(-radius, radius)
+        val end = radius - sqrt(radius * radius - fromMiddle * fromMiddle)
+        assertTrue("line $line at $left in $pill", left - pill.left >= end)
+      }
+    }
+  }
+
   private companion object {
     const val LONG_LABEL = "Delete prescription"
+    const val THREE_LINE_LABEL = "Inscription de Alex faite · Ajouter au Planning"
   }
 }

@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.buttonLabel
@@ -51,8 +52,11 @@ internal object LakeButtonDefaults {
   /** Every button is 56 dp tall, which is also a comfortable touch target. */
   val MinHeight = 56.dp
 
-  /** 24 dp between the label and each side of the button. */
-  val ContentPadding = PaddingValues(horizontal = Spacing.xl)
+  /**
+   * 24 dp between the label and each side of the button, and 8 dp above and below: a one-line label
+   * still fits in [MinHeight], and one that wraps stays clear of the edge.
+   */
+  val ContentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.sm)
 
   /** The border of an outlined button. */
   val OutlineWidth = 1.5.dp
@@ -117,7 +121,8 @@ fun LakeButton(
         Icon(icon, contentDescription = null, modifier = Modifier.size(ICON_SIZE))
         Spacer(Modifier.width(Spacing.sm))
       }
-      Text(text, style = MaterialTheme.typography.buttonLabel)
+      // A label that wraps stays centered, clear of the rounded ends
+      Text(text, style = MaterialTheme.typography.buttonLabel, textAlign = TextAlign.Center)
     }
   }
 }
