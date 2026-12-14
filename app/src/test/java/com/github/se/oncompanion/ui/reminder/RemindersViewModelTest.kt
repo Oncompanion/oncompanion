@@ -315,13 +315,28 @@ class RemindersViewModelTest {
       }
 
   @Test
-  fun caregiverPrescriptionTap_waitsForSignIn_andOpensOnlyWhilePrescriptionsAreShared() =
+  fun caregiverPrescriptionTap_survivesRecreationWhileSignedOut_andOpensOnlyWhileShared() =
       runTest(dispatcher) {
         auth.signOut()
-        val saved = SavedStateHandle()
         val wanted = ReminderTarget(ReminderTarget.Kind.CAREGIVER_PRESCRIPTION, "patient/rx")
+        val first = SavedStateHandle()
+        model(first).open("caregiver", wanted)
+        runCurrent()
+        val request = first.get<List<String>>("reminder_request")
+        fun recreated() = SavedStateHandle(mapOf("reminder_request" to request))
+
+        // Recreated, then another account signs in: the request is dropped
+        val dropped = recreated()
+        val other = model(dropped)
+        auth.signInWithGoogle("other")
+        runCurrent()
+        assertNull(other.uiState.value.target)
+        assertNull(dropped.get<List<String>>("reminder_request"))
+        auth.signOut()
+
+        // Recreated, then the caregiver signs in: it opens once
+        val saved = recreated()
         val vm = model(saved)
-        vm.open("caregiver", wanted)
         runCurrent()
         assertNull(vm.uiState.value.target)
         profiles.seed(UserProfile("caregiver", Role.CAREGIVER, "Sam"))
