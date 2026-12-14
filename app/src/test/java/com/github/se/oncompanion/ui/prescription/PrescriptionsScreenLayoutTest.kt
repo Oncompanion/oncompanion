@@ -30,6 +30,7 @@ import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.session.SyncState
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_PHONE
@@ -161,18 +162,32 @@ class PrescriptionsScreenLayoutTest {
 
   /**
    * One way [PrescriptionsContent] is shown: with a back arrow unless it is the patient's tab, and
-   * above the tab bar of [tab] when there is one.
+   * above the tab bar of [tab] when there is one, with [syncStatus] under the title.
    */
   private data class Case(
       val name: String,
       val state: PrescriptionsUiState,
       val caregiverOf: String? = null,
       val tab: Tab? = if (caregiverOf != null) Tab.OVERVIEW else null,
+      val syncStatus: SyncState = SyncState.SYNCED,
   )
 
   private val cases: List<Case> =
       listOf(
           Case("patient's tab", patientList, tab = Tab.PRESCRIPTIONS),
+          // The line under the title takes height from the list and the add and scan buttons
+          Case(
+              "patient's tab, a change waiting to sync",
+              patientList,
+              tab = Tab.PRESCRIPTIONS,
+              syncStatus = SyncState.PENDING,
+          ),
+          Case(
+              "caregiver's list, a change waiting to sync",
+              caregiverList,
+              caregiverOf = "Anne",
+              syncStatus = SyncState.PENDING,
+          ),
           Case("patient's list with a back arrow", patientList),
           Case("caregiver's list", caregiverList, caregiverOf = "Anne"),
           Case("loading", patientList.copy(load = PrescriptionsLoad.LOADING)),
@@ -203,9 +218,9 @@ class PrescriptionsScreenLayoutTest {
   private val textNodes = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
   private val inTheList = hasAnyAncestor(hasTestTag(C.Tag.prescriptions_list))
 
-  /** Shows each case in turn, and checks it with [assertWhole]. */
-  private fun forEveryCase() {
-    var shown by mutableStateOf(cases.first())
+  /** Shows each of [shownCases] in turn, and checks it with [assertWhole]. */
+  private fun forEveryCase(shownCases: List<Case> = cases) {
+    var shown by mutableStateOf(shownCases.first())
     compose.setContent {
       val case = shown
       PrescriptionsContent(
@@ -216,6 +231,7 @@ class PrescriptionsScreenLayoutTest {
           onRetry = {},
           onOpen = {},
           caregiverOf = case.caregiverOf,
+          syncStatus = case.syncStatus,
           bottomBar =
               case.tab?.let { tab ->
                 {
@@ -232,7 +248,7 @@ class PrescriptionsScreenLayoutTest {
               },
       )
     }
-    for (case in cases) {
+    for (case in shownCases) {
       shown = case
       compose.waitForIdle()
       assertWhole(case)
@@ -334,6 +350,11 @@ class PrescriptionsScreenLayoutTest {
   @Test
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun everyState_inLandscapeAtTheLargestFont_isWhole() = forEveryCase()
+
+  @Test
+  @Config(qualifiers = "fr-$LANDSCAPE_PHONE", fontScale = 2f)
+  fun inFrench_inLandscapeAtTheLargestFont_theLongerSyncLineLeavesEveryActionWhole() =
+      forEveryCase(cases.filter { it.syncStatus == SyncState.PENDING })
 
   @Test
   @Config(qualifiers = "fr-$SMALL_PHONE", fontScale = 2f)
