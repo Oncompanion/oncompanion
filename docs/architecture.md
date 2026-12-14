@@ -49,7 +49,9 @@ that session's UI state and observations.
 applies the write to its cache on the phone, and live observations update the UI. Synchronization
 with Cloud Firestore follows when connectivity allows. A server refusal rolls the local write back.
 Repositories report these rejections through `RejectedWrites`, and an app-wide snackbar tells the
-user a change was undone. Invite redemption is a server transaction and requires connectivity.
+user a change was undone. While a change still waits for the server, `SyncStatus` shows a calm
+line under the title of the main tabs. Invite redemption is a server transaction and requires
+connectivity.
 
 **2. Read a patient's shared data.** Caregiver screens use `ObserveCareSection`, or
 `ObserveCarePlanning` for an agenda. `ResolveSectionAccess` and `ResolveCareCircleAccess` check the
@@ -189,14 +191,15 @@ across rotation.
 
 ![Appointment forms, details and symptom summaries](architecture-appointments.svg)
 
-Appointment forms and details use `AppointmentRepository`. The shared Add/Edit form composes
-private header, feedback, field and time-dialog sections; draft state and save callbacks keep
-their existing owners. The form state supplies the trimmed length checks to both field errors
-and Save eligibility. Planning and Overview open the same
-saved appointment, and live observations reflect edits and deletion. Appointment times represent
-instants displayed in the phone's time zone. The journal and eligible appointment detail cards
-open the symptom summary. It combines appointment dates and logged symptoms to summarize a period
-without medical interpretation.
+Appointment forms and details use `AppointmentRepository`. A caregiver's new appointment or edit
+tells the patient through `NotifyThePatient`; their deletion carries its notification to
+`AppointmentRepository.deleteAppointment`, which writes both in one batch. The shared Add/Edit form
+composes private header, feedback, field and time-dialog sections; draft state and save callbacks
+keep their existing owners. The form state supplies the trimmed length checks to both field errors
+and Save eligibility. Planning and Overview open the same saved appointment, and live observations
+reflect edits and deletion. Appointment times represent instants displayed in the phone's time zone.
+The journal and eligible appointment detail cards open the symptom summary. It combines appointment
+dates and logged symptoms to summarize a period without medical interpretation.
 
 ### Ligue events and directory
 

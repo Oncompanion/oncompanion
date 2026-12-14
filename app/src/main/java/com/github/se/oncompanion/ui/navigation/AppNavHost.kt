@@ -37,6 +37,7 @@ import androidx.navigation.navArgument
 import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.medication.scan.ScanPhotoStore
+import com.github.se.oncompanion.model.session.SyncState
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.ui.appointment.AppointmentDetailScreen
 import com.github.se.oncompanion.ui.appointment.AppointmentDetailViewModel
@@ -66,6 +67,7 @@ import com.github.se.oncompanion.ui.carecircle.WhoseCareScreen
 import com.github.se.oncompanion.ui.carecircle.WhoseCareSwitch
 import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
 import com.github.se.oncompanion.ui.common.RejectedWriteSnackbar
+import com.github.se.oncompanion.ui.common.SyncStatusViewModel
 import com.github.se.oncompanion.ui.events.EventDetailScreen
 import com.github.se.oncompanion.ui.events.EventDetailViewModel
 import com.github.se.oncompanion.ui.events.EventsScreen
@@ -189,6 +191,9 @@ private fun SessionNavHost(
   // What every tab's bottom bar shows: one count of the prescriptions to confirm for all of them
   val bottomBarViewModel: BottomBarViewModel = viewModel { BottomBarViewModel() }
   val counted = bottomBarViewModel.uiState.collectAsStateWithLifecycle()
+  // Whether a change waits to sync, for every main tab: one wait for the session, whichever tab
+  val syncStatusViewModel: SyncStatusViewModel = viewModel { SyncStatusViewModel() }
+  val syncing = syncStatusViewModel.uiState.collectAsStateWithLifecycle()
   // Removed from the chosen patient's circle: the patients still followed, or joining a circle.
   // The list shows even with one left, so the caregiver sees who removed them is gone
   val lostAccess by caregiverMode.lostAccess.collectAsStateWithLifecycle()
@@ -216,6 +221,7 @@ private fun SessionNavHost(
             currentOnReminderAccessChanged,
             chosenPatient,
             counted,
+            syncing,
             removedFrom,
         )
       }
@@ -281,6 +287,7 @@ private fun SessionNavHost(
  * @param onReminderAccessChangedState tells the app that the reminders' access changed
  * @param chosenPatientState the chosen patient, `null` for a patient
  * @param countedState what the bottom bar counts
+ * @param syncStatusState whether a change waits to sync, as the main tabs show it
  * @param removedFromState who removed the caregiver, until the message saying so went away
  */
 private class SessionGraph(
@@ -292,6 +299,7 @@ private class SessionGraph(
     private val onReminderAccessChangedState: State<() -> Unit>,
     private val chosenPatientState: State<ChosenPatient?>,
     private val countedState: State<BottomBarUiState>,
+    private val syncStatusState: State<SyncState>,
     removedFromState: MutableState<String?>,
 ) {
   /** Gets the Google ID token, for signing in and out. */
@@ -313,6 +321,10 @@ private class SessionGraph(
   /** What every tab's bottom bar shows, in caregiver mode while a patient is chosen. */
   val bottomBar: BottomBarUiState
     get() = countedState.value.copy(caregiverMode = chosenPatient != null)
+
+  /** Whether a change waits to sync, for the line under each main tab's title. */
+  val syncStatus: SyncState
+    get() = syncStatusState.value
 
   /** Who removed the caregiver from their circle, until the message saying so went away. */
   var removedFrom by removedFromState
@@ -509,7 +521,7 @@ private fun NavGraphBuilder.overviewGraph(graph: SessionGraph) =
                 onSignedOut = signOut,
             )
           }
-          OverviewRoute(navigationActions, chosenPatient, clock, bottomBar, whoseCare)
+          OverviewRoute(navigationActions, chosenPatient, clock, bottomBar, syncStatus, whoseCare)
         }
       }
     }
@@ -598,6 +610,7 @@ private fun NavGraphBuilder.eventsGraph(graph: SessionGraph) =
               navigationActions,
               viewModel = viewModel { EventsViewModel() },
               bottomBar = bottomBar,
+              syncStatus = syncStatus,
           )
         }
         composable(
@@ -794,6 +807,7 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
                 // The patient reviews a prescription a caregiver added in the form
                 onReview = { id -> navigationActions.navigateTo(Screen.prescriptionEdit(id)) },
                 bottomBar = navigationBar,
+                syncStatus = syncStatus,
             )
           }
         }
@@ -1130,6 +1144,7 @@ private fun PlanningRoute(graph: SessionGraph, entry: NavBackStackEntry) =
           // A caregiver's bar has no Planning tab: the patient's planning is a page of their day.
           // A second tap while it is leaving is dropped, so Back happens once
           onBack = { navigationActions.goBack() }.takeIf { chosenPatient != null },
+          syncStatus = syncStatus,
       )
     }
 
@@ -1224,6 +1239,7 @@ private fun OverviewRoute(
     patient: ChosenPatient?,
     clock: Clock,
     bottomBar: BottomBarUiState,
+    syncStatus: SyncState,
     whoseCare: @Composable () -> WhoseCareSwitch,
 ) {
   val onOpenAppointment = appointmentOpener(navigationActions)
@@ -1235,6 +1251,7 @@ private fun OverviewRoute(
         onOpenAppointment = onOpenAppointment,
         onOpenEvent = onOpenEvent,
         bottomBar = bottomBar,
+        syncStatus = syncStatus,
     )
     return
   }
@@ -1249,6 +1266,7 @@ private fun OverviewRoute(
       onOpenEvent = onOpenEvent,
       whoseCare = whoseCare(),
       bottomBar = bottomBar,
+      syncStatus = syncStatus,
   )
 }
 

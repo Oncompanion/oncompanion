@@ -36,12 +36,16 @@ object SessionAccess {
         FirebaseFirestore.getInstance()
       }
 
-  /** Fences non-suspending local enqueues atomically with sign-out's operation gate. */
+  /**
+   * Fences non-suspending local enqueues atomically with sign-out's operation gate, then refreshes
+   * the [SyncStatus], since the enqueued write may now wait for the server.
+   */
   fun <T> immediate(block: () -> T): T =
       synchronized(lock) {
-        check(accepting && !sealed) { "Sign-out is in progress" }
-        block()
-      }
+            check(accepting && !sealed) { "Sign-out is in progress" }
+            block()
+          }
+          .also { SyncStatusProvider.syncStatus.refresh() }
 
   /**
    * Runs one repository call in a child job that sign-out can stop and drain.
@@ -49,6 +53,9 @@ object SessionAccess {
    * A call sign-out stops fails like one started during sign-out, with an [IllegalStateException],
    * so the caller shows its usual error and can try again if the user stays signed in. Only the
    * caller's own cancellation, such as leaving the screen, still cancels it.
+   *
+   * A call that returns refreshes the [SyncStatus]: every repository write goes through here or
+   * [immediate], and a read only makes it look again at an empty queue.
    */
   suspend fun <T> operation(block: suspend () -> T): T =
       try {
@@ -60,7 +67,7 @@ object SessionAccess {
             operations.add(job)
           }
           try {
-            block()
+            block().also { SyncStatusProvider.syncStatus.refresh() }
           } finally {
             synchronized(lock) { operations.remove(job) }
           }
@@ -113,13 +120,18 @@ object SessionAccess {
         accepting = true
       }
 
-  /** Blocks access immediately, including on startup after interrupted cleanup. */
-  fun block() =
-      synchronized(lock) {
-        accepting = false
-        sealed = true
-        generation++
-      }
+  /**
+   * Blocks access immediately, including on startup after interrupted cleanup, and resets the
+   * [SyncStatus]: the ending session's waiting changes are never shown to the next account.
+   */
+  fun block() {
+    synchronized(lock) {
+      accepting = false
+      sealed = true
+      generation++
+    }
+    SyncStatusProvider.syncStatus.reset()
+  }
 
   /** Removes every repository listener before the SDK is terminated. */
   suspend fun stopListeners() {

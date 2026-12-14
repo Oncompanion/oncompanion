@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.github.se.oncompanion.model.session.SyncState
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.carecircle.CareCircleButton
 import com.github.se.oncompanion.ui.carecircle.CareCircleButtonSide
@@ -60,6 +61,7 @@ import com.github.se.oncompanion.ui.carecircle.WhoseCareSheet
 import com.github.se.oncompanion.ui.carecircle.WhoseCareSwitch
 import com.github.se.oncompanion.ui.common.PaperLakeHeader
 import com.github.se.oncompanion.ui.common.PaperLakeStatusBar
+import com.github.se.oncompanion.ui.common.SyncStatusLine
 import com.github.se.oncompanion.ui.common.isPaperLakeHeaderBand
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -84,6 +86,7 @@ import java.time.LocalTime
  *   ViewModel also says whether someone logged something new, for the button's dot
  * @param bottomBar what the navigation shows: a caregiver's has no Prescriptions tab
  * @param note the gentle note the caregiver writes to the patient, and the last one sent
+ * @param syncStatus the app's sync status, for the line under the title while a change waits
  */
 @Composable
 fun CaregiverOverviewScreen(
@@ -97,6 +100,7 @@ fun CaregiverOverviewScreen(
     bottomBar: BottomBarUiState = BottomBarUiState(caregiverMode = true),
     note: GentleNoteViewModel =
         viewModel(key = "note-${patient.uid}") { GentleNoteViewModel(patient.uid) },
+    syncStatus: SyncState = SyncState.SYNCED,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   val noteState by note.uiState.collectAsStateWithLifecycle()
@@ -148,6 +152,7 @@ fun CaregiverOverviewScreen(
         modifier = modifier,
         noteSentAt = noteState.sentAt,
         bottomBar = navigationBar ?: {},
+        syncStatus = syncStatus,
     )
   }
   if (isWhoseCareOpen) {
@@ -232,6 +237,7 @@ data class CaregiverOverviewActions(
  * @param lake the person shown and who sails behind them, on the header's lake; none without it
  * @param noteSentAt when the caregiver last sent the patient a note, for "Note sent to Alex at
  *   09:12 · Send another" at the bottom; `null` hides it
+ * @param syncStatus the app's sync status, for the line under the title while a change waits
  */
 @Composable
 fun CaregiverOverviewContent(
@@ -243,6 +249,7 @@ fun CaregiverOverviewContent(
     lake: Pair<ChosenPatient, LakeBoats>? = null,
     bottomBar: @Composable () -> Unit = {},
     noteSentAt: LocalTime? = null,
+    syncStatus: SyncState = SyncState.SYNCED,
 ) {
   Scaffold(
       modifier = modifier.testTag(C.Tag.caregiver_overview_screen),
@@ -277,7 +284,7 @@ fun CaregiverOverviewContent(
                 modifier = Modifier.matchParentSize(),
             )
           }
-          CaregiverHeader(uiState, newsKey, actions)
+          CaregiverHeader(uiState, newsKey, actions, syncStatus)
         }
         // Rises over the lake's lower edge with rounded corners, as in the design
         CaregiverDay(
@@ -309,18 +316,22 @@ fun CaregiverOverviewContent(
   }
 }
 
-/** "Good morning, Marc", today's date, "Whose care?" and the profile, on the sky of the header. */
+/**
+ * "Good morning, Marc", today's date, "Whose care?" and the profile, on the sky of the header, and
+ * under them the line saying a change waits to sync.
+ */
 @Composable
 private fun CaregiverHeader(
     uiState: CaregiverOverviewUiState,
     newsKey: String?,
     actions: CaregiverOverviewActions,
+    syncStatus: SyncState,
 ) {
   val titleStyle =
       if (isPaperLakeHeaderBand()) MaterialTheme.typography.headlineMedium
       else MaterialTheme.typography.headlineLarge
   CompositionLocalProvider(LocalContentColor provides MaterialTheme.lakeColors.onHorizon) {
-    Row(
+    Column(
         Modifier.fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(
@@ -329,21 +340,25 @@ private fun CaregiverHeader(
                 end = Spacing.sm,
                 bottom = Spacing.lg,
             ),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-      Box(Modifier.weight(1f)) { Greeting(uiState.firstName, uiState.now, titleStyle) }
-      CareCircleButton(
-          CareCircleButtonSide.CAREGIVER,
-          CareCircleButtonState(newsKey),
-          onClick = actions.onSwitchPatient,
-      )
-      val profile = OverviewShortcut.PROFILE
-      IconButton(
-          onClick = actions.onOpenProfile,
-          modifier = Modifier.testTag(profile.testTag).tourTarget(profile.testTag),
-      ) {
-        Icon(painterResource(profile.icon), contentDescription = stringResource(profile.label))
+      Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Box(Modifier.weight(1f)) { Greeting(uiState.firstName, uiState.now, titleStyle) }
+        CareCircleButton(
+            CareCircleButtonSide.CAREGIVER,
+            CareCircleButtonState(newsKey),
+            onClick = actions.onSwitchPatient,
+        )
+        val profile = OverviewShortcut.PROFILE
+        IconButton(
+            onClick = actions.onOpenProfile,
+            modifier = Modifier.testTag(profile.testTag).tourTarget(profile.testTag),
+        ) {
+          Icon(painterResource(profile.icon), contentDescription = stringResource(profile.label))
+        }
       }
+      // Across the whole width, under the greeting and the buttons
+      SyncStatusLine(syncStatus, Modifier.padding(end = Spacing.md))
     }
   }
 }

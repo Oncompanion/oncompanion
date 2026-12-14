@@ -43,9 +43,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.event.Event
+import com.github.se.oncompanion.model.session.SyncState
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeBanner
 import com.github.se.oncompanion.ui.common.LakeMessageState
+import com.github.se.oncompanion.ui.common.SyncStatusLine
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -58,6 +60,7 @@ import com.github.se.oncompanion.ui.theme.Spacing
  * The Events tab (design: M2, "Events"): the Ligue's upcoming events.
  *
  * @param bottomBar what the navigation shows on every tab: its tabs and the Prescriptions badge
+ * @param syncStatus the app's sync status, for the line under the title while a change waits
  */
 @Composable
 fun EventsScreen(
@@ -65,6 +68,7 @@ fun EventsScreen(
     modifier: Modifier = Modifier,
     viewModel: EventsViewModel = viewModel(),
     bottomBar: BottomBarUiState = BottomBarUiState(),
+    syncStatus: SyncState = SyncState.SYNCED,
 ) {
   val uiState by viewModel.uiState.collectAsState()
   TopLevelNavigation(
@@ -78,6 +82,7 @@ fun EventsScreen(
         onEventClick = { event -> navigationActions.navigateTo(Screen.eventDetail(event.id)) },
         modifier = modifier,
         bottomBar = navigationBar ?: {},
+        syncStatus = syncStatus,
     )
   }
 }
@@ -88,6 +93,7 @@ fun EventsScreen(
  * @param onRetry called when the user asks to reload after an error
  * @param onEventClick called with the event whose card the user tapped
  * @param bottomBar the bottom navigation bar, empty by default
+ * @param syncStatus the app's sync status, for the line under the title while a change waits
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,18 +103,27 @@ fun EventsContent(
     modifier: Modifier = Modifier,
     onEventClick: (Event) -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
+    syncStatus: SyncState = SyncState.SYNCED,
 ) {
   Scaffold(
       modifier = modifier.testTag(C.Tag.events_screen),
       topBar = {
-        MediumTopAppBar(
-            title = {
-              Text(
-                  text = stringResource(R.string.events_screen_title),
-                  modifier = Modifier.testTag(C.Tag.events_title),
-              )
-            }
-        )
+        Column {
+          MediumTopAppBar(
+              title = {
+                Text(
+                    text = stringResource(R.string.events_screen_title),
+                    modifier = Modifier.testTag(C.Tag.events_title),
+                )
+              }
+          )
+          // On the surface rather than the sky: in the color of secondary text
+          SyncStatusLine(
+              syncStatus,
+              Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.sm),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
       },
       bottomBar = bottomBar,
   ) { innerPadding ->
