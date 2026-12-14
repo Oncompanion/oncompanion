@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.oncompanion.domain.carecircle.CareSection
 import com.github.se.oncompanion.domain.carecircle.CaregiverEditSession
+import com.github.se.oncompanion.domain.carecircle.CaregiverName
 import com.github.se.oncompanion.domain.carecircle.ObserveCareSection
 import com.github.se.oncompanion.domain.carecircle.ResolveCareCircleAccess
 import com.github.se.oncompanion.domain.carecircle.ResolveSectionAccess
@@ -18,18 +19,25 @@ import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.addedByName
 import com.github.se.oncompanion.model.carecircle.observeMemberNames
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomRepository
 import com.github.se.oncompanion.model.symptom.SymptomRepositoryProvider
+import com.github.se.oncompanion.model.symptom.SymptomType
+import com.github.se.oncompanion.model.user.UserProfileRepository
+import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import com.github.se.oncompanion.ui.common.DeleteConfirmation
 import com.github.se.oncompanion.ui.common.DeletePhase
 import com.github.se.oncompanion.ui.common.HasDeletePhase
+import java.time.Instant
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -73,6 +81,8 @@ data class SymptomDetailUiState(
  * symptoms: read-only, unless they let the caregiver edit and delete them.
  *
  * @param patientUid in caregiver mode, the patient whose symptom is shown; null for the user's own
+ * @param profileRepository the caregiver's profile, for the first name the patient is told deleted
+ *   it
  */
 class SymptomDetailViewModel(
     private val symptomId: String,
@@ -83,7 +93,10 @@ class SymptomDetailViewModel(
         ResolveSectionAccess(ResolveCareCircleAccess(auth = authRepository), authRepository),
     private val careCircleRepository: CareCircleRepository =
         CareCircleRepositoryProvider.repository,
+    profileRepository: UserProfileRepository = UserProfileRepositoryProvider.repository,
 ) : ViewModel() {
+
+  private val caregiverName = CaregiverName(profileRepository, authRepository)
 
   private val observeSection = ObserveCareSection(resolveSection)
 
@@ -214,16 +227,20 @@ class SymptomDetailViewModel(
 
   /**
    * Deletes the symptom: the user's own, or in caregiver mode the patient's, which the rules only
-   * accept while the patient lets them edit and delete symptoms. Like logging one, this returns
-   * once it is deleted on the device, also offline: the journal no longer shows it and the server
-   * deletes it when there is a connection.
+   * accept while the patient lets them edit and delete symptoms. A caregiver's deletion tells the
+   * patient in the same write. Like logging one, this returns once it is deleted on the device,
+   * also offline: the journal no longer shows it and the server deletes it when there is a
+   * connection.
    */
   fun confirmDelete() {
     val attempt = editAccess.generation
     deletion.confirm(
         signedInUid = { authRepository.signedInUid(TAG) },
         stopObserving = { if (patientUid == null) observation?.cancel() },
-        delete = { uid -> symptomRepository.deleteSymptom(patientUid ?: uid, symptomId) },
+        delete = { uid ->
+          if (patientUid == null) symptomRepository.deleteSymptom(uid, symptomId)
+          else deleteForThePatient(patientUid, uid)
+        },
         onFailure = { if (patientUid == null) observe() },
         isCurrent = { uid ->
           patientUid == null ||
@@ -232,7 +249,41 @@ class SymptomDetailViewModel(
     )
   }
 
+  /**
+   * Deletes the symptom of [patient] for the caregiver [caregiverUid], with the notice that tells
+   * the patient which symptom it was and when: they will no longer find it. Does nothing if it is
+   * already gone.
+   */
+  private suspend fun deleteForThePatient(patient: String, caregiverUid: String) {
+    val name = caregiverName(caregiverUid)
+    // What the patient knew of it, from this device: the server checks it is what it deletes
+    val saved = symptomRepository.observeSymptom(patient, symptomId).first() ?: return
+    symptomRepository.deleteSymptom(
+        patient,
+        symptomId,
+        CircleNotification(
+            kind = NotificationKind.SYMPTOM_DELETED,
+            itemId = symptomId,
+            actorUid = caregiverUid,
+            actorFirstName = name,
+            // Ignored: the server sets it
+            createdAt = Instant.now(),
+            title = deletedTitleOf(saved),
+            date = saved.occurredAt,
+        ),
+    )
+  }
+
   private companion object {
     const val TAG = "SymptomDetailViewModel"
   }
+}
+
+/**
+ * The title a deletion notice copies from [entry], as the rules expect it: its types in the order
+ * stored, then, when "Other" is one of them, its name, or "" when it has none, always last.
+ */
+private fun deletedTitleOf(entry: SymptomEntry): List<String> {
+  val types = entry.types.map { it.name }
+  return if (SymptomType.OTHER in entry.types) types + entry.otherName.orEmpty() else types
 }

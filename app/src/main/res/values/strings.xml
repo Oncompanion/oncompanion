@@ -325,11 +325,18 @@
     <!-- Severity · start of the notes, under a journal entry, e.g. "Moderate · Hiccups since lunch" -->
     <string name="symptom_journal_summary">%1$s · %2$s</string>
     <string name="symptom_add_title">Log symptoms</string>
-    <string name="symptom_add_close">Close</string>
+    <string name="symptom_add_back">Back</string>
     <string name="symptom_add_types">What are you feeling?</string>
     <!-- The intensity and its severity in words, e.g. "6/10 · Moderate", also a symptom's strength on its detail and over the slider -->
     <string name="symptom_add_intensity_value">%1$d/10 · %2$s</string>
-    <string name="symptom_add_intensity_not_set">Not set</string>
+    <!-- Over the strength slider until the user sets a strength, which is optional -->
+    <string name="symptom_add_intensity_prompt">Tap the scale to rate it</string>
+    <!-- What TalkBack says of the strength slider until a strength is set: its lowest and highest values -->
+    <string name="symptom_add_intensity_unset_description">Optional rating from %1$d to %2$d, not set</string>
+    <!-- The start of the scale under the strength slider: its lowest value and its severity, e.g. "1 · Mild" -->
+    <string name="symptom_add_scale_start">%1$d · %2$s</string>
+    <!-- The end of the scale under the strength slider: its severity and its highest value, e.g. "Severe · 10". A no-break space keeps the number with its dot when the label wraps -->
+    <string name="symptom_add_scale_end">%1$s ·\u00A0%2$d</string>
     <string name="symptom_add_intensity_clear">Clear</string>
     <string name="symptom_add_when">When did you feel it?</string>
     <string name="symptom_add_date_time">Date &amp; time</string>
@@ -947,7 +954,7 @@
     <string name="care_circle_invite_not_found_body">It was cancelled, or the person has just joined. Your care circle shows who\'s in it.</string>
     <!-- Prescriptions -->
     <string name="prescription_form_add_title">Add prescription</string>
-    <string name="prescription_form_close">Close</string>
+    <string name="prescription_form_back">Back</string>
     <string name="prescription_form_prescribed_by">Prescribed by</string>
     <string name="prescription_form_date">Date</string>
     <string name="prescription_form_pick_date">Choose a date</string>
@@ -1126,6 +1133,13 @@
     <string name="prescription_form_note_counter">%1$d / %2$d</string>
 
     <!-- Prescription scan -->
+    <!-- Plain-language scan limits; keep the paragraphs together when translating. -->
+    <string name="prescription_scan_notice_screen_title">Scan prescription</string>
+    <string name="prescription_scan_notice_title">Before you scan</string>
+    <string name="prescription_scan_notice_body">oncompanion helps you keep track of prescriptions and doses.\n\nIt does not check your treatment or replace your doctor or pharmacist.\n\nText read from a photo can be wrong. Before saving, compare every field with the paper prescription and correct any mistakes.</string>
+    <string name="prescription_scan_notice_accept">I understand</string>
+    <string name="prescription_scan_notice_back">Back</string>
+    <string name="prescription_scan_notice_save_failed">Couldn\'t save your acknowledgment. Try again.</string>
     <string name="prescription_scan_title">Scan prescription</string>
     <string name="prescription_scan_close">Close</string>
     <string name="prescription_scan_frame_hint">Place the prescription inside the frame</string>
@@ -1291,6 +1305,8 @@
 
     <!-- A change the server rejected and was undone, shown over every screen -->
     <string name="rejected_write_message">A change couldn\'t be saved and was undone</string>
+    <!-- Under the title of the main tabs while a change saved offline waits to reach the server. Calm, not an error -->
+    <string name="sync_status_pending">Saved on this phone. It will sync when you\'re online.</string>
 
     <!-- Shared day picker, above the selected day -->
     <string name="day_picker_title">Select date</string>
@@ -1560,7 +1576,7 @@
     <string name="directory_tox_info" translatable="false">Tox Info Suisse</string>
     <string name="directory_tox_info_purpose">Poisoning, for example a medication taken twice or by a child.</string>
     <string name="directory_main_tendue" translatable="false">La Main Tendue</string>
-    <string name="directory_main_tendue_purpose">Someone to talk to, anonymously, when things get too heavy.</string>
+    <string name="directory_main_tendue_purpose">Someone to talk to, anonymously, in a crisis, with dark thoughts, or when things get too heavy.</string>
     <!-- After the number 143 -->
     <string name="directory_main_tendue_english">In English: 0800 143 000, 6 to 11\u00A0pm</string>
     <string name="directory_hug_emergencies">HUG adult emergencies</string>
@@ -1612,7 +1628,7 @@
     <string name="directory_infocancer_purpose">Free advice from nurses on any question about cancer, also anonymously, in French, German, Italian and English. Not a medical service: no diagnosis or treatment advice.</string>
     <!-- After the phone number: the call costs nothing -->
     <string name="directory_infocancer_free">Free call</string>
-    <string name="directory_infocancer_hours">Phone and chat: Mon to Fri, 10\u00A0am to 6\u00A0pm</string>
+    <string name="directory_infocancer_hours">Phone: Mon to Fri, 10\u00A0am to 6\u00A0pm</string>
     <!-- The page itself, and its row under Help in Settings -->
     <string name="settings_help_contacts">Help and contacts</string>
     <string name="settings_help_contacts_summary">Emergency numbers and support</string>

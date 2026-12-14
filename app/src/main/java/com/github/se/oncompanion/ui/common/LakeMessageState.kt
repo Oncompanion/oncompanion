@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.common
@@ -5,6 +6,7 @@ package com.github.se.oncompanion.ui.common
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +34,7 @@ import com.github.se.oncompanion.ui.theme.full
  * optional [message], then an optional filled [actionLabel] such as "Retry", all centered. For
  * "nothing yet", screens show the Empty lake instead.
  *
+ * @param content optional body with its own typography and alignment, below the title and message
  * @param actionTestTag the test tag of the button, shown when [actionLabel] isn't null
  * @param withIcon `false` for a compact message without the round tile, where room is short (the
  *   Overview's day, above the check-in)
@@ -45,6 +48,7 @@ fun LakeMessageState(
     onAction: () -> Unit = {},
     actionTestTag: String = "",
     withIcon: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit = {},
 ) {
   val colors = MaterialTheme.colorScheme
   Column(
@@ -68,6 +72,7 @@ fun LakeMessageState(
           textAlign = TextAlign.Center,
       )
     }
+    content()
     if (actionLabel != null) {
       LakeButton(
           text = actionLabel,

@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.prescription.scan
@@ -13,7 +14,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.github.se.oncompanion.model.medication.scan.ScanNoticeSettings
 import com.github.se.oncompanion.model.medication.scan.ScanPhotoStore
+import com.github.se.oncompanion.model.medication.scan.ScanTipSettings
 import com.github.se.oncompanion.resources.C
 import java.io.File
 import org.junit.Assert.assertArrayEquals
@@ -71,7 +74,25 @@ class ScanCameraTest {
   @Test
   fun realPhoto_isShown_deletedOnRetake_andDeletedOnClose() {
     var closed = false
-    compose.setContent { ScanScreen(onEnterManually = {}, onBack = { closed = true }, onRead = {}) }
+    // This camera-only test starts after acknowledgment; the app journey checks the real gate.
+    val model =
+        ScanViewModel(
+            ScanPhotoStore(context.cacheDir),
+            object : ScanTipSettings {
+              override val showUprightTip = false
+
+              override fun hideUprightTip() = Unit
+            },
+            noticeSettings =
+                object : ScanNoticeSettings {
+                  override val accepted = true
+
+                  override fun accept() = true
+                },
+        )
+    compose.setContent {
+      ScanScreen(onEnterManually = {}, onBack = { closed = true }, onRead = {}, viewModel = model)
+    }
     // The tip to hold the phone upright shows before the camera opens, unless this device was told
     // not to show it again
     fun tipShown() =

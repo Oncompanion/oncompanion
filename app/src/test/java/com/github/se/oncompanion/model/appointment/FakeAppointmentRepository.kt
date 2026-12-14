@@ -3,6 +3,8 @@
 
 package com.github.se.oncompanion.model.appointment
 
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.RejectingServer
 import java.time.Clock
@@ -156,10 +158,22 @@ class FakeAppointmentRepository(
     }
   }
 
-  override suspend fun deleteAppointment(uid: String, id: String) {
+  /** The notices sent with each deletion, in order: the patient's uid and the notice. */
+  val deletionNotices = mutableListOf<Pair<String, CircleNotification>>()
+
+  override suspend fun deleteAppointment(uid: String, id: String, notice: CircleNotification?) {
     requirePathSegment(uid)
     requirePathSegment(id)
+    require(
+        notice == null ||
+            (notice.isValid() &&
+                notice.kind == NotificationKind.APPOINTMENT_DELETED &&
+                notice.itemId == id)
+    ) {
+      "Invalid deletion notice"
+    }
     deleteRequests += uid to id
+    notice?.let { deletionNotices += uid to it }
     writeGate?.await()
     writeError?.let { throw it }
     server.saving(store.value)

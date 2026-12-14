@@ -166,10 +166,13 @@
     <string name="symptom_detail_not_found_hint">Il a peut-être été supprimé sur un autre appareil.</string>
     <string name="symptom_journal_summary">%1$s · %2$s</string>
     <string name="symptom_add_title">Noter des symptômes</string>
-    <string name="symptom_add_close">Fermer</string>
+    <string name="symptom_add_back">Retour</string>
     <string name="symptom_add_types">Que ressentez-vous\u202F?</string>
     <string name="symptom_add_intensity_value">%1$d/10 · %2$s</string>
-    <string name="symptom_add_intensity_not_set">Non renseignée</string>
+    <string name="symptom_add_intensity_prompt">Touchez l’échelle pour évaluer</string>
+    <string name="symptom_add_intensity_unset_description">Évaluation facultative de %1$d à %2$d, non renseignée</string>
+    <string name="symptom_add_scale_start">%1$d · %2$s</string>
+    <string name="symptom_add_scale_end">%1$s ·\u00A0%2$d</string>
     <string name="symptom_add_intensity_clear">Effacer</string>
     <string name="symptom_add_when">Quand avez-vous ressenti ces symptômes\u202F?</string>
     <string name="symptom_add_date_time">Date et heure</string>
@@ -611,7 +614,7 @@
         <item quantity="other">%1$d ordonnances à confirmer</item>
     </plurals>
     <string name="prescription_form_add_title">Ajouter une ordonnance</string>
-    <string name="prescription_form_close">Fermer</string>
+    <string name="prescription_form_back">Retour</string>
     <string name="prescription_form_prescribed_by">Prescrit par</string>
     <string name="prescription_form_date">Date</string>
     <string name="prescription_form_pick_date">Choisir une date</string>
@@ -769,6 +772,13 @@
     <string name="prescription_form_note_counter">%1$d / %2$d</string>
 
     <!-- Prescription scanning -->
+    <!-- Plain-language scan limits; keep the paragraphs together when translating. -->
+    <string name="prescription_scan_notice_screen_title">Scanner</string>
+    <string name="prescription_scan_notice_title">Avant de scanner</string>
+    <string name="prescription_scan_notice_body">oncompanion vous aide à suivre vos ordonnances et vos prises.\n\nElle ne vérifie pas votre traitement et ne remplace pas votre médecin ou votre pharmacien.\n\nLe texte lu sur une photo peut contenir des erreurs. Avant d’enregistrer, comparez chaque champ à l’ordonnance papier et corrigez les erreurs.</string>
+    <string name="prescription_scan_notice_accept">J’ai compris</string>
+    <string name="prescription_scan_notice_back">Retour</string>
+    <string name="prescription_scan_notice_save_failed">Impossible d’enregistrer votre confirmation. Réessayez.</string>
     <string name="prescription_scan_title">Scanner une ordonnance</string>
     <string name="prescription_scan_close">Fermer</string>
     <string name="prescription_scan_frame_hint">Placez l’ordonnance dans le cadre</string>
@@ -1153,6 +1163,7 @@
 
     <!-- Shared messages -->
     <string name="rejected_write_message">Une modification n’a pas pu être enregistrée et a été annulée</string>
+    <string name="sync_status_pending">Enregistré sur ce téléphone. La synchronisation se fera une fois en ligne.</string>
     <string name="snackbar_dismiss">Fermer</string>
     <string name="field_error">Saisie non valide</string>
     <string name="edited_by">Modifié par %1$s</string>
@@ -1339,11 +1350,11 @@
     <string name="directory_ambulance">Ambulance</string>
     <string name="directory_ambulance_purpose">Une urgence médicale\u202F: une personne blessée ou malade qui a besoin d’une ambulance ou des premiers secours.</string>
     <string name="directory_tox_info_purpose">Une intoxication, par exemple un médicament pris deux fois ou par un enfant.</string>
-    <string name="directory_main_tendue_purpose">Quelqu’un à qui parler, de façon anonyme, quand tout devient trop lourd.</string>
+    <string name="directory_main_tendue_purpose">Quelqu’un à qui parler, de façon anonyme, en cas de crise, d’idées noires, ou quand tout devient trop lourd.</string>
     <!-- After the number 143 -->
     <string name="directory_main_tendue_english">En anglais\u202F: 0800 143 000, de 18\u00A0h à 23\u00A0h</string>
     <string name="directory_hug_emergencies">Urgences adultes des HUG</string>
-    <string name="directory_hug_emergencies_purpose">Le service des urgences de Genève, pour tout problème de santé, y compris psychiatrique. Dès 16 ans.</string>
+    <string name="directory_hug_emergencies_purpose">Le service des urgences de Genève, pour tout problème de santé, y compris psychiatrique. Plus de 16 ans.</string>
     <!-- After the department's own number: in an emergency, the ambulance number is the one to use -->
     <string name="directory_hug_emergencies_call_144">En cas d’urgence, appelez le 144</string>
     <!-- When a service can be reached: at any hour, every day -->
@@ -1388,7 +1399,7 @@
     <string name="directory_infocancer_purpose">Des conseils gratuits d’infirmières sur toute question liée au cancer, aussi de façon anonyme, en français, allemand, italien et anglais. Ce n’est pas un service médical\u202F: ni diagnostic ni conseil de traitement.</string>
     <!-- After the phone number: the call costs nothing -->
     <string name="directory_infocancer_free">Appel gratuit</string>
-    <string name="directory_infocancer_hours">Téléphone et chat\u202F: du lundi au vendredi, de 10\u00A0h à 18\u00A0h</string>
+    <string name="directory_infocancer_hours">Téléphone\u202F: du lundi au vendredi, de 10\u00A0h à 18\u00A0h</string>
     <!-- The page itself, and its row under Help in Settings -->
     <string name="settings_help_contacts">Aide et contacts</string>
     <string name="settings_help_contacts_summary">Numéros d’urgence et soutien</string>

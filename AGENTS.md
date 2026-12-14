@@ -1,3 +1,4 @@
+<!-- Co-authored-by: ChatGPT <noreply@openai.com> -->
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
 # AGENTS.md
@@ -60,7 +61,8 @@ com.github.se.oncompanion/
     - A screen with text fields that leaves out `imePadding()` on purpose says why in a comment on its Scaffold. `adjustResize` is set once for the whole app; a screen can't opt out of it.
 - **Navigation**: each feature is a nested graph. Add its route to `Route`, its screens to `Screen` (`ui/navigation/NavigationActions.kt`), and a `navigation(...)` block in its feature's graph function in `ui/navigation/AppNavHost.kt` (e.g. `planningGraph`; a new feature gets its own function, called from `SessionNavHost`). What the routes share (the chosen patient, the bottom bar, `navigationActions`, `signOut`...) comes from `SessionGraph`.
   - Screens receive callbacks (`onBack`, `onSaved`...) or a `NavigationActions`, never the `NavController`.
-  - A screen opened from another screen has a back arrow in its top bar (`onBack = navigationActions::goBack`).
+  - A screen opened from another screen has a back arrow in its top bar (`onBack = navigationActions::goBack`), including prescription and symptom add, edit and review forms. Close dismisses a sheet, dialog or temporary mode such as scanning or voice input.
+  - Bind screen navigation with `NavigationActions.forEntry(entry)`. It ignores actions from a screen that is not current and resumed. Group intentional multi-step navigation and its side effects in `perform`; use `complete` for asynchronous results that may finish while the entry is entering, and only host-owned navigation for startup, session changes and notifications.
   - Use `navigateAndClearBackStack` when Back must not return to the previous flow (e.g. after sign-in or onboarding).
 - **Dependency injection** is manual, through one provider object per repository:
   - Every repository comes with its provider, next to the interface: `object XRepositoryProvider { @Volatile var repository: XRepository = XRepositoryFirestore() }`. Add it in the PR that adds the repository. (If the default is built in `domain/`, the provider lives there.)
@@ -151,6 +153,13 @@ Run these before every push and make sure they pass:
   - **Release build**: the unsigned release APK, so a change that breaks R8 (a missing keep rule) fails. Nothing waits for it.
   - **Build APKs**: the app and its connected tests, built once.
   - **Connected tests (1/6 to 6/6)**: each boots its emulator and the Firebase emulators while the APKs are built (the Auth emulator keeps idle connections open for the app to reuse: `.github/scripts/emulator-keep-alive.cjs`, checked by `check_emulator_keep_alive.py`), waits until Android can install (`pm path android`), installs the APKs (3 tries each), closes an "isn't responding" dialog left from boot so the app can get the focus, then runs its share of the connected test methods, without Gradle (`.github/scripts/run-connected-shard.sh`). The tests are shared out by their recorded time so the shards end together: the longest first, each to the shard with the least time so far (`.github/scripts/connected_shards.py`, AndroidJUnitRunner's `testFile`). A shard stops before its tests if Checks already failed.
+    - The AVD and its installed system image share an exact cache key, including the runner OS,
+      API level, target, architecture and camera configuration. The `EMULATOR_*` variables in the
+      connected job drive both emulator launches and the cache path/key. Change these together;
+      bump the cache-key suffix when the cached image or snapshot must be rebuilt. No fallback
+      restore key is used. On a cache hit, `Verify restored system image` checks the installed
+      package metadata and logs its path. On a miss, snapshot creation installs it; the cache
+      is saved when the job succeeds.
   - **SonarCloud analysis**: compiles while the tests run, waits for Checks, Lint and the 6 shards, then merges their coverage and uploads it with the lint report and the unit test results. When one of them fails, it stops, so SonarCloud never computes a coverage with reports missing.
   - Every run keeps its connected test results (with each test's time) for 7 days, one file per shard.
   - The recorded times are in `.github/connected-test-times.txt`. A new test counts as an average one, so there's no need to update the file with each test you add. When the shards' times drift apart (one ends a minute after the others), rebuild it from two recent runs on `main` (a test's time varies from one runner to the next, so the script averages them): `gh run download <first run id> -p 'test-results-*' -D times/1`, the same with the second run into `times/2`, then `python3 .github/scripts/connected_shards.py times times/*/*/*.xml > .github/connected-test-times.txt`.

@@ -53,6 +53,7 @@ import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.session.SyncState
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.AddedBy
 import com.github.se.oncompanion.ui.common.LakeButton
@@ -86,6 +87,7 @@ import java.time.format.DateTimeFormatter
  *   or reject it
  * @param bottomBar the tab bar under the list: the patient's tabs, or a caregiver's under their
  *   Overview tab; `null` without one
+ * @param syncStatus the app's sync status, for the line under the title while a change waits
  */
 @Composable
 fun PrescriptionsScreen(
@@ -98,6 +100,7 @@ fun PrescriptionsScreen(
     caregiverOf: String? = null,
     onReview: (String) -> Unit = onOpen,
     bottomBar: (@Composable () -> Unit)? = null,
+    syncStatus: SyncState = SyncState.SYNCED,
 ) {
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
   // While the list is on screen: keeps what is active right (refreshed when it comes back, then at
@@ -122,6 +125,7 @@ fun PrescriptionsScreen(
       onReview = onReview,
       onDismiss = viewModel::dismiss,
       bottomBar = bottomBar,
+      syncStatus = syncStatus,
   )
 }
 
@@ -138,6 +142,7 @@ fun PrescriptionsScreen(
  * @param onReview opens the review of a prescription a caregiver added, for the patient
  * @param onDismiss closes the state of a prescription the caregiver added, once decided
  * @param bottomBar the tab bar under the list; `null` without one
+ * @param syncStatus the app's sync status, for the line under the title while a change waits
  */
 @Composable
 fun PrescriptionsContent(
@@ -152,6 +157,7 @@ fun PrescriptionsContent(
     onReview: (String) -> Unit = onOpen,
     onDismiss: (String) -> Unit = {},
     bottomBar: (@Composable () -> Unit)? = null,
+    syncStatus: SyncState = SyncState.SYNCED,
 ) {
   // On a short window, the add buttons scroll at the end of the list instead of being pinned, so
   // the prescriptions keep the room. The messages are short and scroll already: they keep the bar
@@ -183,6 +189,7 @@ fun PrescriptionsContent(
                 }
               }
             },
+            syncStatus = syncStatus,
         )
       },
       bottomBar = {

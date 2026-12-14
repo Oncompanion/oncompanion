@@ -34,6 +34,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -471,6 +472,76 @@ class AppNavHostTest {
       assertEquals(Screen.OVERVIEW, navController.currentDestination?.route)
       assertEquals(null, navController.previousBackStackEntry)
     }
+  }
+
+  @Test
+  fun caregiverMedicationReminder_selectsItsPatient_thenOpensTheirPrescription() =
+      openCaregiverMedicationReminder(anotherPatientOpen = false)
+
+  @Test
+  fun caregiverMedicationReminder_replacesTheOpenPatient_evenWithTheSamePrescriptionId() =
+      openCaregiverMedicationReminder(anotherPatientOpen = true)
+
+  private fun openCaregiverMedicationReminder(anotherPatientOpen: Boolean) {
+    val (auth, invites, circles) =
+        followingCaregiver(
+            "p-anne" to "Anne",
+            "p-paul" to "Paul",
+            shared = setOf(CarePermission.PRESCRIPTIONS),
+        )
+    val day = LocalDate.of(2026, 9, 29)
+    // Both patients have a prescription "rx": only the medication tells whose is open
+    fun rx(medication: String) =
+        Prescription(
+            id = "rx",
+            prescribedOn = day,
+            medications = listOf(Medication("med", "rx", medication, startDate = day)),
+            confirmation = PrescriptionConfirmation.CONFIRMED,
+        )
+    var consumed = false
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+        medicationRepository =
+            FakeMedicationRepository().apply {
+              seed("p-paul", rx("Ondansetron"))
+              seed("p-anne", rx("Dexamethasone"))
+            },
+        onReminderHandled = { !consumed.also { consumed = true } },
+    )
+    if (anotherPatientOpen) {
+      waitForTag(C.Tag.whoseCarePatient("p-anne"))
+      composeTestRule.onNodeWithTag(C.Tag.whoseCarePatient("p-anne")).performClick()
+      waitForTag(C.Tag.caregiver_overview_screen)
+      composeTestRule.runOnIdle {
+        NavigationActions(navController).navigateTo(Screen.prescriptionDetail("rx"))
+      }
+      waitForTag(C.Tag.prescription_detail_content)
+      composeTestRule.onAllNodesWithText("Dexamethasone").onFirst().assertIsDisplayed()
+    }
+    composeTestRule.runOnIdle {
+      queuedReminder =
+          ReminderTarget(ReminderTarget.Kind.CAREGIVER_PRESCRIPTION, "p-paul/rx", "Paul")
+    }
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithText("Ondansetron").fetchSemanticsNodes().isNotEmpty()
+    }
+    // The detail's title and its medication list both name it
+    composeTestRule.onAllNodesWithText("Ondansetron").onFirst().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Dexamethasone").assertDoesNotExist()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.PRESCRIPTION_DETAIL, navController.currentDestination?.route)
+      assertTrue(consumed)
+      NavigationActions(navController).goBack()
+    }
+    waitForTag(C.Tag.caregiver_overview_screen)
+    composeTestRule
+        .onNodeWithTag(C.Tag.caregiver_overview_day_title)
+        .assertTextContains(context.getString(R.string.caregiver_overview_day, "Paul"))
+    // Back never returns to Anne's screens
+    composeTestRule.runOnIdle { assertEquals(null, navController.previousBackStackEntry) }
   }
 
   @Test
@@ -1378,16 +1449,20 @@ class AppNavHostTest {
     val forms =
         mapOf(
             HelpAction.LOG_SYMPTOM to C.Tag.symptom_add_screen,
-            HelpAction.ADD_PRESCRIPTION to C.Tag.prescription_scan_screen,
+            HelpAction.ADD_PRESCRIPTION to C.Tag.prescription_scan_notice,
             HelpAction.ADD_APPOINTMENT to C.Tag.appointment_screen,
         )
     for ((action, form) in forms) {
       helpAnne(action)
       waitForTag(form)
 
-      // Back on the scan screen first closes its tip: it is left by its close button
-      if (form == C.Tag.prescription_scan_screen) {
-        composeTestRule.onNodeWithTag(C.Tag.prescription_scan_close_button).performClick()
+      // A caregiver sees the same notice before any camera access.
+      if (form == C.Tag.prescription_scan_notice) {
+        composeTestRule.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
+        composeTestRule
+            .onNodeWithTag(C.Tag.prescription_scan_notice_back)
+            .performScrollTo()
+            .performClick()
       } else {
         Espresso.pressBack()
       }
@@ -1417,7 +1492,7 @@ class AppNavHostTest {
     composeTestRule.runOnIdle {
       assertEquals(Screen.PRESCRIPTION_ADD, NavigationActions(navController).currentRoute())
     }
-    composeTestRule.onNodeWithTag(C.Tag.prescription_form_close_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_back_button).performClick()
     waitForTag(C.Tag.caregiver_overview_screen)
     composeTestRule.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
   }
@@ -3076,7 +3151,7 @@ class AppNavHostTest {
       assertEquals(Screen.SYMPTOM_ADD, NavigationActions(navController).currentRoute())
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.symptom_add_close).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_add_back).performClick()
     composeTestRule.onNodeWithTag(C.Tag.symptoms_screen).assertIsDisplayed()
   }
 
@@ -3157,7 +3232,7 @@ class AppNavHostTest {
   fun closingTheEditScreen_returnsToTheDetail_withoutSaving() {
     val symptoms = openTheEditScreenFromTheJournal()
 
-    composeTestRule.onNodeWithTag(C.Tag.symptom_add_close).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.symptom_add_back).performClick()
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_detail_screen).assertIsDisplayed()
     composeTestRule.runOnIdle {
@@ -3288,6 +3363,45 @@ class AppNavHostTest {
   }
 
   @Test
+  fun prescriptionDetail_repeatedEditAndBack_keepExactlyOneFormAndTheList() {
+    val prescription = samsPrescription().copy(confirmation = PrescriptionConfirmation.CONFIRMED)
+    openPrescriptionsFromOverview(FakeMedicationRepository().apply { seed("owner", prescription) })
+    composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("sams")).performClick()
+    val edit =
+        composeTestRule
+            .onNodeWithTag(C.Tag.prescription_detail_edit_button)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.OnClick]
+            .action!!
+    composeTestRule.runOnUiThread {
+      edit()
+      edit()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_back_button).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(
+          1,
+          navController.backStack.count { it.destination.route == Screen.PRESCRIPTION_EDIT },
+      )
+    }
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_back_button).performClick()
+    val back =
+        composeTestRule
+            .onNodeWithTag(C.Tag.prescription_detail_back_button)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.OnClick]
+            .action!!
+    composeTestRule.runOnUiThread {
+      back()
+      back()
+    }
+    composeTestRule.onNodeWithTag(C.Tag.prescriptions_screen).assertIsDisplayed()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.PRESCRIPTIONS, navController.currentDestination?.route)
+    }
+  }
+
+  @Test
   fun prescriptionEdit_savesTheCorrection_shownInTheDetailAndTheList() {
     val date = LocalDate.of(2026, 9, 29)
     val chemo =
@@ -3405,7 +3519,7 @@ class AppNavHostTest {
       assertEquals(Screen.PRESCRIPTION_ADD, NavigationActions(navController).currentRoute())
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.prescription_form_close_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_back_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_screen).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_empty).assertIsDisplayed()
     composeTestRule.runOnIdle {
@@ -3415,6 +3529,10 @@ class AppNavHostTest {
 
   /** Refuses the camera in Android's permission dialog, which the scan screen opened. */
   private fun refuseCamera() {
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescription_scan_notice_accept)
+        .performScrollTo()
+        .performClick()
     // The scan screen asks once its tip to hold the phone upright is closed
     composeTestRule.onNodeWithTag(C.Tag.prescription_scan_tip_got_it).performClick()
     composeTestRule.waitForIdle()
@@ -3437,15 +3555,15 @@ class AppNavHostTest {
 
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_scan_button).performClick()
 
-    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_screen).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_notice).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_screen).assertDoesNotExist()
     composeTestRule.runOnIdle {
       assertEquals(Screen.PRESCRIPTION_SCAN, NavigationActions(navController).currentRoute())
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_close_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_notice_back).performClick()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_screen).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_notice).assertDoesNotExist()
     composeTestRule.runOnIdle {
       assertEquals(Screen.PRESCRIPTIONS, NavigationActions(navController).currentRoute())
     }
@@ -3466,7 +3584,7 @@ class AppNavHostTest {
     }
 
     // The form replaced the scan screen: leaving it doesn't return to "Camera access is off"
-    composeTestRule.onNodeWithTag(C.Tag.prescription_form_close_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.prescription_form_back_button).performClick()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_screen).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
     composeTestRule.runOnIdle {

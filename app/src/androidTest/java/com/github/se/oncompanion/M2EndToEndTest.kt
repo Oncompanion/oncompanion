@@ -43,6 +43,7 @@ import com.github.se.oncompanion.utils.EmulatorTestData
 import com.github.se.oncompanion.utils.EndToEndTestDriver
 import com.github.se.oncompanion.utils.FirebaseEmulator
 import com.github.se.oncompanion.utils.assertReturnsOffline
+import com.github.se.oncompanion.utils.awaitScrolledTo
 import com.google.firebase.firestore.Source
 import java.time.LocalDate
 import java.time.ZoneId
@@ -179,8 +180,8 @@ class M2EndToEndTest {
 
   /**
    * The patient lets the caregiver edit and delete symptoms, the caregiver edits the patient's
-   * entry and deletes their own, then the patient takes back editing and deleting but keeps sharing
-   * and adding.
+   * entry and deletes their own, which the patient is told of, then the patient takes back editing
+   * and deleting but keeps sharing and adding.
    */
   @Test
   fun patientLetsTheCaregiverEditAndDeleteSymptoms_thenTakesItBack() {
@@ -195,7 +196,7 @@ class M2EndToEndTest {
     // An invitation can't let edit and delete: the patient turns it on for the member
     journey.signIn(patient, journey.patientGreeting())
     journey.assertAcceptedMember()
-    setSymptomEditing(on = true)
+    setEditing(on = true)
     leaveMember()
     journey.signOutThroughProfile()
 
@@ -210,6 +211,23 @@ class M2EndToEndTest {
 
     // The patient sees the edit, signed with the name they gave the member, on their own entry
     journey.signIn(patient, journey.patientGreeting())
+    // They learn of both in "Your circle": the deleted entry by its symptom, with nothing to open,
+    // and the edited one as it is now, with its link
+    val deleted = cardOf(NotificationKind.SYMPTOM_DELETED)
+    ui.open(C.Tag.circle_button, deleted)
+    ui.waitFor(
+            hasText(compose.activity.getString(R.string.symptom_type_nausea)) and
+                hasAnyAncestor(deleted)
+        )
+        .assertIsDisplayed()
+    compose.onNode(opensNewsOf(NotificationKind.SYMPTOM_DELETED), true).assertDoesNotExist()
+    ui.waitFor(
+        hasText(compose.activity.getString(R.string.symptom_type_fatigue), substring = true) and
+            hasAnyAncestor(cardOf(NotificationKind.SYMPTOM_EDITED))
+    )
+    compose.onNode(opensNewsOf(NotificationKind.SYMPTOM_EDITED), true).assertExists()
+    androidx.test.espresso.Espresso.pressBack()
+    ui.waitFor(hasTestTag(C.Tag.circle_sheet), gone = true)
     openSymptoms(asPatient = true)
     // Once the journal has loaded, the deleted entry is gone for the patient too
     assertSymptom("FATIGUE", editedNotes)
@@ -227,7 +245,7 @@ class M2EndToEndTest {
     ui.open(C.Tag.symptom_back_button, hasTestTag(C.Tag.symptom_journal_list))
     ui.open(C.Tag.symptom_back_button, journey.patientGreeting())
     journey.assertAcceptedMember()
-    setSymptomEditing(on = false)
+    setEditing(on = false)
     leaveMember()
     journey.signOutThroughProfile()
 
@@ -241,7 +259,8 @@ class M2EndToEndTest {
 
   /**
    * The caregiver adds an appointment for the patient from "+ Help": the patient finds it as news
-   * in the "Your circle" sheet, and its card opens the appointment.
+   * in the "Your circle" sheet, and its card opens the appointment. Once the patient lets them, the
+   * caregiver edits and then deletes it, and the patient is told of both.
    */
   @Test
   fun caregiversAppointment_isNewsThePatientCanOpen() {
@@ -267,8 +286,41 @@ class M2EndToEndTest {
         .assertIsDisplayed()
     ui.open(opensIt, hasTestTag(C.Tag.appointment_detail_content))
     ui.waitFor(hasText(title)).assertIsDisplayed()
-    // Back to the Overview, as the other journeys end
     ui.open(C.Tag.appointment_back, journey.patientGreeting())
+
+    // The patient lets the caregiver edit and delete in Planning: the caregiver renames the
+    // appointment, then deletes it
+    journey.assertAcceptedMember()
+    setEditing(on = true, section = "PLANNING")
+    leaveMember()
+    journey.signOutThroughProfile()
+    journey.signIn(caregiver, journey.caregiverTitle())
+    val renamed = "Blood test moved $run"
+    ui.open(
+        hasTestTag(C.Tag.overview_next_up_planning_link) or
+            hasTestTag(C.Tag.overview_nothing_planned),
+        hasTestTag(C.Tag.planning_screen),
+    )
+    compose.awaitScrolledTo(C.Tag.planning_list, hasText(title), timeoutMillis = 15_000)
+    ui.open(hasText(title), hasTestTag(C.Tag.appointment_detail_content))
+    ui.open(C.Tag.appointment_detail_edit_button, hasTestTag(C.Tag.appointment_title))
+        .replaceText(renamed)
+    ui.open(C.Tag.appointment_save, hasTestTag(C.Tag.appointment_detail_content))
+    ui.waitFor(hasText(renamed)).assertIsDisplayed()
+    ui.open(C.Tag.appointment_detail_delete_button, hasTestTag(C.Tag.appointment_delete_dialog))
+    ui.open(C.Tag.appointment_delete_confirm, hasTestTag(C.Tag.planning_screen))
+    ui.open(C.Tag.planning_back, journey.caregiverTitle())
+    journey.signOutThroughProfile()
+
+    // The patient learns of both: the deletion by the title it had, with nothing to open
+    journey.signIn(patient, journey.patientGreeting())
+    val deleted = cardOf(NotificationKind.APPOINTMENT_DELETED)
+    ui.open(C.Tag.circle_button, deleted)
+    ui.waitFor(hasText(renamed, substring = true) and hasAnyAncestor(deleted)).assertIsDisplayed()
+    compose.onNode(opensNewsOf(NotificationKind.APPOINTMENT_DELETED), true).assertDoesNotExist()
+    compose.onNode(cardOf(NotificationKind.APPOINTMENT_EDITED), true).assertExists()
+    androidx.test.espresso.Espresso.pressBack()
+    ui.waitFor(hasTestTag(C.Tag.circle_sheet), gone = true)
   }
 
   @Test
@@ -278,7 +330,7 @@ class M2EndToEndTest {
         "LOG_SYMPTOM",
         C.Tag.symptom_add_notes,
         C.Tag.symptom_add_save,
-        C.Tag.symptom_add_close,
+        C.Tag.symptom_add_back,
         R.string.symptom_add_unavailable_hint,
     )
     assertAddRevocation(
@@ -775,29 +827,29 @@ class M2EndToEndTest {
   }
 
   /**
-   * Turns "Allow editing and deleting" in Symptoms [on] or off for the caregiver, through the form
+   * Turns "Allow editing and deleting" in [section] [on] or off for the caregiver, through the form
    * the patient uses, keeping sharing and adding.
    */
-  private fun setSymptomEditing(on: Boolean) {
+  private fun setEditing(on: Boolean, section: String = "SYMPTOMS") {
     ui.open(
         C.Tag.careCircleMember(checkNotNull(caregiver.uid)),
         hasTestTag(C.Tag.care_circle_member_details),
     )
-    val editing = C.Tag.careCircleFormCanEditAndDelete("SYMPTOMS")
+    val editing = C.Tag.careCircleFormCanEditAndDelete(section)
     ui.open(C.Tag.care_circle_member_edit_button, hasTestTag(editing))
-    ui.tag(C.Tag.careCircleFormPermission("SYMPTOMS")).reveal().assertIsOn()
-    ui.tag(C.Tag.careCircleFormCanAdd("SYMPTOMS")).reveal().assertIsOn()
+    ui.tag(C.Tag.careCircleFormPermission(section)).reveal().assertIsOn()
+    ui.tag(C.Tag.careCircleFormCanAdd(section)).reveal().assertIsOn()
     val switch = ui.tag(editing).reveal().assertIsEnabled()
     if (on) switch.assertIsOff() else switch.assertIsOn()
     switch.performClick()
     if (on) ui.tag(editing).assertIsOn() else ui.tag(editing).assertIsOff()
     ui.open(C.Tag.care_circle_form_save_button, hasTestTag(C.Tag.care_circle_member_details))
     // The member's saved rights, read back from the circle
-    val saved = hasTestTag(C.Tag.careCircleMemberCanEditAndDelete("SYMPTOMS"))
+    val saved = hasTestTag(C.Tag.careCircleMemberCanEditAndDelete(section))
     ui.waitFor(saved, gone = !on)
-    if (on) ui.tag(C.Tag.careCircleMemberCanEditAndDelete("SYMPTOMS")).reveal().assertIsDisplayed()
-    ui.waitFor(hasTestTag(C.Tag.careCircleMemberPermission("SYMPTOMS")))
-    ui.waitFor(hasTestTag(C.Tag.careCircleMemberCanAdd("SYMPTOMS")))
+    if (on) ui.tag(C.Tag.careCircleMemberCanEditAndDelete(section)).reveal().assertIsDisplayed()
+    ui.waitFor(hasTestTag(C.Tag.careCircleMemberPermission(section)))
+    ui.waitFor(hasTestTag(C.Tag.careCircleMemberCanAdd(section)))
   }
 
   private fun leaveMember() {

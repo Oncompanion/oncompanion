@@ -7,6 +7,7 @@ import android.content.Intent
 import com.github.se.oncompanion.domain.reminder.CaregiverAppointmentReminderAccess
 import com.github.se.oncompanion.domain.reminder.CaregiverEventReminderAccess
 import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverEventReminders
+import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverMedicationReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileEventReminders
 import com.github.se.oncompanion.domain.reminder.ReconcileMedicationReminders
 import com.github.se.oncompanion.model.reminder.REMINDER_OPEN
@@ -29,6 +30,7 @@ data class ReminderTarget(val kind: Kind, val id: String, val patientFirstName: 
     SYMPTOM_SUMMARY,
     CAREGIVER_APPOINTMENT,
     CAREGIVER_EVENT,
+    CAREGIVER_PRESCRIPTION,
   }
 }
 
@@ -69,6 +71,10 @@ internal fun Intent.reminderTarget(): Pair<String, ReminderTarget>? {
         ReconcileMedicationReminders.FEATURE ->
             ReconcileMedicationReminders.prescriptionOf(parts[2])?.let {
               ReminderTarget(ReminderTarget.Kind.PRESCRIPTION, it)
+            }
+        ReconcileCaregiverMedicationReminders.FEATURE ->
+            ReconcileCaregiverMedicationReminders.prescriptionOf(parts[2])?.let {
+              ReminderTarget(ReminderTarget.Kind.CAREGIVER_PRESCRIPTION, it)
             }
         else -> null
       }

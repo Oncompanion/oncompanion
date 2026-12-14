@@ -4,6 +4,9 @@
 package com.github.se.oncompanion.model.symptom
 
 import android.util.Log
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.notification.NotificationRepositoryFirestore.Companion.addNotification
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.RejectedWritesProvider
 import com.github.se.oncompanion.model.session.SessionAccess
@@ -13,6 +16,7 @@ import com.google.firebase.firestore.DocumentSnapshot.ServerTimestampBehavior.ES
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import java.time.Instant
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 
@@ -91,8 +95,7 @@ class SymptomRepositoryFirestore(
         require(entry.id.isNotBlank()) { "The symptom to update has no ID" }
         require(entry.isValid()) { "Invalid symptom entry" }
         // update() only changes an existing document, unlike set(); createdAt is left untouched.
-        // Not
-        // awaited, like deleteSymptom
+        // Not awaited, like deleteSymptom
         collection(uid)
             .document(entry.id)
             .update(fieldsOf(entry) + strengthsUpdateOf(entry) + editorOf(entry))
@@ -106,13 +109,25 @@ class SymptomRepositoryFirestore(
             }
       }
 
-  override suspend fun deleteSymptom(uid: String, id: String): Unit = SessionAccess.operation {
-    // Not awaited: the task only completes once the server confirms, which never happens offline
-    collection(uid).document(id).delete().addOnFailureListener { e ->
-      Log.e(TAG, "The server rejected deleting the symptom $id; it was restored", e)
-      rejectedWrites.report()
-    }
-  }
+  override suspend fun deleteSymptom(uid: String, id: String, notice: CircleNotification?): Unit =
+      SessionAccess.operation {
+        require(
+            notice == null ||
+                (notice.isValid() &&
+                    notice.kind == NotificationKind.SYMPTOM_DELETED &&
+                    notice.itemId == id)
+        ) {
+          "Invalid deletion notice"
+        }
+        val deletion = db.batch().delete(collection(uid).document(id))
+        notice?.let { deletion.addNotification(db, uid, it, Instant.now()) }
+        // Not awaited: the task only completes once the server confirms, which never happens
+        // offline
+        deletion.commit().addOnFailureListener { e ->
+          Log.e(TAG, "The server rejected deleting the symptom $id; it was restored", e)
+          rejectedWrites.report()
+        }
+      }
 
   /**
    * Who added [entry], only for a caregiver's entry: the rules refuse these fields on the patient's
@@ -123,15 +138,19 @@ class SymptomRepositoryFirestore(
       else mapOf(FIELD_ADDED_BY to entry.addedBy, FIELD_ADDED_BY_NAME to entry.addedByName)
 
   /**
-   * Who edited [entry]: the caregiver who signed it, or nobody when the patient did, which removes
-   * an earlier caregiver's name since the patient's edit is now the last one.
+   * Who edited [entry]: the caregiver who signed it, and when, or nobody when the patient did,
+   * which removes an earlier caregiver's name since the patient's edit is now the last one.
    */
   private fun editorOf(entry: SymptomEntry): Map<String, Any?> =
       mapOf(
           FIELD_EDITED_BY to (entry.editedBy ?: FieldValue.delete()),
           FIELD_EDITED_BY_NAME to
               (entry.editedByName.takeIf { entry.editedBy != null } ?: FieldValue.delete()),
-      )
+      ) +
+          // When a caregiver edited it, by the server's clock: a newer edit notifies the patient
+          // again. The patient's edit leaves the time of the last one
+          if (entry.editedBy == null) emptyMap()
+          else mapOf(FIELD_EDITED_AT to FieldValue.serverTimestamp())
 
   /**
    * Every symptom's strength for an update, by field path, with [NO_STRENGTH] for each symptom
@@ -233,6 +252,8 @@ class SymptomRepositoryFirestore(
     const val FIELD_EDITED_BY = "editedBy"
     /** That caregiver's first name, as shown in "Edited by". */
     const val FIELD_EDITED_BY_NAME = "editedByName"
+    /** When a caregiver last edited it, by the server's clock; kept when the patient edits it. */
+    const val FIELD_EDITED_AT = "editedAt"
     private const val TAG = "SymptomRepository"
   }
 }

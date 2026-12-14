@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.prescription.scan
@@ -77,7 +78,13 @@ class ScanScreenTest {
 
   private fun showScreen() {
     cacheDir = temporaryFolder.newFolder("cache")
-    viewModel = ScanViewModel(ScanPhotoStore(cacheDir), tips, DraftPrescriptionFromScan(recognizer))
+    viewModel =
+        ScanViewModel(
+            ScanPhotoStore(cacheDir),
+            tips,
+            draftFromScan = DraftPrescriptionFromScan(recognizer),
+            noticeSettings = FakeScanNoticeSettings(),
+        )
     compose.setContent {
       ScanScreen(
           onEnterManually = { manualEntries++ },
@@ -590,7 +597,13 @@ class ScanScreenTest {
     compose.runOnUiThread { controller().isAppearanceLightStatusBars = true }
     var showScan by mutableStateOf(true)
     cacheDir = temporaryFolder.newFolder("cache")
-    viewModel = ScanViewModel(ScanPhotoStore(cacheDir), tips, DraftPrescriptionFromScan(recognizer))
+    viewModel =
+        ScanViewModel(
+            ScanPhotoStore(cacheDir),
+            tips,
+            draftFromScan = DraftPrescriptionFromScan(recognizer),
+            noticeSettings = FakeScanNoticeSettings(),
+        )
     compose.setContent {
       if (showScan)
           ScanScreen(

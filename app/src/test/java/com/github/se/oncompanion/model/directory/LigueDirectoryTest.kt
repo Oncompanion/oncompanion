@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Tests of [LigueDirectory]: it matches the verified list, in English and in French. */
+/** Tests of [LigueDirectory]: each entry matches its own row of the verified list. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LigueDirectoryTest {
@@ -53,11 +53,22 @@ class LigueDirectoryTest {
   }
 
   @Test
-  fun everyNumberEmailAndAddress_comesFromTheVerifiedList_andTheCheckDateMatches() {
+  fun everyNumberEmailAndAddress_isOnItsOwnRowOfTheVerifiedList_andTheCheckDateMatches() {
+    val app = ApplicationProvider.getApplicationContext<Context>()
+    val rows = rows().values.flatten()
+    // A phone number as the list writes it: **144**, or 0 then groups of digits
+    val aNumber = Regex("""\*\*\d{3}\*\*|\b0\d{2,3}( \d{2,3}){2,3}\b""")
     for (entry in LigueDirectory.entries) {
+      // The row whose name is the entry's English one, so a detail can't come from another row
+      val row = rows.single { it.removePrefix("| ").startsWith(app.getString(entry.name)) }
+      val howToReach = row.split(" | ")[2]
       for (detail in listOfNotNull(entry.phone, entry.email, entry.address)) {
-        assertTrue("${entry.id}: $detail", detail in verified)
+        // Whole numbers only, so 022 322 13 3 doesn't pass as 022 322 13 33
+        val whole = Regex("""(?<![\d\w])${Regex.escape(detail)}(?![\d\w])""")
+        assertTrue("${entry.id}: $detail", whole.containsMatchIn(howToReach))
       }
+      // An entry without a number in the app has none in the list either
+      assertEquals(entry.id, aNumber.containsMatchIn(howToReach), entry.phone != null)
       // Call dials it: digits, in the groups the list writes them in
       entry.phone?.let { assertTrue(it, Regex("\\d+( \\d+)*").matches(it)) }
     }
@@ -66,8 +77,10 @@ class LigueDirectoryTest {
     assertEquals(setOf(checked), dates.toSet())
   }
 
+  // Lint's MissingTranslation checks that each text has its French version: Robolectric falls back
+  // to English, so this test can't
   @Test
-  fun everyEntryReads_inEnglishAndInFrench() {
+  fun everyEntryHasANameOfItsOwn_inEnglishAndInFrench() {
     val app = ApplicationProvider.getApplicationContext<Context>()
     for (language in listOf("en", "fr")) {
       val config = Configuration(app.resources.configuration).apply { setLocale(Locale(language)) }

@@ -226,6 +226,11 @@ jobs:
     runs-on: ubuntu-latest
     # A hung test run doesn't hold a runner for GitHub's 6 hours
     timeout-minutes: 30
+    # One image definition drives the cache and both emulator launches.
+    env:
+      EMULATOR_API_LEVEL: "34"
+      EMULATOR_TARGET: google_apis
+      EMULATOR_ARCH: x86_64
     strategy:
       # One failing shard doesn't cancel the others: their failures are worth seeing too
       fail-fast: false
@@ -245,26 +250,39 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # Cache the Emulator, if the cache does not hit, create the emulator.
-      # The emulator has a back camera so the real-camera test (ScanCameraTest) can run; the key changes
-      # with the emulator's hardware, so an old snapshot without a camera is never reused.
-      # API 34 matches targetSdk. compileSdk 37 is only the compile platform.
-      - name: AVD cache
+      # The action installs into ANDROID_HOME. Resolve its image path before restoring the cache.
+      - name: Resolve system image path
+        id: system-image
+        run: |
+          echo "path=${ANDROID_HOME:?}/system-images/android-$EMULATOR_API_LEVEL/$EMULATOR_TARGET/$EMULATOR_ARCH" >> "$GITHUB_OUTPUT"
+
+      # Restore the installed image together with its AVD; an AVD alone still needs a download.
+      # The exact key includes the image coordinates and camera configuration; no fallback keys.
+      - name: AVD and system image cache
         uses: actions/cache@v6
         id: avd-cache
         with:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-34-camera
+            ${{ steps.system-image.outputs.path }}
+          key: avd-${{ runner.os }}-${{ env.EMULATOR_API_LEVEL }}-${{ env.EMULATOR_TARGET }}-${{ env.EMULATOR_ARCH }}-camera-image-v1
+
+      - name: Verify restored system image
+        if: steps.avd-cache.outputs.cache-hit == 'true'
+        env:
+          SYSTEM_IMAGE_PATH: ${{ steps.system-image.outputs.path }}
+        run: |
+          test -f "$SYSTEM_IMAGE_PATH/package.xml"
+          echo "Restored installed system image from cache: $SYSTEM_IMAGE_PATH"
 
       - name: create AVD and generate snapshot for caching
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
+          api-level: ${{ env.EMULATOR_API_LEVEL }}
+          target: ${{ env.EMULATOR_TARGET }}
+          arch: ${{ env.EMULATOR_ARCH }}
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           disable-animations: false
@@ -309,9 +327,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
+          api-level: ${{ env.EMULATOR_API_LEVEL }}
+          target: ${{ env.EMULATOR_TARGET }}
+          arch: ${{ env.EMULATOR_ARCH }}
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           disable-animations: true

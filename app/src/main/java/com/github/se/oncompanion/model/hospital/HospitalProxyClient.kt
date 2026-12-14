@@ -104,8 +104,9 @@ internal constructor(
 
   /**
    * Searches hospitals by [text], which must be explicit public hospital/location text only.
-   * Cancellation propagates; a search stopped by sign-out fails with an [IllegalStateException]
-   * ([SessionAccess.operation]).
+   * Unexpected recoverable transport failures return [HospitalProxyError.UNAVAILABLE] without
+   * retaining exception details. Cancellation and JVM errors propagate; a search stopped by
+   * sign-out fails with an [IllegalStateException] ([SessionAccess.operation]).
    */
   suspend fun search(text: String): HospitalProxyResult = SessionAccess.operation {
     withContext(dispatcher) {
@@ -167,6 +168,10 @@ internal constructor(
         HospitalProxyResult.Failure(HospitalProxyError.INVALID_RESPONSE)
       } catch (_: IllegalArgumentException) {
         HospitalProxyResult.Failure(HospitalProxyError.INVALID_RESPONSE)
+      } catch (_: Exception) {
+        // A late transport failure must not turn cancellation into service feedback.
+        currentCoroutineContext().ensureActive()
+        HospitalProxyResult.Failure(HospitalProxyError.UNAVAILABLE)
       }
 
   /**

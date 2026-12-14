@@ -16,7 +16,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsProperties.StateDescription
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -120,7 +124,7 @@ class AddSymptomScreenTest {
       BackHandler { events += "systemBack" }
       AddSymptomContent(
           uiState = uiState,
-          onBack = { events += "close" },
+          onBack = { events += "back" },
           onToggleType = { events += "type=$it" },
           onSelectStrengthOf = {
             events += "strengthOf=$it"
@@ -173,6 +177,10 @@ class AddSymptomScreenTest {
     scrolledTo(C.Tag.symptom_add_when).assert(hasText(text))
   }
 
+  /** A node TalkBack skips, as the text under the question repeats what the slider says. */
+  private val hiddenFromTalkBack =
+      SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility)
+
   /** Taps the strength track [x] pixels from its left edge, as computed from its size. */
   private fun tapTrack(x: androidx.compose.ui.test.TouchInjectionScope.() -> Float) {
     scrolledTo(C.Tag.symptom_add_intensity_track).performTouchInput { click(Offset(x(), centerY)) }
@@ -194,7 +202,7 @@ class AddSymptomScreenTest {
     composeTestRule.onNodeWithText(string(R.string.symptom_add_in_future)).assertDoesNotExist()
     node(C.Tag.symptom_add_other_name).assertDoesNotExist()
     node(C.Tag.symptom_add_save).assertIsNotEnabled()
-    node(C.Tag.symptom_add_close).assertIsEnabled()
+    node(C.Tag.symptom_add_back).assertContentDescriptionEquals("Back").assertIsEnabled()
 
     // Picked symptoms are selected, and enable Save
     show(empty.copy(types = listOf(SymptomType.PAIN, SymptomType.FEVER)))
@@ -208,16 +216,30 @@ class AddSymptomScreenTest {
   fun oneSymptom_asksHowStrongItIs_withoutChips_andShowsItsSeverity() {
     setContent(filled)
 
+    // Before it's set, the slider says how to rate it and, to TalkBack, that rating is optional
     scrolledTo(C.Tag.symptom_add_intensity_value)
-        .assertTextEquals(string(R.string.symptom_add_intensity_not_set))
+        .assertTextEquals(string(R.string.symptom_add_intensity_prompt))
+        .assert(hiddenFromTalkBack)
+    node(C.Tag.symptom_add_intensity)
+        .assert(
+            SemanticsMatcher.expectValue(StateDescription, "Optional rating from 1 to 10, not set")
+        )
     node(C.Tag.symptom_add_intensity_clear).assertDoesNotExist()
+    // Clear keeps its room unseen, and TalkBack doesn't offer it either
+    composeTestRule
+        .onNodeWithText(string(R.string.symptom_add_intensity_clear), useUnmergedTree = true)
+        .assertDoesNotExist()
     composeTestRule.onNodeWithText("How strong is your fatigue? (optional)").assertExists()
     node(C.Tag.symptomAddStrengthChip(SymptomType.FATIGUE.name)).assertDoesNotExist()
     node(C.Tag.symptom_add_overall).assertDoesNotExist()
 
     // Once set, it says how severe it is, and offers to clear it
     show(filled.copy(strengths = mapOf(SymptomType.FATIGUE to 6)))
-    scrolledTo(C.Tag.symptom_add_intensity_value).assertTextEquals("6/10 · Moderate")
+    scrolledTo(C.Tag.symptom_add_intensity_value)
+        .assertTextEquals("6/10 · Moderate")
+        .assert(hiddenFromTalkBack)
+    node(C.Tag.symptom_add_intensity)
+        .assert(SemanticsMatcher.expectValue(StateDescription, "6/10 · Moderate"))
     scrolledTo(C.Tag.symptom_add_intensity_clear).assertIsDisplayed()
   }
 
@@ -241,7 +263,7 @@ class AddSymptomScreenTest {
         .assertIsSelected()
     composeTestRule.onNodeWithText("How strong is your fatigue? (optional)").assertExists()
     node(C.Tag.symptom_add_intensity_value)
-        .assertTextEquals(string(R.string.symptom_add_intensity_not_set))
+        .assertTextEquals(string(R.string.symptom_add_intensity_prompt))
 
     node(C.Tag.symptomAddStrengthChip(SymptomType.NAUSEA.name)).performClick()
 
@@ -352,9 +374,11 @@ class AddSymptomScreenTest {
             filled.copy(date = today.minusDays(1)) to "$yesterday · 2:00 PM",
             // A day of another year shows the year
             filled.copy(date = LocalDate.of(2025, 10, 4)) to "Oct 4, 2025 · 2:00 PM",
-            // The time shown follows the state's now
-            empty.copy(now = today.atTime(9, 41)) to
+            // The time shown is when the form opened, however late it is now
+            empty.copy(startedAt = today.atTime(9, 41).atZone(zone)) to
                 "${string(R.string.symptom_journal_today)} · 9:41 AM",
+            empty.copy(now = today.atTime(14, 3)) to
+                "${string(R.string.symptom_journal_today)} · 2:00 PM",
         )
     setContent(empty)
     for ((state, shown) in cases) {
@@ -366,15 +390,15 @@ class AddSymptomScreenTest {
   }
 
   @Test
-  fun savingOrSaved_disablesClose_andSaving_showsTheSpinner_andDisablesSave() {
+  fun savingOrSaved_disablesBack_andSaving_showsTheSpinner_andDisablesSave() {
     setContent(filled.copy(save = SavePhase.SAVING))
 
     node(C.Tag.symptom_add_saving).assertIsDisplayed()
     node(C.Tag.symptom_add_save).assertIsNotEnabled()
-    node(C.Tag.symptom_add_close).assertIsNotEnabled()
+    node(C.Tag.symptom_add_back).assertIsNotEnabled()
 
     show(filled.copy(save = SavePhase.SAVED))
-    node(C.Tag.symptom_add_close).assertIsNotEnabled()
+    node(C.Tag.symptom_add_back).assertIsNotEnabled()
   }
 
   @Test
@@ -506,6 +530,21 @@ class AddSymptomScreenTest {
     node(C.Tag.symptom_add_save).assertIsFullyVisible()
   }
 
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-" + SMALL_PHONE, fontScale = 2f)
+  fun inFrenchAt200Percent_settingTheFirstStrength_doesntMoveTheSlider() {
+    // The prompt takes more lines than a value here: its room is kept once a value is set
+    setContent(filled)
+    val slider = scrolledTo(C.Tag.symptom_add_intensity)
+    val before = slider.getBoundsInRoot()
+
+    slider.performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
+
+    node(C.Tag.symptom_add_intensity_value).assertTextEquals("7/10 · Forte")
+    assertEquals(before, node(C.Tag.symptom_add_intensity).getBoundsInRoot())
+  }
+
   // ----- System Back -----
 
   @Test
@@ -530,9 +569,9 @@ class AddSymptomScreenTest {
     scrolledTo(C.Tag.symptom_add_intensity_clear).performClick()
     scrolledTo(C.Tag.symptom_add_notes).performTextInput("Hiccups")
     node(C.Tag.symptom_add_save).performClick()
-    node(C.Tag.symptom_add_close).performClick()
+    node(C.Tag.symptom_add_back).performClick()
 
-    assertEquals(listOf("type=NAUSEA", "clearStrength", "notes=Hiccups", "save", "close"), events)
+    assertEquals(listOf("type=NAUSEA", "clearStrength", "notes=Hiccups", "save", "back"), events)
   }
 
   @Test
@@ -550,9 +589,14 @@ class AddSymptomScreenTest {
     assertEquals(listOf("strength=1", "strength=8"), events)
   }
 
-  /** Where the slider draws the stop of [intensity], on a track [width] pixels wide. */
-  private fun androidx.compose.ui.test.TouchInjectionScope.stopX(intensity: Int): Float {
-    val inset = 8.dp.toPx()
+  /**
+   * Where the slider draws the stop of [intensity], on a track [width] pixels wide, or a point
+   * between two stops for a fractional one.
+   */
+  private fun androidx.compose.ui.test.TouchInjectionScope.stopX(intensity: Float): Float {
+    // Half the 24 dp round handle, stated here rather than read from the slider, so a change there
+    // shows up as a tap on the wrong stop
+    val inset = 12.dp.toPx()
     return inset + (intensity - 1) / 9f * (width - 2 * inset)
   }
 
@@ -563,10 +607,25 @@ class AddSymptomScreenTest {
     // The first, one in between, and the last
     for (stop in listOf(1, 4, 10)) {
       show(filled)
-      tapTrack { stopX(stop) }
+      tapTrack { stopX(stop.toFloat()) }
     }
 
     assertEquals(listOf("strength=1", "strength=4", "strength=10"), events)
+  }
+
+  @Test
+  fun tappingBetweenTwoStopsWhileNotSet_setsTheCloserOne() {
+    setContent(filled)
+
+    // Just before and just after halfway, at both ends of the track, where a wrong inset moves
+    // the stops the most
+    val taps = listOf(1.45f to 1, 1.55f to 2, 9.45f to 9, 9.55f to 10)
+    for ((between, _) in taps) {
+      show(filled)
+      tapTrack { stopX(between) }
+    }
+
+    assertEquals(taps.map { (_, closer) -> "strength=$closer" }, events)
   }
 
   @Test
@@ -574,7 +633,7 @@ class AddSymptomScreenTest {
     setContent(filled)
 
     scrolledTo(C.Tag.symptom_add_intensity_track).performTouchInput {
-      down(Offset(stopX(1), centerY))
+      down(Offset(stopX(1f), centerY))
       moveTo(Offset(width / 2f, centerY))
       moveTo(Offset(width.toFloat(), centerY))
       up()
@@ -589,7 +648,8 @@ class AddSymptomScreenTest {
 
   @Test
   fun tappingWhen_picksTheDay_thenTheTime_startingOnTheChosenOnes() {
-    setContent(filled)
+    // Opened at 2 PM and still open after midnight: the pickers start when the form opened
+    setContent(filled.copy(now = today.plusDays(1).atTime(0, 3)))
 
     scrolledTo(C.Tag.symptom_add_when).performClick()
     node(C.Tag.symptom_add_date_picker).assertExists()
@@ -798,8 +858,8 @@ class AddSymptomScreenTest {
     node(C.Tag.symptom_edit_not_found).assertDoesNotExist()
     node(C.Tag.symptom_add_notes).assertDoesNotExist()
     node(C.Tag.symptom_add_save).assertDoesNotExist()
-    node(C.Tag.symptom_add_close).performClick()
-    assertEquals("close", events.last())
+    node(C.Tag.symptom_add_back).performClick()
+    assertEquals("back", events.last())
   }
 
   @Test
@@ -812,7 +872,7 @@ class AddSymptomScreenTest {
     scrolledTo(C.Tag.symptom_add_overall)
         .assertTextEquals(string(R.string.symptom_add_overall_from_before, 4))
     node(C.Tag.symptom_add_intensity_value)
-        .assertTextEquals(string(R.string.symptom_add_intensity_not_set))
+        .assertTextEquals(string(R.string.symptom_add_intensity_prompt))
     assertWhen("${string(R.string.symptom_journal_yesterday)} · 9:12 AM")
     composeTestRule.onNodeWithText(string(R.string.symptom_add_date_time_hint)).assertDoesNotExist()
     scrolledTo(C.Tag.symptom_add_notes).assert(hasText("After lunch"))
@@ -936,20 +996,20 @@ class AddSymptomScreenTest {
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun landscape_keyboardOpen_saveAndCloseCanBeScrolledTo() {
+  fun landscape_keyboardOpen_saveAndBackCanBeScrolledTo() {
     setContent(filled)
     composeTestRule.showKeyboard(500)
 
     val save = scrolledTo(C.Tag.symptom_add_save)
     save.assertIsDisplayed().assertIsFullyVisible()
     save.assertIsAboveKeyboard(500)
-    scrolledTo(C.Tag.symptom_add_close).assertIsDisplayed().assertIsFullyVisible()
+    scrolledTo(C.Tag.symptom_add_back).assertIsDisplayed().assertIsFullyVisible()
   }
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
-  fun landscape_loadingErrorAndNotFound_keepTitleAndCloseOnScreen_withoutSave() {
+  fun landscape_loadingErrorAndNotFound_keepTitleAndBackOnScreen_withoutSave() {
     val editing = empty.copy(isEditing = true)
     val withoutForm =
         listOf(
@@ -959,7 +1019,7 @@ class AddSymptomScreenTest {
         )
     forEachState(withoutForm) {
       composeTestRule.onNodeWithText(string(R.string.symptom_edit_title)).assertIsFullyVisible()
-      node(C.Tag.symptom_add_close).assertIsFullyVisible()
+      node(C.Tag.symptom_add_back).assertIsFullyVisible()
       node(C.Tag.symptom_add_save).assertDoesNotExist()
     }
   }
@@ -1142,6 +1202,18 @@ class AddSymptomScreenTest {
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun landscape_largeText_strengthsCanBeReachedAndSet() = assertStrengthsReachableAtLargeText()
 
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscape_thePromptAndTheScale_areFullyVisible() {
+    setContent(filled)
+
+    scrolledTo(C.Tag.symptom_add_intensity_scale).assertIsFullyVisible()
+    scrolledTo(C.Tag.symptom_add_intensity_value)
+        .assertTextEquals(string(R.string.symptom_add_intensity_prompt))
+        .assertIsFullyVisible()
+  }
+
   // ----- Look (design: M2, "Log symptoms") -----
   // Native graphics, so texts have their real width (the default mode measures them almost 0 wide)
 
@@ -1149,14 +1221,10 @@ class AddSymptomScreenTest {
   private fun boundsOf(text: String) =
       composeTestRule.onNodeWithText(text, useUnmergedTree = true).getBoundsInRoot()
 
-  /** The bounds of the words Mild, Moderate and Severe, then of the track under them. */
+  /** The bounds of "1 · Mild", "Moderate" and "Severe ·\u00A010", then of the track over them. */
   private fun scaleBounds() =
-      listOf(
-              R.string.symptom_severity_mild,
-              R.string.symptom_severity_moderate,
-              R.string.symptom_severity_severe,
-          )
-          .map { boundsOf(string(it)) } + node(C.Tag.symptom_add_intensity_track).getBoundsInRoot()
+      listOf("1 · Mild", "Moderate", "Severe ·\u00A010").map { boundsOf(it) } +
+          node(C.Tag.symptom_add_intensity_track).getBoundsInRoot()
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -1173,8 +1241,16 @@ class AddSymptomScreenTest {
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun intensityScale_isMildModerateSevere_acrossTheTrack_withoutNumbers() {
+  fun intensityScale_isMildModerateSevere_acrossTheTrack_withOnlyItsEndsNumbered() {
+    // The same set or not, so the scale reads the same before and after rating
     setContent(filled)
+    for (state in listOf(filled, filled.copy(strengths = mapOf(SymptomType.FATIGUE to 6)))) {
+      show(state)
+      assertScaleAcrossTheTrack_withOnlyItsEndsNumbered()
+    }
+  }
+
+  private fun assertScaleAcrossTheTrack_withOnlyItsEndsNumbered() {
     val (mild, moderate, severe, track) = scaleBounds()
 
     // Start, middle and end of the track, in this order
@@ -1183,8 +1259,8 @@ class AddSymptomScreenTest {
     val middle = track.left + track.width / 2
     assertEquals(middle.value, (moderate.left + moderate.width / 2).value, 0.5f)
     assertTrue(mild.right <= moderate.left && moderate.right <= severe.left)
-    // The value above says what is picked: no number under each stop
-    for (number in 1..10) {
+    // The value above says what is picked: no number under the stops between the ends
+    for (number in 2..9) {
       composeTestRule
           .onNode(hasText(number.toString()), useUnmergedTree = true)
           .assertDoesNotExist()
@@ -1209,7 +1285,7 @@ class AddSymptomScreenTest {
     setContent(filled)
     val feeling = boundsOf(string(R.string.symptom_add_types))
     val chip = node(C.Tag.symptomAddType("FATIGUE")).getBoundsInRoot()
-    val severe = boundsOf(string(R.string.symptom_severity_severe))
+    val severe = boundsOf("Severe ·\u00A010")
     val whenQuestion = boundsOf(string(R.string.symptom_add_when))
 
     assertEquals(16f, feeling.left.value, 0.5f)

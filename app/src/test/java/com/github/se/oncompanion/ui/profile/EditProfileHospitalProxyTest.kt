@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 package com.github.se.oncompanion.ui.profile
@@ -41,6 +42,7 @@ import org.robolectric.annotation.GraphicsMode
  * the cooldown, and the field with the keyboard open.
  */
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class EditProfileHospitalProxyTest {
   @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
   private val previous = HospitalRepositoryProvider.repository
@@ -85,6 +87,7 @@ class EditProfileHospitalProxyTest {
     field().performScrollTo().performTextReplacement("Genève")
     compose.runOnIdle { assertTrue(fixture.requests.isEmpty()) }
     search()
+    compose.onNodeWithTag(C.Tag.hospital_results).performScrollTo()
     compose
         .onNodeWithTag(C.Tag.hospital_result)
         .performScrollTo()
@@ -94,7 +97,7 @@ class EditProfileHospitalProxyTest {
       assertEquals("Hôpital", model.uiState.value.hospital)
       assertEquals("proxy.example.invalid", fixture.requests.single().first.host)
     }
-    compose.onNodeWithTag(C.Tag.edit_profile_save).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.edit_profile_save).performClick()
     compose.waitUntil(5000) { profiles.profiles["proxy-patient"]?.hospital == "Hôpital" }
   }
 
@@ -114,7 +117,7 @@ class EditProfileHospitalProxyTest {
     compose.runOnIdle { assertEquals(1, fixture.requests.size) }
     field().performScrollTo().performTextReplacement("Manual hospital")
     compose.runOnIdle { assertEquals("Manual hospital", model.uiState.value.hospital) }
-    compose.onNodeWithTag(C.Tag.edit_profile_save).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.edit_profile_save).performClick()
     compose.waitUntil(5000) { profiles.profiles["proxy-patient"]?.hospital == "Manual hospital" }
   }
 
@@ -151,7 +154,8 @@ class EditProfileHospitalProxyTest {
     result.assertIsFullyVisible()
     result.assertIsAboveKeyboard(keyboardHeight)
     result.performClick()
-    val save = compose.onNodeWithTag(C.Tag.edit_profile_save).performScrollTo()
+    val save = compose.onNodeWithTag(C.Tag.edit_profile_save)
+    save.performScrollTo()
     save.assertIsFullyVisible()
     save.assertIsAboveKeyboard(keyboardHeight)
     save.performClick()
@@ -184,6 +188,7 @@ class EditProfileHospitalProxyTest {
     compose.waitUntil(5000) { runCatching { field().assertIsEnabled() }.isSuccess }
     field().performScrollTo().performTextReplacement("Genève")
     search()
+    compose.onNodeWithTag(C.Tag.hospital_results).performScrollTo()
     compose.onNodeWithTag(C.Tag.hospital_result).performScrollTo().performClick()
     compose.activityRule.scenario.recreate()
     compose.runOnUiThread {
@@ -250,11 +255,7 @@ class EditProfileHospitalProxyTest {
     field().performScrollTo().performTextReplacement("h".repeat(101))
     compose.runOnIdle { assertEquals(100, model.uiState.value.hospital.length) }
     field().performTextReplacement("Manual offline")
-    compose
-        .onNodeWithTag(C.Tag.edit_profile_save)
-        .performScrollTo()
-        .assertIsEnabled()
-        .performClick()
+    compose.onNodeWithTag(C.Tag.edit_profile_save).assertIsEnabled().performClick()
     compose.waitUntil(5000) { profiles.profiles["proxy-patient"]?.hospital == "Manual offline" }
     compose.runOnIdle { assertEquals(1, fixture.requests.size) }
   }

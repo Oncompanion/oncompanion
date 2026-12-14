@@ -1,3 +1,5 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.prescription.scan
@@ -67,7 +69,12 @@ class ScanViewModelTest {
     Dispatchers.setMain(dispatcher)
     cacheDir = temporaryFolder.newFolder("cache")
     viewModel =
-        ScanViewModel(ScanPhotoStore(cacheDir), tips, DraftPrescriptionFromScan(recognizer, clock))
+        ScanViewModel(
+            ScanPhotoStore(cacheDir),
+            tips,
+            draftFromScan = DraftPrescriptionFromScan(recognizer, clock),
+            noticeSettings = FakeScanNoticeSettings(),
+        )
   }
 
   @After
@@ -82,13 +89,23 @@ class ScanViewModelTest {
     // Closed with or without "Don't show this again": is it shown on the next scan?
     listOf(false to true, true to false).forEach { (dontShowAgain, shownNextTime) ->
       val settings = FakeScanTipSettings(showUprightTip = true)
-      val scan = ScanViewModel(ScanPhotoStore(cacheDir), settings)
+      val scan =
+          ScanViewModel(
+              ScanPhotoStore(cacheDir),
+              settings,
+              noticeSettings = FakeScanNoticeSettings(),
+          )
       assertTrue(scan.uiState.value.showUprightTip)
 
       scan.onUprightTipDismissed(dontShowAgain)
 
       assertFalse(scan.uiState.value.showUprightTip)
-      val next = ScanViewModel(ScanPhotoStore(cacheDir), settings)
+      val next =
+          ScanViewModel(
+              ScanPhotoStore(cacheDir),
+              settings,
+              noticeSettings = FakeScanNoticeSettings(),
+          )
       assertEquals("dontShowAgain=$dontShowAgain", shownNextTime, next.uiState.value.showUprightTip)
     }
   }
@@ -566,18 +583,6 @@ class ScanViewModelTest {
     assertTrue(recognizer.photos.isEmpty())
   }
 
-  @Test
-  fun failedCaptureMessageShown_isForgotten() =
-      runTest(dispatcher) {
-        cameraReady()
-        viewModel.capture { throw IOException("camera error") }
-        advanceUntilIdle()
-
-        viewModel.onMessageShown()
-
-        assertFalse(state.captureFailed)
-      }
-
   // ---- deleting the photo ----
 
   @Test
@@ -620,7 +625,15 @@ class ScanViewModelTest {
         val scoped =
             ViewModelProvider(
                 store,
-                viewModelFactory { initializer { ScanViewModel(ScanPhotoStore(cacheDir), tips) } },
+                viewModelFactory {
+                  initializer {
+                    ScanViewModel(
+                        ScanPhotoStore(cacheDir),
+                        tips,
+                        noticeSettings = FakeScanNoticeSettings(),
+                    )
+                  }
+                },
             )[ScanViewModel::class.java]
         scoped.onPermissionGranted()
         scoped.onCameraReady()
@@ -640,7 +653,15 @@ class ScanViewModelTest {
         val scoped =
             ViewModelProvider(
                 store,
-                viewModelFactory { initializer { ScanViewModel(ScanPhotoStore(cacheDir), tips) } },
+                viewModelFactory {
+                  initializer {
+                    ScanViewModel(
+                        ScanPhotoStore(cacheDir),
+                        tips,
+                        noticeSettings = FakeScanNoticeSettings(),
+                    )
+                  }
+                },
             )[ScanViewModel::class.java]
         scoped.onPermissionGranted()
         scoped.onCameraReady()
@@ -666,7 +687,8 @@ class ScanViewModelTest {
               ScanViewModel(
                   ScanPhotoStore(cacheDir),
                   tips,
-                  DraftPrescriptionFromScan(recognizer, clock),
+                  draftFromScan = DraftPrescriptionFromScan(recognizer, clock),
+                  noticeSettings = FakeScanNoticeSettings(),
               )
             }
           },
@@ -803,10 +825,59 @@ class ScanViewModelTest {
       }
 
   @Test
+  fun cameraLoss_discardsCaptureErrors_beforeDuringAndAfterRecovery() =
+      runTest(dispatcher) {
+        for (failureAt in listOf("before loss", "while unavailable", "after recovery")) {
+          cameraReady()
+          val finish = CompletableDeferred<Unit>()
+          viewModel.capture {
+            finish.await()
+            throw IOException("capture failed")
+          }
+          advanceUntilIdle()
+          if (failureAt == "before loss") {
+            finish.complete(Unit)
+            advanceUntilIdle()
+            assertTrue(state.captureFailed)
+          }
+
+          viewModel.onCameraUnavailable()
+          assertFalse(state.captureFailed)
+          if (failureAt == "while unavailable") {
+            finish.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(state.captureFailed)
+          }
+          viewModel.onCameraStarting()
+          viewModel.onCameraReady()
+          if (failureAt == "after recovery") {
+            finish.complete(Unit)
+            advanceUntilIdle()
+          }
+          assertFalse(failureAt, state.captureFailed)
+          assertTrue(state.canCapture)
+          assertTrue(photosOnDisk.isEmpty())
+        }
+      }
+
+  @Test
+  fun restartingTheCameraForRotation_preservesCaptureFeedback() =
+      runTest(dispatcher) {
+        cameraReady()
+        viewModel.capture { throw IOException("capture failed") }
+        advanceUntilIdle()
+
+        viewModel.onCameraStarting()
+        assertTrue(state.captureFailed)
+        viewModel.onCameraReady()
+        assertTrue(state.captureFailed)
+      }
+
+  @Test
   fun openingTheScreen_deletesPhotosLeftByAnEarlierScan() {
     val leftover = ScanPhotoStore(cacheDir).newPhotoFile().apply { writeText("old photo") }
 
-    ScanViewModel(ScanPhotoStore(cacheDir), tips)
+    ScanViewModel(ScanPhotoStore(cacheDir), tips, noticeSettings = FakeScanNoticeSettings())
 
     assertFalse(leftover.exists())
   }
