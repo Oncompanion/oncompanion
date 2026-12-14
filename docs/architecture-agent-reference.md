@@ -132,7 +132,9 @@ duplicate. SDK transactions are tracked separately because cancelling
 acknowledgement barrier for a closed queue, including writes from previous processes, rather
 than a pending-write query or a connectivity check. Freezing the gate (`SessionAccess.block()`)
 also resets `SyncStatus`, the app-wide "waiting to sync" state each `SessionAccess` call refreshes:
-a wait that answers after sign-out never shows on the next account's tabs.
+a wait that answers after sign-out never shows on the next account's tabs. Only a successful wait
+clears it: a failed or cancelled one (Firestore cancels waits when the signed-in user changes)
+keeps it pending and checks once more.
 
 Timeouts and failures preserve local changes and show **Stay signed in** (also Back/outside
 dismissal) and **Discard changes and sign out**. Staying reopens the operation gate and retains
