@@ -45,6 +45,7 @@ import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
 import com.github.se.oncompanion.model.planning.PlanningTiming
+import com.github.se.oncompanion.model.session.SyncState
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.DoseActions
@@ -112,6 +113,7 @@ data class PlanningActions(
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
  * @param bottomBar what the navigation shows on every tab: its tabs and the Prescriptions badge
  * @param onBack returns to the screen below; `null` on the patient's tab, which has no back
+ * @param syncStatus the app's sync status, for the line under the title while a change waits
  */
 @Composable
 fun PlanningScreen(
@@ -127,6 +129,7 @@ fun PlanningScreen(
     onReminderAccessChanged: () -> Unit = {},
     bottomBar: BottomBarUiState = BottomBarUiState(),
     onBack: (() -> Unit)? = null,
+    syncStatus: SyncState = SyncState.SYNCED,
 ) {
   val reminderNotice = reminderPermissions?.let {
     rememberReminderPermissionNotice(it, onAccessChanged = onReminderAccessChanged)
@@ -180,6 +183,7 @@ fun PlanningScreen(
         caregiverOf = caregiverOf,
         reminderNotice = reminderNotice,
         onBack = onBack,
+        syncStatus = syncStatus,
     )
   }
   // The doses sheet, shared with the Overview: only Done saves
@@ -215,6 +219,7 @@ internal fun openPlanningItem(
  *   tests
  * @param caregiverOf the first name of the patient a caregiver follows, `null` for a patient
  * @param onBack shows "← Alex's planning" in place of the "Planning" heading; `null` on the tab
+ * @param syncStatus the app's sync status, for the line under the title while a change waits
  */
 @Composable
 fun PlanningContent(
@@ -228,6 +233,7 @@ fun PlanningContent(
     caregiverOf: String? = null,
     reminderNotice: (@Composable () -> Unit)? = null,
     onBack: (() -> Unit)? = null,
+    syncStatus: SyncState = SyncState.SYNCED,
 ) {
   val locale = LocalConfiguration.current.locales[0]
   // Large text also needs the calendar to scroll so it cannot consume the agenda.
@@ -272,6 +278,7 @@ fun PlanningContent(
             switcherInBar = switcherInBar,
             onBack = onBack,
             onAdd = actions.onAddAppointment?.takeIf { addInBar }?.let { { it(state.addDate) } },
+            syncStatus = syncStatus,
         )
       },
       bottomBar = bottomBar,

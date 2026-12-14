@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.model.planning.*
+import com.github.se.oncompanion.model.session.SyncState
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
@@ -63,7 +64,20 @@ class PlanningLandscapeTest {
   @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
   fun smallLandscapeReclaimsHeaderSpace() = checkScrollableCalendar()
 
-  private fun checkScrollableCalendar() {
+  /** The line saying a change waits to sync, under the title, leaves Add and the calendar whole. */
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun landscapeWithAChangeWaitingToSync_keepsItsActions() =
+      checkScrollableCalendar(SyncState.PENDING)
+
+  /** The same on a small phone held sideways. */
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun smallLandscapeWithAChangeWaitingToSync_keepsItsActions() =
+      checkScrollableCalendar(SyncState.PENDING)
+
+  private fun checkScrollableCalendar(syncStatus: SyncState = SyncState.SYNCED) {
     var previous = 0
     var next = 0
     var today = 0
@@ -86,10 +100,13 @@ class PlanningLandscapeTest {
               ),
               bottomBar = navigationBar ?: {},
               now = day.atTime(12, 0).atZone(zone).toInstant(),
+              syncStatus = syncStatus,
           )
         }
       }
     }
+    if (syncStatus == SyncState.PENDING)
+        compose.onNodeWithTag(C.Tag.sync_status_line).assertIsFullyVisible()
     compose
         .onNodeWithTag(C.Tag.planning_list)
         .performScrollToNode(hasTestTag(C.Tag.planningItem(entries.last().key)))
@@ -189,8 +206,17 @@ class PlanningLandscapeTest {
   @Test
   @Config(qualifiers = "fr-$LANDSCAPE_PHONE")
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun largeFontErrorKeepsCachedRowsAndCalendarReachable() {
+  fun largeFontErrorKeepsCachedRowsAndCalendarReachable() = checkLargeFontError()
+
+  /** The same with the longer French line saying a change waits to sync under the title. */
+  @Test
+  @Config(qualifiers = "fr-$LANDSCAPE_PHONE")
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun largeFontWithAChangeWaitingToSync_keepsItsActions() = checkLargeFontError(SyncState.PENDING)
+
+  private fun checkLargeFontError(syncStatus: SyncState = SyncState.SYNCED) {
     var retries = 0
+    var added = 0
     var previous = 0
     var next = 0
     var today = 0
@@ -202,9 +228,17 @@ class PlanningLandscapeTest {
                 state().copy(hasError = true),
                 day,
                 zone,
-                PlanningActions({}, { previous++ }, { next++ }, { today++ }, { retries++ }, {}),
+                PlanningActions(
+                    {},
+                    { previous++ },
+                    { next++ },
+                    { today++ },
+                    { retries++ },
+                    { added++ },
+                ),
                 bottomBar = navigationBar ?: {},
                 now = day.atTime(12, 0).atZone(zone).toInstant(),
+                syncStatus = syncStatus,
             )
           }
         }
@@ -224,7 +258,12 @@ class PlanningLandscapeTest {
     compose.onNodeWithTag(last).assertIsFullyVisible()
     // The rail scrolls when its tabs are taller than the window
     compose.onNodeWithTag(Tab.PLANNING.testTag).performScrollTo().assertIsFullyVisible()
-    assertEquals(listOf(1, 1, 1, 1), listOf(previous, next, today, retries))
+    compose.onNodeWithTag(C.Tag.planning_add).also { it.assertIsFullyVisible() }.performClick()
+    if (syncStatus == SyncState.PENDING) {
+      compose.onNodeWithTag(C.Tag.planning_list).performScrollToIndex(0)
+      compose.onNodeWithTag(C.Tag.sync_status_line).assertIsFullyVisible()
+    }
+    assertEquals(listOf(1, 1, 1, 1, 1), listOf(previous, next, today, retries, added))
   }
 
   /** Revoking access hides entries but keeps the calendar usable in landscape. */

@@ -3,8 +3,10 @@
 
 package com.github.se.oncompanion.ui.common
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,6 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import com.github.se.oncompanion.model.session.SyncState
+import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
 import java.time.LocalTime
 
@@ -26,6 +30,8 @@ import java.time.LocalTime
  * @param navigationIcon the back arrow, or a close button that exits a temporary mode
  * @param time the time whose light the sky shows; now by default
  * @param windowInsets the insets the bar keeps clear, e.g. none when it scrolls with a short form
+ * @param syncStatus on a main tab, the app's sync status: the band grows to show [SyncStatusLine]
+ *   under the title while a change waits to sync
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,23 +42,31 @@ fun LakeTopAppBar(
     time: LocalTime = remember { LocalTime.now() },
     actions: @Composable RowScope.() -> Unit = {},
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+    syncStatus: SyncState = SyncState.SYNCED,
 ) {
   val onHorizon = MaterialTheme.lakeColors.onHorizon
   PaperLakeBand(time, modifier) {
-    // Transparent, so the sky shows behind the title
-    TopAppBar(
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = navigationIcon,
-        actions = actions,
-        windowInsets = windowInsets,
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent,
-                titleContentColor = onHorizon,
-                navigationIconContentColor = onHorizon,
-                actionIconContentColor = onHorizon,
-            ),
-    )
+    Column {
+      // Transparent, so the sky shows behind the title
+      TopAppBar(
+          title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+          navigationIcon = navigationIcon,
+          actions = actions,
+          windowInsets = windowInsets,
+          colors =
+              TopAppBarDefaults.topAppBarColors(
+                  containerColor = Color.Transparent,
+                  scrolledContainerColor = Color.Transparent,
+                  titleContentColor = onHorizon,
+                  navigationIconContentColor = onHorizon,
+                  actionIconContentColor = onHorizon,
+              ),
+      )
+      // Above the waterline, which the band keeps at its bottom
+      SyncStatusLine(
+          syncStatus,
+          Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg),
+      )
+    }
   }
 }

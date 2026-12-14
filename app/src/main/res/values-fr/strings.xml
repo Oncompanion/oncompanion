@@ -1156,6 +1156,7 @@
 
     <!-- Shared messages -->
     <string name="rejected_write_message">Une modification n’a pas pu être enregistrée et a été annulée</string>
+    <string name="sync_status_pending">Enregistré sur ce téléphone. La synchronisation se fera une fois en ligne.</string>
     <string name="snackbar_dismiss">Fermer</string>
     <string name="field_error">Saisie non valide</string>
     <string name="edited_by">Modifié par %1$s</string>
