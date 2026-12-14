@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -286,6 +287,10 @@ class SymptomDetailScreenTest {
       for (line in 0 until layout.lineCount - 1) {
         assertEquals("$label, line $line", ' ', label[layout.getLineEnd(line) - 1])
       }
+      // The icon beside it stays whole too
+      composeTestRule
+          .onNodeWithTag(C.Tag.symptomIcon(type.name), useUnmergedTree = true)
+          .assertIsFullyVisible()
     }
   }
 
@@ -312,6 +317,29 @@ class SymptomDetailScreenTest {
     )
 
     composeTestRule.assertTextInside("Fatigue, Headache", C.Tag.symptom_detail_screen)
+  }
+
+  @Test
+  fun eachSymptom_hasItsIcon_beforeItsName() {
+    val types = listOf(SymptomType.PAIN, SymptomType.OTHER, SymptomType.NAUSEA)
+    setContent(loaded.copy(entry = fatigue.copy(types = types, otherName = "Hiccups")))
+
+    for ((type, name) in types.zip(listOf("Pain", "Hiccups", "Nausea"))) {
+      val icon =
+          composeTestRule
+              .onNodeWithTag(C.Tag.symptomIcon(type.name), useUnmergedTree = true)
+              .assertIsDisplayed()
+              .getBoundsInRoot()
+      val label =
+          composeTestRule
+              .onNode(
+                  hasText(name) and hasAnyAncestor(hasTestTag(C.Tag.symptom_detail_symptoms)),
+                  useUnmergedTree = true,
+              )
+              .getBoundsInRoot()
+      assertTrue("$name's icon comes first", icon.right <= label.left)
+      assertTrue("$name's icon is on its line", icon.top < label.bottom && label.top < icon.bottom)
+    }
   }
 
   @Test
