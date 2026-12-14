@@ -8,6 +8,8 @@ import com.github.se.oncompanion.model.reminder.ReminderCleanup
 import com.github.se.oncompanion.model.reminder.ReminderCleanupProvider
 import com.github.se.oncompanion.model.session.LocalSessionRepository
 import com.github.se.oncompanion.model.session.LocalSessionRepositoryProvider
+import com.github.se.oncompanion.model.session.RejectedWrites
+import com.github.se.oncompanion.model.session.RejectedWritesProvider
 import com.github.se.oncompanion.model.session.SessionAccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +50,16 @@ enum class SignOutState {
   COMPLETE,
 }
 
-/** Coordinates bounded synchronization and fail-closed cleanup outside screen lifetimes. */
+/**
+ * Coordinates bounded synchronization and fail-closed cleanup outside screen lifetimes.
+ *
+ * @param auth the account whose credentials are removed
+ * @param local the store frozen, synchronized and cleared before the next session
+ * @param scope survives disposal of the screen that started sign-out
+ * @param timeoutMillis bounds synchronization and individual cleanup stages
+ * @param reminders cancels the account's tracked alarms and receipts
+ * @param rejectedWrites the shared counter reset after cleanup, independently of the snackbar
+ */
 class SignOut(
     private val auth: AuthRepository = AuthRepositoryProvider.repository,
     private val local: LocalSessionRepository = LocalSessionRepositoryProvider.repository,
@@ -56,6 +67,7 @@ class SignOut(
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val timeoutMillis: Long = 10_000,
     private val reminders: ReminderCleanup = ReminderCleanupProvider.cleanup,
+    private val rejectedWrites: RejectedWrites = RejectedWritesProvider.rejectedWrites,
 ) {
   private val mutableState = MutableStateFlow(SignOutState.IDLE)
   /** Current phase; only COMPLETE represents successful cleanup. */
@@ -181,6 +193,8 @@ class SignOut(
         failure = error
       }
       failure?.let { throw it }
+      // Old write callbacks can report while Firestore is being terminated; no UI owner may remain.
+      rejectedWrites.forget()
       recovery.setPending(false)
       local.reopen()
       expectedUid = null
