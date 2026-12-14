@@ -464,11 +464,10 @@ private fun numberAt(words: List<String>, i: Int, vocabulary: SpokenVocabulary):
     words.getOrNull(i)?.let { it.toIntOrNull() ?: vocabulary.numbers[it] }
 
 /**
- * How many words minutes said as a number at [i] take, and the minutes, up to 59: a number in words
- * may take two ("vingt-cinq", "twenty five", "dix-sept"). Returns `null` if no such number starts
- * there.
+ * How many words a number said at [i] takes, and the number: a number in words may take two
+ * ("vingt-cinq", "twenty five", "dix-sept"). Returns `null` if no number starts there.
  */
-private fun minutesNumberAt(
+private fun spokenNumberAt(
     words: List<String>,
     i: Int,
     vocabulary: SpokenVocabulary,
@@ -477,9 +476,12 @@ private fun minutesNumberAt(
   val tens = words[i] in vocabulary.numbers && number >= 10 && number % 10 == 0
   // "vingt dix fois" is 20 and a count, not 30
   val units = vocabulary.numbers[words.getOrNull(i + 1)]?.takeIf { it < 10 }
-  val (length, minutes) = if (tens && units != null) 2 to number + units else 1 to number
-  return if (minutes <= 59) length to minutes else null
+  return if (tens && units != null) 2 to number + units else 1 to number
 }
+
+/** [spokenNumberAt], for minutes: `null` above 59. */
+private fun minutesNumberAt(words: List<String>, i: Int, vocabulary: SpokenVocabulary) =
+    spokenNumberAt(words, i, vocabulary)?.takeIf { it.second <= 59 }
 
 /**
  * When the symptom was felt, from [words] said at [now]: a duration ago ("2 hours ago"), a day
@@ -637,12 +639,13 @@ private class SpokenWhen(
             else -> hours * 60 + extra.toLong() to 1
           }
         } else {
-          val count =
-              numberAt(words, i, vocabulary)
-                  ?: (if (word in vocabulary.articles) 1 else return null)
-          when (words.getOrNull(i + 1)) {
-            in vocabulary.minuteUnits -> count.toLong() to 2
-            in vocabulary.hourUnits -> hoursAt(i, count.toLong(), 2)
+          // "twenty five minutes", "an hour"
+          val (said, count) =
+              spokenNumberAt(words, i, vocabulary)
+                  ?: (if (word in vocabulary.articles) 1 to 1 else return null)
+          when (words.getOrNull(i + said)) {
+            in vocabulary.minuteUnits -> count.toLong() to said + 1
+            in vocabulary.hourUnits -> hoursAt(i, count.toLong(), said + 1)
             else -> return null
           }
         }
