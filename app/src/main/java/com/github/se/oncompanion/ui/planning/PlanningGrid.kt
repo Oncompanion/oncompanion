@@ -25,11 +25,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -339,7 +339,7 @@ private fun GridDayHeader(
       modifier.clearAndSetSemantics {
         contentDescription = description
         heading()
-        this[SemanticsProperties.TestTag] = C.Tag.planningGridDayHeader(date.toString())
+        testTag = C.Tag.planningGridDayHeader(date.toString())
       },
       horizontalAlignment = Alignment.CenterHorizontally,
   ) {
