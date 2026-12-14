@@ -271,7 +271,7 @@ See the [Firebase Android lifecycle reference](https://firebase.google.com/docs/
 /events/{id}                          Ligue events, read: signed in, write: nobody from the app
 ```
 
-Care-circle members read a patient's data through rules that check `/users/{uid}/circle/{request.auth.uid}`. Staff status comes from a custom claim set by the team, never from a field users can write.
+Care-circle members read a patient's data through rules that check `/users/{uid}/circle/{request.auth.uid}`.
 
 **What each permission unlocks.** Each `CarePermission` the patient turns on for a member lets that member read exactly one collection of the patient's, with `get` and with queries (`canRead` in `firestore.rules`):
 
