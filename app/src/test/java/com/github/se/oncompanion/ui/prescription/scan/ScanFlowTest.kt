@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -114,7 +115,8 @@ class ScanFlowTest {
       compose.onNodeWithTag(Tab.PRESCRIPTIONS.testTag).performClick()
       compose.onNodeWithTag(C.Tag.prescriptions_scan_button).performClick()
     }
-    // The tip to hold the phone upright shows first, as on a first scan
+    compose.onNodeWithTag(C.Tag.prescription_scan_notice_accept).performScrollTo().performClick()
+    // The independent tip follows acknowledgment, as on a first scan
     waitFor(hasTestTag(C.Tag.prescription_scan_tip_got_it))
     compose.onNodeWithTag(C.Tag.prescription_scan_tip_got_it).performClick()
     waitFor(hasTestTag(C.Tag.prescription_scan_capture_button) and isEnabled())

@@ -1378,16 +1378,20 @@ class AppNavHostTest {
     val forms =
         mapOf(
             HelpAction.LOG_SYMPTOM to C.Tag.symptom_add_screen,
-            HelpAction.ADD_PRESCRIPTION to C.Tag.prescription_scan_screen,
+            HelpAction.ADD_PRESCRIPTION to C.Tag.prescription_scan_notice,
             HelpAction.ADD_APPOINTMENT to C.Tag.appointment_screen,
         )
     for ((action, form) in forms) {
       helpAnne(action)
       waitForTag(form)
 
-      // Back on the scan screen first closes its tip: it is left by its close button
-      if (form == C.Tag.prescription_scan_screen) {
-        composeTestRule.onNodeWithTag(C.Tag.prescription_scan_close_button).performClick()
+      // A caregiver sees the same notice before any camera access.
+      if (form == C.Tag.prescription_scan_notice) {
+        composeTestRule.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
+        composeTestRule
+            .onNodeWithTag(C.Tag.prescription_scan_notice_back)
+            .performScrollTo()
+            .performClick()
       } else {
         Espresso.pressBack()
       }
@@ -3454,6 +3458,10 @@ class AppNavHostTest {
 
   /** Refuses the camera in Android's permission dialog, which the scan screen opened. */
   private fun refuseCamera() {
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescription_scan_notice_accept)
+        .performScrollTo()
+        .performClick()
     // The scan screen asks once its tip to hold the phone upright is closed
     composeTestRule.onNodeWithTag(C.Tag.prescription_scan_tip_got_it).performClick()
     composeTestRule.waitForIdle()
@@ -3476,15 +3484,15 @@ class AppNavHostTest {
 
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_scan_button).performClick()
 
-    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_screen).assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_notice).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_screen).assertDoesNotExist()
     composeTestRule.runOnIdle {
       assertEquals(Screen.PRESCRIPTION_SCAN, NavigationActions(navController).currentRoute())
     }
 
-    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_close_button).performClick()
+    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_notice_back).performClick()
     composeTestRule.onNodeWithTag(C.Tag.prescriptions_screen).assertIsDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
+    composeTestRule.onNodeWithTag(C.Tag.prescription_scan_notice).assertDoesNotExist()
     composeTestRule.runOnIdle {
       assertEquals(Screen.PRESCRIPTIONS, NavigationActions(navController).currentRoute())
     }

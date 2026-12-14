@@ -20,6 +20,7 @@ import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.hospital.HospitalRepositoryProvider
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsPreferences
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsProvider
+import com.github.se.oncompanion.model.medication.scan.ScanNoticeSettingsProvider
 import com.github.se.oncompanion.model.planning.PlanningViewRepositoryPreferences
 import com.github.se.oncompanion.model.planning.PlanningViewRepositoryProvider
 import com.github.se.oncompanion.model.reminder.ReminderNotifications
@@ -70,6 +71,8 @@ class MainActivity : AppCompatActivity() {
     PlanningViewRepositoryProvider.repository =
         PlanningViewRepositoryPreferences(getSharedPreferences("planning_view", MODE_PRIVATE))
     SignOutProvider.signOut.register(ForgetPlanningViews)
+    ScanNoticeSettingsProvider.install(applicationContext)
+    SignOutProvider.signOut.register(ScanNoticeSettingsProvider)
     // Never restore an authenticated navigation stack after interrupted or completed sign-out.
     val restore =
         !journal.pending &&

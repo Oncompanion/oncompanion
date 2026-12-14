@@ -36,6 +36,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.domain.reminder.AppointmentReminderSync
 import com.github.se.oncompanion.domain.reminder.MedicationReminderSync
 import com.github.se.oncompanion.domain.reminder.ReconcileAppointmentReminders
@@ -47,6 +48,7 @@ import com.github.se.oncompanion.model.appointment.*
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
 import com.github.se.oncompanion.model.medication.Prescription
+import com.github.se.oncompanion.model.medication.scan.ScanNoticeSettingsProvider
 import com.github.se.oncompanion.model.reminder.*
 import com.github.se.oncompanion.model.settings.AppearancePreference
 import com.github.se.oncompanion.model.settings.DateFormatPreference
@@ -147,6 +149,47 @@ class M1EndToEndTest {
     SettingsRepositoryProvider.repository.setTimeFormat(TimeFormatPreference.FOLLOW_DEVICE)
     EmulatorTestData.signOut()
     runCatching { EmulatorTestData.deleteRawDocument("events/$ligueEvent") }
+  }
+
+  @Test
+  fun scanNotice_precedesCamera_worksOffline_andReturnsAfterSignOut() {
+    val context = compose.activity.applicationContext
+    ScanNoticeSettingsProvider.install(context)
+    SignOutProvider.signOut.register(ScanNoticeSettingsProvider)
+    try {
+      InstrumentationRegistry.getInstrumentation()
+          .uiAutomation
+          .grantRuntimePermission(context.packageName, Manifest.permission.CAMERA)
+      ui.startApp(signIn)
+      signInAndOnboard(firstName = "Sam")
+      ui.open(Tab.PRESCRIPTIONS.testTag, hasTestTag(C.Tag.prescriptions_scan_button))
+      runBlocking { FirebaseEmulator.firestore.disableNetwork().await() }
+      try {
+        ui.open(C.Tag.prescriptions_scan_button, hasTestTag(C.Tag.prescription_scan_notice))
+        compose.onNodeWithTag(C.Tag.prescription_scan_tip).assertDoesNotExist()
+        compose.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
+        ui.open(C.Tag.prescription_scan_notice_back, hasTestTag(C.Tag.prescriptions_scan_button))
+        ui.open(C.Tag.prescriptions_scan_button, hasTestTag(C.Tag.prescription_scan_notice))
+        ui.open(C.Tag.prescription_scan_notice_accept, hasTestTag(C.Tag.prescription_scan_tip))
+        ui.open(C.Tag.prescription_scan_tip_got_it, hasTestTag(C.Tag.prescription_scan_screen))
+        ui.waitFor(hasTestTag(C.Tag.prescription_scan_screen))
+        ui.open(C.Tag.prescription_scan_close_button, hasTestTag(C.Tag.prescriptions_scan_button))
+        ui.open(C.Tag.prescriptions_scan_button, hasTestTag(C.Tag.prescription_scan_tip))
+        compose.onNodeWithTag(C.Tag.prescription_scan_notice).assertDoesNotExist()
+      } finally {
+        runBlocking { FirebaseEmulator.firestore.enableNetwork().await() }
+      }
+      ui.open(C.Tag.prescription_scan_tip_got_it, hasTestTag(C.Tag.prescription_scan_screen))
+      ui.open(C.Tag.prescription_scan_close_button, hasTestTag(C.Tag.prescriptions_scan_button))
+      ui.open(Tab.OVERVIEW.testTag, hasTestTag(C.Tag.overview_shortcut_profile))
+      ui.open(C.Tag.overview_shortcut_profile, hasTestTag(C.Tag.profile_sign_out))
+      signOut()
+      ui.open(C.Tag.google_sign_in_button, hasTestTag(C.Tag.overview_greeting))
+      ui.open(Tab.PRESCRIPTIONS.testTag, hasTestTag(C.Tag.prescriptions_scan_button))
+      ui.open(C.Tag.prescriptions_scan_button, hasTestTag(C.Tag.prescription_scan_notice))
+    } finally {
+      SignOutProvider.signOut.unregister(ScanNoticeSettingsProvider)
+    }
   }
 
   @Test
