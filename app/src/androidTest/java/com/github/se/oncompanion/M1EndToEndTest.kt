@@ -626,6 +626,80 @@ class M1EndToEndTest {
     }
   }
 
+  /** A caregiver's medication reminder opens the prescription the patient shares with them. */
+  @Test
+  fun caregiverMedicationReminder_opensThePatientsPrescription() {
+    val context = compose.activity.applicationContext
+    installReminderRuntime(context)
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    if (Build.VERSION.SDK_INT >= 33)
+        instrumentation.uiAutomation.grantRuntimePermission(
+            context.packageName,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
+    if (Build.VERSION.SDK_INT >= 31)
+        instrumentation.uiAutomation
+            .executeShellCommand("appops set ${context.packageName} SCHEDULE_EXACT_ALARM allow")
+            .use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+    val patient = "reminder-patient-$run"
+    val owner = runBlocking {
+      val caregiver = EmulatorTestData.createUser("caregiver-medication-reminder")
+      EmulatorTestData.createProfile("CAREGIVER", "Sam")
+      EmulatorTestData.createRawDocument(
+          "users/$patient/circle",
+          caregiver,
+          """{"firstName":{"stringValue":"Sam"},"permissions":{"arrayValue":{"values":[{"stringValue":"PRESCRIPTIONS"}]}}}""",
+      )
+      EmulatorTestData.createRawDocument(
+          "users/$caregiver/patients",
+          patient,
+          """{"patientFirstName":{"stringValue":"Alex"}}""",
+      )
+      // The app drops a medication without a start date, and a prescription without medications
+      EmulatorTestData.createRawDocument(
+          "users/$patient/prescriptions",
+          "rx",
+          """{"prescribedOn":{"timestampValue":"${Instant.now()}"},"createdAt":{"timestampValue":"${Instant.now()}"},"medications":{"arrayValue":{"values":[{"mapValue":{"fields":{"id":{"stringValue":"med"},"name":{"stringValue":"Fictional tablet"},"dosage":{"stringValue":"1 tablet"},"startDate":{"timestampValue":"${Instant.now()}"}}}}]}},"confirmation":{"stringValue":"CONFIRMED"}}""",
+      )
+      caregiver
+    }
+    // Scheduled for now, so Android rings it at once
+    val key = ReminderKey(owner, "caregiver-medication", "$patient/rx/med@2030-01-01T09:00")
+    ReminderSchedulerProvider.scheduler.schedule(
+        Reminder(key, Instant.now(), "Alex · Fictional tablet", "1 tablet")
+    )
+    val manager = context.getSystemService(NotificationManager::class.java)
+    val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
+    var opened: android.app.Activity? = null
+    try {
+      context.startActivity(
+          android.content
+              .Intent(context, MainActivity::class.java)
+              .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+      )
+      opened = instrumentation.waitForMonitorWithTimeout(monitor, 10_000)
+      assertTrue(opened != null)
+      compose.waitUntil(15_000) {
+        manager.activeNotifications.any { it.tag == key.uri().toString() }
+      }
+      manager.activeNotifications
+          .single { it.tag == key.uri().toString() }
+          .notification
+          .contentIntent
+          .send()
+      ui.waitFor(
+              hasTestTag(C.Tag.prescription_detail_content) and
+                  hasAnyDescendant(hasText("Fictional tablet")),
+              failure = "The caregiver reminder must open the patient's prescription",
+          )
+          .assertIsDisplayed()
+    } finally {
+      ReminderSchedulerProvider.scheduler.cancel(key)
+      opened?.let { activity -> instrumentation.runOnMainSync { activity.finish() } }
+      instrumentation.removeMonitor(monitor)
+    }
+  }
+
   /**
    * A confirmation delivers an event reminder and its Android tap opens the existing event page.
    */

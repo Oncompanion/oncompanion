@@ -16,6 +16,7 @@ import com.github.se.oncompanion.domain.reminder.CaregiverAppointmentReminderAcc
 import com.github.se.oncompanion.domain.reminder.CaregiverAppointmentRemindersProvider
 import com.github.se.oncompanion.domain.reminder.CaregiverEventReminderAccess
 import com.github.se.oncompanion.domain.reminder.CaregiverEventRemindersProvider
+import com.github.se.oncompanion.domain.reminder.CaregiverMedicationReminderAccess
 import com.github.se.oncompanion.domain.reminder.CaregiverMedicationRemindersProvider
 import com.github.se.oncompanion.domain.reminder.EventReminderSync
 import com.github.se.oncompanion.domain.reminder.EventRemindersProvider
@@ -96,6 +97,8 @@ constructor(
         CaregiverEventRemindersProvider.coordinator,
     private val caregiverEventAccess: CaregiverEventReminderAccess =
         CaregiverEventReminderAccess(auth, profiles),
+    private val caregiverMedicationAccess: CaregiverMedicationReminderAccess =
+        CaregiverMedicationReminderAccess(auth, profiles),
 ) : ViewModel(), SessionMemory {
   private val mutable = MutableStateFlow(RemindersUiState())
   /** Current scheduling outcome and a one-shot navigation target. */
@@ -168,6 +171,8 @@ constructor(
                         caregiverAccess.observe(user.uid, wanted.id)
                     ReminderTarget.Kind.CAREGIVER_EVENT ->
                         caregiverEventAccess.observe(user.uid, wanted.id)
+                    ReminderTarget.Kind.CAREGIVER_PRESCRIPTION ->
+                        caregiverMedicationAccess.observe(user.uid, wanted.id)
                     else -> null
                   }
               if (access != null) {

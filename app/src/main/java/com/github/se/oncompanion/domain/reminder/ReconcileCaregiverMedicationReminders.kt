@@ -279,5 +279,16 @@ class ReconcileCaregiverMedicationReminders(
      * Apart from the patient's [ReconcileMedicationReminders.FEATURE], so their keys never meet.
      */
     const val FEATURE = "caregiver-medication"
+
+    /**
+     * The patient and prescription, as `patient/prescription`, that a caregiver's medication
+     * reminder's [ReminderKey.itemId] is about, or `null` when it isn't one.
+     */
+    fun prescriptionOf(itemId: String): String? =
+        itemId
+            .substringBefore('@')
+            .split('/')
+            .takeIf { it.size == 3 && it.none(String::isBlank) }
+            ?.let { (patient, prescription) -> "$patient/$prescription" }
   }
 }

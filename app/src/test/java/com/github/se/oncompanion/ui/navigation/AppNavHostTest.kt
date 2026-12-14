@@ -34,6 +34,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -471,6 +472,76 @@ class AppNavHostTest {
       assertEquals(Screen.OVERVIEW, navController.currentDestination?.route)
       assertEquals(null, navController.previousBackStackEntry)
     }
+  }
+
+  @Test
+  fun caregiverMedicationReminder_selectsItsPatient_thenOpensTheirPrescription() =
+      openCaregiverMedicationReminder(anotherPatientOpen = false)
+
+  @Test
+  fun caregiverMedicationReminder_replacesTheOpenPatient_evenWithTheSamePrescriptionId() =
+      openCaregiverMedicationReminder(anotherPatientOpen = true)
+
+  private fun openCaregiverMedicationReminder(anotherPatientOpen: Boolean) {
+    val (auth, invites, circles) =
+        followingCaregiver(
+            "p-anne" to "Anne",
+            "p-paul" to "Paul",
+            shared = setOf(CarePermission.PRESCRIPTIONS),
+        )
+    val day = LocalDate.of(2026, 9, 29)
+    // Both patients have a prescription "rx": only the medication tells whose is open
+    fun rx(medication: String) =
+        Prescription(
+            id = "rx",
+            prescribedOn = day,
+            medications = listOf(Medication("med", "rx", medication, startDate = day)),
+            confirmation = PrescriptionConfirmation.CONFIRMED,
+        )
+    var consumed = false
+    setNavHost(
+        Route.WHOSE_CARE,
+        careCircleRepository = circles,
+        careCircleInviteRepository = invites,
+        authRepository = auth,
+        medicationRepository =
+            FakeMedicationRepository().apply {
+              seed("p-paul", rx("Ondansetron"))
+              seed("p-anne", rx("Dexamethasone"))
+            },
+        onReminderHandled = { !consumed.also { consumed = true } },
+    )
+    if (anotherPatientOpen) {
+      waitForTag(C.Tag.whoseCarePatient("p-anne"))
+      composeTestRule.onNodeWithTag(C.Tag.whoseCarePatient("p-anne")).performClick()
+      waitForTag(C.Tag.caregiver_overview_screen)
+      composeTestRule.runOnIdle {
+        NavigationActions(navController).navigateTo(Screen.prescriptionDetail("rx"))
+      }
+      waitForTag(C.Tag.prescription_detail_content)
+      composeTestRule.onAllNodesWithText("Dexamethasone").onFirst().assertIsDisplayed()
+    }
+    composeTestRule.runOnIdle {
+      queuedReminder =
+          ReminderTarget(ReminderTarget.Kind.CAREGIVER_PRESCRIPTION, "p-paul/rx", "Paul")
+    }
+    composeTestRule.waitUntil(5_000) {
+      composeTestRule.onAllNodesWithText("Ondansetron").fetchSemanticsNodes().isNotEmpty()
+    }
+    // The detail's title and its medication list both name it
+    composeTestRule.onAllNodesWithText("Ondansetron").onFirst().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Dexamethasone").assertDoesNotExist()
+    composeTestRule.runOnIdle {
+      assertEquals(Screen.PRESCRIPTION_DETAIL, navController.currentDestination?.route)
+      assertTrue(consumed)
+      NavigationActions(navController).goBack()
+    }
+    waitForTag(C.Tag.caregiver_overview_screen)
+    composeTestRule
+        .onNodeWithTag(C.Tag.caregiver_overview_day_title)
+        .assertTextContains(context.getString(R.string.caregiver_overview_day, "Paul"))
+    // Back never returns to Anne's screens
+    composeTestRule.runOnIdle { assertEquals(null, navController.previousBackStackEntry) }
   }
 
   @Test
