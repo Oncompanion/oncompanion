@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -37,6 +38,8 @@ import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertTextIsNotClipped
 import com.github.se.oncompanion.ui.navigation.NavigationActions
+import com.github.se.oncompanion.ui.theme.OnPrimaryDark
+import com.github.se.oncompanion.ui.theme.OnPrimaryLight
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.PrimaryDark
 import com.github.se.oncompanion.ui.theme.PrimaryLight
@@ -253,29 +256,23 @@ class PlanningThreeDaysTest {
 
   // Today's date disc
 
-  /** Each day's header in a week around [date], with its count of [primary]-colored pixels. */
-  private fun primaryPixelsPerDay(
-      primary: Color,
-      darkTheme: Boolean,
-      fontScale: Float,
-  ): Map<LocalDate, Int> {
+  /** Each day's header in a week around [date], as drawn. */
+  private fun weekHeaders(darkTheme: Boolean, fontScale: Float): Map<LocalDate, PixelMap> {
     val week = PlanningPeriod.of(PlanningView.WEEK, date)
     render(threeDays().copy(period = week), fontScale, darkTheme)
     return generateSequence(week.start) { it.plusDays(1) }
         .takeWhile { it < week.end }
         .associateWith { day ->
-          val image =
-              compose
-                  .onNodeWithTag(C.Tag.planningGridDayHeader(day.toString()))
-                  .captureToImage()
-                  .toPixelMap()
-          var count = 0
-          for (x in 0 until image.width) for (y in 0 until image.height) {
-            if (image[x, y].isNear(primary)) count++
-          }
-          count
+          compose
+              .onNodeWithTag(C.Tag.planningGridDayHeader(day.toString()))
+              .captureToImage()
+              .toPixelMap()
         }
   }
+
+  /** How many pixels are drawn in [color]. */
+  private fun PixelMap.count(color: Color): Int =
+      (0 until width).sumOf { x -> (0 until height).count { y -> this[x, y].isNear(color) } }
 
   private fun Color.isNear(other: Color) =
       abs(red - other.red) + abs(green - other.green) + abs(blue - other.blue) < 0.05f
@@ -283,30 +280,35 @@ class PlanningThreeDaysTest {
   // A disc wider than its column would spill over its neighbors' headers, which would count it
   private fun assertOnlyTodayHasADisc(
       primary: Color,
+      onPrimary: Color,
       darkTheme: Boolean = false,
       fontScale: Float = 1f,
   ) {
-    val pixels = primaryPixelsPerDay(primary, darkTheme, fontScale)
+    val headers = weekHeaders(darkTheme, fontScale)
+    val discs = headers.mapValues { (_, header) -> header.count(primary) }
     // Most of a 28 dp disc, less its number: far more than the name's teal letters alone
     val disc = with(compose.density) { (DISC_AREA_AT_LEAST.toPx() * DISC_AREA_AT_LEAST.toPx()) }
-    assertTrue("$pixels", pixels.getValue(date) > disc)
-    for ((day, count) in pixels - date) assertEquals("$day", 0, count)
+    assertTrue("$discs", discs.getValue(date) > disc)
+    for ((day, count) in discs - date) assertEquals("$day", 0, count)
+    // In the disc's own color, the number would disappear
+    val number = headers.getValue(date).count(onPrimary)
+    assertTrue("The number has $number on-primary pixels", number > 0)
   }
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun onlyTodaysNumberSitsInAPrimaryDisc() = assertOnlyTodayHasADisc(PrimaryLight)
+  fun onlyTodaysNumberSitsInAPrimaryDisc() = assertOnlyTodayHasADisc(PrimaryLight, OnPrimaryLight)
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun onlyTodaysNumberSitsInAPrimaryDiscInDarkTheme() =
-      assertOnlyTodayHasADisc(PrimaryDark, darkTheme = true)
+      assertOnlyTodayHasADisc(PrimaryDark, OnPrimaryDark, darkTheme = true)
 
   @Test
   @Config(qualifiers = PHONE)
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun atDoubleFontTodaysDiscStaysInItsColumn() =
-      assertOnlyTodayHasADisc(PrimaryLight, fontScale = 2f)
+      assertOnlyTodayHasADisc(PrimaryLight, OnPrimaryLight, fontScale = 2f)
 
   // Where Add goes
 
