@@ -17,6 +17,10 @@ class FakeLocalSessionRepository : LocalSessionRepository {
   var offlineChanges = true
   /** What synchronize does before it ends, e.g. suspend or throw. */
   var synchronizeAction: suspend () -> Unit = {}
+  /** What clear does before completing or throwing, e.g. deliver a late write rejection. */
+  var clearAction: suspend () -> Unit = {}
+  /** What reopening observes before the store accepts the next session. */
+  var reopenAction: () -> Unit = {}
   /** Thrown by clear, if set. */
   var clearError: Exception? = null
   /** Thrown by seal, if set. */
@@ -48,12 +52,14 @@ class FakeLocalSessionRepository : LocalSessionRepository {
 
   override suspend fun clear() {
     calls += "clear"
+    clearAction()
     clearError?.let { throw it }
     offlineChanges = false
   }
 
   override fun reopen() {
     calls += "reopen"
+    reopenAction()
     sealed = false
     accepting = true
   }
