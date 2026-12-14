@@ -274,8 +274,11 @@ fun OverviewScreen(
         onManage = { openFromCircle(Screen.CARE_CIRCLE) },
         // Over the Care circle page, so Back from the invite code shows them waiting to join
         onAddSomeone = {
-          openFromCircle(Screen.CARE_CIRCLE)
-          navigationActions.navigateTo(Screen.CARE_CIRCLE_ADD)
+          navigationActions.perform {
+            isCircleOpen = false
+            navigateTo(Screen.CARE_CIRCLE)
+            navigateTo(Screen.CARE_CIRCLE_ADD)
+          }
         },
         onOpen = openFromCircle,
     )

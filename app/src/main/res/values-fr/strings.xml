@@ -166,7 +166,7 @@
     <string name="symptom_detail_not_found_hint">Il a peut-être été supprimé sur un autre appareil.</string>
     <string name="symptom_journal_summary">%1$s · %2$s</string>
     <string name="symptom_add_title">Noter des symptômes</string>
-    <string name="symptom_add_close">Fermer</string>
+    <string name="symptom_add_back">Retour</string>
     <string name="symptom_add_types">Que ressentez-vous\u202F?</string>
     <string name="symptom_add_intensity_value">%1$d/10 · %2$s</string>
     <string name="symptom_add_intensity_prompt">Touchez l’échelle pour évaluer</string>
@@ -614,7 +614,7 @@
         <item quantity="other">%1$d ordonnances à confirmer</item>
     </plurals>
     <string name="prescription_form_add_title">Ajouter une ordonnance</string>
-    <string name="prescription_form_close">Fermer</string>
+    <string name="prescription_form_back">Retour</string>
     <string name="prescription_form_prescribed_by">Prescrit par</string>
     <string name="prescription_form_date">Date</string>
     <string name="prescription_form_pick_date">Choisir une date</string>

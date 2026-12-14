@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -341,7 +340,8 @@ private class SessionGraph(
 private fun NavGraphBuilder.accountGraphs(graph: SessionGraph) =
     with(graph) {
       navigation(startDestination = Screen.SIGN_IN, route = Route.AUTH) {
-        composable(Screen.SIGN_IN) {
+        composable(Screen.SIGN_IN) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           SignInScreen(
               credentialProvider = credentialProvider,
               onSignedIn = { next ->
@@ -349,14 +349,16 @@ private fun NavGraphBuilder.accountGraphs(graph: SessionGraph) =
                 // Whoever signs in starts in patient mode; a caregiver chooses again in
                 // "Whose care?"
                 caregiverMode.leave()
-                navigationActions.navigateAndClearBackStack(
-                    when (next) {
-                      AfterSignIn.ONBOARDING -> Route.ONBOARDING
-                      AfterSignIn.OVERVIEW -> Route.OVERVIEW
-                      AfterSignIn.JOIN_CIRCLE -> Route.JOIN_CIRCLE
-                      AfterSignIn.WHOSE_CARE -> Route.WHOSE_CARE
-                    }
-                )
+                navigationActions.complete {
+                  navigateAndClearBackStack(
+                      when (next) {
+                        AfterSignIn.ONBOARDING -> Route.ONBOARDING
+                        AfterSignIn.OVERVIEW -> Route.OVERVIEW
+                        AfterSignIn.JOIN_CIRCLE -> Route.JOIN_CIRCLE
+                        AfterSignIn.WHOSE_CARE -> Route.WHOSE_CARE
+                      }
+                  )
+                }
               },
           )
         }
@@ -364,12 +366,15 @@ private fun NavGraphBuilder.accountGraphs(graph: SessionGraph) =
 
       // The account couldn't be checked at startup: no role is guessed until Retry knows it
       navigation(startDestination = Screen.ACCOUNT_CHECK, route = Route.ACCOUNT_CHECK) {
-        composable(Screen.ACCOUNT_CHECK) {
+        composable(Screen.ACCOUNT_CHECK) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           AccountCheckScreen(
               viewModel = viewModel { StartViewModel(decided = Route.ACCOUNT_CHECK) },
               switchViewModel = viewModel { AccountSwitchViewModel() },
               credentialProvider = credentialProvider,
-              onChecked = { route -> navigationActions.navigateAndClearBackStack(route) },
+              onChecked = { route ->
+                navigationActions.complete { navigateAndClearBackStack(route) }
+              },
               onSignedOut = signOut,
           )
         }
@@ -377,6 +382,7 @@ private fun NavGraphBuilder.accountGraphs(graph: SessionGraph) =
 
       navigation(startDestination = Screen.ONBOARDING_ROLE, route = Route.ONBOARDING) {
         composable(Screen.ONBOARDING_ROLE) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           RoleScreen(
               viewModel = onboardingViewModel(navController, entry),
               onContinue = { navigationActions.navigateTo(Screen.ONBOARDING_INFORMATION) },
@@ -385,12 +391,15 @@ private fun NavGraphBuilder.accountGraphs(graph: SessionGraph) =
           )
         }
         composable(Screen.ONBOARDING_INFORMATION) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           InformationScreen(
               viewModel = onboardingViewModel(navController, entry),
               // Onboarding is done: Back must not return to it. The tour comes first
-              onSaved = { role -> navigationActions.navigateAndClearBackStack(Screen.tour(role)) },
+              onSaved = { role ->
+                navigationActions.complete { navigateAndClearBackStack(Screen.tour(role)) }
+              },
               onSignedOut = signOut,
-              onBack = dropUnlessResumed { navigationActions.goBack() },
+              onBack = { navigationActions.goBack() },
               credentialProvider = credentialProvider,
           )
         }
@@ -415,6 +424,7 @@ private fun NavGraphBuilder.accountGraphs(graph: SessionGraph) =
 @Composable
 private fun TourRoute(graph: SessionGraph, entry: NavBackStackEntry) =
     with(graph) {
+      val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
       // The route always carries both: its role is required, fromSettings has a default
       val args = entry.savedStateHandle
       val role =
@@ -435,14 +445,18 @@ private fun TourRoute(graph: SessionGraph, entry: NavBackStackEntry) =
 private fun NavGraphBuilder.caregiverStartGraphs(graph: SessionGraph) =
     with(graph) {
       navigation(startDestination = Screen.JOIN_CIRCLE, route = Route.JOIN_CIRCLE) {
-        composable(Screen.JOIN_CIRCLE) {
+        composable(Screen.JOIN_CIRCLE) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           JoinCareCircleScreen(
               viewModel = viewModel { JoinCareCircleViewModel(createSavedStateHandle()) },
               onBack =
-                  dropUnlessResumed { navigationActions.goBack() }
-                      .takeIf { navController.previousBackStackEntry != null },
+                  { navigationActions.goBack() }.takeIf {
+                    navController.previousBackStackEntry != null
+                  },
               // Joined: choose whose care to follow (straight to them with a single patient)
-              onDone = { navigationActions.navigateAndClearBackStack(Route.WHOSE_CARE) },
+              onDone = {
+                navigationActions.complete { navigateAndClearBackStack(Route.WHOSE_CARE) }
+              },
               onOpenProfile = { navigationActions.navigateTo(Screen.PROFILE) },
               onSignedOut = signOut,
               removedFrom = removedFrom,
@@ -462,6 +476,7 @@ private fun NavGraphBuilder.caregiverStartGraphs(graph: SessionGraph) =
                     }
                 ),
         ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           WhoseCareScreen(
               viewModel = viewModel { WhoseCareViewModel() },
               // No back arrow when it is the first screen (after joining, or at start)
@@ -470,14 +485,18 @@ private fun NavGraphBuilder.caregiverStartGraphs(graph: SessionGraph) =
               // Their Overview, in caregiver mode
               onPatientChosen = { patient ->
                 // Chosen while the message showed: it must not come back next time
-                removedFrom = null
-                caregiverMode.choose(patient)
-                navigationActions.navigateAndClearBackStack(Route.OVERVIEW)
+                navigationActions.complete {
+                  removedFrom = null
+                  caregiverMode.choose(patient)
+                  navigateAndClearBackStack(Route.OVERVIEW)
+                }
               },
               onJoinAnother = { navigationActions.navigateTo(Screen.JOIN_CIRCLE) },
               autoSelectSingle = entry.arguments?.getBoolean(Screen.WHOSE_CARE_AUTO_SELECT) ?: true,
               onSignedOut = signOut,
-              onNoPatient = { navigationActions.navigateAndClearBackStack(Route.JOIN_CIRCLE) },
+              onNoPatient = {
+                navigationActions.complete { navigateAndClearBackStack(Route.JOIN_CIRCLE) }
+              },
               removedFrom = removedFrom,
               onRemovalShown = { removedFrom = null },
           )
@@ -489,7 +508,8 @@ private fun NavGraphBuilder.caregiverStartGraphs(graph: SessionGraph) =
 private fun NavGraphBuilder.overviewGraph(graph: SessionGraph) =
     with(graph) {
       navigation(startDestination = Screen.OVERVIEW, route = Route.OVERVIEW) {
-        composable(Screen.OVERVIEW) {
+        composable(Screen.OVERVIEW) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           // Only in caregiver mode: a patient never opens "Whose care?", so it never listens
           val whoseCare: @Composable () -> WhoseCareSwitch = {
             WhoseCareSwitch(
@@ -521,6 +541,7 @@ private fun NavGraphBuilder.planningGraph(graph: SessionGraph) =
             Screen.APPOINTMENT_EDIT,
             arguments = listOf(navArgument(Screen.APPOINTMENT_ID) { type = NavType.StringType }),
         ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           val id = requireNotNull(entry.arguments?.getString(Screen.APPOINTMENT_ID))
           // In caregiver mode, the chosen patient's appointment
           val form: AppointmentFormViewModel = viewModel {
@@ -532,10 +553,8 @@ private fun NavGraphBuilder.planningGraph(graph: SessionGraph) =
           }
           AppointmentFormScreen(
               form,
-              onBack = dropUnlessResumed { navigationActions.goBack() },
-              onSaved = {
-                if (navController.currentBackStackEntry == entry) navigationActions.goBack()
-              },
+              onBack = { navigationActions.goBack() },
+              onSaved = { navigationActions.complete { goBack() } },
               onSignedOut = signOut,
               caregiverOf = chosenPatient?.firstName,
           )
@@ -551,6 +570,7 @@ private fun NavGraphBuilder.planningGraph(graph: SessionGraph) =
                     }
                 ),
         ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           val date =
               runCatching { LocalDate.parse(entry.arguments?.getString(Screen.APPOINTMENT_DATE)) }
                   .getOrNull()
@@ -561,18 +581,18 @@ private fun NavGraphBuilder.planningGraph(graph: SessionGraph) =
           }
           AppointmentFormScreen(
               form,
-              onBack = dropUnlessResumed { navigationActions.goBack() },
+              onBack = { navigationActions.goBack() },
               caregiverOf = chosenPatient?.firstName,
               onSaved = { instant ->
                 // A completion during an exit animation must not pop the calendar as well.
-                if (navController.currentBackStackEntry == entry) {
+                navigationActions.complete {
                   navController.previousBackStackEntry
                       ?.savedStateHandle
                       ?.set(
                           Screen.APPOINTMENT_SAVED_DATE,
                           instant.atZone(form.zoneId).toLocalDate().toString(),
                       )
-                  navigationActions.goBack()
+                  goBack()
                 }
               },
           )
@@ -584,7 +604,8 @@ private fun NavGraphBuilder.planningGraph(graph: SessionGraph) =
 private fun NavGraphBuilder.eventsGraph(graph: SessionGraph) =
     with(graph) {
       navigation(startDestination = Screen.EVENTS, route = Route.EVENTS) {
-        composable(Screen.EVENTS) {
+        composable(Screen.EVENTS) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           EventsScreen(
               navigationActions,
               viewModel = viewModel { EventsViewModel() },
@@ -596,11 +617,12 @@ private fun NavGraphBuilder.eventsGraph(graph: SessionGraph) =
             Screen.EVENT_DETAIL,
             arguments = listOf(navArgument(Screen.EVENT_ID) { type = NavType.StringType }),
         ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           val eventId = entry.arguments?.getString(Screen.EVENT_ID).orEmpty()
           EventDetailScreen(
               eventId = eventId,
               // A second tap during the exit animation must not pop the screen below as well
-              onBack = dropUnlessResumed { navigationActions.goBack() },
+              onBack = { navigationActions.goBack() },
               // In caregiver mode, the chosen patient's registration, read-only, when they
               // share Events
               viewModel =
@@ -617,7 +639,8 @@ private fun NavGraphBuilder.eventsGraph(graph: SessionGraph) =
 private fun NavGraphBuilder.symptomsGraph(graph: SessionGraph) =
     with(graph) {
       navigation(startDestination = Screen.SYMPTOMS, route = Route.SYMPTOMS) {
-        composable(Screen.SYMPTOMS) {
+        composable(Screen.SYMPTOMS) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           // In caregiver mode, the chosen patient's journal, read-only, when they share it
           val journal: @Composable ((@Composable () -> Unit)?) -> Unit = { navigationBar ->
             SymptomJournalScreen(
@@ -643,6 +666,7 @@ private fun NavGraphBuilder.symptomsGraph(graph: SessionGraph) =
             Screen.SYMPTOM_DETAIL,
             arguments = listOf(navArgument(Screen.SYMPTOM_DETAIL_ID) { type = NavType.StringType }),
         ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           val symptomId = entry.arguments?.getString(Screen.SYMPTOM_DETAIL_ID).orEmpty()
           SymptomDetailScreen(
               navigationActions = navigationActions,
@@ -674,6 +698,7 @@ private fun NavGraphBuilder.symptomsGraph(graph: SessionGraph) =
                       defaultValue = false
                     },
         ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           // Speak instead in the Overview's check-in sheet keeps what was filled in there;
           // what can't be read is left out
           val args = entry.arguments
@@ -703,7 +728,7 @@ private fun NavGraphBuilder.symptomsGraph(graph: SessionGraph) =
                     )
                   },
               onBack = navigationActions::goBack,
-              onSaved = navigationActions::goBack,
+              onSaved = { navigationActions.complete { goBack() } },
               caregiverOf = chosenPatient?.firstName,
           )
         }
@@ -711,6 +736,7 @@ private fun NavGraphBuilder.symptomsGraph(graph: SessionGraph) =
             Screen.SYMPTOM_EDIT,
             arguments = listOf(navArgument(Screen.SYMPTOM_DETAIL_ID) { type = NavType.StringType }),
         ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           val symptomId = entry.arguments?.getString(Screen.SYMPTOM_DETAIL_ID).orEmpty()
           // Saving returns to the detail, which shows the change
           // In caregiver mode, the chosen patient's symptom
@@ -725,7 +751,7 @@ private fun NavGraphBuilder.symptomsGraph(graph: SessionGraph) =
                     )
                   },
               onBack = navigationActions::goBack,
-              onSaved = navigationActions::goBack,
+              onSaved = { navigationActions.complete { goBack() } },
               caregiverOf = chosenPatient?.firstName,
           )
         }
@@ -741,6 +767,7 @@ private fun NavGraphBuilder.symptomsGraph(graph: SessionGraph) =
                     }
                 ),
         ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           val appointmentId = entry.arguments?.getString(Screen.SYMPTOM_SUMMARY_APPOINTMENT)
           SymptomSummaryScreen(
               onBack = navigationActions::goBack,
@@ -754,7 +781,8 @@ private fun NavGraphBuilder.symptomsGraph(graph: SessionGraph) =
 private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
     with(graph) {
       navigation(startDestination = Screen.PRESCRIPTIONS, route = Route.PRESCRIPTIONS) {
-        composable(Screen.PRESCRIPTIONS) {
+        composable(Screen.PRESCRIPTIONS) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           // The patient's tab, or a page of the patient's day under the caregiver's Overview tab
           TopLevelNavigation(
               selectedTab = if (chosenPatient == null) Tab.PRESCRIPTIONS else Tab.OVERVIEW,
@@ -772,9 +800,8 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
                 // Overview and goes back
                 onBack = navigationActions::goBack.takeIf { chosenPatient != null },
                 // A second tap while the form is already opening is dropped, so it opens once
-                onAdd = dropUnlessResumed { navigationActions.navigateTo(Screen.PRESCRIPTION_ADD) },
-                onScan =
-                    dropUnlessResumed { navigationActions.navigateTo(Screen.PRESCRIPTION_SCAN) },
+                onAdd = { navigationActions.navigateTo(Screen.PRESCRIPTION_ADD) },
+                onScan = { navigationActions.navigateTo(Screen.PRESCRIPTION_SCAN) },
                 onOpen = { id -> navigationActions.navigateTo(Screen.prescriptionDetail(id)) },
                 caregiverOf = chosenPatient?.firstName,
                 // The patient reviews a prescription a caregiver added in the form
@@ -792,6 +819,7 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
                     navArgument(Screen.MEDICATION_ID) { type = NavType.StringType },
                 ),
         ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           MedicationDetailScreen(
               viewModel =
                   viewModel {
@@ -803,7 +831,7 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
                         patientUid = chosenPatient?.uid,
                     )
                   },
-              onBack = dropUnlessResumed { navigationActions.goBack() },
+              onBack = { navigationActions.goBack() },
               onViewPrescription = detailOpener(navigationActions, Screen::prescriptionDetail),
               caregiverOf = chosenPatient?.firstName,
           )
@@ -812,6 +840,7 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
             Screen.PRESCRIPTION_DETAIL,
             arguments = listOf(navArgument(Screen.PRESCRIPTION_ID) { type = NavType.StringType }),
         ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           val prescriptionId = entry.arguments?.getString(Screen.PRESCRIPTION_ID).orEmpty()
           PrescriptionDetailScreen(
               // Scoped to this back stack entry, so each opened prescription has its own ViewModel
@@ -822,7 +851,7 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
               onBack = navigationActions::goBack,
               onEdit = { navigationActions.navigateTo(Screen.prescriptionEdit(prescriptionId)) },
               // Back to the list, which no longer shows it
-              onDeleted = navigationActions::goBack,
+              onDeleted = { navigationActions.complete { goBack() } },
               caregiverOf = chosenPatient?.firstName,
           )
         }
@@ -830,6 +859,7 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
             Screen.PRESCRIPTION_EDIT,
             arguments = listOf(navArgument(Screen.PRESCRIPTION_ID) { type = NavType.StringType }),
         ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           val prescriptionId = entry.arguments?.getString(Screen.PRESCRIPTION_ID).orEmpty()
           PrescriptionFormScreen(
               viewModel =
@@ -841,32 +871,31 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
                   },
               caregiverOf = chosenPatient?.firstName,
               // A second tap while the form is already leaving is dropped, so Back happens once
-              onClose = dropUnlessResumed { navigationActions.goBack() },
+              onBack = { navigationActions.goBack() },
               // Saving returns to the detail, which shows the correction
-              onSaved = navigationActions::goBack,
+              onSaved = { navigationActions.complete { goBack() } },
               // A rejected prescription has no detail any more: back to the list
-              onRejected = { navController.popBackStack(Screen.PRESCRIPTIONS, inclusive = false) },
+              onRejected = { navigationActions.complete { returnTo(Screen.PRESCRIPTIONS) } },
           )
         }
         composable(Screen.PRESCRIPTION_SCAN) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           val handoff = scanHandoffViewModel(navController, entry)
           ScanScreen(
               // The form replaces the scan screen, so closing or saving it returns to the list
-              onEnterManually =
-                  dropUnlessResumed {
-                    navigationActions.goBack()
-                    navigationActions.navigateTo(Screen.PRESCRIPTION_ADD)
-                  },
-              onBack = dropUnlessResumed { navigationActions.goBack() },
+              onEnterManually = { navigationActions.navigateReplacing(Screen.PRESCRIPTION_ADD) },
+              onBack = { navigationActions.goBack() },
               // The form opens with what was read, in place of the scan screen as for manual entry
               onRead = { scan ->
-                handoff.hand(scan)
-                navigationActions.goBack()
-                navigationActions.navigateTo(Screen.PRESCRIPTION_ADD)
+                navigationActions.complete {
+                  handoff.hand(scan)
+                  navigateReplacing(Screen.PRESCRIPTION_ADD)
+                }
               },
           )
         }
         composable(Screen.PRESCRIPTION_ADD) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           val handoff = scanHandoffViewModel(navController, entry)
           PrescriptionFormScreen(
               // Reviews the scanned prescription if it was just read, empty otherwise. In caregiver
@@ -880,15 +909,18 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
                   },
               // A second tap while the form is already leaving is dropped, so Back happens
               // once. The scan's photo is no longer needed once the form is done
-              onClose =
-                  dropUnlessResumed {
-                    handoff.finish()
-                    navigationActions.goBack()
-                  },
+              onBack = {
+                navigationActions.perform {
+                  handoff.finish()
+                  goBack()
+                }
+              },
               // Saving returns to the screen the form was opened from
               onSaved = {
-                handoff.finish()
-                navigationActions.goBack()
+                navigationActions.complete {
+                  handoff.finish()
+                  goBack()
+                }
               },
               caregiverOf = chosenPatient?.firstName,
           )
@@ -900,7 +932,8 @@ private fun NavGraphBuilder.prescriptionsGraph(graph: SessionGraph) =
 private fun NavGraphBuilder.careCircleGraph(graph: SessionGraph) =
     with(graph) {
       navigation(startDestination = Screen.CARE_CIRCLE, route = Route.CARE_CIRCLE) {
-        composable(Screen.CARE_CIRCLE) {
+        composable(Screen.CARE_CIRCLE) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           CareCircleScreen(
               navigationActions = navigationActions,
               viewModel = viewModel { CareCircleViewModel() },
@@ -911,6 +944,7 @@ private fun NavGraphBuilder.careCircleGraph(graph: SessionGraph) =
             arguments =
                 listOf(navArgument(Screen.CARE_CIRCLE_MEMBER_ARG) { type = NavType.StringType }),
         ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           // The SavedStateHandle holds the route's member uid
           val memberViewModel = viewModel { CareCircleMemberViewModel(createSavedStateHandle()) }
           // Set by the edit form once it saved this member
@@ -926,13 +960,16 @@ private fun NavGraphBuilder.careCircleGraph(graph: SessionGraph) =
             Screen.CARE_CIRCLE_INVITE,
             arguments =
                 listOf(navArgument(Screen.CARE_CIRCLE_INVITE_ARG) { type = NavType.StringType }),
-        ) {
+        ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           CareCircleInviteScreen(
-              onBack = dropUnlessResumed { navigationActions.goBack() },
+              onBack = { navigationActions.goBack() },
               // The new invite code replaces the expired one: Back still returns to where it was
               // opened from, the list or the add form
               onRenewed = { inviteCode ->
-                navigationActions.navigateReplacing(Screen.careCircleInvite(inviteCode))
+                navigationActions.complete {
+                  navigateReplacing(Screen.careCircleInvite(inviteCode))
+                }
               },
               // The SavedStateHandle holds the route's invite code
               viewModel = viewModel { CareCircleInviteViewModel(createSavedStateHandle()) },
@@ -943,17 +980,18 @@ private fun NavGraphBuilder.careCircleGraph(graph: SessionGraph) =
             arguments =
                 listOf(navArgument(Screen.CARE_CIRCLE_MEMBER_ARG) { type = NavType.StringType }),
         ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           val memberUid = entry.arguments?.getString(Screen.CARE_CIRCLE_MEMBER_ARG).orEmpty()
           CareCircleMemberFormScreen(
-              onBack = dropUnlessResumed { navigationActions.goBack() },
+              onBack = { navigationActions.goBack() },
               // Saving returns to the member, who shows "Updated just now" for this visit
               onSaved = {
                 // A save finishing during the exit animation must not pop the member as well
-                if (navController.currentBackStackEntry == entry) {
+                navigationActions.complete {
                   navController.previousBackStackEntry
                       ?.savedStateHandle
                       ?.set(Screen.CARE_CIRCLE_MEMBER_UPDATED, true)
-                  navigationActions.goBack()
+                  goBack()
                 }
               },
               // Editing never compares the email, so it never links to an invitation
@@ -978,6 +1016,7 @@ private fun NavGraphBuilder.settingsAndProfileGraphs(graph: SessionGraph) =
                     }
                 ),
         ) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           // The role comes from Profile, which read it: without it, Settings offers no tour and no
           // care circle
           val tourRole =
@@ -1000,7 +1039,8 @@ private fun NavGraphBuilder.settingsAndProfileGraphs(graph: SessionGraph) =
                   },
           )
         }
-        composable(Screen.NOTIFICATION_SETTINGS) {
+        composable(Screen.NOTIFICATION_SETTINGS) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           // A caregiver has no reminders of their own, only one set per patient they follow
           if (chosenPatient != null) {
             CaregiverNotificationSettingsScreen(
@@ -1014,11 +1054,16 @@ private fun NavGraphBuilder.settingsAndProfileGraphs(graph: SessionGraph) =
               onBack = navigationActions::goBack,
           )
         }
-        composable(Screen.LANGUAGE) { LanguageScreen(onBack = navigationActions::goBack) }
-        composable(Screen.APPEARANCE) {
+        composable(Screen.LANGUAGE) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
+          LanguageScreen(onBack = navigationActions::goBack)
+        }
+        composable(Screen.APPEARANCE) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           AppearanceScreen(viewModel { SettingsViewModel() }, onBack = navigationActions::goBack)
         }
-        composable(Screen.DATE_TIME_SETTINGS) {
+        composable(Screen.DATE_TIME_SETTINGS) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           DateTimeSettingsScreen(
               viewModel { SettingsViewModel() },
               onBack = navigationActions::goBack,
@@ -1026,16 +1071,19 @@ private fun NavGraphBuilder.settingsAndProfileGraphs(graph: SessionGraph) =
               onDateFormat = { navigationActions.navigateTo(Screen.DATE_FORMAT_SETTINGS) },
           )
         }
-        composable(Screen.TIME_FORMAT_SETTINGS) {
+        composable(Screen.TIME_FORMAT_SETTINGS) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           TimeFormatScreen(viewModel { SettingsViewModel() }, navigationActions::goBack)
         }
-        composable(Screen.DATE_FORMAT_SETTINGS) {
+        composable(Screen.DATE_FORMAT_SETTINGS) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           DateFormatScreen(viewModel { SettingsViewModel() }, navigationActions::goBack)
         }
       }
 
       navigation(startDestination = Screen.PROFILE, route = Route.PROFILE) {
-        composable(Screen.PROFILE) {
+        composable(Screen.PROFILE) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           ProfileScreen(
               onBack = navigationActions::goBack,
               onEdit = { navigationActions.navigateTo(Screen.EDIT_PROFILE) },
@@ -1045,10 +1093,11 @@ private fun NavGraphBuilder.settingsAndProfileGraphs(graph: SessionGraph) =
               credentialProvider = credentialProvider,
           )
         }
-        composable(Screen.EDIT_PROFILE) {
+        composable(Screen.EDIT_PROFILE) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
           EditProfileScreen(
               onBack = navigationActions::goBack,
-              onSaved = navigationActions::goBack,
+              onSaved = { navigationActions.complete { goBack() } },
               viewModel = viewModel { EditProfileViewModel() },
           )
         }
@@ -1059,6 +1108,7 @@ private fun NavGraphBuilder.settingsAndProfileGraphs(graph: SessionGraph) =
 @Composable
 private fun PlanningRoute(graph: SessionGraph, entry: NavBackStackEntry) =
     with(graph) {
+      val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
       val planningViewModel: PlanningViewModel = viewModel {
         PlanningViewModel(
             clock = clock,
@@ -1093,8 +1143,7 @@ private fun PlanningRoute(graph: SessionGraph, entry: NavBackStackEntry) =
           onReminderAccessChanged = onReminderAccessChanged,
           // A caregiver's bar has no Planning tab: the patient's planning is a page of their day.
           // A second tap while it is leaving is dropped, so Back happens once
-          onBack =
-              dropUnlessResumed { navigationActions.goBack() }.takeIf { chosenPatient != null },
+          onBack = { navigationActions.goBack() }.takeIf { chosenPatient != null },
           syncStatus = syncStatus,
       )
     }
@@ -1103,6 +1152,7 @@ private fun PlanningRoute(graph: SessionGraph, entry: NavBackStackEntry) =
 @Composable
 private fun AppointmentDetailRoute(graph: SessionGraph, entry: NavBackStackEntry) =
     with(graph) {
+      val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
       val id = requireNotNull(entry.arguments?.getString(Screen.APPOINTMENT_ID))
       // In caregiver mode, the chosen patient's appointment, which the patient may let the
       // caregiver edit and delete
@@ -1111,16 +1161,15 @@ private fun AppointmentDetailRoute(graph: SessionGraph, entry: NavBackStackEntry
       }
       AppointmentDetailScreen(
           detail,
-          onBack = dropUnlessResumed { navigationActions.goBack() },
-          onEdit = dropUnlessResumed { navigationActions.navigateTo(Screen.appointmentEdit(id)) },
+          onBack = { navigationActions.goBack() },
+          onEdit = { navigationActions.navigateTo(Screen.appointmentEdit(id)) },
           onDeleted = {
             // A completion may only pop the detail entry that initiated this deletion.
-            if (navController.currentBackStackEntry == entry) navigationActions.goBack()
+            navigationActions.complete { goBack() }
           },
           caregiverOf = chosenPatient?.firstName,
           // The patient's summary since their last appointment, for this one; Back returns here
-          onOpenSummary =
-              dropUnlessResumed { navigationActions.navigateTo(Screen.symptomSummary(id)) },
+          onOpenSummary = { navigationActions.navigateTo(Screen.symptomSummary(id)) },
       )
     }
 
@@ -1128,22 +1177,21 @@ private fun AppointmentDetailRoute(graph: SessionGraph, entry: NavBackStackEntry
 @Composable
 private fun CareCircleAddRoute(graph: SessionGraph, entry: NavBackStackEntry) =
     with(graph) {
+      val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
       CareCircleMemberFormScreen(
-          onBack = dropUnlessResumed { navigationActions.goBack() },
+          onBack = { navigationActions.goBack() },
           // Saving shows the new invite code in place of the form: Back then returns to
           // the list
           onSaved = { inviteCode ->
             // A save finishing after the patient left must not replace the screen they are on
-            if (navController.currentBackStackEntry == entry) {
-              if (inviteCode == null) navigationActions.goBack()
-              else navigationActions.navigateReplacing(Screen.careCircleInvite(inviteCode))
+            navigationActions.complete {
+              if (inviteCode == null) goBack()
+              else navigateReplacing(Screen.careCircleInvite(inviteCode))
             }
           },
           // The invitation the typed email already has: Back returns to the form
           onOpenInvite = { inviteCode ->
-            if (navController.currentBackStackEntry == entry) {
-              navigationActions.navigateTo(Screen.careCircleInvite(inviteCode))
-            }
+            navigationActions.complete { navigateTo(Screen.careCircleInvite(inviteCode)) }
           },
           viewModel = viewModel { CareCircleMemberFormViewModel() },
       )
@@ -1238,12 +1286,7 @@ private fun <T> detailOpener(
     navigationActions: NavigationActions,
     route: (T) -> String,
 ): (T) -> Unit {
-  val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-  return { id ->
-    if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
-      navigationActions.navigateTo(route(id))
-    }
-  }
+  return { id -> navigationActions.navigateTo(route(id)) }
 }
 
 /**
