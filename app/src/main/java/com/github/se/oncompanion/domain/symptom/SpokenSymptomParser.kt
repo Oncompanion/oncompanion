@@ -464,6 +464,23 @@ private fun numberAt(words: List<String>, i: Int, vocabulary: SpokenVocabulary):
     words.getOrNull(i)?.let { it.toIntOrNull() ?: vocabulary.numbers[it] }
 
 /**
+ * How many words minutes said as a number at [i] take, and the minutes, up to 59: a number in words
+ * may take two ("vingt-cinq", "twenty five", "dix-sept"). Returns `null` if no such number starts
+ * there.
+ */
+private fun minutesNumberAt(
+    words: List<String>,
+    i: Int,
+    vocabulary: SpokenVocabulary,
+): Pair<Int, Int>? {
+  val number = numberAt(words, i, vocabulary) ?: return null
+  val tens = words[i] in vocabulary.numbers && number >= 10 && number % 10 == 0
+  val units = vocabulary.numbers[words.getOrNull(i + 1)]?.takeIf { it in 1..9 }
+  val (length, minutes) = if (tens && units != null) 2 to number + units else 1 to number
+  return if (minutes <= 59) length to minutes else null
+}
+
+/**
  * When the symptom was felt, from [words] said at [now]: a duration ago ("2 hours ago"), a day
  * ("yesterday"), a time of day ("at 9 am", "à 15h"), or a day and a time. Vague moments ("this
  * morning") are left empty, as are contradicting ones, times that haven't come yet and any other
@@ -651,24 +668,28 @@ private class SpokenWhen(
       return it
     }
     bareMinutesAt(i)?.let {
-      return 1 to it
+      return it
     }
     val minus = anyAt(words, i, vocabulary.minus)
-    return if (minus > 0) bareMinutesAt(i + minus)?.let { minus + 1 to -it } else null
+    return if (minus > 0)
+        bareMinutesAt(i + minus)?.let { (length, minutes) -> minus + length to -minutes }
+    else null
   }
 
   /**
    * The minutes said as a number alone at [i], right after an hour, where
-   * [SpokenVocabulary.bareMinutes] says they can be. A number that says something else isn't
-   * minutes: a strength ("à 9h 7 sur 10"), a count ("à 9 heures 3 fois") or another hour.
+   * [SpokenVocabulary.bareMinutes] says they can be, and how many words they take. A number that
+   * says something else isn't minutes: a strength ("à 9h 7 sur 10"), a count ("à 9 heures 3 fois")
+   * or another hour.
    */
-  private fun bareMinutesAt(i: Int): Int? {
+  private fun bareMinutesAt(i: Int): Pair<Int, Int>? {
     if (!vocabulary.bareMinutes) return null
-    val minutes = numberAt(words, i, vocabulary)?.takeIf { it <= 59 } ?: return null
+    val (length, minutes) = minutesNumberAt(words, i, vocabulary) ?: return null
+    val next = i + length
     val saysOther =
-        anyAt(words, i + 1, vocabulary.outOf + vocabulary.counts + vocabulary.clockWords) > 0 ||
-            words.getOrNull(i + 1) in vocabulary.hourUnits
-    return minutes.takeUnless { saysOther }
+        anyAt(words, next, vocabulary.outOf + vocabulary.counts + vocabulary.clockWords) > 0 ||
+            words.getOrNull(next) in vocabulary.hourUnits
+    return if (saysOther) null else length to minutes
   }
 
   /** "yesterday", "avant-hier": how many words it takes, or 0. */

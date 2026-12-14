@@ -252,6 +252,11 @@ class SpokenSymptomParserTest {
             Case("nausées à 10h moins 10", listOf(NAUSEA), time = at(9, 50)),
             Case("nausées à 10h moins dix", listOf(NAUSEA), time = at(9, 50)),
             Case("nausées à 10 heures moins 20", listOf(NAUSEA), time = at(9, 40)),
+            // Minutes said in two words
+            Case("nausées à 9h vingt-cinq", listOf(NAUSEA), time = at(9, 25)),
+            Case("nausées à 9 heures dix-sept", listOf(NAUSEA), time = at(9, 17)),
+            Case("nausées à 10h moins vingt-cinq", listOf(NAUSEA), time = at(9, 35)),
+            Case("vomi à 9h vingt-cinq fois", listOf(NAUSEA), time = at(9)),
             Case("nausées à 9h 30 du soir hier", listOf(NAUSEA), emptyMap(), yesterday, at(21, 30)),
             // A number after the hour that says something else isn't minutes
             Case(
@@ -340,6 +345,7 @@ class SpokenSymptomParserTest {
             Case("il y a 2h 30", date = today, time = at(11, 30)),
             Case("il y a 2 heures 30", date = today, time = at(11, 30)),
             Case("il y a 2 heures trente", date = today, time = at(11, 30)),
+            Case("il y a une heure quarante-cinq", date = today, time = at(12, 15)),
             Case("il y a 2h moins 10", date = today, time = at(12, 10)),
             Case("vomi il y a 2 heures 3 fois", listOf(NAUSEA), emptyMap(), today, at(12)),
             // A range of durations could be either end: not guessed
