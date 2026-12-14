@@ -1799,6 +1799,41 @@ class PlanningViewModelTest {
       }
 
   @Test
+  fun theTab_marksAnEditOfAListedAppointmentSeen_butNotTheDeletionOfOneNoLongerListed() =
+      runTest(dispatcher) {
+        val auth = FakeAuthRepository { AuthUser(it) }
+        auth.signInWithGoogle("alex")
+        val notifications = FakeNotificationRepository { clock.instant() }
+        val edited = news(NotificationKind.APPOINTMENT_EDITED, "blood-test")
+        val deleted =
+            news(NotificationKind.APPOINTMENT_DELETED, "scan")
+                .copy(title = listOf("Scan"), date = Instant.parse("2026-10-03T09:00:00Z"))
+        for (n in listOf(edited, deleted)) notifications.deliver("alex", n)
+        val repository = FakePlanningRepository()
+        repository.items.value = listOf(item("blood-test", "2026-10-02T08:00:00Z"))
+        val vm =
+            PlanningViewModel(
+                ownPlanning(repository, auth),
+                clock,
+                zone,
+                SavedStateHandle(),
+                authRepository = auth,
+                notificationRepository = notifications,
+            )
+        drain()
+
+        val marking = vm.markSeenWhileShown()
+        try {
+          drain()
+          val seen = notifications.notificationsOf("alex").associate { it.id to it.seen }
+          // A deleted appointment isn't listed: only the "Your circle" sheet marks its news
+          assertEquals(mapOf(edited.id to true, deleted.id to false), seen)
+        } finally {
+          marking.cancel()
+        }
+      }
+
+  @Test
   fun theTab_marksSeenTheNewsAboutTheEventsItLists_too() =
       runTest(dispatcher) {
         val auth = FakeAuthRepository { AuthUser(it) }

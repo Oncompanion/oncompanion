@@ -148,14 +148,15 @@ across rotation.
 
 ![Appointment forms, details and symptom summaries](architecture-appointments.svg)
 
-Appointment forms and details use `AppointmentRepository`. The shared Add/Edit form composes
-private header, feedback, field and time-dialog sections; draft state and save callbacks keep
-their existing owners. The form state supplies the trimmed length checks to both field errors
-and Save eligibility. Planning and Overview open the same
-saved appointment, and live observations reflect edits and deletion. Appointment times represent
-instants displayed in the phone's time zone. The journal and eligible appointment detail cards
-open the symptom summary. It combines appointment dates and logged symptoms to summarize a period
-without medical interpretation.
+Appointment forms and details use `AppointmentRepository`. A caregiver's new appointment or edit
+tells the patient through `NotifyThePatient`; their deletion carries its notification to
+`AppointmentRepository.deleteAppointment`, which writes both in one batch. The shared Add/Edit form
+composes private header, feedback, field and time-dialog sections; draft state and save callbacks
+keep their existing owners. The form state supplies the trimmed length checks to both field errors
+and Save eligibility. Planning and Overview open the same saved appointment, and live observations
+reflect edits and deletion. Appointment times represent instants displayed in the phone's time zone.
+The journal and eligible appointment detail cards open the symptom summary. It combines appointment
+dates and logged symptoms to summarize a period without medical interpretation.
 
 ### Ligue events and directory
 

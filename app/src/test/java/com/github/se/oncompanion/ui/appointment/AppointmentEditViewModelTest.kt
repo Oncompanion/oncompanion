@@ -7,7 +7,10 @@ package com.github.se.oncompanion.ui.appointment
 import com.github.se.oncompanion.domain.carecircle.FollowedPatient
 import com.github.se.oncompanion.model.appointment.*
 import com.github.se.oncompanion.model.carecircle.CarePermission.PLANNING
+import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
+import com.github.se.oncompanion.model.notification.NotificationKind
+import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.SavePhase
@@ -76,7 +79,14 @@ class AppointmentEditViewModelTest {
       )
 
   private fun form(id: String = appointment.id) =
-      AppointmentFormViewModel(LocalDate.of(2026, 10, 20), zone, repository, auth, id)
+      AppointmentFormViewModel(
+          LocalDate.of(2026, 10, 20),
+          zone,
+          repository,
+          auth,
+          id,
+          notificationRepository = notifications,
+      )
 
   /** Runs all observations and mutations on virtual time. */
   @Before
@@ -352,6 +362,7 @@ class AppointmentEditViewModelTest {
       appointments: AppointmentRepository = repository,
       patient: FollowedPatient =
           FollowedPatient(PLANNING, canAdd = setOf(PLANNING), canEditAndDelete = setOf(PLANNING)),
+      notifier: NotificationRepository = notifications,
   ) =
       AppointmentFormViewModel(
           LocalDate.of(2026, 10, 20),
@@ -362,7 +373,7 @@ class AppointmentEditViewModelTest {
           patientUid = "patient",
           profileRepository = patient.profiles,
           resolveSection = patient.sectionAccess,
-          notificationRepository = notifications,
+          notificationRepository = notifier,
       )
 
   /** A failed read can be retried, and a later membership removal clears the loaded record. */
@@ -446,10 +457,18 @@ class AppointmentEditViewModelTest {
       }
 
   @Test
-  fun caregiver_editingThePatientsAppointment_notifiesNobody() =
+  fun caregiver_editingThePatientsAppointment_notifiesThePatientOnce_afterTheEditIsSaved() =
       runTest(dispatcher) {
         repository.seed("patient", appointment)
-        val vm = caregiverForm()
+        var notesWhenNotified: String? = null
+        val notifier =
+            object : NotificationRepository by notifications {
+              override suspend fun notify(recipientUid: String, notification: CircleNotification) {
+                notesWhenNotified = repository.appointments("patient").single().notes
+                notifications.notify(recipientUid, notification)
+              }
+            }
+        val vm = caregiverForm(notifier = notifier)
         advanceUntilIdle()
 
         vm.onNotesChange("Fasting")
@@ -457,6 +476,43 @@ class AppointmentEditViewModelTest {
         advanceUntilIdle()
 
         assertEquals(SavePhase.SAVED, vm.uiState.value.save)
+        val sent = notifications.notificationsOf("patient").single()
+        assertEquals(NotificationKind.APPOINTMENT_EDITED, sent.kind)
+        assertEquals(appointment.id, sent.itemId)
+        assertEquals("caregiver", sent.actorUid)
+        assertEquals("Sam", sent.actorFirstName)
+        assertEquals(1, notifications.notifyCalls)
+        assertEquals("Fasting", notesWhenNotified)
+      }
+
+  @Test
+  fun caregiver_eachEdit_notifiesAgain() =
+      runTest(dispatcher) {
+        repository.seed("patient", appointment)
+        for (notes in listOf("Fasting", "Bring the scan")) {
+          val vm = caregiverForm()
+          advanceUntilIdle()
+          vm.onNotesChange(notes)
+          vm.save()
+          advanceUntilIdle()
+        }
+
+        assertEquals(2, notifications.notifyCalls)
+      }
+
+  @Test
+  fun caregiver_anEditThatFails_notifiesNobody() =
+      runTest(dispatcher) {
+        repository.seed("patient", appointment)
+        val vm = caregiverForm()
+        advanceUntilIdle()
+        repository.writeError = IllegalStateException("disk full")
+
+        vm.onNotesChange("Fasting")
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(AppointmentFormError.SAVE_FAILED, vm.uiState.value.error)
         assertEquals(0, notifications.notifyCalls)
       }
 
@@ -499,6 +555,8 @@ class AppointmentEditViewModelTest {
         assertEquals("Mine", saved.notes)
         assertNull(saved.editedBy)
         assertNull(saved.editedByName)
+        // The patient's own edit is news to nobody
+        assertEquals(0, notifications.notifyCalls)
       }
 
   /** Access taken away before an offline edit synchronizes: the server undoes it, and says so. */
