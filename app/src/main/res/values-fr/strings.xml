@@ -1350,7 +1350,7 @@
     <string name="directory_ambulance">Ambulance</string>
     <string name="directory_ambulance_purpose">Une urgence médicale\u202F: une personne blessée ou malade qui a besoin d’une ambulance ou des premiers secours.</string>
     <string name="directory_tox_info_purpose">Une intoxication, par exemple un médicament pris deux fois ou par un enfant.</string>
-    <string name="directory_main_tendue_purpose">Quelqu’un à qui parler, de façon anonyme, en cas de crise, d’idées noires, ou quand tout devient trop lourd.</string>
+    <string name="directory_main_tendue_purpose">Quelqu’un à qui parler, de façon anonyme, en cas de crise, d’idées noires ou quand tout devient trop lourd.</string>
     <!-- After the number 143 -->
     <string name="directory_main_tendue_english">En anglais\u202F: 0800 143 000, de 18\u00A0h à 23\u00A0h</string>
     <string name="directory_hug_emergencies">Urgences adultes des HUG</string>
