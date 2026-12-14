@@ -81,6 +81,8 @@ class SpokenSymptomParserTest {
             Case("half an hour ago I threw up", listOf(NAUSEA), emptyMap(), today, at(13, 30)),
             Case("an hour ago", date = today, time = at(13)),
             Case("20 minutes ago", date = today, time = at(13, 40)),
+            Case("twenty minutes ago", date = today, time = at(13, 40)),
+            Case("headache at eleven am", listOf(HEADACHE), time = at(11)),
             Case("at 0:30", time = at(0, 30)),
             Case("at 25:00"),
             Case("0 hours ago"),
@@ -93,6 +95,7 @@ class SpokenSymptomParserTest {
             Case("headache at quarter past 1 pm", listOf(HEADACHE), time = at(13, 15)),
             Case("headache at quarter to 10 am", listOf(HEADACHE), time = at(9, 45)),
             Case("headache at ten past 9 am", listOf(HEADACHE), time = at(9, 10)),
+            Case("headache at fifteen past 9 am", listOf(HEADACHE), time = at(9, 15)),
             Case("headache at 5 past 9 am", listOf(HEADACHE), time = at(9, 5)),
             Case("headache at 25 past 9 am", listOf(HEADACHE), time = at(9, 25)),
             Case("headache at twenty five past 9 am", listOf(HEADACHE), time = at(9, 25)),
@@ -262,6 +265,8 @@ class SpokenSymptomParserTest {
             Case("nausées à 9 h 30", listOf(NAUSEA), time = at(9, 30)),
             Case("nausées à 9 heures 30", listOf(NAUSEA), time = at(9, 30)),
             Case("nausées à 9 heures trente", listOf(NAUSEA), time = at(9, 30)),
+            Case("nausées à 9h 10", listOf(NAUSEA), time = at(9, 10)),
+            Case("nausées à 9 heures 10", listOf(NAUSEA), time = at(9, 10)),
             Case("nausées à 9 heures dix", listOf(NAUSEA), time = at(9, 10)),
             Case("nausées à 9 heures cinq", listOf(NAUSEA), time = at(9, 5)),
             Case("nausées à 9 heures quinze", listOf(NAUSEA), time = at(9, 15)),
@@ -284,6 +289,7 @@ class SpokenSymptomParserTest {
                 mapOf(HEADACHE to 7),
                 time = at(9),
             ),
+            // The comma alone stops the minutes: the case above, without one, tests the strength
             Case(
                 "mal à la tête à 9h, 7 sur 10",
                 listOf(HEADACHE),
