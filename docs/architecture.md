@@ -87,8 +87,9 @@ It will sync when you're online." (`SyncStatusFirestoreOfflineTest`).
 
 **Edit vs. delete.** An edit can only change an item that still exists. If someone deleted it
 while this phone was offline, the server refuses the edit: Firestore rolls it back, the item
-disappears from the phone, and the app-wide snackbar says "A change couldn't be saved and was
-undone" (`SymptomOfflineConflictsTest.anEditOfAnEntryDeletedElsewhere_isUndone_andTheUserIsTold`).
+disappears from the phone, and the repository reports the rejection to `RejectedWrites`, so the
+app-wide snackbar says "A change couldn't be saved and was undone"
+(`SymptomOfflineConflictsTest.anEditOfAnEntryDeletedElsewhere_isUndone_andReportsOneRejection`).
 The other way around, a deletion that syncs after someone else's edit removes the item, edit
 included (`SymptomOfflineConflictsTest.aDeleteThatSyncsAfterAnEditElsewhere_removesTheEntry`).
 

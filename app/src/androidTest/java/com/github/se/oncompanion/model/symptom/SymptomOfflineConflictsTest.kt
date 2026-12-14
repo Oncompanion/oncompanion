@@ -16,6 +16,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,11 +67,23 @@ class SymptomOfflineConflictsTest {
     return withTimeout(10_000) { repository.observeSymptom(aliceUid, id).first { it != null } }!!
   }
 
-  /** Runs [offline] with this phone's network off, and [elsewhere] meanwhile on the server. */
-  private suspend fun whileOffline(offline: suspend () -> Unit, elsewhere: suspend () -> Unit) {
+  /** What this phone shows of [id], read from its cache. */
+  private suspend fun cached(id: String) =
+      withTimeout(10_000) { repository.observeSymptom(aliceUid, id).first() }
+
+  /**
+   * Runs [offline] with this phone's network off, checks with [onThisPhone] that the phone already
+   * shows the change, then runs [elsewhere] on the server before the network is back.
+   */
+  private suspend fun whileOffline(
+      offline: suspend () -> Unit,
+      onThisPhone: suspend () -> Unit,
+      elsewhere: suspend () -> Unit,
+  ) {
     db.disableNetwork().await()
     try {
       assertReturnsWithoutServer("the offline change") { offline() }
+      onThisPhone()
       elsewhere()
     } finally {
       db.enableNetwork().await()
@@ -86,6 +99,7 @@ class SymptomOfflineConflictsTest {
         offline = {
           repository.updateSymptom(aliceUid, fatigue.copy(notes = "Tired after a walk"))
         },
+        onThisPhone = { assertEquals("Tired after a walk", cached(fatigue.id)?.notes) },
         // The other phone only corrected the time, and synced first
         elsewhere = {
           EmulatorTestData.updateRawFields(
@@ -107,13 +121,14 @@ class SymptomOfflineConflictsTest {
   }
 
   @Test
-  fun anEditOfAnEntryDeletedElsewhere_isUndone_andTheUserIsTold(): Unit = runBlocking {
+  fun anEditOfAnEntryDeletedElsewhere_isUndone_andReportsOneRejection(): Unit = runBlocking {
     val fatigue = savedFatigue()
 
     whileOffline(
         offline = {
           repository.updateSymptom(aliceUid, fatigue.copy(notes = "Tired after a walk"))
         },
+        onThisPhone = { assertEquals("Tired after a walk", cached(fatigue.id)?.notes) },
         elsewhere = { EmulatorTestData.deleteRawDocument(path(fatigue.id)) },
     )
 
@@ -128,6 +143,7 @@ class SymptomOfflineConflictsTest {
 
     whileOffline(
         offline = { repository.deleteSymptom(aliceUid, fatigue.id, null) },
+        onThisPhone = { assertNull(cached(fatigue.id)) },
         elsewhere = {
           EmulatorTestData.updateRawFields(
               path(fatigue.id),
