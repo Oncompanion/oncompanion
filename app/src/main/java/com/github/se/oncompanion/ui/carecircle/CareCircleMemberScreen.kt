@@ -86,7 +86,7 @@ fun CareCircleMemberScreen(
   val uiState by viewModel.uiState.collectAsState()
   // Back to the circle once removed, where the member is no longer listed
   val removed = uiState == CareCircleMemberUiState.Removed
-  LaunchedEffect(removed) { if (removed) navigationActions.goBack() }
+  LaunchedEffect(removed) { if (removed) navigationActions.complete { goBack() } }
 
   CareCircleMemberContent(
       uiState = uiState,
