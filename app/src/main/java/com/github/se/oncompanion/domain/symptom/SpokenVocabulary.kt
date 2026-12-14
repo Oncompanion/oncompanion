@@ -45,8 +45,9 @@ internal typealias Phrase = List<String>
  * @property articles words that mean "one" before a duration ("an hour ago")
  * @param agoBefore what comes before a duration in the past ("il y a 2 heures")
  * @param agoAfter what comes after a duration in the past ("2 hours ago")
- * @param halfHour half an hour, as one phrase
- * @param andAHalf what adds half an hour to a number of hours ("an hour and a half")
+ * @param partsOfAnHour durations shorter than an hour said as one phrase ("half an hour", "un quart
+ *   d'heure"), with their minutes
+ * @param andAHalf what makes a strength a half ("7 and a half"), which isn't one strength
  * @property minuteUnits the words for minutes in a duration
  * @property hourUnits the words for hours in a duration
  * @param daysAgo days said by name, with how many days ago they are
@@ -58,8 +59,8 @@ internal typealias Phrase = List<String>
  * @param timeRangeStarts what comes before the first end of a range of times joined by a word of
  *   [clockBefore] ("de 9 à 10h"), which tells it apart from a strength followed by a time ("mal à
  *   la tête 7 à 10h")
- * @param minutesAfterHour what adds minutes to, or takes them from, the hour said before it ("9h et
- *   demie", "9h moins le quart")
+ * @param minutesAfterHour what adds minutes to, or takes them from, the hour or hours said before
+ *   it ("9h et demie", "9h moins le quart", "an hour and a quarter")
  * @param minutesBeforeHour what adds minutes to, or takes them from, the hour said after it ("half
  *   past 9 am", "quarter to 9 am")
  * @param morning what says a time is before noon
@@ -93,7 +94,7 @@ internal class SpokenVocabulary(
     val articles: Set<String>,
     agoBefore: List<String>,
     agoAfter: List<String>,
-    halfHour: List<String>,
+    partsOfAnHour: Map<String, Int>,
     andAHalf: List<String>,
     val minuteUnits: Set<String>,
     val hourUnits: Set<String>,
@@ -125,7 +126,7 @@ internal class SpokenVocabulary(
   val strengthEnds: List<Phrase> = phrases(strengthEnds)
   val agoBefore: List<Phrase> = phrases(agoBefore)
   val agoAfter: List<Phrase> = phrases(agoAfter)
-  val halfHour: List<Phrase> = phrases(halfHour)
+  val partsOfAnHour: List<Pair<Phrase, Int>> = minutesOf(partsOfAnHour)
   val andAHalf: List<Phrase> = phrases(andAHalf)
   /** Longest first, so "avant-hier" isn't read as "hier". */
   val daysAgo: List<Pair<Phrase, Long>> =
@@ -136,18 +137,19 @@ internal class SpokenVocabulary(
   val clockWords: List<Phrase> = phrases(clockWords)
   val clockBefore: List<Phrase> = phrases(clockBefore)
   val timeRangeStarts: List<Phrase> = phrases(timeRangeStarts)
-  val minutesAfterHour: List<Pair<Phrase, Int>> = minutesAfterHour.map { (phrase, minutes) ->
-    spokenWords(phrase) to minutes
-  }
-  val minutesBeforeHour: List<Pair<Phrase, Int>> = minutesBeforeHour.map { (phrase, minutes) ->
-    spokenWords(phrase) to minutes
-  }
+  val minutesAfterHour: List<Pair<Phrase, Int>> = minutesOf(minutesAfterHour)
+  val minutesBeforeHour: List<Pair<Phrase, Int>> = minutesOf(minutesBeforeHour)
   val morning: List<Phrase> = phrases(morning)
   val afternoon: List<Phrase> = phrases(afternoon)
   val thisMorning: List<Phrase> = phrases(thisMorning)
   val thisAfternoon: List<Phrase> = phrases(thisAfternoon)
 
   private fun phrases(list: List<String>): List<Phrase> = list.map(::spokenWords)
+
+  private fun minutesOf(map: Map<String, Int>): List<Pair<Phrase, Int>> =
+      map.map { (phrase, minutes) ->
+        spokenWords(phrase) to minutes
+      }
 
   companion object {
     /** The vocabulary for [language] (an ISO 639 code): French for "fr", English otherwise. */
@@ -303,7 +305,13 @@ internal class SpokenVocabulary(
             articles = setOf("a", "an"),
             agoBefore = emptyList(),
             agoAfter = listOf("ago"),
-            halfHour = listOf("half an hour"),
+            partsOfAnHour =
+                mapOf(
+                    "half an hour" to 30,
+                    "a quarter of an hour" to 15,
+                    "three quarters of an hour" to 45,
+                    "3 quarters of an hour" to 45,
+                ),
             andAHalf = listOf("and a half"),
             minuteUnits = setOf("minute", "minutes", "min", "mins"),
             hourUnits = setOf("hour", "hours", "hr", "hrs"),
@@ -320,7 +328,9 @@ internal class SpokenVocabulary(
             clockBefore = emptyList(),
             // No word must come before a time, so a number before "to" is always a range
             timeRangeStarts = emptyList(),
-            minutesAfterHour = emptyMap(),
+            // For durations ("an hour and a quarter"): no one says them after "o'clock"
+            minutesAfterHour =
+                mapOf("and a half" to 30, "and a quarter" to 15, "and three quarters" to 45),
             minutesBeforeHour = mapOf("half past" to 30, "quarter past" to 15, "quarter to" to -15),
             morning = listOf("am", "in the morning"),
             afternoon = listOf("pm", "in the afternoon", "in the evening", "at night"),
@@ -454,7 +464,14 @@ internal class SpokenVocabulary(
             articles = emptySet(),
             agoBefore = listOf("il y a"),
             agoAfter = emptyList(),
-            halfHour = listOf("une demi-heure", "une demie heure"),
+            partsOfAnHour =
+                mapOf(
+                    "une demi-heure" to 30,
+                    "une demie heure" to 30,
+                    "un quart d'heure" to 15,
+                    "trois quarts d'heure" to 45,
+                    "3 quarts d'heure" to 45,
+                ),
             andAHalf = listOf("et demie", "et demi"),
             minuteUnits = setOf("minute", "minutes", "min"),
             hourUnits = setOf("heure", "heures", "h"),
@@ -475,6 +492,7 @@ internal class SpokenVocabulary(
                     "et demie" to 30,
                     "et demi" to 30,
                     "et quart" to 15,
+                    "et trois quarts" to 45,
                     "moins le quart" to -15,
                     "moins quart" to -15,
                 ),

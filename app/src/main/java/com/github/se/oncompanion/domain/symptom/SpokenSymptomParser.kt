@@ -600,12 +600,13 @@ private class SpokenWhen(
   }
 
   /**
-   * A duration in minutes at [i] ("2 hours", "an hour and a half", "3h", "1h30", "half an hour"),
-   * and its length.
+   * A duration in minutes at [i] ("2 hours", "an hour and a half", "3h", "1h30", "half an hour", "a
+   * quarter of an hour"), and its length.
    */
   private fun durationAt(i: Int): Pair<Long, Int>? {
-    val half = anyAt(words, i, vocabulary.halfHour)
-    if (half > 0) return 30L to half
+    longestAt(words, i, vocabulary.partsOfAnHour)?.let { (length, minutes) ->
+      return minutes.toLong() to length
+    }
     val word = words.getOrNull(i) ?: return null
     val clock = Regex("(\\d+)h(\\d{2})?").matchEntire(word)
     val (minutes, length) =
@@ -631,12 +632,13 @@ private class SpokenWhen(
   }
 
   /**
-   * [hours] said in the [length] words from [i], in minutes, with the half hour that may follow
-   * ("2h et demie", "an hour and a half"), and how many words they all take.
+   * [hours] said in the [length] words from [i], in minutes, with the minutes that may follow ("2h
+   * et demie", "an hour and a quarter", "une heure moins le quart"), and how many words they all
+   * take.
    */
   private fun hoursAt(i: Int, hours: Long, length: Int): Pair<Long, Int> {
-    val andAHalf = anyAt(words, i + length, vocabulary.andAHalf)
-    return hours * 60 + (if (andAHalf > 0) 30 else 0) to length + andAHalf
+    val (said, minutes) = longestAt(words, i + length, vocabulary.minutesAfterHour) ?: (0 to 0)
+    return hours * 60 + minutes to length + said
   }
 
   /** "yesterday", "avant-hier": how many words it takes, or 0. */

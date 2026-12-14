@@ -120,6 +120,12 @@ class SpokenSymptomParserTest {
             Case("headache next week", listOf(HEADACHE)),
             Case("headache yesterday at 9 am", listOf(HEADACHE), emptyMap(), yesterday, at(9)),
             Case("nausea an hour and a half ago", listOf(NAUSEA), emptyMap(), today, at(12, 30)),
+            // Parts of an hour
+            Case("a quarter of an hour ago", date = today, time = at(13, 45)),
+            Case("3 quarters of an hour ago", date = today, time = at(13, 15)),
+            Case("three quarters of an hour ago", date = today, time = at(13, 15)),
+            Case("an hour and a quarter ago", date = today, time = at(12, 45)),
+            Case("2 hours and three quarters ago", date = today, time = at(11, 15)),
             // A duration isn't a time of day
             Case("slept only 4 hours"),
             // Contradicting times or intensities: not guessed
@@ -237,6 +243,7 @@ class SpokenSymptomParserTest {
             Case("nausées à 9h et demie", listOf(NAUSEA), time = at(9, 30)),
             Case("nausées à 13 heures et quart", listOf(NAUSEA), time = at(13, 15)),
             Case("nausées à 10h moins le quart", listOf(NAUSEA), time = at(9, 45)),
+            Case("nausées à 9h et trois quarts", listOf(NAUSEA), time = at(9, 45)),
             Case(
                 "nausées à 8h et demie du soir hier",
                 listOf(NAUSEA),
@@ -297,6 +304,13 @@ class SpokenSymptomParserTest {
                 at(12, 30),
             ),
             Case("nausées il y a 2h et demie", listOf(NAUSEA), emptyMap(), today, at(11, 30)),
+            // Parts of an hour
+            Case("il y a une heure et quart", date = today, time = at(12, 45)),
+            Case("il y a 1h et quart", date = today, time = at(12, 45)),
+            Case("il y a une heure moins le quart", date = today, time = at(13, 15)),
+            Case("il y a un quart d'heure", date = today, time = at(13, 45)),
+            Case("il y a trois quarts d'heure", date = today, time = at(13, 15)),
+            Case("il y a 3 quarts d'heure", date = today, time = at(13, 15)),
             // A range of durations could be either end: not guessed
             Case("nausées il y a 2h ou 3h", listOf(NAUSEA)),
             Case("nausées il y a 2 ou 3 heures", listOf(NAUSEA)),
