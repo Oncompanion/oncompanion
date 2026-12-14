@@ -703,11 +703,12 @@
     <string name="event_detail_not_found_hint">It may have been cancelled by the organizer.</string>
     <string name="event_detail_go_back">Go back</string>
     <string name="event_detail_visit_website">Visit event website</string>
-    <string name="event_detail_registered">I\'m registered</string>
-    <string name="event_detail_registration_note">This only saves it in oncompanion. It doesn\'t register you with the organizer.</string>
+    <string name="event_detail_sign_up_on_website">Sign up on the website</string>
+    <string name="event_detail_registered">I\'ve signed up · Add to Planning</string>
+    <string name="event_detail_registration_note">Adding it to Planning only saves it in oncompanion. It doesn\'t register you with the organizer.</string>
     <string name="event_detail_registration_closed">This event has already started, so it can\'t be confirmed anymore.</string>
     <string name="event_detail_registration_confirmed">Registration confirmed</string>
-    <string name="event_detail_registration_confirmed_supporting">You told us you signed up for this event.</string>
+    <string name="event_detail_registration_confirmed_supporting">Added to your Planning</string>
     <string name="event_detail_remove">Remove confirmation</string>
     <string name="event_detail_remove_title">Remove your registration confirmation?</string>
     <string name="event_detail_remove_message">This doesn\'t cancel your registration with the organizer.</string>
@@ -717,12 +718,12 @@
     <string name="event_detail_remove_message_caregiver">This only removes the confirmation in the app. The registration with the organizer stays in place.</string>
     <string name="event_detail_registration_error">Couldn\'t load or save your registration.</string>
     <string name="event_detail_website_error">Couldn\'t open the event website.</string>
-    <string name="event_detail_website_error_can_confirm">Couldn\'t open the event website. You can still tap \"I\'m registered\".</string>
+    <string name="event_detail_website_error_can_confirm">Couldn\'t open the event website. You can still tap \"I\'ve signed up · Add to Planning\".</string>
     <!-- Caregiver mode: the followed patient's first name -->
-    <string name="event_detail_registration_confirmed_by_patient">%1$s confirmed they signed up for this event.</string>
-    <string name="event_detail_registered_caregiver">%1$s is registered</string>
-    <string name="event_detail_website_error_can_confirm_caregiver">Couldn\'t open the event website. You can still tap \"%1$s is registered\".</string>
-    <string name="event_detail_registration_note_caregiver">This saves it in %1$s\'s record. It doesn\'t register %1$s with the organizer or reserve a spot.</string>
+    <string name="event_detail_registration_confirmed_supporting_caregiver">Added to %1$s\'s Planning</string>
+    <string name="event_detail_registered_caregiver">%1$s signed up · Add to Planning</string>
+    <string name="event_detail_website_error_can_confirm_caregiver">Couldn\'t open the event website. You can still tap \"%1$s signed up · Add to Planning\".</string>
+    <string name="event_detail_registration_note_caregiver">Adding it to Planning saves it in %1$s\'s record. It doesn\'t register %1$s with the organizer or reserve a spot.</string>
 
     <!-- Care circle -->
     <string name="care_circle_back">Back</string>

@@ -5,22 +5,26 @@
 package com.github.se.oncompanion.ui.events
 
 import android.content.Context
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextStyle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
@@ -38,13 +42,18 @@ import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertNoTextIsClipped
 import com.github.se.oncompanion.ui.assertTextInside
+import com.github.se.oncompanion.ui.assertTextStyle
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.carecircle.label
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
+import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import com.github.se.oncompanion.ui.yOf
 import java.time.Clock
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -381,6 +390,10 @@ class EventDetailScreenTest {
         context.getString(R.string.event_detail_registration_confirmed),
         C.Tag.event_detail_registration_confirmed,
     )
+    composeTestRule.assertTextInside(
+        "Added to your Planning",
+        C.Tag.event_detail_registration_confirmed,
+    )
     composeTestRule.onNodeWithTag(C.Tag.event_detail_visit_website).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.event_detail_confirm).assertDoesNotExist()
     composeTestRule.onNodeWithTag(C.Tag.event_detail_remove_dialog).assertDoesNotExist()
@@ -593,11 +606,11 @@ class EventDetailScreenTest {
   }
 
   @Test
-  fun caregiver_seesThatThePatientConfirmed_butCantRemoveIt() {
+  fun caregiver_seesItsInThePatientsPlanning_butCantRemoveIt() {
     setContent(loaded(RegistrationStatus.CONFIRMED), caregiverOf = "Anne")
 
     composeTestRule.assertTextInside(
-        context.getString(R.string.event_detail_registration_confirmed_by_patient, "Anne"),
+        "Added to Anne's Planning",
         C.Tag.event_detail_registration_confirmed,
     )
     composeTestRule
@@ -773,6 +786,7 @@ class EventDetailScreenTest {
           context.getString(R.string.symptom_added_by, "Sam"),
           C.Tag.event_detail_registration_confirmed,
       )
+      composeTestRule.onNode(hasText("Added to", substring = true)).assertDoesNotExist()
       composeTestRule.onNodeWithTag(C.Tag.event_detail_confirm).assertDoesNotExist()
       val remove = composeTestRule.onNodeWithTag(C.Tag.event_detail_remove)
       if (viewer == null) remove.assertExists() else remove.assertDoesNotExist()
@@ -791,4 +805,189 @@ class EventDetailScreenTest {
       composeTestRule.onNodeWithTag(tag).performScrollTo().assertIsFullyVisible()
     }
   }
+
+  // ---- what each button does, and the note read before confirming ----
+
+  /** The website button first when there is one, then the note, then the confirm button. */
+  private fun assertNoteIsAboveConfirm(note: String, hasWebsite: Boolean) {
+    if (hasWebsite) {
+      assertTrue(composeTestRule.yOf(C.Tag.event_detail_visit_website) < composeTestRule.yOf(note))
+    }
+    assertTrue(composeTestRule.yOf(note) < composeTestRule.yOf(C.Tag.event_detail_confirm))
+  }
+
+  @Test
+  fun buttonsSayWhatTheyDo_withTheNoteAboveConfirming() {
+    var caregiverOf by mutableStateOf<String?>(null)
+    var uiState by mutableStateOf(loaded(RegistrationStatus.CAN_CONFIRM))
+    composeTestRule.setContent {
+      OncompanionTheme {
+        EventDetailContent(uiState, {}, {}, {}, {}, {}, {}, caregiverOf = caregiverOf)
+      }
+    }
+    val notes =
+        mapOf(
+            RegistrationStatus.CAN_CONFIRM to C.Tag.event_detail_registration_note,
+            RegistrationStatus.CLOSED to C.Tag.event_detail_registration_closed,
+        )
+
+    for ((viewer, confirm) in
+        listOf(
+            null to "I've signed up · Add to Planning",
+            "Alex" to "Alex signed up · Add to Planning",
+        )) {
+      for (event in listOf(yoga, yoga.copy(websiteUrl = null))) {
+        for ((status, note) in notes) {
+          caregiverOf = viewer
+          uiState = loaded(status, event).copy(caregiverCanConfirm = true)
+
+          assertTagged(confirm, C.Tag.event_detail_confirm)
+          val hasWebsite = event.websiteUrl != null
+          assertNoteIsAboveConfirm(note, hasWebsite)
+        }
+      }
+    }
+  }
+
+  @Test
+  fun websiteButton_invitesToSignUp_onlyWhileTheUserCanConfirm() {
+    var caregiverOf by mutableStateOf<String?>(null)
+    var uiState by mutableStateOf(loaded(RegistrationStatus.LOADING))
+    composeTestRule.setContent {
+      OncompanionTheme {
+        EventDetailContent(uiState, {}, {}, {}, {}, {}, {}, caregiverOf = caregiverOf)
+      }
+    }
+
+    // The patient, a caregiver allowed to confirm, and one who can only look
+    for ((viewer, canConfirm) in listOf(null to false, "Alex" to true, "Alex" to false)) {
+      for (status in RegistrationStatus.entries) {
+        caregiverOf = viewer
+        uiState = loaded(status).copy(caregiverCanConfirm = canConfirm)
+
+        val offersConfirming =
+            status == RegistrationStatus.CAN_CONFIRM && (viewer == null || canConfirm)
+        composeTestRule
+            .onNodeWithTag(C.Tag.event_detail_visit_website)
+            .assertTextEquals(
+                if (offersConfirming) "Sign up on the website" else "Visit event website"
+            )
+      }
+    }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE)
+  fun websiteButton_keepsItsPlace_whenTheRegistrationLoads() {
+    var status by mutableStateOf(RegistrationStatus.LOADING)
+    composeTestRule.setContent {
+      OncompanionTheme { EventDetailContent(loaded(status), {}, {}, {}, {}, {}, {}) }
+    }
+    val website = composeTestRule.onNodeWithTag(C.Tag.event_detail_visit_website)
+    val loading = website.getUnclippedBoundsInRoot()
+
+    status = RegistrationStatus.CAN_CONFIRM
+
+    website.assertTextEquals("Sign up on the website")
+    assertEquals(loading, website.getUnclippedBoundsInRoot())
+  }
+
+  @Test
+  fun theNote_isBodyText_alsoOnceTheEventStarted() {
+    var status by mutableStateOf(RegistrationStatus.CAN_CONFIRM)
+    var style = TextStyle.Default
+    var color = Color.Unspecified
+    composeTestRule.setContent {
+      OncompanionTheme {
+        style = MaterialTheme.typography.bodyMedium
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+        EventDetailContent(loaded(status), {}, {}, {}, {}, {}, {})
+      }
+    }
+
+    composeTestRule
+        .onNodeWithTag(C.Tag.event_detail_registration_note)
+        .assertTextStyle(style, color)
+    status = RegistrationStatus.CLOSED
+    composeTestRule
+        .onNodeWithTag(C.Tag.event_detail_registration_closed)
+        .assertTextStyle(style, color)
+  }
+
+  /**
+   * The labels of the confirm button, the patient's then a caregiver's, each quoted in its error.
+   */
+  private fun assertConfirmLabels(patient: String, caregiver: String) {
+    assertEquals(patient, context.getString(R.string.event_detail_registered))
+    assertEquals(caregiver, context.getString(R.string.event_detail_registered_caregiver, "Alex"))
+    val errors =
+        mapOf(
+            patient to context.getString(R.string.event_detail_website_error_can_confirm),
+            caregiver to
+                context.getString(
+                    R.string.event_detail_website_error_can_confirm_caregiver,
+                    "Alex",
+                ),
+        )
+    for ((label, error) in errors) assertTrue("$label in: $error", label in error)
+  }
+
+  @Test
+  fun websiteErrors_quoteTheConfirmButton() =
+      assertConfirmLabels("I've signed up · Add to Planning", "Alex signed up · Add to Planning")
+
+  @Test
+  @Config(qualifiers = "fr")
+  fun websiteErrors_quoteTheConfirmButton_inFrench() =
+      assertConfirmLabels(
+          "Inscription faite · Ajouter au Planning",
+          "Inscription de Alex faite · Ajouter au Planning",
+      )
+
+  /** Every viewer, with and without a website: each action and the note scroll fully into view. */
+  private fun assertActionsFit() {
+    var caregiverOf by mutableStateOf<String?>(null)
+    var uiState by mutableStateOf(loaded(RegistrationStatus.CAN_CONFIRM))
+    composeTestRule.setContent {
+      OncompanionTheme {
+        EventDetailContent(uiState, {}, {}, {}, {}, {}, {}, caregiverOf = caregiverOf)
+      }
+    }
+    for (viewer in listOf(null, "Alex")) {
+      for (event in listOf(yoga, yoga.copy(websiteUrl = null))) {
+        caregiverOf = viewer
+        uiState = loaded(RegistrationStatus.CAN_CONFIRM, event).copy(caregiverCanConfirm = true)
+
+        val actions =
+            listOf(C.Tag.event_detail_registration_note, C.Tag.event_detail_confirm) +
+                listOfNotNull(C.Tag.event_detail_visit_website.takeIf { event.websiteUrl != null })
+        for (tag in actions) {
+          composeTestRule.onNodeWithTag(tag).performScrollTo().assertIsFullyVisible()
+        }
+        assertNoteIsAboveConfirm(C.Tag.event_detail_registration_note, event.websiteUrl != null)
+        composeTestRule.assertNoTextIsClipped()
+      }
+    }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun actionsFit_inLandscape() = assertActionsFit()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE, fontScale = 2f)
+  fun actionsFit_withLargeText() = assertActionsFit()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun actionsFit_withLargeTextInLandscape() = assertActionsFit()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-$PHONE", fontScale = 2f)
+  fun actionsFit_withLargeFrenchText() = assertActionsFit()
 }

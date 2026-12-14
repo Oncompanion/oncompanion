@@ -113,11 +113,12 @@
     <string name="event_detail_not_found_hint">L’organisateur l’a peut-être annulé.</string>
     <string name="event_detail_go_back">Revenir en arrière</string>
     <string name="event_detail_visit_website">Consulter le site de l’événement</string>
-    <string name="event_detail_registered">Je suis inscrit</string>
-    <string name="event_detail_registration_note">Cette confirmation est enregistrée dans oncompanion. L’inscription se fait auprès de l’organisateur.</string>
+    <string name="event_detail_sign_up_on_website">S’inscrire sur le site</string>
+    <string name="event_detail_registered">Inscription faite · Ajouter au Planning</string>
+    <string name="event_detail_registration_note">L’ajout au Planning est enregistré uniquement dans oncompanion. L’inscription se fait auprès de l’organisateur.</string>
     <string name="event_detail_registration_closed">Cet événement a déjà commencé. Vous ne pouvez plus confirmer l’inscription.</string>
     <string name="event_detail_registration_confirmed">Inscription confirmée</string>
-    <string name="event_detail_registration_confirmed_supporting">Vous avez indiqué que vous étiez inscrit à cet événement.</string>
+    <string name="event_detail_registration_confirmed_supporting">Ajouté à votre Planning</string>
     <string name="event_detail_remove">Retirer la confirmation</string>
     <string name="event_detail_remove_title">Retirer votre confirmation d’inscription\u202F?</string>
     <string name="event_detail_remove_message">Votre inscription auprès de l’organisateur reste valable.</string>
@@ -127,11 +128,11 @@
     <string name="event_detail_remove_message_caregiver">Seule la confirmation dans l’application est retirée. L’inscription auprès de l’organisateur reste valable.</string>
     <string name="event_detail_registration_error">Impossible de charger ou d’enregistrer votre inscription.</string>
     <string name="event_detail_website_error">Impossible d’ouvrir le site de l’événement.</string>
-    <string name="event_detail_website_error_can_confirm">Impossible d’ouvrir le site de l’événement. Vous pouvez toujours toucher « Je suis inscrit ».</string>
-    <string name="event_detail_registration_confirmed_by_patient">%1$s a confirmé son inscription à cet événement.</string>
-    <string name="event_detail_registered_caregiver">Confirmer l’inscription de %1$s</string>
-    <string name="event_detail_website_error_can_confirm_caregiver">Impossible d’ouvrir le site de l’événement. Vous pouvez toujours toucher « Confirmer l’inscription de %1$s ».</string>
-    <string name="event_detail_registration_note_caregiver">La confirmation est enregistrée dans le dossier de %1$s. Pour inscrire %1$s ou réserver une place, contactez l’organisateur.</string>
+    <string name="event_detail_website_error_can_confirm">Impossible d’ouvrir le site de l’événement. Vous pouvez toujours toucher « Inscription faite · Ajouter au Planning ».</string>
+    <string name="event_detail_registration_confirmed_supporting_caregiver">Ajouté au Planning de %1$s</string>
+    <string name="event_detail_registered_caregiver">Inscription de %1$s faite · Ajouter au Planning</string>
+    <string name="event_detail_website_error_can_confirm_caregiver">Impossible d’ouvrir le site de l’événement. Vous pouvez toujours toucher « Inscription de %1$s faite · Ajouter au Planning ».</string>
+    <string name="event_detail_registration_note_caregiver">L’ajout au Planning est enregistré dans le dossier de %1$s. Pour inscrire %1$s ou réserver une place, contactez l’organisateur.</string>
 
     <!-- Symptoms -->
     <string name="symptoms_title">Symptômes</string>
