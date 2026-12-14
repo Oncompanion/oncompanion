@@ -118,6 +118,25 @@ class HospitalRepositoryProxyTest {
   }
 
   @Test
+  fun unexpectedTransportFailureUsesServiceFeedback_andAnExplicitSearchCanRecover() = runTest {
+    val fixture =
+        HospitalProxyTestFixture().apply { failure = IllegalStateException("private details") }
+    val repository =
+        HospitalRepositoryProxy(
+            fixture.client(StandardTestDispatcher(testScheduler)),
+            TestTimeSource(),
+        )
+    assertEquals(
+        HospitalSearchResult.Error(HospitalSearchError.SERVICE),
+        repository.searchHospitals("Genève"),
+    )
+    assertEquals(1, fixture.requests.size)
+    fixture.failure = null
+    assertEquals(HospitalSearchResult.Success(emptyList()), repository.searchHospitals("Genève"))
+    assertEquals(2, fixture.requests.size)
+  }
+
+  @Test
   fun missingAuthOrAppCheckNeverReachesTheHttpTransport() = runTest {
     val fixture = HospitalProxyTestFixture()
     val repository =

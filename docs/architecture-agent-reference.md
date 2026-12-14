@@ -473,7 +473,10 @@ OSM identities, coalesces identical concurrent searches and returns cached publi
 Uncached requests use only the authenticated proxy, with no direct-provider fallback. Typed client
 network/timeout, invalid-response and rate-limit failures map to the matching existing repository
 errors; authentication, App Check, configuration and other server failures map to SERVICE and the
-existing manual-entry feedback. HTTP/JSON/token handling remains entirely in the client.
+existing manual-entry feedback. Unexpected recoverable transport exceptions become UNAVAILABLE,
+then SERVICE, without retaining exception details or triggering a retry. Cancellation is checked
+before this fallback and still propagates; JVM errors are not converted into service failures.
+HTTP/JSON/token handling remains entirely in the client.
 
 A monotonic retry gate blocks all uncached queries in the shared adapter for the full parsed
 Retry-After delay; cache hits remain available. No timer sends another request. BeyondLimit retains
