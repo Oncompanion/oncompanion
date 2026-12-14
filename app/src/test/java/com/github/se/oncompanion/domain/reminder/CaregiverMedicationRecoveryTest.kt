@@ -4,35 +4,53 @@ package com.github.se.oncompanion.domain.reminder
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.github.se.oncompanion.model.appointment.AppointmentRepositoryProvider
+import com.github.se.oncompanion.model.appointment.FakeAppointmentRepository
 import com.github.se.oncompanion.model.auth.AuthRepository
+import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.carecircle.CareCircleInviteRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.CareCircleMember
+import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
+import com.github.se.oncompanion.model.event.EventRegistrationRepositoryProvider
+import com.github.se.oncompanion.model.event.EventRepositoryProvider
+import com.github.se.oncompanion.model.event.FakeEventRegistrationRepository
+import com.github.se.oncompanion.model.event.FakeEventRepository
 import com.github.se.oncompanion.model.medication.FakeMedicationRepository
 import com.github.se.oncompanion.model.medication.Medication
 import com.github.se.oncompanion.model.medication.MedicationRepository
+import com.github.se.oncompanion.model.medication.MedicationRepositoryProvider
 import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
+import com.github.se.oncompanion.model.reminder.AndroidCaregiverAppointmentReminderText
+import com.github.se.oncompanion.model.reminder.AndroidCaregiverEventReminderText
 import com.github.se.oncompanion.model.reminder.AndroidCaregiverMedicationReminderText
+import com.github.se.oncompanion.model.reminder.FakeAppointmentReminderPlans
 import com.github.se.oncompanion.model.reminder.FakeMedicationReminderPlans
 import com.github.se.oncompanion.model.reminder.FakeNotificationPreferencesRepository
 import com.github.se.oncompanion.model.reminder.FakeReminderScheduler
 import com.github.se.oncompanion.model.reminder.NotificationCategory
+import com.github.se.oncompanion.model.reminder.NotificationPreferencesRepositoryProvider
 import com.github.se.oncompanion.model.reminder.ReminderKey
 import com.github.se.oncompanion.model.reminder.ReminderScheduleResult
+import com.github.se.oncompanion.model.reminder.ReminderText
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.model.user.UserProfileRepository
+import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
@@ -48,7 +66,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Tests of [RestoreCaregiverMedicationReminders] and
- * [ReconcileCaregiverMedicationReminders.restore].
+ * [ReconcileCaregiverMedicationReminders.restore], on their own and through [RestoreReminders].
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -68,6 +86,17 @@ class CaregiverMedicationRecoveryTest {
   private val preferences = FakeNotificationPreferencesRepository()
   private val scheduler = FakeReminderScheduler()
   private val plans = FakeMedicationReminderPlans()
+  // The daily renewal runs on later days, so the tests can move the clock forward
+  private val clock =
+      object : Clock() {
+        var now = noon
+
+        override fun instant() = now
+
+        override fun getZone(): ZoneId = ZoneOffset.UTC
+
+        override fun withZone(zone: ZoneId) = this
+      }
 
   private fun coordinator(account: AuthRepository = auth) =
       ReconcileCaregiverMedicationReminders(
@@ -82,7 +111,7 @@ class CaregiverMedicationRecoveryTest {
           medications,
           preferences,
           members,
-          Clock.fixed(noon, ZoneOffset.UTC),
+          clock,
           ZoneOffset.UTC,
       )
 
@@ -100,7 +129,7 @@ class CaregiverMedicationRecoveryTest {
           coordinator(account),
       )
 
-  private fun medication(times: List<String> = listOf("09:00", "18:00")) =
+  private fun medication(times: List<String> = listOf("09:00", "18:00"), days: Int = 2) =
       Medication(
           id = "med",
           prescriptionId = "rx",
@@ -108,7 +137,7 @@ class CaregiverMedicationRecoveryTest {
           dosage = "1 tablet",
           frequency = "Twice a day",
           startDate = today,
-          durationDays = 2,
+          durationDays = days,
           reminderTimes = times.map(LocalTime::parse),
       )
 
@@ -161,7 +190,32 @@ class CaregiverMedicationRecoveryTest {
     follow()
   }
 
-  @After fun tearDown() = SessionAccess.reopen()
+  private val originalAuth = AuthRepositoryProvider.repository
+  private val originalProfiles = UserProfileRepositoryProvider.repository
+  private val originalCircles = CareCircleInviteRepositoryProvider.repository
+  private val originalMembers = CareCircleRepositoryProvider.repository
+  private val originalPreferences = NotificationPreferencesRepositoryProvider.repository
+  private val originalMedications = MedicationRepositoryProvider.repository
+  private val originalAppointments = AppointmentRepositoryProvider.repository
+  private val originalEvents = EventRepositoryProvider.repository
+  private val originalRegistrations = EventRegistrationRepositoryProvider.repository
+
+  @After
+  fun tearDown() {
+    SessionAccess.reopen()
+    AuthRepositoryProvider.repository = originalAuth
+    UserProfileRepositoryProvider.repository = originalProfiles
+    CareCircleInviteRepositoryProvider.repository = originalCircles
+    CareCircleRepositoryProvider.repository = originalMembers
+    NotificationPreferencesRepositoryProvider.repository = originalPreferences
+    MedicationRepositoryProvider.repository = originalMedications
+    AppointmentRepositoryProvider.repository = originalAppointments
+    EventRepositoryProvider.repository = originalEvents
+    EventRegistrationRepositoryProvider.repository = originalRegistrations
+    CaregiverAppointmentRemindersProvider.reset()
+    CaregiverEventRemindersProvider.reset()
+    CaregiverMedicationRemindersProvider.reset()
+  }
 
   @Test
   fun afterARestart_theRemindersStillToComeAreScheduledAgain_fromTheCache_withoutCatchingUp() =
@@ -176,6 +230,71 @@ class CaregiverMedicationRecoveryTest {
         assertEquals(ReminderRestoration.COMPLETE, recovery().restore())
         assertEquals(upcoming(), scheduler.reminders.keys)
       }
+
+  @Test
+  fun theRestartRecovery_restoresThemThroughTheProductionCaregiverRestorers() = runTest {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    // The caregiver restorers the recovery builds read these providers
+    AuthRepositoryProvider.repository = auth
+    UserProfileRepositoryProvider.repository = cachedProfiles
+    CareCircleInviteRepositoryProvider.repository = circles
+    CareCircleRepositoryProvider.repository = members
+    NotificationPreferencesRepositoryProvider.repository = preferences
+    MedicationRepositoryProvider.repository = medications
+    AppointmentRepositoryProvider.repository = FakeAppointmentRepository()
+    EventRepositoryProvider.repository = FakeEventRepository(emptyList())
+    EventRegistrationRepositoryProvider.repository = FakeEventRegistrationRepository()
+    CaregiverAppointmentRemindersProvider.coordinator =
+        ReconcileCaregiverAppointmentReminders(
+            AndroidCaregiverAppointmentReminderText(context),
+            scheduler,
+            FakeAppointmentReminderPlans(),
+        )
+    CaregiverEventRemindersProvider.coordinator =
+        ReconcileCaregiverEventReminders(
+            AndroidCaregiverEventReminderText(context),
+            scheduler,
+            FakeAppointmentReminderPlans(),
+        )
+    CaregiverMedicationRemindersProvider.coordinator = coordinator()
+    // Only the patient's own reminders are given: the caregiver's come from the defaults
+    val recovery =
+        RestoreReminders(
+            profiles = cachedProfiles,
+            auth = auth,
+            appointmentReminders =
+                ReconcileAppointmentReminders(
+                    { appointment, _ -> ReminderText(appointment.title, "") },
+                    FakeAppointmentRepository(),
+                    auth,
+                    profiles,
+                    scheduler,
+                    FakeAppointmentReminderPlans(),
+                    clock,
+                    preferences = preferences,
+                ),
+            medicationReminders =
+                ReconcileMedicationReminders(
+                    medications,
+                    auth,
+                    scheduler,
+                    FakeMedicationReminderPlans(),
+                    clock,
+                    ZoneOffset.UTC,
+                    preferences,
+                ),
+            eventReminders =
+                ReconcileEventReminders(
+                    { ReminderText(it.title, it.place) },
+                    auth,
+                    scheduler,
+                    FakeAppointmentReminderPlans(),
+                    clock,
+                ),
+        )
+    assertEquals(ReminderRestoration.COMPLETE, recovery.restore())
+    assertEquals(upcoming(), scheduler.reminders.keys)
+  }
 
   @Test
   fun turnedOffOrNoLongerShared_cancelsOnlyThatPatientsReminders() = runTest {
@@ -220,6 +339,56 @@ class CaregiverMedicationRecoveryTest {
         setOf(key("2030-01-01T20:00"), key("2030-01-02T09:00"), key("2030-01-02T20:00")),
         pending(),
     )
+  }
+
+  @Test
+  fun afterARestart_aMedicationMissingFromTheCache_keepsItsRecords_butGetsNoAlarmUntilItIsBack() =
+      runTest {
+        recovery().restore()
+        val saved = plans.read("caregiver")
+
+        // Android forgot the alarms, and the cache lost the prescription
+        scheduler.reminders.clear()
+        save("patient")
+        assertEquals(ReminderRestoration.COMPLETE, recovery().restore())
+        // The records stay, so nothing is cancelled, but they alone ring nothing
+        assertEquals(saved, plans.read("caregiver"))
+        assertTrue(scheduler.reminders.isEmpty())
+
+        // Back in the cache: its alarms are scheduled again
+        save("patient", medication())
+        assertEquals(ReminderRestoration.COMPLETE, recovery().restore())
+        assertEquals(upcoming(), scheduler.reminders.keys)
+      }
+
+  @Test
+  fun theDailyRenewal_addsTheNextDay_withoutCatchingUpOrDuplicating() = runTest {
+    save("patient", medication(days = 5))
+    recovery().restore()
+    assertEquals(
+        setOf("2030-01-01T18:00", "2030-01-02T09:00", "2030-01-02T18:00")
+            .plus(setOf("2030-01-03T09:00", "2030-01-03T18:00"))
+            .map { key(it) }
+            .toSet(),
+        scheduler.reminders.keys,
+    )
+
+    // A day later, the app still closed: the alarms whose time passed have rung
+    clock.now = noon.plus(Duration.ofDays(1))
+    for (id in listOf("2030-01-01T18:00", "2030-01-02T09:00")) {
+      scheduler.reminders.remove(key(id))
+      scheduler.delivered += key(id)
+    }
+    scheduler.scheduled.clear()
+    assertEquals(ReminderRestoration.COMPLETE, recovery().restore())
+    val next =
+        setOf("2030-01-02T18:00", "2030-01-03T09:00", "2030-01-03T18:00")
+            .plus(setOf("2030-01-04T09:00", "2030-01-04T18:00"))
+            .map { key(it) }
+            .toSet()
+    assertEquals(next, scheduler.reminders.keys)
+    // Each one is set once: the ones already waiting are replaced, not doubled
+    assertEquals(next.toList(), scheduler.scheduled.map { it.key }.sortedBy { it.itemId })
   }
 
   @Test
