@@ -1,3 +1,4 @@
+<!-- Co-authored-by: ChatGPT <noreply@openai.com> -->
 <!-- Co-authored-by: Codex <noreply@openai.com> -->
 <!-- Co-authored-by: Claude Code <noreply@anthropic.com> -->
 # AGENTS.md
@@ -152,6 +153,13 @@ Run these before every push and make sure they pass:
   - **Release build**: the unsigned release APK, so a change that breaks R8 (a missing keep rule) fails. Nothing waits for it.
   - **Build APKs**: the app and its connected tests, built once.
   - **Connected tests (1/6 to 6/6)**: each boots its emulator and the Firebase emulators while the APKs are built (the Auth emulator keeps idle connections open for the app to reuse: `.github/scripts/emulator-keep-alive.cjs`, checked by `check_emulator_keep_alive.py`), waits until Android can install (`pm path android`), installs the APKs (3 tries each), closes an "isn't responding" dialog left from boot so the app can get the focus, then runs its share of the connected test methods, without Gradle (`.github/scripts/run-connected-shard.sh`). The tests are shared out by their recorded time so the shards end together: the longest first, each to the shard with the least time so far (`.github/scripts/connected_shards.py`, AndroidJUnitRunner's `testFile`). A shard stops before its tests if Checks already failed.
+    - The AVD and its installed system image share an exact cache key, including the runner OS,
+      API level, target, architecture and camera configuration. The `EMULATOR_*` variables in the
+      connected job drive both emulator launches and the cache path/key. Change these together;
+      bump the cache-key suffix when the cached image or snapshot must be rebuilt. No fallback
+      restore key is used. On a cache hit, `Verify restored system image` checks the installed
+      package metadata and logs its path. On a miss, snapshot creation installs it; the cache
+      is saved when the job succeeds.
   - **SonarCloud analysis**: compiles while the tests run, waits for Checks, Lint and the 6 shards, then merges their coverage and uploads it with the lint report and the unit test results. When one of them fails, it stops, so SonarCloud never computes a coverage with reports missing.
   - Every run keeps its connected test results (with each test's time) for 7 days, one file per shard.
   - The recorded times are in `.github/connected-test-times.txt`. A new test counts as an average one, so there's no need to update the file with each test you add. When the shards' times drift apart (one ends a minute after the others), rebuild it from two recent runs on `main` (a test's time varies from one runner to the next, so the script averages them): `gh run download <first run id> -p 'test-results-*' -D times/1`, the same with the second run into `times/2`, then `python3 .github/scripts/connected_shards.py times times/*/*/*.xml > .github/connected-test-times.txt`.
