@@ -6,6 +6,7 @@ import android.util.Log
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationAction
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -61,7 +62,9 @@ suspend fun NotificationRepository.markSeenWhileShown(unseenOnScreen: Flow<Unsee
  * The unseen notifications of [section] about an item a tab lists, for the account signed in to
  * [auth]: what the tab passes to [markSeenWhileShown]. [listed] gives the IDs of the items listed
  * now, empty while the list loads or can't be read. Only [section]'s notifications count: another
- * kind's item could have the same ID as one listed. `null` while nobody is signed in.
+ * kind's item could have the same ID as one listed. A deletion or a removal never counts: a tab
+ * doesn't show what is gone, and its news can reach the phone while the item is still listed.
+ * `null` while nobody is signed in.
  */
 fun NotificationRepository.unseenListedIn(
     section: CarePermission,
@@ -69,7 +72,10 @@ fun NotificationRepository.unseenListedIn(
     listed: Flow<Set<String>>,
 ): Flow<UnseenOnScreen?> =
     unseenWhere(auth, listed) { notification, ids ->
-      notification.section == section && notification.itemId in ids
+      notification.section == section &&
+          notification.kind.action != NotificationAction.REMOVED &&
+          notification.kind.action != NotificationAction.DELETED &&
+          notification.itemId in ids
     }
 
 /**

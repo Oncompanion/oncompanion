@@ -5,7 +5,6 @@ package com.github.se.oncompanion.model.event
 
 import android.util.Log
 import com.github.se.oncompanion.model.notification.CircleNotification
-import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.notification.NotificationRepositoryFirestore.Companion.addNotification
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.RejectedWritesProvider
@@ -104,14 +103,7 @@ class EventRegistrationRepositoryFirestore(
 
   override fun remove(uid: String, eventId: String, notice: CircleNotification?): Unit =
       SessionAccess.immediate {
-        require(
-            notice == null ||
-                (notice.isValid() &&
-                    notice.kind == NotificationKind.REGISTRATION_REMOVED &&
-                    notice.itemId == eventId)
-        ) {
-          "Invalid removal notice"
-        }
+        require(notice == null || notice.isRemovalOf(eventId)) { "Invalid removal notice" }
         // The IDs are checked before Firestore is first used
         val registration = document(uid, eventId)
         val removal = db.batch().delete(registration)

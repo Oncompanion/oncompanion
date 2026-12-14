@@ -155,6 +155,9 @@ class EventDetailViewModel(
   private var signing: Job? = null
   private val confirmationAccess = CaregiverEditSession()
 
+  /** The caregiver's permission to remove, as confirmations follow [confirmationAccess]. */
+  private val removalAccess = CaregiverEditSession()
+
   init {
     loadEvent()
   }
@@ -163,6 +166,7 @@ class EventDetailViewModel(
   fun loadEvent() {
     registrationObservation?.cancel()
     confirmationAccess.invalidate()
+    removalAccess.invalidate()
     signing?.cancel()
     lastRegistration = null
     editableOwner = null
@@ -229,10 +233,11 @@ class EventDetailViewModel(
 
   /**
    * While the patient's page shows their registration, marks as seen their news about it, until the
-   * returned job is cancelled: a caregiver confirmed it, or removed it, while it shows as
-   * confirmed; a caregiver removed it, while it shows as not confirmed. Nothing while the
-   * registration isn't known, and nothing for a caregiver, whose news is never about the patient's
-   * registration. The screen runs it while it is shown.
+   * returned job is cancelled: a caregiver confirmed it, while it shows as confirmed; a caregiver
+   * removed it, while it shows as not confirmed. A removal's news can reach the phone before the
+   * removal itself, so it is only marked once the page shows the registration gone. Nothing while
+   * the registration isn't known, and nothing for a caregiver, whose news is never about the
+   * patient's registration. The screen runs it while it is shown.
    */
   fun markSeenWhileShown(): Job = viewModelScope.launch {
     if (patientUid == null) {
@@ -243,7 +248,7 @@ class EventDetailViewModel(
               authRepository,
               uiState.map { state ->
                 when (state.registration) {
-                  RegistrationStatus.CONFIRMED -> setOf(confirmed, removed)
+                  RegistrationStatus.CONFIRMED -> setOf(confirmed)
                   RegistrationStatus.CAN_CONFIRM,
                   RegistrationStatus.CLOSED -> setOf(removed)
                   else -> emptySet()
@@ -298,13 +303,15 @@ class EventDetailViewModel(
       }
       return
     }
+    val attempt = removalAccess.generation
     viewModelScope.launch {
       val name = caregiverName(caregiverUid)
-      // The patient may have taken the permission away, or the account changed, meanwhile
+      // The patient may have taken the permission away (even if they gave it back), the account
+      // changed, or the registration was removed, meanwhile
       refreshStatus()
       if (
-          editableOwner != owner ||
-              authRepository.signedInUid(TAG) != caregiverUid ||
+          !removalAccess.permitsCurrent(authRepository.signedInUid(TAG), caregiverUid, attempt) ||
+              editableOwner != owner ||
               _uiState.value.registration != RegistrationStatus.CONFIRMED
       )
           return@launch
@@ -360,6 +367,11 @@ class EventDetailViewModel(
     } else {
       confirmationAccess.invalidate()
       signing?.cancel()
+    }
+    if (actor != null && section is CareSection.Shown && section.canEditEntries) {
+      removalAccess.grant(actor)
+    } else {
+      removalAccess.invalidate()
     }
     if (section !is CareSection.Shown) {
       // Another person's registration never shows, and nothing can be changed, until it is read
