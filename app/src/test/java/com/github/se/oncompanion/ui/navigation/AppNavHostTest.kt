@@ -1119,11 +1119,11 @@ class AppNavHostTest {
   /** Opens the patient's planning from their day: Next up's "Planning ›", or the empty day card. */
   private fun openThePatientsPlanning() {
     val links = listOf(C.Tag.overview_next_up_planning_link, C.Tag.overview_nothing_planned)
-    fun shown() = links.filter {
+    fun linksOnScreen() = links.filter {
       composeTestRule.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.waitUntil(timeoutMillis = 5_000) { shown().isNotEmpty() }
-    tag(shown().first()).performScrollTo().performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) { linksOnScreen().isNotEmpty() }
+    scrollTap(linksOnScreen().first())
     waitForTag(C.Tag.planning_screen)
   }
 
