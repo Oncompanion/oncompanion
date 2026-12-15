@@ -26,7 +26,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.core.app.ApplicationProvider
@@ -307,25 +306,6 @@ class EventsScreenTest {
   private fun eventOn(day: LocalDate, hour: Int = 10) =
       yoga.copy(id = "$day", startDateTime = day.atTime(hour, 0))
 
-  @Test
-  fun nextDays_areSeven_todayIncluded_inTheGivenOrder() {
-    val days = listOf(0L, 1L, 6L, 7L, 30L).map { today.plusDays(it) }
-    val lastMinutes =
-        eventOn(today.plusDays(6)).copy(id = "late", startDateTime = days[2].atTime(23, 59))
-
-    val groups = groupEvents(days.map { eventOn(it) } + lastMinutes, today)
-
-    assertEquals(days.take(3).map { "$it" } + "late", groups.nextDays.map { it.id })
-    assertEquals(days.drop(3).map { "$it" }, groups.later.map { it.id })
-    assertEquals(EventGroups(emptyList(), emptyList()), groupEvents(emptyList(), today))
-  }
-
-  @Test
-  fun nextDays_goOnIntoTheNextYear() {
-    val groups = groupEvents(listOf(eventOn(LocalDate.of(2027, 1, 3))), LocalDate.of(2026, 12, 28))
-    assertEquals(1, groups.nextDays.size)
-  }
-
   private fun assertHeader(tag: String, title: String, count: String) {
     assertTextInside(title, tag)
     assertTextInside(count, tag)
@@ -337,9 +317,12 @@ class EventsScreenTest {
     val late = eventOn(today.plusDays(9))
     composeTestRule.setContent {
       EventsContent(
-          EventsUiState(listOf(soon, soon.copy(id = "second"), late), isLoading = false),
+          EventsUiState(
+              listOf(soon, soon.copy(id = "second"), late),
+              isLoading = false,
+              today = today,
+          ),
           {},
-          today = today,
       )
     }
 
@@ -356,7 +339,7 @@ class EventsScreenTest {
   fun aGroupWithoutEvents_hasNoHeader() {
     var events by mutableStateOf(listOf(eventOn(today)))
     composeTestRule.setContent {
-      EventsContent(EventsUiState(events, isLoading = false), {}, today = today)
+      EventsContent(EventsUiState(events, isLoading = false, today = today), {})
     }
 
     composeTestRule.onNodeWithTag(C.Tag.events_next_days).assertIsDisplayed()
@@ -367,22 +350,20 @@ class EventsScreenTest {
   }
 
   @Test
-  fun aListLeftOpenOvernight_movesItsEventsToTheNextDaysAtMidnight() {
+  fun anAppReopenedTheNextDay_movesItsEventsToTheNextDays() {
     val zone = ZoneId.of("Europe/Zurich")
     // The real day: the fake repository only lists what is still to come
     val realToday = LocalDate.now()
     val beforeMidnight = realToday.atTime(23, 59).atZone(zone).toInstant()
-    val event = eventOn(realToday.plusDays(7))
-    composeTestRule.setContent {
-      EventsScreen(
-          NavigationActions(TestNavHostController(LocalContext.current)),
-          viewModel = viewModel { EventsViewModel(FakeEventRepository(listOf(event))) },
-          clock = VirtualClock(composeTestRule.mainClock.scheduler, beforeMidnight, zone),
-      )
-    }
-    composeTestRule.onNodeWithTag(C.Tag.events_later).assertIsDisplayed()
-
+    val viewModel =
+        EventsViewModel(
+            FakeEventRepository(listOf(eventOn(realToday.plusDays(7)))),
+            VirtualClock(composeTestRule.mainClock.scheduler, beforeMidnight, zone),
+        )
+    assertEquals(1, viewModel.uiState.value.groups.later.size)
     composeTestRule.mainClock.advanceTimeBy(61_000)
+
+    setEventsScreen(viewModel)
 
     composeTestRule.onNodeWithTag(C.Tag.events_next_days).assertIsDisplayed()
     composeTestRule.onNodeWithTag(C.Tag.events_later).assertDoesNotExist()
@@ -395,7 +376,7 @@ class EventsScreenTest {
     val events = (0L..20L).map { eventOn(today.plusDays(it)) }
     val restoration = StateRestorationTester(composeTestRule)
     restoration.setContent {
-      EventsContent(EventsUiState(events, isLoading = false), {}, today = today)
+      EventsContent(EventsUiState(events, isLoading = false, today = today), {})
     }
     val last = C.Tag.eventCard(events.last().id)
     composeTestRule.onNodeWithTag(C.Tag.events_list).performScrollToNode(hasTestTag(last))
@@ -407,17 +388,17 @@ class EventsScreenTest {
 
   /** Every state, whole: no text is cut, and the event, Retry and the headers can be reached. */
   private fun assertEveryStateFits() {
-    var uiState by mutableStateOf(EventsUiState(isLoading = false))
-    composeTestRule.setContent { OncompanionTheme { EventsContent(uiState, {}, today = today) } }
+    var uiState by mutableStateOf(EventsUiState(isLoading = false, today = today))
+    composeTestRule.setContent { OncompanionTheme { EventsContent(uiState, {}) } }
     composeTestRule.assertNoTextIsClipped()
 
-    uiState = EventsUiState(isLoading = false, hasError = true)
+    uiState = uiState.copy(hasError = true)
     composeTestRule.assertNoTextIsClipped()
     composeTestRule.onNodeWithTag(C.Tag.events_retry).performScrollTo().assertIsFullyVisible()
 
     val place = "Ligue genevoise contre le cancer, boulevard de la Cluse"
     val late = eventOn(today.plusDays(9)).copy(place = place)
-    uiState = EventsUiState(listOf(eventOn(today), late), isLoading = false, hasError = true)
+    uiState = uiState.copy(events = listOf(eventOn(today), late))
     composeTestRule.onNodeWithTag(C.Tag.events_refresh_retry).assertIsFullyVisible()
     for (tag in listOf(C.Tag.events_next_days, C.Tag.events_later, C.Tag.eventCard(late.id))) {
       composeTestRule.onNodeWithTag(C.Tag.events_list).performScrollToNode(hasTestTag(tag))
@@ -449,7 +430,7 @@ class EventsScreenTest {
         page = MaterialTheme.lakeColors.stone.page
         card = MaterialTheme.colorScheme.surfaceContainerLowest
         tile = MaterialTheme.colorScheme.secondaryContainer
-        EventsContent(EventsUiState(listOf(eventOn(today)), isLoading = false), {}, today = today)
+        EventsContent(EventsUiState(listOf(eventOn(today)), isLoading = false, today = today), {})
       }
     }
     for (dark in listOf(false, true)) {

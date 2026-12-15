@@ -27,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -35,7 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.event.Event
@@ -48,7 +47,6 @@ import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.StoneCard
-import com.github.se.oncompanion.ui.common.currentDay
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -57,8 +55,6 @@ import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
-import java.time.Clock
-import java.time.LocalDate
 
 /**
  * The Events tab (design: M3, "Events · List · Upcoming events"): the Ligue's upcoming events,
@@ -66,7 +62,6 @@ import java.time.LocalDate
  *
  * @param bottomBar what the navigation shows on every tab: its tabs and the Prescriptions badge
  * @param syncStatus the app's sync status, for the line under the title while a change waits
- * @param clock the current time, in the time zone the events' times are given in
  */
 @Composable
 fun EventsScreen(
@@ -75,13 +70,13 @@ fun EventsScreen(
     viewModel: EventsViewModel = viewModel(),
     bottomBar: BottomBarUiState = BottomBarUiState(),
     syncStatus: SyncState = SyncState.SYNCED,
-    clock: Clock = Clock.systemDefaultZone(),
 ) {
   val uiState by viewModel.uiState.collectAsState()
-  // A list left open overnight moves its events to the right group at midnight
-  val today by
-      remember(clock) { currentDay(clock) }
-          .collectAsStateWithLifecycle(initialValue = LocalDate.now(clock))
+  // Moves the events to the right group at midnight, and after a night in the background
+  LifecycleResumeEffect(viewModel) {
+    val following = viewModel.followToday()
+    onPauseOrDispose { following.cancel() }
+  }
   TopLevelNavigation(
       selectedTab = Tab.EVENTS,
       onTabSelected = { tab -> navigationActions.navigateToTab(tab.route) },
@@ -94,7 +89,6 @@ fun EventsScreen(
         modifier = modifier,
         bottomBar = navigationBar ?: {},
         syncStatus = syncStatus,
-        today = today,
     )
   }
 }
@@ -106,7 +100,6 @@ fun EventsScreen(
  * @param onEventClick called with the event whose card the user tapped
  * @param bottomBar the bottom navigation bar, empty by default
  * @param syncStatus the app's sync status, for the line under the title while a change waits
- * @param today the current day, which decides what is in "Next 7 days"
  */
 @Composable
 fun EventsContent(
@@ -116,7 +109,6 @@ fun EventsContent(
     onEventClick: (Event) -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     syncStatus: SyncState = SyncState.SYNCED,
-    today: LocalDate = remember { LocalDate.now() },
 ) {
   Scaffold(
       modifier = modifier.testTag(C.Tag.events_screen),
@@ -139,7 +131,7 @@ fun EventsContent(
       uiState.events.isNotEmpty() ->
           Column(contentModifier) {
             if (uiState.hasError) RefreshErrorBanner(onRetry)
-            EventList(uiState.events, today, onEventClick)
+            EventList(uiState.groups, onEventClick)
           }
       uiState.isLoading -> LoadingEvents(contentModifier)
       uiState.hasError -> EventsError(onRetry, contentModifier)
@@ -151,12 +143,10 @@ fun EventsContent(
 /** The events under "Next 7 days", then the others under "Later". */
 @Composable
 private fun EventList(
-    events: List<Event>,
-    today: LocalDate,
+    groups: EventGroups,
     onEventClick: (Event) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-  val groups = remember(events, today) { groupEvents(events, today) }
   LazyColumn(
       modifier = modifier.fillMaxSize().testTag(C.Tag.events_list),
       contentPadding =
@@ -190,27 +180,6 @@ private fun LazyListScope.group(
   }
   items(events, key = { it.id }) { event -> EventCard(event, onClick = { onEventClick(event) }) }
 }
-
-/**
- * The upcoming events as the list shows them.
- *
- * @property nextDays the events of the next 7 days, today included
- * @property later the events after that
- */
-internal data class EventGroups(val nextDays: List<Event>, val later: List<Event>)
-
-/**
- * Splits [events] into those of the next 7 days from [today] and those after, each in its given
- * order.
- */
-internal fun groupEvents(events: List<Event>, today: LocalDate): EventGroups {
-  val (nextDays, later) =
-      events.partition { it.startDateTime.toLocalDate() < today.plusDays(NEXT_DAYS) }
-  return EventGroups(nextDays, later)
-}
-
-/** How many days "Next 7 days" covers, today included. */
-private const val NEXT_DAYS = 7L
 
 /** An event in the list: when it is, its title and its place, beside a ticket on a Dawn tile. */
 @Composable
