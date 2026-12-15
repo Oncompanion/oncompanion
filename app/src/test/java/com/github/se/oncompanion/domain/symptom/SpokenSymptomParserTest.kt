@@ -337,6 +337,19 @@ class SpokenSymptomParserTest {
             // 23:45 today hasn't come yet
             Case("nausées à 0h moins le quart", listOf(NAUSEA)),
             Case("nausées à 8 heures du soir hier", listOf(NAUSEA), emptyMap(), yesterday, at(20)),
+            // Hours said in words
+            Case("nausées hier à vingt-deux heures", listOf(NAUSEA), emptyMap(), yesterday, at(22)),
+            Case("nausées hier à dix-sept heures", listOf(NAUSEA), emptyMap(), yesterday, at(17)),
+            Case(
+                "nausées hier à vingt et une heures trente",
+                listOf(NAUSEA),
+                emptyMap(),
+                yesterday,
+                at(21, 30),
+            ),
+            Case("nausées à onze heures et quart", listOf(NAUSEA), time = at(11, 15)),
+            // A number needs "heures" to be a time, whatever its words
+            Case("nausées hier à vingt-deux", listOf(NAUSEA), date = yesterday),
             Case("nausées à 15h", listOf(NAUSEA)),
             // A day that can't be placed: no time on today either
             Case("nausées demain à 9h", listOf(NAUSEA)),

@@ -761,17 +761,21 @@ private class SpokenWhen(
     var length: Int
     val hour: Int
     var minutes: Int
+    // How many words the hour takes: "vingt-deux heures" takes two before "heures"
+    var hourLength = 1
     if (clock != null) {
       hour = clock.groupValues[1].toInt()
       minutes = clock.groupValues[2].ifEmpty { "0" }.toInt()
       length = 1
     } else {
-      hour = numberAt(words, i, vocabulary) ?: return null
+      val (said, number) = spokenNumberAt(words, i, vocabulary) ?: return null
+      hour = number
+      hourLength = said
       minutes = 0
-      length = 1 + anyAt(words, i + 1, vocabulary.clockWords)
+      length = said + anyAt(words, i + said, vocabulary.clockWords)
     }
     // "9h et demie", "9 heures 30": only after an hour said as one
-    if (clock?.groupValues?.get(2).isNullOrEmpty() && (clock != null || length > 1)) {
+    if (clock?.groupValues?.get(2).isNullOrEmpty() && (clock != null || length > hourLength)) {
       minutesAfterHourAt(i + length)?.let { (said, more) ->
         minutes += more
         length += said
@@ -783,7 +787,7 @@ private class SpokenWhen(
     val morning = anyAt(words, i + length, vocabulary.morning)
     val afternoon = anyAt(words, i + length, vocabulary.afternoon)
     // A number needs "o'clock", "heures", "am" or "pm" to be a time
-    if (length == 1 && clock == null && morning + afternoon == 0) return null
+    if (length == hourLength && clock == null && morning + afternoon == 0) return null
     if (hour > 23 || minutes > 59) return null
     length += morning + afternoon
     val hours =
