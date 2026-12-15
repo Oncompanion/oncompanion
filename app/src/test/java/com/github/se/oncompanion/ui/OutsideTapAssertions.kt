@@ -26,7 +26,7 @@ fun ComposeTestRule.assertOutsideTapDismisses(
 ) {
   val field = onNodeWithTag(fieldTag)
   field.tapField().performTextInput(text)
-  field.assertIsFocused()
+  field.assertIsFocused().assertTextContains(text, substring = true)
   val entered = field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text
   val screen = onNodeWithTag(screenTag)
   val screenBounds = screen.fetchSemanticsNode().boundsInRoot
