@@ -86,6 +86,7 @@ import com.github.se.oncompanion.ui.common.PickerTestTags
 import com.github.se.oncompanion.ui.common.SaveButton
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.common.StoneCard
+import com.github.se.oncompanion.ui.common.clearFocusOnTapOutside
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.theme.Spacing
@@ -241,7 +242,8 @@ fun PrescriptionFormContent(
 
   Scaffold(
       // Ends the screen at the keyboard (the activity is adjustResize): Save sits just above it
-      modifier = modifier.testTag(C.Tag.prescription_form_screen).imePadding(),
+      modifier =
+          modifier.clearFocusOnTapOutside().testTag(C.Tag.prescription_form_screen).imePadding(),
       // The cards of the form sit on the stone page (design: M3, "Add and review")
       containerColor = MaterialTheme.lakeColors.stone.page,
       // Without fields there is no keyboard, so the top bar can stay fixed

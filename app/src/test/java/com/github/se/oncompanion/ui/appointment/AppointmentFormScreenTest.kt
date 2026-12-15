@@ -69,6 +69,58 @@ class AppointmentFormScreenTest {
     }
   }
 
+  private fun checkOutsideTap(keyboardHeight: Int? = null) {
+    val model =
+        AppointmentFormViewModel(
+            initialDate = day,
+            repository = FakeAppointmentRepository(),
+            authRepository =
+                FakeAuthRepository().apply {
+                  kotlinx.coroutines.runBlocking { signInWithGoogle("patient") }
+                },
+        )
+    compose.setContent { AppointmentFormScreen(model, {}, {}) }
+    keyboardHeight?.let { compose.showKeyboard(it) }
+    compose.assertOutsideTapDismisses(
+        C.Tag.appointment_screen,
+        C.Tag.appointment_title,
+        C.Tag.appointment_location,
+    )
+  }
+
+  @Test fun outsideTapDismissesFocusAndKeepsDraft() = checkOutsideTap()
+
+  @Test
+  fun outsideTapWorksWhileEditingAndDatePickerStillOpens() {
+    var draft by mutableStateOf(state().copy(isEditing = true))
+    compose.setContent {
+      AppointmentFormContent(
+          draft,
+          { draft = draft.copy(title = it) },
+          {},
+          {},
+          { draft = draft.copy(location = it) },
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+      )
+    }
+    compose.assertOutsideTapDismisses(
+        C.Tag.appointment_screen,
+        C.Tag.appointment_title,
+        C.Tag.appointment_location,
+    )
+    compose.onNodeWithTag(C.Tag.appointment_date).tapField()
+    compose.onNodeWithTag(C.Tag.appointment_confirm).assertIsDisplayed()
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscapeOutsideTapDismissesFocusAndKeepsDraft() = checkOutsideTap(180)
+
   @Test
   @Config(qualifiers = "fr-rCH")
   fun dateFieldUsesFrenchEvenWithAnEnglishFormattingDefault() {

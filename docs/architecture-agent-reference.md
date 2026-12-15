@@ -1216,3 +1216,12 @@ still uses the access checks above.
 To edit a diagram, open its `.excalidraw` file on [excalidraw.com](https://excalidraw.com) (Menu → Open), make your changes, then save it back to the same file and export it with *Export image → SVG* (keep "Embed scene" off) to overwrite its `.svg`. Coding agents edit the `.excalidraw` JSON directly instead (see [AGENTS.md](../AGENTS.md)) and regenerate the `.svg` files with `npm ci && npm run export` in `scripts/diagrams` (Node 20 or later), which gives the same result as excalidraw.com. Commit both files in the same PR as the code change, and give a planned box its layer's color once it is built.
 
 Follow the element, label and binding rules in [AGENTS.md](../AGENTS.md#pull-requests).
+
+## Form focus
+
+The prescription, symptom, appointment, Edit profile, onboarding Information, member and join
+forms apply `ui/common/clearFocusOnTapOutside` at their Content Scaffold root. It observes final
+pointer events without consuming them: only an unhandled short tap within touch slop clears
+focus. Fields, controls, scrolling, long presses and cancelled gestures keep their behavior.
+Draft state stays in each form's ViewModel; clearing focus performs no persistence or navigation.
+Existing IME padding and compact-window layouts remain responsible for keyboard visibility.

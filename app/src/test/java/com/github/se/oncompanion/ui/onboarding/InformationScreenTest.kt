@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
@@ -44,6 +45,7 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertOutsideTapDismisses
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.showKeyboard
@@ -133,6 +135,28 @@ class InformationScreenTest {
   private fun assertFirstNameMissingError() {
     firstNameField().assert(hasError)
     assertTextExists(R.string.onboarding_first_name_missing)
+  }
+
+  @Test
+  fun outsideTapDismissesFocusAndKeepsDraft() {
+    setContent(OnboardingUiState())
+    composeTestRule.assertOutsideTapDismisses(
+        C.Tag.onboarding_information_screen,
+        C.Tag.onboarding_first_name_field,
+        C.Tag.onboarding_family_name_field,
+    )
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscapeOutsideTapDismissesFocusAndKeepsDraft() {
+    setContent(OnboardingUiState())
+    composeTestRule.showKeyboard(180)
+    composeTestRule.assertOutsideTapDismisses(
+        C.Tag.onboarding_information_screen,
+        C.Tag.onboarding_first_name_field,
+        C.Tag.onboarding_family_name_field,
+    )
   }
 
   @Test
