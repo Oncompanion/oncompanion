@@ -735,6 +735,8 @@
         <item quantity="one">%1$d event</item>
         <item quantity="other">%1$d events</item>
     </plurals>
+    <!-- A chip under the title of an event that has begun -->
+    <string name="event_detail_started">Started</string>
 
     <!-- Care circle -->
     <string name="care_circle_back">Back</string>

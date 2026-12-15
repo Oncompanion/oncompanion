@@ -140,6 +140,7 @@
         <item quantity="many">%1$d événements</item>
         <item quantity="other">%1$d événements</item>
     </plurals>
+    <string name="event_detail_started">Commencé</string>
 
     <!-- Symptoms -->
     <string name="symptoms_title">Symptômes</string>

@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -22,9 +23,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
@@ -46,13 +52,19 @@ import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoTextIsClipped
+import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.assertTextStyle
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.carecircle.label
+import com.github.se.oncompanion.ui.colorAt
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
+import com.github.se.oncompanion.ui.showNavigationBar
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import com.github.se.oncompanion.ui.theme.PrimaryLight
+import com.github.se.oncompanion.ui.theme.Spacing
+import com.github.se.oncompanion.ui.theme.StoneDockLight
 import com.github.se.oncompanion.ui.yOf
 import java.time.Clock
 import java.time.LocalDateTime
@@ -146,7 +158,7 @@ class EventDetailScreenTest {
   fun loadedEvent_showsCategoryTitleDateTimePlaceAndDescription() {
     setContent(EventDetailUiState(event = yoga, isLoading = false))
 
-    composeTestRule.onNodeWithTag(C.Tag.event_detail_category).assertTextEquals("Wellbeing")
+    composeTestRule.onNodeWithTag(C.Tag.event_detail_category).assertTextEquals("WELLBEING")
     composeTestRule
         .onNodeWithTag(C.Tag.event_detail_event_title)
         .assertTextEquals("Gentle yoga for patients")
@@ -766,7 +778,7 @@ class EventDetailScreenTest {
         context.getString(R.string.event_detail_registration_note_caregiver, "Anne"),
         C.Tag.event_detail_registration_note,
     )
-    composeTestRule.onNodeWithTag(C.Tag.event_detail_confirm).performScrollTo().performClick()
+    composeTestRule.onNodeWithTag(C.Tag.event_detail_confirm).performClick()
     composeTestRule.runOnIdle { assertEquals(1, confirms) }
   }
 
@@ -966,7 +978,7 @@ class EventDetailScreenTest {
           composeTestRule.onNodeWithTag(tag).performScrollTo().assertIsFullyVisible()
         }
         assertNoteIsAboveConfirm(C.Tag.event_detail_registration_note, event.websiteUrl != null)
-        composeTestRule.assertNoTextIsClipped()
+        composeTestRule.assertNoTextIsClipped(except = setOf(barTitle))
       }
     }
   }
@@ -990,4 +1002,275 @@ class EventDetailScreenTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "fr-$PHONE", fontScale = 2f)
   fun actionsFit_withLargeFrenchText() = assertActionsFit()
+
+  // ---- the header ----
+
+  /** The shared top bar keeps its title on one line: in French at 200 %, "…" ends it. */
+  private val barTitle
+    get() = context.getString(R.string.event_detail_title)
+
+  @Test
+  fun header_saysTheFullDay() {
+    setContent(loaded(RegistrationStatus.CAN_CONFIRM))
+    assertTagged("Saturday, October 3, 2026", C.Tag.event_detail_date)
+  }
+
+  @Test
+  @Config(qualifiers = "fr")
+  fun header_saysTheFullDay_inFrench() {
+    setContent(loaded(RegistrationStatus.CAN_CONFIRM))
+    assertTagged("Samedi 3 octobre 2026", C.Tag.event_detail_date)
+  }
+
+  /** Shows a state and a viewer the test changes as it goes. */
+  private inner class Page(status: RegistrationStatus) {
+    var caregiverOf by mutableStateOf<String?>(null)
+    var uiState by mutableStateOf(loaded(status))
+
+    init {
+      composeTestRule.setContent {
+        CompositionLocalProvider(LocalUriHandler provides RecordingUriHandler(canOpen = false)) {
+          OncompanionTheme {
+            EventDetailContent(uiState, {}, {}, {}, {}, {}, {}, caregiverOf = caregiverOf)
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  fun theChip_saysConfirmedOrStarted_toThePatientAndACaregiver() {
+    val page = Page(RegistrationStatus.LOADING)
+    for (viewer in listOf(null, "Alex")) {
+      page.caregiverOf = viewer
+      for (status in RegistrationStatus.entries) {
+        page.uiState = loaded(status)
+        val chips =
+            mapOf(
+                C.Tag.event_detail_registration_confirmed to RegistrationStatus.CONFIRMED,
+                C.Tag.event_detail_started to RegistrationStatus.CLOSED,
+            )
+        for ((tag, shownFor) in chips) {
+          val chip = composeTestRule.onNodeWithTag(tag)
+          if (status == shownFor) chip.assertIsDisplayed() else chip.assertDoesNotExist()
+        }
+      }
+    }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE)
+  fun theStartedChip_standsOutFromThePage_dayAndNight() {
+    var isDark by mutableStateOf(false)
+    composeTestRule.setContent {
+      OncompanionTheme(darkTheme = isDark) {
+        EventDetailContent(loaded(RegistrationStatus.CLOSED), {}, {}, {}, {}, {}, {})
+      }
+    }
+    for (dark in listOf(false, true)) {
+      isDark = dark
+      composeTestRule.waitForIdle()
+      // Behind the chip's text, then beside the day above it
+      val chip = composeTestRule.onNodeWithTag(C.Tag.event_detail_started).colorAt(0.dp, 1.dp)
+      val page = composeTestRule.onNodeWithTag(C.Tag.event_detail_date).colorAt(0.dp, 1.dp)
+      val difference = listOf(chip.red - page.red, chip.green - page.green, chip.blue - page.blue)
+      assertTrue("dark: $dark, $chip on $page", difference.all { it > 0.03f })
+    }
+  }
+
+  // ---- the dock ----
+
+  private val longEvent = yoga.copy(description = "Mats are provided. ".repeat(200))
+
+  private fun dock() = composeTestRule.onNodeWithTag(C.Tag.event_detail_dock)
+
+  private fun rootHeight() = composeTestRule.onRoot().getUnclippedBoundsInRoot().bottom
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE)
+  fun theActions_stayAtTheBottom_whileALongDescriptionScrolls() {
+    val page = Page(RegistrationStatus.CAN_CONFIRM)
+    page.uiState = loaded(RegistrationStatus.CAN_CONFIRM, longEvent)
+
+    for (scrolled in listOf(false, true)) {
+      if (scrolled) {
+        composeTestRule.onNodeWithTag(C.Tag.event_detail_screen).performTouchInput { swipeUp() }
+      }
+      assertEquals(rootHeight(), dock().getUnclippedBoundsInRoot().bottom)
+      for (tag in
+          listOf(
+              C.Tag.event_detail_visit_website,
+              C.Tag.event_detail_registration_note,
+              C.Tag.event_detail_confirm,
+          )) {
+        composeTestRule.onNodeWithTag(tag).assertIsFullyVisible()
+      }
+    }
+  }
+
+  /** The actions come after the whole event and scroll with it, so the event keeps the window. */
+  private fun assertActionsScrollWithTheEvent() {
+    Page(RegistrationStatus.CAN_CONFIRM).uiState = loaded(RegistrationStatus.CAN_CONFIRM, longEvent)
+
+    dock().assertIsNotDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.event_detail_confirm).performScrollTo()
+    composeTestRule.onNodeWithTag(C.Tag.event_detail_confirm).assertIsFullyVisible()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun heldSideways_theActionsScrollWithTheEvent() = assertActionsScrollWithTheEvent()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE, fontScale = 2f)
+  fun withLargeText_theActionsScrollWithTheEvent() = assertActionsScrollWithTheEvent()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE)
+  fun theWebsiteError_showsAboveTheActions() {
+    Page(RegistrationStatus.CAN_CONFIRM)
+
+    composeTestRule.onNodeWithTag(C.Tag.event_detail_visit_website).performClick()
+
+    val error = context.getString(R.string.event_detail_website_error_can_confirm)
+    val message = composeTestRule.onNodeWithText(error)
+    message.assertIsFullyVisible()
+    val dockTop = dock().getUnclippedBoundsInRoot().top
+    assertTrue(message.getUnclippedBoundsInRoot().bottom <= dockTop)
+  }
+
+  /** The last action stays above a system navigation bar of 48 dp. */
+  private fun assertActionsAreAboveTheNavigationBar() {
+    Page(RegistrationStatus.CAN_CONFIRM)
+    val bar = with(composeTestRule.density) { 48.dp.roundToPx() }
+    composeTestRule.showNavigationBar(Insets.of(0, 0, 0, bar))
+
+    val confirm = composeTestRule.onNodeWithTag(C.Tag.event_detail_confirm)
+    // Held sideways, they are at the end of the page
+    composeTestRule.onNodeWithTag(C.Tag.event_detail_screen).performTouchInput { swipeUp() }
+    assertTrue(confirm.getUnclippedBoundsInRoot().bottom <= rootHeight() - 48.dp)
+    assertEquals(rootHeight(), dock().getUnclippedBoundsInRoot().bottom)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE)
+  fun theActions_areAboveTheNavigationBar() = assertActionsAreAboveTheNavigationBar()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun heldSideways_theActionsAreAboveTheNavigationBar() = assertActionsAreAboveTheNavigationBar()
+
+  /** With system bars on both sides, the actions clear them once: as wide as the event's card. */
+  private fun assertActionsAreAsWideAsTheEvent() {
+    Page(RegistrationStatus.CAN_CONFIRM)
+    val (left, right) = with(composeTestRule.density) { 48.dp.roundToPx() to 24.dp.roundToPx() }
+    composeTestRule.showNavigationBar(Insets.of(left, 0, right, 0))
+
+    val confirm =
+        composeTestRule.onNodeWithTag(C.Tag.event_detail_confirm).getUnclippedBoundsInRoot()
+    val rootWidth = composeTestRule.onRoot().getUnclippedBoundsInRoot().right
+    assertEquals(48.dp + Spacing.lg, confirm.left)
+    assertEquals(rootWidth - 24.dp - Spacing.lg, confirm.right)
+    val title = composeTestRule.onNodeWithTag(C.Tag.event_detail_event_title)
+    assertEquals(confirm.left, title.getUnclippedBoundsInRoot().left)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE)
+  fun theActions_clearTheSideBarsOnce() = assertActionsAreAsWideAsTheEvent()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun heldSideways_theActionsClearTheSideBarsOnce() = assertActionsAreAsWideAsTheEvent()
+
+  @Test
+  fun withNothingToOffer_thereIsNoDock() {
+    val page = Page(RegistrationStatus.LOADING)
+    val noWebsite = yoga.copy(websiteUrl = null)
+    // A caregiver who can only look, then the patient while the registration loads
+    page.caregiverOf = "Alex"
+    for (status in RegistrationStatus.entries) {
+      page.uiState = loaded(status, noWebsite)
+      dock().assertDoesNotExist()
+    }
+    page.caregiverOf = null
+    page.uiState = loaded(RegistrationStatus.LOADING, noWebsite)
+    dock().assertDoesNotExist()
+    page.uiState = loaded(RegistrationStatus.CAN_CONFIRM, noWebsite)
+    dock().assertIsDisplayed()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE)
+  fun websiteButton_keepsItsPlace_alsoForACaregiverWhoCanConfirm() {
+    val page = Page(RegistrationStatus.LOADING)
+    page.caregiverOf = "Alex"
+    val website = composeTestRule.onNodeWithTag(C.Tag.event_detail_visit_website)
+    val loading = website.getUnclippedBoundsInRoot()
+
+    page.uiState = loaded(RegistrationStatus.CAN_CONFIRM).copy(caregiverCanConfirm = true)
+
+    assertEquals(loading, website.getUnclippedBoundsInRoot())
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE)
+  fun websiteButton_isTheMainAction_untilConfirmedOrStarted() {
+    val page = Page(RegistrationStatus.LOADING)
+    for (status in RegistrationStatus.entries) {
+      page.uiState = loaded(status)
+      val isDone = status == RegistrationStatus.CONFIRMED || status == RegistrationStatus.CLOSED
+      assertSameColor(
+          "$status",
+          if (isDone) StoneDockLight else PrimaryLight,
+          composeTestRule.onNodeWithTag(C.Tag.event_detail_visit_website).colorAt(28.dp, 28.dp),
+      )
+    }
+  }
+
+  // ---- the other states, whole ----
+
+  private fun assertStatesWithoutAnEventFit() {
+    val page = Page(RegistrationStatus.LOADING)
+    for ((state, action) in
+        mapOf(
+            EventDetailUiState(isLoading = false) to C.Tag.event_detail_go_back,
+            EventDetailUiState(isLoading = false, hasError = true) to C.Tag.event_detail_retry,
+        )) {
+      page.uiState = state
+      composeTestRule.onNodeWithTag(action).performScrollTo().assertIsFullyVisible()
+      composeTestRule.assertNoTextIsClipped(except = setOf(barTitle))
+      dock().assertDoesNotExist()
+    }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun statesWithoutAnEvent_fitInLandscape() = assertStatesWithoutAnEventFit()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-$PHONE", fontScale = 2f)
+  fun statesWithoutAnEvent_fitWithLargeFrenchText() = assertStatesWithoutAnEventFit()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun removalDialog_fitsInLandscape() {
+    setContent(loaded(RegistrationStatus.CONFIRMED, isConfirmingRemoval = true))
+    composeTestRule.onNodeWithTag(C.Tag.event_detail_remove_confirm).assertIsFullyVisible()
+    composeTestRule.onNodeWithTag(C.Tag.event_detail_remove_cancel).assertIsFullyVisible()
+  }
 }
