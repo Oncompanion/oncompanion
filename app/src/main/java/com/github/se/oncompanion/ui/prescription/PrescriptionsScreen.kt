@@ -41,7 +41,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -56,6 +55,10 @@ import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.session.SyncState
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.AddedBy
+import com.github.se.oncompanion.ui.common.Chevron
+import com.github.se.oncompanion.ui.common.Chip
+import com.github.se.oncompanion.ui.common.Dock
+import com.github.se.oncompanion.ui.common.GroupHeader
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeMessageState
@@ -384,29 +387,14 @@ private fun LazyListScope.group(
     card: @Composable (Prescription) -> Unit,
 ) {
   if (prescriptions.isEmpty()) return
-  item(key = headerTag) { GroupHeader(stringResource(title), prescriptions.size, headerTag) }
-  items(prescriptions, key = { it.id }) { card(it) }
-}
-
-/** The name of a group ("Active"), then how many prescriptions it holds ("2 prescriptions"). */
-@Composable
-private fun GroupHeader(title: String, count: Int, testTag: String) {
-  // The count goes under the name when both don't fit on one line
-  FlowRow(
-      modifier =
-          Modifier.padding(top = Spacing.xs)
-              .semantics(mergeDescendants = true) { heading() }
-              .testTag(testTag),
-      horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-  ) {
-    Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.alignByBaseline())
-    Text(
-        pluralStringResource(R.plurals.prescriptions_count, count, count),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.alignByBaseline(),
+  item(key = headerTag) {
+    GroupHeader(
+        stringResource(title),
+        pluralStringResource(R.plurals.prescriptions_count, prescriptions.size, prescriptions.size),
+        Modifier.testTag(headerTag),
     )
   }
+  items(prescriptions, key = { it.id }) { card(it) }
 }
 
 /**
@@ -522,16 +510,6 @@ private fun MedicationRow(
       )
     }
   }
-}
-
-@Composable
-private fun Chevron() {
-  Icon(
-      painterResource(R.drawable.ic_chevron_right),
-      contentDescription = null,
-      tint = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.size(CHEVRON_SIZE),
-  )
 }
 
 /**
@@ -708,6 +686,3 @@ private fun ErrorState(caregiverOf: String?, onRetry: () -> Unit) {
 
 /** The border of a prescription waiting for the patient, as around a field to check (DESIGN.md). */
 private val DAWN_BORDER = 1.5.dp
-
-/** The chevron of a card that opens its prescription. */
-private val CHEVRON_SIZE = 20.dp
