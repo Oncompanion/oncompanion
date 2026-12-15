@@ -3,6 +3,11 @@
 
 package com.github.se.oncompanion.ui
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.annotation.DrawableRes
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
@@ -13,6 +18,7 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
+import androidx.test.core.app.ApplicationProvider
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -61,6 +67,47 @@ fun SemanticsNodeInteraction.colorAt(x: Dp, y: Dp): Color {
   val density = fetchSemanticsNode().layoutInfo.density
   val pixels = captureToImage().toPixelMap()
   return with(density) { pixels[x.roundToPx(), y.roundToPx()] }
+}
+
+/**
+ * Fails unless this node draws the vector drawable [expected], and none of [among] is more alike:
+ * each is drawn at the node's size, and compared by how much of its shape overlaps the node's.
+ * Comparing with the others, not with a fixed score, keeps the check clear of anti-aliasing and of
+ * a badge over the icon's corner. Colors don't count: the node's shape is whatever stands out from
+ * its most common color, its background. The test needs `@GraphicsMode(GraphicsMode.Mode.NATIVE)`.
+ */
+fun SemanticsNodeInteraction.assertDrawsIcon(@DrawableRes expected: Int, among: Collection<Int>) {
+  val pixels = captureToImage().toPixelMap()
+  val colors = List(pixels.width * pixels.height) { pixels[it % pixels.width, it / pixels.width] }
+  val background = colors.groupingBy { it }.eachCount().maxBy { it.value }.key
+  fun distance(color: Color) =
+      abs(color.red - background.red) +
+          abs(color.green - background.green) +
+          abs(color.blue - background.blue)
+  val farthest = colors.maxOf(::distance)
+  val drawn = colors.map { farthest > 0 && distance(it) > farthest / 2 }
+
+  val context = ApplicationProvider.getApplicationContext<Context>()
+  fun likeness(@DrawableRes icon: Int): Float {
+    val bitmap = Bitmap.createBitmap(pixels.width, pixels.height, Bitmap.Config.ARGB_8888)
+    checkNotNull(AppCompatResources.getDrawable(context, icon))
+        .apply { setBounds(0, 0, pixels.width, pixels.height) }
+        .draw(Canvas(bitmap))
+    val shape =
+        List(colors.size) {
+          android.graphics.Color.alpha(bitmap.getPixel(it % pixels.width, it / pixels.width)) > 127
+        }
+    val both = drawn.indices.count { drawn[it] && shape[it] }
+    val either = drawn.indices.count { drawn[it] || shape[it] }
+    return both.toFloat() / either
+  }
+
+  val scores = (among + expected).distinct().associateWith(::likeness)
+  val name = context.resources::getResourceEntryName
+  val report = scores.entries.joinToString { "${name(it.key)} %.2f".format(it.value) }
+  assertEquals("Most alike of $report", name(expected), name(scores.maxBy { it.value }.key))
+  // A blank or unrelated drawing is least unlike something, so it must also be close
+  assertTrue("Unlike ${name(expected)}: $report", scores.getValue(expected) >= 0.5f)
 }
 
 /** Fails unless [actual] is [expected], give or take the rounding of an 8-bit pixel. */

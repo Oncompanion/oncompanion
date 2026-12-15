@@ -52,6 +52,7 @@ import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.assertDrawsIcon
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.signedIn
@@ -320,16 +321,26 @@ class SymptomDetailScreenTest {
   }
 
   @Test
+  // Native graphics, so the icons are drawn
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun eachSymptom_hasItsIcon_beforeItsName() {
     val types = listOf(SymptomType.PAIN, SymptomType.OTHER, SymptomType.NAUSEA)
     setContent(loaded.copy(entry = fatigue.copy(types = types, otherName = "Hiccups")))
 
-    for ((type, name) in types.zip(listOf("Pain", "Hiccups", "Nausea"))) {
-      val icon =
+    val cases =
+        listOf(
+            Triple(SymptomType.PAIN, "Pain", R.drawable.ic_symptom_pain),
+            // "Other" draws the heart, as in the journal
+            Triple(SymptomType.OTHER, "Hiccups", R.drawable.ic_symptoms),
+            Triple(SymptomType.NAUSEA, "Nausea", R.drawable.ic_symptom_nausea),
+        )
+    for ((type, name, drawn) in cases) {
+      val node =
           composeTestRule
               .onNodeWithTag(C.Tag.symptomIcon(type.name), useUnmergedTree = true)
               .assertIsDisplayed()
-              .getBoundsInRoot()
+      node.assertDrawsIcon(drawn, among = everySymptomIcon)
+      val icon = node.getBoundsInRoot()
       val label =
           composeTestRule
               .onNode(

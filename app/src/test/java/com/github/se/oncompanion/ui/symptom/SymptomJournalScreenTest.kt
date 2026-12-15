@@ -46,6 +46,7 @@ import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.assertDrawsIcon
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
@@ -908,10 +909,19 @@ class SymptomJournalScreenTest {
   private fun more(entryId: String) =
       composeTestRule.onNodeWithTag(C.Tag.symptomJournalMore(entryId), useUnmergedTree = true)
 
+  private data class Case(
+      val entry: SymptomEntry,
+      val first: SymptomType,
+      val drawn: Int,
+      val count: String?,
+  )
+
   private val threeSymptoms =
       fatigue.copy(types = listOf(SymptomType.NAUSEA, SymptomType.FATIGUE, SymptomType.PAIN))
 
   @Test
+  // Native graphics, so the icons are drawn
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun eachRow_showsItsFirstSymptomsIcon_andHowManyMoreItHas() {
     val one = fatigue.copy(id = "one")
     val three = threeSymptoms.copy(id = "three")
@@ -922,13 +932,14 @@ class SymptomJournalScreenTest {
 
     val cases =
         listOf(
-            Triple(one, SymptomType.FATIGUE, null),
-            Triple(three, SymptomType.NAUSEA, "+2"),
-            Triple(other, SymptomType.OTHER, null),
+            Case(one, SymptomType.FATIGUE, R.drawable.ic_symptom_fatigue, null),
+            Case(three, SymptomType.NAUSEA, R.drawable.ic_symptom_nausea, "+2"),
+            // "Other" draws the heart: the check-in's dots would read as more symptoms
+            Case(other, SymptomType.OTHER, R.drawable.ic_symptoms, null),
         )
-    for ((entry, first, count) in cases) {
+    for ((entry, first, drawn, count) in cases) {
       scrollTo(entry.id)
-      icon(entry.id, first).assertExists()
+      icon(entry.id, first).assertDrawsIcon(drawn, among = everySymptomIcon)
       if (count == null) {
         more(entry.id).assertDoesNotExist()
       } else {
