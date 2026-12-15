@@ -16,10 +16,8 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,8 +25,6 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
-import com.github.se.oncompanion.ui.assertIsFullyVisible
-import com.github.se.oncompanion.ui.assertTextIsNotClipped
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -163,25 +159,10 @@ class PatientTourTest {
           of = "sur",
       )
 
-  /**
-   * The Events step reads [text], whole, and its card and Next can be reached, clear of the ring.
-   */
+  /** The Events step reads [text], and fits on the screen. */
   private fun assertEventsStepFits(text: String) {
     showStep(parts.indexOf(C.Tag.bottom_navigation_tab_events))
-
-    val body = compose.onNodeWithText(text, useUnmergedTree = true)
-    body.performScrollTo().assertIsFullyVisible()
-    body.assertTextIsNotClipped()
-    compose.onNodeWithTag(C.Tag.tour_next).performScrollTo().assertIsFullyVisible()
-    val card = compose.onNodeWithTag(C.Tag.tour_card).getUnclippedBoundsInRoot()
-    val ring = compose.onNodeWithTag(C.Tag.tour_ring).getUnclippedBoundsInRoot()
-    assertTrue(
-        "card $card, ring $ring",
-        card.right <= ring.left ||
-            card.left >= ring.right ||
-            card.bottom <= ring.top ||
-            card.top >= ring.bottom,
-    )
+    compose.assertTourStepFits(text)
   }
 
   @Test
