@@ -70,6 +70,7 @@ import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertOutsideTapDismisses
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.auth.signedIn
 import com.github.se.oncompanion.ui.colorAt
@@ -260,6 +261,46 @@ class PrescriptionFormScreenTest {
   private fun field(tag: String) = node(tag).performScrollTo()
 
   // ---------- Empty form ----------
+
+  @Test
+  fun outsideTapWorksInEditAndBothReviewModes() {
+    setContent(empty)
+    listOf(
+            empty.copy(isEditing = true),
+            empty.copy(isScanned = true),
+            empty.copy(review = PrescriptionReview.TO_CONFIRM),
+        )
+        .forEach { state ->
+          composeTestRule.runOnIdle { uiState = state }
+          composeTestRule.assertOutsideTapDismisses(
+              C.Tag.prescription_form_screen,
+              C.Tag.prescription_form_prescribed_by_field,
+              C.Tag.prescription_form_medication_name_field,
+          )
+        }
+  }
+
+  @Test
+  fun outsideTapDismissesFocusAndKeepsDraft() {
+    setContent(empty)
+    composeTestRule.assertOutsideTapDismisses(
+        C.Tag.prescription_form_screen,
+        C.Tag.prescription_form_prescribed_by_field,
+        C.Tag.prescription_form_medication_name_field,
+    )
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscapeOutsideTapDismissesFocusAndKeepsDraft() {
+    setContent(empty)
+    composeTestRule.showKeyboard(180)
+    composeTestRule.assertOutsideTapDismisses(
+        C.Tag.prescription_form_screen,
+        C.Tag.prescription_form_prescribed_by_field,
+        C.Tag.prescription_form_medication_name_field,
+    )
+  }
 
   @Test
   fun emptyFormShowsEveryFieldAndCannotBeSaved() {

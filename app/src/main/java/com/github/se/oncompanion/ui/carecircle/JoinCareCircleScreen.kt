@@ -42,6 +42,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.PaperLakeStatusBar
+import com.github.se.oncompanion.ui.common.clearFocusOnTapOutside
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalTime
 
@@ -102,7 +103,7 @@ fun JoinCareCircleContent(
   val direction = LocalLayoutDirection.current
   Scaffold(
       // Ends the screen at the keyboard (the activity is adjustResize): Join can be scrolled to
-      modifier = modifier.testTag(C.Tag.join_circle_screen).imePadding(),
+      modifier = modifier.clearFocusOnTapOutside().testTag(C.Tag.join_circle_screen).imePadding(),
       // Why the caregiver is here after a removal; as the bottom bar, it never covers Join
       bottomBar = { RemovedFromCircleSnackbar(removedFrom, onRemovalShown) },
   ) { innerPadding ->
