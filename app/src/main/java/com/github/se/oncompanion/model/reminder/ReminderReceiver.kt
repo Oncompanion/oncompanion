@@ -18,7 +18,9 @@ import com.github.se.oncompanion.MainActivity
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.reminder.CaregiverAppointmentReminderAccess
 import com.github.se.oncompanion.domain.reminder.CaregiverEventReminderAccess
+import com.github.se.oncompanion.domain.reminder.CaregiverMedicationReminderAccess
 import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverEventReminders
+import com.github.se.oncompanion.domain.reminder.ReconcileCaregiverMedicationReminders
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.session.PreferencesCleanupJournal
 import com.github.se.oncompanion.model.session.SessionAccess
@@ -45,6 +47,7 @@ class ReminderReceiver : BroadcastReceiver() {
               setOf(
                   CaregiverAppointmentReminderAccess.FEATURE,
                   ReconcileCaregiverEventReminders.FEATURE,
+                  ReconcileCaregiverMedicationReminders.FEATURE,
               )
       ) {
         deliverCaregiver(context.applicationContext, uri, parts, title, text, version)
@@ -71,11 +74,21 @@ class ReminderReceiver : BroadcastReceiver() {
         val allowed =
             withTimeoutOrNull(5_000) {
               val access =
-                  if (parts[1] == ReconcileCaregiverEventReminders.FEATURE)
-                      CaregiverEventReminderAccess().observe(parts[0], parts[2], delivery = true)
-                  else
-                      CaregiverAppointmentReminderAccess()
-                          .observe(parts[0], parts[2], delivery = true)
+                  when (parts[1]) {
+                    ReconcileCaregiverEventReminders.FEATURE ->
+                        CaregiverEventReminderAccess().observe(parts[0], parts[2], delivery = true)
+                    ReconcileCaregiverMedicationReminders.FEATURE -> {
+                      // The alarm is for one medication's time; access is the prescription's
+                      val prescription =
+                          ReconcileCaregiverMedicationReminders.prescriptionOf(parts[2])
+                              ?: return@withTimeoutOrNull false
+                      CaregiverMedicationReminderAccess()
+                          .observe(parts[0], prescription, delivery = true)
+                    }
+                    else ->
+                        CaregiverAppointmentReminderAccess()
+                            .observe(parts[0], parts[2], delivery = true)
+                  }
               access.filterNotNull().first()
               true
             }

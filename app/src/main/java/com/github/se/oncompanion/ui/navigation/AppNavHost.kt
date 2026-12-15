@@ -68,6 +68,7 @@ import com.github.se.oncompanion.ui.carecircle.WhoseCareSwitch
 import com.github.se.oncompanion.ui.carecircle.WhoseCareViewModel
 import com.github.se.oncompanion.ui.common.RejectedWriteSnackbar
 import com.github.se.oncompanion.ui.common.SyncStatusViewModel
+import com.github.se.oncompanion.ui.directory.HelpContactsScreen
 import com.github.se.oncompanion.ui.events.EventDetailScreen
 import com.github.se.oncompanion.ui.events.EventDetailViewModel
 import com.github.se.oncompanion.ui.events.EventsScreen
@@ -228,38 +229,25 @@ private fun SessionNavHost(
 
   val currentEntry by navController.currentBackStackEntryAsState()
   LaunchedEffect(reminderTarget, currentEntry, chosenPatient.value) {
-    if (
-        reminderTarget != null &&
-            reminderTarget.kind in
-                setOf(
-                    ReminderTarget.Kind.CAREGIVER_APPOINTMENT,
-                    ReminderTarget.Kind.CAREGIVER_EVENT,
-                ) &&
-            canOpenReminder(currentEntry?.destination)
-    ) {
-      val patient = reminderTarget.id.substringBefore('/')
-      if (chosenPatient.value?.uid != patient) {
-        caregiverMode.choose(
-            FollowedPatient(
-                patient,
-                requireNotNull(reminderTarget.patientFirstName),
-                setOf(
-                    if (reminderTarget.kind == ReminderTarget.Kind.CAREGIVER_EVENT)
-                        CarePermission.EVENTS
-                    else CarePermission.PLANNING
-                ),
-            )
-        )
-        navigationActions.navigateAndClearBackStack(Route.OVERVIEW)
-        return@LaunchedEffect
-      }
-    }
     // Wait until sign-in/onboarding/account resolution has installed the patient's graph.
-    if (
-        canOpenReminder(currentEntry?.destination) && reminderTarget != null && onReminderHandled()
-    ) {
-      navigationActions.navigateTo(reminderTarget.route())
+    if (reminderTarget == null || !canOpenReminder(currentEntry?.destination)) return@LaunchedEffect
+    // The section a caregiver's reminder opens, which its access check confirmed is shared
+    val shared =
+        when (reminderTarget.kind) {
+          ReminderTarget.Kind.CAREGIVER_APPOINTMENT -> CarePermission.PLANNING
+          ReminderTarget.Kind.CAREGIVER_EVENT -> CarePermission.EVENTS
+          ReminderTarget.Kind.CAREGIVER_PRESCRIPTION -> CarePermission.PRESCRIPTIONS
+          else -> null
+        }
+    val patient = reminderTarget.id.substringBefore('/')
+    if (shared != null && chosenPatient.value?.uid != patient) {
+      caregiverMode.choose(
+          FollowedPatient(patient, requireNotNull(reminderTarget.patientFirstName), setOf(shared))
+      )
+      navigationActions.navigateAndClearBackStack(Route.OVERVIEW)
+      return@LaunchedEffect
     }
+    if (onReminderHandled()) navigationActions.navigateTo(reminderTarget.route())
   }
 
   NavHost(navController = navController, startDestination = startRoute) {
@@ -1037,7 +1025,12 @@ private fun NavGraphBuilder.settingsAndProfileGraphs(graph: SessionGraph) =
                   tourRole?.let { role ->
                     { navigationActions.navigateTo(Screen.tour(role, fromSettings = true)) }
                   },
+              onHelpContacts = { navigationActions.navigateTo(Screen.HELP_CONTACTS) },
           )
+        }
+        composable(Screen.HELP_CONTACTS) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
+          HelpContactsScreen(onBack = navigationActions::goBack)
         }
         composable(Screen.NOTIFICATION_SETTINGS) { entry ->
           val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }

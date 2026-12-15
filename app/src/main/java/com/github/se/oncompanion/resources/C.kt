@@ -944,5 +944,18 @@ object C {
 
     /** The button that removes the reminder at [index]. */
     fun medicationReminderRemove(index: Int) = "medication_reminder_remove_$index"
+
+    // Help & contacts, and its row in Settings
+    const val settings_help_contacts = "settings_help_contacts"
+    const val help_contacts_screen = "help_contacts_screen"
+
+    /** The card of the directory group named [group]. */
+    fun helpContactsGroup(group: String) = "help_contacts_group_$group"
+
+    /** The directory entry with this [id]. */
+    fun helpContactsEntry(id: String) = "help_contacts_entry_$id"
+
+    /** The Call button of the directory entry with this [id]. */
+    fun helpContactsCall(id: String) = "help_contacts_call_$id"
   }
 }

@@ -126,6 +126,31 @@ class SettingsScreenTest {
   }
 
   @Test
+  fun helpAndContactsRow_showsUnderHelpEvenWithoutTheTour_andOpensThePage() {
+    var opened = 0
+    compose.setContent {
+      OncompanionTheme {
+        SettingsContent(
+            SettingsUiState(DeviceSettings()),
+            {},
+            {},
+            {},
+            {},
+            onHelpContacts = { opened++ },
+        )
+      }
+    }
+    compose.onNodeWithText("Help").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.settings_tour).assertDoesNotExist()
+    compose
+        .onNodeWithTag(C.Tag.settings_help_contacts)
+        .performScrollTo()
+        .assertTextContains("Emergency numbers and support")
+        .performClick()
+    assertEquals(1, opened)
+  }
+
+  @Test
   fun appearanceScopeIsDirectlyBelowAppearance() {
     compose.setContent {
       OncompanionTheme { SettingsContent(SettingsUiState(DeviceSettings()), {}, {}, {}, {}) }

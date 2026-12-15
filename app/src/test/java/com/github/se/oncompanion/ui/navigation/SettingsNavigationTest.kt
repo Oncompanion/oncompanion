@@ -273,6 +273,24 @@ class SettingsNavigationTest {
   }
 
   @Test
+  fun aPatientOpensHelpAndContacts_andBackReturnsToSettings() = openHelpAndContacts(Role.PATIENT)
+
+  // Relatives have their own support in the list
+  @Test
+  fun aCaregiverOpensHelpAndContacts_andBackReturnsToSettings() =
+      openHelpAndContacts(Role.CAREGIVER)
+
+  private fun openHelpAndContacts(role: Role) {
+    val nav = openSettingsFromProfile(role)
+    compose.onNodeWithTag(C.Tag.settings_help_contacts).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.help_contacts_screen).assertIsDisplayed()
+    compose.runOnIdle { assertEquals(Screen.HELP_CONTACTS, nav.currentDestination?.route) }
+    compose.onNodeWithTag(C.Tag.settings_back).performClick()
+    compose.onNodeWithTag(C.Tag.settings_screen).assertIsDisplayed()
+    compose.runOnIdle { assertEquals(Screen.SETTINGS, nav.currentDestination?.route) }
+  }
+
+  @Test
   fun aCaregiversSettings_haveNoCareCircleRow() {
     openSettingsFromProfile(Role.CAREGIVER)
     compose.onNodeWithTag(C.Tag.settings_tour).performScrollTo().assertIsDisplayed()

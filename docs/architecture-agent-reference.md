@@ -42,7 +42,7 @@ The feature diagrams and their short explanations are in the overview.
 
 **Domain layer** (`domain/<feature>/`, optional). One class per use case, usually with a single `operator fun invoke(...)`. Only add one when the logic combines several repositories or device services, or is worth unit-testing on its own. Plain reads and writes (events, appointments list) go straight from the ViewModel to the repository.
 
-**Data layer** (`model/<feature>/`). Data classes, a repository interface, and its Firestore implementation (`SymptomRepository` / `SymptomRepositoryFirestore`). Ligue events have their own `EventRepository`, separate from the directory of contacts and programs. The patient's confirmations that they registered for an event with its organizer are in `EventRegistrationRepository`: one document per event, keyed by the event's id, so confirming twice never creates a duplicate. Oncompanion only records what the patient says; registering stays on the organizer's website, linked from the event's `websiteUrl`. Device services (`TextRecognizer`, `SpeechRecognizer`, `ReminderScheduler`) follow the same interface + implementation pattern, so domain code never touches ML Kit or Android APIs directly.
+**Data layer** (`model/<feature>/`). Data classes, a repository interface, and its Firestore implementation (`SymptomRepository` / `SymptomRepositoryFirestore`). Ligue events have their own `EventRepository`. The directory of the Ligue's contacts and programs is not in Firestore: `LigueDirectory` (`model/directory/`) is a list shipped with the app, copied from the verified `docs/ligue-directory.md`, with its words in `strings.xml` so it shows in the phone's language. The patient's confirmations that they registered for an event with its organizer are in `EventRegistrationRepository`: one document per event, keyed by the event's id, so confirming twice never creates a duplicate. Oncompanion only records what the patient says; registering stays on the organizer's website, linked from the event's `websiteUrl`. Device services (`TextRecognizer`, `SpeechRecognizer`, `ReminderScheduler`) follow the same interface + implementation pattern, so domain code never touches ML Kit or Android APIs directly.
 
 ## Overview and navigation
 
@@ -124,7 +124,7 @@ Logging a symptom has no use case: the add symptom form, and the Overview's chec
 
 Firestore's local cache is the offline store: writes are applied locally right away and synced when the connection returns, and repositories expose `Flow`s from snapshot listeners so the UI updates either way. No separate Room database is needed. Text recognition, reminders and on-device speech work without a network.
 
-**Rejected writes.** Because writes return once saved on the device, the server can still reject one later (security rules, revoked access). Firestore then undoes it on the device: a deleted item comes back, an edit is reverted. Every repository that writes this way (symptoms, medications, the doses taken, appointments, the user profile, the care circle, its invites, event registrations, notification preferences and gentle notes) reports each rejection to `RejectedWrites` (`model/session/`, held by `RejectedWritesProvider`), a count of rejections the user hasn't been told about. Redeeming an invite (`CareCircleInviteRepository.redeem()`) doesn't report: it is a transaction that only runs on the server, so nothing was saved on the device to undo, and its failure is shown directly on the join screen. `RejectedWriteSnackbar` (`ui/common/`), placed once over the navigation graph in `AppNavHost`, shows "A change couldn't be saved and was undone" while that count is above zero, then acknowledges what it showed. A count rather than an event stream means a rejection that arrives while the app is in the background, or while the message is showing, isn't lost. The count is cleared at sign-out, so the next account never sees it.
+**Rejected writes.** Because writes return once saved on the device, the server can still reject one later (security rules, revoked access). Firestore then undoes it on the device: a deleted item comes back, an edit is reverted. Every repository that writes this way (symptoms, medications, the doses taken, appointments, the user profile, the care circle, its invites, event registrations, notification preferences and gentle notes) reports each rejection to `RejectedWrites` (`model/session/`, held by `RejectedWritesProvider`), a count of rejections the user hasn't been told about. Redeeming an invite (`CareCircleInviteRepository.redeem()`) doesn't report: it is a transaction that only runs on the server, so nothing was saved on the device to undo, and its failure is shown directly on the join screen. `RejectedWriteSnackbar` (`ui/common/`), placed once over the navigation graph in `AppNavHost`, shows "A change couldn't be saved and was undone" while that count is above zero, then acknowledges what it showed. A count rather than an event stream means a rejection that arrives while the app is in the background, or while the message is showing, isn't lost. Sign-out clears the count again after Firestore termination and cache cleanup succeed, before reopening the session. The coordinator owns this final reset independently of the snackbar ViewModel, so rejections delivered during cleanup do not carry into the next account. Failed cleanup keeps the session blocked; a successful retry performs the reset.
 
 ## Sign-out
 
@@ -285,10 +285,9 @@ See the [Firebase Android lifecycle reference](https://firebase.google.com/docs/
                                       owner only
 /invites/{inviteCode}                 pending care-circle members (invitations), deleted when redeemed
 /events/{id}                          Ligue events, read: signed in, write: nobody from the app
-/directory/{contacts|programs}/items/{id}   read: signed in, write: staff
 ```
 
-Care-circle members read a patient's data through rules that check `/users/{uid}/circle/{request.auth.uid}`. Staff status comes from a custom claim set by the team, never from a field users can write.
+Care-circle members read a patient's data through rules that check `/users/{uid}/circle/{request.auth.uid}`.
 
 **What each permission unlocks.** Each `CarePermission` the patient turns on for a member lets that member read exactly one collection of the patient's, with `get` and with queries (`canRead` in `firestore.rules`):
 
@@ -473,7 +472,10 @@ OSM identities, coalesces identical concurrent searches and returns cached publi
 Uncached requests use only the authenticated proxy, with no direct-provider fallback. Typed client
 network/timeout, invalid-response and rate-limit failures map to the matching existing repository
 errors; authentication, App Check, configuration and other server failures map to SERVICE and the
-existing manual-entry feedback. HTTP/JSON/token handling remains entirely in the client.
+existing manual-entry feedback. Unexpected recoverable transport exceptions become UNAVAILABLE,
+then SERVICE, without retaining exception details or triggering a retry. Cancellation is checked
+before this fallback and still propagates; JVM errors are not converted into service failures.
+HTTP/JSON/token handling remains entirely in the client.
 
 A monotonic retry gate blocks all uncached queries in the shared adapter for the full parsed
 Retry-After delay; cache hits remain available. No timer sends another request. BeyondLimit retains
