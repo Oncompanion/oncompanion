@@ -421,6 +421,10 @@ object C {
      */
     fun notificationSettingsSwitch(name: String) = "notification_settings_switch_$name"
 
+    const val settings_about = "settings_about"
+    const val settings_about_screen = "settings_about_screen"
+    const val settings_scan_notice = "settings_scan_notice"
+
     // Profile
     const val profile_edit = "profile_edit"
     const val edit_profile_screen = "edit_profile_screen"

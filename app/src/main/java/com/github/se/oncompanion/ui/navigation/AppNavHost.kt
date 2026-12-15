@@ -98,6 +98,7 @@ import com.github.se.oncompanion.ui.profile.ProfileScreen
 import com.github.se.oncompanion.ui.profile.ProfileViewModel
 import com.github.se.oncompanion.ui.reminder.ReminderPermissionViewModel
 import com.github.se.oncompanion.ui.reminder.ReminderTarget
+import com.github.se.oncompanion.ui.settings.AboutScreen
 import com.github.se.oncompanion.ui.settings.AppearanceScreen
 import com.github.se.oncompanion.ui.settings.CaregiverNotificationSettingsScreen
 import com.github.se.oncompanion.ui.settings.CaregiverNotificationSettingsViewModel
@@ -106,6 +107,7 @@ import com.github.se.oncompanion.ui.settings.DateTimeSettingsScreen
 import com.github.se.oncompanion.ui.settings.LanguageScreen
 import com.github.se.oncompanion.ui.settings.NotificationSettingsScreen
 import com.github.se.oncompanion.ui.settings.NotificationSettingsViewModel
+import com.github.se.oncompanion.ui.settings.ScanNoticeScreen
 import com.github.se.oncompanion.ui.settings.SettingsScreen
 import com.github.se.oncompanion.ui.settings.SettingsViewModel
 import com.github.se.oncompanion.ui.settings.TimeFormatScreen
@@ -1026,7 +1028,19 @@ private fun NavGraphBuilder.settingsAndProfileGraphs(graph: SessionGraph) =
                     { navigationActions.navigateTo(Screen.tour(role, fromSettings = true)) }
                   },
               onHelpContacts = { navigationActions.navigateTo(Screen.HELP_CONTACTS) },
+              onAbout = { navigationActions.navigateTo(Screen.ABOUT) },
           )
+        }
+        composable(Screen.ABOUT) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
+          AboutScreen(
+              onBack = navigationActions::goBack,
+              onScanNotice = { navigationActions.navigateTo(Screen.SCAN_NOTICE) },
+          )
+        }
+        composable(Screen.SCAN_NOTICE) { entry ->
+          val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }
+          ScanNoticeScreen(onBack = navigationActions::goBack)
         }
         composable(Screen.HELP_CONTACTS) { entry ->
           val navigationActions = remember(entry) { graph.navigationActions.forEntry(entry) }

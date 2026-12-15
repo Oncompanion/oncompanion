@@ -60,6 +60,25 @@ class SettingsScreenTest {
   }
 
   @Test
+  fun aboutRowShowsOnlyWhenItCanOpen_andCallsItsHost() {
+    var opened = 0
+    var onAbout by mutableStateOf<(() -> Unit)?>(null)
+    compose.setContent {
+      OncompanionTheme {
+        SettingsContent(SettingsUiState(DeviceSettings()), {}, {}, {}, {}, onAbout = onAbout)
+      }
+    }
+    compose.onNodeWithTag(C.Tag.settings_about).assertDoesNotExist()
+    onAbout = { opened++ }
+    compose
+        .onNodeWithTag(C.Tag.settings_about)
+        .performScrollTo()
+        .assertTextContains("About")
+        .performClick()
+    assertEquals(1, opened)
+  }
+
+  @Test
   fun notificationsRow_showsForAPatient_andOpensTheNotificationsSettings() {
     var opened = 0
     compose.setContent {
