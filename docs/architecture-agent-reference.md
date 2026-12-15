@@ -221,7 +221,14 @@ recovery is pending or authentication is absent.
 
 Repositories resolve Firestore lazily on each use through `SessionAccess`, rather than retaining
 a terminated instance. The next session obtains a fresh `getInstance()` with normal persistent
-offline caching. No remote documents are deleted. Repositories hold no additional patient caches;
+offline caching. No remote documents are deleted. `ForgetCaregiverCaches` runs after listeners have stopped and the
+cleanup journal has retained the ending account. It clears that account's `LastOpenedFirestore`
+process map and durably removes its `SeenPrescriptions` preference entry. An unknown owner during
+interrupted cleanup clears every local owner; known-owner cleanup preserves other accounts' entries.
+`LastOpened`'s server records remain intact. A failed preference commit keeps sign-out blocked and
+retry uses the journal's owner even after credentials are gone. `SeenPrescriptionsPreferences`
+observations and writes use `SessionAccess`, so closing consumers cannot recreate those entries.
+Other repositories hold no additional patient caches;
 screen drafts and lists belong to the destroyed ViewModels. Scan photos retain their existing
 disposal cleanup.
 The Planning view each account used last is kept in the phone's preferences

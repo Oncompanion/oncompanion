@@ -58,6 +58,7 @@ enum class SignOutState {
  * @param scope survives disposal of the screen that started sign-out
  * @param timeoutMillis bounds synchronization and individual cleanup stages
  * @param reminders cancels the account's tracked alarms and receipts
+ * @param caregiverCaches forgets local caregiver activity IDs after listeners stop
  * @param rejectedWrites the shared counter reset after cleanup, independently of the snackbar
  */
 class SignOut(
@@ -68,6 +69,7 @@ class SignOut(
     private val timeoutMillis: Long = 10_000,
     private val reminders: ReminderCleanup = ReminderCleanupProvider.cleanup,
     private val rejectedWrites: RejectedWrites = RejectedWritesProvider.rejectedWrites,
+    private val caregiverCaches: CaregiverCacheCleanup = ForgetCaregiverCaches,
 ) {
   private val mutableState = MutableStateFlow(SignOutState.IDLE)
   /** Current phase; only COMPLETE represents successful cleanup. */
@@ -172,6 +174,11 @@ class SignOut(
       clearMemory()
       // Keep trying independent cleanup stages, but never unlock after any failure.
       var failure: Exception? = null
+      try {
+        caregiverCaches.clear(owner)
+      } catch (error: Exception) {
+        failure = error
+      }
       try {
         reminders.clear(owner)
       } catch (error: Exception) {

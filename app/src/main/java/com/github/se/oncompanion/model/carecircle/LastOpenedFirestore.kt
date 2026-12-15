@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.carecircle
@@ -74,6 +75,12 @@ class LastOpenedFirestore(
       // Signing out: there is no one left to mark it for
       Log.w(TAG, "Not marked while signing out: ${e.javaClass.simpleName}")
     }
+  }
+
+  // Sign-out has stopped snapshot listeners and writes before removing remembered patient IDs.
+  override fun clear(caregiverUid: String?) {
+    if (caregiverUid == null) latest.clear()
+    else latest.keys.removeAll { it.startsWith("$caregiverUid/") }
   }
 
   /** Keeps [at] for [caregiverUid] and [patientUid] if it is later than the one known. */

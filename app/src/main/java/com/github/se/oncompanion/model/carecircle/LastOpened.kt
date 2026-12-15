@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.carecircle
@@ -23,6 +24,11 @@ interface LastOpened {
    * ignored: a phone clock behind the server's must not make what was seen new again.
    */
   fun markOpened(caregiverUid: String, patientUid: String, at: Instant)
+
+  /**
+   * Forgets [caregiverUid]'s process cache, or all owners when unknown; never deletes server data.
+   */
+  fun clear(caregiverUid: String?)
 
   companion object {
     /**

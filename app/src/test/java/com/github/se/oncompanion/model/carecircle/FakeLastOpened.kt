@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.carecircle
@@ -17,6 +18,10 @@ class FakeLastOpened : LastOpened {
 
   override fun observe(caregiverUid: String): Flow<Map<String, Instant>> = opened.map {
     it[caregiverUid].orEmpty()
+  }
+
+  override fun clear(caregiverUid: String?) {
+    opened.update { if (caregiverUid == null) emptyMap() else it - caregiverUid }
   }
 
   override fun markOpened(caregiverUid: String, patientUid: String, at: Instant) {
