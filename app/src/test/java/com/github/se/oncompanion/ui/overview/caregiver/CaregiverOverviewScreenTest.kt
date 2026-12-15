@@ -88,6 +88,7 @@ import com.github.se.oncompanion.ui.overview.OverviewShortcut
 import com.github.se.oncompanion.ui.overview.TodayItemKind
 import com.github.se.oncompanion.ui.overview.caregiver.SectionVisibility.PRIVATE
 import com.github.se.oncompanion.ui.overview.caregiver.SectionVisibility.SHOWN
+import com.github.se.oncompanion.ui.symptom.label
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.StoneCardDark
 import com.github.se.oncompanion.ui.theme.StoneCardLight
@@ -178,6 +179,13 @@ class CaregiverOverviewScreenTest {
           todays("Dexamethasone", "1-0-0"),
           todays("Paracetamol", "si besoin"),
       )
+
+  /** What the journal card says of the nausea of [latest]. */
+  private val nauseaAt7
+    get() =
+        compose.activity.run {
+          getString(R.string.overview_entry_strength, getString(NAUSEA.label), 7)
+        }
 
   private fun setContent(
       state: CaregiverOverviewUiState,
@@ -385,7 +393,7 @@ class CaregiverOverviewScreenTest {
 
     compose.assertTextInside("Journal", C.Tag.caregiver_overview_journal)
     compose.assertTextInside("No entries yet", C.Tag.caregiver_overview_journal)
-    compose.onNodeWithText("Nausea\u00A07/10 · Fatigue\u00A06/10").assertDoesNotExist()
+    compose.onNodeWithText(nauseaAt7, substring = true).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.caregiver_overview_full_journal).performScrollTo().performClick()
     assertEquals(1, opened)
   }
@@ -397,7 +405,9 @@ class CaregiverOverviewScreenTest {
 
     compose.onNodeWithTag(C.Tag.caregiverOverviewPrivate(SYMPTOMS.name)).assertExists()
     compose.onNodeWithTag(C.Tag.caregiver_overview_journal).assertDoesNotExist()
-    compose.onNodeWithText("Nausea", substring = true).assertDoesNotExist()
+    compose
+        .onNodeWithText(compose.activity.getString(NAUSEA.label), substring = true)
+        .assertDoesNotExist()
   }
 
   @Test
@@ -514,7 +524,9 @@ class CaregiverOverviewScreenTest {
     // Taken only if needed: its chip, and nothing to count
     compose.assertTextInside("If needed", C.Tag.overviewMedication("medication:Paracetamol"))
     compose.assertTextInside("3 times a day", C.Tag.overviewMedication("medication:Ondansetron"))
-    compose.onNodeWithText(" of ", substring = true).assertDoesNotExist()
+    // "0 of 0" without its numbers, so whatever the count
+    val anyCount = compose.activity.getString(R.string.overview_doses_taken, 0, 0).trim('0')
+    compose.onNodeWithText(anyCount, substring = true).assertDoesNotExist()
   }
 
   @Test
@@ -820,7 +832,7 @@ class CaregiverOverviewScreenTest {
         .onNodeWithTag(C.Tag.caregiverOverviewPrivate(SYMPTOMS.name))
         .performScrollTo()
         .assertIsDisplayed()
-    compose.onNodeWithText("Nausea\u00A07/10").assertDoesNotExist()
+    compose.onNodeWithText(nauseaAt7).assertDoesNotExist()
   }
 
   // ----- "Whose care?" over the Overview -----

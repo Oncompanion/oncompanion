@@ -322,7 +322,9 @@ class SymptomDetailScreenTest {
 
     // The title and the symptoms card both name it
     composeTestRule.assertTextInside("Hiccups", C.Tag.symptom_detail_screen, allowMultiple = true)
-    composeTestRule.onNodeWithText("Other", substring = true).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithText(context.getString(SymptomType.OTHER.label), substring = true)
+        .assertDoesNotExist()
   }
 
   @Test
@@ -382,9 +384,11 @@ class SymptomDetailScreenTest {
 
     composeTestRule.assertTextInside("Fatigue", C.Tag.symptom_detail_symptoms)
     strengthBar(SymptomType.FATIGUE).assertDoesNotExist()
+    // "0/10" without its number, so whatever the strength
+    val anyStrength = context.getString(R.string.symptom_intensity_value, 0).removePrefix("0")
     composeTestRule
         .onNode(
-            hasText("/10", substring = true) and
+            hasText(anyStrength, substring = true) and
                 hasAnyAncestor(hasTestTag(C.Tag.symptom_detail_symptoms)),
             useUnmergedTree = true,
         )

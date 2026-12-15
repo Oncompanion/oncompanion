@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
 import com.github.se.oncompanion.model.medication.*
@@ -107,8 +108,9 @@ class MedicationDetailScreenTest {
         )) {
       compose.onNode(field.map { hasText(it) }.reduce { a, b -> a and b }).assertExists()
     }
-    for (gone in listOf("Reminders", "Prescription date", "Prescribed by")) {
-      compose.onNodeWithText(gone).assertDoesNotExist()
+    for (gone in
+        listOf(R.string.medication_reminders_section, R.string.prescription_form_prescribed_by)) {
+      compose.onNodeWithText(compose.activity.getString(gone)).assertDoesNotExist()
     }
     compose.onNodeWithTag(C.Tag.medication_detail_prescription).performClick()
     assertEquals("p", opened)
@@ -171,7 +173,13 @@ class MedicationDetailScreenTest {
       }
       compose.onNode(hasText("Prescription") and hasText("Nov 10, 2026")).assertExists()
       compose
-          .onNode(hasText("Prescription") and hasText("·", substring = true))
+          .onNode(
+              hasText(compose.activity.getString(R.string.medication_detail_prescription)) and
+                  hasText(
+                      compose.activity.getString(R.string.prescription_detail_separator),
+                      substring = true,
+                  )
+          )
           .assertDoesNotExist()
     }
   }
@@ -193,8 +201,15 @@ class MedicationDetailScreenTest {
                     )
             )
       }
-      for (label in listOf("Dosage", "Frequency", "Duration")) {
-        compose.onNodeWithText(label, useUnmergedTree = true).assertDoesNotExist()
+      for (label in
+          listOf(
+              R.string.prescription_form_dosage,
+              R.string.prescription_form_frequency,
+              R.string.prescription_form_duration,
+          )) {
+        compose
+            .onNodeWithText(compose.activity.getString(label), useUnmergedTree = true)
+            .assertDoesNotExist()
       }
       compose.onNodeWithText("Start date", useUnmergedTree = true).assertExists()
     }

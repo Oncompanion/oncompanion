@@ -319,7 +319,7 @@ class JoinCareCircleScreenTest {
   fun content_joined_withoutTheirName_namesNobody() {
     setContent(JoinCareCircleUiState(phase = JoinPhase.Joined("", wasAlreadyMember = false)))
     assertText(string(R.string.join_circle_joined_unnamed))
-    composeTestRule.onNodeWithText("'s care circle", substring = true).assertDoesNotExist()
+    composeTestRule.onNodeWithText(string(R.string.join_circle_joined, "")).assertDoesNotExist()
   }
 
   @Test

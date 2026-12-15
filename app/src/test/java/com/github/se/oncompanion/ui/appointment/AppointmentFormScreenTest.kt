@@ -4,6 +4,7 @@
 
 package com.github.se.oncompanion.ui.appointment
 
+import android.content.Context
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
@@ -12,7 +13,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.TextStyle
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.appointment.*
 import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.model.settings.TimeFormatPreference
@@ -36,6 +39,12 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(AndroidJUnit4::class)
 class AppointmentFormScreenTest {
   @get:Rule val compose = createComposeRule()
+  private val context: Context = ApplicationProvider.getApplicationContext()
+
+  /** The error of a text longer than [limit] characters. */
+  private fun limitMessage(limit: Int) =
+      context.resources.getQuantityString(R.plurals.appointment_text_limit, limit, limit)
+
   private val day = LocalDate.of(2026, 10, 15)
   private val zone = ZoneId.of("Europe/Zurich")
 
@@ -172,7 +181,7 @@ class AppointmentFormScreenTest {
       compose.onNodeWithTag(C.Tag.appointment_save).assertIsNotEnabled()
       field.performScrollTo().performTextReplacement(corrected)
       field.assertTextContains(corrected)
-      compose.onNodeWithText("Use at most $limit characters").assertDoesNotExist()
+      compose.onNodeWithText(limitMessage(limit)).assertDoesNotExist()
       compose.onNodeWithTag(C.Tag.appointment_save).assertIsEnabled()
     }
     compose.runOnIdle {
@@ -196,7 +205,7 @@ class AppointmentFormScreenTest {
     )
     compose.onNodeWithTag(C.Tag.appointment_save).assertIsEnabled()
     for (limit in listOf(100, 200, 1000)) compose
-        .onNodeWithText("Use at most $limit characters")
+        .onNodeWithText(limitMessage(limit))
         .assertDoesNotExist()
   }
 
@@ -469,7 +478,7 @@ class AppointmentFormScreenTest {
   fun caregiversFormSaysWhosePlanningItIs() {
     show(state(), caregiverOf = "Anne")
     compose.onNodeWithText("Add an appointment for Anne").assertIsDisplayed()
-    compose.onNodeWithText("Add appointment").assertDoesNotExist()
+    compose.onNodeWithText(context.getString(R.string.appointment_add)).assertDoesNotExist()
   }
 
   @Test

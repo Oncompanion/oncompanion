@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.ui.overview.caregiver
 
+import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
@@ -25,7 +26,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.note.Note
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
@@ -49,6 +52,7 @@ import org.robolectric.annotation.GraphicsMode
 class GentleNoteSheetTest {
 
   @get:Rule val compose = createComposeRule()
+  private val context: Context = ApplicationProvider.getApplicationContext()
 
   /** What the sheet asked for, in order. */
   private val calls = mutableListOf<String>()
@@ -130,7 +134,8 @@ class GentleNoteSheetTest {
     content()
     for ((length, shown) in listOf(249 to false, 250 to true, Note.MAX_LENGTH to true)) {
       state = GentleNoteUiState(isWriting = true, phrase = null, ownText = "a".repeat(length))
-      val count = compose.onNode(hasText("$length / ${Note.MAX_LENGTH}"), useUnmergedTree = true)
+      val text = context.getString(R.string.gentle_note_count, length, Note.MAX_LENGTH)
+      val count = compose.onNode(hasText(text), useUnmergedTree = true)
       if (shown) count.assertExists() else count.assertDoesNotExist()
     }
   }

@@ -706,7 +706,11 @@ class OverviewScreenTest {
     setContent(loaded.copy(todayMedications = listOf(medication("a", frequency = null))))
     val row = C.Tag.overviewMedication("a")
     composeTestRule
-        .onNode(hasText("Once a day") and hasAnyAncestor(hasTestTag(row)), useUnmergedTree = true)
+        .onNode(
+            hasText(context.getString(R.string.overview_frequency_once)) and
+                hasAnyAncestor(hasTestTag(row)),
+            useUnmergedTree = true,
+        )
         .assertDoesNotExist()
     composeTestRule
         .onNodeWithTag(C.Tag.overviewDoseButton("a"), useUnmergedTree = true)
@@ -716,12 +720,15 @@ class OverviewScreenTest {
   @Test
   fun doseRows_showTheCountAndButton_thatSayWhereThePatientIs() {
     setContent()
+    val noneTaken = context.getString(R.string.overview_doses_taken, 0, 3)
+    val oneTaken = context.getString(R.string.overview_doses_taken, 1, 3)
+    val allTaken = context.getString(R.string.overview_doses_all_taken)
     // (doses a day, taken) to (count shown, what TalkBack says a tap does)
     listOf(
-            (3 to 0) to ("0 of 3" to "Tick a dose of Medication m, 0 of 3 taken"),
-            (3 to 1) to ("1 of 3" to "Tick a dose of Medication m, 1 of 3 taken"),
+            (3 to 0) to (noneTaken to "Tick a dose of Medication m, 0 of 3 taken"),
+            (3 to 1) to (oneTaken to "Tick a dose of Medication m, 1 of 3 taken"),
             // Several a day, all taken: the check opens the sheet to correct them
-            (3 to 3) to ("All taken" to "All doses of Medication m taken today, correct them"),
+            (3 to 3) to (allTaken to "All doses of Medication m taken today, correct them"),
             // Once a day: no count, the button toggles; TalkBack stops on the row only
             (1 to 0) to (null to "Tick Medication m as taken"),
             (1 to 1) to (null to "Medication m taken today, untick it"),
@@ -735,7 +742,7 @@ class OverviewScreenTest {
               )
           )
           val row = C.Tag.overviewMedication("m")
-          listOf("0 of 3", "1 of 3", "All taken").forEach { text ->
+          listOf(noneTaken, oneTaken, allTaken).forEach { text ->
             val node =
                 composeTestRule.onNode(
                     hasText(text) and hasAnyAncestor(hasTestTag(row)),

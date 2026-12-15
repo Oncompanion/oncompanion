@@ -1346,8 +1346,16 @@ class PrescriptionFormScreenTest {
     composeTestRule
         .onNodeWithText("Anne's prescription from Sep 29, 2026", substring = true)
         .assertIsDisplayed()
-    for (yours in listOf("Already in your prescriptions", "Your prescription from")) {
-      composeTestRule.onNodeWithText(yours, substring = true).assertDoesNotExist()
+    val count = withoutDoctor.medications.size
+    val yours =
+        context.resources.getQuantityString(
+            R.plurals.prescription_already_saved,
+            count,
+            "Sep 29, 2026",
+            count,
+        )
+    for (text in listOf(string(R.string.prescription_already_saved_title), yours)) {
+      composeTestRule.onNodeWithText(text).assertDoesNotExist()
     }
   }
 

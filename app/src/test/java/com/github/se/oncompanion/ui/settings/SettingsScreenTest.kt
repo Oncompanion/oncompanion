@@ -21,6 +21,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.settings.*
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
@@ -56,7 +57,9 @@ class SettingsScreenTest {
     assertEquals(1, formatPages)
     assertEquals(1, backs)
     assertEquals(1, appearances)
-    compose.onNodeWithText("Notifications").assertDoesNotExist()
+    compose
+        .onNodeWithText(compose.activity.getString(R.string.notification_settings_title))
+        .assertDoesNotExist()
   }
 
   @Test
@@ -111,7 +114,7 @@ class SettingsScreenTest {
       }
     }
     compose.onNodeWithTag(C.Tag.settings_tour).assertDoesNotExist()
-    compose.onNodeWithText("Help").assertDoesNotExist()
+    compose.onNodeWithText(compose.activity.getString(R.string.settings_help)).assertDoesNotExist()
     onTour = { tours++ }
     compose.onNodeWithText("Help").performScrollTo().assertIsDisplayed()
     compose
