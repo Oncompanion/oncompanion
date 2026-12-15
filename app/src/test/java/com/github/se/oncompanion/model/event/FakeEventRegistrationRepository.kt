@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.model.event
 
+import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.RejectingServer
 import kotlinx.coroutines.flow.Flow
@@ -73,10 +74,15 @@ class FakeEventRegistrationRepository(rejectedWrites: RejectedWrites = RejectedW
     store.update { it + (uid to (it[uid].orEmpty() + (eventId to by))) }
   }
 
-  override fun remove(uid: String, eventId: String) {
+  /** The notices sent with each removal, in order: the patient's uid and the notice. */
+  val removalNotices = mutableListOf<Pair<String, CircleNotification>>()
+
+  override fun remove(uid: String, eventId: String, notice: CircleNotification?) {
     requirePathSegment(uid)
     requirePathSegment(eventId)
+    require(notice == null || notice.isRemovalOf(eventId)) { "Invalid removal notice" }
     writeError?.let { throw it }
+    notice?.let { removalNotices += uid to it }
     server.saving(store.value)
     store.update { it + (uid to (it[uid].orEmpty() - eventId)) }
   }

@@ -3,6 +3,8 @@
 
 package com.github.se.oncompanion.model.event
 
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -40,6 +42,14 @@ interface EventRegistrationRepository {
    */
   fun confirm(uid: String, eventId: String, by: EventRegistration = EventRegistration())
 
-  /** Removes [uid]'s confirmation for [eventId], if any. Returns right away, like [confirm]. */
-  fun remove(uid: String, eventId: String)
+  /**
+   * Removes [uid]'s confirmation for [eventId], if any. Returns right away, like [confirm].
+   *
+   * A caregiver removing it for [uid] gives the [notice] that tells them, a
+   * [NotificationKind.REGISTRATION_REMOVED] about [eventId]: it is written in the same write as the
+   * removal, so the server accepts or refuses the two together.
+   *
+   * @throws IllegalArgumentException if [notice] isn't a valid removal notice of [eventId]
+   */
+  fun remove(uid: String, eventId: String, notice: CircleNotification? = null)
 }

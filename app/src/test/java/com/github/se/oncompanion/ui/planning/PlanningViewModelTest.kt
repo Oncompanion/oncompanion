@@ -1834,6 +1834,50 @@ class PlanningViewModelTest {
       }
 
   @Test
+  fun theTab_marksNoRemovalNorDeletion_ofWhatItStillLists() =
+      runTest(dispatcher) {
+        // Their news can reach the phone before the item leaves the list
+        val auth = FakeAuthRepository { AuthUser(it) }
+        auth.signInWithGoogle("alex")
+        val notifications = FakeNotificationRepository { clock.instant() }
+        val removed = news(NotificationKind.REGISTRATION_REMOVED, "yoga")
+        val deleted =
+            news(NotificationKind.APPOINTMENT_DELETED, "blood-test")
+                .copy(title = listOf("Blood test"), date = Instant.parse("2026-10-02T08:00:00Z"))
+        val confirmed = news(NotificationKind.EVENT_CONFIRMED, "yoga")
+        for (n in listOf(removed, deleted, confirmed)) notifications.deliver("alex", n)
+        val repository = FakePlanningRepository()
+        repository.items.value =
+            listOf(
+                item("blood-test", "2026-10-02T08:00:00Z"),
+                PlanningItem(
+                    PlanningSource.Event("yoga"),
+                    PlanningTiming.Timed(Instant.parse("2026-10-02T12:00:00Z")),
+                    "Gentle yoga",
+                ),
+            )
+        val vm =
+            PlanningViewModel(
+                ownPlanning(repository, auth),
+                clock,
+                zone,
+                SavedStateHandle(),
+                authRepository = auth,
+                notificationRepository = notifications,
+            )
+        drain()
+
+        val marking = vm.markSeenWhileShown()
+        try {
+          drain()
+          val seen = notifications.notificationsOf("alex").associate { it.id to it.seen }
+          assertEquals(mapOf(removed.id to false, deleted.id to false, confirmed.id to true), seen)
+        } finally {
+          marking.cancel()
+        }
+      }
+
+  @Test
   fun theTab_marksSeenTheNewsAboutTheEventsItLists_too() =
       runTest(dispatcher) {
         val auth = FakeAuthRepository { AuthUser(it) }

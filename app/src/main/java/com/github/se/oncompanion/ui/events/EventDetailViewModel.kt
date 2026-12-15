@@ -13,7 +13,7 @@ import com.github.se.oncompanion.domain.carecircle.ObserveCareSection
 import com.github.se.oncompanion.domain.carecircle.ResolveSectionAccess
 import com.github.se.oncompanion.domain.notification.NotifyThePatient
 import com.github.se.oncompanion.domain.notification.markSeenWhileShown
-import com.github.se.oncompanion.domain.notification.unseenListedIn
+import com.github.se.oncompanion.domain.notification.unseenAmong
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.auth.signedInUid
@@ -28,6 +28,7 @@ import com.github.se.oncompanion.model.event.EventRegistrationRepository
 import com.github.se.oncompanion.model.event.EventRegistrationRepositoryProvider
 import com.github.se.oncompanion.model.event.EventRepository
 import com.github.se.oncompanion.model.event.EventRepositoryProvider
+import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationRepositoryProvider
@@ -35,6 +36,7 @@ import com.github.se.oncompanion.model.user.UserProfileRepository
 import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDateTime
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
@@ -153,6 +155,9 @@ class EventDetailViewModel(
   private var signing: Job? = null
   private val confirmationAccess = CaregiverEditSession()
 
+  /** The caregiver's permission to remove, as confirmations follow [confirmationAccess]. */
+  private val removalAccess = CaregiverEditSession()
+
   init {
     loadEvent()
   }
@@ -161,6 +166,7 @@ class EventDetailViewModel(
   fun loadEvent() {
     registrationObservation?.cancel()
     confirmationAccess.invalidate()
+    removalAccess.invalidate()
     signing?.cancel()
     lastRegistration = null
     editableOwner = null
@@ -226,20 +232,27 @@ class EventDetailViewModel(
   }
 
   /**
-   * While the patient's page shows their registration as confirmed, marks as seen their news about
-   * it (a caregiver confirmed it for them), until the returned job is cancelled. Nothing while it
-   * isn't shown as confirmed, and nothing for a caregiver, whose news is never about the patient's
-   * registration. The screen runs it while it is shown.
+   * While the patient's page shows their registration, marks as seen their news about it, until the
+   * returned job is cancelled: a caregiver confirmed it, while it shows as confirmed; a caregiver
+   * removed it, while it shows as not confirmed. A removal's news can reach the phone before the
+   * removal itself, so it is only marked once the page shows the registration gone. Nothing while
+   * the registration isn't known, and nothing for a caregiver, whose news is never about the
+   * patient's registration. The screen runs it while it is shown.
    */
   fun markSeenWhileShown(): Job = viewModelScope.launch {
     if (patientUid == null) {
+      val confirmed = CircleNotification.idOf(NotificationKind.EVENT_CONFIRMED, eventId)
+      val removed = CircleNotification.idOf(NotificationKind.REGISTRATION_REMOVED, eventId)
       notifications.markSeenWhileShown(
-          notifications.unseenListedIn(
-              CarePermission.EVENTS,
+          notifications.unseenAmong(
               authRepository,
               uiState.map { state ->
-                if (state.registration == RegistrationStatus.CONFIRMED) setOf(eventId)
-                else emptySet()
+                when (state.registration) {
+                  RegistrationStatus.CONFIRMED -> setOf(confirmed)
+                  RegistrationStatus.CAN_CONFIRM,
+                  RegistrationStatus.CLOSED -> setOf(removed)
+                  else -> emptySet()
+                }
               },
           )
       )
@@ -272,7 +285,8 @@ class EventDetailViewModel(
 
   /**
    * Removes the patient's confirmation, once they confirmed the removal. It doesn't cancel anything
-   * with the organizer.
+   * with the organizer. A caregiver's removal tells the patient in the same write, signed with
+   * their first name.
    */
   fun removeRegistration() {
     refreshStatus()
@@ -282,8 +296,37 @@ class EventDetailViewModel(
     val state = _uiState.value
     if (!state.isConfirmingRemoval || state.registration != RegistrationStatus.CONFIRMED) return
     _uiState.update { it.copy(isConfirmingRemoval = false) }
-    changeRegistration("remove", owner.ownerUid) { uid ->
-      registrationRepository.remove(uid, eventId)
+    val caregiverUid = owner.caregiverUid
+    if (caregiverUid == null) {
+      changeRegistration("remove", owner.ownerUid) { uid ->
+        registrationRepository.remove(uid, eventId)
+      }
+      return
+    }
+    val attempt = removalAccess.generation
+    viewModelScope.launch {
+      val name = caregiverName(caregiverUid)
+      // The patient may have taken the permission away (even if they gave it back), the account
+      // changed, or the registration was removed, meanwhile
+      refreshStatus()
+      if (
+          !removalAccess.permitsCurrent(authRepository.signedInUid(TAG), caregiverUid, attempt) ||
+              editableOwner != owner ||
+              _uiState.value.registration != RegistrationStatus.CONFIRMED
+      )
+          return@launch
+      val notice =
+          CircleNotification(
+              kind = NotificationKind.REGISTRATION_REMOVED,
+              itemId = eventId,
+              actorUid = caregiverUid,
+              actorFirstName = name,
+              // Ignored: the server sets it
+              createdAt = Instant.now(),
+          )
+      changeRegistration("remove", owner.ownerUid) { uid ->
+        registrationRepository.remove(uid, eventId, notice)
+      }
     }
   }
 
@@ -324,6 +367,11 @@ class EventDetailViewModel(
     } else {
       confirmationAccess.invalidate()
       signing?.cancel()
+    }
+    if (actor != null && section is CareSection.Shown && section.canEditEntries) {
+      removalAccess.grant(actor)
+    } else {
+      removalAccess.invalidate()
     }
     if (section !is CareSection.Shown) {
       // Another person's registration never shows, and nothing can be changed, until it is read

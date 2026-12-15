@@ -387,7 +387,8 @@ class M2EndToEndTest {
   /**
    * The caregiver confirms the patient's registration to a Ligue event: the patient's page of the
    * event, showing it confirmed, clears the news from the care circle button, and its card in the
-   * "Your circle" sheet opens the event.
+   * "Your circle" sheet opens the event. Once the patient lets them, the caregiver removes it, and
+   * the patient is told.
    */
   @Test
   fun caregiversConfirmation_isNewsThePatientCanOpen() {
@@ -441,6 +442,40 @@ class M2EndToEndTest {
     ui.tag(C.Tag.circle_sheet).performTouchInput { swipeUp() }
     ui.open(opensIt, hasTestTag(C.Tag.event_detail_registration_confirmed))
     ui.open(C.Tag.event_detail_back, journey.patientGreeting())
+
+    // The patient lets the caregiver remove confirmations, and the caregiver removes this one
+    journey.assertAcceptedMember()
+    setEditing(on = true, section = "EVENTS")
+    leaveMember()
+    journey.signOutThroughProfile()
+    journey.signIn(caregiver, journey.caregiverTitle())
+    ui.open(C.Tag.bottom_navigation_tab_events, hasTestTag(C.Tag.events_list))
+        .performScrollToKey(ligueEvent)
+    ui.open(
+        hasTestTag(C.Tag.eventCard(ligueEvent)),
+        hasTestTag(C.Tag.event_detail_registration_confirmed),
+    )
+    ui.waitFor(hasTestTag(C.Tag.event_detail_remove)).reveal()
+    ui.open(C.Tag.event_detail_remove, hasTestTag(C.Tag.event_detail_remove_dialog))
+    ui.open(C.Tag.event_detail_remove_confirm, hasTestTag(C.Tag.event_detail_confirm))
+    ui.open(C.Tag.event_detail_back, hasTestTag(C.Tag.events_list))
+    ui.open(C.Tag.bottom_navigation_tab_overview, journey.caregiverTitle())
+    journey.signOutThroughProfile()
+
+    // The patient is told; their page of the event, no longer confirmed, clears the news
+    journey.signIn(patient, journey.patientGreeting())
+    ui.waitFor(hasTestTag(C.Tag.circle_button_dot), unmerged = true)
+    ui.open(C.Tag.bottom_navigation_tab_events, hasTestTag(C.Tag.events_list))
+        .performScrollToKey(ligueEvent)
+    ui.open(hasTestTag(C.Tag.eventCard(ligueEvent)), hasTestTag(C.Tag.event_detail_confirm))
+    ui.open(C.Tag.event_detail_back, hasTestTag(C.Tag.events_list))
+    ui.open(C.Tag.bottom_navigation_tab_overview, journey.patientGreeting())
+    ui.waitFor(hasTestTag(C.Tag.circle_button_dot), unmerged = true, gone = true)
+    val removed = cardOf(NotificationKind.REGISTRATION_REMOVED)
+    ui.open(C.Tag.circle_button, removed)
+    ui.waitFor(hasText(title) and hasAnyAncestor(removed)).assertIsDisplayed()
+    androidx.test.espresso.Espresso.pressBack()
+    ui.waitFor(hasTestTag(C.Tag.circle_sheet), gone = true)
   }
 
   /**
