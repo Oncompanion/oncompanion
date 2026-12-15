@@ -1362,7 +1362,7 @@
     <string name="directory_hours_always">Jour et nuit</string>
     <!-- Ligue genevoise contre le cancer -->
     <string name="directory_ligue_genevoise_purpose">L’accueil\u202F: informations, rendez-vous, et l’accès à tous les services ci-dessous.</string>
-    <string name="directory_hours_ligue_phone">Téléphone : du lundi au vendredi, de %1$s à %2$s</string>
+    <string name="directory_hours_ligue_phone">Téléphone\u202F: du lundi au vendredi, de %1$s à %2$s</string>
     <string name="directory_hours_ligue">Du lundi au vendredi, de %1$s à %2$s</string>
     <!-- After a phone number -->
     <string name="directory_by_appointment">Sur rendez-vous</string>
@@ -1400,7 +1400,7 @@
     <string name="directory_infocancer_purpose">Des conseils gratuits d’infirmières sur toute question liée au cancer, aussi de façon anonyme, en français, allemand, italien et anglais. Ce n’est pas un service médical\u202F: ni diagnostic ni conseil de traitement.</string>
     <!-- After the phone number: the call costs nothing -->
     <string name="directory_infocancer_free">Appel gratuit</string>
-    <string name="directory_infocancer_hours">Téléphone : du lundi au vendredi, de %1$s à %2$s</string>
+    <string name="directory_infocancer_hours">Téléphone\u202F: du lundi au vendredi, de %1$s à %2$s</string>
     <!-- The page itself, and its row under Help in Settings -->
     <string name="settings_help_contacts">Aide et contacts</string>
     <string name="settings_help_contacts_summary">Numéros d’urgence et soutien</string>
