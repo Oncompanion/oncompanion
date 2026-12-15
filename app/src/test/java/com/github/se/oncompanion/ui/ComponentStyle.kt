@@ -92,6 +92,16 @@ fun SemanticsNodeInteraction.assertTextIsNotClipped() {
 }
 
 /**
+ * Fails unless this text is whole on a single line, e.g. a time in a column of fixed width, which
+ * wraps when the column is too narrow. Find the text with `useUnmergedTree = true`.
+ */
+fun SemanticsNodeInteraction.assertIsWholeOnOneLine() {
+  val layout = textLayout()
+  assertEquals("Lines of: ${layout.layoutInput.text}", 1, layout.lineCount)
+  assertTextIsNotClipped()
+}
+
+/**
  * Checks every text node, including dialog content, for lost or clipped lines, but the texts in
  * [except]: the shared top app bar keeps its title on one line, like Material's, so a title beside
  * an action can be cut at the largest font.

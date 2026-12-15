@@ -62,6 +62,7 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertIsWholeOnOneLine
 import com.github.se.oncompanion.ui.assertNoTextIsClipped
 import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.assertTextIsNotClipped
@@ -387,36 +388,44 @@ class SymptomSummaryScreenTest {
     assertEquals(first.bottom, second.top, 0.5f)
   }
 
-  /** Entries at 9:00 AM, 12:30 PM (the widest time) and 7:00 PM, with the title each shows. */
-  private val entriesAndTitles =
+  /** Entries with the time and the title each shows; 12:30 PM is the widest time. */
+  private val entriesTimesAndTitles =
       listOf(
-          tired to "Fatigue",
-          pain.copy(id = "lunch", occurredAt = Instant.parse("2026-11-04T11:30:00Z")) to "Pain",
-          nausea to "Nausea",
-          evening to "Fatigue",
+          Triple(tired, "9:00 AM", "Fatigue"),
+          Triple(
+              pain.copy(id = "lunch", occurredAt = Instant.parse("2026-11-04T11:30:00Z")),
+              "12:30 PM",
+              "Pain",
+          ),
+          Triple(nausea, "9:00 AM", "Nausea"),
+          Triple(evening, "7:00 PM", "Fatigue"),
       )
 
   /**
-   * Where each title of [entriesAndTitles] starts, once [scroll] has brought its entry on screen.
+   * Where each title of [entriesTimesAndTitles] starts, once [scroll] has brought its entry on
+   * screen. Checks on the way that the entry's time is whole on one line.
    */
   private fun titleStarts(scroll: (String) -> SemanticsNodeInteraction) =
-      entriesAndTitles.map { (entry, title) ->
+      entriesTimesAndTitles.map { (entry, time, title) ->
         val tag = C.Tag.symptomSummaryEntry(entry.id)
+        fun textIn(text: String) =
+            composeTestRule.onNode(
+                hasText(text) and hasAnyAncestor(hasTestTag(tag)),
+                useUnmergedTree = true,
+            )
         scroll(tag)
-        composeTestRule
-            .onNode(hasText(title) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
-            .getUnclippedBoundsInRoot()
-            .left
+        textIn(time).assertIsWholeOnOneLine()
+        textIn(title).getUnclippedBoundsInRoot().left
       }
 
   /**
    * At each font size, the titles of the summary's entries, then of the doctor's view, start in the
-   * same place whatever the time before them. [sideways]: the button to the doctor's view scrolls
-   * with the summary, rather than staying pinned below it.
+   * same place whatever the time before them, and each time is whole on one line. [sideways]: the
+   * button to the doctor's view scrolls with the summary, rather than staying pinned below it.
    */
   private fun assertEntryTitlesLineUp(fontScales: List<Float>, sideways: Boolean = false) {
     for (fontScale in fontScales) {
-      showThemed(shown(symptoms = entriesAndTitles.map { it.first }), fontScale)
+      showThemed(shown(symptoms = entriesTimesAndTitles.map { it.first }), fontScale)
       val summary = titleStarts(::scrollTo)
       assertEquals(List(summary.size) { summary.first() }, summary)
       if (sideways) scrollTo(C.Tag.symptom_summary_show_doctor)

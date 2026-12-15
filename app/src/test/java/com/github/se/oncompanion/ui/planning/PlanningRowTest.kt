@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -47,6 +46,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertIsWholeOnOneLine
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.assertTextStyle
 import com.github.se.oncompanion.ui.colorAt
@@ -508,7 +508,7 @@ class PlanningRowTest {
     assertEquals(2, lefts.size)
     assertEquals(lefts[0], lefts[1])
     // The wider time still fits its column, on one line
-    compose.onNodeWithText("12:30 PM", useUnmergedTree = true).assertIsDisplayed()
+    compose.onNodeWithText("12:30 PM", useUnmergedTree = true).assertIsWholeOnOneLine()
   }
 
   /** The last row of a long day, scrolled into view, is fully visible and clear of Add. */
