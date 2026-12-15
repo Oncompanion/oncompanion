@@ -464,19 +464,36 @@ private fun numberAt(words: List<String>, i: Int, vocabulary: SpokenVocabulary):
     words.getOrNull(i)?.let { it.toIntOrNull() ?: vocabulary.numbers[it] }
 
 /**
- * How many words a number said at [i] takes, and the number: a number in words may take two
- * ("vingt-cinq", "twenty five", "dix-sept"). Returns `null` if no number starts there.
+ * How many words a number said at [i] takes, and the number. Digits are one word; a number in words
+ * may take several ("vingt et une", "soixante-dix-sept", "quatre-vingts", "twenty five"). Returns
+ * `null` if no number starts there.
  */
 private fun spokenNumberAt(
     words: List<String>,
     i: Int,
     vocabulary: SpokenVocabulary,
 ): Pair<Int, Int>? {
-  val number = numberAt(words, i, vocabulary) ?: return null
-  val tens = words[i] in vocabulary.numbers && number >= 10 && number % 10 == 0
-  // "vingt dix fois" is 20 and a count, not 30
-  val units = vocabulary.numbers[words.getOrNull(i + 1)]?.takeIf { it < 10 }
-  return if (tens && units != null) 2 to number + units else 1 to number
+  words.getOrNull(i)?.toIntOrNull()?.let {
+    return 1 to it
+  }
+  val (length, tens) = longestAt(words, i, vocabulary.numberWords) ?: return null
+  // Only a tens word takes units after it: "quinze deux fois" is 15 and a count
+  if (tens < 10 || tens % 10 != 0) return length to tens
+  val join = anyAt(words, i + length, vocabulary.numberJoins)
+  val start = i + length + join
+  // Digits never join words: "vingt 2 fois" is 20 and a count
+  if (words.getOrNull(start)?.toIntOrNull() != null) return length to tens
+  val (unitsLength, units) = spokenNumberAt(words, start, vocabulary) ?: return length to tens
+  val end = start + unitsLength
+  // "soixante-dix" and "quatre-vingt-douze" take 10 to 19, other tens 1 to 9 ("vingt dix fois")
+  val limit = if (tens in vocabulary.teensAfterTens) 20 else 10
+  // "trente et une migraine", "vingt et un peu de fièvre": "un" starts what is said next
+  val startsNext =
+      join > 0 &&
+          (anyAt(words, start, vocabulary.fillers) > 0 ||
+              symptomAt(words, end, vocabulary) != null ||
+              anyAt(words, end, vocabulary.quantities) > 0)
+  return if (units in 1 until limit && !startsNext) end - i to tens + units else length to tens
 }
 
 /** [spokenNumberAt], for minutes: `null` above 59. */
