@@ -95,6 +95,7 @@ import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertIsWholeOnOneLine
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
@@ -509,11 +510,6 @@ class OverviewScreenTest {
       composeTestRule.assertTextInside(entry.title, row)
       composeTestRule.assertTextInside(entry.subtitle!!, row)
     }
-    fun textIn(key: String, text: String) =
-        composeTestRule.onNode(
-            hasText(text) and hasAnyAncestor(hasTestTag(C.Tag.overviewTodayItem(key))),
-            useUnmergedTree = true,
-        )
     composeTestRule.assertTextInside("8:00 AM", C.Tag.overviewTodayItem("med"))
     composeTestRule
         .onNode(
@@ -547,6 +543,54 @@ class OverviewScreenTest {
     assertTrue("same line", time.top < title.bottom && title.top < time.bottom)
     assertTrue("the time first", time.right <= title.left)
   }
+
+  /** The [text] in today's row of the entry with this [key]. */
+  private fun textIn(key: String, text: String) =
+      composeTestRule.onNode(
+          hasText(text) and hasAnyAncestor(hasTestTag(C.Tag.overviewTodayItem(key))),
+          useUnmergedTree = true,
+      )
+
+  /**
+   * Shows an appointment with a time, then a medication with "No set time" and an event with a
+   * time, and checks every row's icon and title start in the same place, each title whole, and
+   * every time whole on one line: beside the icon, or above the title at a large font.
+   */
+  private fun assertTodayRowsLineUp() {
+    val entries =
+        listOf(
+            entry("visit", 15, TodayItemStatus.LATER, TodayItemKind.APPOINTMENT),
+            entry("med", null, null, TodayItemKind.MEDICATION),
+            entry("yoga", 10, TodayItemStatus.NEXT, TodayItemKind.EVENT),
+        )
+    val times = mapOf("visit" to "3:00 PM", "med" to "No set time", "yoga" to "10:00 AM")
+    setCaregiverContent(loaded.copy(todayEntries = entries))
+    val starts = entries.map { entry ->
+      composeTestRule.onNodeWithTag(C.Tag.overviewTodayItem(entry.key)).performScrollTo()
+      val time = textIn(entry.key, times.getValue(entry.key))
+      time.assertIsFullyVisible()
+      time.assertIsWholeOnOneLine()
+      val title = textIn(entry.key, entry.title)
+      title.assertIsFullyVisible()
+      title.getUnclippedBoundsInRoot().left
+    }
+    assertEquals(List(starts.size) { starts.first() }, starts)
+  }
+
+  // Native graphics, so the times are measured at their real width
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun todayRows_lineUpTheirIcons_withOrWithoutATime() = assertTodayRowsLineUp()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun todayRows_lineUpTheirIcons_inLandscape() = assertTodayRowsLineUp()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w360dp-h640dp", fontScale = 2f)
+  fun todayRows_lineUpTheirIcons_at200PercentText() = assertTodayRowsLineUp()
 
   // ----- Screen wired to the ViewModel and navigation -----
 

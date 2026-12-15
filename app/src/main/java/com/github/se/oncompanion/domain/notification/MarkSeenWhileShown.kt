@@ -5,6 +5,8 @@ package com.github.se.oncompanion.domain.notification
 import android.util.Log
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.carecircle.CarePermission
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationAction
 import com.github.se.oncompanion.model.notification.NotificationRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,13 +62,41 @@ suspend fun NotificationRepository.markSeenWhileShown(unseenOnScreen: Flow<Unsee
  * The unseen notifications of [section] about an item a tab lists, for the account signed in to
  * [auth]: what the tab passes to [markSeenWhileShown]. [listed] gives the IDs of the items listed
  * now, empty while the list loads or can't be read. Only [section]'s notifications count: another
- * kind's item could have the same ID as one listed. `null` while nobody is signed in.
+ * kind's item could have the same ID as one listed. A deletion or a removal never counts: a tab
+ * doesn't show what is gone, and its news can reach the phone while the item is still listed.
+ * `null` while nobody is signed in.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 fun NotificationRepository.unseenListedIn(
     section: CarePermission,
     auth: AuthRepository,
     listed: Flow<Set<String>>,
+): Flow<UnseenOnScreen?> =
+    unseenWhere(auth, listed) { notification, ids ->
+      notification.section == section &&
+          notification.kind.action != NotificationAction.REMOVED &&
+          notification.kind.action != NotificationAction.DELETED &&
+          notification.itemId in ids
+    }
+
+/**
+ * The unseen notifications among those [shown] names by their IDs ([CircleNotification.id]), for
+ * the account signed in to [auth]: what a page that shows one item passes to [markSeenWhileShown],
+ * when what it shows says which news about the item it tells. `null` while nobody is signed in.
+ */
+fun NotificationRepository.unseenAmong(
+    auth: AuthRepository,
+    shown: Flow<Set<String>>,
+): Flow<UnseenOnScreen?> = unseenWhere(auth, shown) { notification, ids -> notification.id in ids }
+
+/**
+ * The unseen notifications of the account signed in to [auth] that [matches] the IDs [on] gives,
+ * now and on every change of either.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun NotificationRepository.unseenWhere(
+    auth: AuthRepository,
+    on: Flow<Set<String>>,
+    matches: (CircleNotification, Set<String>) -> Boolean,
 ): Flow<UnseenOnScreen?> =
     auth
         .observeCurrentUser()
@@ -75,13 +105,10 @@ fun NotificationRepository.unseenListedIn(
         .flatMapLatest { uid ->
           if (uid == null) flowOf(null)
           else
-              observeRecent(uid).combine(listed) { notifications, ids ->
+              observeRecent(uid).combine(on) { notifications, ids ->
                 UnseenOnScreen(
                     uid,
-                    notifications
-                        .filter { it.section == section && !it.seen && it.itemId in ids }
-                        .map { it.id }
-                        .toSet(),
+                    notifications.filter { !it.seen && matches(it, ids) }.map { it.id }.toSet(),
                 )
               }
         }

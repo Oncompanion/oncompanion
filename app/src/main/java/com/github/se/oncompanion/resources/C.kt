@@ -102,6 +102,8 @@ object C {
 
     fun planningGridDay(date: String) = "planning_grid_day_$date"
 
+    fun planningGridDayHeader(date: String) = "planning_grid_day_header_$date"
+
     fun planningGridBlock(key: String, date: String) = "planning_grid_block_${key}_$date"
 
     fun planningGridMore(key: String, date: String) = "planning_grid_more_${key}_$date"
@@ -517,6 +519,15 @@ object C {
      * [com.github.se.oncompanion.model.symptom.SymptomType] name.
      */
     fun symptomDetailStrengthBar(type: String) = "symptom_detail_strength_bar_$type"
+
+    /**
+     * The icon of a symptom in a journal row or on its detail, by
+     * [com.github.se.oncompanion.model.symptom.SymptomType] name.
+     */
+    fun symptomIcon(type: String) = "symptom_icon_$type"
+
+    /** The "+2" on the icon of a journal entry with several symptoms, by entry id. */
+    fun symptomJournalMore(symptomId: String) = "symptom_journal_more_$symptomId"
 
     /**
      * A choice of the summary's period sheet, by

@@ -50,6 +50,16 @@ val SymptomType.icon: Int
         SymptomType.OTHER -> R.drawable.ic_symptom_more
       }
 
+/**
+ * The icon of a logged symptom, in its journal row and on its detail (design: M3, "Journal · Icon
+ * per symptom"): its check-in tile's, except "Other", which takes the generic symptoms icon. Its
+ * dots mean "More…" on the tiles, and beside the "+2" of a row with several symptoms they would
+ * read as more of them.
+ */
+@get:DrawableRes
+val SymptomType.entryIcon: Int
+  get() = if (this == SymptomType.OTHER) R.drawable.ic_symptoms else icon
+
 /** The label of a severity level, as shown in the journal (design: M3, "Journal · My symptoms"). */
 @get:StringRes
 val Severity.label: Int

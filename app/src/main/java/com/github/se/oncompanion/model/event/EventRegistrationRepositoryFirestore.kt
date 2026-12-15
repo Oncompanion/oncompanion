@@ -4,6 +4,8 @@
 package com.github.se.oncompanion.model.event
 
 import android.util.Log
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.NotificationRepositoryFirestore.Companion.addNotification
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.session.RejectedWritesProvider
 import com.github.se.oncompanion.model.session.SessionAccess
@@ -12,6 +14,7 @@ import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
+import java.time.Instant
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.tasks.await
@@ -98,11 +101,17 @@ class EventRegistrationRepositoryFirestore(
             .addOnFailureListener { reportRejected("Confirmation for event $eventId", it) }
       }
 
-  override fun remove(uid: String, eventId: String): Unit = SessionAccess.immediate {
-    document(uid, eventId).delete().addOnFailureListener {
-      reportRejected("Removing the confirmation for event $eventId", it)
-    }
-  }
+  override fun remove(uid: String, eventId: String, notice: CircleNotification?): Unit =
+      SessionAccess.immediate {
+        require(notice == null || notice.isRemovalOf(eventId)) { "Invalid removal notice" }
+        // The IDs are checked before Firestore is first used
+        val registration = document(uid, eventId)
+        val removal = db.batch().delete(registration)
+        notice?.let { removal.addNotification(db, uid, it, Instant.now()) }
+        removal.commit().addOnFailureListener {
+          reportRejected("Removing the confirmation for event $eventId", it)
+        }
+      }
 
   /** Logs and reports to [rejectedWrites] the server rejecting [what], already rolled back. */
   private fun reportRejected(what: String, e: Exception) {

@@ -208,9 +208,11 @@ dates and logged symptoms to summarize a period without medical interpretation.
 
 `EventRepository` supplies public event information. `EventRegistrationRepository` records the
 patient's confirmation that they registered with the organizer; the app links out for registration.
-Confirmed events feed Planning and event reminders. The directory of the Ligue's contacts and
-support programs, `LigueDirectory`, ships with the app rather than living in Firestore, so the Help &
-contacts page works offline from its first visit; it copies the verified list in
+Confirmed events feed Planning and event reminders. A caregiver's confirmation tells the patient
+through `NotifyThePatient`; their removal carries its notification to
+`EventRegistrationRepository.remove`, which writes both in one batch. The directory of the Ligue's
+contacts and support programs, `LigueDirectory`, ships with the app rather than living in Firestore,
+so the Help & contacts page works offline from its first visit; it copies the verified list in
 [ligue-directory.md](ligue-directory.md), and updates reach phones with each release.
 
 ### Reminders
