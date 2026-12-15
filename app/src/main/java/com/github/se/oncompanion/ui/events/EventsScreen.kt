@@ -296,7 +296,7 @@ internal fun EventStateCard(
     message: String? = null,
     actionLabel: String? = null,
     onAction: () -> Unit = {},
-    actionTestTag: String = "",
+    actionTestTag: String? = null,
 ) {
   Box(
       modifier
@@ -322,7 +322,9 @@ internal fun EventStateCard(
               text = actionLabel,
               onClick = onAction,
               style = LakeButtonStyle.Outlined,
-              modifier = Modifier.padding(top = Spacing.sm).testTag(actionTestTag),
+              modifier =
+                  Modifier.padding(top = Spacing.sm)
+                      .then(actionTestTag?.let { Modifier.testTag(it) } ?: Modifier),
           )
         }
       }
