@@ -726,6 +726,13 @@
     <string name="event_detail_registered_caregiver">%1$s signed up · Add to Planning</string>
     <string name="event_detail_website_error_can_confirm_caregiver">Couldn\'t open the event website. You can still tap \"%1$s signed up · Add to Planning\".</string>
     <string name="event_detail_registration_note_caregiver">Adding it to Planning saves it in %1$s\'s record. It doesn\'t register %1$s with the organizer or reserve a spot.</string>
+    <!-- Headers of the list: today and the 6 days after it, then everything later -->
+    <string name="events_next_days">Next 7 days</string>
+    <string name="events_later">Later</string>
+    <plurals name="events_count">
+        <item quantity="one">%1$d event</item>
+        <item quantity="other">%1$d events</item>
+    </plurals>
 
     <!-- Care circle -->
     <string name="care_circle_back">Back</string>

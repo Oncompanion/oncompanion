@@ -32,6 +32,7 @@ import java.time.LocalTime
  * @param windowInsets the insets the bar keeps clear, e.g. none when it scrolls with a short form
  * @param syncStatus on a main tab, the app's sync status: the band grows to show [SyncStatusLine]
  *   under the title while a change waits to sync
+ * @param titleModifier applied to the title itself, e.g. its test tag
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,13 +44,14 @@ fun LakeTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
     syncStatus: SyncState = SyncState.SYNCED,
+    titleModifier: Modifier = Modifier,
 ) {
   val onHorizon = MaterialTheme.lakeColors.onHorizon
   PaperLakeBand(time, modifier) {
     Column {
       // Transparent, so the sky shows behind the title
       TopAppBar(
-          title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+          title = { Text(title, titleModifier, maxLines = 1, overflow = TextOverflow.Ellipsis) },
           navigationIcon = navigationIcon,
           actions = actions,
           windowInsets = windowInsets,
