@@ -70,7 +70,6 @@ class SeenPrescriptionsPreferences(private val preferences: SharedPreferences) :
     val edit = preferences.edit()
     if (caregiverUid == null) edit.clear() else edit.remove(caregiverUid)
     check(edit.commit()) { "Seen prescription cleanup failed" }
-    changes.update { it + 1 }
   }
 }
 
