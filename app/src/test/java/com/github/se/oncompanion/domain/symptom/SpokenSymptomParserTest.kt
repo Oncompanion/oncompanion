@@ -107,6 +107,20 @@ class SpokenSymptomParserTest {
             Case("headache at 25 to 10 am", listOf(HEADACHE), time = at(9, 35)),
             Case("headache just past 9 am", listOf(HEADACHE), time = at(9)),
             Case("headache at ten past 1 pm", listOf(HEADACHE), time = at(13, 10)),
+            // Minutes said after the hour, in words, before "am" or "pm"
+            Case("headache at nine fifteen am", listOf(HEADACHE), time = at(9, 15)),
+            Case("headache at ten forty five am", listOf(HEADACHE), time = at(10, 45)),
+            Case(
+                "headache yesterday at nine twenty five pm",
+                listOf(HEADACHE),
+                emptyMap(),
+                yesterday,
+                at(21, 25),
+            ),
+            // Without "am" or "pm", in digits or under 10, they could be two numbers
+            Case("headache at nine fifteen", listOf(HEADACHE)),
+            Case("nausea 6 10 am", listOf(NAUSEA)),
+            Case("headache at nine five am", listOf(HEADACHE)),
             // "5 to 10 am" could also be from 5 to 10 am: not guessed
             Case("headache at 5 to 10 am", listOf(HEADACHE)),
             // 9 pm hasn't come yet, so only 9 in the morning is possible

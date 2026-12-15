@@ -781,6 +781,13 @@ private class SpokenWhen(
         length += said
       }
     }
+    // "nine fifteen am": minutes in words right after a bare hour
+    if (clock == null && length == hourLength) {
+      spokenMinutesAt(i, i + length)?.let { (said, more) ->
+        minutes += more
+        length += said
+      }
+    }
     // "half past 9 am", "twenty to 10 am"
     val (wordsBefore, minutesBefore) = minutesBeforeHourEndingAt(i) ?: (0 to 0)
     minutes += minutesBefore
@@ -800,6 +807,22 @@ private class SpokenWhen(
     // "moins le quart" takes the time back into the hour before
     val minutesOfDay = hours.map { Math.floorMod(it * 60 + minutes, MINUTES_PER_DAY) }
     return Clock(minutesOfDay, wordsBefore, length, morning + afternoon > 0)
+  }
+
+  /**
+   * The minutes said at [at] right after an hour said in words at [hourAt], as in "nine fifteen
+   * am", and how many words they take, or `null`. Only minutes in words from 10 on, followed by
+   * "am" or "pm", are read: a transcript writes "9:15", and "6 10 am" or "nine five am" can be two
+   * numbers.
+   */
+  private fun spokenMinutesAt(hourAt: Int, at: Int): Pair<Int, Int>? {
+    if (words[hourAt].toIntOrNull() != null || words.getOrNull(at)?.toIntOrNull() != null) {
+      return null
+    }
+    val (said, minutes) = minutesNumberAt(words, at, vocabulary) ?: return null
+    val halfOfDay =
+        anyAt(words, at + said, vocabulary.morning) + anyAt(words, at + said, vocabulary.afternoon)
+    return if (minutes >= 10 && halfOfDay > 0) said to minutes else null
   }
 
   /**
