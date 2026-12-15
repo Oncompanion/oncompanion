@@ -385,6 +385,7 @@
     <string name="symptom_share_button">Partager le PDF</string>
     <string name="symptom_share_error_title">Impossible de créer le PDF</string>
     <string name="symptom_share_error_message">Vos symptômes sont toujours sur votre téléphone. Veuillez réessayer.</string>
+    <string name="symptom_journal_more">+%1$d</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>
