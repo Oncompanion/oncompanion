@@ -36,6 +36,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.navigation.NavHostController
@@ -53,10 +54,12 @@ import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertDrawsIcon
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertIsWholeOnOneLine
+import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
+import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -484,6 +487,65 @@ class SymptomJournalScreenTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE)
   fun inLandscape_theTimeStaysWholeBesideTheChevron() = assertTimeBesideChevron()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w411dp-h891dp", fontScale = 2f)
+  fun at200PercentFont_theTimeGoesAboveTheTitle_whoseWordsStayWhole() = assertTimeAboveTheTitle()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun inLandscapeAt200PercentFont_theTimeGoesAboveTheTitle_whoseWordsStayWhole() =
+      assertTimeAboveTheTitle()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun atTheDefaultFont_theTimeStaysBesideTheTitle() {
+    setSingleEntry(breathless)
+    val (title, time) = titleAndTime()
+
+    assertTrue("The time is after the title", time.left >= title.right)
+    assertTrue("The time is on the title's line", time.top < title.bottom)
+  }
+
+  /** Fatigue and breathlessness, whose long name a narrow title would cut. */
+  private val breathless =
+      fatigue.copy(types = listOf(SymptomType.FATIGUE, SymptomType.BREATHLESSNESS))
+
+  /** A text of [breathless]'s row. */
+  private fun inBreathlessRow(text: String) =
+      composeTestRule.onNode(
+          hasText(text) and hasAnyAncestor(hasTestTag(C.Tag.symptomJournalItem("fatigue"))),
+          useUnmergedTree = true,
+      )
+
+  /** Where the title and the time of [breathless] are drawn. */
+  private fun titleAndTime(): Pair<DpRect, DpRect> =
+      inBreathlessRow("Fatigue, Breathlessness").getBoundsInRoot() to
+          inBreathlessRow("2:30 PM").getBoundsInRoot()
+
+  /** The time and the chevron are above the title, the chevron still at the row's end. */
+  private fun assertTimeAboveTheTitle() {
+    setSingleEntry(breathless)
+    scrollTo("fatigue")
+    val (title, time) = titleAndTime()
+
+    inBreathlessRow("Fatigue, Breathlessness").assertNoWordIsCut()
+    assertTrue("The time is above the title", time.bottom <= title.top)
+    val chevron =
+        composeTestRule
+            .onNodeWithTag(C.Tag.symptomJournalChevron("fatigue"), useUnmergedTree = true)
+            .getBoundsInRoot()
+    val row = composeTestRule.onNodeWithTag(C.Tag.symptomJournalItem("fatigue")).getBoundsInRoot()
+    assertTrue("The chevron is above the title", chevron.bottom <= title.top)
+    assertEquals(
+        "The chevron ends the row",
+        (row.right - Spacing.lg).value,
+        chevron.right.value,
+        1f,
+    )
+  }
 
   /** A long title and notes squeeze the row: the time stays on one line, before the chevron. */
   private fun assertTimeBesideChevron() {
