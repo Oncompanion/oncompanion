@@ -47,9 +47,11 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertOutsideTapDismisses
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.showKeyboard
+import com.github.se.oncompanion.ui.tapField
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
@@ -129,6 +131,42 @@ class CareCircleMemberFormScreenTest {
   private val isError = SemanticsMatcher.keyIsDefined(SemanticsProperties.Error)
 
   private fun string(id: Int, vararg args: Any) = context.getString(id, *args)
+
+  @Test
+  fun outsideTapWorksWhileEditingAndRelationshipStillOpens() {
+    content(complete.copy(isEditing = true))
+    compose.assertOutsideTapDismisses(
+        C.Tag.care_circle_form_screen,
+        C.Tag.care_circle_form_first_name,
+        C.Tag.care_circle_form_family_name,
+    )
+    node(C.Tag.care_circle_form_relationship).tapField()
+    compose
+        .onNodeWithTag(C.Tag.careCircleFormRelationshipOption(Relationship.DAUGHTER.name))
+        .assertIsDisplayed()
+  }
+
+  @Test
+  fun outsideTapDismissesFocusAndKeepsDraft() {
+    content()
+    compose.assertOutsideTapDismisses(
+        C.Tag.care_circle_form_screen,
+        C.Tag.care_circle_form_first_name,
+        C.Tag.care_circle_form_family_name,
+    )
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscapeOutsideTapDismissesFocusAndKeepsDraft() {
+    content()
+    compose.showKeyboard(180)
+    compose.assertOutsideTapDismisses(
+        C.Tag.care_circle_form_screen,
+        C.Tag.care_circle_form_first_name,
+        C.Tag.care_circle_form_family_name,
+    )
+  }
 
   @Test
   fun everyField_isShown_withTheTitleAndABackButton() {

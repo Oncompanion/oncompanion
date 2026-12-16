@@ -113,11 +113,12 @@
     <string name="event_detail_not_found_hint">L’organisateur l’a peut-être annulé.</string>
     <string name="event_detail_go_back">Revenir en arrière</string>
     <string name="event_detail_visit_website">Consulter le site de l’événement</string>
-    <string name="event_detail_registered">Je suis inscrit</string>
-    <string name="event_detail_registration_note">Cette confirmation est enregistrée dans oncompanion. L’inscription se fait auprès de l’organisateur.</string>
+    <string name="event_detail_sign_up_on_website">S’inscrire sur le site</string>
+    <string name="event_detail_registered">Inscription faite · Ajouter au Planning</string>
+    <string name="event_detail_registration_note">L’ajout au Planning est enregistré uniquement dans oncompanion. L’inscription se fait auprès de l’organisateur.</string>
     <string name="event_detail_registration_closed">Cet événement a déjà commencé. Vous ne pouvez plus confirmer l’inscription.</string>
     <string name="event_detail_registration_confirmed">Inscription confirmée</string>
-    <string name="event_detail_registration_confirmed_supporting">Vous avez indiqué que vous étiez inscrit à cet événement.</string>
+    <string name="event_detail_registration_confirmed_supporting">Ajouté à votre Planning</string>
     <string name="event_detail_remove">Retirer la confirmation</string>
     <string name="event_detail_remove_title">Retirer votre confirmation d’inscription\u202F?</string>
     <string name="event_detail_remove_message">Votre inscription auprès de l’organisateur reste valable.</string>
@@ -127,11 +128,11 @@
     <string name="event_detail_remove_message_caregiver">Seule la confirmation dans l’application est retirée. L’inscription auprès de l’organisateur reste valable.</string>
     <string name="event_detail_registration_error">Impossible de charger ou d’enregistrer votre inscription.</string>
     <string name="event_detail_website_error">Impossible d’ouvrir le site de l’événement.</string>
-    <string name="event_detail_website_error_can_confirm">Impossible d’ouvrir le site de l’événement. Vous pouvez toujours toucher « Je suis inscrit ».</string>
-    <string name="event_detail_registration_confirmed_by_patient">%1$s a confirmé son inscription à cet événement.</string>
-    <string name="event_detail_registered_caregiver">Confirmer l’inscription de %1$s</string>
-    <string name="event_detail_website_error_can_confirm_caregiver">Impossible d’ouvrir le site de l’événement. Vous pouvez toujours toucher « Confirmer l’inscription de %1$s ».</string>
-    <string name="event_detail_registration_note_caregiver">La confirmation est enregistrée dans le dossier de %1$s. Pour inscrire %1$s ou réserver une place, contactez l’organisateur.</string>
+    <string name="event_detail_website_error_can_confirm">Impossible d’ouvrir le site de l’événement. Vous pouvez toujours toucher « Inscription faite · Ajouter au Planning ».</string>
+    <string name="event_detail_registration_confirmed_supporting_caregiver">Ajouté au Planning de %1$s</string>
+    <string name="event_detail_registered_caregiver">Inscription de %1$s faite · Ajouter au Planning</string>
+    <string name="event_detail_website_error_can_confirm_caregiver">Impossible d’ouvrir le site de l’événement. Vous pouvez toujours toucher « Inscription de %1$s faite · Ajouter au Planning ».</string>
+    <string name="event_detail_registration_note_caregiver">L’ajout au Planning est enregistré dans le dossier de %1$s. Pour inscrire %1$s ou réserver une place, contactez l’organisateur.</string>
 
     <!-- Symptoms -->
     <string name="symptoms_title">Symptômes</string>
@@ -385,6 +386,7 @@
     <string name="symptom_share_button">Partager le PDF</string>
     <string name="symptom_share_error_title">Impossible de créer le PDF</string>
     <string name="symptom_share_error_message">Vos symptômes sont toujours sur votre téléphone. Veuillez réessayer.</string>
+    <string name="symptom_journal_more">+%1$d</string>
 
     <!-- Overview -->
     <string name="overview_greeting_morning">Bonjour</string>
@@ -731,7 +733,8 @@
     <string name="prescriptions_error_title_for">Impossible de charger les ordonnances de %1$s</string>
     <string name="prescriptions_added_by_a_caregiver">Ajoutées par un proche aidant</string>
     <string name="prescriptions_added_by_you">Ajoutées par vous</string>
-    <string name="prescriptions_waiting_for">En attente de %1$s</string>
+    <string name="prescriptions_waiting_for">À vérifier par %1$s</string>
+    <string name="prescriptions_waiting_why">%1$s la vérifie avant qu’elle compte. D’ici là, %1$s n’a pas de rappels pour elle, et ses médicaments sont marqués comme non confirmés.</string>
     <string name="prescriptions_accepted_by">Acceptée par %1$s</string>
     <string name="prescriptions_rejected_by">Refusée par %1$s</string>
     <string name="prescriptions_dismiss">Fermer</string>
@@ -1312,7 +1315,7 @@
     <!-- Steps 5 to 7 ring the Planning, Prescriptions and Events tabs; their titles are the tabs' -->
     <string name="tour_patient_planning">Vos rendez-vous, et quand prendre chaque médicament.</string>
     <string name="tour_patient_prescriptions">Scannez ou saisissez une ordonnance, et vérifiez celles que votre cercle a ajoutées pour vous.</string>
-    <string name="tour_patient_events">Les événements de soutien de la Ligue\u00A0: inscrivez-vous, et ils apparaissent dans votre planning.</string>
+    <string name="tour_patient_events">Les événements de soutien de la Ligue\u00A0: une fois votre inscription faite, ajoutez-les à votre planning.</string>
     <!-- Step 8 rings the care circle button; its title is "Your circle" -->
     <string name="tour_patient_circle">Touchez ici pour ouvrir votre cercle. Un point signale du nouveau de la part de ses membres.</string>
     <!-- Step 9 shows the circle open. "Manage" is the sheet's link -->
@@ -1337,7 +1340,7 @@
     <!-- Step 6 rings "Help Alex"; its title is that button's -->
     <string name="tour_caregiver_help">Notez un symptôme, ajoutez un rendez-vous ou envoyez un petit mot. Vous ne voyez que ce que la personne autorise.</string>
     <!-- Step 7 rings the Events tab -->
-    <string name="tour_caregiver_events">Les événements de soutien de la Ligue, pour l’y inscrire ou l’accompagner.</string>
+    <string name="tour_caregiver_events">Les événements de soutien de la Ligue\u00A0: une fois l’inscription faite auprès de l’organisateur, ajoutez l’événement à son planning.</string>
     <!-- Step 8 rings the profile button -->
     <string name="tour_caregiver_profile">Vos informations et les rappels. Vous pouvez revoir cette visite depuis les Paramètres.</string>
     <!-- The tour's sample day: an event coming up, its place, and a note from the circle -->

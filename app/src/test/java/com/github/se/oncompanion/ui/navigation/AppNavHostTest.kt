@@ -399,7 +399,10 @@ class AppNavHostTest {
             ReminderTarget(ReminderTarget.Kind.CAREGIVER_EVENT, "p-paul/workshop", "Paul")
       }
       val registered =
-          context.getString(R.string.event_detail_registration_confirmed_by_patient, "Paul")
+          context.getString(
+              R.string.event_detail_registration_confirmed_supporting_caregiver,
+              "Paul",
+          )
       waitForText(registered)
       composeTestRule.onNodeWithText(registered).assertIsDisplayed()
       composeTestRule.runOnIdle {

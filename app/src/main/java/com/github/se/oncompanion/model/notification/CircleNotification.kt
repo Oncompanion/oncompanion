@@ -128,6 +128,12 @@ data class CircleNotification(
                 date != null
           } else title.isEmpty() && date == null
 
+  /**
+   * Whether it is a valid notice that [eventId]'s registration was removed, sent with the removal.
+   */
+  fun isRemovalOf(eventId: String): Boolean =
+      isValid() && kind == NotificationKind.REGISTRATION_REMOVED && itemId == eventId
+
   /** Whether [title] is a deleted symptom's whose "Other" has no name: its last part is "". */
   private fun endsWithUnnamedOther(): Boolean =
       kind == NotificationKind.SYMPTOM_DELETED &&

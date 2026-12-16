@@ -1,3 +1,4 @@
+<!-- Co-authored-by: Codex <noreply@openai.com> -->
 ---
 name: Oncompanion
 description: Morning on the lake — a calm, warm Material 3 theme for patients in cancer therapy
@@ -336,7 +337,7 @@ Every role has a Dark value in the variables (surface `#151B1E`, primary `#9AD0D
 - **Button label** (600, 17/20): every button, one step above Label Large as in the Figma buttons. **Label Large** (600, 15/20): chips, and the actions of snackbars and banners. **Label Medium** (13/16): navigation labels and tags ("Wellbeing"). **Label Small** (500, 12/16): weekday and month labels in calendars.
 - **Overview day cards**: **Card eyebrow** (600, 14/18) names the card ("Next up"), **Card title** (600, 18/24) the event, **Card detail** (400, 15/20) when and where; **Card item** (600, 17/20) each medication listed, **Card chip** (500, 14/17) its frequency.
 
-**The 200% Rule.** All text is sp and must reflow at 200% font scale: no fixed-height text containers, no truncated labels. Two exceptions: a one-line summary beside its actions, cut with "…" so the actions stay whole (the entry saved today on the Overview); and the blocks of Planning's hour grids, whose lanes are too narrow for whole titles: a title ends in "…" once its first 3 characters fit, else the block keeps only its color, a "+n" shows only its whole count, and TalkBack reads every block in full.
+**The 200% Rule.** All text is sp and must reflow at 200% font scale: no fixed-height text containers, no truncated labels. Three exceptions: a one-line summary beside its actions, cut with "…" so the actions stay whole (the entry saved today on the Overview); the blocks of Planning's hour grids, whose lanes are too narrow for whole titles: a title ends in "…" once its first 3 characters fit, else the block keeps only its color, a "+n" shows only its whole count, and TalkBack reads every block in full; and the "+2" on a journal row's icon, whose text grows only up to 1.3× so it never hides the icon it sits on (the title names every symptom).
 
 ## Layout
 
@@ -375,7 +376,7 @@ The team's logo is a lavender awareness ribbon, drawn as the *Logo/Ribbon* compo
 ## Components
 
 ### Buttons
-Pills 56 dp tall, 24 dp side padding, with an optional 24 dp leading icon 8 dp before the label. Filled for the one main action, Tonal for a strong secondary, Outlined (a 1.5 dp Outline border) or Text for the rest. Disabled at 38% opacity. Round icon buttons are 48 dp (e.g. call, microphone).
+Pills 56 dp tall, 24 dp side padding, with an optional 24 dp leading icon 8 dp before the label. A label that wraps stays centered and 8 dp clear of the top and bottom, so the pill grows. Filled for the one main action, Tonal for a strong secondary, Outlined (a 1.5 dp Outline border) or Text for the rest. Disabled at 38% opacity. Round icon buttons are 48 dp (e.g. call, microphone).
 
 ### Chips
 Filter chips 48 dp tall (full touch target), 16 dp side padding. Selected: dawn container without the Outline border, and no check icon, so a chip keeps its width when picked and the chips after it don't move. Status chips on a prescription card have a 6 dp dot before the text while the medication is in its recorded period.
@@ -384,6 +385,8 @@ Filter chips 48 dp tall (full touch target), 16 dp side padding. Selected: dawn 
 White on the warm ground, Large radius, no border. The sections of a form on the stone page (e.g. the prescription form) and the prescriptions on their list are off-white cards with Medium corners and a 1 dp hairline of ink at 8 % (none at night), as on the Overview. Lists live in one card with 1 dp Outline Variant dividers inset 16 dp. A row shows its value above its label (Body Large, then Body Small).
 
 ### Inputs / Fields
+
+Tapping unused form space dismisses the keyboard and removes field focus without changing the draft. Fields and controls keep their own taps; scrolling does not dismiss input.
 Outlined, Medium radius, 58 dp in every state, label inside above the value, trailing icon in a 48 dp target. States: empty, filled, error (1.5 dp red border and message), focused (2 dp primary border while typing) and *check*: a value the app drafted uses the dawn container and a 1.5 dp secondary border, and its helper text says what to check ("Please check: the date was hard to read").
 
 ### Switches
@@ -394,6 +397,9 @@ Material 3 navigation bar on Surface Container: Overview, Planning, Events. Acti
 
 ### Today row
 Time, title, detail and a 48 dp check target. A taken dose dims (On Surface Variant) in place; rows are sorted by time and never move when their state changes.
+
+### Journal row
+A 40 dp Primary Container disc with the icon of the entry's first symptom (the heart for Other, whose dots would read as "more"), then the title, a one-line summary and the time. An entry with several symptoms adds "+N" on the disc's bottom corner: Label Small in a Dusk (Tertiary Container) pill, ringed 2 dp with the card's white, the same for every entry and hidden from TalkBack. On the symptom's detail, each symptom's name has its 20 dp icon before it, in On Surface Variant (Figma: "Journal · Icon per symptom", "Detail · Icon per symptom").
 
 ### Dialogs, snackbars and banners
 - **Dialog**: white, Extra Large radius, 312 dp wide, 24 dp padding (12 dp at the bottom) and 12 dp between its parts, over a scrim: a Title Large title, a Body Medium message, then text buttons, inline or stacked (confirm above cancel) when labels are long. Only a destructive action is red. A failure adds a red line under the message; while the action is on its way, both buttons and Back are disabled and a small spinner sits just before Cancel. Used only for decisions (delete, remove, a duplicate prescription).

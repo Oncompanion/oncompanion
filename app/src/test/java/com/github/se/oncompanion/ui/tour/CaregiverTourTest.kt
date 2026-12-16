@@ -191,6 +191,28 @@ class CaregiverTourTest {
           of = "sur",
       )
 
+  /** The Events step reads [text], and fits on the screen. */
+  private fun assertEventsStepFits(text: String) {
+    showStep(parts.indexOf(C.Tag.bottom_navigation_tab_events))
+    compose.assertTourStepFits(text)
+  }
+
+  @Test
+  @Config(qualifiers = PHONE, fontScale = 2f)
+  fun theEventsStep_asksToSignUpFirst_withLargeText() = assertEventsStepFits(EVENTS_TEXT)
+
+  @Test
+  @Config(qualifiers = "fr-$PHONE", fontScale = 2f)
+  fun theEventsStep_asksToSignUpFirst_withLargeFrenchText() = assertEventsStepFits(EVENTS_TEXT_FR)
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun theEventsStep_asksToSignUpFirst_sideways() = assertEventsStepFits(EVENTS_TEXT)
+
+  @Test
+  @Config(qualifiers = "fr-$LANDSCAPE_PHONE")
+  fun theEventsStep_asksToSignUpFirst_sidewaysInFrench() = assertEventsStepFits(EVENTS_TEXT_FR)
+
   @Test
   fun skipAndFinish_endTheTour() {
     var skipped = 0
@@ -211,5 +233,14 @@ class CaregiverTourTest {
     }
     compose.onNodeWithTag(C.Tag.tour_progress).assertTextEquals("4 of 8")
     assertTrue(hasRing())
+  }
+
+  private companion object {
+    const val EVENTS_TEXT =
+        "Support events from the Ligue: once they've signed up with the organizer, " +
+            "add the event to their planning."
+    const val EVENTS_TEXT_FR =
+        "Les événements de soutien de la Ligue\u00A0: une fois l’inscription faite auprès de " +
+            "l’organisateur, ajoutez l’événement à son planning."
   }
 }

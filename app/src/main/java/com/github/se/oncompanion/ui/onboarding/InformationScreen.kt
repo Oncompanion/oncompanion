@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.onboarding
@@ -35,6 +36,7 @@ import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeSnackbarHost
 import com.github.se.oncompanion.ui.common.LakeTextField
 import com.github.se.oncompanion.ui.common.SavePhase
+import com.github.se.oncompanion.ui.common.clearFocusOnTapOutside
 import com.github.se.oncompanion.ui.theme.Spacing
 
 /**
@@ -108,7 +110,11 @@ fun InformationContent(
   BackHandler(enabled = !uiState.canSwitchAccount) {}
   Scaffold(
       // Ends the screen at the keyboard (the activity is adjustResize): Continue can be scrolled to
-      modifier = modifier.testTag(C.Tag.onboarding_information_screen).imePadding(),
+      modifier =
+          modifier
+              .clearFocusOnTapOutside()
+              .testTag(C.Tag.onboarding_information_screen)
+              .imePadding(),
       snackbarHost = { LakeSnackbarHost(snackbarHostState) },
   ) { innerPadding ->
     OnboardingStep(

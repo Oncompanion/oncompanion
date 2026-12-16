@@ -45,8 +45,10 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertOutsideTapDismisses
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.showKeyboard
+import com.github.se.oncompanion.ui.tapField
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -101,6 +103,41 @@ class JoinCareCircleScreenTest {
           onRemovalShown = { events += "removal shown" },
       )
     }
+  }
+
+  @Test
+  fun outsideTapWorksWhenJoiningAnotherCircleAndJoinStillRuns() {
+    setContent(JoinCareCircleUiState(), onBack = {})
+    composeTestRule.assertOutsideTapDismisses(
+        C.Tag.join_circle_screen,
+        C.Tag.join_circle_code_field,
+        text = "ABCDEFGHJK",
+    )
+    node(C.Tag.join_circle_join_button).tapField()
+    composeTestRule.runOnIdle { assertEquals(listOf("join"), events) }
+  }
+
+  @Test
+  @Config(sdk = [34])
+  fun outsideTapDismissesFocusAndKeepsDraft() {
+    setContent(JoinCareCircleUiState())
+    composeTestRule.assertOutsideTapDismisses(
+        C.Tag.join_circle_screen,
+        C.Tag.join_circle_code_field,
+        text = "ABCDE",
+    )
+  }
+
+  @Test
+  @Config(sdk = [34], qualifiers = LANDSCAPE_PHONE)
+  fun landscapeOutsideTapDismissesFocusAndKeepsDraft() {
+    setContent(JoinCareCircleUiState())
+    composeTestRule.showKeyboard(180)
+    composeTestRule.assertOutsideTapDismisses(
+        C.Tag.join_circle_screen,
+        C.Tag.join_circle_code_field,
+        text = "ABCDE",
+    )
   }
 
   @Test
