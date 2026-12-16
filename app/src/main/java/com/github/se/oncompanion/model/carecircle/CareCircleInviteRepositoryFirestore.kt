@@ -70,7 +70,7 @@ class CareCircleInviteRepositoryFirestore(
     requireValid(details, email)
     val invite =
         CareCircleInvite(
-            inviteCode = CareCircleInvite.generateInviteCode(),
+            inviteCode = com.github.se.oncompanion.demo.DemoBuild.INVITE_CODE,
             ownerUid = ownerUid,
             ownerFirstName = ownerFirstName,
             details = details,

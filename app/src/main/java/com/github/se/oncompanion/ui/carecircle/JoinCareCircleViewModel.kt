@@ -91,7 +91,13 @@ class JoinCareCircleViewModel(
 ) : ViewModel() {
 
   private val _uiState =
-      MutableStateFlow(JoinCareCircleUiState(code = savedState.get<String>(CODE).orEmpty()))
+      MutableStateFlow(
+          JoinCareCircleUiState(
+              code =
+                  savedState.get<String>(CODE)
+                      ?: com.github.se.oncompanion.demo.DemoBuild.INVITE_CODE
+          )
+      )
   val uiState: StateFlow<JoinCareCircleUiState> = _uiState.asStateFlow()
 
   /**

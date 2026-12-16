@@ -10,6 +10,7 @@ import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -81,6 +83,21 @@ fun SettingsScreen(
       onCareCircle = onCareCircle,
       onTour = onTour,
       onHelpContacts = onHelpContacts,
+      onDemoReset = {
+        val uid = runCatching {
+          com.github.se.oncompanion.model.auth.AuthRepositoryProvider.repository.currentUser?.uid
+        }
+            .getOrNull()
+        val done = com.github.se.oncompanion.demo.DemoBuild.resetScanNotices(context, uid)
+        Toast.makeText(
+                context,
+                if (done)
+                    "Demo reset: the scan notices show again. Vlad removes you from his circle before the next run."
+                else "Demo reset failed: sign in first",
+                Toast.LENGTH_LONG,
+            )
+            .show()
+      },
   )
 }
 
@@ -101,6 +118,7 @@ internal fun SettingsContent(
     onCareCircle: (() -> Unit)? = null,
     onTour: (() -> Unit)? = null,
     onHelpContacts: (() -> Unit)? = null,
+    onDemoReset: () -> Unit = {},
 ) {
   SettingsLayout(
       stringResource(R.string.settings_title),
@@ -109,8 +127,13 @@ internal fun SettingsContent(
   ) {
     SettingsFeedback(state, onRetry)
     state.settings?.let { settings ->
+      // Demo build: a long press on the intro resets the demo, with nothing on screen to show it
       Text(
           stringResource(R.string.settings_intro),
+          modifier =
+              Modifier.pointerInput(onDemoReset) {
+                detectTapGestures(onLongPress = { onDemoReset() })
+              },
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
       )

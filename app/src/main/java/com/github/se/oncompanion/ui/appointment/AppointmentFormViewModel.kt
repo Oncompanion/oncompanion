@@ -181,6 +181,8 @@ class AppointmentFormViewModel(
   private val notifyThePatient = NotifyThePatient(notificationRepository)
 
   private val caregiverForm = patientUid != null
+  /** The demo build fills in a new appointment, starting at least 30 minutes from now. */
+  private val demoStart = com.github.se.oncompanion.demo.DemoBuild.appointmentStart(zoneId)
   private val state = MutableStateFlow(emptyState(initialDate))
   /** Draft and load/save feedback, shared by creation and editing. */
   val uiState = state.asStateFlow()
@@ -199,8 +201,17 @@ class AppointmentFormViewModel(
 
   private fun emptyState(date: LocalDate) =
       AppointmentFormUiState(
-          date,
+          if (appointmentId == null) demoStart.toLocalDate() else date,
           zoneId,
+          title =
+              if (appointmentId == null) com.github.se.oncompanion.demo.DemoBuild.APPOINTMENT_TITLE
+              else "",
+          time = if (appointmentId == null) demoStart.toLocalTime() else null,
+          location =
+              if (appointmentId == null)
+                  com.github.se.oncompanion.demo.DemoBuild.APPOINTMENT_LOCATION
+              else "",
+          type = if (appointmentId == null) AppointmentType.CONSULTATION else AppointmentType.OTHER,
           isEditing = appointmentId != null,
           load =
               if (appointmentId == null && !caregiverForm) AppointmentFormLoad.READY
