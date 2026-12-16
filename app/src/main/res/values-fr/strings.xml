@@ -1171,6 +1171,7 @@
     <string name="snackbar_dismiss">Fermer</string>
     <string name="field_error">Saisie non valide</string>
     <string name="edited_by">Modifié par %1$s</string>
+    <string name="row_open">Ouvrir</string>
 
     <!-- Settings and reminders -->
     <string name="settings_intro">Adaptez oncompanion à vos besoins.</string>

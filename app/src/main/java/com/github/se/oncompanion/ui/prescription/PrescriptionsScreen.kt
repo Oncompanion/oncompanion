@@ -62,6 +62,7 @@ import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.RowChevron
 import com.github.se.oncompanion.ui.common.StoneCard
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isCompactHeight
@@ -488,7 +489,7 @@ private fun CardHeader(
       label()
     }
     action()
-    if (chevron) Chevron()
+    if (chevron) RowChevron()
   }
 }
 
@@ -522,16 +523,6 @@ private fun MedicationRow(
       )
     }
   }
-}
-
-@Composable
-private fun Chevron() {
-  Icon(
-      painterResource(R.drawable.ic_chevron_right),
-      contentDescription = null,
-      tint = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.size(CHEVRON_SIZE),
-  )
 }
 
 /**
@@ -577,7 +568,7 @@ private fun ToReviewCard(prescription: Prescription, onReview: (String) -> Unit)
         )
         prescription.addedByName?.let { AddedBy(it, isConfirmed = false) }
       }
-      Chevron()
+      RowChevron()
     }
   }
 }
@@ -708,6 +699,3 @@ private fun ErrorState(caregiverOf: String?, onRetry: () -> Unit) {
 
 /** The border of a prescription waiting for the patient, as around a field to check (DESIGN.md). */
 private val DAWN_BORDER = 1.5.dp
-
-/** The chevron of a card that opens its prescription. */
-private val CHEVRON_SIZE = 20.dp

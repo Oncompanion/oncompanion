@@ -51,6 +51,7 @@ import com.github.se.oncompanion.ui.common.DoseActions
 import com.github.se.oncompanion.ui.common.DoseTickButton
 import com.github.se.oncompanion.ui.common.DosesLine
 import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
+import com.github.se.oncompanion.ui.common.RowChevron
 import com.github.se.oncompanion.ui.common.StoneCard
 import com.github.se.oncompanion.ui.common.TodayMedication
 import com.github.se.oncompanion.ui.common.rememberDayFormatter
@@ -193,12 +194,7 @@ private fun RowCard(
       if (doses != null && doseActions != null) {
         DoseTickButton(doses, doseActions)
       } else if (showChevron) {
-        Icon(
-            painterResource(R.drawable.ic_chevron_right),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(CHEVRON_SIZE),
-        )
+        RowChevron()
       }
     }
   }
@@ -392,9 +388,6 @@ private fun PlanningRowStatus?.isSoon(): Boolean =
 /** The kind's disc and its icon. */
 private val DISC_SIZE = 36.dp
 private val DISC_ICON_SIZE = 18.dp
-
-/** The chevron of an entry that opens a page. */
-private val CHEVRON_SIZE = 20.dp
 
 /** The live dot before "Happening now", and the room the first line leaves it. */
 private val LIVE_DOT_SIZE = 8.dp

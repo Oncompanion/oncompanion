@@ -549,6 +549,9 @@ object C {
     /** An entry of the summary, by its ID. */
     fun symptomSummaryEntry(symptomId: String) = "symptom_summary_entry_$symptomId"
 
+    /** The chevron at the end of a journal entry's row, by entry id. */
+    fun symptomJournalChevron(symptomId: String) = "symptom_journal_chevron_$symptomId"
+
     // Care circle
     const val care_circle_back_button = "care_circle_back_button"
     const val care_circle_loading = "care_circle_loading"
