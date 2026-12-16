@@ -110,7 +110,10 @@ class MedicationDetailScreenTest {
     }
     for (gone in
         listOf(R.string.medication_reminders_section, R.string.prescription_form_prescribed_by)) {
-      compose.onNodeWithText(compose.activity.getString(gone)).assertDoesNotExist()
+      // The form draws its section headings in capitals
+      compose
+          .onNodeWithText(compose.activity.getString(gone), ignoreCase = true)
+          .assertDoesNotExist()
     }
     compose.onNodeWithTag(C.Tag.medication_detail_prescription).performClick()
     assertEquals("p", opened)

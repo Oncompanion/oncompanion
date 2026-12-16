@@ -324,8 +324,12 @@ class SymptomJournalScreenTest {
     }
     composeTestRule
         .onNode(
-            hasText(context.getString(Severity.SEVERE.label), substring = true) and
-                hasAnyAncestor(hasTestTag(C.Tag.symptomJournalItem("leftover"))),
+            // In lower case after the first symptom
+            hasText(
+                context.getString(Severity.SEVERE.label),
+                substring = true,
+                ignoreCase = true,
+            ) and hasAnyAncestor(hasTestTag(C.Tag.symptomJournalItem("leftover"))),
             useUnmergedTree = true,
         )
         .assertDoesNotExist()
