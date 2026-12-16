@@ -61,7 +61,7 @@ object DemoReset {
     DemoBuild.resetScanNotices(context, uid)
   }
 
-  /** A past appointment, three symptoms since, and a medication with doses due today. */
+  /** A past appointment, seven symptoms since, and a medication with doses due today. */
   private suspend fun seed(uid: String) {
     val zone = ZoneId.systemDefault()
     val today = LocalDate.now(zone)
@@ -83,7 +83,11 @@ object DemoReset {
         listOf(
             Seed(SymptomType.FATIGUE, 6, 10, "Tired after treatment"),
             Seed(SymptomType.NAUSEA, 4, 6, "Mostly in the morning"),
+            Seed(SymptomType.HEADACHE, 5, 8, "Behind the eyes"),
+            Seed(SymptomType.SLEEP_PROBLEMS, 6, 4, "Woke up twice in the night"),
+            Seed(SymptomType.APPETITE_LOSS, 4, 3, "Skipped lunch"),
             Seed(SymptomType.PAIN, 3, 2, "Lower back"),
+            Seed(SymptomType.FATIGUE, 7, 1, "Hard to get up"),
         )) {
       symptoms.addSymptom(
           uid,
