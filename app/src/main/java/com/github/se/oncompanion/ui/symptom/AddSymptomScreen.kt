@@ -413,7 +413,11 @@ private fun SymptomFields(
             modifier = Modifier.testTag(C.Tag.symptom_add_drafted),
         )
       }
-      FormGroup(textFor(caregiverOf, R.string.symptom_add_types, R.string.symptom_add_types_for)) {
+      // "Pick all that apply" names no one: the same for the patient and their caregiver
+      FormGroup(
+          title = textFor(caregiverOf, R.string.symptom_add_types, R.string.symptom_add_types_for),
+          hint = stringResource(R.string.symptom_add_types_hint),
+      ) {
         TypeChips(uiState.types, onToggleType)
         // Under the chips, as soon as "Other" is picked: it can't be saved without a name
         if (uiState.isOtherPicked) OtherNameField(uiState, onOtherNameChange)
@@ -448,24 +452,39 @@ private fun SymptomFields(
   }
 }
 
-/** A question as a heading, with its control right under it. */
+/**
+ * A question as a heading, with its control right under it (design: M3, "Edit and delete · Edit
+ * entry"). A [hint], if any, sits right under the question, so TalkBack reads it before the
+ * control.
+ */
 @Composable
-private fun FormGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun FormGroup(
+    title: String,
+    hint: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
   Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.semantics { heading() },
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+      Text(
+          text = title,
+          style = MaterialTheme.typography.titleMedium,
+          modifier = Modifier.semantics { heading() },
+      )
+      hint?.let { FormHint(it) }
+    }
     content()
   }
 }
 
-/** One chip per symptom type, checked when picked; several can be picked. */
+/**
+ * One chip per symptom type, checked when picked; several can be picked. TalkBack reads them as one
+ * list.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TypeChips(picked: List<SymptomType>, onToggleType: (SymptomType) -> Unit) {
   FlowRow(
+      modifier = Modifier.readAsList(SymptomType.entries.size).testTag(C.Tag.symptom_add_types),
       horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
       verticalArrangement = Arrangement.spacedBy(Spacing.sm),
   ) {

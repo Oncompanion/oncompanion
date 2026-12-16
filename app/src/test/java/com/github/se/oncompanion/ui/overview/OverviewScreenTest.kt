@@ -1208,7 +1208,12 @@ class OverviewScreenTest {
     val picked = listOf(SymptomType.NAUSEA, SymptomType.OTHER)
     composeTestRule.setContent {
       OncompanionTheme {
-        SymptomTiles(SymptomType.entries, { tapped += it }, picked, tagOf = { "tile_${it?.name}" })
+        SymptomTiles(
+            SymptomType.entries,
+            { tapped += it },
+            picked = picked,
+            tagOf = { "tile_${it?.name}" },
+        )
       }
     }
 
@@ -1234,7 +1239,7 @@ class OverviewScreenTest {
           SymptomTiles(
               SymptomType.entries,
               { tapped += it },
-              listOf(SymptomType.NAUSEA, SymptomType.OTHER),
+              picked = listOf(SymptomType.NAUSEA, SymptomType.OTHER),
               tagOf = { "tile_${it?.name}" },
           )
         }
