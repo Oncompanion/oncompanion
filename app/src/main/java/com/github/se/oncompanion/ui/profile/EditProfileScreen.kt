@@ -51,6 +51,7 @@ import com.github.se.oncompanion.ui.common.LakeTextField
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.PaperLakeStatusBar
 import com.github.se.oncompanion.ui.common.SavePhase
+import com.github.se.oncompanion.ui.common.clearFocusOnTapOutside
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.onboarding.CancerTypeField
 import com.github.se.oncompanion.ui.theme.Spacing
@@ -133,7 +134,7 @@ fun EditProfileContent(
   val scrollState = rememberScrollState()
   Scaffold(
       // Keeps the form and its actions above the keyboard (the activity is adjustResize).
-      modifier = modifier.testTag(C.Tag.edit_profile_screen).imePadding(),
+      modifier = modifier.clearFocusOnTapOutside().testTag(C.Tag.edit_profile_screen).imePadding(),
       topBar = {
         if (topBarScrolls) PaperLakeStatusBar(openedAt)
         else EditProfileTopBar(state, onBack, openedAt)

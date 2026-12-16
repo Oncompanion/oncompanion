@@ -584,8 +584,8 @@ private fun ToReviewCard(prescription: Prescription, onReview: (String) -> Unit)
 
 /**
  * A prescription the caregiver added, under "Added by you": where it is for [patient] ("Waiting for
- * Anne", "Accepted by Anne", "Rejected by Anne"), and once decided a close button ([onDismiss]). A
- * rejected one has no detail to open.
+ * Anne to check it", with why under it, "Accepted by Anne", "Rejected by Anne"), and once decided a
+ * close button ([onDismiss]). A rejected one has no detail to open.
  */
 @Composable
 private fun AddedByYouCard(
@@ -624,7 +624,20 @@ private fun AddedByYouCard(
       today = null,
       onOpen = onOpen.takeIf { confirmation != PrescriptionConfirmation.REJECTED },
       // On its own line, so a long prescriber's name isn't cut
-      label = { Chip(state, container, content, modifier = Modifier.padding(top = Spacing.xs)) },
+      label = {
+        Chip(state, container, content, modifier = Modifier.padding(top = Spacing.xs))
+        // While it waits, what that means: decided, the state says it all
+        if (confirmation == PrescriptionConfirmation.PENDING) {
+          Text(
+              stringResource(R.string.prescriptions_waiting_why, patient),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier =
+                  Modifier.padding(top = Spacing.xs)
+                      .testTag(C.Tag.prescriptionsWaitingWhy(prescription.id)),
+          )
+        }
+      },
       action = {
         if (confirmation != PrescriptionConfirmation.PENDING) {
           IconButton(

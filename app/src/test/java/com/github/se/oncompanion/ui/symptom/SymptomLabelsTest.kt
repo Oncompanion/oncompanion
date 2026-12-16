@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.symptom.Severity
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
@@ -53,6 +54,15 @@ class SymptomLabelsTest {
         ),
         labels,
     )
+  }
+
+  @Test
+  fun aLoggedSymptomsIcon_isItsCheckInIcon_butOtherTakesTheGenericOne() {
+    assertEquals(R.drawable.ic_symptoms, SymptomType.OTHER.entryIcon)
+    assertEquals(R.drawable.ic_symptom_fatigue, SymptomType.FATIGUE.entryIcon)
+    for (type in SymptomType.entries - SymptomType.OTHER) {
+      assertEquals(type.name, type.icon, type.entryIcon)
+    }
   }
 
   @Test

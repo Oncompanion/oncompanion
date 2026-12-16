@@ -31,6 +31,7 @@ import com.github.se.oncompanion.model.appointment.AppointmentType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.*
 import com.github.se.oncompanion.ui.common.SavePhase
+import com.github.se.oncompanion.ui.common.clearFocusOnTapOutside
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.elevation1
 import com.github.se.oncompanion.ui.theme.lakeColors
@@ -139,7 +140,7 @@ fun AppointmentFormContent(
   val isReady = state.load == AppointmentFormLoad.READY
   // Short windows let the header and Save scroll too, leaving room for the focused field.
   Scaffold(
-      modifier = modifier.testTag(C.Tag.appointment_screen).imePadding(),
+      modifier = modifier.clearFocusOnTapOutside().testTag(C.Tag.appointment_screen).imePadding(),
       containerColor = MaterialTheme.lakeColors.stone.page,
       // The default content color is dark: text on the page would vanish in the dark theme
       contentColor = MaterialTheme.colorScheme.onSurface,

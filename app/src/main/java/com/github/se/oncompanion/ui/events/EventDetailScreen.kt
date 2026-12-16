@@ -242,9 +242,9 @@ private fun EventDetails(
 }
 
 /**
- * "Registration confirmed", above the event once the patient confirmed it. When a caregiver
- * confirmed it for them, it says who ([addedByName]); otherwise a caregiver reads that
- * [caregiverOf] (the patient) confirmed it, not themselves.
+ * "Registration confirmed", above the event once it is confirmed. When a caregiver confirmed it for
+ * the patient, it says who ([addedByName]); otherwise it says whose Planning shows the event: the
+ * patient's own, or [caregiverOf]'s for a caregiver.
  */
 @Composable
 private fun ConfirmedBanner(caregiverOf: String?, addedByName: String?) {
@@ -277,7 +277,7 @@ private fun ConfirmedBanner(caregiverOf: String?, addedByName: String?) {
                       stringResource(R.string.event_detail_registration_confirmed_supporting)
                   else
                       stringResource(
-                          R.string.event_detail_registration_confirmed_by_patient,
+                          R.string.event_detail_registration_confirmed_supporting_caregiver,
                           caregiverOf,
                       ),
               style = MaterialTheme.typography.bodySmall,
@@ -306,11 +306,11 @@ private fun RegistrationActions(
 ) {
   val uriHandler = LocalUriHandler.current
   val scope = rememberCoroutineScope()
+  val offersConfirming = !readOnly && registration == RegistrationStatus.CAN_CONFIRM
   // Points to the confirm button only when this user has one
   val websiteError =
       when {
-        readOnly || registration != RegistrationStatus.CAN_CONFIRM ->
-            stringResource(R.string.event_detail_website_error)
+        !offersConfirming -> stringResource(R.string.event_detail_website_error)
         caregiverOf != null ->
             stringResource(R.string.event_detail_website_error_can_confirm_caregiver, caregiverOf)
         else -> stringResource(R.string.event_detail_website_error_can_confirm)
@@ -332,7 +332,10 @@ private fun RegistrationActions(
         Unit
       }
       LakeButton(
-          text = stringResource(R.string.event_detail_visit_website),
+          // Invites to sign up only beside the confirm button: not once confirmed or started
+          text =
+              if (offersConfirming) stringResource(R.string.event_detail_sign_up_on_website)
+              else stringResource(R.string.event_detail_visit_website),
           onClick = openWebsite,
           style =
               if (registration == RegistrationStatus.CONFIRMED) LakeButtonStyle.Outlined
@@ -351,17 +354,7 @@ private fun RegistrationActions(
       RegistrationStatus.CAN_CONFIRM,
       RegistrationStatus.CLOSED -> {
         val canConfirm = registration == RegistrationStatus.CAN_CONFIRM
-        // The main action when there is no website to visit first (design: M2, "No website link")
-        // A caregiver says the patient registered, not themselves
-        LakeButton(
-            text =
-                if (caregiverOf == null) stringResource(R.string.event_detail_registered)
-                else stringResource(R.string.event_detail_registered_caregiver, caregiverOf),
-            onClick = onConfirm,
-            style = if (link == null) LakeButtonStyle.Filled else LakeButtonStyle.Outlined,
-            enabled = canConfirm,
-            modifier = Modifier.fillMaxWidth().testTag(C.Tag.event_detail_confirm),
-        )
+        // Read before the button: confirming signs nobody up with the organizer
         Note(
             text =
                 when {
@@ -373,6 +366,17 @@ private fun RegistrationActions(
             testTag =
                 if (canConfirm) C.Tag.event_detail_registration_note
                 else C.Tag.event_detail_registration_closed,
+        )
+        // The main action when there is no website to visit first (design: M2, "No website link")
+        // A caregiver says the patient signed up, not themselves
+        LakeButton(
+            text =
+                if (caregiverOf == null) stringResource(R.string.event_detail_registered)
+                else stringResource(R.string.event_detail_registered_caregiver, caregiverOf),
+            onClick = onConfirm,
+            style = if (link == null) LakeButtonStyle.Filled else LakeButtonStyle.Outlined,
+            enabled = canConfirm,
+            modifier = Modifier.fillMaxWidth().testTag(C.Tag.event_detail_confirm),
         )
       }
       RegistrationStatus.CONFIRMED ->
@@ -403,11 +407,12 @@ private fun RegistrationActions(
   }
 }
 
+/** What confirming does, or why it's closed, in body text so it isn't missed above the button. */
 @Composable
 private fun Note(text: String, testTag: String) {
   Text(
       text = text,
-      style = MaterialTheme.typography.bodySmall,
+      style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
       textAlign = TextAlign.Center,
       modifier = Modifier.testTag(testTag),

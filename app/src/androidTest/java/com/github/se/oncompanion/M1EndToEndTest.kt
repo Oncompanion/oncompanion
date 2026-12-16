@@ -630,7 +630,10 @@ class M1EndToEndTest {
       // The screen can appear before its registration snapshot arrives.
       ui.waitFor(
               hasText(
-                  context.getString(R.string.event_detail_registration_confirmed_by_patient, "Alex")
+                  context.getString(
+                      R.string.event_detail_registration_confirmed_supporting_caregiver,
+                      "Alex",
+                  )
               ),
               failure = "The patient's confirmed registration loads",
           )

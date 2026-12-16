@@ -1,8 +1,10 @@
-// Co-authored-by: Codex
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 package com.github.se.oncompanion.ui.common
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -10,6 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -69,21 +72,23 @@ class HospitalFieldTest {
     HospitalRepositoryProvider.repository = repository
     val vm = HospitalFieldViewModel()
     compose.setContent {
-      if (visible)
-          HospitalField(
-              value,
-              {
-                value = it
-                changes.add(it)
-              },
-              vm,
-              onHospitalSelected = {
-                selected = it
-                selections.add(it)
-              },
-              enabled = enabled,
-              searchEnabled = searchEnabled,
-          )
+      Box(Modifier.fillMaxSize().clearFocusOnTapOutside()) {
+        if (visible)
+            HospitalField(
+                value,
+                {
+                  value = it
+                  changes.add(it)
+                },
+                vm,
+                onHospitalSelected = {
+                  selected = it
+                  selections.add(it)
+                },
+                enabled = enabled,
+                searchEnabled = searchEnabled,
+            )
+      }
     }
     return vm
   }
@@ -93,6 +98,23 @@ class HospitalFieldTest {
   private fun search() {
     node(C.Tag.hospital_search).performClick()
     compose.waitForIdle()
+  }
+
+  @Test
+  fun outsideTapModifierPreservesSearchAndSuggestionTaps() {
+    fake.result = HospitalSearchResult.Success(hospitals)
+    field(initial = "Geneva")
+    node(C.Tag.hospital_field).performTouchInput { click() }
+    node(C.Tag.hospital_search).performTouchInput {
+      advanceEventTime(600)
+      click()
+    }
+    compose.onAllNodesWithTag(C.Tag.hospital_result)[1].performTouchInput {
+      advanceEventTime(600)
+      click()
+    }
+    node(C.Tag.hospital_field).assertTextContains("Other Hospital")
+    compose.runOnIdle { assertEquals(listOf(hospitals[1]), selections) }
   }
 
   @Test
