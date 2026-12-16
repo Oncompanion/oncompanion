@@ -55,6 +55,7 @@ import com.github.se.oncompanion.model.symptom.severity
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.AddedBy
 import com.github.se.oncompanion.ui.common.EmptyLake
+import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonDefaults
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
@@ -342,6 +343,9 @@ private fun EntryRow(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
       }
+      // At a large font the time and the chevron go above the title, as on Planning, so the title
+      // keeps the row's width and no word is cut
+      val large = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
       Row(
           modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md),
           horizontalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -349,6 +353,7 @@ private fun EntryRow(
       ) {
         SymptomTile(entry)
         Column(Modifier.weight(1f)) {
+          if (large) TimeAndChevron(journalEntry, aboveTitle = true)
           Text(entry.title(), style = MaterialTheme.typography.titleMedium)
           summary?.let {
             Text(
@@ -363,19 +368,30 @@ private fun EntryRow(
           journalEntry.addedByName?.let { AddedBy(it) }
         }
         // The time and the chevron keep their room: the title and summary give way
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(
-              text = displayDateTimeFormats().time(journalEntry.time),
-              style = MaterialTheme.typography.labelMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          RowChevron(Modifier.testTag(C.Tag.symptomJournalChevron(entry.id)))
-        }
+        if (!large) TimeAndChevron(journalEntry, aboveTitle = false)
       }
     }
+  }
+}
+
+/**
+ * The time of [journalEntry], then the chevron that shows its row opens: at the end of the row, or
+ * [aboveTitle] spread over its width, the chevron still at the end.
+ */
+@Composable
+private fun TimeAndChevron(journalEntry: JournalEntry, aboveTitle: Boolean) {
+  Row(
+      if (aboveTitle) Modifier.fillMaxWidth() else Modifier,
+      horizontalArrangement =
+          if (aboveTitle) Arrangement.SpaceBetween else Arrangement.spacedBy(Spacing.xs),
+      verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+        text = displayDateTimeFormats().time(journalEntry.time),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    RowChevron(Modifier.testTag(C.Tag.symptomJournalChevron(journalEntry.entry.id)))
   }
 }
 
