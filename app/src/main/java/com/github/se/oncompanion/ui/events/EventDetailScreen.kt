@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -365,7 +366,7 @@ private fun RegistrationDock(
         // Keeps the place of what confirming needs, so the website button above it doesn't move
         // under a finger once the registration is known
         registration == RegistrationStatus.LOADING ->
-            Box(Modifier.alpha(0f).clearAndSetSemantics {}) {
+            Box(Modifier.alpha(0f).clearAndSetSemantics {}.focusProperties { canFocus = false }) {
               ConfirmRegistration(canConfirm = true, hasWebsite = true, caregiverOf, onConfirm = {})
             }
         // The website stays open to a caregiver; the rest is theirs only when the patient allows it

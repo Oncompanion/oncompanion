@@ -11,24 +11,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -1240,6 +1249,25 @@ class EventDetailScreenTest {
           composeTestRule.onNodeWithTag(C.Tag.event_detail_visit_website).colorAt(28.dp, 28.dp),
       )
     }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE)
+  fun whileLoading_theHiddenConfirmButtonTakesNoKeyboardFocus() {
+    lateinit var inputMode: InputModeManager
+    composeTestRule.setContent {
+      inputMode = LocalInputModeManager.current
+      EventDetailContent(loaded(RegistrationStatus.LOADING), {}, {}, {}, {}, {}, {})
+    }
+    composeTestRule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+    val website = composeTestRule.onNodeWithTag(C.Tag.event_detail_visit_website)
+    website.requestFocus().assertIsFocused()
+
+    website.performKeyInput { pressKey(Key.Tab) }
+
+    // The hidden button has no semantics: with the focus on it, nothing would say it's focused
+    composeTestRule.onNode(isFocused()).assertExists()
   }
 
   @Test
