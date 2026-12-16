@@ -49,6 +49,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
+import androidx.core.graphics.Insets
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -78,9 +79,11 @@ import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.showKeyboard
+import com.github.se.oncompanion.ui.showNavigationBar
 import com.github.se.oncompanion.ui.theme.DarkLakeColors
 import com.github.se.oncompanion.ui.theme.LightLakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.StoneColors
 import com.github.se.oncompanion.ui.waitForNoText
 import com.github.se.oncompanion.ui.waitForText
@@ -1697,12 +1700,25 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
-  fun reviewing_rejectAndConfirm_sitOnOneLine() {
+  fun reviewing_rejectAndConfirm_sitOnOneLine_aboveTheNavigationBar() {
     setContent(toConfirm)
+    val bar = with(composeTestRule.density) { 48.dp.roundToPx() }
+    composeTestRule.showNavigationBar(Insets.of(0, 0, 0, bar))
     val reject = node(C.Tag.prescription_form_reject_button).getUnclippedBoundsInRoot()
     val confirm = node(C.Tag.prescription_form_save_button).getUnclippedBoundsInRoot()
     assertEquals("same top", confirm.top.value, reject.top.value, 1f)
     assertEquals("same bottom", confirm.bottom.value, reject.bottom.value, 1f)
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun reviewing_sidewaysWithTheBarOnTheRight_rejectKeepsItsGapToConfirm() {
+    setContent(toConfirm)
+    val bar = with(composeTestRule.density) { 48.dp.roundToPx() }
+    composeTestRule.showNavigationBar(Insets.of(0, 0, bar, 0))
+    val reject = node(C.Tag.prescription_form_reject_button).getUnclippedBoundsInRoot()
+    val confirm = node(C.Tag.prescription_form_save_button).getUnclippedBoundsInRoot()
+    assertEquals(Spacing.lg.value, (confirm.left - reject.right).value, 1f)
   }
 
   @Test

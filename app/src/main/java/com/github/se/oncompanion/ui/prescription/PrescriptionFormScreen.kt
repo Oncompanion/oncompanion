@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.KeyboardOptions
@@ -862,9 +865,10 @@ private fun FormSaveButton(
         onClick = onReject,
         style = LakeButtonStyle.Outlined,
         enabled = uiState.save == SavePhase.EDITING,
-        // The same insets as Save, so both sit on one line above the navigation bar
+        // The same bottom insets as Save, so both sit on one line above the navigation bar. Only
+        // the bottom: held sideways, the bar's side is already cleared by the screen
         modifier =
-            Modifier.navigationBarsPadding()
+            Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                 .padding(start = Spacing.lg, top = Spacing.md, bottom = Spacing.xl)
                 .testTag(C.Tag.prescription_form_reject_button),
     )
