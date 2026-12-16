@@ -1697,6 +1697,15 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  fun reviewing_rejectAndConfirm_sitOnOneLine() {
+    setContent(toConfirm)
+    val reject = node(C.Tag.prescription_form_reject_button).getUnclippedBoundsInRoot()
+    val confirm = node(C.Tag.prescription_form_save_button).getUnclippedBoundsInRoot()
+    assertEquals("same top", confirm.top.value, reject.top.value, 1f)
+    assertEquals("same bottom", confirm.bottom.value, reject.bottom.value, 1f)
+  }
+
+  @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
   fun reviewing_inLandscapeAtTheLargestFont_rejectAndConfirmCanBeReachedWhole() {

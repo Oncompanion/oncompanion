@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CornerSize
@@ -861,8 +862,11 @@ private fun FormSaveButton(
         onClick = onReject,
         style = LakeButtonStyle.Outlined,
         enabled = uiState.save == SavePhase.EDITING,
+        // The same insets as Save, so both sit on one line above the navigation bar
         modifier =
-            Modifier.padding(start = Spacing.lg).testTag(C.Tag.prescription_form_reject_button),
+            Modifier.navigationBarsPadding()
+                .padding(start = Spacing.lg, top = Spacing.md, bottom = Spacing.xl)
+                .testTag(C.Tag.prescription_form_reject_button),
     )
     SaveButton(
         text = stringResource(R.string.prescription_confirm_save),
