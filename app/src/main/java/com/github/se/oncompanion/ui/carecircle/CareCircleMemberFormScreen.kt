@@ -1,3 +1,4 @@
+// Co-authored-by: Codex <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.carecircle
@@ -64,6 +65,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeTextField
 import com.github.se.oncompanion.ui.common.SaveButton
 import com.github.se.oncompanion.ui.common.SavePhase
+import com.github.se.oncompanion.ui.common.clearFocusOnTapOutside
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 
@@ -132,7 +134,8 @@ fun CareCircleMemberFormContent(
   val topBarScrolls = isCompactHeight() && uiState.showsForm
   Scaffold(
       // Ends the screen at the keyboard (the activity is adjustResize): Send can be scrolled to
-      modifier = modifier.testTag(C.Tag.care_circle_form_screen).imePadding(),
+      modifier =
+          modifier.clearFocusOnTapOutside().testTag(C.Tag.care_circle_form_screen).imePadding(),
       topBar = { if (!topBarScrolls) FormTopBar(uiState.isEditing, onBack) },
   ) { padding ->
     // Editing: the member's details are loading, or the member can't be edited

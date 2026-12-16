@@ -1,3 +1,4 @@
+<!-- Co-authored-by: Codex <noreply@openai.com> -->
 ---
 name: Oncompanion
 description: Morning on the lake — a calm, warm Material 3 theme for patients in cancer therapy
@@ -384,6 +385,8 @@ Filter chips 48 dp tall (full touch target), 16 dp side padding. Selected: dawn 
 White on the warm ground, Large radius, no border. The sections of a form on the stone page (e.g. the prescription form) and the prescriptions on their list are off-white cards with Medium corners and a 1 dp hairline of ink at 8 % (none at night), as on the Overview. Lists live in one card with 1 dp Outline Variant dividers inset 16 dp. A row shows its value above its label (Body Large, then Body Small).
 
 ### Inputs / Fields
+
+Tapping unused form space dismisses the keyboard and removes field focus without changing the draft. Fields and controls keep their own taps; scrolling does not dismiss input.
 Outlined, Medium radius, 58 dp in every state, label inside above the value, trailing icon in a 48 dp target. States: empty, filled, error (1.5 dp red border and message), focused (2 dp primary border while typing) and *check*: a value the app drafted uses the dawn container and a 1.5 dp secondary border, and its helper text says what to check ("Please check: the date was hard to read").
 
 ### Switches

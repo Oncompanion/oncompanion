@@ -1086,8 +1086,10 @@
     <!-- Above the other groups, the prescriptions a caregiver added that wait for the patient -->
     <string name="prescriptions_added_by_a_caregiver">Added by a caregiver</string>
     <string name="prescriptions_added_by_you">Added by you</string>
-    <!-- Under "Added by you", where each prescription is, e.g. "Waiting for Anne" -->
-    <string name="prescriptions_waiting_for">Waiting for %1$s</string>
+    <!-- Under "Added by you", where each prescription is, e.g. "Waiting for Anne to check it" -->
+    <string name="prescriptions_waiting_for">Waiting for %1$s to check it</string>
+    <!-- Under "Waiting for Anne to check it": why it waits, and what it means meanwhile -->
+    <string name="prescriptions_waiting_why">%1$s checks it before it counts. Until then, %1$s gets no reminders for it, and its medications show as not confirmed.</string>
     <string name="prescriptions_accepted_by">Accepted by %1$s</string>
     <string name="prescriptions_rejected_by">Rejected by %1$s</string>
     <string name="prescriptions_dismiss">Close</string>

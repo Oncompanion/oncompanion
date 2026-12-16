@@ -61,6 +61,7 @@ import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.SaveButton
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.common.appSettingsIntent
+import com.github.se.oncompanion.ui.common.clearFocusOnTapOutside
 import com.github.se.oncompanion.ui.common.hasPermission
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.theme.Spacing
@@ -214,7 +215,7 @@ fun AddSymptomContent(
 
   Scaffold(
       // Ends the screen at the keyboard (the activity is adjustResize): Save sits just above it
-      modifier = modifier.testTag(C.Tag.symptom_add_screen).imePadding(),
+      modifier = modifier.clearFocusOnTapOutside().testTag(C.Tag.symptom_add_screen).imePadding(),
       // Without the form there is no keyboard, so the top bar can stay fixed
       topBar = {
         if (!scrollsEverything || !uiState.isFormShown) FormTopBar(uiState, caregiverOf, onBack)

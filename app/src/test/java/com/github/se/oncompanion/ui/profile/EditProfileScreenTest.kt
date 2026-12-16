@@ -29,6 +29,7 @@ import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoTextIsClipped
+import com.github.se.oncompanion.ui.assertOutsideTapDismisses
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -74,6 +75,28 @@ class EditProfileScreenTest {
   }
 
   private fun node(tag: String) = compose.onNodeWithTag(tag)
+
+  @Test
+  fun outsideTapDismissesFocusAndKeepsDraft() {
+    content()
+    compose.assertOutsideTapDismisses(
+        C.Tag.edit_profile_screen,
+        C.Tag.edit_profile_first_name,
+        C.Tag.edit_profile_family_name,
+    )
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscapeOutsideTapDismissesFocusAndKeepsDraft() {
+    content()
+    compose.showKeyboard(180)
+    compose.assertOutsideTapDismisses(
+        C.Tag.edit_profile_screen,
+        C.Tag.edit_profile_first_name,
+        C.Tag.edit_profile_family_name,
+    )
+  }
 
   @Test
   fun readyPrefillsFieldsAndDispatchesAllEdits() {

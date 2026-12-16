@@ -65,12 +65,14 @@ import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertOutsideTapDismisses
 import com.github.se.oncompanion.ui.assertReadAsList
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.showKeyboard
+import com.github.se.oncompanion.ui.tapField
 import com.github.se.oncompanion.ui.theme.AppAppearanceRoot
 import com.github.se.oncompanion.ui.theme.AppAppearanceViewModel
 import com.github.se.oncompanion.ui.waitForNoText
@@ -190,6 +192,36 @@ class AddSymptomScreenTest {
   }
 
   // ----- States -----
+
+  @Test
+  fun outsideTapWorksWhileEditingAndChipsStillReceiveTaps() {
+    setContent(editingForm)
+    composeTestRule.assertOutsideTapDismisses(C.Tag.symptom_add_screen, C.Tag.symptom_add_notes)
+    composeTestRule.onNodeWithTag(C.Tag.symptomAddType(SymptomType.NAUSEA.name)).tapField()
+    composeTestRule.runOnIdle { assertTrue(events.contains("type=NAUSEA")) }
+  }
+
+  @Test
+  fun outsideTapDismissesFocusAndKeepsDraft() {
+    setContent(empty.copy(types = listOf(SymptomType.OTHER)))
+    composeTestRule.assertOutsideTapDismisses(
+        C.Tag.symptom_add_screen,
+        C.Tag.symptom_add_other_name,
+        C.Tag.symptom_add_notes,
+    )
+  }
+
+  @Test
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscapeOutsideTapDismissesFocusAndKeepsDraft() {
+    setContent(empty.copy(types = listOf(SymptomType.OTHER)))
+    composeTestRule.showKeyboard(180)
+    composeTestRule.assertOutsideTapDismisses(
+        C.Tag.symptom_add_screen,
+        C.Tag.symptom_add_other_name,
+        C.Tag.symptom_add_notes,
+    )
+  }
 
   @Test
   fun emptyForm_showsEveryField_andSaveIsDisabled_untilASymptomIsPicked() {
