@@ -11,6 +11,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -30,6 +35,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.navigation.NavHostController
@@ -45,11 +52,15 @@ import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.assertDrawsIcon
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertIsWholeOnOneLine
+import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
+import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -446,6 +457,130 @@ class SymptomJournalScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.symptomJournalItem("fever")).performClick()
 
     assertEquals(listOf("fever"), clicked)
+  }
+
+  @Test
+  fun eachEntry_endsWithAChevron_andScreenReadersHearAButtonThatOpensIt() {
+    val clicked = mutableListOf<String>()
+    setContent(filled, onEntryClick = { clicked += it })
+
+    for (id in listOf("fatigue", "fever")) {
+      composeTestRule
+          .onNode(
+              hasTestTag(C.Tag.symptomJournalChevron(id)) and
+                  hasAnyAncestor(hasTestTag(C.Tag.symptomJournalItem(id))),
+              useUnmergedTree = true,
+          )
+          .assertIsDisplayed()
+      composeTestRule
+          .onNodeWithTag(C.Tag.symptomJournalItem(id))
+          .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+          .assert(
+              SemanticsMatcher("click label is 'Open'") {
+                it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open"
+              }
+          )
+          .performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    assertEquals(listOf("fatigue", "fever"), clicked)
+  }
+
+  // Native graphics, so the texts have their real size
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w411dp-h891dp", fontScale = 2f)
+  fun at200PercentFont_theTimeStaysWholeBesideTheChevron() = assertTimeBesideChevron()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun inLandscape_theTimeStaysWholeBesideTheChevron() = assertTimeBesideChevron()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w411dp-h891dp", fontScale = 2f)
+  fun at200PercentFont_theTimeGoesAboveTheTitle_whoseWordsStayWhole() = assertTimeAboveTheTitle()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun inLandscapeAt200PercentFont_theTimeGoesAboveTheTitle_whoseWordsStayWhole() =
+      assertTimeAboveTheTitle()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun atTheDefaultFont_theTimeStaysBesideTheTitle() {
+    setSingleEntry(breathless)
+    val (title, time) = titleAndTime()
+
+    assertTrue("The time is after the title", time.left >= title.right)
+    assertTrue("The time is on the title's line", time.top < title.bottom)
+  }
+
+  /** Fatigue and breathlessness, whose long name a narrow title would cut. */
+  private val breathless =
+      fatigue.copy(types = listOf(SymptomType.FATIGUE, SymptomType.BREATHLESSNESS))
+
+  /** A text of [breathless]'s row. */
+  private fun inBreathlessRow(text: String) =
+      composeTestRule.onNode(
+          hasText(text) and hasAnyAncestor(hasTestTag(C.Tag.symptomJournalItem("fatigue"))),
+          useUnmergedTree = true,
+      )
+
+  /** Where the title and the time of [breathless] are drawn. */
+  private fun titleAndTime(): Pair<DpRect, DpRect> =
+      inBreathlessRow("Fatigue, Breathlessness").getBoundsInRoot() to
+          inBreathlessRow("2:30 PM").getBoundsInRoot()
+
+  /** The time and the chevron are above the title, the chevron still at the row's end. */
+  private fun assertTimeAboveTheTitle() {
+    setSingleEntry(breathless)
+    scrollTo("fatigue")
+    val (title, time) = titleAndTime()
+
+    inBreathlessRow("Fatigue, Breathlessness").assertNoWordIsCut()
+    assertTrue("The time is above the title", time.bottom <= title.top)
+    val chevron =
+        composeTestRule
+            .onNodeWithTag(C.Tag.symptomJournalChevron("fatigue"), useUnmergedTree = true)
+            .getBoundsInRoot()
+    val row = composeTestRule.onNodeWithTag(C.Tag.symptomJournalItem("fatigue")).getBoundsInRoot()
+    assertTrue("The chevron is above the title", chevron.bottom <= title.top)
+    assertEquals(
+        "The chevron ends the row",
+        (row.right - Spacing.lg).value,
+        chevron.right.value,
+        1f,
+    )
+  }
+
+  /** A long title and notes squeeze the row: the time stays on one line, before the chevron. */
+  private fun assertTimeBesideChevron() {
+    setSingleEntry(threeSymptoms.copy(notes = "Woke up twice in the night and felt sick at dawn"))
+    scrollTo("fatigue")
+    val row = C.Tag.symptomJournalItem("fatigue")
+
+    val time =
+        composeTestRule.onNode(
+            hasText("2:30 PM") and hasAnyAncestor(hasTestTag(row)),
+            useUnmergedTree = true,
+        )
+    time.assertIsFullyVisible()
+    time.assertIsWholeOnOneLine()
+    val chevron =
+        composeTestRule.onNodeWithTag(
+            C.Tag.symptomJournalChevron("fatigue"),
+            useUnmergedTree = true,
+        )
+    chevron.assertIsFullyVisible()
+    val rowBounds = composeTestRule.onNodeWithTag(row).getBoundsInRoot()
+    assertTrue(
+        "The chevron follows the time",
+        time.getBoundsInRoot().right <= chevron.getBoundsInRoot().left,
+    )
+    assertTrue("The chevron is inside the row", chevron.getBoundsInRoot().right <= rowBounds.right)
   }
 
   @Test
@@ -898,5 +1033,110 @@ class SymptomJournalScreenTest {
     setContent(filled)
 
     composeTestRule.onNodeWithTag(C.Tag.symptom_journal_week).assertIsFullyVisible()
+  }
+
+  // ----- Icons -----
+
+  private fun scrollTo(entryId: String) {
+    composeTestRule
+        .onNodeWithTag(C.Tag.symptom_journal_list)
+        .performScrollToNode(hasTestTag(C.Tag.symptomJournalItem(entryId)))
+  }
+
+  private fun icon(entryId: String, type: SymptomType) =
+      composeTestRule.onNode(
+          hasTestTag(C.Tag.symptomIcon(type.name)) and
+              hasAnyAncestor(hasTestTag(C.Tag.symptomJournalItem(entryId))),
+          useUnmergedTree = true,
+      )
+
+  private fun more(entryId: String) =
+      composeTestRule.onNodeWithTag(C.Tag.symptomJournalMore(entryId), useUnmergedTree = true)
+
+  private data class Case(
+      val entry: SymptomEntry,
+      val first: SymptomType,
+      val drawn: Int,
+      val count: String?,
+  )
+
+  private val threeSymptoms =
+      fatigue.copy(types = listOf(SymptomType.NAUSEA, SymptomType.FATIGUE, SymptomType.PAIN))
+
+  @Test
+  // Native graphics, so the icons are drawn
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun eachRow_showsItsFirstSymptomsIcon_andHowManyMoreItHas() {
+    val one = fatigue.copy(id = "one")
+    val three = threeSymptoms.copy(id = "three")
+    val other = fatigue.copy(id = "other", types = listOf(SymptomType.OTHER), otherName = "Hiccups")
+    setContent(
+        loaded.copy(days = listOf(day(today, one to "14:30", three to "12:00", other to "09:00")))
+    )
+
+    val cases =
+        listOf(
+            Case(one, SymptomType.FATIGUE, R.drawable.ic_symptom_fatigue, null),
+            Case(three, SymptomType.NAUSEA, R.drawable.ic_symptom_nausea, "+2"),
+            // "Other" draws the heart: the check-in's dots would read as more symptoms
+            Case(other, SymptomType.OTHER, R.drawable.ic_symptoms, null),
+        )
+    for ((entry, first, drawn, count) in cases) {
+      scrollTo(entry.id)
+      icon(entry.id, first).assertDrawsIcon(drawn, among = everySymptomIcon)
+      if (count == null) {
+        more(entry.id).assertDoesNotExist()
+      } else {
+        composeTestRule.assertTextInside(count, C.Tag.symptomJournalMore(entry.id))
+      }
+    }
+    // The others are named in the title, not drawn
+    icon("three", SymptomType.FATIGUE).assertDoesNotExist()
+  }
+
+  @Test
+  fun theCount_isNotReadOut_sinceTheTitleNamesEverySymptom() {
+    setSingleEntry(threeSymptoms)
+    scrollTo("fatigue")
+
+    more("fatigue").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
+    composeTestRule.assertTextInside("Nausea, Fatigue, Pain", C.Tag.symptomJournalItem("fatigue"))
+  }
+
+  // Native graphics, so the badge's text has its real size
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w411dp-h891dp", fontScale = 2f)
+  fun atTheLargestFont_theCountLeavesTheIconAndTheTitleInSight() {
+    setSingleEntry(threeSymptoms)
+    scrollTo("fatigue")
+
+    val badge = more("fatigue").getBoundsInRoot()
+    val icon = icon("fatigue", SymptomType.NAUSEA).getBoundsInRoot()
+    val title =
+        composeTestRule
+            .onNode(
+                hasText("Nausea, Fatigue, Pain") and
+                    hasAnyAncestor(hasTestTag(C.Tag.symptomJournalItem("fatigue"))),
+                useUnmergedTree = true,
+            )
+            .getBoundsInRoot()
+    // In dp²
+    val covered =
+        (minOf(badge.right, icon.right) - maxOf(badge.left, icon.left)).value.coerceAtLeast(0f) *
+            (minOf(badge.bottom, icon.bottom) - maxOf(badge.top, icon.top)).value.coerceAtLeast(0f)
+    val iconArea = (icon.right - icon.left).value * (icon.bottom - icon.top).value
+    assertTrue("The badge covers $covered of the icon's $iconArea", covered < iconArea / 2)
+    assertTrue("The badge reaches the title", badge.right <= title.left)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun inLandscape_theCountIsWhole_notCutByTheRow() {
+    setSingleEntry(threeSymptoms)
+    scrollTo("fatigue")
+
+    more("fatigue").assertIsFullyVisible()
   }
 }

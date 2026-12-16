@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -51,6 +52,7 @@ import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.assertDrawsIcon
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.signedIn
@@ -286,6 +288,10 @@ class SymptomDetailScreenTest {
       for (line in 0 until layout.lineCount - 1) {
         assertEquals("$label, line $line", ' ', label[layout.getLineEnd(line) - 1])
       }
+      // The icon beside it stays whole too
+      composeTestRule
+          .onNodeWithTag(C.Tag.symptomIcon(type.name), useUnmergedTree = true)
+          .assertIsFullyVisible()
     }
   }
 
@@ -312,6 +318,39 @@ class SymptomDetailScreenTest {
     )
 
     composeTestRule.assertTextInside("Fatigue, Headache", C.Tag.symptom_detail_screen)
+  }
+
+  @Test
+  // Native graphics, so the icons are drawn
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun eachSymptom_hasItsIcon_beforeItsName() {
+    val types = listOf(SymptomType.PAIN, SymptomType.OTHER, SymptomType.NAUSEA)
+    setContent(loaded.copy(entry = fatigue.copy(types = types, otherName = "Hiccups")))
+
+    val cases =
+        listOf(
+            Triple(SymptomType.PAIN, "Pain", R.drawable.ic_symptom_pain),
+            // "Other" draws the heart, as in the journal
+            Triple(SymptomType.OTHER, "Hiccups", R.drawable.ic_symptoms),
+            Triple(SymptomType.NAUSEA, "Nausea", R.drawable.ic_symptom_nausea),
+        )
+    for ((type, name, drawn) in cases) {
+      val node =
+          composeTestRule
+              .onNodeWithTag(C.Tag.symptomIcon(type.name), useUnmergedTree = true)
+              .assertIsDisplayed()
+      node.assertDrawsIcon(drawn, among = everySymptomIcon)
+      val icon = node.getBoundsInRoot()
+      val label =
+          composeTestRule
+              .onNode(
+                  hasText(name) and hasAnyAncestor(hasTestTag(C.Tag.symptom_detail_symptoms)),
+                  useUnmergedTree = true,
+              )
+              .getBoundsInRoot()
+      assertTrue("$name's icon comes first", icon.right <= label.left)
+      assertTrue("$name's icon is on its line", icon.top < label.bottom && label.top < icon.bottom)
+    }
   }
 
   @Test

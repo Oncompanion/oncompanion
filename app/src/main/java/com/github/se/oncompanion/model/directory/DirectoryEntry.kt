@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.model.directory
 
 import androidx.annotation.StringRes
+import java.time.LocalTime
 
 /**
  * One contact or support program of the Help & contacts page: what it is for and how to reach it.
@@ -26,11 +27,20 @@ data class DirectoryEntry(
     @StringRes val name: Int,
     @StringRes val purpose: Int,
     val phone: String? = null,
-    @StringRes val phoneNote: Int? = null,
+    val phoneNote: DirectoryText? = null,
     val email: String? = null,
     val address: String? = null,
-    @StringRes val hours: Int? = null,
+    val hours: DirectoryText? = null,
 )
+
+/**
+ * A text of an entry that can name times of day, e.g. "Mon to Fri, 9:00 to 17:30": the page writes
+ * the [times] on the clock the user chose in Settings, so the words hold a `%1$s` for each.
+ *
+ * @property text the words, with `%1$s`, `%2$s`... where the times go
+ * @property times the times of day, in the order the words name them
+ */
+data class DirectoryText(@StringRes val text: Int, val times: List<LocalTime> = emptyList())
 
 /** The parts of the Help & contacts page, in the order it shows them: emergencies first. */
 enum class DirectoryGroup {

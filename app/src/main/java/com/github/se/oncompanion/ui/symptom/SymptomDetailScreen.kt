@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -283,14 +284,26 @@ private fun SymptomsSection(entry: SymptomEntry) {
 }
 
 /**
- * A symptom's [name], then its [strength] as "5/10 · Moderate" over a bar filled to it; the name
- * alone when it has no strength. The value has its own line so the name gets the card's whole width
- * and a long one wraps between words, even at a large font.
+ * A symptom's icon and [name], then its [strength] as "5/10 · Moderate" over a bar filled to it;
+ * the name alone when it has no strength (design: M3, "Detail · Icon per symptom"). The value has
+ * its own line so the name gets the card's width and a long one wraps between words, even at a
+ * large font. The icon is decorative: the name says which symptom it is.
  */
 @Composable
 private fun StrengthRow(type: SymptomType, name: String, strength: Int?) {
   Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-    Text(text = name, style = MaterialTheme.typography.titleMedium)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Icon(
+          painterResource(type.entryIcon),
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.size(SYMPTOM_ICON_SIZE).testTag(C.Tag.symptomIcon(type.name)),
+      )
+      Text(text = name, style = MaterialTheme.typography.titleMedium)
+    }
     if (strength != null) {
       val severity = stringResource(Severity.of(strength).label)
       val description = stringResource(R.string.symptom_strength_description, strength, severity)
@@ -420,6 +433,8 @@ private fun IntensityBadge(intensity: Int, modifier: Modifier = Modifier) {
   }
 }
 
-// The intensity badge of the symptom detail, and the height of a symptom's strength bar
+// The intensity badge of the symptom detail, the height of a symptom's strength bar, and the
+// icon before a symptom's name
 private val BADGE_HEIGHT = 36.dp
 private val BAR_HEIGHT = 6.dp
+private val SYMPTOM_ICON_SIZE = 20.dp

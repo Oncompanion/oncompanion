@@ -3,13 +3,17 @@
 
 package com.github.se.oncompanion.ui.symptom
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,10 +33,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,6 +55,7 @@ import com.github.se.oncompanion.model.symptom.severity
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.AddedBy
 import com.github.se.oncompanion.ui.common.EmptyLake
+import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonDefaults
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
@@ -54,6 +63,7 @@ import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.RowChevron
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
@@ -61,6 +71,7 @@ import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.elevation1
 import com.github.se.oncompanion.ui.theme.full
 import java.time.LocalDate
+import kotlin.math.min
 
 /**
  * The symptom journal: the user's symptoms grouped by day, newest first (design: M3, "Journal · My
@@ -290,8 +301,8 @@ private fun DayHeader(date: LocalDate, today: LocalDate) {
 
 /**
  * One entry, as a row of its day's card: what it was, its severity and the start of its notes (if
- * given), who added it, and the time. Only the day's first and last rows round their corners, and
- * an inset divider splits the rows.
+ * given), who added it, the time, and a chevron to show it opens. Only the day's first and last
+ * rows round their corners, and an inset divider splits the rows.
  */
 @Composable
 private fun EntryRow(
@@ -312,8 +323,16 @@ private fun EntryRow(
           bottomEnd = if (isLast) corners.bottomEnd else square,
       )
   Surface(
-      onClick = onClick,
-      modifier = Modifier.fillMaxWidth().testTag(C.Tag.symptomJournalItem(entry.id)),
+      // Not Surface's onClick, which can't tell screen readers what the tap does
+      modifier =
+          Modifier.fillMaxWidth()
+              .clip(shape)
+              .clickable(
+                  onClickLabel = stringResource(R.string.row_open),
+                  role = Role.Button,
+                  onClick = onClick,
+              )
+              .testTag(C.Tag.symptomJournalItem(entry.id)),
       shape = shape,
       color = MaterialTheme.colorScheme.surfaceContainerLowest,
   ) {
@@ -324,13 +343,17 @@ private fun EntryRow(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
       }
+      // At a large font the time and the chevron go above the title, as on Planning, so the title
+      // keeps the row's width and no word is cut
+      val large = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
       Row(
           modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md),
           horizontalArrangement = Arrangement.spacedBy(Spacing.md),
           verticalAlignment = Alignment.CenterVertically,
       ) {
-        SymptomTile()
+        SymptomTile(entry)
         Column(Modifier.weight(1f)) {
+          if (large) TimeAndChevron(journalEntry, aboveTitle = true)
           Text(entry.title(), style = MaterialTheme.typography.titleMedium)
           summary?.let {
             Text(
@@ -344,35 +367,101 @@ private fun EntryRow(
           // A symptom a caregiver logged for the patient says who did
           journalEntry.addedByName?.let { AddedBy(it) }
         }
-        Text(
-            text = displayDateTimeFormats().time(journalEntry.time),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // The time and the chevron keep their room: the title and summary give way
+        if (!large) TimeAndChevron(journalEntry, aboveTitle = false)
       }
     }
   }
 }
 
 /**
- * The round tile at the start of a row, the same for every entry so its color never judges it.
- * Decorative: the title says what was logged.
+ * The time of [journalEntry], then the chevron that shows its row opens: at the end of the row, or
+ * [aboveTitle] spread over its width, the chevron still at the end.
  */
 @Composable
-private fun SymptomTile() {
-  Surface(
-      modifier = Modifier.size(TILE_SIZE),
-      shape = MaterialTheme.shapes.full,
-      color = MaterialTheme.colorScheme.primaryContainer,
-      contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+private fun TimeAndChevron(journalEntry: JournalEntry, aboveTitle: Boolean) {
+  Row(
+      if (aboveTitle) Modifier.fillMaxWidth() else Modifier,
+      horizontalArrangement =
+          if (aboveTitle) Arrangement.SpaceBetween else Arrangement.spacedBy(Spacing.xs),
+      verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(contentAlignment = Alignment.Center) {
-      Icon(
-          painterResource(R.drawable.ic_symptoms),
-          contentDescription = null,
-          modifier = Modifier.size(TILE_ICON_SIZE),
+    Text(
+        text = displayDateTimeFormats().time(journalEntry.time),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    RowChevron(Modifier.testTag(C.Tag.symptomJournalChevron(journalEntry.entry.id)))
+  }
+}
+
+/**
+ * The round tile at the start of a row: the icon of the entry's first symptom, with "+2" on its
+ * corner when it has more (design: M3, "Journal · Icon per symptom"). The same color for every
+ * entry so it never judges it. Decorative: the title says what was logged.
+ */
+@Composable
+private fun SymptomTile(entry: SymptomEntry) {
+  // Every saved entry has a symptom: SymptomEntry.isValid and the Firestore rules require one
+  val first = entry.types.first()
+  // A Box the tile's size, so the badge hangs over its corner without moving the title
+  Box(Modifier.size(TILE_SIZE)) {
+    Surface(
+        modifier = Modifier.size(TILE_SIZE),
+        shape = MaterialTheme.shapes.full,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    ) {
+      Box(contentAlignment = Alignment.Center) {
+        Icon(
+            painterResource(first.entryIcon),
+            contentDescription = null,
+            modifier = Modifier.size(TILE_ICON_SIZE).testTag(C.Tag.symptomIcon(first.name)),
+        )
+      }
+    }
+    if (entry.types.size > 1) {
+      MoreBadge(
+          count = entry.types.size - 1,
+          modifier =
+              Modifier.align(Alignment.BottomEnd)
+                  .offset(BADGE_OVERHANG, BADGE_OVERHANG)
+                  .testTag(C.Tag.symptomJournalMore(entry.id)),
       )
     }
+  }
+}
+
+/**
+ * How many more symptoms the entry has, "+2", in a Dusk pill ringed with the card's white so it
+ * stands apart from the tile. Its text grows with the font only up to [MAX_BADGE_FONT_SCALE]: any
+ * larger, it would hide the icon it sits on. Hidden from TalkBack, like the icon.
+ */
+@Composable
+private fun MoreBadge(count: Int, modifier: Modifier) {
+  val fontScale = LocalDensity.current.fontScale
+  val shrink = min(fontScale, MAX_BADGE_FONT_SCALE) / fontScale
+  val style = MaterialTheme.typography.labelSmall
+  Box(
+      modifier =
+          modifier
+              .semantics { hideFromAccessibility() }
+              .background(
+                  MaterialTheme.colorScheme.surfaceContainerLowest,
+                  MaterialTheme.shapes.full,
+              )
+              .padding(Spacing.xxs)
+              .background(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.shapes.full)
+              .defaultMinSize(minWidth = BADGE_MIN_SIZE, minHeight = BADGE_MIN_SIZE)
+              .padding(horizontal = Spacing.xs),
+      contentAlignment = Alignment.Center,
+  ) {
+    Text(
+        text = stringResource(R.string.symptom_journal_more, count),
+        style =
+            style.copy(fontSize = style.fontSize * shrink, lineHeight = style.lineHeight * shrink),
+        color = MaterialTheme.colorScheme.onTertiaryContainer,
+    )
   }
 }
 
@@ -396,3 +485,9 @@ private fun SymptomEntry.summary(): String? {
 // The round tile of the journal's rows, and its icon
 private val TILE_SIZE = 40.dp
 private val TILE_ICON_SIZE = 20.dp
+
+// The "+2" badge: its smallest size, how far it hangs past the tile's corner, ring included, and
+// the largest font scale its text follows
+private val BADGE_MIN_SIZE = 16.dp
+private val BADGE_OVERHANG = 6.dp
+private const val MAX_BADGE_FONT_SCALE = 1.3f

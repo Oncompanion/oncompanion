@@ -327,6 +327,8 @@
     <string name="symptom_add_title">Log symptoms</string>
     <string name="symptom_add_back">Back</string>
     <string name="symptom_add_types">What are you feeling?</string>
+    <!-- Under "What are you feeling?" and the check-in's "What do you feel?": several symptoms can be picked. Names no one, so it is the same for a caregiver -->
+    <string name="symptom_add_types_hint">Pick all that apply</string>
     <!-- The intensity and its severity in words, e.g. "6/10 · Moderate", also a symptom's strength on its detail and over the slider -->
     <string name="symptom_add_intensity_value">%1$d/10 · %2$s</string>
     <!-- Over the strength slider until the user sets a strength, which is optional -->
@@ -372,6 +374,8 @@
     <string name="symptom_edit_unavailable_hint">You don\'t have permission to edit this entry.</string>
     <!-- Caregiver mode: the journal of the patient they follow, e.g. "Couldn\'t load Anne\'s symptoms" -->
     <string name="symptom_journal_error_title_for">Couldn\'t load %1$s\'s symptoms</string>
+    <!-- On the icon of a journal entry with several symptoms: how many more it has besides the first, e.g. "+2". Not read out: the title names them all -->
+    <string name="symptom_journal_more">+%1$d</string>
     <!-- Alex's journal -->
     <string name="symptom_journal_title_for">%1$s\'s journal</string>
     <string name="symptom_journal_empty_hint_for">The symptoms logged for %1$s will appear here, newest first.</string>
@@ -703,11 +707,12 @@
     <string name="event_detail_not_found_hint">It may have been cancelled by the organizer.</string>
     <string name="event_detail_go_back">Go back</string>
     <string name="event_detail_visit_website">Visit event website</string>
-    <string name="event_detail_registered">I\'m registered</string>
-    <string name="event_detail_registration_note">This only saves it in oncompanion. It doesn\'t register you with the organizer.</string>
+    <string name="event_detail_sign_up_on_website">Sign up on the website</string>
+    <string name="event_detail_registered">I\'ve signed up · Add to Planning</string>
+    <string name="event_detail_registration_note">Adding it to Planning only saves it in oncompanion. It doesn\'t register you with the organizer.</string>
     <string name="event_detail_registration_closed">This event has already started, so it can\'t be confirmed anymore.</string>
     <string name="event_detail_registration_confirmed">Registration confirmed</string>
-    <string name="event_detail_registration_confirmed_supporting">You told us you signed up for this event.</string>
+    <string name="event_detail_registration_confirmed_supporting">Added to your Planning</string>
     <string name="event_detail_remove">Remove confirmation</string>
     <string name="event_detail_remove_title">Remove your registration confirmation?</string>
     <string name="event_detail_remove_message">This doesn\'t cancel your registration with the organizer.</string>
@@ -717,12 +722,19 @@
     <string name="event_detail_remove_message_caregiver">This only removes the confirmation in the app. The registration with the organizer stays in place.</string>
     <string name="event_detail_registration_error">Couldn\'t load or save your registration.</string>
     <string name="event_detail_website_error">Couldn\'t open the event website.</string>
-    <string name="event_detail_website_error_can_confirm">Couldn\'t open the event website. You can still tap \"I\'m registered\".</string>
+    <string name="event_detail_website_error_can_confirm">Couldn\'t open the event website. You can still tap \"I\'ve signed up · Add to Planning\".</string>
     <!-- Caregiver mode: the followed patient's first name -->
-    <string name="event_detail_registration_confirmed_by_patient">%1$s confirmed they signed up for this event.</string>
-    <string name="event_detail_registered_caregiver">%1$s is registered</string>
-    <string name="event_detail_website_error_can_confirm_caregiver">Couldn\'t open the event website. You can still tap \"%1$s is registered\".</string>
-    <string name="event_detail_registration_note_caregiver">This saves it in %1$s\'s record. It doesn\'t register %1$s with the organizer or reserve a spot.</string>
+    <string name="event_detail_registration_confirmed_supporting_caregiver">Added to %1$s\'s Planning</string>
+    <string name="event_detail_registered_caregiver">%1$s signed up · Add to Planning</string>
+    <string name="event_detail_website_error_can_confirm_caregiver">Couldn\'t open the event website. You can still tap \"%1$s signed up · Add to Planning\".</string>
+    <string name="event_detail_registration_note_caregiver">Adding it to Planning saves it in %1$s\'s record. It doesn\'t register %1$s with the organizer or reserve a spot.</string>
+    <!-- Headers of the list: today and the 6 days after it, then everything later -->
+    <string name="events_next_days">Next 7 days</string>
+    <string name="events_later">Later</string>
+    <plurals name="events_count">
+        <item quantity="one">%1$d event</item>
+        <item quantity="other">%1$d events</item>
+    </plurals>
 
     <!-- Care circle -->
     <string name="care_circle_back">Back</string>
@@ -1082,8 +1094,10 @@
     <!-- Above the other groups, the prescriptions a caregiver added that wait for the patient -->
     <string name="prescriptions_added_by_a_caregiver">Added by a caregiver</string>
     <string name="prescriptions_added_by_you">Added by you</string>
-    <!-- Under "Added by you", where each prescription is, e.g. "Waiting for Anne" -->
-    <string name="prescriptions_waiting_for">Waiting for %1$s</string>
+    <!-- Under "Added by you", where each prescription is, e.g. "Waiting for Anne to check it" -->
+    <string name="prescriptions_waiting_for">Waiting for %1$s to check it</string>
+    <!-- Under "Waiting for Anne to check it": why it waits, and what it means meanwhile -->
+    <string name="prescriptions_waiting_why">%1$s checks it before it counts. Until then, %1$s gets no reminders for it, and its medications show as not confirmed.</string>
     <string name="prescriptions_accepted_by">Accepted by %1$s</string>
     <string name="prescriptions_rejected_by">Rejected by %1$s</string>
     <string name="prescriptions_dismiss">Close</string>
@@ -1323,6 +1337,9 @@
     <!-- Shared "Added by": a prescription a caregiver added, not confirmed by the patient yet -->
     <string name="added_by_not_confirmed">Added by %1$s · Not confirmed</string>
 
+    <!-- Shared: what screen readers say a list's row does when tapped, "Double tap to open". The row reads what it opens -->
+    <string name="row_open">Open</string>
+
     <!-- Editing and deleting for the patient -->
     <!-- Shared: under an entry a caregiver edited, e.g. "Edited by Sam" -->
     <string name="edited_by">Edited by %1$s</string>
@@ -1536,7 +1553,7 @@
     <!-- Steps 5 to 7 ring the Planning, Prescriptions and Events tabs; their titles are the tabs' -->
     <string name="tour_patient_planning">Your appointments, and when to take each medication.</string>
     <string name="tour_patient_prescriptions">Scan or type in a prescription, and review the ones your circle added for you.</string>
-    <string name="tour_patient_events">Support events from the Ligue: register, and they show in your planning.</string>
+    <string name="tour_patient_events">Support events from the Ligue: once you\'ve signed up, add them to your planning.</string>
     <!-- Step 8 rings the care circle button; its title is "Your circle" -->
     <string name="tour_patient_circle">Tap here to open your circle. A dot means something new from the people in it.</string>
     <!-- Step 9 shows the circle open. "Manage" is the sheet's link -->
@@ -1561,7 +1578,7 @@
     <!-- Step 6 rings "Help Alex"; its title is that button's -->
     <string name="tour_caregiver_help">Log a symptom, add an appointment or send a gentle note. You only see what they allow.</string>
     <!-- Step 7 rings the Events tab -->
-    <string name="tour_caregiver_events">Support events from the Ligue, to sign them up or go with them.</string>
+    <string name="tour_caregiver_events">Support events from the Ligue: once they\'ve signed up with the organizer, add the event to their planning.</string>
     <!-- Step 8 rings the profile button -->
     <string name="tour_caregiver_profile">Your details and reminders. You can replay this tour from Settings.</string>
     <!-- The tour's sample day: an event coming up, its place, and a note from the circle -->
@@ -1577,8 +1594,8 @@
     <string name="directory_tox_info_purpose">Poisoning, for example a medication taken twice or by a child.</string>
     <string name="directory_main_tendue" translatable="false">La Main Tendue</string>
     <string name="directory_main_tendue_purpose">Someone to talk to, anonymously, in a crisis, with dark thoughts, or when things get too heavy.</string>
-    <!-- After the number 143 -->
-    <string name="directory_main_tendue_english">In English: 0800 143 000, 6 to 11\u00A0pm</string>
+    <!-- After the number 143. %1$s and %2$s are times of day, on the user's 12- or 24-hour clock -->
+    <string name="directory_main_tendue_english">In English: 0800 143 000, %1$s to %2$s</string>
     <string name="directory_hug_emergencies">HUG adult emergencies</string>
     <string name="directory_hug_emergencies_purpose">Geneva\'s emergency department, for any health problem, psychiatric ones included. Over 16 years old.</string>
     <!-- After the department's own number: in an emergency, the ambulance number is the one to use -->
@@ -1588,13 +1605,14 @@
     <!-- Ligue genevoise contre le cancer -->
     <string name="directory_ligue_genevoise" translatable="false">Ligue genevoise contre le cancer</string>
     <string name="directory_ligue_genevoise_purpose">The front desk: information, appointments, and the way in to every service below.</string>
-    <string name="directory_hours_ligue_phone">Phone: Mon to Fri, 9\u00A0am to 5:30\u00A0pm</string>
-    <string name="directory_hours_ligue">Mon to Fri, 9\u00A0am to 5:30\u00A0pm</string>
+    <!-- In the hours, %1$s and %2$s are times of day, on the user's 12- or 24-hour clock: "Mon to Fri, 9:00 AM to 5:30 PM" -->
+    <string name="directory_hours_ligue_phone">Phone: Mon to Fri, %1$s to %2$s</string>
+    <string name="directory_hours_ligue">Mon to Fri, %1$s to %2$s</string>
     <!-- After a phone number -->
     <string name="directory_by_appointment">By appointment</string>
     <string name="directory_drop_in">Drop-in hours</string>
     <string name="directory_drop_in_purpose">Talk to a nurse specialized in oncology, without an appointment.</string>
-    <string name="directory_drop_in_hours">Mon and Fri, 1:30 to 5\u00A0pm</string>
+    <string name="directory_drop_in_hours">Mon and Fri, %1$s to %2$s</string>
     <string name="directory_nurse_consultation">Nurse consultation</string>
     <string name="directory_nurse_consultation_purpose">Listening, advice on the illness, treatments and side effects, help with advance directives, and finding the right service in Geneva.</string>
     <string name="directory_after_cancer">After-cancer consultation</string>
@@ -1619,7 +1637,7 @@
     <string name="directory_relatives_group" translatable="false">Partageons entre proches</string>
     <string name="directory_relatives_group_purpose">A talking group for relatives who care for someone with cancer.</string>
     <string name="directory_relatives_group_where">Sign up; at the Ligue or by video</string>
-    <string name="directory_relatives_group_hours">2nd Friday of the month, 1:30 to 3\u00A0pm</string>
+    <string name="directory_relatives_group_hours">2nd Friday of the month, %1$s to %2$s</string>
     <string name="directory_hospital_nurses">Nurses in hospitals and clinics</string>
     <string name="directory_hospital_nurses_purpose">A Ligue nurse visits Hôpital de la Tour, Clinique Générale-Beaulieu, Clinique des Grangettes and HUG pediatric hemato-oncology, with or without an appointment.</string>
     <string name="directory_hospital_nurses_hours">Twice a month in each. The dates change each month: ask the Ligue.</string>
@@ -1628,7 +1646,7 @@
     <string name="directory_infocancer_purpose">Free advice from nurses on any question about cancer, also anonymously, in French, German, Italian and English. Not a medical service: no diagnosis or treatment advice.</string>
     <!-- After the phone number: the call costs nothing -->
     <string name="directory_infocancer_free">Free call</string>
-    <string name="directory_infocancer_hours">Phone: Mon to Fri, 10\u00A0am to 6\u00A0pm</string>
+    <string name="directory_infocancer_hours">Phone: Mon to Fri, %1$s to %2$s</string>
     <!-- The page itself, and its row under Help in Settings -->
     <string name="settings_help_contacts">Help and contacts</string>
     <string name="settings_help_contacts_summary">Emergency numbers and support</string>

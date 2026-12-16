@@ -102,6 +102,8 @@ object C {
 
     fun planningGridDay(date: String) = "planning_grid_day_$date"
 
+    fun planningGridDayHeader(date: String) = "planning_grid_day_header_$date"
+
     fun planningGridBlock(key: String, date: String) = "planning_grid_block_${key}_$date"
 
     fun planningGridMore(key: String, date: String) = "planning_grid_more_${key}_$date"
@@ -192,6 +194,7 @@ object C {
     const val overview_check_in_sheet_save = "overview_check_in_sheet_save"
     const val overview_check_in_sheet_saving = "overview_check_in_sheet_saving"
     const val overview_check_in_sheet_speak = "overview_check_in_sheet_speak"
+    const val overview_check_in_sheet_symptoms = "overview_check_in_sheet_symptoms"
     const val overview_saved = "overview_saved"
     const val overview_saved_entry = "overview_saved_entry"
     const val overview_saved_undo = "overview_saved_undo"
@@ -272,6 +275,8 @@ object C {
     const val event_detail_remove_confirm = "event_detail_remove_confirm"
     const val event_detail_registration_error = "event_detail_registration_error"
     const val event_detail_registration_retry = "event_detail_registration_retry"
+    const val events_next_days = "events_next_days"
+    const val events_later = "events_later"
 
     const val symptoms_screen = "symptoms_screen"
     const val symptom_back_button = "symptom_back_button"
@@ -340,6 +345,7 @@ object C {
     const val symptom_voice_downloading = "symptom_voice_downloading"
     const val symptom_voice_online_only = "symptom_voice_online_only"
     const val symptom_add_intensity_scale = "symptom_add_intensity_scale"
+    const val symptom_add_types = "symptom_add_types"
     // Symptoms summary
     const val symptom_summary_screen = "symptom_summary_screen"
     const val symptom_summary_loading = "symptom_summary_loading"
@@ -519,6 +525,15 @@ object C {
     fun symptomDetailStrengthBar(type: String) = "symptom_detail_strength_bar_$type"
 
     /**
+     * The icon of a symptom in a journal row or on its detail, by
+     * [com.github.se.oncompanion.model.symptom.SymptomType] name.
+     */
+    fun symptomIcon(type: String) = "symptom_icon_$type"
+
+    /** The "+2" on the icon of a journal entry with several symptoms, by entry id. */
+    fun symptomJournalMore(symptomId: String) = "symptom_journal_more_$symptomId"
+
+    /**
      * A choice of the summary's period sheet, by
      * [com.github.se.oncompanion.domain.symptom.SummaryPeriod] name, e.g. `LastSevenDays`.
      */
@@ -535,6 +550,9 @@ object C {
 
     /** An entry of the summary, by its ID. */
     fun symptomSummaryEntry(symptomId: String) = "symptom_summary_entry_$symptomId"
+
+    /** The chevron at the end of a journal entry's row, by entry id. */
+    fun symptomJournalChevron(symptomId: String) = "symptom_journal_chevron_$symptomId"
 
     // Care circle
     const val care_circle_back_button = "care_circle_back_button"
@@ -762,6 +780,10 @@ object C {
 
     /** The close button of a prescription the caregiver added, once decided. */
     fun prescriptionsDismiss(prescriptionId: String) = "prescriptions_dismiss_$prescriptionId"
+
+    /** Under "Waiting for Anne to check it": why the prescription waits for the patient. */
+    fun prescriptionsWaitingWhy(prescriptionId: String) =
+        "prescriptions_waiting_why_$prescriptionId"
 
     /** Where a medication of the list is today, e.g. "Active · until Oct 3". */
     fun prescriptionsMedicationStatus(medicationId: String) =

@@ -52,6 +52,7 @@ import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.symptom.AddSymptomUiState
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
+import com.github.se.oncompanion.ui.symptom.FormHint
 import com.github.se.oncompanion.ui.symptom.KeepNowCurrent
 import com.github.se.oncompanion.ui.symptom.OtherNameField
 import com.github.se.oncompanion.ui.symptom.PickedSymptoms
@@ -60,6 +61,7 @@ import com.github.se.oncompanion.ui.symptom.WhenPicker
 import com.github.se.oncompanion.ui.symptom.WhenPickers
 import com.github.se.oncompanion.ui.symptom.dayLabel
 import com.github.se.oncompanion.ui.symptom.messageRes
+import com.github.se.oncompanion.ui.symptom.readAsList
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDate
 import java.time.LocalTime
@@ -184,6 +186,8 @@ private fun CheckInSheetBody(
         onTap = { type -> type?.let(actions.onToggleType) },
         picked = uiState.types,
         tagOf = { C.Tag.overviewCheckInSheet(it?.name.orEmpty()) },
+        modifier =
+            Modifier.readAsList(sheetTiles.size).testTag(C.Tag.overview_check_in_sheet_symptoms),
     )
     // As soon as "Other" is picked: it can't be saved without a name
     if (uiState.isOtherPicked) OtherNameField(uiState, actions.onOtherNameChange)
@@ -229,16 +233,22 @@ private fun CheckInSheetBody(
   }
 }
 
-/** "What do you feel?" and ✕, which closes the sheet without saving. */
+/** "What do you feel?" over "Pick all that apply", and ✕, which closes the sheet without saving. */
 @Composable
 private fun SheetTitle(canClose: Boolean, onClose: () -> Unit) {
   Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(
-        stringResource(R.string.overview_check_in_sheet_title),
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.weight(1f).semantics { heading() },
-    )
+    Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+    ) {
+      Text(
+          stringResource(R.string.overview_check_in_sheet_title),
+          style = MaterialTheme.typography.titleLarge,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.semantics { heading() },
+      )
+      FormHint(stringResource(R.string.symptom_add_types_hint))
+    }
     IconButton(
         onClick = onClose,
         enabled = canClose,

@@ -200,6 +200,7 @@ internal fun JournalLink(onOpenJournal: () -> Unit) {
  * fit (small screen or large font), so a word is never broken. Shared by the check-in and its
  * sheet.
  *
+ * @param modifier applied to the rows of tiles as a whole
  * @param picked the symptoms picked in the sheet, each tile then showing whether it is; `null` on
  *   the check-in, where a tile just opens the sheet
  * @param tagOf the test tag of each tile
@@ -208,6 +209,7 @@ internal fun JournalLink(onOpenJournal: () -> Unit) {
 internal fun SymptomTiles(
     tiles: List<SymptomType?>,
     onTap: (SymptomType?) -> Unit,
+    modifier: Modifier = Modifier,
     picked: List<SymptomType>? = null,
     tagOf: (SymptomType?) -> String = { type ->
       type?.let { C.Tag.overviewCheckIn(it.name) } ?: C.Tag.overview_check_in_more
@@ -230,7 +232,7 @@ internal fun SymptomTiles(
     }
     val candidates = if (maxWidth >= WIDE) listOf(labels.size, 3, 2) else listOf(3, 2)
     val perRow = candidates.firstOrNull(fits) ?: 1
-    Column(verticalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
       tiles.zip(labels).chunked(perRow).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(TILE_SPACING)) {
           row.forEach { (type, label) ->

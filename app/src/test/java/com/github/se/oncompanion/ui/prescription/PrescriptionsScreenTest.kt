@@ -68,8 +68,10 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.assertTextInside
+import com.github.se.oncompanion.ui.assertTextIsNotClipped
 import com.github.se.oncompanion.ui.assertTextStyle
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.auth.signedIn
@@ -984,6 +986,78 @@ class PrescriptionsScreenTest {
 
     // A rejected one has no detail to open
     assertEquals(listOf("open chemo", "dismiss fever", "open fever", "dismiss nausea"), events)
+  }
+
+  @Test
+  fun addedByYou_whileItWaits_saysWhyUnderItsState_readWithIt() {
+    setContent(addedByYou, caregiverOf = "Anne")
+    val waiting = context.getString(R.string.prescriptions_waiting_for, "Anne")
+    val why = context.getString(R.string.prescriptions_waiting_why, "Anne")
+    assertEquals("Waiting for Anne to check it", waiting)
+    assertEquals(
+        "Anne checks it before it counts. Until then, Anne gets no reminders for it, and its " +
+            "medications show as not confirmed.",
+        why,
+    )
+
+    // TalkBack reads the card as one: its state, then why
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescriptionsItem("chemo"))
+        .performScrollTo()
+        .assertTextContains(waiting, substring = true)
+        .assertTextContains(why, substring = true)
+    val state = composeTestRule.onNodeWithText(waiting, useUnmergedTree = true).getBoundsInRoot()
+    val line =
+        composeTestRule
+            .onNodeWithTag(C.Tag.prescriptionsWaitingWhy("chemo"), useUnmergedTree = true)
+            .assertTextEquals(why)
+            .getBoundsInRoot()
+    assertTrue("why under the state", line.top >= state.bottom)
+    // Once decided, the state says it all
+    for (id in listOf("fever", "nausea")) {
+      composeTestRule
+          .onNodeWithTag(C.Tag.prescriptionsWaitingWhy(id), useUnmergedTree = true)
+          .assertDoesNotExist()
+    }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
+  fun addedByYou_whileItWaits_inLandscapeAt200Percent_showsWhyWhole() {
+    setContent(addedByYou, caregiverOf = "Anne")
+
+    composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("chemo")).performScrollTo()
+    for (node in
+        listOf(
+            composeTestRule.onNodeWithText(
+                context.getString(R.string.prescriptions_waiting_for, "Anne"),
+                useUnmergedTree = true,
+            ),
+            composeTestRule.onNodeWithTag(
+                C.Tag.prescriptionsWaitingWhy("chemo"),
+                useUnmergedTree = true,
+            ),
+        )) {
+      node.assertTextIsNotClipped()
+      node.assertNoWordIsCut()
+    }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(fontScale = 2f)
+  fun addedByYou_whileItWaits_inPortraitAt200Percent_showsWhyWhole() {
+    setContent(addedByYou, caregiverOf = "Anne")
+
+    composeTestRule.onNodeWithTag(C.Tag.prescriptionsItem("chemo")).performScrollTo()
+    val why =
+        composeTestRule.onNodeWithTag(
+            C.Tag.prescriptionsWaitingWhy("chemo"),
+            useUnmergedTree = true,
+        )
+    why.assertTextIsNotClipped()
+    why.assertNoWordIsCut()
   }
 
   @Test

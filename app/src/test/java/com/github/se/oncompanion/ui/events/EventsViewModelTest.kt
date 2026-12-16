@@ -7,14 +7,22 @@ import com.github.se.oncompanion.model.event.Event
 import com.github.se.oncompanion.model.event.EventLookup
 import com.github.se.oncompanion.model.event.EventRepository
 import com.github.se.oncompanion.model.event.FakeEventRepository
+import com.github.se.oncompanion.ui.VirtualClock
+import com.github.se.oncompanion.ui.runTestOnVirtualMain
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -165,5 +173,53 @@ class EventsViewModelTest {
     assertTrue(state.hasError)
     assertFalse(state.isLoading)
     assertEquals(events, state.events)
+  }
+
+  // ----- "Next 7 days" and "Later" -----
+
+  private val today = LocalDate.of(2026, 12, 6)
+
+  private fun eventOn(day: LocalDate) = event("$day").copy(startDateTime = day.atTime(10, 0))
+
+  @Test
+  fun nextDays_areSeven_todayIncluded_inTheGivenOrder() {
+    val days = listOf(0L, 1L, 6L, 7L, 30L).map { today.plusDays(it) }
+    val lastMinutes =
+        eventOn(today.plusDays(6)).copy(id = "late", startDateTime = days[2].atTime(23, 59))
+
+    val groups = groupEvents(days.map { eventOn(it) } + lastMinutes, today)
+
+    assertEquals(days.take(3).map { "$it" } + "late", groups.nextDays.map { it.id })
+    assertEquals(days.drop(3).map { "$it" }, groups.later.map { it.id })
+    assertEquals(EventGroups(emptyList(), emptyList()), groupEvents(emptyList(), today))
+  }
+
+  @Test
+  fun nextDays_goOnIntoTheNextYear() {
+    val groups = groupEvents(listOf(eventOn(LocalDate.of(2027, 1, 3))), LocalDate.of(2026, 12, 28))
+    assertEquals(1, groups.nextDays.size)
+  }
+
+  @Test
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun followToday_movesAnEventToTheNextDaysAtMidnight_alsoInALaterList() = runTestOnVirtualMain {
+    val zone = ZoneId.of("Europe/Zurich")
+    val event = eventOn(today.plusDays(7))
+    val repository = LiveRepository(listOf(event))
+    val beforeMidnight = today.atTime(23, 59).atZone(zone).toInstant()
+    val viewModel = EventsViewModel(repository, VirtualClock(testScheduler, beforeMidnight, zone))
+    val following = viewModel.followToday()
+    runCurrent()
+    assertEquals(EventGroups(emptyList(), listOf(event)), viewModel.uiState.value.groups)
+
+    advanceTimeBy(2.minutes)
+    assertEquals(EventGroups(listOf(event), emptyList()), viewModel.uiState.value.groups)
+
+    // A list received after midnight is grouped by the new day
+    val later = eventOn(today.plusDays(8))
+    repository.events.value = listOf(event, later)
+    runCurrent()
+    assertEquals(EventGroups(listOf(event), listOf(later)), viewModel.uiState.value.groups)
+    following.cancel()
   }
 }

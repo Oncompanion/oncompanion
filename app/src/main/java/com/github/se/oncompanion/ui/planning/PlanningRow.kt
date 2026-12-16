@@ -51,9 +51,11 @@ import com.github.se.oncompanion.ui.common.DoseActions
 import com.github.se.oncompanion.ui.common.DoseTickButton
 import com.github.se.oncompanion.ui.common.DosesLine
 import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
+import com.github.se.oncompanion.ui.common.RowChevron
 import com.github.se.oncompanion.ui.common.StoneCard
 import com.github.se.oncompanion.ui.common.TodayMedication
 import com.github.se.oncompanion.ui.common.rememberDayFormatter
+import com.github.se.oncompanion.ui.common.rememberTimeColumnWidth
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.cardItem
 import com.github.se.oncompanion.ui.theme.lakeColors
@@ -192,12 +194,7 @@ private fun RowCard(
       if (doses != null && doseActions != null) {
         DoseTickButton(doses, doseActions)
       } else if (showChevron) {
-        Icon(
-            painterResource(R.drawable.ic_chevron_right),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(CHEVRON_SIZE),
-        )
+        RowChevron()
       }
     }
   }
@@ -382,37 +379,15 @@ private fun MedicationLine(frequency: String?) {
   )
 }
 
-/**
- * The width of the list's column of times: its widest time, at least 52 dp (DESIGN.md: the column
- * grows with the text so titles align). Every row gets it, so a wide time ("12:30 PM",
- * "Aujourd’hui") moves every card, not just its own.
- */
-@Composable
-internal fun rememberTimeColumnWidth(times: List<String>): Dp {
-  val measurer = rememberTextMeasurer()
-  val style = MaterialTheme.typography.labelLarge
-  val density = LocalDensity.current
-  return remember(times, style, density) {
-    val widest = times.maxOfOrNull { measurer.measure(it, style).size.width } ?: 0
-    maxOf(TIME_COLUMN_WIDTH, with(density) { widest.toDp() })
-  }
-}
-
 /** Whether the row says it is coming up today or under way, so its time is teal. */
 private fun PlanningRowStatus?.isSoon(): Boolean =
     this is PlanningRowStatus.InMinutes ||
         this is PlanningRowStatus.InHours ||
         this is PlanningRowStatus.HappeningNow
 
-/** The narrowest column of times (DESIGN.md: at least 52 dp). */
-private val TIME_COLUMN_WIDTH = 52.dp
-
 /** The kind's disc and its icon. */
 private val DISC_SIZE = 36.dp
 private val DISC_ICON_SIZE = 18.dp
-
-/** The chevron of an entry that opens a page. */
-private val CHEVRON_SIZE = 20.dp
 
 /** The live dot before "Happening now", and the room the first line leaves it. */
 private val LIVE_DOT_SIZE = 8.dp

@@ -3,7 +3,6 @@
 
 package com.github.se.oncompanion.ui.events
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,15 +14,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,22 +29,24 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.event.Event
 import com.github.se.oncompanion.model.session.SyncState
 import com.github.se.oncompanion.resources.C
+import com.github.se.oncompanion.ui.common.Chevron
+import com.github.se.oncompanion.ui.common.GroupHeader
 import com.github.se.oncompanion.ui.common.LakeBanner
-import com.github.se.oncompanion.ui.common.LakeMessageState
-import com.github.se.oncompanion.ui.common.SyncStatusLine
+import com.github.se.oncompanion.ui.common.LakeButton
+import com.github.se.oncompanion.ui.common.LakeButtonStyle
+import com.github.se.oncompanion.ui.common.LakeTopAppBar
+import com.github.se.oncompanion.ui.common.StoneCard
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.BottomBarUiState
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -55,9 +54,11 @@ import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
 import com.github.se.oncompanion.ui.theme.Spacing
+import com.github.se.oncompanion.ui.theme.lakeColors
 
 /**
- * The Events tab (design: M2, "Events"): the Ligue's upcoming events.
+ * The Events tab (design: M3, "Events · List · Upcoming events"): the Ligue's upcoming events,
+ * those of the next 7 days first.
  *
  * @param bottomBar what the navigation shows on every tab: its tabs and the Prescriptions badge
  * @param syncStatus the app's sync status, for the line under the title while a change waits
@@ -71,6 +72,11 @@ fun EventsScreen(
     syncStatus: SyncState = SyncState.SYNCED,
 ) {
   val uiState by viewModel.uiState.collectAsState()
+  // Moves the events to the right group at midnight, and after a night in the background
+  LifecycleResumeEffect(viewModel) {
+    val following = viewModel.followToday()
+    onPauseOrDispose { following.cancel() }
+  }
   TopLevelNavigation(
       selectedTab = Tab.EVENTS,
       onTabSelected = { tab -> navigationActions.navigateToTab(tab.route) },
@@ -95,7 +101,6 @@ fun EventsScreen(
  * @param bottomBar the bottom navigation bar, empty by default
  * @param syncStatus the app's sync status, for the line under the title while a change waits
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EventsContent(
     uiState: EventsUiState,
@@ -107,23 +112,16 @@ fun EventsContent(
 ) {
   Scaffold(
       modifier = modifier.testTag(C.Tag.events_screen),
+      // The cards sit on the stone page, as on the Overview
+      containerColor = MaterialTheme.lakeColors.stone.page,
+      contentColor = MaterialTheme.colorScheme.onSurface,
       topBar = {
-        Column {
-          MediumTopAppBar(
-              title = {
-                Text(
-                    text = stringResource(R.string.events_screen_title),
-                    modifier = Modifier.testTag(C.Tag.events_title),
-                )
-              }
-          )
-          // On the surface rather than the sky: in the color of secondary text
-          SyncStatusLine(
-              syncStatus,
-              Modifier.padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.sm),
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
+        LakeTopAppBar(
+            title = stringResource(R.string.events_screen_title),
+            navigationIcon = {},
+            titleModifier = Modifier.testTag(C.Tag.events_title),
+            syncStatus = syncStatus,
+        )
       },
       bottomBar = bottomBar,
   ) { innerPadding ->
@@ -133,7 +131,7 @@ fun EventsContent(
       uiState.events.isNotEmpty() ->
           Column(contentModifier) {
             if (uiState.hasError) RefreshErrorBanner(onRetry)
-            EventList(uiState.events, onEventClick)
+            EventList(uiState.groups, onEventClick)
           }
       uiState.isLoading -> LoadingEvents(contentModifier)
       uiState.hasError -> EventsError(onRetry, contentModifier)
@@ -142,72 +140,102 @@ fun EventsContent(
   }
 }
 
+/** The events under "Next 7 days", then the others under "Later". */
 @Composable
 private fun EventList(
-    events: List<Event>,
+    groups: EventGroups,
     onEventClick: (Event) -> Unit,
     modifier: Modifier = Modifier,
 ) {
   LazyColumn(
       modifier = modifier.fillMaxSize().testTag(C.Tag.events_list),
-      contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+      contentPadding =
+          PaddingValues(
+              start = Spacing.lg,
+              top = Spacing.md,
+              end = Spacing.lg,
+              bottom = Spacing.xl,
+          ),
+      verticalArrangement = Arrangement.spacedBy(Spacing.lg),
   ) {
-    items(events, key = { it.id }) { event -> EventCard(event, onClick = { onEventClick(event) }) }
+    group(groups.nextDays, R.string.events_next_days, C.Tag.events_next_days, onEventClick)
+    group(groups.later, R.string.events_later, C.Tag.events_later, onEventClick)
   }
 }
 
-/**
- * An event in the list (design: M2, "Event card"): image, date and place, title and a short
- * summary.
- */
+/** [events] under the header [title] and their number, unless there are none. */
+private fun LazyListScope.group(
+    events: List<Event>,
+    title: Int,
+    headerTag: String,
+    onEventClick: (Event) -> Unit,
+) {
+  if (events.isEmpty()) return
+  item(key = headerTag) {
+    GroupHeader(
+        stringResource(title),
+        pluralStringResource(R.plurals.events_count, events.size, events.size),
+        Modifier.testTag(headerTag),
+    )
+  }
+  items(events, key = { it.id }) { event -> EventCard(event, onClick = { onEventClick(event) }) }
+}
+
+/** An event in the list: when it is, its title and its place, beside a ticket on a Dawn tile. */
 @Composable
 private fun EventCard(event: Event, onClick: () -> Unit) {
   Surface(
       onClick = onClick,
       modifier = Modifier.fillMaxWidth().testTag(C.Tag.eventCard(event.id)),
-      shape = RoundedCornerShape(12.dp),
-      color = MaterialTheme.colorScheme.surfaceContainerLow,
+      shape = MaterialTheme.shapes.large,
+      color = MaterialTheme.colorScheme.surfaceContainerLowest,
   ) {
     Row(
-        modifier = Modifier.padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier =
+            Modifier.padding(
+                start = Spacing.md,
+                top = Spacing.md,
+                end = Spacing.sm,
+                bottom = Spacing.md,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-      // Events have no picture yet: every card shows a placeholder image
-      Image(
-          painter = painterResource(R.drawable.event_image_placeholder),
-          contentDescription = null,
-          contentScale = ContentScale.Fit,
-          modifier =
-              Modifier.size(88.dp)
-                  .clip(RoundedCornerShape(8.dp))
-                  .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-      )
-      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Box(
+          Modifier.size(TILE_SIZE)
+              .background(
+                  MaterialTheme.colorScheme.secondaryContainer,
+                  MaterialTheme.shapes.medium,
+              ),
+          contentAlignment = Alignment.Center,
+      ) {
+        // Decorative: the card's texts say what it is
+        Icon(
+            painterResource(R.drawable.ic_ticket),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+      }
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         Text(
             text = displayDateTimeFormats().dateTime(event.startDateTime),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.lakeColors.primaryText,
         )
+        Text(text = event.title, style = MaterialTheme.typography.titleMedium)
         Text(
             text = event.place,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(text = event.title, style = MaterialTheme.typography.titleMedium)
-        Text(
-            text = event.summary,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
         )
       }
+      Chevron()
     }
   }
 }
+
+/** The tile of an event's icon. */
+private val TILE_SIZE = 64.dp
 
 /** Shown above the list when refreshing the events failed, so the list stays visible. */
 @Composable
@@ -230,60 +258,76 @@ private fun LoadingEvents(modifier: Modifier = Modifier) {
   }
 }
 
-/** Shown when there are no upcoming events. */
+/** Shown when there are no upcoming events (design: M3, "Events · List · No events yet"). */
 @Composable
 private fun EmptyEvents(modifier: Modifier = Modifier) {
-  CenteredMessage(
+  EventStateCard(
       title = stringResource(R.string.events_empty_title),
-      supportingText = stringResource(R.string.events_empty_supporting),
-      modifier = modifier.testTag(C.Tag.events_empty_state),
+      testTag = C.Tag.events_empty_state,
+      modifier = modifier,
+      message = stringResource(R.string.events_empty_supporting),
+  )
+}
+
+/** The events couldn't be loaded (design: M3, "Events · List · Couldn't load"), with Retry. */
+@Composable
+private fun EventsError(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+  EventStateCard(
+      title = stringResource(R.string.events_error_title),
+      testTag = C.Tag.events_error,
+      modifier = modifier,
+      message = stringResource(R.string.events_error_supporting),
+      actionLabel = stringResource(R.string.events_retry),
+      onAction = onRetry,
+      actionTestTag = C.Tag.events_retry,
   )
 }
 
 /**
- * Shown when the events couldn't be loaded, with a button to try again. It scrolls when the space
- * between the bars is too short for it (landscape), so Retry is never squeezed.
+ * Takes the place of the events, or of one event's page, when there is nothing to show: a card
+ * tagged [testTag] with a [title], an optional [message] and an optional [actionLabel] that calls
+ * [onAction]. It scrolls when the window is too short for it, so the action is never squeezed.
  */
 @Composable
-private fun EventsError(onRetry: () -> Unit, modifier: Modifier = Modifier) {
-  Box(
-      modifier.fillMaxSize().testTag(C.Tag.events_error).verticalScroll(rememberScrollState()),
-      contentAlignment = Alignment.Center,
-  ) {
-    LakeMessageState(
-        title = stringResource(R.string.events_error_title),
-        message = stringResource(R.string.events_error_supporting),
-        actionLabel = stringResource(R.string.events_retry),
-        onAction = onRetry,
-        actionTestTag = C.Tag.events_retry,
-    )
-  }
-}
-
-@Composable
-private fun CenteredMessage(
+internal fun EventStateCard(
     title: String,
-    supportingText: String,
+    testTag: String,
     modifier: Modifier = Modifier,
+    message: String? = null,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
+    actionTestTag: String? = null,
 ) {
-  Column(
-      modifier = modifier.fillMaxSize().padding(32.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+  Box(
+      modifier
+          .fillMaxSize()
+          .verticalScroll(rememberScrollState())
+          .padding(horizontal = Spacing.lg, vertical = Spacing.md)
   ) {
-    // The text below says it all, so the icon is decorative
-    Icon(
-        painter = painterResource(R.drawable.ic_tab_events),
-        contentDescription = null,
-        modifier = Modifier.size(48.dp),
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Text(text = title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-    Text(
-        text = supportingText,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-    )
+    StoneCard(Modifier.testTag(testTag), shape = MaterialTheme.shapes.medium) {
+      Column(
+          Modifier.padding(horizontal = Spacing.lgPlus, vertical = Spacing.xl),
+          verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+      ) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        if (message != null) {
+          Text(
+              message,
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        if (actionLabel != null) {
+          LakeButton(
+              text = actionLabel,
+              onClick = onAction,
+              style = LakeButtonStyle.Outlined,
+              modifier =
+                  Modifier.padding(top = Spacing.sm)
+                      .then(actionTestTag?.let { Modifier.testTag(it) } ?: Modifier),
+          )
+        }
+      }
+    }
   }
 }
