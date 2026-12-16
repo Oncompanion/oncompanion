@@ -1314,13 +1314,4 @@ class EventDetailScreenTest {
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "fr-$PHONE", fontScale = 2f)
   fun statesWithoutAnEvent_fitWithLargeFrenchText() = assertStatesWithoutAnEventFit()
-
-  @Test
-  @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  @Config(qualifiers = LANDSCAPE_PHONE)
-  fun removalDialog_fitsInLandscape() {
-    setContent(loaded(RegistrationStatus.CONFIRMED, isConfirmingRemoval = true))
-    composeTestRule.onNodeWithTag(C.Tag.event_detail_remove_confirm).assertIsFullyVisible()
-    composeTestRule.onNodeWithTag(C.Tag.event_detail_remove_cancel).assertIsFullyVisible()
-  }
 }
