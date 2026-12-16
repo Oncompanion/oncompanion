@@ -28,6 +28,7 @@ import com.github.se.oncompanion.model.event.EventRegistrationRepository
 import com.github.se.oncompanion.model.event.EventRegistrationRepositoryProvider
 import com.github.se.oncompanion.model.event.EventRepository
 import com.github.se.oncompanion.model.event.EventRepositoryProvider
+import com.github.se.oncompanion.model.event.webLinkOrNull
 import com.github.se.oncompanion.model.notification.CircleNotification
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.notification.NotificationRepository
@@ -96,7 +97,30 @@ data class EventDetailUiState(
     val caregiverCanConfirm: Boolean = false,
     val addedByName: String? = null,
     val caregiverCanRemove: Boolean = false,
-)
+) {
+  /**
+   * Whether the viewer only looks: a caregiver the patient doesn't let confirm events.
+   * [caregiverOf] is the followed patient's first name, null for the patient.
+   */
+  fun isReadOnly(caregiverOf: String?) = caregiverOf != null && !caregiverCanConfirm
+
+  /** Whether a patient, or a caregiver they allow, can remove the confirmation. */
+  fun canRemove(caregiverOf: String?) =
+      !isReadOnly(caregiverOf) && (caregiverOf == null || caregiverCanRemove)
+
+  /** Whether the dock has a button for this user: without one, the page has no dock. */
+  fun hasActions(event: Event, caregiverOf: String?) =
+      webLinkOrNull(event.websiteUrl) != null ||
+          when (registration) {
+            RegistrationStatus.CAN_CONFIRM,
+            RegistrationStatus.CLOSED,
+            RegistrationStatus.ERROR -> !isReadOnly(caregiverOf)
+            RegistrationStatus.CONFIRMED -> canRemove(caregiverOf)
+            RegistrationStatus.LOADING,
+            RegistrationStatus.NOT_SHARED,
+            RegistrationStatus.HIDDEN -> false
+          }
+}
 
 /**
  * Loads one of the Ligue's events for its detail screen, with whether the patient confirmed their

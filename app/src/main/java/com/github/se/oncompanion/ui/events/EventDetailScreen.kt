@@ -213,27 +213,6 @@ fun EventDetailContent(
   }
 }
 
-/** A caregiver the patient doesn't let confirm events only looks. */
-private fun EventDetailUiState.isReadOnly(caregiverOf: String?) =
-    caregiverOf != null && !caregiverCanConfirm
-
-/** Whether a patient, or a caregiver they allow, can remove the confirmation. */
-private fun EventDetailUiState.canRemove(caregiverOf: String?) =
-    !isReadOnly(caregiverOf) && (caregiverOf == null || caregiverCanRemove)
-
-/** Whether the dock has a button for this user: without one, the page has no dock. */
-private fun EventDetailUiState.hasActions(event: Event, caregiverOf: String?) =
-    webLinkOrNull(event.websiteUrl) != null ||
-        when (registration) {
-          RegistrationStatus.CAN_CONFIRM,
-          RegistrationStatus.CLOSED,
-          RegistrationStatus.ERROR -> !isReadOnly(caregiverOf)
-          RegistrationStatus.CONFIRMED -> canRemove(caregiverOf)
-          RegistrationStatus.LOADING,
-          RegistrationStatus.NOT_SHARED,
-          RegistrationStatus.HIDDEN -> false
-        }
-
 /** The event: its title and day with the registration, when and where it is, its description. */
 @Composable
 private fun EventDetails(event: Event, uiState: EventDetailUiState, caregiverOf: String?) {
