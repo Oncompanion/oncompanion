@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -26,8 +27,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
@@ -163,7 +166,7 @@ class EventDetailScreenTest {
         .onNodeWithTag(C.Tag.event_detail_event_title)
         .assertTextEquals("Gentle yoga for patients")
     composeTestRule.assertTextInside(
-        "Oct 3, 2026 · 10:00 AM – 11:30 AM",
+        "Oct 3, 2026 · 10:00\u00A0AM – 11:30\u00A0AM",
         C.Tag.event_detail_date_time,
     )
     composeTestRule.assertTextInside(
@@ -185,7 +188,7 @@ class EventDetailScreenTest {
         )
     )
 
-    composeTestRule.assertTextInside("Oct 3, 2026 · 10:00 AM", C.Tag.event_detail_date_time)
+    composeTestRule.assertTextInside("Oct 3, 2026 · 10:00\u00A0AM", C.Tag.event_detail_date_time)
     composeTestRule.onNodeWithTag(C.Tag.event_detail_category).assertDoesNotExist()
   }
 
@@ -218,7 +221,7 @@ class EventDetailScreenTest {
     }
 
     composeTestRule.assertTextInside(
-        "2026-10-03 · 10:00 AM – 2026-10-04 · 12:00 PM",
+        "2026-10-03 · 10:00\u00A0AM – 2026-10-04 · 12:00\u00A0PM",
         C.Tag.event_detail_date_time,
     )
   }
@@ -1237,6 +1240,25 @@ class EventDetailScreenTest {
           composeTestRule.onNodeWithTag(C.Tag.event_detail_visit_website).colorAt(28.dp, 28.dp),
       )
     }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE)
+  fun theTimes_areNeverSplitOverTwoLines() {
+    setContent(loaded(RegistrationStatus.CAN_CONFIRM))
+
+    val layouts = mutableListOf<TextLayoutResult>()
+    composeTestRule
+        .onNodeWithText("11:30", substring = true, useUnmergedTree = true)
+        .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    val layout = layouts.single()
+    val text = layout.layoutInput.text.text
+    val lines =
+        (0 until layout.lineCount).map {
+          text.substring(layout.getLineStart(it), layout.getLineEnd(it)).trim()
+        }
+    assertEquals(listOf("Oct 3, 2026 · 10:00\u00A0AM –", "11:30\u00A0AM"), lines)
   }
 
   // ---- the other states, whole ----

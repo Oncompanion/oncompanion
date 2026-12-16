@@ -53,6 +53,7 @@ import com.github.se.oncompanion.model.event.webLinkOrNull
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.AddedBy
 import com.github.se.oncompanion.ui.common.Chip
+import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.DialogTags
 import com.github.se.oncompanion.ui.common.Dock
 import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
@@ -70,6 +71,8 @@ import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.common.rememberDayFormatter
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
+import java.time.LocalDateTime
+import java.time.LocalTime
 import kotlinx.coroutines.launch
 
 /**
@@ -557,10 +560,19 @@ private fun MissingEvent(onBack: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun Event.dateAndTime(): String {
   val formats = displayDateTimeFormats()
-  val start = formats.dateTime(startDateTime)
+  val start = formats.dateTimeUnbroken(startDateTime)
   val end = endDateTime ?: return start
   val endText =
-      if (end.toLocalDate() == startDateTime.toLocalDate()) formats.time(end.toLocalTime())
-      else formats.dateTime(end)
+      if (end.toLocalDate() == startDateTime.toLocalDate()) formats.timeUnbroken(end.toLocalTime())
+      else formats.dateTimeUnbroken(end)
   return "$start – $endText"
+}
+
+/** The time, which no line break splits into "4:30" and "PM". */
+private fun DateTimeFormats.timeUnbroken(value: LocalTime) = time(value).replace(' ', '\u00A0')
+
+/** The date and time, where only the time is kept on one line. */
+private fun DateTimeFormats.dateTimeUnbroken(value: LocalDateTime): String {
+  val time = value.toLocalTime()
+  return dateTime(value).replace(time(time), timeUnbroken(time))
 }
