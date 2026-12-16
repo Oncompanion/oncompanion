@@ -705,11 +705,12 @@
     <string name="event_detail_not_found_hint">It may have been cancelled by the organizer.</string>
     <string name="event_detail_go_back">Go back</string>
     <string name="event_detail_visit_website">Visit event website</string>
-    <string name="event_detail_registered">I\'m registered</string>
-    <string name="event_detail_registration_note">This only saves it in oncompanion. It doesn\'t register you with the organizer.</string>
+    <string name="event_detail_sign_up_on_website">Sign up on the website</string>
+    <string name="event_detail_registered">I\'ve signed up · Add to Planning</string>
+    <string name="event_detail_registration_note">Adding it to Planning only saves it in oncompanion. It doesn\'t register you with the organizer.</string>
     <string name="event_detail_registration_closed">This event has already started, so it can\'t be confirmed anymore.</string>
     <string name="event_detail_registration_confirmed">Registration confirmed</string>
-    <string name="event_detail_registration_confirmed_supporting">You told us you signed up for this event.</string>
+    <string name="event_detail_registration_confirmed_supporting">Added to your Planning</string>
     <string name="event_detail_remove">Remove confirmation</string>
     <string name="event_detail_remove_title">Remove your registration confirmation?</string>
     <string name="event_detail_remove_message">This doesn\'t cancel your registration with the organizer.</string>
@@ -719,12 +720,12 @@
     <string name="event_detail_remove_message_caregiver">This only removes the confirmation in the app. The registration with the organizer stays in place.</string>
     <string name="event_detail_registration_error">Couldn\'t load or save your registration.</string>
     <string name="event_detail_website_error">Couldn\'t open the event website.</string>
-    <string name="event_detail_website_error_can_confirm">Couldn\'t open the event website. You can still tap \"I\'m registered\".</string>
+    <string name="event_detail_website_error_can_confirm">Couldn\'t open the event website. You can still tap \"I\'ve signed up · Add to Planning\".</string>
     <!-- Caregiver mode: the followed patient's first name -->
-    <string name="event_detail_registration_confirmed_by_patient">%1$s confirmed they signed up for this event.</string>
-    <string name="event_detail_registered_caregiver">%1$s is registered</string>
-    <string name="event_detail_website_error_can_confirm_caregiver">Couldn\'t open the event website. You can still tap \"%1$s is registered\".</string>
-    <string name="event_detail_registration_note_caregiver">This saves it in %1$s\'s record. It doesn\'t register %1$s with the organizer or reserve a spot.</string>
+    <string name="event_detail_registration_confirmed_supporting_caregiver">Added to %1$s\'s Planning</string>
+    <string name="event_detail_registered_caregiver">%1$s signed up · Add to Planning</string>
+    <string name="event_detail_website_error_can_confirm_caregiver">Couldn\'t open the event website. You can still tap \"%1$s signed up · Add to Planning\".</string>
+    <string name="event_detail_registration_note_caregiver">Adding it to Planning saves it in %1$s\'s record. It doesn\'t register %1$s with the organizer or reserve a spot.</string>
 
     <!-- Care circle -->
     <string name="care_circle_back">Back</string>
@@ -1540,7 +1541,7 @@
     <!-- Steps 5 to 7 ring the Planning, Prescriptions and Events tabs; their titles are the tabs' -->
     <string name="tour_patient_planning">Your appointments, and when to take each medication.</string>
     <string name="tour_patient_prescriptions">Scan or type in a prescription, and review the ones your circle added for you.</string>
-    <string name="tour_patient_events">Support events from the Ligue: register, and they show in your planning.</string>
+    <string name="tour_patient_events">Support events from the Ligue: once you\'ve signed up, add them to your planning.</string>
     <!-- Step 8 rings the care circle button; its title is "Your circle" -->
     <string name="tour_patient_circle">Tap here to open your circle. A dot means something new from the people in it.</string>
     <!-- Step 9 shows the circle open. "Manage" is the sheet's link -->
@@ -1565,7 +1566,7 @@
     <!-- Step 6 rings "Help Alex"; its title is that button's -->
     <string name="tour_caregiver_help">Log a symptom, add an appointment or send a gentle note. You only see what they allow.</string>
     <!-- Step 7 rings the Events tab -->
-    <string name="tour_caregiver_events">Support events from the Ligue, to sign them up or go with them.</string>
+    <string name="tour_caregiver_events">Support events from the Ligue: once they\'ve signed up with the organizer, add the event to their planning.</string>
     <!-- Step 8 rings the profile button -->
     <string name="tour_caregiver_profile">Your details and reminders. You can replay this tour from Settings.</string>
     <!-- The tour's sample day: an event coming up, its place, and a note from the circle -->

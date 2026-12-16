@@ -376,7 +376,7 @@ The team's logo is a lavender awareness ribbon, drawn as the *Logo/Ribbon* compo
 ## Components
 
 ### Buttons
-Pills 56 dp tall, 24 dp side padding, with an optional 24 dp leading icon 8 dp before the label. Filled for the one main action, Tonal for a strong secondary, Outlined (a 1.5 dp Outline border) or Text for the rest. Disabled at 38% opacity. Round icon buttons are 48 dp (e.g. call, microphone).
+Pills 56 dp tall, 24 dp side padding, with an optional 24 dp leading icon 8 dp before the label. A label that wraps stays centered and 8 dp clear of the top and bottom, so the pill grows. Filled for the one main action, Tonal for a strong secondary, Outlined (a 1.5 dp Outline border) or Text for the rest. Disabled at 38% opacity. Round icon buttons are 48 dp (e.g. call, microphone).
 
 ### Chips
 Filter chips 48 dp tall (full touch target), 16 dp side padding. Selected: dawn container without the Outline border, and no check icon, so a chip keeps its width when picked and the chips after it don't move. Status chips on a prescription card have a 6 dp dot before the text while the medication is in its recorded period.
