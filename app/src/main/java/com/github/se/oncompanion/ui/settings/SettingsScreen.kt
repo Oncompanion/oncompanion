@@ -135,17 +135,13 @@ fun SettingsScreen(
       onHelpContacts = onHelpContacts,
       onDemoReset = {
         if (onCareCircle != null) confirmDemoReset = true
-        else {
-          val done = com.github.se.oncompanion.demo.DemoBuild.resetScanNotices(context, demoUid())
-          Toast.makeText(
-                  context,
-                  if (done)
-                      "Demo reset: the scan notices show again. Vlad removes you from his circle before the next run."
-                  else "Demo reset failed: sign in first",
-                  Toast.LENGTH_LONG,
-              )
-              .show()
-        }
+        else
+            Toast.makeText(
+                    context,
+                    "Nothing to reset on a caregiver phone: Vlad's reset removes you from his circle.",
+                    Toast.LENGTH_LONG,
+                )
+                .show()
       },
   )
 }

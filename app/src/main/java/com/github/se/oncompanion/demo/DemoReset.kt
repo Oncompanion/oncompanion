@@ -58,7 +58,6 @@ object DemoReset {
       if (doc.getBoolean("seen") != true) doc.reference.update("seen", true).await()
     }
     seed(uid)
-    DemoBuild.resetScanNotices(context, uid)
   }
 
   /** A past appointment, seven symptoms since, and a medication with doses due today. */

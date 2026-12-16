@@ -84,11 +84,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.se.oncompanion.R
-import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
-import com.github.se.oncompanion.model.auth.signedInUid
-import com.github.se.oncompanion.model.medication.scan.PreferencesScanTipSettings
 import com.github.se.oncompanion.model.medication.scan.ScanNoticeSettingsProvider
 import com.github.se.oncompanion.model.medication.scan.ScanPhotoStore
+import com.github.se.oncompanion.model.medication.scan.ScanTipSettings
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.DialogTags
 import com.github.se.oncompanion.ui.common.LakeBanner
@@ -250,15 +248,19 @@ private fun scanViewModel(): ScanViewModel {
   return viewModel {
     ScanViewModel(
         ScanPhotoStore(context.cacheDir),
+        // Demo build: no "Before you scan" notice and no "Hold your phone upright" tip
         noticeSettings =
-            ScanNoticeSettingsProvider.forAccount(
-                AuthRepositoryProvider.repository.signedInUid(TAG)
-            ),
+            object : com.github.se.oncompanion.model.medication.scan.ScanNoticeSettings {
+              override val accepted = true
+
+              override fun accept() = true
+            },
         tipSettings =
-            PreferencesScanTipSettings(
-                context.getSharedPreferences(SCAN_SETTINGS, Context.MODE_PRIVATE),
-                AuthRepositoryProvider.repository.signedInUid(TAG),
-            ),
+            object : ScanTipSettings {
+              override val showUprightTip = false
+
+              override fun hideUprightTip() = Unit
+            },
     )
   }
 }
