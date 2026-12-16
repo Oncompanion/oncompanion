@@ -370,7 +370,7 @@ private fun RegistrationDock(
               ConfirmRegistration(canConfirm = true, hasWebsite = true, caregiverOf, onConfirm = {})
             }
         // The website stays open to a caregiver; the rest is theirs only when the patient allows it
-        isReadOnly -> {}
+        isReadOnly -> Unit
         registration == RegistrationStatus.CAN_CONFIRM ||
             registration == RegistrationStatus.CLOSED ->
             ConfirmRegistration(
