@@ -11,7 +11,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -32,6 +35,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.navigation.NavHostController
@@ -48,6 +52,7 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertDrawsIcon
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertIsWholeOnOneLine
 import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -440,6 +445,71 @@ class SymptomJournalScreenTest {
     composeTestRule.onNodeWithTag(C.Tag.symptomJournalItem("fever")).performClick()
 
     assertEquals(listOf("fever"), clicked)
+  }
+
+  @Test
+  fun eachEntry_endsWithAChevron_andScreenReadersHearAButtonThatOpensIt() {
+    val clicked = mutableListOf<String>()
+    setContent(filled, onEntryClick = { clicked += it })
+
+    for (id in listOf("fatigue", "fever")) {
+      composeTestRule
+          .onNode(
+              hasTestTag(C.Tag.symptomJournalChevron(id)) and
+                  hasAnyAncestor(hasTestTag(C.Tag.symptomJournalItem(id))),
+              useUnmergedTree = true,
+          )
+          .assertIsDisplayed()
+      composeTestRule
+          .onNodeWithTag(C.Tag.symptomJournalItem(id))
+          .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+          .assert(
+              SemanticsMatcher("click label is 'Open'") {
+                it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open"
+              }
+          )
+          .performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    assertEquals(listOf("fatigue", "fever"), clicked)
+  }
+
+  // Native graphics, so the texts have their real size
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w411dp-h891dp", fontScale = 2f)
+  fun at200PercentFont_theTimeStaysWholeBesideTheChevron() = assertTimeBesideChevron()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun inLandscape_theTimeStaysWholeBesideTheChevron() = assertTimeBesideChevron()
+
+  /** A long title and notes squeeze the row: the time stays on one line, before the chevron. */
+  private fun assertTimeBesideChevron() {
+    setSingleEntry(threeSymptoms.copy(notes = "Woke up twice in the night and felt sick at dawn"))
+    scrollTo("fatigue")
+    val row = C.Tag.symptomJournalItem("fatigue")
+
+    val time =
+        composeTestRule.onNode(
+            hasText("2:30 PM") and hasAnyAncestor(hasTestTag(row)),
+            useUnmergedTree = true,
+        )
+    time.assertIsFullyVisible()
+    time.assertIsWholeOnOneLine()
+    val chevron =
+        composeTestRule.onNodeWithTag(
+            C.Tag.symptomJournalChevron("fatigue"),
+            useUnmergedTree = true,
+        )
+    chevron.assertIsFullyVisible()
+    val rowBounds = composeTestRule.onNodeWithTag(row).getBoundsInRoot()
+    assertTrue(
+        "The chevron follows the time",
+        time.getBoundsInRoot().right <= chevron.getBoundsInRoot().left,
+    )
+    assertTrue("The chevron is inside the row", chevron.getBoundsInRoot().right <= rowBounds.right)
   }
 
   @Test

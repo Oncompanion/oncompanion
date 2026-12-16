@@ -1328,6 +1328,9 @@
     <!-- Shared "Added by": a prescription a caregiver added, not confirmed by the patient yet -->
     <string name="added_by_not_confirmed">Added by %1$s · Not confirmed</string>
 
+    <!-- Shared: what screen readers say a list's row does when tapped, "Double tap to open". The row reads what it opens -->
+    <string name="row_open">Open</string>
+
     <!-- Editing and deleting for the patient -->
     <!-- Shared: under an entry a caregiver edited, e.g. "Edited by Sam" -->
     <string name="edited_by">Edited by %1$s</string>

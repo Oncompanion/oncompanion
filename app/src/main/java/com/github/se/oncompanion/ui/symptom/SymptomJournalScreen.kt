@@ -4,6 +4,7 @@
 package com.github.se.oncompanion.ui.symptom
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,10 +33,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -59,6 +62,7 @@ import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.MessageArea
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.RowChevron
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
@@ -296,8 +300,8 @@ private fun DayHeader(date: LocalDate, today: LocalDate) {
 
 /**
  * One entry, as a row of its day's card: what it was, its severity and the start of its notes (if
- * given), who added it, and the time. Only the day's first and last rows round their corners, and
- * an inset divider splits the rows.
+ * given), who added it, the time, and a chevron to show it opens. Only the day's first and last
+ * rows round their corners, and an inset divider splits the rows.
  */
 @Composable
 private fun EntryRow(
@@ -318,8 +322,16 @@ private fun EntryRow(
           bottomEnd = if (isLast) corners.bottomEnd else square,
       )
   Surface(
-      onClick = onClick,
-      modifier = Modifier.fillMaxWidth().testTag(C.Tag.symptomJournalItem(entry.id)),
+      // Not Surface's onClick, which can't tell screen readers what the tap does
+      modifier =
+          Modifier.fillMaxWidth()
+              .clip(shape)
+              .clickable(
+                  onClickLabel = stringResource(R.string.row_open),
+                  role = Role.Button,
+                  onClick = onClick,
+              )
+              .testTag(C.Tag.symptomJournalItem(entry.id)),
       shape = shape,
       color = MaterialTheme.colorScheme.surfaceContainerLowest,
   ) {
@@ -350,11 +362,18 @@ private fun EntryRow(
           // A symptom a caregiver logged for the patient says who did
           journalEntry.addedByName?.let { AddedBy(it) }
         }
-        Text(
-            text = displayDateTimeFormats().time(journalEntry.time),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // The time and the chevron keep their room: the title and summary give way
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+              text = displayDateTimeFormats().time(journalEntry.time),
+              style = MaterialTheme.typography.labelMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          RowChevron(Modifier.testTag(C.Tag.symptomJournalChevron(entry.id)))
+        }
       }
     }
   }
