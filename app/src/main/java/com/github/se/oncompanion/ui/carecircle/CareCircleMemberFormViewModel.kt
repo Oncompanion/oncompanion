@@ -186,7 +186,14 @@ class CareCircleMemberFormViewModel(
 
   private val _uiState =
       MutableStateFlow(
-          CareCircleMemberFormUiState(isEditing = memberUid != null, isLoading = memberUid != null)
+          CareCircleMemberFormUiState(
+              // Demo build: a new member is Antoine, the caregiver of the BOTA demo
+              firstName = if (memberUid == null) "Antoine" else "",
+              familyName = if (memberUid == null) "Vitupier" else "",
+              relationship = if (memberUid == null) Relationship.FRIEND else null,
+              isEditing = memberUid != null,
+              isLoading = memberUid != null,
+          )
       )
   val uiState: StateFlow<CareCircleMemberFormUiState> = _uiState.asStateFlow()
 

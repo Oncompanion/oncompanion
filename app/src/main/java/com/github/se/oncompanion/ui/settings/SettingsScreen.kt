@@ -39,6 +39,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.theme.Spacing
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * Opens the device preferences; unfinished categories remain hidden. The Notifications row shows
@@ -64,6 +65,55 @@ fun SettingsScreen(
   val textSizePercent = (LocalConfiguration.current.fontScale * 100).roundToInt()
   val languageModel: LanguageViewModel = viewModel()
   val language by languageModel.uiState.collectAsStateWithLifecycle()
+  // Demo build: the patient's reset asks first, as it deletes the account's data
+  var confirmDemoReset by remember { mutableStateOf(false) }
+  var demoResetting by remember { mutableStateOf(false) }
+  val demoScope = rememberCoroutineScope()
+  if (confirmDemoReset) {
+    AlertDialog(
+        onDismissRequest = { if (!demoResetting) confirmDemoReset = false },
+        title = { Text("Reset the demo?") },
+        text = {
+          Text(
+              "This deletes every symptom, appointment, prescription and taken dose of this account, removes everyone from your circle, then adds the demo data again."
+          )
+        },
+        confirmButton = {
+          if (demoResetting) CircularProgressIndicator()
+          else
+              TextButton(
+                  onClick = {
+                    val uid = demoUid()
+                    if (
+                        uid == null || !com.github.se.oncompanion.demo.DemoReset.isOnline(context)
+                    ) {
+                      Toast.makeText(context, "The reset needs internet", Toast.LENGTH_LONG).show()
+                      return@TextButton
+                    }
+                    demoResetting = true
+                    demoScope.launch {
+                      val result = runCatching {
+                        com.github.se.oncompanion.demo.DemoReset.resetPatient(context, uid)
+                      }
+                      demoResetting = false
+                      confirmDemoReset = false
+                      Toast.makeText(
+                              context,
+                              if (result.isSuccess) "Demo reset" else "Reset failed, try again",
+                              Toast.LENGTH_LONG,
+                          )
+                          .show()
+                    }
+                  }
+              ) {
+                Text("Reset")
+              }
+        },
+        dismissButton = {
+          if (!demoResetting) TextButton(onClick = { confirmDemoReset = false }) { Text("Cancel") }
+        },
+    )
+  }
   LifecycleResumeEffect(languageModel) {
     languageModel.refresh()
     onPauseOrDispose {}
@@ -84,22 +134,27 @@ fun SettingsScreen(
       onTour = onTour,
       onHelpContacts = onHelpContacts,
       onDemoReset = {
-        val uid = runCatching {
-          com.github.se.oncompanion.model.auth.AuthRepositoryProvider.repository.currentUser?.uid
+        if (onCareCircle != null) confirmDemoReset = true
+        else {
+          val done = com.github.se.oncompanion.demo.DemoBuild.resetScanNotices(context, demoUid())
+          Toast.makeText(
+                  context,
+                  if (done)
+                      "Demo reset: the scan notices show again. Vlad removes you from his circle before the next run."
+                  else "Demo reset failed: sign in first",
+                  Toast.LENGTH_LONG,
+              )
+              .show()
         }
-            .getOrNull()
-        val done = com.github.se.oncompanion.demo.DemoBuild.resetScanNotices(context, uid)
-        Toast.makeText(
-                context,
-                if (done)
-                    "Demo reset: the scan notices show again. Vlad removes you from his circle before the next run."
-                else "Demo reset failed: sign in first",
-                Toast.LENGTH_LONG,
-            )
-            .show()
       },
   )
 }
+
+/** The signed-in account, for the demo reset; null when nobody is signed in. */
+private fun demoUid(): String? = runCatching {
+  com.github.se.oncompanion.model.auth.AuthRepositoryProvider.repository.currentUser?.uid
+}
+    .getOrNull()
 
 /** Displays only implemented categories and their persisted values. */
 @Composable
