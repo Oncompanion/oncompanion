@@ -55,7 +55,6 @@ import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.session.SyncState
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.AddedBy
-import com.github.se.oncompanion.ui.common.Chevron
 import com.github.se.oncompanion.ui.common.Chip
 import com.github.se.oncompanion.ui.common.Dock
 import com.github.se.oncompanion.ui.common.GroupHeader
