@@ -803,6 +803,15 @@ class EventDetailScreenTest {
       EventDetailContent(confirmed, {}, {}, {}, {}, {}, {}, caregiverOf = caregiverOf)
     }
 
+    // Whose Planning shows it, said only when no caregiver confirmed it
+    val plannings =
+        listOf(
+            context.getString(R.string.event_detail_registration_confirmed_supporting),
+            context.getString(
+                R.string.event_detail_registration_confirmed_supporting_caregiver,
+                "Anne",
+            ),
+        )
     // The caregiver who confirmed it, then the patient
     for (viewer in listOf("Anne", null)) {
       caregiverOf = viewer
@@ -810,7 +819,7 @@ class EventDetailScreenTest {
           context.getString(R.string.symptom_added_by, "Sam"),
           C.Tag.event_detail_registration_confirmed,
       )
-      composeTestRule.onNode(hasText("Added to", substring = true)).assertDoesNotExist()
+      for (planning in plannings) composeTestRule.onNodeWithText(planning).assertDoesNotExist()
       composeTestRule.onNodeWithTag(C.Tag.event_detail_confirm).assertDoesNotExist()
       val remove = composeTestRule.onNodeWithTag(C.Tag.event_detail_remove)
       if (viewer == null) remove.assertExists() else remove.assertDoesNotExist()
