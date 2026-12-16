@@ -133,6 +133,13 @@
     <string name="event_detail_registered_caregiver">Inscription de %1$s faite · Ajouter au Planning</string>
     <string name="event_detail_website_error_can_confirm_caregiver">Impossible d’ouvrir le site de l’événement. Vous pouvez toujours toucher « Inscription de %1$s faite · Ajouter au Planning ».</string>
     <string name="event_detail_registration_note_caregiver">L’ajout au Planning est enregistré dans le dossier de %1$s. Pour inscrire %1$s ou réserver une place, contactez l’organisateur.</string>
+    <string name="events_next_days">7 prochains jours</string>
+    <string name="events_later">Plus tard</string>
+    <plurals name="events_count">
+        <item quantity="one">%1$d événement</item>
+        <item quantity="many">%1$d événements</item>
+        <item quantity="other">%1$d événements</item>
+    </plurals>
 
     <!-- Symptoms -->
     <string name="symptoms_title">Symptômes</string>
@@ -1357,7 +1364,7 @@
     <string name="directory_tox_info_purpose">Une intoxication, par exemple un médicament pris deux fois ou par un enfant.</string>
     <string name="directory_main_tendue_purpose">Quelqu’un à qui parler, de façon anonyme, en cas de crise, d’idées noires ou quand tout devient trop lourd.</string>
     <!-- After the number 143 -->
-    <string name="directory_main_tendue_english">En anglais\u202F: 0800 143 000, de 18\u00A0h à 23\u00A0h</string>
+    <string name="directory_main_tendue_english">En anglais\u202F: 0800 143 000, de %1$s à %2$s</string>
     <string name="directory_hug_emergencies">Urgences adultes des HUG</string>
     <string name="directory_hug_emergencies_purpose">Le service des urgences de Genève, pour tout problème de santé, y compris psychiatrique. Plus de 16 ans.</string>
     <!-- After the department's own number: in an emergency, the ambulance number is the one to use -->
@@ -1366,13 +1373,13 @@
     <string name="directory_hours_always">Jour et nuit</string>
     <!-- Ligue genevoise contre le cancer -->
     <string name="directory_ligue_genevoise_purpose">L’accueil\u202F: informations, rendez-vous, et l’accès à tous les services ci-dessous.</string>
-    <string name="directory_hours_ligue_phone">Téléphone\u202F: du lundi au vendredi, de 9\u00A0h à 17\u00A0h\u00A030</string>
-    <string name="directory_hours_ligue">Du lundi au vendredi, de 9\u00A0h à 17\u00A0h\u00A030</string>
+    <string name="directory_hours_ligue_phone">Téléphone\u202F: du lundi au vendredi, de %1$s à %2$s</string>
+    <string name="directory_hours_ligue">Du lundi au vendredi, de %1$s à %2$s</string>
     <!-- After a phone number -->
     <string name="directory_by_appointment">Sur rendez-vous</string>
     <string name="directory_drop_in">Permanences</string>
     <string name="directory_drop_in_purpose">Parler à une infirmière spécialisée en oncologie, sans rendez-vous.</string>
-    <string name="directory_drop_in_hours">Lundi et vendredi, de 13\u00A0h\u00A030 à 17\u00A0h</string>
+    <string name="directory_drop_in_hours">Lundi et vendredi, de %1$s à %2$s</string>
     <string name="directory_nurse_consultation">Consultation infirmière</string>
     <string name="directory_nurse_consultation_purpose">Écoute, conseils sur la maladie, les traitements et leurs effets secondaires, aide pour les directives anticipées, et orientation vers le bon service à Genève.</string>
     <string name="directory_after_cancer">Consultation après-cancer</string>
@@ -1396,7 +1403,7 @@
     <string name="directory_talking_groups_hours">Chaque semaine, selon le groupe</string>
     <string name="directory_relatives_group_purpose">Un groupe de parole pour les proches qui accompagnent une personne atteinte de cancer.</string>
     <string name="directory_relatives_group_where">Inscription\u202F; à la Ligue ou en visioconférence</string>
-    <string name="directory_relatives_group_hours">Le 2e vendredi du mois, de 13\u00A0h\u00A030 à 15\u00A0h</string>
+    <string name="directory_relatives_group_hours">Le 2e vendredi du mois, de %1$s à %2$s</string>
     <string name="directory_hospital_nurses">Infirmières dans les hôpitaux et cliniques</string>
     <string name="directory_hospital_nurses_purpose">Une infirmière de la Ligue passe à l’Hôpital de la Tour, à la Clinique Générale-Beaulieu, à la Clinique des Grangettes et en onco-hématologie pédiatrique des HUG, avec ou sans rendez-vous.</string>
     <string name="directory_hospital_nurses_hours">Deux fois par mois dans chacun. Les dates changent chaque mois\u202F: renseignez-vous auprès de la Ligue.</string>
@@ -1404,7 +1411,7 @@
     <string name="directory_infocancer_purpose">Des conseils gratuits d’infirmières sur toute question liée au cancer, aussi de façon anonyme, en français, allemand, italien et anglais. Ce n’est pas un service médical\u202F: ni diagnostic ni conseil de traitement.</string>
     <!-- After the phone number: the call costs nothing -->
     <string name="directory_infocancer_free">Appel gratuit</string>
-    <string name="directory_infocancer_hours">Téléphone\u202F: du lundi au vendredi, de 10\u00A0h à 18\u00A0h</string>
+    <string name="directory_infocancer_hours">Téléphone\u202F: du lundi au vendredi, de %1$s à %2$s</string>
     <!-- The page itself, and its row under Help in Settings -->
     <string name="settings_help_contacts">Aide et contacts</string>
     <string name="settings_help_contacts_summary">Numéros d’urgence et soutien</string>

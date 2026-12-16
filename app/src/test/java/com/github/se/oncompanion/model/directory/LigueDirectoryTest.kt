@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.res.Configuration
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -77,6 +78,34 @@ class LigueDirectoryTest {
     assertEquals(setOf(checked), dates.toSet())
   }
 
+  @Test
+  fun everyTimeOfDay_isOnItsOwnRowOfTheVerifiedList() {
+    val app = ApplicationProvider.getApplicationContext<Context>()
+    val rows = rows().values.flatten()
+    // A range as the list writes it: "9 am to 5:30 pm", or "1:30 to 5 pm" when both are pm
+    val range = Regex("""\b(\d{1,2})(?::(\d{2}))?(?: (am|pm))? to (\d{1,2})(?::(\d{2}))? (am|pm)""")
+    for (entry in LigueDirectory.entries) {
+      val row = rows.single { it.removePrefix("| ").startsWith(app.getString(entry.name)) }
+      val listed =
+          range
+              .findAll(row.split(" | ")[3])
+              .flatMap {
+                val (fromHour, fromMinute, fromHalf, toHour, toMinute, toHalf) = it.destructured
+                sequenceOf(
+                    timeOf(fromHour, fromMinute, fromHalf.ifEmpty { toHalf }),
+                    timeOf(toHour, toMinute, toHalf),
+                )
+              }
+              .toList()
+      val inApp = listOfNotNull(entry.phoneNote, entry.hours).flatMap { it.times }
+      assertEquals(entry.id, listed, inApp)
+    }
+  }
+
+  /** The time the list writes as [hour], [minute] (empty for o'clock) and [half], am or pm. */
+  private fun timeOf(hour: String, minute: String, half: String): LocalTime =
+      LocalTime.of(hour.toInt() % 12 + if (half == "pm") 12 else 0, minute.ifEmpty { "0" }.toInt())
+
   // Lint's MissingTranslation checks that each text has its French version: Robolectric falls back
   // to English, so this test can't
   @Test
@@ -87,7 +116,8 @@ class LigueDirectoryTest {
       val context = app.createConfigurationContext(config)
       val names = mutableSetOf<String>()
       for (entry in LigueDirectory.entries) {
-        val words = listOfNotNull(entry.name, entry.purpose, entry.phoneNote, entry.hours)
+        val words =
+            listOfNotNull(entry.name, entry.purpose, entry.phoneNote?.text, entry.hours?.text)
         for (id in words) assertTrue(entry.id, context.getString(id).isNotBlank())
         names += context.getString(entry.name)
       }
