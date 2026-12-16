@@ -31,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +48,7 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertIsWholeOnOneLine
+import com.github.se.oncompanion.ui.assertOpensAsAButton
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.assertTextStyle
 import com.github.se.oncompanion.ui.colorAt
@@ -231,6 +233,17 @@ class PlanningRowTest {
 
   private val threeTimesADay =
       context.resources.getQuantityString(R.plurals.overview_frequency_times, 3, 3)
+
+  @Test
+  fun eachRow_isAButtonThatSaysOpen_andOpensItsEntry() {
+    render(listOf(vitaminD, physio))
+
+    for (item in listOf(vitaminD, physio)) {
+      row(item).assertOpensAsAButton().performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    assertEquals(listOf(vitaminD, physio), opened)
+  }
 
   @Test
   fun today_aMedicationShowsItsDoses_itsButtonTicks_andTheRowStillOpensIt() {

@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -428,9 +429,16 @@ private fun PrescriptionCard(
     },
     action: @Composable () -> Unit = {},
 ) {
+  val openLabel = stringResource(R.string.row_open)
   val modifier =
       Modifier.semantics(mergeDescendants = true) {}
-          .then(if (onOpen != null) Modifier.clickable { onOpen(prescription.id) } else Modifier)
+          .then(
+              if (onOpen != null)
+                  Modifier.clickable(onClickLabel = openLabel, role = Role.Button) {
+                    onOpen(prescription.id)
+                  }
+              else Modifier
+          )
           .testTag(C.Tag.prescriptionsItem(prescription.id))
   val content: @Composable () -> Unit = {
     Column(
@@ -541,7 +549,12 @@ private fun ToReviewCard(prescription: Prescription, onReview: (String) -> Unit)
       modifier =
           Modifier.fillMaxWidth()
               .semantics(mergeDescendants = true) {}
-              .clickable { onReview(prescription.id) }
+              .clickable(
+                  onClickLabel = stringResource(R.string.row_open),
+                  role = Role.Button,
+              ) {
+                onReview(prescription.id)
+              }
               .testTag(C.Tag.prescriptionsItem(prescription.id)),
   ) {
     Row(

@@ -48,6 +48,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
@@ -69,6 +70,7 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoWordIsCut
+import com.github.se.oncompanion.ui.assertOpensAsAButton
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.assertTextIsNotClipped
@@ -931,6 +933,36 @@ class PrescriptionsScreenTest {
 
     // The caregiver who added it only opens its detail: only the patient confirms it
     assertEquals(listOf("review chemo", "open fever", "open chemo", "open fever"), opened)
+  }
+
+  @Test
+  fun eachCardThatOpens_isAButtonThatSaysOpen_andARejectedOneIsNot() {
+    val opened = mutableListOf<String>()
+    setContent(
+        filled.copy(
+            prescriptions = listOf(chemo.addedBy("caregiver"), fever, nausea),
+            caregiverUid = "caregiver",
+        ),
+        onOpen = { opened += "open $it" },
+        onReview = { opened += "review $it" },
+    )
+    // To review, active and completed
+    for (id in listOf("chemo", "fever", "nausea")) {
+      composeTestRule
+          .onNodeWithTag(C.Tag.prescriptionsItem(id))
+          .performScrollTo()
+          .assertOpensAsAButton()
+          .performSemanticsAction(SemanticsActions.OnClick)
+    }
+    assertEquals(listOf("review chemo", "open fever", "open nausea"), opened)
+
+    // The caregiver's rejected prescription has no detail to open
+    show(addedByYou, caregiverOf = "Anne")
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescriptionsItem("nausea"))
+        .performScrollTo()
+        .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+        .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Role))
   }
 
   @Test
