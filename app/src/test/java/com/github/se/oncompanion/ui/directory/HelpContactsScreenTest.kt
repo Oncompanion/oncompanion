@@ -5,6 +5,9 @@ package com.github.se.oncompanion.ui.directory
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -20,12 +23,17 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.directory.DirectoryGroup
+import com.github.se.oncompanion.model.directory.DirectoryText
 import com.github.se.oncompanion.model.directory.LigueDirectory
+import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoTextIsClipped
+import com.github.se.oncompanion.ui.common.DateTimeFormats
+import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -45,9 +53,19 @@ class HelpContactsScreenTest {
 
   private val entries = LigueDirectory.entries
 
+  /**
+   * The clock the page writes times on, as chosen in Settings: 12-hour unless a test changes it.
+   */
+  private var clock by mutableStateOf(TimeFormatPreference.TWELVE_HOUR)
+
+  private val formats
+    get() = DateTimeFormats(Locale.ENGLISH, "d MMM uuuu", false, timeChoice = clock)
+
   private fun setContent(onBack: () -> Unit = {}, onCall: (String) -> Unit = {}) =
       compose.setContent {
-        OncompanionTheme { HelpContactsContent(entries, onBack, onCall) }
+        CompositionLocalProvider(LocalDateTimeFormats provides formats) {
+          OncompanionTheme { HelpContactsContent(entries, onBack, onCall) }
+        }
       }
 
   @Test
@@ -84,6 +102,8 @@ class HelpContactsScreenTest {
                   hasAnyAncestor(hasTestTag(C.Tag.helpContactsGroup(entry.group.name)))
           )
           .assertExists()
+      fun DirectoryText.shown() =
+          context.getString(text, *times.map { formats.time(it) }.toTypedArray())
       // Every optional detail that is missing shows nothing, not an empty line
       val expected =
           listOfNotNull(
@@ -91,15 +111,36 @@ class HelpContactsScreenTest {
               context.getString(entry.purpose),
               entry.phone?.let { phone ->
                 entry.phoneNote?.let {
-                  context.getString(R.string.help_contacts_phone_note, phone, context.getString(it))
+                  context.getString(R.string.help_contacts_phone_note, phone, it.shown())
                 } ?: phone
               },
               entry.email,
               entry.address,
-              entry.hours?.let(context::getString),
+              entry.hours?.shown(),
               entry.phone?.let { context.getString(R.string.help_contacts_call, it) },
           )
       assertEquals(entry.id, expected, textsUnder(tag))
+    }
+  }
+
+  @Test
+  fun timesFollowTheClockChosenInSettings() {
+    setContent()
+    val cases =
+        listOf(
+            TimeFormatPreference.TWELVE_HOUR to
+                listOf(
+                    "Mon to Fri, 9:00 AM to 5:30 PM",
+                    "In English: 0800 143 000, 6:00 PM to 11:00 PM",
+                ),
+            TimeFormatPreference.TWENTY_FOUR_HOUR to
+                listOf("Mon to Fri, 09:00 to 17:30", "In English: 0800 143 000, 18:00 to 23:00"),
+        )
+    for ((choice, texts) in cases) {
+      clock = choice
+      val (ligue, english) = texts
+      compose.onNodeWithText(ligue, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+      compose.onNodeWithText(english, substring = true, useUnmergedTree = true).assertExists()
     }
   }
 

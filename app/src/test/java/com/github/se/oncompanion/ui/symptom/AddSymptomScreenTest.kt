@@ -66,6 +66,7 @@ import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertOutsideTapDismisses
+import com.github.se.oncompanion.ui.assertReadAsList
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
@@ -76,6 +77,8 @@ import com.github.se.oncompanion.ui.theme.AppAppearanceRoot
 import com.github.se.oncompanion.ui.theme.AppAppearanceViewModel
 import com.github.se.oncompanion.ui.waitForNoText
 import com.github.se.oncompanion.ui.waitForText
+import com.github.se.oncompanion.ui.yOf
+import com.github.se.oncompanion.ui.yOfText
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
@@ -502,6 +505,21 @@ class AddSymptomScreenTest {
   }
 
   @Test
+  fun theSymptoms_sayAllThatApply_underTheQuestion_andAreReadAsOneList_forPatientAndCaregiver() {
+    setContent(empty)
+    val chips = SymptomType.entries.map { C.Tag.symptomAddType(it.name) }
+    val hint = "Pick all that apply"
+
+    for ((patientName, question) in
+        listOf(null to "What are you feeling?", "Alex" to "What is Alex feeling?")) {
+      composeTestRule.runOnIdle { caregiverOf = patientName }
+      assertTrue(composeTestRule.yOfText(question) < composeTestRule.yOfText(hint))
+      assertTrue(composeTestRule.yOfText(hint) < composeTestRule.yOf(C.Tag.symptom_add_types))
+      composeTestRule.assertReadAsList(C.Tag.symptom_add_types, chips)
+    }
+  }
+
+  @Test
   @Config(qualifiers = "fr")
   fun inFrench_theCaregiversQuestionsAndError_nameThePatient_andThePatientsDont() {
     setContent(filled.copy(error = AddSymptomError.SAVE_FAILED))
@@ -520,6 +538,7 @@ class AddSymptomScreenTest {
             "Décrivez comment se sent Alex",
         )
     patient.forEach { composeTestRule.onNodeWithText(it).assertExists() }
+    composeTestRule.onNodeWithText("Plusieurs choix possibles").assertExists()
     val patientError = "Impossible d’enregistrer vos symptômes. Veuillez réessayer."
     composeTestRule.waitForText(patientError)
     composeTestRule.waitForNoText(patientError)
@@ -531,6 +550,8 @@ class AddSymptomScreenTest {
 
     caregiver.forEach { composeTestRule.onNodeWithText(it).assertExists() }
     patient.forEach { composeTestRule.onNodeWithText(it).assertDoesNotExist() }
+    // The hint names no one: the same for the caregiver
+    composeTestRule.onNodeWithText("Plusieurs choix possibles").assertExists()
     composeTestRule.waitForText(
         "Impossible d’enregistrer les symptômes de Alex. Veuillez réessayer."
     )
@@ -1316,14 +1337,17 @@ class AddSymptomScreenTest {
   fun form_keeps16dpMargins_24dpBetweenGroups_andTheQuestionOverItsControl() {
     setContent(filled)
     val feeling = boundsOf(string(R.string.symptom_add_types))
+    val hint = boundsOf(string(R.string.symptom_add_types_hint))
     val chip = node(C.Tag.symptomAddType("FATIGUE")).getBoundsInRoot()
     val severe = boundsOf("Severe ·\u00A010")
     val whenQuestion = boundsOf(string(R.string.symptom_add_when))
 
     assertEquals(16f, feeling.left.value, 0.5f)
     assertEquals(16f, chip.left.value, 0.5f)
-    // A question is 8 dp over its control, and a group is 24 dp under the one before
-    assertEquals(8f, (chip.top - feeling.bottom).value, 0.5f)
+    // A question is 8 dp over its control, its hint 2 dp under it, and a group is 24 dp under the
+    // one before
+    assertEquals(2f, (hint.top - feeling.bottom).value, 0.5f)
+    assertEquals(8f, (chip.top - hint.bottom).value, 0.5f)
     assertEquals(24f, (whenQuestion.top - severe.bottom).value, 0.5f)
   }
 }

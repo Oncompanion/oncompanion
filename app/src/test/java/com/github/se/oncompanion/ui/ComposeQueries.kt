@@ -2,12 +2,16 @@
 
 package com.github.se.oncompanion.ui
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 
 /**
@@ -47,3 +51,18 @@ fun ComposeTestRule.waitForNoText(text: String, timeoutMillis: Long = 10_000) {
 /** The top of the node tagged [tag] on screen, to compare where two nodes are. */
 fun SemanticsNodeInteractionsProvider.yOf(tag: String): Float =
     onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+
+/** The top of the node showing [text] on screen, to compare where two nodes are. */
+fun SemanticsNodeInteractionsProvider.yOfText(text: String): Float =
+    onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+
+/**
+ * Fails unless TalkBack reads the node tagged [listTag] as one list of the nodes tagged [itemTags],
+ * in that order: its collection info counts one row per item, and the items are its children.
+ */
+fun SemanticsNodeInteractionsProvider.assertReadAsList(listTag: String, itemTags: List<String>) {
+  val list = onNodeWithTag(listTag).fetchSemanticsNode()
+  val info = list.config[SemanticsProperties.CollectionInfo]
+  assertEquals(itemTags.size to 1, info.rowCount to info.columnCount)
+  assertEquals(itemTags, list.children.map { it.config.getOrNull(SemanticsProperties.TestTag) })
+}
