@@ -4,6 +4,8 @@ package com.github.se.oncompanion.ui.directory
 
 import android.content.Intent
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.directory.DirectoryGroup
 import com.github.se.oncompanion.model.directory.DirectoryText
@@ -30,6 +33,8 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoTextIsClipped
+import com.github.se.oncompanion.ui.assertSameColor
+import com.github.se.oncompanion.ui.colorAt
 import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
@@ -178,6 +183,25 @@ class HelpContactsScreenTest {
         ShadowToast.getTextOfLatestToast(),
     )
     compose.onNodeWithTag(C.Tag.help_contacts_screen).assertIsDisplayed()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun onlyTheEmergencyNumbersCall_isFilled_hugsDepartmentLineIsTonal() {
+    lateinit var colors: ColorScheme
+    compose.setContent {
+      OncompanionTheme {
+        colors = MaterialTheme.colorScheme
+        HelpContactsContent(entries, {}, {})
+      }
+    }
+    val filled = listOf("ambulance", "tox-info", "main-tendue")
+    for (entry in entries.filter { it.phone != null }) {
+      val call = compose.onNodeWithTag(C.Tag.helpContactsCall(entry.id)).performScrollTo()
+      val expected = if (entry.id in filled) colors.primary else colors.primaryContainer
+      // Left of the label, inside the rounded end
+      assertSameColor(entry.id, expected, call.colorAt(10.dp, 28.dp))
+    }
   }
 
   @Test

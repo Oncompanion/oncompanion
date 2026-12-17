@@ -118,7 +118,7 @@ internal fun HelpContactsContent(
         Column {
           inGroup.forEachIndexed { index, entry ->
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = Spacing.lg))
-            ContactEntry(entry, emergency) { entry.phone?.let(onCall) }
+            ContactEntry(entry, onCall)
           }
         }
       }
@@ -136,7 +136,7 @@ internal fun HelpContactsContent(
 
 /** One service: what it is for, how to reach it and, when it has a number, its Call. */
 @Composable
-private fun ContactEntry(entry: DirectoryEntry, emergency: Boolean, onCall: () -> Unit) {
+private fun ContactEntry(entry: DirectoryEntry, onCall: (String) -> Unit) {
   Column(
       Modifier.padding(Spacing.lg).testTag(C.Tag.helpContactsEntry(entry.id)),
       verticalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -161,10 +161,10 @@ private fun ContactEntry(entry: DirectoryEntry, emergency: Boolean, onCall: () -
     entry.phone?.let { phone ->
       LakeButton(
           stringResource(R.string.help_contacts_call, phone),
-          onCall,
+          { onCall(phone) },
           Modifier.padding(top = Spacing.sm).testTag(C.Tag.helpContactsCall(entry.id)),
-          // The one main action of an emergency is filled; the general support's is tonal
-          style = if (emergency) LakeButtonStyle.Filled else LakeButtonStyle.Tonal,
+          // Only the numbers to dial in an emergency are filled, so they stand out
+          style = if (entry.callStandsOut) LakeButtonStyle.Filled else LakeButtonStyle.Tonal,
           icon = rememberVectorPainter(Icons.Outlined.Phone),
       )
     }
