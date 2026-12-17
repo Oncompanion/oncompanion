@@ -39,6 +39,7 @@ import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertReadAsList
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -48,6 +49,8 @@ import com.github.se.oncompanion.ui.symptom.AddSymptomUiState
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
 import com.github.se.oncompanion.ui.symptom.PickedSymptoms
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
+import com.github.se.oncompanion.ui.yOf
+import com.github.se.oncompanion.ui.yOfText
 import java.io.IOException
 import java.time.Clock
 import java.time.Instant
@@ -130,6 +133,21 @@ class CheckInSheetTest {
   }
 
   @Test
+  fun theTiles_sayAllThatApply_underTheTitle_andAreReadAsOneList() {
+    showSheet(nausea)
+    val hint = "Pick all that apply"
+
+    assertTrue(composeTestRule.yOfText("What do you feel?") < composeTestRule.yOfText(hint))
+    assertTrue(
+        composeTestRule.yOfText(hint) < composeTestRule.yOf(C.Tag.overview_check_in_sheet_symptoms)
+    )
+    composeTestRule.assertReadAsList(
+        C.Tag.overview_check_in_sheet_symptoms,
+        SymptomType.entries.map { C.Tag.overviewCheckInSheet(it.name) },
+    )
+  }
+
+  @Test
   fun aSymptomNotRatedYet_saysHowToRateIt_overTheScaleAndItsEnds() {
     showSheet(nausea.copy(strengths = emptyMap()))
 
@@ -145,6 +163,7 @@ class CheckInSheetTest {
     showSheet(nausea)
 
     composeTestRule.onNodeWithText("Comment vous sentez-vous ?").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Plusieurs choix possibles").assertIsDisplayed()
     composeTestRule.onNodeWithContentDescription("Fermer sans enregistrer").assertIsDisplayed()
     node(C.Tag.overview_check_in_sheet_when)
         .performScrollTo()
@@ -368,6 +387,16 @@ class CheckInSheetTest {
 
   private fun tapCheckInTile(type: SymptomType) =
       node(C.Tag.overviewCheckIn(type.name)).performScrollTo().performClick()
+
+  @Test
+  fun theCheckIn_whereATileOpensTheSheet_doesntSayAllThatApply_butItsSheetDoes() {
+    overview()
+    node(C.Tag.overview_check_in).performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Pick all that apply").assertDoesNotExist()
+
+    tapCheckInTile(SymptomType.NAUSEA)
+    composeTestRule.onNodeWithText("Pick all that apply").assertIsDisplayed()
+  }
 
   @Test
   fun aTile_opensTheSheet_eachSymptomGetsItsStrength_andSavingStoresOneEntryAndClosesIt() {

@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,6 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -196,6 +200,27 @@ internal fun OtherNameField(uiState: AddSymptomUiState, onOtherNameChange: (Stri
           ),
       modifier = Modifier.fillMaxWidth().testTag(C.Tag.symptom_add_other_name),
   )
+}
+
+/**
+ * The line under a question, in the helper text style, e.g. "Pick all that apply" under the
+ * symptoms, so the user knows before picking that they can pick several.
+ */
+@Composable
+internal fun FormHint(text: String) {
+  Text(
+      text = text,
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+  )
+}
+
+/**
+ * Has TalkBack read these [count] items as one list ("List, 9 items") when it reaches them, so the
+ * symptoms, each a checkbox, are heard as one group to pick from.
+ */
+internal fun Modifier.readAsList(count: Int): Modifier = semantics {
+  collectionInfo = CollectionInfo(rowCount = count, columnCount = 1)
 }
 
 /** Free text. */
