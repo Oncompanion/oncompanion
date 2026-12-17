@@ -34,6 +34,7 @@ object LigueDirectory {
               R.string.directory_ambulance_purpose,
               phone = "144",
               hours = DirectoryText(R.string.directory_hours_always),
+              callStandsOut = true,
           ),
           DirectoryEntry(
               "tox-info",
@@ -42,6 +43,7 @@ object LigueDirectory {
               R.string.directory_tox_info_purpose,
               phone = "145",
               hours = DirectoryText(R.string.directory_hours_always),
+              callStandsOut = true,
           ),
           DirectoryEntry(
               "main-tendue",
@@ -52,6 +54,7 @@ object LigueDirectory {
               phoneNote =
                   DirectoryText(R.string.directory_main_tendue_english, listOf(at(18), at(23))),
               hours = DirectoryText(R.string.directory_hours_always),
+              callStandsOut = true,
           ),
           DirectoryEntry(
               "hug-emergencies",

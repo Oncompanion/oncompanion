@@ -20,6 +20,9 @@ import java.time.LocalTime
  * @property email the address to write to, or `null`
  * @property address where to go, or `null`
  * @property hours when it can be reached, or `null`
+ * @property callStandsOut whether its Call is the page's filled one, kept for the numbers to dial
+ *   in an emergency (144, 145, 143) so they stand out; every other Call, HUG's emergency department
+ *   included, is tonal
  */
 data class DirectoryEntry(
     val id: String,
@@ -31,6 +34,7 @@ data class DirectoryEntry(
     val email: String? = null,
     val address: String? = null,
     val hours: DirectoryText? = null,
+    val callStandsOut: Boolean = false,
 )
 
 /**
