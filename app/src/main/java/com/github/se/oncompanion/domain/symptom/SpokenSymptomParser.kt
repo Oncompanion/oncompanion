@@ -624,17 +624,29 @@ private class SpokenWhen(
    * how many words it takes from [i], or 0.
    */
   private fun bareRangeAt(i: Int): Int {
-    numberAt(words, i, vocabulary) ?: return 0
-    val join = rangeJoinAt(words, i + 1, vocabulary)
+    val (said, _) = spokenNumberAt(words, i, vocabulary) ?: return 0
+    val join = rangeJoinAt(words, i + said, vocabulary)
     if (join == 0) return 0
-    val (_, length) = durationAt(i + 1 + join) ?: return 0
-    return 1 + join + length
+    val (_, length) = durationAt(i + said + join) ?: return 0
+    return said + join + length
   }
 
   /** Whether a number up to [max] is said at [i] and nothing but a clause break follows it. */
-  private fun endsAsBareNumber(i: Int, max: Int): Boolean =
-      numberAt(words, i, vocabulary)?.let { it <= max } == true &&
-          (i + 1 == words.size || words[i + 1] in vocabulary.clauseBreaks)
+  private fun endsAsBareNumber(i: Int, max: Int): Boolean {
+    val (said, number) = spokenNumberAt(words, i, vocabulary) ?: return false
+    return number <= max && (i + said == words.size || words[i + said] in vocabulary.clauseBreaks)
+  }
+
+  /**
+   * The number that ends just before word [end], with the word it starts at, or `null`: in "de
+   * dix-sept à", "dix-sept" rather than "sept".
+   */
+  private fun numberEndingAt(end: Int): Pair<Int, Int>? =
+      (0 until end).firstNotNullOfOrNull { start ->
+        spokenNumberAt(words, start, vocabulary)
+            ?.takeIf { (said, _) -> start + said == end }
+            ?.let { (_, number) -> start to number }
+      }
 
   /**
    * How many words of a [SpokenVocabulary.rangeJoins] end just before word [i], with the comma that
@@ -873,10 +885,10 @@ private class SpokenWhen(
     // "de 9h jusqu'à 10h": the first end needs no "à" to be a time
     val end = i - rangeJoinEndingAt(i)
     if ((0 until end).any { k -> clockAt(k)?.let { k + it.length == end } == true }) return true
-    // "at 9 or 10 am", "de 9 à 10h", but not "mal à la tête 7 à 10h", where "à" says the time and
-    // 7 the strength
-    val before = numberAt(words, end - 1, vocabulary) ?: return false
-    val startsRange = vocabulary.timeRangeStarts.any { lengthEndingAt(end - 1, it) > 0 }
+    // "at 9 or 10 am", "de 9 à 10h", "de dix-sept à dix-huit heures", but not "mal à la tête 7 à
+    // 10h", where "à" says the time and 7 the strength
+    val (start, before) = numberEndingAt(end) ?: return false
+    val startsRange = vocabulary.timeRangeStarts.any { lengthEndingAt(start, it) > 0 }
     return before <= 23 && (startsRange || words.subList(end, i) !in vocabulary.clockBefore)
   }
 

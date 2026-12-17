@@ -15,6 +15,7 @@ import com.github.se.oncompanion.model.symptom.SymptomType.SLEEP_PROBLEMS
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -39,7 +40,7 @@ class SpokenSymptomParserTest {
       val time: LocalTime? = null,
   )
 
-  private fun check(locale: Locale, cases: List<Case>) {
+  private fun check(locale: Locale, cases: List<Case>, now: ZonedDateTime = this.now) {
     for (case in cases) {
       val expected = SymptomDraft(case.types, case.strengths, case.date, case.time, case.transcript)
       assertEquals(case.transcript, expected, parseSpokenSymptom(case.transcript, locale, now))
@@ -406,6 +407,14 @@ class SpokenSymptomParserTest {
             Case("nausées à 9h 30 ou 10h", listOf(NAUSEA)),
             Case("nausées entre 7 et 8 heures du matin", listOf(NAUSEA)),
             Case("nausées avant-hier de 9h à 10h", listOf(NAUSEA), date = today.minusDays(2)),
+            // In words too
+            Case("nausées hier de dix-sept à dix-huit heures", listOf(NAUSEA), date = yesterday),
+            Case(
+                "nausées hier de vingt et une à vingt-deux heures",
+                listOf(NAUSEA),
+                date = yesterday,
+            ),
+            Case("nausées hier à dix-sept heures ou dix-huit", listOf(NAUSEA), date = yesterday),
             // "à" before a time says the time, not a range from the strength
             Case(
                 "mal à la tête 7 sur 10 à 10h",
@@ -478,6 +487,16 @@ class SpokenSymptomParserTest {
             Case("nausées il y a", listOf(NAUSEA)),
             Case("je ne me sens pas très bien"),
         ),
+    )
+  }
+
+  @Test
+  fun french_aRangeOfDurationsInWords_isNoTime_onceItsSecondEndHasCome() {
+    // At 20:00, 18:00 has come: "à dix-huit heures" alone would be a time
+    check(
+        Locale.FRENCH,
+        listOf(Case("nausées il y a dix-sept à dix-huit heures", listOf(NAUSEA))),
+        now = today.atTime(20, 0).atZone(ZoneId.of("Europe/Zurich")),
     )
   }
 
