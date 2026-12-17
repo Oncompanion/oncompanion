@@ -80,6 +80,7 @@ import com.github.se.oncompanion.ui.common.LocalDateTimeFormats
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.showKeyboard
 import com.github.se.oncompanion.ui.showNavigationBar
+import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.DarkLakeColors
 import com.github.se.oncompanion.ui.theme.LightLakeColors
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
@@ -1729,6 +1730,42 @@ class PrescriptionFormScreenTest {
     assertEquals(Spacing.lg.value, (confirm.left - reject.right).value, 1f)
   }
 
+  /**
+   * Fails if a label of Reject or Confirm breaks inside a word: on a narrow phone at the largest
+   * font, "Confirm prescription" may take two lines, but never "prescriptio / n".
+   */
+  private fun assertRejectAndConfirmKeepTheirWordsWhole() {
+    for (label in listOf(R.string.prescription_reject, R.string.prescription_confirm_save)) {
+      val layout =
+          composeTestRule
+              .onNodeWithText(context.getString(label), useUnmergedTree = true)
+              .textLayout()
+      val text = layout.layoutInput.text.text
+      for (line in 0 until layout.lineCount - 1) {
+        val end = layout.getLineEnd(line)
+        val atASpace = text[end - 1].isWhitespace() || text.getOrNull(end)?.isWhitespace() == true
+        assertTrue("$text breaks inside a word", atASpace)
+      }
+    }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(fontScale = 2f)
+  fun reviewing_atTheLargestFont_rejectGoesAboveConfirm_wordsWhole_aboveTheNavigationBar() {
+    setContent(toConfirm)
+    val bar = with(composeTestRule.density) { 48.dp.roundToPx() }
+    composeTestRule.showNavigationBar(Insets.of(0, 0, 0, bar))
+    assertRejectAndConfirmKeepTheirWordsWhole()
+    val reject = node(C.Tag.prescription_form_reject_button).getUnclippedBoundsInRoot()
+    val confirm = node(C.Tag.prescription_form_save_button).getUnclippedBoundsInRoot()
+    val screen = composeTestRule.onRoot().getUnclippedBoundsInRoot()
+    assertTrue("Reject above Confirm", reject.bottom <= confirm.top)
+    assertEquals("as wide as Confirm", confirm.width.value, reject.width.value, 1f)
+    val barTop = screen.bottom - with(composeTestRule.density) { bar.toDp() }
+    assertTrue("Confirm above the bar", confirm.bottom <= barTop)
+  }
+
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
@@ -1736,6 +1773,7 @@ class PrescriptionFormScreenTest {
     setContent(toConfirm)
     node(C.Tag.prescription_form_reject_button).performScrollTo().assertIsFullyVisible()
     node(C.Tag.prescription_form_save_button).performScrollTo().assertIsFullyVisible()
+    assertRejectAndConfirmKeepTheirWordsWhole()
   }
 
   // ---------- Reminders ----------
