@@ -477,8 +477,9 @@ private fun spokenNumberAt(
     return 1 to it
   }
   val (length, tens) = longestAt(words, i, vocabulary.numberWords) ?: return null
-  // Only a tens word takes units after it: "quinze deux fois" is 15 and a count
-  if (tens < 10 || tens % 10 != 0) return length to tens
+  // Only a tens word from 20 on takes units after it: "quinze deux fois" is 15 and a count, and
+  // "ten five pm" two numbers
+  if (tens < 20 || tens % 10 != 0) return length to tens
   val join = anyAt(words, i + length, vocabulary.numberJoins)
   val start = i + length + join
   // Digits never join words: "vingt 2 fois" is 20 and a count

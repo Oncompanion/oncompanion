@@ -33,7 +33,8 @@ internal typealias Phrase = List<String>
  * @param fillers words that may come between the words of a symptom or ignored phrase ("feel a bit
  *   sick", "pas très faim") without changing what it says
  * @property numbers numbers said as one word; digits are always understood
- * @param numberPhrases numbers said as several words that aren't made of others ("quatre-vingts")
+ * @param numberPhrases numbers said as several words that aren't a tens word and its units
+ *   ("dix-sept", "quatre-vingts")
  * @param numberJoins what may join a tens word to its units ("vingt et une")
  * @property teensAfterTens the tens followed by 10 to 19 rather than 1 to 9 ("soixante-dix",
  *   "quatre-vingt-douze")
@@ -500,7 +501,15 @@ internal class SpokenVocabulary(
                     "huitante" to 80,
                     "nonante" to 90,
                 ),
-            numberPhrases = mapOf("quatre-vingt" to 80, "quatre-vingts" to 80),
+            // "dix" takes no units: "dix-sept" to "dix-neuf" are numbers of their own
+            numberPhrases =
+                mapOf(
+                    "dix-sept" to 17,
+                    "dix-huit" to 18,
+                    "dix-neuf" to 19,
+                    "quatre-vingt" to 80,
+                    "quatre-vingts" to 80,
+                ),
             numberJoins = listOf("et"),
             teensAfterTens = setOf(60, 80),
             outOf = listOf("sur", "/"),

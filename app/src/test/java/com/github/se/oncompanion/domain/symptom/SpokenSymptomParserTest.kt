@@ -121,6 +121,9 @@ class SpokenSymptomParserTest {
             Case("headache at nine fifteen", listOf(HEADACHE)),
             Case("nausea 6 10 am", listOf(NAUSEA)),
             Case("headache at nine five am", listOf(HEADACHE)),
+            // "ten" takes no units: "ten five pm" is two numbers too
+            Case("headache yesterday at ten five pm", listOf(HEADACHE), date = yesterday),
+            Case("pain ten nine am yesterday", listOf(PAIN), date = yesterday),
             // "5 to 10 am" could also be from 5 to 10 am: not guessed
             Case("headache at 5 to 10 am", listOf(HEADACHE)),
             // 9 pm hasn't come yet, so only 9 in the morning is possible
