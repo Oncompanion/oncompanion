@@ -71,6 +71,7 @@ import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_PHONE
 import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertNoWordIsCut
 import com.github.se.oncompanion.ui.assertOutsideTapDismisses
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.auth.signedIn
@@ -1708,6 +1709,8 @@ class PrescriptionFormScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE)
   fun reviewing_rejectAndConfirm_sitOnOneLine_aboveTheNavigationBar() {
     setContent(toConfirm)
     val bar = with(composeTestRule.density) { 48.dp.roundToPx() }
@@ -1716,6 +1719,7 @@ class PrescriptionFormScreenTest {
     val confirm = node(C.Tag.prescription_form_save_button).getUnclippedBoundsInRoot()
     assertEquals("same top", confirm.top.value, reject.top.value, 1f)
     assertEquals("same bottom", confirm.bottom.value, reject.bottom.value, 1f)
+    assertRejectAndConfirmKeepTheirWordsWhole()
   }
 
   @Test
@@ -1729,6 +1733,58 @@ class PrescriptionFormScreenTest {
     assertEquals(Spacing.lg.value, (confirm.left - reject.right).value, 1f)
   }
 
+  /** Fails if a label of Reject or Confirm breaks inside a word ("prescriptio / n"). */
+  private fun assertRejectAndConfirmKeepTheirWordsWhole() {
+    for (label in listOf(R.string.prescription_reject, R.string.prescription_confirm_save)) {
+      composeTestRule
+          .onNodeWithText(context.getString(label), useUnmergedTree = true)
+          .assertNoWordIsCut()
+    }
+  }
+
+  /**
+   * Fails unless, above a 48 dp navigation bar, Reject sits above Confirm, as wide as it, and both
+   * keep their words whole: what a bar too narrow for both side by side shows.
+   */
+  private fun assertRejectGoesAboveConfirm_aboveTheNavigationBar() {
+    setContent(toConfirm)
+    val bar = with(composeTestRule.density) { 48.dp.roundToPx() }
+    composeTestRule.showNavigationBar(Insets.of(0, 0, 0, bar))
+    assertRejectAndConfirmKeepTheirWordsWhole()
+    val reject = node(C.Tag.prescription_form_reject_button).getUnclippedBoundsInRoot()
+    val confirm = node(C.Tag.prescription_form_save_button).getUnclippedBoundsInRoot()
+    val screen = composeTestRule.onRoot().getUnclippedBoundsInRoot()
+    assertTrue("Reject above Confirm", reject.bottom <= confirm.top)
+    assertEquals("as wide as Confirm", confirm.width.value, reject.width.value, 1f)
+    val barTop = screen.bottom - with(composeTestRule.density) { bar.toDp() }
+    assertTrue("Confirm above the bar", confirm.bottom <= barTop)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE, fontScale = 2f)
+  fun reviewing_atTheLargestFont_rejectGoesAboveConfirm() =
+      assertRejectGoesAboveConfirm_aboveTheNavigationBar()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_PHONE)
+  fun reviewing_onASmallPhone_rejectGoesAboveConfirm() =
+      assertRejectGoesAboveConfirm_aboveTheNavigationBar()
+
+  @Test
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE, fontScale = 2f)
+  fun reviewing_stackedWithTheBarOnTheRight_rejectAndConfirmShareTheirEdges() {
+    setContent(toConfirm)
+    val bar = with(composeTestRule.density) { 48.dp.roundToPx() }
+    composeTestRule.showNavigationBar(Insets.of(0, 0, bar, 0))
+    val reject = node(C.Tag.prescription_form_reject_button).getUnclippedBoundsInRoot()
+    val confirm = node(C.Tag.prescription_form_save_button).getUnclippedBoundsInRoot()
+    assertTrue("stacked", reject.bottom <= confirm.top)
+    assertEquals("same left", confirm.left.value, reject.left.value, 1f)
+    assertEquals("same right", confirm.right.value, reject.right.value, 1f)
+  }
+
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = LANDSCAPE_PHONE, fontScale = 2f)
@@ -1736,6 +1792,7 @@ class PrescriptionFormScreenTest {
     setContent(toConfirm)
     node(C.Tag.prescription_form_reject_button).performScrollTo().assertIsFullyVisible()
     node(C.Tag.prescription_form_save_button).performScrollTo().assertIsFullyVisible()
+    assertRejectAndConfirmKeepTheirWordsWhole()
   }
 
   // ---------- Reminders ----------

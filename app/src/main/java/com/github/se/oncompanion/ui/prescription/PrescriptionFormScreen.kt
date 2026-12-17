@@ -7,6 +7,7 @@ package com.github.se.oncompanion.ui.prescription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -54,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -858,31 +860,71 @@ private fun FormSaveButton(
     )
     return
   }
+  val confirm =
+      @Composable { modifier: Modifier ->
+        SaveButton(
+            text = stringResource(R.string.prescription_confirm_save),
+            enabled = uiState.canSave,
+            isSaving = uiState.save == SavePhase.SAVING && !uiState.isConfirmingRejection,
+            onClick = onSave,
+            testTag = C.Tag.prescription_form_save_button,
+            savingTestTag = C.Tag.prescription_form_saving,
+            modifier = modifier,
+            icon = check,
+        )
+      }
   // A prescription a caregiver added: Reject next to Confirm, which saves and confirms it
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    LakeButton(
-        text = stringResource(R.string.prescription_reject),
-        onClick = onReject,
-        style = LakeButtonStyle.Outlined,
-        enabled = uiState.save == SavePhase.EDITING,
+  BoxWithConstraints {
+    // The room counted at the normal font size: a small phone or a large font needs a wider bar.
+    // Too narrow, Reject goes above Confirm, which keeps the bottom
+    if (maxWidth / LocalDensity.current.fontScale < REJECT_BESIDE_CONFIRM_MIN_WIDTH) {
+      Column {
+        // The same side insets as Save, so the two edges line up when the bar is on the side
+        RejectButton(
+            uiState,
+            onReject,
+            Modifier.fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+                .padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.md),
+        )
+        confirm(Modifier)
+      }
+    } else {
+      Row(verticalAlignment = Alignment.CenterVertically) {
         // The same bottom insets as Save, so both sit on one line above the navigation bar. Only
         // the bottom: held sideways, the bar's side is already cleared by the screen
-        modifier =
+        RejectButton(
+            uiState,
+            onReject,
             Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                .padding(start = Spacing.lg, top = Spacing.md, bottom = Spacing.xl)
-                .testTag(C.Tag.prescription_form_reject_button),
-    )
-    SaveButton(
-        text = stringResource(R.string.prescription_confirm_save),
-        enabled = uiState.canSave,
-        isSaving = uiState.save == SavePhase.SAVING && !uiState.isConfirmingRejection,
-        onClick = onSave,
-        testTag = C.Tag.prescription_form_save_button,
-        savingTestTag = C.Tag.prescription_form_saving,
-        modifier = Modifier.weight(1f),
-        icon = check,
-    )
+                .padding(start = Spacing.lg, top = Spacing.md, bottom = Spacing.xl),
+        )
+        confirm(Modifier.weight(1f))
+      }
+    }
   }
+}
+
+/**
+ * The narrowest bar, at the normal font size, that holds Reject beside "Confirm prescription"
+ * without breaking a word: a 360 dp phone does, a 320 dp one doesn't.
+ */
+private val REJECT_BESIDE_CONFIRM_MIN_WIDTH = 340.dp
+
+/** Reject, beside or above Confirm on a prescription a caregiver added. */
+@Composable
+private fun RejectButton(
+    uiState: PrescriptionFormUiState,
+    onReject: () -> Unit,
+    modifier: Modifier,
+) {
+  LakeButton(
+      text = stringResource(R.string.prescription_reject),
+      onClick = onReject,
+      style = LakeButtonStyle.Outlined,
+      enabled = uiState.save == SavePhase.EDITING,
+      modifier = modifier.testTag(C.Tag.prescription_form_reject_button),
+  )
 }
 
 /**
