@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -25,6 +26,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.testing.TestNavHostController
@@ -231,7 +234,7 @@ class EventsScreenTest {
 
     val card = C.Tag.eventCard(yoga.id)
     composeTestRule.onNodeWithTag(card).assertIsDisplayed()
-    assertTextInside("Oct 3, 2026 · 10:00 AM", card)
+    assertTextInside("Oct 3, 2026 · 10:00\u00A0AM", card)
     assertTextInside(yoga.place, card)
     assertTextInside(yoga.title, card)
     // The card stays short: what the event is about is for its detail
@@ -405,6 +408,30 @@ class EventsScreenTest {
       composeTestRule.onNodeWithTag(tag).assertIsDisplayed()
       composeTestRule.assertNoTextIsClipped()
     }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE, fontScale = 2f)
+  fun aCardsTime_isNeverSplitOverTwoLines_withLargeText() {
+    setContent(EventsUiState(events = listOf(yoga), isLoading = false))
+
+    val layouts = mutableListOf<TextLayoutResult>()
+    composeTestRule
+        .onNode(
+            hasText("10:00", substring = true) and
+                hasAnyAncestor(hasTestTag(C.Tag.eventCard(yoga.id))),
+            useUnmergedTree = true,
+        )
+        .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    val layout = layouts.single()
+    val text = layout.layoutInput.text.text
+    val lines =
+        (0 until layout.lineCount).map {
+          text.substring(layout.getLineStart(it), layout.getLineEnd(it)).trim()
+        }
+    // The line wraps at this size: the break goes before the time, never inside it
+    assertEquals(listOf("Oct 3, 2026 ·", "10:00\u00A0AM"), lines)
   }
 
   @Test

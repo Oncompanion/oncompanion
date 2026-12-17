@@ -1,4 +1,5 @@
 // Co-authored-by: Codex <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.common
 
@@ -60,6 +61,15 @@ internal class DateTimeFormats(
   /** Formats an already-local date and time for an on-screen label. */
   fun dateTime(value: LocalDateTime): String =
       "${date(value.toLocalDate())} · ${time(value.toLocalTime())}"
+
+  /** [time], which no line break splits into "4:30" and "PM". */
+  fun timeUnbroken(value: LocalTime): String = time(value).replace(' ', '\u00A0')
+
+  /** [dateTime], where only the time is kept on one line: the date may still wrap. */
+  fun dateTimeUnbroken(value: LocalDateTime): String {
+    val time = value.toLocalTime()
+    return dateTime(value).replace(time(time), timeUnbroken(time))
+  }
 
   /** Uses the same clock pattern for components that format temporal values directly. */
   fun clockFormatter(): DateTimeFormatter = if (is24Hour) clock24 else clock12
