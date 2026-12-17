@@ -20,6 +20,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.navigation.NavHostController
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.espresso.Espresso
@@ -38,12 +40,17 @@ import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.model.user.UserProfileRepositoryProvider
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.PHONE
+import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_PHONE
+import com.github.se.oncompanion.ui.assertIsAboveKeyboard
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertReadAsList
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.navigation.NavigationActions
 import com.github.se.oncompanion.ui.navigation.Screen
+import com.github.se.oncompanion.ui.showKeyboard
 import com.github.se.oncompanion.ui.symptom.AddSymptomError
 import com.github.se.oncompanion.ui.symptom.AddSymptomUiState
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
@@ -61,6 +68,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -292,6 +300,25 @@ class CheckInSheetTest {
     Espresso.pressBack()
     composeTestRule.runOnIdle { assertEquals(emptyList<String>(), calls) }
     node(C.Tag.overview_check_in_sheet).assertExists()
+  }
+
+  @Test
+  @Config(qualifiers = PHONE)
+  fun aSwipeDown_closesTheSheet_exceptWhileSaving() {
+    val swipeDown = {
+      node(C.Tag.overview_check_in_sheet_symptoms).performTouchInput {
+        swipeDown(endY = bottom + 1_000f)
+      }
+      composeTestRule.waitForIdle()
+    }
+    showSheet(nausea.copy(save = SavePhase.SAVING))
+    swipeDown()
+    assertEquals(emptyList<String>(), calls)
+    node(C.Tag.overview_check_in_sheet_save).assertIsDisplayed()
+
+    showSheet(nausea)
+    swipeDown()
+    assertEquals(listOf("close"), calls)
   }
 
   @Test
@@ -594,6 +621,99 @@ class CheckInSheetTest {
       UserProfileRepositoryProvider.repository = originalProfiles
       SpeechRecognizerProvider.reset()
     }
+  }
+
+  // ----- Picking symptoms -----
+
+  /**
+   * Where each tile is on the screen, and how tall the sheet is, in px: it stands on the bottom of
+   * the screen, so its top moves only with its height.
+   */
+  private fun places(): Map<String, Any> =
+      SymptomType.entries.associate { it.name to tile(it).fetchSemanticsNode().positionOnScreen } +
+          ("sheet" to node(C.Tag.overview_check_in_sheet).fetchSemanticsNode().size.height)
+
+  /** Taps [type] in the open sheet and checks that neither the sheet nor a tile moved. */
+  private fun assertStillAfterTapping(type: SymptomType) {
+    tile(type).performScrollTo()
+    val before = places()
+    tile(type).performClick()
+    composeTestRule.waitForIdle()
+    assertEquals("after tapping $type", before, places())
+  }
+
+  private fun openEmptySheet() {
+    overview()
+    node(C.Tag.overview_check_in_more).performScrollTo().performClick()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE)
+  fun pickingThenUnpickingSymptoms_movesNeitherTheSheetNorTheTiles() {
+    openEmptySheet()
+    val picks = listOf(SymptomType.NAUSEA, SymptomType.PAIN, SymptomType.OTHER)
+
+    val saveTop = composeTestRule.yOf(C.Tag.overview_check_in_sheet_save)
+    assertStillAfterTapping(SymptomType.NAUSEA)
+    // Save stands at the bottom of the sheet, not right under the note
+    assertEquals(saveTop, composeTestRule.yOf(C.Tag.overview_check_in_sheet_save))
+    picks.drop(1).forEach(::assertStillAfterTapping)
+    picks.forEach { tile(it).assertIsOn() }
+    picks.forEach(::assertStillAfterTapping)
+    picks.forEach { tile(it).assertIsOff() }
+  }
+
+  /**
+   * Where the sheet has to scroll: unpicks the only symptom from as far down as the last row of
+   * tiles can still be tapped, where there is the least left to scroll once its strength is gone.
+   */
+  private fun assertStillWhenUnpickingScrolledDown() {
+    openEmptySheet()
+    assertStillAfterTapping(SymptomType.OTHER)
+    node(C.Tag.overview_check_in_sheet_save).performScrollTo().assertIsFullyVisible()
+
+    assertStillAfterTapping(SymptomType.OTHER)
+    node(C.Tag.overview_check_in_sheet_save).performScrollTo().assertIsFullyVisible()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_PHONE)
+  fun onASmallPhone_scrolledDown_unpickingLeavesTheTilesInPlace() =
+      assertStillWhenUnpickingScrolledDown()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun sideways_scrolledDown_unpickingLeavesTheTilesInPlace() =
+      assertStillWhenUnpickingScrolledDown()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE, fontScale = 2f)
+  fun at200PercentText_scrolledDown_unpickingLeavesTheTilesInPlace() =
+      assertStillWhenUnpickingScrolledDown()
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE)
+  fun closingTheKeyboard_afterUnpicking_scrollsBackToTheTitle() {
+    val keyboard = 900
+    openEmptySheet()
+    tile(SymptomType.NAUSEA).performClick()
+    val before = places()
+    val extra = listOf(SymptomType.PAIN, SymptomType.OTHER)
+    (extra + extra).forEach { tile(it).performScrollTo().performClick() }
+
+    composeTestRule.showKeyboard(keyboard, tile(SymptomType.NAUSEA))
+    val save = node(C.Tag.overview_check_in_sheet_save).performScrollTo()
+    save.assertIsAboveKeyboard(keyboard)
+    assertNotEquals(before, places())
+    composeTestRule.showKeyboard(0, tile(SymptomType.NAUSEA))
+
+    assertEquals(before, places())
+    node(C.Tag.overview_check_in_sheet_close).assertIsFullyVisible()
   }
 
   // ----- Large text and landscape -----
