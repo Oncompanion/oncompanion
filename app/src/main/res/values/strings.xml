@@ -1515,6 +1515,12 @@
     <string name="circle_sheet_nothing_today">Nothing new from your circle today.</string>
     <string name="circle_sheet_today">Today</string>
     <string name="circle_sheet_yesterday">Yesterday</string>
+    <!-- The ✕ on a card of the "Your circle" sheet, for screen readers; %1$s: who and when, e.g. "Marc · 09:30 · added" -->
+    <string name="circle_sheet_clear_one">Clear: %1$s</string>
+    <string name="circle_sheet_clear_all">Clear all</string>
+    <string name="circle_sheet_clear_all_title">Clear all from your circle?</string>
+    <string name="circle_sheet_clear_all_message">These notifications leave the list. Nothing they\'re about is deleted.</string>
+    <string name="circle_sheet_clear_all_cancel">Cancel</string>
     <string name="circle_sheet_nobody_message">Add a relative, friend or nurse so they can follow your care. You choose what each person can see.</string>
     <string name="circle_sheet_add_someone">Add someone you trust</string>
     <!-- The care circle button in the Overview header that opens the "Your circle" sheet: what screen readers say -->

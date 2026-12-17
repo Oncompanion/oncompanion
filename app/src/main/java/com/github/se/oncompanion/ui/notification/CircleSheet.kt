@@ -4,6 +4,7 @@
 package com.github.se.oncompanion.ui.notification
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -22,8 +24,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -32,6 +38,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -39,10 +46,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.se.oncompanion.R
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.ClearedNotifications
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.CardLink
+import com.github.se.oncompanion.ui.common.DialogTags
 import com.github.se.oncompanion.ui.common.LINK_HEIGHT
 import com.github.se.oncompanion.ui.common.LakeButton
+import com.github.se.oncompanion.ui.common.LakeDialog
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeSheet
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
@@ -108,7 +119,7 @@ internal fun CircleSheetScreen(
       marking.cancel()
     }
   }
-  CircleSheetContent(uiState, onManage, onAddSomeone, onOpen, viewModel::retry)
+  CircleSheetContent(uiState, onManage, onAddSomeone, onOpen, viewModel::retry, viewModel::clear)
 }
 
 /**
@@ -123,6 +134,7 @@ internal fun CircleSheetContent(
     onAddSomeone: () -> Unit,
     onOpen: (String) -> Unit,
     onRetry: () -> Unit,
+    onClear: (List<CircleNotification>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
   val scroll = rememberScrollState()
@@ -159,7 +171,7 @@ internal fun CircleSheetContent(
                 modifier = Modifier.testTag(C.Tag.circle_sheet_error),
             )
         CircleSheetUiState.NobodyYet -> NobodyYet(onAddSomeone)
-        is CircleSheetUiState.Circle -> Circle(uiState, onOpen)
+        is CircleSheetUiState.Circle -> Circle(uiState, onOpen, onClear)
       }
     }
   }
@@ -187,10 +199,15 @@ private fun TitleAndManage(onManage: () -> Unit) {
 
 /**
  * The circle's members, then its notifications by day (design: M3, "Care circle · Note and
- * prescription").
+ * prescription"). Each card clears with its ✕, and all the cards shown with "Clear all", after the
+ * patient confirms (design: M3, "Overview · Patient · Care circle · Many · Clear all?").
  */
 @Composable
-private fun Circle(circle: CircleSheetUiState.Circle, onOpen: (String) -> Unit) {
+private fun Circle(
+    circle: CircleSheetUiState.Circle,
+    onOpen: (String) -> Unit,
+    onClear: (List<CircleNotification>) -> Unit,
+) {
   val colors = MaterialTheme.colorScheme
   // "Marc, Sophie · Julie invited": who can follow the patient's care
   val invited =
@@ -217,20 +234,65 @@ private fun Circle(circle: CircleSheetUiState.Circle, onOpen: (String) -> Unit) 
     )
   }
   val formats = displayDateTimeFormats()
-  circle.days.forEach { day ->
-    Text(
-        text =
-            when (day.date) {
-              circle.today -> stringResource(R.string.circle_sheet_today)
-              circle.today.minusDays(1) -> stringResource(R.string.circle_sheet_yesterday)
-              else -> formats.date(day.date)
-            },
-        // A group header in a list (DESIGN.md)
-        style = MaterialTheme.typography.titleSmall,
-        color = colors.onSurface,
-        modifier = Modifier.semantics { heading() },
+  val shown = circle.days.flatMap { day -> day.cards.map { it.notification } }
+  // The cards on screen when "Clear all" was tapped, while its dialog asks: a card arriving
+  // meanwhile wasn't seen, so it stays
+  var clearing by rememberSaveable { mutableStateOf<List<String>?>(null) }
+  circle.days.forEachIndexed { index, day ->
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(
+          text =
+              when (day.date) {
+                circle.today -> stringResource(R.string.circle_sheet_today)
+                circle.today.minusDays(1) -> stringResource(R.string.circle_sheet_yesterday)
+                else -> formats.date(day.date)
+              },
+          // A group header in a list (DESIGN.md)
+          style = MaterialTheme.typography.titleSmall,
+          color = colors.onSurface,
+          modifier = Modifier.weight(1f).semantics { heading() },
+      )
+      if (index == 0) {
+        // An action, not a link to another screen: its text alone, without a chevron
+        Text(
+            text = stringResource(R.string.circle_sheet_clear_all),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.lakeColors.primaryText,
+            modifier =
+                Modifier.clip(MaterialTheme.shapes.medium)
+                    .clickable(role = Role.Button) {
+                      clearing = shown.map(ClearedNotifications::key)
+                    }
+                    .heightIn(min = LINK_HEIGHT)
+                    .wrapContentHeight()
+                    .padding(horizontal = Spacing.xs)
+                    .testTag(C.Tag.circle_sheet_clear_all),
+        )
+      }
+    }
+    day.cards.forEach { card ->
+      CircleNotificationCard(card, onOpen, { onClear(listOf(card.notification)) })
+    }
+  }
+  clearing?.let { keys ->
+    LakeDialog(
+        title = stringResource(R.string.circle_sheet_clear_all_title),
+        message = stringResource(R.string.circle_sheet_clear_all_message),
+        confirmLabel = stringResource(R.string.circle_sheet_clear_all),
+        cancelLabel = stringResource(R.string.circle_sheet_clear_all_cancel),
+        onConfirm = {
+          // Only cards shown: a deletion not shown yet still shows once it reaches the phone
+          onClear(shown.filter { ClearedNotifications.key(it) in keys })
+          clearing = null
+        },
+        onCancel = { clearing = null },
+        tags =
+            DialogTags(
+                dialog = C.Tag.circle_sheet_clear_all_dialog,
+                confirm = C.Tag.circle_sheet_clear_all_confirm,
+                cancel = C.Tag.circle_sheet_clear_all_cancel,
+            ),
     )
-    day.cards.forEach { CircleNotificationCard(it, onOpen) }
   }
 }
 

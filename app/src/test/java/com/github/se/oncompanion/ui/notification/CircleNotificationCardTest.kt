@@ -143,6 +143,7 @@ class CircleNotificationCardTest {
                     prescription?.let(CircleItem::OfPrescription),
                 ),
                 { opened += it },
+                onClear = {},
             )
           }
         }
@@ -170,6 +171,7 @@ class CircleNotificationCardTest {
                   item,
               ),
               { opened += it },
+              onClear = {},
           )
         }
       }
@@ -349,6 +351,7 @@ class CircleNotificationCardTest {
                   CircleItem.OfNote(longNote),
               ),
               { opened += it },
+              onClear = {},
           )
         }
       }
@@ -407,7 +410,7 @@ class CircleNotificationCardTest {
       OncompanionTheme {
         CompositionLocalProvider(LocalDateTimeFormats provides formats) {
           Column(Modifier.verticalScroll(rememberScrollState())) {
-            for (card in cards) CircleNotificationCard(card, { opened += it })
+            for (card in cards) CircleNotificationCard(card, { opened += it }, onClear = {})
           }
         }
       }
@@ -661,7 +664,7 @@ class CircleNotificationCardTest {
                 Modifier.fillMaxSize().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-              for (card in cards) CircleNotificationCard(card, {})
+              for (card in cards) CircleNotificationCard(card, {}, onClear = {})
             }
           }
         }
@@ -691,6 +694,7 @@ class CircleNotificationCardTest {
             CircleNotificationCard(
                 CircleCard(notification.copy(kind = kind, itemId = "x"), LocalTime.NOON, null),
                 { opened += it },
+                onClear = {},
             )
           }
           CircleNotificationCard(
@@ -700,6 +704,7 @@ class CircleNotificationCardTest {
                   CircleItem.NotePending,
               ),
               { opened += it },
+              onClear = {},
           )
         }
       }
@@ -778,6 +783,7 @@ class CircleNotificationCardTest {
                     CircleItem.OfPrescription(prescription(confirmation).copy(id = item)),
                 ),
                 {},
+                onClear = {},
             )
           }
         }

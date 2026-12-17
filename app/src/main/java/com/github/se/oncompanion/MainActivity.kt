@@ -21,6 +21,8 @@ import com.github.se.oncompanion.model.hospital.HospitalRepositoryProvider
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsPreferences
 import com.github.se.oncompanion.model.medication.SeenPrescriptionsProvider
 import com.github.se.oncompanion.model.medication.scan.ScanNoticeSettingsProvider
+import com.github.se.oncompanion.model.notification.ClearedNotificationsPreferences
+import com.github.se.oncompanion.model.notification.ClearedNotificationsProvider
 import com.github.se.oncompanion.model.planning.PlanningViewRepositoryPreferences
 import com.github.se.oncompanion.model.planning.PlanningViewRepositoryProvider
 import com.github.se.oncompanion.model.reminder.ReminderNotifications
@@ -62,6 +64,9 @@ class MainActivity : AppCompatActivity() {
     // Which accepted prescriptions a caregiver closed is kept on the phone
     SeenPrescriptionsProvider.store =
         SeenPrescriptionsPreferences(getSharedPreferences("seen_prescriptions", MODE_PRIVATE))
+    // So are the "Your circle" notifications the patient cleared, which sign-out forgets
+    ClearedNotificationsProvider.store =
+        ClearedNotificationsPreferences(getSharedPreferences("cleared_notifications", MODE_PRIVATE))
     // So are the symptoms summary cards the patient dismissed on the Overview
     DismissedSummaryCardsProvider.store =
         DismissedSummaryCardsPreferences(

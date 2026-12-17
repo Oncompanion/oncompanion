@@ -58,7 +58,8 @@ enum class SignOutState {
  * @param scope survives disposal of the screen that started sign-out
  * @param timeoutMillis bounds synchronization and individual cleanup stages
  * @param reminders cancels the account's tracked alarms and receipts
- * @param caregiverCaches forgets local caregiver activity IDs after listeners stop
+ * @param caregiverCaches forgets local care-circle activity IDs after listeners stop: the
+ *   caregiver's, and the "Your circle" notifications the patient cleared
  * @param rejectedWrites the shared counter reset after cleanup, independently of the snackbar
  */
 class SignOut(

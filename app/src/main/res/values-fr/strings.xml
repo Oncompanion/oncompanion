@@ -1286,6 +1286,11 @@
     <string name="circle_sheet_invited">Invitations\u00A0: %1$s</string>
     <string name="circle_sheet_today">Aujourd’hui</string>
     <string name="circle_sheet_yesterday">Hier</string>
+    <string name="circle_sheet_clear_one">Effacer\u00A0: %1$s</string>
+    <string name="circle_sheet_clear_all">Tout effacer</string>
+    <string name="circle_sheet_clear_all_title">Tout effacer de votre cercle\u202F?</string>
+    <string name="circle_sheet_clear_all_message">Ces notifications quittent la liste. Rien de ce qu’elles concernent n’est supprimé.</string>
+    <string name="circle_sheet_clear_all_cancel">Annuler</string>
     <string name="circle_sheet_nothing_today">Rien de nouveau dans votre cercle aujourd’hui.</string>
     <string name="circle_sheet_nobody_message">Ajoutez un membre de votre famille, un ami ou une personne de l’équipe infirmière pour lui permettre de suivre vos soins. Vous choisissez ce que chaque personne peut voir.</string>
     <string name="circle_sheet_add_someone">Ajouter quelqu’un de confiance</string>

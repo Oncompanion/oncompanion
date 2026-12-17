@@ -940,9 +940,16 @@ object C {
     const val circle_sheet_seats = "circle_sheet_seats"
     const val circle_sheet_add_someone = "circle_sheet_add_someone"
     const val circle_sheet_nothing_today = "circle_sheet_nothing_today"
+    const val circle_sheet_clear_all = "circle_sheet_clear_all"
+    const val circle_sheet_clear_all_dialog = "circle_sheet_clear_all_dialog"
+    const val circle_sheet_clear_all_confirm = "circle_sheet_clear_all_confirm"
+    const val circle_sheet_clear_all_cancel = "circle_sheet_clear_all_cancel"
 
     /** The card of the "Your circle" notification with this ID. */
     fun circleSheetCard(notificationId: String) = "circle_sheet_card_$notificationId"
+
+    /** The ✕ that clears the card of the notification with this ID from the sheet. */
+    fun circleSheetClear(notificationId: String) = "circle_sheet_clear_$notificationId"
 
     /** What opens the item of the notification with this ID: its link, or a symptom's row. */
     fun circleSheetOpen(notificationId: String) = "circle_sheet_open_$notificationId"

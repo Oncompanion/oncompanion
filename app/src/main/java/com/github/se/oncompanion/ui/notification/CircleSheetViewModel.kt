@@ -19,6 +19,8 @@ import com.github.se.oncompanion.model.carecircle.CareCircleRepository
 import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.common.keepUntilExpired
 import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.ClearedNotifications
+import com.github.se.oncompanion.model.notification.ClearedNotificationsProvider
 import com.github.se.oncompanion.model.notification.NotificationAction
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.notification.NotificationRepository
@@ -159,6 +161,7 @@ val CircleSheetUiState.lakeBoat: BoatTone?
  * closed. The open sheet marks what it shows seen with [markSeenWhileShown].
  *
  * @param clock the time zone the days and times are shown in, and the day the sheet calls "Today"
+ * @param cleared the notifications each account cleared from the sheet, which it no longer shows
  */
 class CircleSheetViewModel(
     private val notificationRepository: NotificationRepository =
@@ -170,6 +173,7 @@ class CircleSheetViewModel(
     private val items: ObserveCircleItems = ObserveCircleItems(),
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
     private val clock: Clock = Clock.systemDefaultZone(),
+    private val cleared: ClearedNotifications = ClearedNotificationsProvider.store,
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow<CircleSheetUiState>(CircleSheetUiState.Loading)
@@ -184,6 +188,9 @@ class CircleSheetViewModel(
 
   /** What the sheet shows that is still unseen, and whose it is; `null` when it shows none. */
   private val unseenOnScreen = MutableStateFlow<UnseenOnScreen?>(null)
+
+  /** Whose circle the sheet shows; `null` while it shows none. */
+  private var shownUid: String? = null
 
   /** The day the sheet calls "Today", kept right by [followToday]. */
   private val today = MutableStateFlow(LocalDate.now(clock))
@@ -209,6 +216,16 @@ class CircleSheetViewModel(
     notificationRepository.markSeenWhileShown(unseenOnScreen)
   }
 
+  /**
+   * Clears [notifications] from the sheet, for the account whose circle it shows: they leave it,
+   * and the dot with them. Clearing marks nothing seen: the tab that lists their item still does.
+   * Does nothing while it shows no circle.
+   */
+  fun clear(notifications: List<CircleNotification>) {
+    val uid = shownUid ?: return
+    cleared.clear(uid, notifications)
+  }
+
   /** Reads everything again after an [CircleSheetUiState.Error]. */
   fun retry() {
     observe()
@@ -226,14 +243,20 @@ class CircleSheetViewModel(
             .map { it?.uid }
             .distinctUntilChanged()
             // Until the new account's circle is read, nothing on screen is theirs
-            .onEach { unseenOnScreen.value = null }
+            .onEach {
+              unseenOnScreen.value = null
+              shownUid = null
+            }
             .flatMapLatest { uid ->
               if (uid == null) flowOf(CircleSheetUiState.Error)
               // Caught for this account only: the next one signed in still reads its own circle
               else
                   circleOf(uid)
                       .catch { emit(failed("Couldn't read the circle", it)) }
-                      .onEach { unseenOnScreen.value = it.unseenOf(uid) }
+                      .onEach {
+                        unseenOnScreen.value = it.unseenOf(uid)
+                        shownUid = uid.takeIf { _ -> it is CircleSheetUiState.Circle }
+                      }
             }
             .collect { _uiState.value = it }
       } catch (e: CancellationException) {
@@ -265,8 +288,15 @@ class CircleSheetViewModel(
             it.expiresAt
           },
           today,
-      ) { (notifications, items), members, invites, today ->
-        toUiState(notifications, members, invites, items, today)
+          cleared.observe(uid),
+      ) { (notifications, items), members, invites, today, cleared ->
+        toUiState(
+            notifications.filterNot { ClearedNotifications.key(it) in cleared },
+            members,
+            invites,
+            items,
+            today,
+        )
       }
 
   /**
