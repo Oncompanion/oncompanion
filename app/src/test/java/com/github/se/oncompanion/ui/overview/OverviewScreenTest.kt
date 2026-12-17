@@ -57,6 +57,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -1887,6 +1888,23 @@ class OverviewScreenTest {
     composeTestRule.waitForIdle()
     assertEquals(top, sheet.getUnclippedBoundsInRoot().top)
     lastCard().assertIsDisplayed()
+  }
+
+  @Test
+  @Config(qualifiers = "w320dp-h640dp")
+  fun aLongCircleSheet_closesWithASwipeDown_onItsCards_orOnItsTitle() {
+    openALongCircleSheet()
+    val sheet = composeTestRule.onNodeWithTag(C.Tag.circle_sheet)
+    // From the middle, on the cards: their list is at its top, so the sheet takes the swipe
+    sheet.performTouchInput { swipeDown(startY = centerY, endY = bottom) }
+    composeTestRule.waitForIdle()
+    sheet.assertDoesNotExist()
+
+    composeTestRule.onNodeWithTag(C.Tag.circle_button).performClick()
+    // From its top, on the title, which doesn't scroll
+    sheet.performTouchInput { swipeDown() }
+    composeTestRule.waitForIdle()
+    sheet.assertDoesNotExist()
   }
 
   @Test
