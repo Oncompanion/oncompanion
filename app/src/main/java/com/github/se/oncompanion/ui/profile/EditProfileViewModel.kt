@@ -255,7 +255,7 @@ class EditProfileViewModel(
       try {
         val updated = updatedProfile(original, state)
         profileRepository.updateProfile(updated)
-        if (updated.role == Role.PATIENT) updateNameInCircle(updated)
+        updateNameInCircle(updated)
         if (attempt == generation && authRepository.currentUser?.uid == original.uid) {
           _uiState.value = _uiState.value.copy(save = SavePhase.SAVED)
         }
@@ -275,6 +275,8 @@ class EditProfileViewModel(
    * failure here doesn't undo it, nor show as a failed save.
    */
   private suspend fun updateNameInCircle(saved: UserProfile) {
+    // A caregiver has no circle of their own
+    if (saved.role != Role.PATIENT) return
     try {
       inviteRepository.updateOwnerFirstName(saved.uid, saved.firstName)
     } catch (e: CancellationException) {

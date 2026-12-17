@@ -7,6 +7,7 @@ package com.github.se.oncompanion.ui.profile
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.CareCircleInvite
+import com.github.se.oncompanion.model.carecircle.CareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.CareCircleMemberDetails
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
@@ -26,6 +27,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -214,6 +216,29 @@ class EditProfileViewModelTest {
     advanceUntilIdle()
     assertEquals("Alexa", profiles.profiles[original.uid]?.firstName)
     assertEquals(SavePhase.SAVED, vm.uiState.value.save)
+    assertFalse(vm.uiState.value.saveFailed)
+  }
+
+  @Test
+  fun anAccountChangeWhileTheCircleIsUpdated_isNotAFailedSave() = runTest {
+    signIn()
+    val stuck =
+        object : CareCircleInviteRepository by invites {
+          override suspend fun updateOwnerFirstName(ownerUid: String, firstName: String) =
+              awaitCancellation()
+        }
+    val vm = EditProfileViewModel(auth, repository, clock, stuck)
+    advanceUntilIdle()
+    vm.onFirstNameChange("Alexa")
+    vm.saveProfile()
+    advanceUntilIdle()
+    assertEquals(SavePhase.SAVING, vm.uiState.value.save)
+
+    auth.signOut()
+    advanceUntilIdle()
+
+    assertEquals("Alexa", profiles.profiles[original.uid]?.firstName)
+    assertEquals(EditProfileStatus.SIGNED_OUT, vm.uiState.value.status)
     assertFalse(vm.uiState.value.saveFailed)
   }
 
