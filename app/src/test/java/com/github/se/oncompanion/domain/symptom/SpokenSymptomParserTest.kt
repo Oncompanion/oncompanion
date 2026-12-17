@@ -15,6 +15,7 @@ import com.github.se.oncompanion.model.symptom.SymptomType.SLEEP_PROBLEMS
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -39,7 +40,7 @@ class SpokenSymptomParserTest {
       val time: LocalTime? = null,
   )
 
-  private fun check(locale: Locale, cases: List<Case>) {
+  private fun check(locale: Locale, cases: List<Case>, now: ZonedDateTime = this.now) {
     for (case in cases) {
       val expected = SymptomDraft(case.types, case.strengths, case.date, case.time, case.transcript)
       assertEquals(case.transcript, expected, parseSpokenSymptom(case.transcript, locale, now))
@@ -83,6 +84,12 @@ class SpokenSymptomParserTest {
             Case("20 minutes ago", date = today, time = at(13, 40)),
             Case("twenty minutes ago", date = today, time = at(13, 40)),
             Case("twenty five minutes ago", date = today, time = at(13, 35)),
+            Case("sixty minutes ago", date = today, time = at(13)),
+            Case("seventy minutes ago", date = today, time = at(12, 50)),
+            Case("eighty minutes ago", date = today, time = at(12, 40)),
+            Case("ninety minutes ago", date = today, time = at(12, 30)),
+            Case("90 minutes ago", date = today, time = at(12, 30)),
+            Case("twenty five hours ago", date = yesterday, time = at(13)),
             Case("headache at eleven am", listOf(HEADACHE), time = at(11)),
             Case("at 0:30", time = at(0, 30)),
             Case("at 25:00"),
@@ -104,6 +111,28 @@ class SpokenSymptomParserTest {
             Case("headache at 25 to 10 am", listOf(HEADACHE), time = at(9, 35)),
             Case("headache just past 9 am", listOf(HEADACHE), time = at(9)),
             Case("headache at ten past 1 pm", listOf(HEADACHE), time = at(13, 10)),
+            // Minutes said after the hour, in words, before "am" or "pm"
+            Case("headache at nine fifteen am", listOf(HEADACHE), time = at(9, 15)),
+            Case("headache at ten forty five am", listOf(HEADACHE), time = at(10, 45)),
+            Case("headache at ten ten am", listOf(HEADACHE), time = at(10, 10)),
+            // A time rather than a strength of 8 at 10 am
+            Case("pain eight ten am", listOf(PAIN), time = at(8, 10)),
+            Case(
+                "headache yesterday at nine twenty five pm",
+                listOf(HEADACHE),
+                emptyMap(),
+                yesterday,
+                at(21, 25),
+            ),
+            // Without "am" or "pm", in digits or under 10, they could be two numbers
+            Case("headache at nine fifteen", listOf(HEADACHE)),
+            Case("nausea 6 10 am", listOf(NAUSEA)),
+            Case("headache at 9 fifteen am", listOf(HEADACHE)),
+            Case("headache at nine 15 am", listOf(HEADACHE)),
+            Case("headache at nine five am", listOf(HEADACHE)),
+            // "ten" takes no units: "ten five pm" is two numbers too
+            Case("headache yesterday at ten five pm", listOf(HEADACHE), date = yesterday),
+            Case("pain ten nine am yesterday", listOf(PAIN), date = yesterday),
             // "5 to 10 am" could also be from 5 to 10 am: not guessed
             Case("headache at 5 to 10 am", listOf(HEADACHE)),
             // 9 pm hasn't come yet, so only 9 in the morning is possible
@@ -279,6 +308,40 @@ class SpokenSymptomParserTest {
             Case("nausées à 9 heures dix-sept", listOf(NAUSEA), time = at(9, 17)),
             Case("nausées à 10h moins vingt-cinq", listOf(NAUSEA), time = at(9, 35)),
             Case("vomi à 9h vingt-cinq fois", listOf(NAUSEA), time = at(9)),
+            Case("nausées à 9h vingt et une", listOf(NAUSEA), time = at(9, 21)),
+            Case("nausées à 9h trente et une", listOf(NAUSEA), time = at(9, 31)),
+            // Only a tens word in words takes units: these are minutes and a count
+            Case("vomi à 9 heures quinze deux fois", listOf(NAUSEA), time = at(9, 15)),
+            Case("vomi à 9h 20 deux fois", listOf(NAUSEA), time = at(9, 20)),
+            Case("vomi à 9h vingt 2 fois", listOf(NAUSEA), time = at(9, 20)),
+            // "un" or "une" after "et" can start what is said next
+            Case(
+                "nausées à 9h trente et une migraine",
+                listOf(NAUSEA, HEADACHE),
+                time = at(9, 30),
+            ),
+            Case("vomi à 9h trente et un comprimé", listOf(NAUSEA), time = at(9, 30)),
+            Case(
+                "nausées à 9h vingt et un peu de fièvre",
+                listOf(NAUSEA, FEVER),
+                time = at(9, 20),
+            ),
+            // "et" joins only "un(e)" or "onze", and only where the number can end
+            Case("vomi à 9h trente et deux heures après de la fièvre", listOf(NAUSEA, FEVER)),
+            Case("vomi à 9h trente et une heure après de la fièvre", listOf(NAUSEA, FEVER)),
+            Case("vomi à 9h vingt et trois verres d'eau", listOf(NAUSEA), time = at(9, 20)),
+            Case(
+                "nausées à 9h trente et une grosse migraine",
+                listOf(NAUSEA, HEADACHE),
+                time = at(9, 30),
+            ),
+            Case("nausées à 9h vingt et une je crois", listOf(NAUSEA), time = at(9, 21)),
+            // Not guessed when "une" could start what follows, even if it is the minutes
+            Case(
+                "nausées à 9h vingt et une avec de la fièvre",
+                listOf(NAUSEA, FEVER),
+                time = at(9, 20),
+            ),
             Case("vomi à 9 heures vingt dix fois", listOf(NAUSEA), time = at(9, 20)),
             // "moins" without minutes after it says something else
             Case("nausées à 10h moins fortes", listOf(NAUSEA), time = at(10)),
@@ -316,6 +379,19 @@ class SpokenSymptomParserTest {
             // 23:45 today hasn't come yet
             Case("nausées à 0h moins le quart", listOf(NAUSEA)),
             Case("nausées à 8 heures du soir hier", listOf(NAUSEA), emptyMap(), yesterday, at(20)),
+            // Hours said in words
+            Case("nausées hier à vingt-deux heures", listOf(NAUSEA), emptyMap(), yesterday, at(22)),
+            Case("nausées hier à dix-sept heures", listOf(NAUSEA), emptyMap(), yesterday, at(17)),
+            Case(
+                "nausées hier à vingt et une heures trente",
+                listOf(NAUSEA),
+                emptyMap(),
+                yesterday,
+                at(21, 30),
+            ),
+            Case("nausées à onze heures et quart", listOf(NAUSEA), time = at(11, 15)),
+            // A number needs "heures" to be a time, whatever its words
+            Case("nausées hier à vingt-deux", listOf(NAUSEA), date = yesterday),
             Case("nausées à 15h", listOf(NAUSEA)),
             // A day that can't be placed: no time on today either
             Case("nausées demain à 9h", listOf(NAUSEA)),
@@ -339,6 +415,14 @@ class SpokenSymptomParserTest {
             Case("nausées à 9h 30 ou 10h", listOf(NAUSEA)),
             Case("nausées entre 7 et 8 heures du matin", listOf(NAUSEA)),
             Case("nausées avant-hier de 9h à 10h", listOf(NAUSEA), date = today.minusDays(2)),
+            // In words too
+            Case("nausées hier de dix-sept à dix-huit heures", listOf(NAUSEA), date = yesterday),
+            Case(
+                "nausées hier de vingt et une à vingt-deux heures",
+                listOf(NAUSEA),
+                date = yesterday,
+            ),
+            Case("nausées hier à dix-sept heures ou dix-huit", listOf(NAUSEA), date = yesterday),
             // "à" before a time says the time, not a range from the strength
             Case(
                 "mal à la tête 7 sur 10 à 10h",
@@ -376,6 +460,15 @@ class SpokenSymptomParserTest {
             Case("il y a 2 heures 30", date = today, time = at(11, 30)),
             Case("il y a 2 heures trente", date = today, time = at(11, 30)),
             Case("il y a vingt-cinq minutes", date = today, time = at(13, 35)),
+            Case("il y a vingt et une minutes", date = today, time = at(13, 39)),
+            Case("il y a soixante-dix minutes", date = today, time = at(12, 50)),
+            Case("il y a soixante et onze minutes", date = today, time = at(12, 49)),
+            Case("il y a soixante-dix-sept minutes", date = today, time = at(12, 43)),
+            Case("il y a quatre-vingts minutes", date = today, time = at(12, 40)),
+            Case("il y a quatre-vingt-dix minutes", date = today, time = at(12, 30)),
+            Case("il y a septante minutes", date = today, time = at(12, 50)),
+            Case("il y a huitante minutes", date = today, time = at(12, 40)),
+            Case("il y a nonante minutes", date = today, time = at(12, 30)),
             Case("il y a dix-sept minutes", date = today, time = at(13, 43)),
             Case("il y a une heure quarante-cinq", date = today, time = at(12, 15)),
             Case("il y a 2 heures et 30 minutes", date = today, time = at(11, 30)),
@@ -403,6 +496,16 @@ class SpokenSymptomParserTest {
             Case("nausées il y a", listOf(NAUSEA)),
             Case("je ne me sens pas très bien"),
         ),
+    )
+  }
+
+  @Test
+  fun french_aRangeOfDurationsInWords_isNoTime_onceItsSecondEndHasCome() {
+    // At 20:00, 18:00 has come: "à dix-huit heures" alone would be a time
+    check(
+        Locale.FRENCH,
+        listOf(Case("nausées il y a dix-sept à dix-huit heures", listOf(NAUSEA))),
+        now = today.atTime(20, 0).atZone(ZoneId.of("Europe/Zurich")),
     )
   }
 
