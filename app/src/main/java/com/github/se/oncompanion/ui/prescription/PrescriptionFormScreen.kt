@@ -7,6 +7,7 @@ package com.github.se.oncompanion.ui.prescription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -79,7 +80,6 @@ import com.github.se.oncompanion.ui.common.ClickableReadOnlyField
 import com.github.se.oncompanion.ui.common.DayPickerDialog
 import com.github.se.oncompanion.ui.common.DeleteConfirmationDialog
 import com.github.se.oncompanion.ui.common.DeleteDialogTags
-import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
 import com.github.se.oncompanion.ui.common.LakeBanner
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
@@ -873,31 +873,43 @@ private fun FormSaveButton(
             icon = check,
         )
       }
-  // A prescription a caregiver added: Reject next to Confirm, which saves and confirms it. At a
-  // large font they don't fit side by side, so Reject goes above Confirm, which keeps the bottom
-  if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
-    Column {
-      RejectButton(
-          uiState,
-          onReject,
-          Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.md),
-      )
-      confirm(Modifier)
+  // A prescription a caregiver added: Reject next to Confirm, which saves and confirms it
+  BoxWithConstraints {
+    // The room counted at the normal font size: a small phone or a large font needs a wider bar.
+    // Too narrow, Reject goes above Confirm, which keeps the bottom
+    if (maxWidth / LocalDensity.current.fontScale < REJECT_BESIDE_CONFIRM_MIN_WIDTH) {
+      Column {
+        // The same side insets as Save, so the two edges line up when the bar is on the side
+        RejectButton(
+            uiState,
+            onReject,
+            Modifier.fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+                .padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.md),
+        )
+        confirm(Modifier)
+      }
+    } else {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        // The same bottom insets as Save, so both sit on one line above the navigation bar. Only
+        // the bottom: held sideways, the bar's side is already cleared by the screen
+        RejectButton(
+            uiState,
+            onReject,
+            Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                .padding(start = Spacing.lg, top = Spacing.md, bottom = Spacing.xl),
+        )
+        confirm(Modifier.weight(1f))
+      }
     }
-    return
-  }
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    // The same bottom insets as Save, so both sit on one line above the navigation bar. Only
-    // the bottom: held sideways, the bar's side is already cleared by the screen
-    RejectButton(
-        uiState,
-        onReject,
-        Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-            .padding(start = Spacing.lg, top = Spacing.md, bottom = Spacing.xl),
-    )
-    confirm(Modifier.weight(1f))
   }
 }
+
+/**
+ * The narrowest bar, at the normal font size, that holds Reject beside "Confirm prescription"
+ * without breaking a word: a 360 dp phone does, a 320 dp one doesn't.
+ */
+private val REJECT_BESIDE_CONFIRM_MIN_WIDTH = 340.dp
 
 /** Reject, beside or above Confirm on a prescription a caregiver added. */
 @Composable
