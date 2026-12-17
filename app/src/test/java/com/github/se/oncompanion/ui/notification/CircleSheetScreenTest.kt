@@ -469,8 +469,10 @@ class CircleSheetScreenTest {
   @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
   fun largestFont_onASmallPhone_keepsEveryActionReachable() {
     show(everyKind)
-    compose.onNodeWithTag(C.Tag.circle_sheet_manage).performScrollTo().assertIsFullyVisible()
+    // Above the cards, it stays in view however far they scroll
+    compose.onNodeWithTag(C.Tag.circle_sheet_manage).assertIsFullyVisible()
     assertEveryKindIsWhole()
+    compose.onNodeWithTag(C.Tag.circle_sheet_manage).assertIsFullyVisible()
   }
 
   /**
