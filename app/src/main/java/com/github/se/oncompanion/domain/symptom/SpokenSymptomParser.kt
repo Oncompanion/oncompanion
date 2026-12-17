@@ -834,7 +834,8 @@ private class SpokenWhen(
    * The minutes said at [at] right after an hour said in words at [hourAt], as in "nine fifteen
    * am", and how many words they take, or `null`. Only minutes in words from 10 on, followed by
    * "am" or "pm", are read: a transcript writes "9:15", and "6 10 am" or "nine five am" can be two
-   * numbers.
+   * numbers. "pain eight ten am" is read as 8:10 on purpose, although it could be a strength of 8
+   * at 10 am: said in words, these two numbers are most often a time.
    */
   private fun spokenMinutesAt(hourAt: Int, at: Int): Pair<Int, Int>? {
     if (words[hourAt].toIntOrNull() != null || words.getOrNull(at)?.toIntOrNull() != null) {

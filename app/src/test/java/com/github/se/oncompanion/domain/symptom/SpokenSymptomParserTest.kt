@@ -115,6 +115,8 @@ class SpokenSymptomParserTest {
             Case("headache at nine fifteen am", listOf(HEADACHE), time = at(9, 15)),
             Case("headache at ten forty five am", listOf(HEADACHE), time = at(10, 45)),
             Case("headache at ten ten am", listOf(HEADACHE), time = at(10, 10)),
+            // A time rather than a strength of 8 at 10 am
+            Case("pain eight ten am", listOf(PAIN), time = at(8, 10)),
             Case(
                 "headache yesterday at nine twenty five pm",
                 listOf(HEADACHE),
