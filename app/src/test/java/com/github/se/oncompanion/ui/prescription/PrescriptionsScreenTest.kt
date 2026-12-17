@@ -488,6 +488,13 @@ class PrescriptionsScreenTest {
                 removedUnnamed,
             ),
         )
+    // The title of a section that isn't shared, without the patient's name
+    val untitled =
+        context.getString(
+            R.string.not_shared_title,
+            "",
+            context.getString(R.string.permission_prescriptions),
+        )
     for ((state, caregiverOf, texts) in cases) {
       show(state, caregiverOf)
       composeTestRule.assertTextInside(texts.first, C.Tag.prescriptions_no_access)
@@ -496,7 +503,7 @@ class PrescriptionsScreenTest {
       composeTestRule.onNodeWithTag(C.Tag.not_shared).assertDoesNotExist()
       composeTestRule.onNodeWithTag(C.Tag.prescriptions_retry_button).assertDoesNotExist()
       composeTestRule
-          .onNode(hasText(" doesn't", substring = true), useUnmergedTree = true)
+          .onNode(hasText(untitled, substring = true), useUnmergedTree = true)
           .assertDoesNotExist()
     }
   }
@@ -1263,11 +1270,11 @@ class PrescriptionsScreenTest {
       message?.let { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
       for (patientText in
           listOf(
-              "My prescriptions",
-              "Scan a prescription or enter it manually to keep it here.",
-              "Couldn't load your prescriptions",
+              R.string.prescriptions_list_title,
+              R.string.prescriptions_empty_hint,
+              R.string.prescriptions_error_title,
           )) {
-        composeTestRule.onNodeWithText(patientText).assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(patientText)).assertDoesNotExist()
       }
       addButtons.forEach { composeTestRule.onNodeWithTag(it).assertDoesNotExist() }
     }

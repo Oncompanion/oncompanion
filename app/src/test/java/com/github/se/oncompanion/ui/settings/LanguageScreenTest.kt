@@ -1,15 +1,19 @@
 // Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Codex <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui.settings
 
+import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
@@ -28,6 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(AndroidJUnit4::class)
 class LanguageScreenTest {
   @get:Rule val compose = createComposeRule()
+  private val context: Context = ApplicationProvider.getApplicationContext()
 
   @Test
   fun modelExposesTheSavedChoiceBeforeTheFirstResume() {
@@ -64,7 +69,7 @@ class LanguageScreenTest {
     compose.onNodeWithText("Français").performClick().assertIsSelected()
     compose.onNodeWithTag(C.Tag.language_english).performClick().assertIsSelected()
     compose.onNodeWithTag(C.Tag.language_device).performClick().assertIsSelected()
-    compose.onNodeWithText("Preview").assertDoesNotExist()
+    compose.onNodeWithText(context.getString(R.string.language_preview)).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.settings_back).performClick()
     assertEquals(1, backs)
   }

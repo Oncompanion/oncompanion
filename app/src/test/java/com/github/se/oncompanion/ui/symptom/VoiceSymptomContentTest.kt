@@ -321,7 +321,9 @@ class VoiceSymptomContentTest {
             "Yesterday · 9:00 AM",
         )
     for (label in picked) compose.onNodeWithText(label).assertIsDisplayed()
-    compose.onNodeWithText("/10", substring = true).assertDoesNotExist()
+    // The end of a chip with a strength ("/10"), whatever the symptom and its strength
+    val anyStrength = string(R.string.symptom_strength_chip, "", 0).substringAfter("0")
+    compose.onNodeWithText(anyStrength, substring = true).assertDoesNotExist()
   }
 
   @Test
