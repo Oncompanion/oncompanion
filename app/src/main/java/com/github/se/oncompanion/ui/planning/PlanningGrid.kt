@@ -113,8 +113,7 @@ internal fun PlanningGrid(
   val lineHeight = with(density) { MaterialTheme.typography.labelSmall.lineHeight.toDp() }
   val minMinutes = ((lineHeight + Spacing.xxs * 2) / hourHeight * 60).roundToInt()
   val lanes = maxLanes(view, fontScale)
-  // A week's seven columns only fit the first letter of each day's name at a large font
-  val narrowNames = view == PlanningView.WEEK && fontScale >= LARGE_FONT_SCALE
+  val nameStyle = if (view == PlanningView.WEEK) weekDayNameStyle(fontScale) else TextStyle.SHORT
   val blocks =
       remember(itemsByDay, days, zoneId, lanes, minMinutes) {
         gridBlocks(itemsByDay, days, zoneId, lanes, minMinutes)
@@ -156,7 +155,7 @@ internal fun PlanningGrid(
     Row(Modifier.fillMaxWidth().padding(vertical = Spacing.xs)) {
       Spacer(Modifier.width(timeColumn))
       days.forEach { day ->
-        GridDayHeader(day, day == today, locale, narrowNames, Modifier.weight(1f))
+        GridDayHeader(day, day == today, locale, nameStyle, Modifier.weight(1f))
       }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -318,21 +317,19 @@ private fun BoxScope.NowMarker(
 /**
  * The name and number of [date] above its column. Today's name is in the primary color and its
  * number in a primary disc, so today stands out in the row (design: M3, "Planning · Week ·
- * Overlapping entries"). With [narrowName], the name shrinks to its first letter, so it fits a
- * week's narrow column.
+ * Overlapping entries"). The name is written in [nameStyle].
  */
 @Composable
 private fun GridDayHeader(
     date: LocalDate,
     isToday: Boolean,
     locale: Locale,
-    narrowName: Boolean,
+    nameStyle: TextStyle,
     modifier: Modifier,
 ) {
   val todayText = stringResource(R.string.planning_today)
   val formatted = displayDateTimeFormats().date(date)
   val description = if (isToday) "$formatted, $todayText" else formatted
-  val nameStyle = if (narrowName) TextStyle.NARROW_STANDALONE else TextStyle.SHORT
   val colors = MaterialTheme.colorScheme
   val color = if (isToday) colors.primary else colors.onSurface
   Column(
@@ -552,3 +549,11 @@ private val TodayDisc = 28.dp
 
 /** Hours whose times are the widest in 24 h and in 12 h clocks (22:58 and 10:58 PM). */
 private val NOW_PILL_SAMPLES = listOf(22, 10)
+
+/**
+ * How a day's name is written when a week's seven days sit side by side, in the week's columns and
+ * in the List's day strip: short ("Mon"), or only its first letter ("M") at a large font, where the
+ * short name no longer fits and would break inside the word.
+ */
+internal fun weekDayNameStyle(fontScale: Float): TextStyle =
+    if (fontScale >= LARGE_FONT_SCALE) TextStyle.NARROW_STANDALONE else TextStyle.SHORT

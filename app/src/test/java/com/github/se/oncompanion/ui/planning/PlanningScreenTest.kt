@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -36,6 +37,7 @@ import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertIsWholeOnOneLine
 import com.github.se.oncompanion.ui.theme.AppAppearanceRoot
 import com.github.se.oncompanion.ui.theme.AppAppearanceViewModel
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
@@ -196,6 +198,26 @@ class PlanningScreenTest {
     val sunday = state().weekStart.plusDays(6)
     compose.onNodeWithTag(C.Tag.planningDay(sunday.toString())).performClick()
     assertEquals(sunday, selected)
+  }
+
+  /** At the largest font, each day's name and number stay whole, never broken inside a word. */
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w360dp-h800dp")
+  fun largeFont_keepsEveryDayOfTheStripWhole() {
+    render(state(), fontScale = 2f)
+    repeat(7) { offset ->
+      val day = state().weekStart.plusDays(offset.toLong())
+      val texts =
+          compose.onAllNodes(
+              hasAnyAncestor(hasTestTag(C.Tag.planningDay(day.toString()))) and
+                  SemanticsMatcher.keyIsDefined(SemanticsProperties.Text),
+              useUnmergedTree = true,
+          )
+      val count = texts.fetchSemanticsNodes().size
+      assertEquals("$day shows its name and number", 2, count)
+      repeat(count) { texts[it].assertIsWholeOnOneLine() }
+    }
   }
 
   /** The add button must leave the end of the week reachable at large text sizes. */
