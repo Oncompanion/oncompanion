@@ -277,6 +277,9 @@ object C {
     const val event_detail_registration_retry = "event_detail_registration_retry"
     const val events_next_days = "events_next_days"
     const val events_later = "events_later"
+    const val event_detail_started = "event_detail_started"
+    const val event_detail_date = "event_detail_date"
+    const val event_detail_dock = "event_detail_dock"
 
     const val symptoms_screen = "symptoms_screen"
     const val symptom_back_button = "symptom_back_button"
