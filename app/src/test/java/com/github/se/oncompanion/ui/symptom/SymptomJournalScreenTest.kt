@@ -11,10 +11,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -56,6 +54,7 @@ import com.github.se.oncompanion.ui.assertDrawsIcon
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertIsWholeOnOneLine
 import com.github.se.oncompanion.ui.assertNoWordIsCut
+import com.github.se.oncompanion.ui.assertOpensAsAButton
 import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -474,12 +473,7 @@ class SymptomJournalScreenTest {
           .assertIsDisplayed()
       composeTestRule
           .onNodeWithTag(C.Tag.symptomJournalItem(id))
-          .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-          .assert(
-              SemanticsMatcher("click label is 'Open'") {
-                it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open"
-              }
-          )
+          .assertOpensAsAButton()
           .performSemanticsAction(SemanticsActions.OnClick)
     }
 
