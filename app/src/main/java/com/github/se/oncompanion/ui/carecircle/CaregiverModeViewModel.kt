@@ -14,11 +14,11 @@ import com.github.se.oncompanion.model.carecircle.CareCircleInviteRepository
 import com.github.se.oncompanion.model.carecircle.CareCircleInviteRepositoryProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
@@ -70,53 +70,60 @@ class CaregiverModeViewModel(
 
   init {
     viewModelScope.launch {
-      followChosen("access to") { uid ->
-            resolveAccess(uid)
-                // Signing out also denies the access, but that is not a removal: sign-out handles
-                // it
-                .filter { it == CareAccess.Denied && auth.currentUser != null }
-                .map { uid }
+      _patient
+          .flatMapLatest { patient ->
+            if (patient == null) emptyFlow()
+            else
+                resolveAccess(patient.uid)
+                    // Signing out also denies the access, but that is not a removal: sign-out
+                    // handles it
+                    .filter { it == CareAccess.Denied && auth.currentUser != null }
+                    .map { patient }
+                    // Only this patient's follow ends: the next patient chosen is still followed
+                    .catch { e ->
+                      if (e is CancellationException) throw e
+                      // Without the access, the screens show their own error; nothing more here
+                      Log.w(
+                          TAG,
+                          "Couldn't follow the access to the chosen patient: " +
+                              e.javaClass.simpleName,
+                      )
+                    }
           }
-          .collect { uid ->
-            val removedBy = _patient.value?.takeIf { it.uid == uid } ?: return@collect
+          .collect { removedBy ->
             leave()
             _lostAccess.value = removedBy.firstName
           }
     }
     viewModelScope.launch {
-      followChosen("name of") { uid ->
-            val caregiver = auth.currentUser?.uid ?: return@followChosen emptyFlow()
-            circles.observeJoinedCircles(caregiver).mapNotNull { joined ->
-              joined.circles.firstOrNull { it.patientUid == uid }
-            }
-          }
-          .collect { circle ->
-            // A damaged copy without a name keeps the one already shown
-            if (_patient.value?.uid == circle.patientUid && circle.patientFirstName.isNotBlank()) {
-              show(ChosenPatient(circle.patientUid, circle.patientFirstName))
-            }
+      // collectLatest ends the previous patient's follow when another is chosen, so the name it
+      // shows is always the chosen patient's
+      _patient
+          .map { it?.uid }
+          .distinctUntilChanged()
+          .collectLatest { uid ->
+            val caregiver = auth.currentUser?.uid
+            if (uid != null && caregiver != null) followName(caregiver, uid)
           }
     }
   }
 
   /**
-   * Follows [source] for the chosen patient's uid, so a new name doesn't start it again. When it
-   * fails, only this patient's follow ends: the next patient chosen is still followed. [what] names
-   * it in the log.
+   * Shows the first name [caregiver]'s link to [uid] has now, so a new one shows while their care
+   * is open. A read error only ends this follow: the screens show their own error.
    */
-  private fun <T> followChosen(what: String, source: (String) -> Flow<T>): Flow<T> =
-      _patient
-          .map { it?.uid }
-          .distinctUntilChanged()
-          .flatMapLatest { uid ->
-            if (uid == null) emptyFlow()
-            else
-                source(uid).catch { e ->
-                  if (e is CancellationException) throw e
-                  // The screens show their own error; nothing more here
-                  Log.w(TAG, "Couldn't follow the $what the patient: ${e.javaClass.simpleName}")
-                }
-          }
+  private suspend fun followName(caregiver: String, uid: String) {
+    circles
+        .observeJoinedCircles(caregiver)
+        .mapNotNull { joined -> joined.circles.firstOrNull { it.patientUid == uid } }
+        // A damaged copy without a name keeps the one already shown
+        .filter { it.patientFirstName.isNotBlank() }
+        .catch { e ->
+          if (e is CancellationException) throw e
+          Log.w(TAG, "Couldn't follow the name of the chosen patient: ${e.javaClass.simpleName}")
+        }
+        .collect { show(ChosenPatient(uid, it.patientFirstName)) }
+  }
 
   /** The app took the caregiver back to choosing whose care to follow after [lostAccess]. */
   fun accessLossHandled() {

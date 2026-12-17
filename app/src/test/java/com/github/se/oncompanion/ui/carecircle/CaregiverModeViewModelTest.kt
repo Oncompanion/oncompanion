@@ -153,7 +153,7 @@ class CaregiverModeViewModelTest {
     val savedState = SavedStateHandle()
     circles.setJoinedCircles(
         "caregiver",
-        listOf(JoinedCareCircle("patient", "Anne"), JoinedCareCircle(paul.uid, "Paul")),
+        listOf(JoinedCareCircle(paul.uid, "Paul"), JoinedCareCircle("patient", "Anne")),
     )
     val vm = viewModel(savedState)
     vm.choose(patient)
@@ -183,5 +183,31 @@ class CaregiverModeViewModelTest {
     following.removesTheCaregiver()
 
     assertEquals("Anne", vm.lostAccess.value)
+  }
+
+  @Test
+  fun signedOut_choosingAPatient_followsNoName() {
+    following.auth.signOut()
+    circles.setJoinedCircles("caregiver", listOf(JoinedCareCircle("patient", "Anna")))
+    val vm = viewModel()
+
+    vm.choose(patient)
+
+    assertEquals(ChosenPatient("patient", "Anne"), vm.patient.value)
+  }
+
+  @Test
+  fun theNewNameOfAPatientNoLongerChosen_leavesTheChosenOne() = runTest {
+    circles.setJoinedCircles(
+        "caregiver",
+        listOf(JoinedCareCircle(paul.uid, "Paul"), JoinedCareCircle("patient", "Anne")),
+    )
+    val vm = viewModel()
+    vm.choose(patient)
+    vm.choose(paul)
+
+    circles.updateOwnerFirstName("patient", "Anna")
+
+    assertEquals(ChosenPatient(paul.uid, "Paul"), vm.patient.value)
   }
 }
