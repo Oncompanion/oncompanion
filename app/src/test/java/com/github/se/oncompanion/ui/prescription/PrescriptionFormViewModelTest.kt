@@ -807,6 +807,67 @@ class PrescriptionFormViewModelTest {
   }
 
   @Test
+  fun aScanIsPartlyRead_whenADetailToCheckWasNotFound() {
+    val full =
+        MedicationDraft(
+            name = "Ondansetron 8 mg",
+            dosage = "1 cp",
+            frequency = "2x/jour",
+            startDate = today,
+            durationDays = 5,
+        )
+    val read =
+        ScannedPrescription(PrescriptionDraft("Dr. Martin", today, listOf(full, full)), setOf())
+    fun second(medication: MedicationDraft) =
+        read.copy(draft = read.draft.copy(medications = listOf(full, medication)))
+    // The detail to check → the same scan without it
+    val cases =
+        mapOf(
+            ScannedField.PrescribedBy to read.copy(draft = read.draft.copy(prescribedBy = " ")),
+            ScannedField.PrescribedOn to read.copy(dateFound = false),
+            of(1, MedicationDetail.NAME) to second(full.copy(name = " ")),
+            of(1, MedicationDetail.DOSAGE) to second(full.copy(dosage = "")),
+            of(1, MedicationDetail.FREQUENCY) to second(full.copy(frequency = "")),
+            of(1, MedicationDetail.DURATION) to second(full.copy(durationDays = null)),
+        )
+    for ((field, withoutIt) in cases) {
+      // Read, but unsurely: there is something to check, and nothing is missing
+      val unsure = viewModel(scan = read.copy(toCheck = setOf(field))).state
+      assertFalse("$field read", unsure.isNotFound(field))
+      assertFalse("$field read", unsure.isPartlyRead)
+
+      // Missing, beside a detail that was read
+      val other = of(0, MedicationDetail.NAME)
+      val missing = viewModel(scan = withoutIt.copy(toCheck = setOf(other, field))).state
+      assertTrue("$field missing", missing.isNotFound(field))
+      assertFalse("$field missing", missing.isNotFound(other))
+      assertTrue("$field missing", missing.isPartlyRead)
+
+      // Missing, but not marked to check: nothing to tell the patient
+      assertFalse("$field not to check", viewModel(scan = withoutIt).state.isPartlyRead)
+    }
+  }
+
+  @Test
+  fun aPartlyReadScan_isNoLongerPartly_onceWhatWasMissingIsEdited() {
+    val draft =
+        PrescriptionDraft(
+            "Dr. Martin",
+            today,
+            listOf(MedicationDraft(name = "Ondansetron", startDate = today)),
+        )
+    val toCheck = setOf(ScannedField.PrescribedOn, of(0, MedicationDetail.DOSAGE))
+    val viewModel = viewModel(scan = ScannedPrescription(draft, toCheck, dateFound = false))
+
+    viewModel.onDosageChange("1 cp")
+    // The date is still missing
+    assertTrue(viewModel.state.isPartlyRead)
+
+    viewModel.onPrescribedOnChange(today.minusDays(1))
+    assertFalse(viewModel.state.isPartlyRead)
+  }
+
+  @Test
   fun editingADetailToCheckMeansItIsChecked() {
     val viewModel =
         reviewing(

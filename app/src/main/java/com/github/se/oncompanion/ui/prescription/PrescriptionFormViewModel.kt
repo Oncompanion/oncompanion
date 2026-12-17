@@ -181,7 +181,32 @@ data class PrescriptionFormUiState(
             load == PrescriptionFormLoad.READY &&
             draft.isValid() &&
             save == SavePhase.EDITING
+
+  /**
+   * The scan read only part of the prescription: it didn't find one of the details still to check.
+   */
+  val isPartlyRead: Boolean
+    get() = toCheck.any { isNotFound(it) }
+
+  /** Whether the scan didn't find [field], rather than read it unsurely. */
+  fun isNotFound(field: ScannedField): Boolean =
+      when (field) {
+        ScannedField.PrescribedBy -> draft.prescribedBy.isBlank()
+        // A prescription always has a date: without one, the scan used today's
+        ScannedField.PrescribedOn -> !dateFound
+        is ScannedField.OfMedication ->
+            draft.medications.getOrNull(field.position)?.isEmpty(field.detail) ?: false
+      }
 }
+
+/** Whether this medication has nothing for [detail]. */
+internal fun MedicationDraft.isEmpty(detail: MedicationDetail) =
+    when (detail) {
+      MedicationDetail.NAME -> name.isBlank()
+      MedicationDetail.DOSAGE -> dosage.isBlank()
+      MedicationDetail.FREQUENCY -> frequency.isBlank()
+      MedicationDetail.DURATION -> durationDays == null
+    }
 
 /**
  * The prescription form: the user types a prescription and its medications, one open for editing at
