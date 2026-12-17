@@ -67,7 +67,7 @@ class FakeCareCircleInviteRepository(
   /** When non-null, [createInvite] waits for it before saving, like a slow write. */
   var createGate: CompletableDeferred<Unit>? = null
 
-  /** When non-null, [updateInvite] throws it. */
+  /** When non-null, [updateInvite] and [updateOwnerFirstName] throw it. */
   var updateError: Exception? = null
 
   /** When non-null, [cancelInvite] throws it. */
@@ -185,6 +185,20 @@ class FakeCareCircleInviteRepository(
     // Like Firestore's update (and the rules), a missing or used invite is left unchanged
     val invite = invites.value[inviteCode]?.takeIf { it.redeemerUid == null } ?: return
     invites.value += inviteCode to invite.copy(details = details, email = email)
+  }
+
+  override suspend fun updateOwnerFirstName(ownerUid: String, firstName: String) {
+    updateError?.let { throw it }
+    invites.value =
+        invites.value.mapValues { (_, invite) ->
+          if (invite.ownerUid == ownerUid) invite.copy(ownerFirstName = firstName) else invite
+        }
+    joined.value =
+        joined.value.mapValues { (_, circles) ->
+          circles.map {
+            if (it.patientUid == ownerUid) it.copy(patientFirstName = firstName) else it
+          }
+        }
   }
 
   override suspend fun cancelInvite(inviteCode: String) {

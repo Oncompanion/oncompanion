@@ -6,10 +6,13 @@ import androidx.lifecycle.SavedStateHandle
 import com.github.se.oncompanion.domain.carecircle.FollowedPatient as Following
 import com.github.se.oncompanion.model.carecircle.CareCircleMember
 import com.github.se.oncompanion.model.carecircle.CarePermission
+import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
+import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -27,6 +30,7 @@ class CaregiverModeViewModelTest {
   /** "caregiver" signed in and following "patient", who shares Planning with them. */
   private val following = Following(CarePermission.PLANNING)
   private val patient = FollowedPatient("patient", "Anne", setOf(CarePermission.PLANNING))
+  private val circles = FakeCareCircleInviteRepository()
 
   @Before
   fun setMain() {
@@ -46,7 +50,7 @@ class CaregiverModeViewModelTest {
   }
 
   private fun viewModel(savedState: SavedStateHandle = SavedStateHandle()) =
-      CaregiverModeViewModel(savedState, following.auth, following.careAccess)
+      CaregiverModeViewModel(savedState, following.auth, following.careAccess, circles)
 
   @Test
   fun startsInPatientMode() {
@@ -142,5 +146,42 @@ class CaregiverModeViewModelTest {
     following.circle.setMembers(paul.uid, emptyList())
 
     assertEquals("Paul", vm.lostAccess.value)
+  }
+
+  @Test
+  fun thePatientsNewFirstName_replacesTheOldOne_whileTheirCareIsOpen_andAfterARestore() = runTest {
+    val savedState = SavedStateHandle()
+    circles.setJoinedCircles(
+        "caregiver",
+        listOf(JoinedCareCircle("patient", "Anne"), JoinedCareCircle(paul.uid, "Paul")),
+    )
+    val vm = viewModel(savedState)
+    vm.choose(patient)
+
+    circles.updateOwnerFirstName("patient", "Anna")
+
+    assertEquals(ChosenPatient("patient", "Anna"), vm.patient.value)
+    // Another patient's new name changes nothing here, and a damaged copy without one is ignored
+    circles.updateOwnerFirstName(paul.uid, "Paolo")
+    circles.updateOwnerFirstName("patient", "")
+    assertEquals(ChosenPatient("patient", "Anna"), vm.patient.value)
+    // Android stopped the app: the saved name is the new one, before the circles are read again
+    circles.observeError = IllegalStateException("not read yet")
+    assertEquals(ChosenPatient("patient", "Anna"), viewModel(savedState).patient.value)
+
+    following.removesTheCaregiver()
+    assertEquals("Anna", vm.lostAccess.value)
+  }
+
+  @Test
+  fun namesThatCantBeRead_keepTheChosenPatient_andStillLetTheirRemovalBeNoticed() {
+    circles.observeError = IllegalStateException("offline")
+    val vm = viewModel()
+    vm.choose(patient)
+    assertEquals(ChosenPatient("patient", "Anne"), vm.patient.value)
+
+    following.removesTheCaregiver()
+
+    assertEquals("Anne", vm.lostAccess.value)
   }
 }

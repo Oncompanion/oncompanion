@@ -58,6 +58,18 @@ interface CareCircleInviteRepository {
   suspend fun updateInvite(inviteCode: String, details: CareCircleMemberDetails, email: String?)
 
   /**
+   * Gives [ownerUid]'s current first name, [firstName], to the people who only see a copy of it:
+   * the caregivers in their circle (their [JoinedCareCircle]) and the holders of their unused
+   * invitations, expired ones included, so a renewed one has it too. Call it after saving the
+   * profile: the server only accepts the name the profile has by then. Returns right away (see the
+   * class documentation). Reaches the members and invitations this phone knows about.
+   *
+   * Each copy is its own write, so one the server refuses (e.g. an invitation used meanwhile)
+   * leaves the others alone. A refusal isn't reported to the user: their own profile is saved.
+   */
+  suspend fun updateOwnerFirstName(ownerUid: String, firstName: String)
+
+  /**
    * Deletes the invitation; its invite code stops working. Returns right away (see the class
    * documentation). If the person redeems it before the deletion reaches the server, they still
    * join and the patient can remove them.
