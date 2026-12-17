@@ -69,7 +69,6 @@ import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.TextStyle
 import java.util.Locale
 
 /**
@@ -487,7 +486,7 @@ private fun WeekDay(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       Text(
-          date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
+          date.dayOfWeek.getDisplayName(weekDayNameStyle(LocalDensity.current.fontScale), locale),
           style = MaterialTheme.typography.bodySmall,
       )
       Text(
