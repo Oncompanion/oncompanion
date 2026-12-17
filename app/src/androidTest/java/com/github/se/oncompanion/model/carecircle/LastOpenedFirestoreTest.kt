@@ -1,3 +1,4 @@
+// Co-authored-by: ChatGPT <noreply@openai.com>
 // Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.model.carecircle
@@ -130,6 +131,25 @@ class LastOpenedFirestoreTest {
     assertEquals(null, onTheServer("anne"))
     store.markOpened(samUid, "anne", minutesAgo(5))
     assertEquals(minutesAgo(5), withTimeout(10.seconds) { awaitServer("anne") })
+  }
+
+  @Test
+  fun forgettingProcessMemoryNeverDeletesTheServerRecord(): Unit = runBlocking {
+    for (owner in listOf(samUid, null)) {
+      val store = LastOpenedFirestore(db)
+      store.markOpened(samUid, "anne", minutesAgo(5))
+      assertEquals(minutesAgo(5), withTimeout(10.seconds) { awaitServer("anne", minutesAgo(5)) })
+      store.clear(owner)
+      assertEquals(minutesAgo(5), onTheServer("anne"))
+      db.disableNetwork().await()
+      // An older local mark would be suppressed if the process cache still remembered the patient.
+      store.markOpened(samUid, "anne", minutesAgo(10))
+      store.awaitDays(samUid, mapOf("anne" to minutesAgo(10)))
+      db.enableNetwork().await()
+      // Rules restore the newer server value, proving cleanup changed only process memory.
+      store.awaitDays(samUid, mapOf("anne" to minutesAgo(5)))
+      assertEquals(minutesAgo(5), onTheServer("anne"))
+    }
   }
 
   /** Waits for the server to hold a time for [patientUid] (or [expected] when given). */
