@@ -3,6 +3,7 @@
 package com.github.se.oncompanion.model.notification
 
 import android.util.Log
+import com.github.se.oncompanion.demo.DemoBuild
 import com.github.se.oncompanion.model.session.SessionAccess
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
@@ -43,7 +44,15 @@ class NotificationRepositoryFirestore(
   override fun observeRecent(uid: String): Flow<List<CircleNotification>> =
       SessionAccess.snapshots {
             // Firestore's TTL can take a day to delete them: don't even read the older ones
-            val since = Timestamp(clock().minus(CircleNotification.KEPT_FOR))
+            // Demo build: nor those from before the demo's last reset on this phone
+            val since =
+                Timestamp(
+                    listOfNotNull(
+                            clock().minus(CircleNotification.KEPT_FOR),
+                            DemoBuild.historyStart(),
+                        )
+                        .max()
+                )
             val registration =
                 notifications(uid)
                     .whereGreaterThan(FIELD_CREATED_AT, since)

@@ -2,6 +2,8 @@
 
 package com.github.se.oncompanion.demo
 
+import android.content.Context
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -13,6 +15,52 @@ import java.time.temporal.ChronoUnit
 object DemoBuild {
   /** The invite code every invitation gets: letters and digits allowed in invite codes only. */
   const val INVITE_CODE = "SWENTDEMV2"
+
+  /**
+   * The seeded prescription's ID: Today's medications hides it once the patient confirmed another
+   * one, so the medication to tick on stage is the one just scanned.
+   */
+  const val SEED_PRESCRIPTION_ID = "demo-seed-prescription"
+
+  private const val PREFERENCES = "demo_build"
+  private const val RESET_AT = "reset_at"
+
+  @Volatile private var resetAt: Instant? = null
+
+  /** Reads when the demo was last reset on this phone. Call once, as the app starts. */
+  fun init(context: Context) {
+    val millis =
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getLong(RESET_AT, 0)
+    resetAt = millis.takeIf { it > 0 }?.let(Instant::ofEpochMilli)
+  }
+
+  /** Remembers [at] as the last reset: what the circle did before it no longer shows. */
+  fun markReset(context: Context, at: Instant) {
+    context
+        .getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+        .edit()
+        .putLong(RESET_AT, at.toEpochMilli())
+        .apply()
+    resetAt = at
+  }
+
+  /**
+   * When the circle's history starts on this phone: the last reset, `null` if none. The rules let
+   * nobody delete the circle's news, so the reset can only hide what came before it.
+   */
+  fun historyStart(): Instant? = resetAt
+
+  /**
+   * Today's [items] without the seeded prescription's medications once another prescription's are
+   * among them, so they don't show beside the one just scanned. [prescriptionId] is `null` for an
+   * item that isn't a medication, which stays.
+   */
+  fun <T> withoutSeedOnceReplaced(items: List<T>, prescriptionId: (T) -> String?): List<T> {
+    val replaced = items.any {
+      prescriptionId(it).let { id -> id != null && id != SEED_PRESCRIPTION_ID }
+    }
+    return if (replaced) items.filter { prescriptionId(it) != SEED_PRESCRIPTION_ID } else items
+  }
 
   const val APPOINTMENT_TITLE = "Oncology follow-up"
   const val APPOINTMENT_LOCATION = "HUG"

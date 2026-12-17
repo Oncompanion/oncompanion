@@ -2,6 +2,7 @@
 
 package com.github.se.oncompanion.ui.common
 
+import com.github.se.oncompanion.demo.DemoBuild
 import com.github.se.oncompanion.domain.medication.DailyDoses
 import com.github.se.oncompanion.domain.medication.DoseCount
 import com.github.se.oncompanion.model.planning.PlanningItem
@@ -61,8 +62,11 @@ internal fun todayMedicationsOf(
     zoneId: ZoneId,
     taken: Map<String, Int>?,
 ): List<TodayMedication> =
-    planned
-        .filter { it.isConfirmed && it.timing.dateIn(zoneId) == now.toLocalDate() }
+    DemoBuild.withoutSeedOnceReplaced(
+            planned.filter { it.isConfirmed && it.timing.dateIn(zoneId) == now.toLocalDate() }
+        ) {
+          (it.source as? PlanningSource.Medication)?.prescriptionId
+        }
         .mapNotNull { item ->
           val source = item.source as? PlanningSource.Medication ?: return@mapNotNull null
           val frequency = item.frequency?.takeIf { it.isNotBlank() }

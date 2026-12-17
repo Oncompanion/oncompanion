@@ -17,6 +17,7 @@ import com.github.se.oncompanion.model.symptom.SymptomRepositoryProvider
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -24,7 +25,8 @@ import kotlinx.coroutines.tasks.await
 
 /**
  * Puts the demo patient's account back as the BOTA demo starts: nobody in the circle, no invite
- * waiting (so [DemoBuild.INVITE_CODE] is free), and only the seed data. Demo build only.
+ * waiting (so [DemoBuild.INVITE_CODE] is free), only the seed data, and none of the circle's news
+ * from before (see [DemoBuild.historyStart]). Demo build only.
  */
 object DemoReset {
   /** Whether the phone has a working connection: the reset must reach the server, not the cache. */
@@ -36,6 +38,8 @@ object DemoReset {
 
   /** Clears [uid]'s demo data on the server, then writes the seed again. Safe to run twice. */
   suspend fun resetPatient(context: Context, uid: String) {
+    // From now on, the circle's news of the last run stays hidden on this phone
+    DemoBuild.markReset(context, Instant.now())
     val db = FirebaseFirestore.getInstance()
     val user = db.collection("users").document(uid)
     // Removing a member also deletes their link to this circle, so their phone goes back to Join
@@ -99,7 +103,7 @@ object DemoReset {
       )
     }
     val medications = MedicationRepositoryProvider.repository
-    val prescriptionId = medications.newId()
+    val prescriptionId = DemoBuild.SEED_PRESCRIPTION_ID
     val start = today.minusDays(14)
     medications.addPrescription(
         uid,

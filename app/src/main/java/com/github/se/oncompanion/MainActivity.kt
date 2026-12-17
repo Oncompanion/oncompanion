@@ -49,6 +49,7 @@ class MainActivity : AppCompatActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     // Android's splash screen stays until we know where to start (sign-in, onboarding or Overview)
     val splashScreen = installSplashScreen()
+    com.github.se.oncompanion.demo.DemoBuild.init(applicationContext)
     // Its reminder collectors keep the alarms up to date until it is destroyed: no cached pass runs
     ReminderRecovery.opened()
     ReminderRecovery.foreground(applicationContext)
