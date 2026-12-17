@@ -32,8 +32,10 @@ import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertKeepsOnOneLine
 import com.github.se.oncompanion.ui.assertTextStyle
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.common.DateTimeFormats
@@ -117,6 +119,25 @@ class AppointmentDetailScreenTest {
           "Room 3",
           "Bring documents",
       )
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE, fontScale = 2f)
+  fun theTime_isNeverSplitOverTwoLines_withLargeText() {
+    // 2:30 PM in Geneva
+    val afternoon = appointment.copy(scheduledAt = Instant.parse("2026-10-24T12:30:00Z"))
+    compose.setContent {
+      AppointmentDetailContent(
+          AppointmentDetailUiState.Loaded(afternoon),
+          {},
+          {},
+          ZoneId.of("Europe/Zurich"),
+      )
+    }
+    compose
+        .onNodeWithText("2:30", substring = true, useUnmergedTree = true)
+        .assertKeepsOnOneLine("2:30 PM")
+  }
 
   /** Only supplied optional fields appear, while long notes remain scrollable. */
   @Test
@@ -237,7 +258,7 @@ class AppointmentDetailScreenTest {
           )
         }
       }
-      compose.onNodeWithText("oct. 23, 2026 · 1:00 AM").assertIsDisplayed()
+      compose.onNodeWithText("oct. 23, 2026 · 1:00\u00A0AM").assertIsDisplayed()
     } finally {
       Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, previous)
     }
@@ -264,7 +285,7 @@ class AppointmentDetailScreenTest {
       }
     }
 
-    compose.onNodeWithText("2026-10-23 · 1:00 AM").assertIsDisplayed()
+    compose.onNodeWithText("2026-10-23 · 1:00\u00A0AM").assertIsDisplayed()
   }
 
   /** Optional fields vary independently and long text remains reachable at large font sizes. */

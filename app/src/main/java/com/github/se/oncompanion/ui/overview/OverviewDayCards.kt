@@ -153,7 +153,7 @@ private val WHEN_ICON_SIZE = 18.dp
 @Composable
 private fun appointmentWhen(appointment: NextAppointment, today: LocalDate): String {
   val start = appointment.dateTime
-  val label = displayDateTimeFormats().dateTime(start)
+  val label = displayDateTimeFormats().dateTimeUnbroken(start)
   return when (start.toLocalDate()) {
     today -> stringResource(R.string.overview_today_at, label)
     today.plusDays(1) -> stringResource(R.string.overview_tomorrow_at, label)

@@ -228,7 +228,7 @@ private fun AppointmentFields(
       }
   val start = appointment.scheduledAt.atZone(zoneId)
   val formats = displayDateTimeFormats()
-  val dateTime = "${formats.date(start.toLocalDate())} · ${formats.time(start.toLocalTime())}"
+  val dateTime = formats.dateTimeUnbroken(start.toLocalDateTime())
   val location = appointment.location?.takeIf { it.isNotBlank() }
   val notes = appointment.notes?.takeIf { it.isNotBlank() }
   Column(

@@ -11,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -26,8 +25,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.testing.TestNavHostController
@@ -50,6 +47,7 @@ import com.github.se.oncompanion.ui.navigation.Route
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
+import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.lakeColors
 import com.github.se.oncompanion.ui.yOf
@@ -416,15 +414,14 @@ class EventsScreenTest {
   fun aCardsTime_isNeverSplitOverTwoLines_withLargeText() {
     setContent(EventsUiState(events = listOf(yoga), isLoading = false))
 
-    val layouts = mutableListOf<TextLayoutResult>()
-    composeTestRule
-        .onNode(
-            hasText("10:00", substring = true) and
-                hasAnyAncestor(hasTestTag(C.Tag.eventCard(yoga.id))),
-            useUnmergedTree = true,
-        )
-        .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-    val layout = layouts.single()
+    val layout =
+        composeTestRule
+            .onNode(
+                hasText("10:00", substring = true) and
+                    hasAnyAncestor(hasTestTag(C.Tag.eventCard(yoga.id))),
+                useUnmergedTree = true,
+            )
+            .textLayout()
     val text = layout.layoutInput.text.text
     val lines =
         (0 until layout.lineCount).map {
