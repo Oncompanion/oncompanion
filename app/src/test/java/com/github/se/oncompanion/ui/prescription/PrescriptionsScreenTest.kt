@@ -48,6 +48,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
@@ -69,6 +70,7 @@ import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertNoWordIsCut
+import com.github.se.oncompanion.ui.assertOpensAsAButton
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.assertTextIsNotClipped
@@ -488,6 +490,13 @@ class PrescriptionsScreenTest {
                 removedUnnamed,
             ),
         )
+    // The title of a section that isn't shared, without the patient's name
+    val untitled =
+        context.getString(
+            R.string.not_shared_title,
+            "",
+            context.getString(R.string.permission_prescriptions),
+        )
     for ((state, caregiverOf, texts) in cases) {
       show(state, caregiverOf)
       composeTestRule.assertTextInside(texts.first, C.Tag.prescriptions_no_access)
@@ -496,7 +505,7 @@ class PrescriptionsScreenTest {
       composeTestRule.onNodeWithTag(C.Tag.not_shared).assertDoesNotExist()
       composeTestRule.onNodeWithTag(C.Tag.prescriptions_retry_button).assertDoesNotExist()
       composeTestRule
-          .onNode(hasText(" doesn't", substring = true), useUnmergedTree = true)
+          .onNode(hasText(untitled, substring = true), useUnmergedTree = true)
           .assertDoesNotExist()
     }
   }
@@ -934,6 +943,36 @@ class PrescriptionsScreenTest {
   }
 
   @Test
+  fun eachCardThatOpens_isAButtonThatSaysOpen_andARejectedOneIsNot() {
+    val opened = mutableListOf<String>()
+    setContent(
+        filled.copy(
+            prescriptions = listOf(chemo.addedBy("caregiver"), fever, nausea),
+            caregiverUid = "caregiver",
+        ),
+        onOpen = { opened += "open $it" },
+        onReview = { opened += "review $it" },
+    )
+    // To review, active and completed
+    for (id in listOf("chemo", "fever", "nausea")) {
+      composeTestRule
+          .onNodeWithTag(C.Tag.prescriptionsItem(id))
+          .performScrollTo()
+          .assertOpensAsAButton()
+          .performSemanticsAction(SemanticsActions.OnClick)
+    }
+    assertEquals(listOf("review chemo", "open fever", "open nausea"), opened)
+
+    // The caregiver's rejected prescription has no detail to open
+    show(addedByYou, caregiverOf = "Anne")
+    composeTestRule
+        .onNodeWithTag(C.Tag.prescriptionsItem("nausea"))
+        .performScrollTo()
+        .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+        .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Role))
+  }
+
+  @Test
   fun addedByYou_showsWhereEachIs_andClosesOnlyTheDecidedOnes() {
     val events = mutableListOf<String>()
     setContent(
@@ -1263,11 +1302,11 @@ class PrescriptionsScreenTest {
       message?.let { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
       for (patientText in
           listOf(
-              "My prescriptions",
-              "Scan a prescription or enter it manually to keep it here.",
-              "Couldn't load your prescriptions",
+              R.string.prescriptions_list_title,
+              R.string.prescriptions_empty_hint,
+              R.string.prescriptions_error_title,
           )) {
-        composeTestRule.onNodeWithText(patientText).assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(patientText)).assertDoesNotExist()
       }
       addButtons.forEach { composeTestRule.onNodeWithTag(it).assertDoesNotExist() }
     }

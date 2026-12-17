@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.carecircle.CarePermission
 import com.github.se.oncompanion.model.planning.PlanningItem
 import com.github.se.oncompanion.model.planning.PlanningSource
@@ -35,6 +37,7 @@ import com.github.se.oncompanion.model.settings.TimeFormatPreference
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertIsWholeOnOneLine
 import com.github.se.oncompanion.ui.theme.AppAppearanceRoot
 import com.github.se.oncompanion.ui.theme.AppAppearanceViewModel
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
@@ -54,6 +57,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 class PlanningScreenTest {
   @get:Rule val compose = createComposeRule()
+  private val context: Context = ApplicationProvider.getApplicationContext()
   private val date = LocalDate.of(2026, 10, 2)
   private val zone = ZoneId.of("Europe/Zurich")
   private val item =
@@ -194,6 +198,26 @@ class PlanningScreenTest {
     val sunday = state().weekStart.plusDays(6)
     compose.onNodeWithTag(C.Tag.planningDay(sunday.toString())).performClick()
     assertEquals(sunday, selected)
+  }
+
+  /** At the largest font, each day's name and number stay whole, never broken inside a word. */
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w360dp-h800dp")
+  fun largeFont_keepsEveryDayOfTheStripWhole() {
+    render(state(), fontScale = 2f)
+    repeat(7) { offset ->
+      val day = state().weekStart.plusDays(offset.toLong())
+      val texts =
+          compose.onAllNodes(
+              hasAnyAncestor(hasTestTag(C.Tag.planningDay(day.toString()))) and
+                  SemanticsMatcher.keyIsDefined(SemanticsProperties.Text),
+              useUnmergedTree = true,
+          )
+      val count = texts.fetchSemanticsNodes().size
+      assertEquals("$day shows its name and number", 2, count)
+      repeat(count) { texts[it].assertIsWholeOnOneLine() }
+    }
   }
 
   /** The add button must leave the end of the week reachable at large text sizes. */
@@ -481,7 +505,6 @@ class PlanningScreenTest {
   }
 
   private fun checkTimeFormat(setting: String, expected: String) {
-    val context = ApplicationProvider.getApplicationContext<Context>()
     val original = Settings.System.getString(context.contentResolver, Settings.System.TIME_12_24)
     try {
       Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, setting)
@@ -589,7 +612,7 @@ class PlanningScreenTest {
 
     compose.onNodeWithText("Anne's planning").assertIsDisplayed()
     // The top bar says whose planning it is, so the day's "Planning" headline is left out
-    compose.onNodeWithText("Planning").assertDoesNotExist()
+    compose.onNodeWithText(context.getString(R.string.planning_title)).assertDoesNotExist()
     compose.onNodeWithTag(C.Tag.planning_back).performClick()
     compose.runOnIdle { assertEquals(1, backs) }
   }
@@ -681,8 +704,11 @@ class PlanningScreenTest {
 
   @Test
   fun emptyDay_saysNothingShared_onlyToACaregiverWhoDoesntSeeEverySection() {
-    val nothingPlanned = "Nothing planned for this day"
-    val nothingShared = "Nothing shared for this day"
+    val nothingPlanned = context.getString(R.string.planning_empty)
+    val nothingShared = context.getString(R.string.planning_empty_shared)
+    val noEvents = context.getString(R.string.not_shared_events, "Anne")
+    val noMedications = context.getString(R.string.not_shared_medications, "Anne")
+    val neither = context.getString(R.string.not_shared_medications_events, "Anne")
     // Who looks, what the patient hides, then the title and the line under it
     val cases =
         listOf(
@@ -693,17 +719,17 @@ class PlanningScreenTest {
             Triple(
                 "Anne",
                 setOf(CarePermission.EVENTS),
-                nothingShared to "Anne doesn't share their events.",
+                nothingShared to noEvents,
             ),
             Triple(
                 "Anne",
                 setOf(CarePermission.PRESCRIPTIONS),
-                nothingShared to "Anne doesn't share their medications.",
+                nothingShared to noMedications,
             ),
             Triple(
                 "Anne",
                 setOf(CarePermission.PRESCRIPTIONS, CarePermission.EVENTS),
-                nothingShared to "Anne doesn't share their medications or events.",
+                nothingShared to neither,
             ),
         )
     var case by mutableStateOf(cases.first())
@@ -727,8 +753,10 @@ class PlanningScreenTest {
       compose
           .onNodeWithText(if (title == nothingPlanned) nothingShared else nothingPlanned)
           .assertDoesNotExist()
-      if (line != null) compose.onNodeWithText(line).assertIsDisplayed()
-      else compose.onNodeWithText("doesn't share", substring = true).assertDoesNotExist()
+      for (hidden in listOf(noEvents, noMedications, neither)) {
+        val node = compose.onNodeWithText(hidden)
+        if (hidden == line) node.assertIsDisplayed() else node.assertDoesNotExist()
+      }
     }
   }
 
@@ -781,7 +809,9 @@ class PlanningScreenTest {
     compose
         .onNodeWithTag(C.Tag.planningItem(confirmed.key))
         .assertTextContains("Added by Sam", substring = true)
-        .assert(!hasText("Not confirmed", substring = true))
+        .assert(
+            !hasText(context.getString(R.string.added_by_not_confirmed, "Sam"), substring = true)
+        )
   }
 
   @Test
@@ -816,7 +846,8 @@ class PlanningScreenTest {
           else hasText("Room 3", substring = true)
       )
       row.assert(
-          if (values.second == null) hasText("Added by Sam", substring = true).not()
+          if (values.second == null)
+              hasText(context.getString(R.string.symptom_added_by, "Sam"), substring = true).not()
           else hasText("Added by Sam", substring = true)
       )
     }

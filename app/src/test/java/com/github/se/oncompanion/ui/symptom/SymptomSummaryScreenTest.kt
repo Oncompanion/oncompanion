@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.symptom.SummaryPeriod
 import com.github.se.oncompanion.domain.symptom.summaryOf
 import com.github.se.oncompanion.model.appointment.Appointment
@@ -1102,7 +1103,9 @@ class SymptomSummaryScreenTest {
 
       scrollDoctorTo(C.Tag.symptom_summary_doctor_table)
       // The summary's list of symptoms, without the table's header
-      composeTestRule.onNodeWithText("Times").assertDoesNotExist()
+      composeTestRule
+          .onNodeWithText(composeTestRule.activity.getString(R.string.symptom_summary_doctor_times))
+          .assertDoesNotExist()
       composeTestRule
           .onNode(
               hasTestTag(C.Tag.symptomSummarySymptom("NAUSEA")) and

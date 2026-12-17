@@ -464,20 +464,46 @@ private fun numberAt(words: List<String>, i: Int, vocabulary: SpokenVocabulary):
     words.getOrNull(i)?.let { it.toIntOrNull() ?: vocabulary.numbers[it] }
 
 /**
- * How many words a number said at [i] takes, and the number: a number in words may take two
- * ("vingt-cinq", "twenty five", "dix-sept"). Returns `null` if no number starts there.
+ * How many words a number said at [i] takes, and the number. Digits are one word; a number in words
+ * may take several ("vingt et une", "soixante-dix-sept", "quatre-vingts", "twenty five"). Returns
+ * `null` if no number starts there.
  */
 private fun spokenNumberAt(
     words: List<String>,
     i: Int,
     vocabulary: SpokenVocabulary,
 ): Pair<Int, Int>? {
-  val number = numberAt(words, i, vocabulary) ?: return null
-  val tens = words[i] in vocabulary.numbers && number >= 10 && number % 10 == 0
-  // "vingt dix fois" is 20 and a count, not 30
-  val units = vocabulary.numbers[words.getOrNull(i + 1)]?.takeIf { it < 10 }
-  return if (tens && units != null) 2 to number + units else 1 to number
+  words.getOrNull(i)?.toIntOrNull()?.let {
+    return 1 to it
+  }
+  val (length, tens) = longestAt(words, i, vocabulary.numberWords) ?: return null
+  // Only a tens word from 20 on takes units after it: "quinze deux fois" is 15 and a count, and
+  // "ten five pm" two numbers
+  if (tens < 20 || tens % 10 != 0) return length to tens
+  // "soixante-dix" and "quatre-vingt-douze" take 10 to 19, other tens 1 to 9 ("vingt dix fois")
+  val limit = if (tens in vocabulary.teensAfterTens) 20 else 10
+  // "vingt et une": only where the number can end, as "une" may start what is said next ("trente
+  // et une migraine", "à 9h trente et une heure après")
+  longestAt(words, i + length, vocabulary.joinedUnits)?.let { (joined, units) ->
+    val end = i + length + joined
+    return if (units < limit && endsNumber(words, end, vocabulary)) end - i to tens + units
+    else length to tens
+  }
+  // Digits never join words: "vingt 2 fois" is 20 and a count
+  if (words.getOrNull(i + length)?.toIntOrNull() != null) return length to tens
+  val (unitsLength, units) = spokenNumberAt(words, i + length, vocabulary) ?: return length to tens
+  return if (units in 1 until limit) length + unitsLength to tens + units else length to tens
 }
+
+/**
+ * Whether a number may end just before word [i]: at the end, a clause break,
+ * [SpokenVocabulary.strengthEnds] ("je", "voilà") or [SpokenVocabulary.joinedNumberEnds]
+ * ("minutes", "du soir").
+ */
+private fun endsNumber(words: List<String>, i: Int, vocabulary: SpokenVocabulary): Boolean =
+    i == words.size ||
+        words[i] in vocabulary.clauseBreaks ||
+        anyAt(words, i, vocabulary.strengthEnds + vocabulary.joinedNumberEnds) > 0
 
 /** [spokenNumberAt], for minutes: `null` above 59. */
 private fun minutesNumberAt(words: List<String>, i: Int, vocabulary: SpokenVocabulary) =
@@ -598,17 +624,29 @@ private class SpokenWhen(
    * how many words it takes from [i], or 0.
    */
   private fun bareRangeAt(i: Int): Int {
-    numberAt(words, i, vocabulary) ?: return 0
-    val join = rangeJoinAt(words, i + 1, vocabulary)
+    val (said, _) = spokenNumberAt(words, i, vocabulary) ?: return 0
+    val join = rangeJoinAt(words, i + said, vocabulary)
     if (join == 0) return 0
-    val (_, length) = durationAt(i + 1 + join) ?: return 0
-    return 1 + join + length
+    val (_, length) = durationAt(i + said + join) ?: return 0
+    return said + join + length
   }
 
   /** Whether a number up to [max] is said at [i] and nothing but a clause break follows it. */
-  private fun endsAsBareNumber(i: Int, max: Int): Boolean =
-      numberAt(words, i, vocabulary)?.let { it <= max } == true &&
-          (i + 1 == words.size || words[i + 1] in vocabulary.clauseBreaks)
+  private fun endsAsBareNumber(i: Int, max: Int): Boolean {
+    val (said, number) = spokenNumberAt(words, i, vocabulary) ?: return false
+    return number <= max && (i + said == words.size || words[i + said] in vocabulary.clauseBreaks)
+  }
+
+  /**
+   * The number that ends just before word [end], with the word it starts at, or `null`: in "de
+   * dix-sept à", "dix-sept" rather than "sept".
+   */
+  private fun numberEndingAt(end: Int): Pair<Int, Int>? =
+      (0 until end).firstNotNullOfOrNull { start ->
+        spokenNumberAt(words, start, vocabulary)
+            ?.takeIf { (said, _) -> start + said == end }
+            ?.let { (_, number) -> start to number }
+      }
 
   /**
    * How many words of a [SpokenVocabulary.rangeJoins] end just before word [i], with the comma that
@@ -744,18 +782,29 @@ private class SpokenWhen(
     var length: Int
     val hour: Int
     var minutes: Int
+    // How many words the hour takes: "vingt-deux heures" takes two before "heures"
+    var hourLength = 1
     if (clock != null) {
       hour = clock.groupValues[1].toInt()
       minutes = clock.groupValues[2].ifEmpty { "0" }.toInt()
       length = 1
     } else {
-      hour = numberAt(words, i, vocabulary) ?: return null
+      val (said, number) = spokenNumberAt(words, i, vocabulary) ?: return null
+      hour = number
+      hourLength = said
       minutes = 0
-      length = 1 + anyAt(words, i + 1, vocabulary.clockWords)
+      length = said + anyAt(words, i + said, vocabulary.clockWords)
     }
     // "9h et demie", "9 heures 30": only after an hour said as one
-    if (clock?.groupValues?.get(2).isNullOrEmpty() && (clock != null || length > 1)) {
+    if (clock?.groupValues?.get(2).isNullOrEmpty() && (clock != null || length > hourLength)) {
       minutesAfterHourAt(i + length)?.let { (said, more) ->
+        minutes += more
+        length += said
+      }
+    }
+    // "nine fifteen am": minutes in words right after a bare hour
+    if (clock == null && length == hourLength) {
+      spokenMinutesAt(i, i + length)?.let { (said, more) ->
         minutes += more
         length += said
       }
@@ -766,7 +815,7 @@ private class SpokenWhen(
     val morning = anyAt(words, i + length, vocabulary.morning)
     val afternoon = anyAt(words, i + length, vocabulary.afternoon)
     // A number needs "o'clock", "heures", "am" or "pm" to be a time
-    if (length == 1 && clock == null && morning + afternoon == 0) return null
+    if (length == hourLength && clock == null && morning + afternoon == 0) return null
     if (hour > 23 || minutes > 59) return null
     length += morning + afternoon
     val hours =
@@ -779,6 +828,23 @@ private class SpokenWhen(
     // "moins le quart" takes the time back into the hour before
     val minutesOfDay = hours.map { Math.floorMod(it * 60 + minutes, MINUTES_PER_DAY) }
     return Clock(minutesOfDay, wordsBefore, length, morning + afternoon > 0)
+  }
+
+  /**
+   * The minutes said at [at] right after an hour said in words at [hourAt], as in "nine fifteen
+   * am", and how many words they take, or `null`. Only minutes in words from 10 on, followed by
+   * "am" or "pm", are read: a transcript writes "9:15", and "6 10 am" or "nine five am" can be two
+   * numbers. "pain eight ten am" is read as 8:10 on purpose, although it could be a strength of 8
+   * at 10 am: said in words, these two numbers are most often a time.
+   */
+  private fun spokenMinutesAt(hourAt: Int, at: Int): Pair<Int, Int>? {
+    if (words[hourAt].toIntOrNull() != null || words.getOrNull(at)?.toIntOrNull() != null) {
+      return null
+    }
+    val (said, minutes) = minutesNumberAt(words, at, vocabulary) ?: return null
+    val halfOfDay =
+        anyAt(words, at + said, vocabulary.morning) + anyAt(words, at + said, vocabulary.afternoon)
+    return if (minutes >= 10 && halfOfDay > 0) said to minutes else null
   }
 
   /**
@@ -820,10 +886,10 @@ private class SpokenWhen(
     // "de 9h jusqu'à 10h": the first end needs no "à" to be a time
     val end = i - rangeJoinEndingAt(i)
     if ((0 until end).any { k -> clockAt(k)?.let { k + it.length == end } == true }) return true
-    // "at 9 or 10 am", "de 9 à 10h", but not "mal à la tête 7 à 10h", where "à" says the time and
-    // 7 the strength
-    val before = numberAt(words, end - 1, vocabulary) ?: return false
-    val startsRange = vocabulary.timeRangeStarts.any { lengthEndingAt(end - 1, it) > 0 }
+    // "at 9 or 10 am", "de 9 à 10h", "de dix-sept à dix-huit heures", but not "mal à la tête 7 à
+    // 10h", where "à" says the time and 7 the strength
+    val (start, before) = numberEndingAt(end) ?: return false
+    val startsRange = vocabulary.timeRangeStarts.any { lengthEndingAt(start, it) > 0 }
     return before <= 23 && (startsRange || words.subList(end, i) !in vocabulary.clockBefore)
   }
 

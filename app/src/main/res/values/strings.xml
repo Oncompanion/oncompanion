@@ -735,6 +735,8 @@
         <item quantity="one">%1$d event</item>
         <item quantity="other">%1$d events</item>
     </plurals>
+    <!-- A chip under the title of an event that has begun -->
+    <string name="event_detail_started">Started</string>
 
     <!-- Care circle -->
     <string name="care_circle_back">Back</string>
@@ -1414,6 +1416,10 @@
     <string name="settings_tour">Take the tour</string>
     <string name="settings_tour_summary">See where things are in oncompanion</string>
     <string name="settings_care_circle_summary">Choose what each member sees and adds</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_summary">Information about using oncompanion.</string>
+    <string name="settings_scan_notice">Scan notice</string>
+    <string name="settings_scan_notice_summary">Read before scanning a prescription</string>
     <!-- The Notifications settings: one switch per kind of reminder the patient gets -->
     <string name="notification_settings_title">Notifications</string>
     <string name="notification_settings_summary">Choose which reminders you get</string>

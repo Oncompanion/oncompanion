@@ -2,9 +2,14 @@
 
 package com.github.se.oncompanion.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -51,6 +56,18 @@ fun ComposeTestRule.waitForNoText(text: String, timeoutMillis: Long = 10_000) {
 /** The top of the node tagged [tag] on screen, to compare where two nodes are. */
 fun SemanticsNodeInteractionsProvider.yOf(tag: String): Float =
     onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+
+/**
+ * Fails unless this node is a button that opens its item: screen readers say "Button" and "Double
+ * tap to open", as on every list row that opens its item.
+ */
+fun SemanticsNodeInteraction.assertOpensAsAButton(): SemanticsNodeInteraction =
+    assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        .assert(
+            SemanticsMatcher("click label is 'Open'") {
+              it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open"
+            }
+        )
 
 /** The top of the node showing [text] on screen, to compare where two nodes are. */
 fun SemanticsNodeInteractionsProvider.yOfText(text: String): Float =

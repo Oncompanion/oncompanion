@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -113,7 +114,14 @@ internal fun PlanningRow(
       Modifier.testTag(C.Tag.planningItem(item.key))
           .then(
               if (onClick == null) Modifier.semantics(mergeDescendants = true) {}
-              else Modifier.clickable(interaction, indication = null, onClick = onClick)
+              else
+                  Modifier.clickable(
+                      interaction,
+                      indication = null,
+                      onClickLabel = stringResource(R.string.row_open),
+                      role = Role.Button,
+                      onClick = onClick,
+                  )
           )
   val card =
       @Composable { modifier: Modifier ->

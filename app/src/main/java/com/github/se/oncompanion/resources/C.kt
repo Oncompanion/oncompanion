@@ -277,6 +277,9 @@ object C {
     const val event_detail_registration_retry = "event_detail_registration_retry"
     const val events_next_days = "events_next_days"
     const val events_later = "events_later"
+    const val event_detail_started = "event_detail_started"
+    const val event_detail_date = "event_detail_date"
+    const val event_detail_dock = "event_detail_dock"
 
     const val symptoms_screen = "symptoms_screen"
     const val symptom_back_button = "symptom_back_button"
@@ -426,6 +429,10 @@ object C {
      * caregiver's screen by the patient's uid and `_`.
      */
     fun notificationSettingsSwitch(name: String) = "notification_settings_switch_$name"
+
+    const val settings_about = "settings_about"
+    const val settings_about_screen = "settings_about_screen"
+    const val settings_scan_notice = "settings_scan_notice"
 
     // Profile
     const val profile_edit = "profile_edit"

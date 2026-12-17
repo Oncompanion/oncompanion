@@ -454,12 +454,12 @@ class AddSymptomScreenTest {
             Triple(
                 "Alex",
                 AddSymptomError.SAVE_FAILED,
-                "Couldn't save Alex's symptoms. Please try again.",
+                string(R.string.symptom_add_error_save_failed_for, "Alex"),
             ),
             Triple(
                 "Alex",
                 AddSymptomError.NOT_SIGNED_IN,
-                "You're signed out. Sign in again to save Alex's symptoms.",
+                string(R.string.symptom_add_error_not_signed_in_for, "Alex"),
             ),
         )
     setContent(filled)
@@ -480,19 +480,19 @@ class AddSymptomScreenTest {
     setContent(filled)
     val patient =
         listOf(
-            "What are you feeling?",
-            "How strong is your fatigue? (optional)",
-            "When did you feel it?",
-            "Set to now. Change it if you felt it earlier.",
-            "Describe how you feel",
+            string(R.string.symptom_add_types),
+            string(R.string.symptom_add_strength_question, "fatigue"),
+            string(R.string.symptom_add_when),
+            string(R.string.symptom_add_date_time_hint),
+            string(R.string.symptom_add_notes_title),
         )
     val caregiver =
         listOf(
-            "What is Alex feeling?",
-            "How strong is Alex's fatigue? (optional)",
-            "When did Alex feel it?",
-            "Set to now. Change it if Alex felt it earlier.",
-            "Describe how Alex feels",
+            string(R.string.symptom_add_types_for, "Alex"),
+            string(R.string.symptom_add_strength_question_for, "Alex", "fatigue"),
+            string(R.string.symptom_add_when_for, "Alex"),
+            string(R.string.symptom_add_date_time_hint_for, "Alex"),
+            string(R.string.symptom_add_notes_title_for, "Alex"),
         )
     val cases = listOf(null to (patient to caregiver), "Alex" to (caregiver to patient))
 
@@ -541,7 +541,7 @@ class AddSymptomScreenTest {
     composeTestRule.onNodeWithText("Plusieurs choix possibles").assertExists()
     val patientError = "Impossible d’enregistrer vos symptômes. Veuillez réessayer."
     composeTestRule.waitForText(patientError)
-    composeTestRule.waitForNoText(patientError)
+    composeTestRule.waitForNoText(string(R.string.symptom_add_error_save_failed))
 
     composeTestRule.runOnIdle {
       caregiverOf = "Alex"
@@ -549,7 +549,14 @@ class AddSymptomScreenTest {
     }
 
     caregiver.forEach { composeTestRule.onNodeWithText(it).assertExists() }
-    patient.forEach { composeTestRule.onNodeWithText(it).assertDoesNotExist() }
+    for (gone in
+        listOf(
+            string(R.string.symptom_add_types),
+            string(R.string.symptom_add_strength_question, "fatigue"),
+            string(R.string.symptom_add_notes_title),
+        )) {
+      composeTestRule.onNodeWithText(gone).assertDoesNotExist()
+    }
     // The hint names no one: the same for the caregiver
     composeTestRule.onNodeWithText("Plusieurs choix possibles").assertExists()
     composeTestRule.waitForText(

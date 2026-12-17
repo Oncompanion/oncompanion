@@ -1,4 +1,5 @@
 // Co-authored-by: Codex <noreply@openai.com>
+// Co-authored-by: Claude Code <noreply@anthropic.com>
 
 package com.github.se.oncompanion.ui
 
@@ -170,7 +171,7 @@ class CareScreensLargeTextTest {
     assertEquals(LocalTime.NOON, picked)
     action(C.Tag.appointment_time).performClick()
     action(C.Tag.appointment_cancel).performClick()
-    compose.onNodeWithText("Choose a time").assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.appointment_picker).assertDoesNotExist()
   }
 
   @Test

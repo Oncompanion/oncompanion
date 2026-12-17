@@ -26,6 +26,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.appointment.*
 import com.github.se.oncompanion.model.settings.DateFormatPreference
 import com.github.se.oncompanion.model.settings.TimeFormatPreference
@@ -106,6 +107,7 @@ class AppointmentDetailScreenTest {
   }
 
   @get:Rule val compose = createComposeRule()
+  private val context: Context = ApplicationProvider.getApplicationContext()
   private val appointment =
       Appointment(
           "visit",
@@ -135,7 +137,9 @@ class AppointmentDetailScreenTest {
     }
     compose.onNodeWithText("Treatment").assertIsDisplayed()
     compose.onNodeWithText("Room 3").assertDoesNotExist()
-    compose.onNodeWithText("Notes").assertDoesNotExist()
+    compose
+        .onNodeWithText(context.getString(R.string.appointment_detail_notes))
+        .assertDoesNotExist()
     compose.runOnIdle {
       state =
           AppointmentDetailUiState.Loaded(
@@ -198,7 +202,6 @@ class AppointmentDetailScreenTest {
   /** Calendar date includes the year and time follows the device clock preference and zone. */
   @Test
   fun dateAndTimeUseDisplayZoneAndClockPreference() {
-    val context = ApplicationProvider.getApplicationContext<Context>()
     val previous = Settings.System.getString(context.contentResolver, Settings.System.TIME_12_24)
     try {
       Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "24")
@@ -219,7 +222,6 @@ class AppointmentDetailScreenTest {
   /** French date names follow the app locale with the device set to a 12-hour clock. */
   @Test
   fun twelveHourClockAndFrenchLocale() {
-    val context = ApplicationProvider.getApplicationContext<Context>()
     val previous = Settings.System.getString(context.contentResolver, Settings.System.TIME_12_24)
     try {
       Settings.System.putString(context.contentResolver, Settings.System.TIME_12_24, "12")
@@ -276,10 +278,14 @@ class AppointmentDetailScreenTest {
         AppointmentDetailContent(AppointmentDetailUiState.Loaded(current), {}, {})
       }
     }
-    compose.onNodeWithText("Location").assertDoesNotExist()
+    compose
+        .onNodeWithText(context.getString(R.string.appointment_detail_location))
+        .assertDoesNotExist()
     compose.onNodeWithText("Bring documents").performScrollTo().assertIsDisplayed()
     compose.runOnIdle { current = appointment.copy(notes = null) }
-    compose.onNodeWithText("Notes").assertDoesNotExist()
+    compose
+        .onNodeWithText(context.getString(R.string.appointment_detail_notes))
+        .assertDoesNotExist()
     compose.onNodeWithText("Room 3").performScrollTo().assertIsDisplayed()
   }
 

@@ -3,11 +3,13 @@
 
 package com.github.se.oncompanion.ui.planning
 
+import android.content.Context
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.core.app.ApplicationProvider
+import com.github.se.oncompanion.R
 import com.github.se.oncompanion.domain.planning.AppointmentPlanningSource
 import com.github.se.oncompanion.domain.planning.MedicationPlanningSource
 import com.github.se.oncompanion.domain.planning.ObservePlanning
@@ -218,7 +220,9 @@ class PlanningScreenIntegrationTest {
     }
     compose.onNodeWithTag(C.Tag.planning_empty).assertIsDisplayed()
     compose.onNodeWithTag(C.Tag.planning_add).assertDoesNotExist()
-    compose.onNodeWithText("Tap + to add a doctor appointment.").assertDoesNotExist()
+    val addHint =
+        ApplicationProvider.getApplicationContext<Context>().getString(R.string.planning_empty_hint)
+    compose.onNodeWithText(addHint).assertDoesNotExist()
     compose.onNodeWithTag(Tab.PLANNING.testTag).assertIsSelected()
     compose.onNodeWithTag(C.Tag.planningDay(date.minusDays(1).toString())).performClick()
     compose.runOnIdle { assertEquals(date.minusDays(1), vm.uiState.value.selectedDate) }

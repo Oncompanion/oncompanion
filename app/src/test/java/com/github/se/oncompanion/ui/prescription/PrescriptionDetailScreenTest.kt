@@ -323,6 +323,13 @@ class PrescriptionDetailScreenTest {
                 removedUnnamed,
             ),
         )
+    // The title of a section that isn't shared, without the patient's name
+    val untitled =
+        context.getString(
+            R.string.not_shared_title,
+            "",
+            context.getString(R.string.permission_prescriptions),
+        )
     for ((shown, patient, texts) in cases) {
       composeTestRule.runOnIdle {
         state = shown
@@ -334,7 +341,7 @@ class PrescriptionDetailScreenTest {
       composeTestRule.onNodeWithTag(C.Tag.not_shared).assertDoesNotExist()
       composeTestRule.onNodeWithTag(C.Tag.prescription_detail_retry_button).assertDoesNotExist()
       composeTestRule
-          .onNode(hasText(" doesn't", substring = true), useUnmergedTree = true)
+          .onNode(hasText(untitled, substring = true), useUnmergedTree = true)
           .assertDoesNotExist()
     }
   }
@@ -433,9 +440,17 @@ class PrescriptionDetailScreenTest {
     val tag = C.Tag.prescriptionDetailMedication("m2")
     composeTestRule.assertTextInside("Dexamethasone 4 mg", tag)
     composeTestRule.assertTextInside("Oct 1, 2026", tag)
-    for (label in listOf("Dosage", "Frequency", "Duration")) {
+    for (label in
+        listOf(
+            R.string.prescription_form_dosage,
+            R.string.prescription_form_frequency,
+            R.string.prescription_form_duration,
+        )) {
       composeTestRule
-          .onNode(hasText(label) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
+          .onNode(
+              hasText(context.getString(label)) and hasAnyAncestor(hasTestTag(tag)),
+              useUnmergedTree = true,
+          )
           .assertDoesNotExist()
     }
   }
@@ -457,9 +472,12 @@ class PrescriptionDetailScreenTest {
     setContent(shown.copy(prescription = chemo.copy(medications = listOf(blank))))
 
     val tag = C.Tag.prescriptionDetailMedication("m1")
-    for (label in listOf("Dosage", "Frequency")) {
+    for (label in listOf(R.string.prescription_form_dosage, R.string.prescription_form_frequency)) {
       composeTestRule
-          .onNode(hasText(label) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
+          .onNode(
+              hasText(context.getString(label)) and hasAnyAncestor(hasTestTag(tag)),
+              useUnmergedTree = true,
+          )
           .assertDoesNotExist()
     }
   }

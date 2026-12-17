@@ -3,31 +3,29 @@
 
 package com.github.se.oncompanion.ui.events
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,11 +33,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -50,19 +53,33 @@ import com.github.se.oncompanion.model.event.Event
 import com.github.se.oncompanion.model.event.webLinkOrNull
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.common.AddedBy
+import com.github.se.oncompanion.ui.common.Chip
+import com.github.se.oncompanion.ui.common.DateTimeFormats
 import com.github.se.oncompanion.ui.common.DialogTags
+import com.github.se.oncompanion.ui.common.Dock
+import com.github.se.oncompanion.ui.common.LARGE_FONT_SCALE
+import com.github.se.oncompanion.ui.common.LabeledValue
 import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeButtonStyle
 import com.github.se.oncompanion.ui.common.LakeDialog
 import com.github.se.oncompanion.ui.common.LakeSnackbarHost
+import com.github.se.oncompanion.ui.common.LakeTopAppBar
 import com.github.se.oncompanion.ui.common.NotSharedMessage
+import com.github.se.oncompanion.ui.common.StoneCard
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
+import com.github.se.oncompanion.ui.common.formatDateHeading
+import com.github.se.oncompanion.ui.common.isCompactHeight
+import com.github.se.oncompanion.ui.common.rememberDayFormatter
+import com.github.se.oncompanion.ui.theme.Spacing
+import com.github.se.oncompanion.ui.theme.lakeColors
+import java.time.LocalDateTime
+import java.time.LocalTime
 import kotlinx.coroutines.launch
 
 /**
- * The detail of one of the Ligue's events (design: M2, "Event detail"), opened from the Events list
- * or from Planning. The patient can open the organizer's website and confirm here that they
- * registered there.
+ * The detail of one of the Ligue's events (design: M3, "Events · Detail · Not registered yet"),
+ * opened from the Events list or from Planning. The patient can open the organizer's website and
+ * confirm here that they registered there.
  *
  * @param caregiverOf the followed patient's first name in caregiver mode, null for the patient
  */
@@ -100,7 +117,6 @@ fun EventDetailScreen(
  *
  * @param caregiverOf the followed patient's first name in caregiver mode, null for the patient
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EventDetailContent(
     uiState: EventDetailUiState,
@@ -114,11 +130,42 @@ fun EventDetailContent(
     caregiverOf: String? = null,
 ) {
   val snackbarHostState = remember { SnackbarHostState() }
+  val event = uiState.event.takeUnless { uiState.isLoading || uiState.hasError }
+  // Held sideways or at a large font, the pinned actions would leave the event a thin strip: they
+  // come after it and scroll with it
+  val isPinned = !isCompactHeight() && LocalDensity.current.fontScale < LARGE_FONT_SCALE
+  val actions: (@Composable () -> Unit)? =
+      if (event != null && uiState.hasActions(event, caregiverOf)) {
+        {
+          RegistrationDock(
+              uiState = uiState,
+              caregiverOf = caregiverOf,
+              link = webLinkOrNull(event.websiteUrl),
+              snackbarHostState = snackbarHostState,
+              // In the page, its sides are already kept clear
+              sides =
+                  if (isPinned) WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+                  else WindowInsetsSides.Bottom,
+              onConfirm = onConfirmRegistration,
+              onRequestRemoval = onRequestRemoval,
+              onRetry = onRetry,
+          )
+        }
+      } else null
   Scaffold(
       modifier = modifier.testTag(C.Tag.event_detail_screen),
+      // The card sits on the stone page, as on the prescription detail
+      containerColor = MaterialTheme.lakeColors.stone.page,
+      contentColor = MaterialTheme.colorScheme.onSurface,
+      // The dock keeps clear of the system's navigation at the bottom itself; without it, the page
+      // does
+      contentWindowInsets =
+          if (actions != null)
+              WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
+          else WindowInsets.safeDrawing,
       topBar = {
-        TopAppBar(
-            title = { Text(stringResource(R.string.event_detail_title)) },
+        LakeTopAppBar(
+            title = stringResource(R.string.event_detail_title),
             navigationIcon = {
               IconButton(onClick = onBack, modifier = Modifier.testTag(C.Tag.event_detail_back)) {
                 Icon(
@@ -129,295 +176,345 @@ fun EventDetailContent(
             },
         )
       },
-      snackbarHost = { LakeSnackbarHost(snackbarHostState) },
+      // Pinned outside the page, so a message shows above the actions and never over them
+      bottomBar = { if (isPinned) actions?.invoke() },
+      snackbarHost = {
+        LakeSnackbarHost(
+            snackbarHostState,
+            if (isPinned) Modifier
+            else
+                Modifier.windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
+                ),
+        )
+      },
   ) { innerPadding ->
     val contentModifier = Modifier.padding(innerPadding)
-    val event = uiState.event
     when {
       uiState.isLoading ->
           Box(contentModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(Modifier.testTag(C.Tag.event_detail_loading))
           }
       uiState.hasError ->
-          DetailMessage(
-              text = stringResource(R.string.event_detail_error),
-              modifier = contentModifier.testTag(C.Tag.event_detail_error),
-          ) {
-            LakeButton(
-                text = stringResource(R.string.events_retry),
-                onClick = onRetry,
-                modifier = Modifier.testTag(C.Tag.event_detail_retry),
-            )
-          }
-      event == null -> MissingEvent(onBack, contentModifier)
-      else -> {
-        EventDetails(event, uiState, caregiverOf, contentModifier) {
-          RegistrationActions(
-              readOnly = caregiverOf != null && !uiState.caregiverCanConfirm,
-              canRemove = caregiverOf == null || uiState.caregiverCanRemove,
-              caregiverOf = caregiverOf,
-              link = webLinkOrNull(event.websiteUrl),
-              registration = uiState.registration,
-              snackbarHostState = snackbarHostState,
-              onConfirm = onConfirmRegistration,
-              onRequestRemoval = onRequestRemoval,
-              onRetry = onRetry,
+          EventStateCard(
+              title = stringResource(R.string.event_detail_error),
+              testTag = C.Tag.event_detail_error,
+              modifier = contentModifier,
+              actionLabel = stringResource(R.string.events_retry),
+              onAction = onRetry,
+              actionTestTag = C.Tag.event_detail_retry,
           )
-        }
-        if (uiState.isConfirmingRemoval) {
-          RemoveDialog(caregiverOf, onConfirm = onRemoveRegistration, onCancel = onCancelRemoval)
-        }
-      }
+      event == null -> MissingEvent(onBack, contentModifier)
+      else ->
+          Column(contentModifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            EventDetails(event, uiState, caregiverOf)
+            if (!isPinned) actions?.invoke()
+          }
     }
+  }
+  if (event != null && uiState.isConfirmingRemoval) {
+    RemoveDialog(caregiverOf, onConfirm = onRemoveRegistration, onCancel = onCancelRemoval)
   }
 }
 
+/** The event: its title and day with the registration, when and where it is, its description. */
 @Composable
-private fun EventDetails(
-    event: Event,
-    uiState: EventDetailUiState,
-    caregiverOf: String?,
-    modifier: Modifier = Modifier,
-    actions: @Composable () -> Unit,
-) {
-  val registration = uiState.registration
-  Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-    if (registration == RegistrationStatus.CONFIRMED) {
-      ConfirmedBanner(caregiverOf, uiState.addedByName)
-    }
-    // Events have no picture yet: a placeholder image
-    Image(
-        painter = painterResource(R.drawable.event_image_placeholder),
-        contentDescription = null,
-        contentScale = ContentScale.Fit,
-        modifier =
-            Modifier.fillMaxWidth()
-                .height(200.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-    )
-    Column(
-        modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-      event.category?.let {
-        Text(
-            text = it,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.testTag(C.Tag.event_detail_category),
+private fun EventDetails(event: Event, uiState: EventDetailUiState, caregiverOf: String?) {
+  Column(
+      Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
+      verticalArrangement = Arrangement.spacedBy(Spacing.md),
+  ) {
+    EventHeader(event, uiState, caregiverOf)
+    StoneCard(shape = MaterialTheme.shapes.medium) {
+      Column(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs)) {
+        LabeledValue(
+            stringResource(R.string.event_detail_date_time),
+            listOf(event.dateAndTime()),
+            Modifier.testTag(C.Tag.event_detail_date_time),
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        LabeledValue(
+            stringResource(R.string.event_detail_location),
+            listOf(event.place),
+            Modifier.testTag(C.Tag.event_detail_location),
         )
       }
-      Text(
-          text = event.title,
-          style = MaterialTheme.typography.headlineMedium,
-          modifier = Modifier.testTag(C.Tag.event_detail_event_title),
-      )
     }
-    InfoRow(
-        icon = R.drawable.ic_schedule,
-        text = event.dateAndTime(),
-        label = stringResource(R.string.event_detail_date_time),
-        testTag = C.Tag.event_detail_date_time,
-    )
-    InfoRow(
-        icon = R.drawable.ic_location,
-        text = event.place,
-        label = stringResource(R.string.event_detail_location),
-        testTag = C.Tag.event_detail_location,
-    )
     Text(
         text = event.description,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier =
-            Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp)
-                .testTag(C.Tag.event_detail_description),
+        modifier = Modifier.testTag(C.Tag.event_detail_description),
     )
     // Where the patient's registration would be: why it isn't, rather than an empty spot
-    if (registration == RegistrationStatus.NOT_SHARED && caregiverOf != null) {
+    if (uiState.registration == RegistrationStatus.NOT_SHARED && caregiverOf != null) {
       NotSharedMessage(caregiverOf, CarePermission.EVENTS)
     }
-    actions()
   }
 }
 
+/** "WORKSHOP", the event's title and its day, then whether it is confirmed or has started. */
+@Composable
+private fun EventHeader(event: Event, uiState: EventDetailUiState, caregiverOf: String?) {
+  val dimmed = MaterialTheme.colorScheme.onSurfaceVariant
+  Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+    event.category?.let {
+      Text(
+          text = it.uppercase(),
+          style = MaterialTheme.typography.labelSmall,
+          color = dimmed,
+          modifier = Modifier.testTag(C.Tag.event_detail_category),
+      )
+    }
+    Text(
+        text = event.title,
+        style = MaterialTheme.typography.headlineMedium,
+        modifier = Modifier.semantics { heading() }.testTag(C.Tag.event_detail_event_title),
+    )
+    Text(
+        text =
+            rememberDayFormatter(DAY_SKELETON).formatDateHeading(event.startDateTime.toLocalDate()),
+        style = MaterialTheme.typography.bodyMedium,
+        color = dimmed,
+        modifier = Modifier.testTag(C.Tag.event_detail_date),
+    )
+    when (uiState.registration) {
+      RegistrationStatus.CONFIRMED -> Confirmed(caregiverOf, uiState.addedByName)
+      RegistrationStatus.CLOSED ->
+          Chip(
+              stringResource(R.string.event_detail_started),
+              // Lighter than the page it sits on, day and night, where the stone chip disappears by
+              // day
+              container = MaterialTheme.lakeColors.stone.dock,
+              content = dimmed,
+              modifier = Modifier.padding(top = Spacing.xs),
+              testTag = C.Tag.event_detail_started,
+          )
+      else -> {}
+    }
+  }
+}
+
+/** The event's full day in the phone's language: "Saturday, October 3, 2026". */
+private const val DAY_SKELETON = "EEEEdMMMMyyyy"
+
 /**
- * "Registration confirmed", above the event once it is confirmed. When a caregiver confirmed it for
- * the patient, it says who ([addedByName]); otherwise it says whose Planning shows the event: the
- * patient's own, or [caregiverOf]'s for a caregiver.
+ * "Registration confirmed", once it is. When a caregiver confirmed it for the patient, it says who
+ * ([addedByName]); otherwise it says whose Planning shows the event: the patient's own, or
+ * [caregiverOf]'s for a caregiver.
  */
 @Composable
-private fun ConfirmedBanner(caregiverOf: String?, addedByName: String?) {
-  Surface(
-      color = MaterialTheme.colorScheme.secondaryContainer,
-      shape = RoundedCornerShape(12.dp),
-      modifier =
-          Modifier.fillMaxWidth()
-              .padding(horizontal = 16.dp, vertical = 8.dp)
-              .testTag(C.Tag.event_detail_registration_confirmed),
+private fun Confirmed(caregiverOf: String?, addedByName: String?) {
+  val colors = MaterialTheme.colorScheme
+  Column(
+      Modifier.padding(top = Spacing.xs).testTag(C.Tag.event_detail_registration_confirmed),
+      verticalArrangement = Arrangement.spacedBy(Spacing.xs),
   ) {
-    Row(
-        modifier = Modifier.padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-      // The title next to it says what it means
-      Icon(painterResource(R.drawable.ic_check_circle), contentDescription = null)
-      Column {
-        Text(
-            text = stringResource(R.string.event_detail_registration_confirmed),
-            style = MaterialTheme.typography.titleSmall,
-        )
-        if (addedByName != null) {
-          AddedBy(addedByName)
-        } else {
-          Text(
-              text =
-                  if (caregiverOf == null)
-                      stringResource(R.string.event_detail_registration_confirmed_supporting)
-                  else
-                      stringResource(
-                          R.string.event_detail_registration_confirmed_supporting_caregiver,
-                          caregiverOf,
-                      ),
-              style = MaterialTheme.typography.bodySmall,
-          )
-        }
-      }
+    Chip(
+        stringResource(R.string.event_detail_registration_confirmed),
+        container = colors.primaryContainer,
+        content = colors.onPrimaryContainer,
+        dot = colors.primary,
+    )
+    if (addedByName != null) {
+      AddedBy(addedByName)
+    } else {
+      Text(
+          text =
+              if (caregiverOf == null)
+                  stringResource(R.string.event_detail_registration_confirmed_supporting)
+              else
+                  stringResource(
+                      R.string.event_detail_registration_confirmed_supporting_caregiver,
+                      caregiverOf,
+                  ),
+          style = MaterialTheme.typography.bodySmall,
+          color = colors.onSurfaceVariant,
+      )
     }
   }
 }
 
 /**
- * The buttons below the event: the organizer's website, if any, and confirming or removing the
- * registration, depending on [registration] and the viewer’s permissions.
+ * The dock of the event's page: the organizer's website, if any ([link]), then confirming or
+ * removing the registration, depending on where it is and the viewer's permissions. It keeps clear
+ * of the system's navigation on its [sides].
  */
 @Composable
-private fun RegistrationActions(
-    readOnly: Boolean,
-    canRemove: Boolean,
+private fun RegistrationDock(
+    uiState: EventDetailUiState,
     caregiverOf: String?,
     link: String?,
-    registration: RegistrationStatus,
     snackbarHostState: SnackbarHostState,
+    sides: WindowInsetsSides,
     onConfirm: () -> Unit,
     onRequestRemoval: () -> Unit,
     onRetry: () -> Unit,
 ) {
+  val registration = uiState.registration
+  val isReadOnly = uiState.isReadOnly(caregiverOf)
+  Dock(C.Tag.event_detail_dock, sides) {
+    Column(
+        modifier = it.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      if (link != null) {
+        val offersConfirming = !isReadOnly && registration == RegistrationStatus.CAN_CONFIRM
+        WebsiteButton(link, registration, offersConfirming, caregiverOf, snackbarHostState)
+      }
+      when {
+        // Keeps the place of what confirming needs, so the website button above it doesn't move
+        // under a finger once the registration is known
+        registration == RegistrationStatus.LOADING ->
+            Box(Modifier.alpha(0f).clearAndSetSemantics {}.focusProperties { canFocus = false }) {
+              ConfirmRegistration(canConfirm = true, hasWebsite = true, caregiverOf, onConfirm = {})
+            }
+        // The website stays open to a caregiver; the rest is theirs only when the patient allows it
+        isReadOnly -> Unit
+        registration == RegistrationStatus.CAN_CONFIRM ||
+            registration == RegistrationStatus.CLOSED ->
+            ConfirmRegistration(
+                canConfirm = registration == RegistrationStatus.CAN_CONFIRM,
+                hasWebsite = link != null,
+                caregiverOf,
+                onConfirm,
+            )
+        registration == RegistrationStatus.CONFIRMED && uiState.canRemove(caregiverOf) ->
+            LakeButton(
+                text = stringResource(R.string.event_detail_remove),
+                onClick = onRequestRemoval,
+                style = LakeButtonStyle.Text,
+                modifier = Modifier.fillMaxWidth().testTag(C.Tag.event_detail_remove),
+            )
+        registration == RegistrationStatus.ERROR -> RegistrationError(onRetry)
+      }
+    }
+  }
+}
+
+/**
+ * Opens the organizer's site in the browser; it confirms nothing by itself. It invites to sign up
+ * only beside the confirm button ([offersConfirming]): not once confirmed or started.
+ */
+@Composable
+private fun WebsiteButton(
+    link: String,
+    registration: RegistrationStatus,
+    offersConfirming: Boolean,
+    caregiverOf: String?,
+    snackbarHostState: SnackbarHostState,
+) {
   val uriHandler = LocalUriHandler.current
   val scope = rememberCoroutineScope()
-  val offersConfirming = !readOnly && registration == RegistrationStatus.CAN_CONFIRM
   // Points to the confirm button only when this user has one
-  val websiteError =
+  val error =
       when {
         !offersConfirming -> stringResource(R.string.event_detail_website_error)
         caregiverOf != null ->
             stringResource(R.string.event_detail_website_error_can_confirm_caregiver, caregiverOf)
         else -> stringResource(R.string.event_detail_website_error_can_confirm)
       }
-  Column(
-      modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-  ) {
-    // Opens the organizer's site in the browser; it confirms nothing by itself
-    if (link != null) {
-      val openWebsite = {
+  val isDone =
+      registration == RegistrationStatus.CONFIRMED || registration == RegistrationStatus.CLOSED
+  LakeButton(
+      text =
+          if (offersConfirming) stringResource(R.string.event_detail_sign_up_on_website)
+          else stringResource(R.string.event_detail_visit_website),
+      onClick = {
         try {
           uriHandler.openUri(link)
         } catch (e: IllegalArgumentException) {
           // No app can open web pages (Compose wraps ActivityNotFoundException in this)
-          scope.launch { snackbarHostState.showSnackbar(websiteError) }
+          scope.launch { snackbarHostState.showSnackbar(error) }
         }
-        Unit
-      }
-      LakeButton(
-          // Invites to sign up only beside the confirm button: not once confirmed or started
-          text =
-              if (offersConfirming) stringResource(R.string.event_detail_sign_up_on_website)
-              else stringResource(R.string.event_detail_visit_website),
-          onClick = openWebsite,
-          style =
-              if (registration == RegistrationStatus.CONFIRMED) LakeButtonStyle.Outlined
-              else LakeButtonStyle.Filled,
-          modifier = Modifier.fillMaxWidth().testTag(C.Tag.event_detail_visit_website),
-      )
-    }
-    // The website stays open to a caregiver; confirming is theirs only when the patient allows it
-    if (readOnly) return@Column
-    when (registration) {
-      RegistrationStatus.LOADING,
-      RegistrationStatus.NOT_SHARED,
-      RegistrationStatus.HIDDEN -> {
-        // Nothing to offer until the registration status is known, or for a caregiver
-      }
-      RegistrationStatus.CAN_CONFIRM,
-      RegistrationStatus.CLOSED -> {
-        val canConfirm = registration == RegistrationStatus.CAN_CONFIRM
-        // Read before the button: confirming signs nobody up with the organizer
-        Note(
-            text =
-                when {
-                  !canConfirm -> stringResource(R.string.event_detail_registration_closed)
-                  caregiverOf != null ->
-                      stringResource(R.string.event_detail_registration_note_caregiver, caregiverOf)
-                  else -> stringResource(R.string.event_detail_registration_note)
-                },
-            testTag =
-                if (canConfirm) C.Tag.event_detail_registration_note
-                else C.Tag.event_detail_registration_closed,
-        )
-        // The main action when there is no website to visit first (design: M2, "No website link")
-        // A caregiver says the patient signed up, not themselves
-        LakeButton(
-            text =
-                if (caregiverOf == null) stringResource(R.string.event_detail_registered)
-                else stringResource(R.string.event_detail_registered_caregiver, caregiverOf),
-            onClick = onConfirm,
-            style = if (link == null) LakeButtonStyle.Filled else LakeButtonStyle.Outlined,
-            enabled = canConfirm,
-            modifier = Modifier.fillMaxWidth().testTag(C.Tag.event_detail_confirm),
-        )
-      }
-      RegistrationStatus.CONFIRMED ->
-          if (canRemove) {
-            LakeButton(
-                text = stringResource(R.string.event_detail_remove),
-                onClick = onRequestRemoval,
-                style = LakeButtonStyle.Text,
-                modifier = Modifier.testTag(C.Tag.event_detail_remove),
-            )
-          }
-      RegistrationStatus.ERROR -> {
-        Text(
-            text = stringResource(R.string.event_detail_registration_error),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.testTag(C.Tag.event_detail_registration_error),
-        )
-        LakeButton(
-            text = stringResource(R.string.events_retry),
-            onClick = onRetry,
-            style = LakeButtonStyle.Text,
-            modifier = Modifier.testTag(C.Tag.event_detail_registration_retry),
-        )
-      }
-    }
+      },
+      style = if (isDone) LakeButtonStyle.Outlined else LakeButtonStyle.Filled,
+      modifier = Modifier.fillMaxWidth().testTag(C.Tag.event_detail_visit_website),
+  )
+}
+
+/**
+ * The confirm button, disabled unless [canConfirm], under what confirming does or why it's closed:
+ * read before the button, as confirming signs nobody up with the organizer. A caregiver says the
+ * patient signed up, not themselves.
+ */
+@Composable
+private fun ConfirmRegistration(
+    canConfirm: Boolean,
+    hasWebsite: Boolean,
+    caregiverOf: String?,
+    onConfirm: () -> Unit,
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    Note(
+        text =
+            when {
+              !canConfirm -> stringResource(R.string.event_detail_registration_closed)
+              caregiverOf != null ->
+                  stringResource(R.string.event_detail_registration_note_caregiver, caregiverOf)
+              else -> stringResource(R.string.event_detail_registration_note)
+            },
+        testTag =
+            if (canConfirm) C.Tag.event_detail_registration_note
+            else C.Tag.event_detail_registration_closed,
+    )
+    LakeButton(
+        text =
+            if (caregiverOf == null) stringResource(R.string.event_detail_registered)
+            else stringResource(R.string.event_detail_registered_caregiver, caregiverOf),
+        onClick = onConfirm,
+        // The main action when there is no website to visit first
+        style = if (hasWebsite) LakeButtonStyle.Outlined else LakeButtonStyle.Filled,
+        enabled = canConfirm,
+        modifier = Modifier.fillMaxWidth().testTag(C.Tag.event_detail_confirm),
+    )
   }
 }
 
-/** What confirming does, or why it's closed, in body text so it isn't missed above the button. */
+/** The registration couldn't be read or saved, with Retry. */
 @Composable
-private fun Note(text: String, testTag: String) {
+private fun RegistrationError(onRetry: () -> Unit) {
   Text(
-      text = text,
+      text = stringResource(R.string.event_detail_registration_error),
       style = MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      color = MaterialTheme.colorScheme.error,
       textAlign = TextAlign.Center,
-      modifier = Modifier.testTag(testTag),
+      modifier = Modifier.testTag(C.Tag.event_detail_registration_error),
+  )
+  LakeButton(
+      text = stringResource(R.string.events_retry),
+      onClick = onRetry,
+      style = LakeButtonStyle.Text,
+      modifier = Modifier.testTag(C.Tag.event_detail_registration_retry),
   )
 }
+
+/** [text] beside the info icon, in body text so it isn't missed above the button. */
+@Composable
+private fun Note(text: String, testTag: String) {
+  Row(
+      Modifier.fillMaxWidth().padding(Spacing.xs),
+      horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+  ) {
+    val dimmed = MaterialTheme.colorScheme.onSurfaceVariant
+    // Decorative: the text says it all
+    Icon(
+        painterResource(R.drawable.ic_info),
+        contentDescription = null,
+        tint = dimmed,
+        modifier = Modifier.size(NOTE_ICON_SIZE),
+    )
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = dimmed,
+        modifier = Modifier.weight(1f).testTag(testTag),
+    )
+  }
+}
+
+/** The info icon of the note, about one line of its text. */
+private val NOTE_ICON_SIZE = 20.dp
 
 /** Asks to confirm the removal, saying it doesn't cancel anything with the organizer. */
 @Composable
@@ -444,72 +541,39 @@ private fun RemoveDialog(caregiverOf: String?, onConfirm: () -> Unit, onCancel: 
 }
 
 /**
- * The event was deleted, e.g. cancelled by the organizer (design: M2, "Event no longer exists").
+ * The event was deleted, e.g. cancelled by the organizer (design: M3, "Events · Detail · No longer
+ * exists").
  */
 @Composable
 private fun MissingEvent(onBack: () -> Unit, modifier: Modifier = Modifier) {
-  DetailMessage(
-      text = stringResource(R.string.event_detail_not_found),
-      modifier = modifier.testTag(C.Tag.event_detail_not_found),
-      icon = R.drawable.ic_event,
-      supportingText = stringResource(R.string.event_detail_not_found_hint),
-  ) {
-    LakeButton(
-        text = stringResource(R.string.event_detail_go_back),
-        onClick = onBack,
-        modifier = Modifier.testTag(C.Tag.event_detail_go_back),
-    )
-  }
-}
-
-/** A two-line list item with an icon (design: M2, "Date & time"). */
-@Composable
-private fun InfoRow(icon: Int, text: String, label: String, testTag: String) {
-  ListItem(
-      headlineContent = { Text(text) },
-      supportingContent = { Text(label) },
-      // The label below the text already says what it is, so the icon is decorative
-      leadingContent = { Icon(painterResource(icon), contentDescription = null) },
-      modifier = Modifier.testTag(testTag),
+  EventStateCard(
+      title = stringResource(R.string.event_detail_not_found),
+      testTag = C.Tag.event_detail_not_found,
+      modifier = modifier,
+      message = stringResource(R.string.event_detail_not_found_hint),
+      actionLabel = stringResource(R.string.event_detail_go_back),
+      onAction = onBack,
+      actionTestTag = C.Tag.event_detail_go_back,
   )
 }
 
-@Composable
-private fun DetailMessage(
-    text: String,
-    modifier: Modifier = Modifier,
-    icon: Int? = null,
-    supportingText: String? = null,
-    action: @Composable () -> Unit = {},
-) {
-  Column(
-      modifier = modifier.fillMaxSize().padding(32.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-  ) {
-    // Decorative: the text below says what happened
-    icon?.let { Icon(painterResource(it), contentDescription = null, Modifier.size(40.dp)) }
-    Text(text = text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-    supportingText?.let {
-      Text(
-          text = it,
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          textAlign = TextAlign.Center,
-      )
-    }
-    action()
-  }
-}
-
-/** "Sat 3 Oct · 10:00 – 11:30", or the start alone when the end isn't known. */
+/** "Oct 3, 2026 · 10:00 AM – 11:30 AM", or the start alone when the end isn't known. */
 @Composable
 private fun Event.dateAndTime(): String {
   val formats = displayDateTimeFormats()
-  val start = formats.dateTime(startDateTime)
+  val start = formats.dateTimeUnbroken(startDateTime)
   val end = endDateTime ?: return start
   val endText =
-      if (end.toLocalDate() == startDateTime.toLocalDate()) formats.time(end.toLocalTime())
-      else formats.dateTime(end)
+      if (end.toLocalDate() == startDateTime.toLocalDate()) formats.timeUnbroken(end.toLocalTime())
+      else formats.dateTimeUnbroken(end)
   return "$start – $endText"
+}
+
+/** The time, which no line break splits into "4:30" and "PM". */
+private fun DateTimeFormats.timeUnbroken(value: LocalTime) = time(value).replace(' ', '\u00A0')
+
+/** The date and time, where only the time is kept on one line. */
+private fun DateTimeFormats.dateTimeUnbroken(value: LocalDateTime): String {
+  val time = value.toLocalTime()
+  return dateTime(value).replace(time(time), timeUnbroken(time))
 }

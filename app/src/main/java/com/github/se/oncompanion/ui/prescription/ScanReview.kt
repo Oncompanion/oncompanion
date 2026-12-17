@@ -31,24 +31,6 @@ import com.github.se.oncompanion.resources.C
 /** A field to check, and why: [notFound] when the scan has nothing for it, else it was unsure. */
 internal data class FieldCheck(val notFound: Boolean, val testTag: String)
 
-/** Whether the scan didn't find [field], rather than read it unsurely. */
-internal fun PrescriptionFormUiState.isNotFound(field: ScannedField): Boolean =
-    when (field) {
-      ScannedField.PrescribedBy -> draft.prescribedBy.isBlank()
-      // A prescription always has a date: without one, the scan used today's
-      ScannedField.PrescribedOn -> !dateFound
-      is ScannedField.OfMedication ->
-          draft.medications.getOrNull(field.position)?.isEmpty(field.detail) ?: false
-    }
-
-private fun MedicationDraft.isEmpty(detail: MedicationDetail) =
-    when (detail) {
-      MedicationDetail.NAME -> name.isBlank()
-      MedicationDetail.DOSAGE -> dosage.isBlank()
-      MedicationDetail.FREQUENCY -> frequency.isBlank()
-      MedicationDetail.DURATION -> durationDays == null
-    }
-
 /** How [field] is to check in [uiState], `null` if it isn't. */
 internal fun PrescriptionFormUiState.checkOf(field: ScannedField, tagName: String): FieldCheck? =
     if (field in toCheck) {
@@ -72,11 +54,10 @@ internal fun PrescriptionFormUiState.checksOf(position: Int): Map<MedicationDeta
 @Composable
 internal fun ReviewNotice(uiState: PrescriptionFormUiState) {
   val toCheck = uiState.toCheck
-  val partly = toCheck.any { uiState.isNotFound(it) }
   val text =
       listOfNotNull(
               stringResource(
-                  if (partly) R.string.prescription_review_partly_read
+                  if (uiState.isPartlyRead) R.string.prescription_review_partly_read
                   else R.string.prescription_review_read
               ),
               if (toCheck.isNotEmpty()) {

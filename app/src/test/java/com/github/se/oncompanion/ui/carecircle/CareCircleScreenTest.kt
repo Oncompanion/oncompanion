@@ -369,7 +369,9 @@ class CareCircleScreenTest {
         )
     )
     composeTestRule.onNodeWithText(string(R.string.care_circle_invite_expired)).assertIsDisplayed()
-    composeTestRule.onNodeWithText("Invitation pending", substring = true).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithText(string(R.string.care_circle_invite_pending), substring = true)
+        .assertDoesNotExist()
   }
 
   @Test
@@ -378,7 +380,9 @@ class CareCircleScreenTest {
     composeTestRule
         .onNodeWithText(string(R.string.care_circle_invite_not_synced))
         .assertIsDisplayed()
-    composeTestRule.onNodeWithText("Invitation pending", substring = true).assertDoesNotExist()
+    composeTestRule
+        .onNodeWithText(string(R.string.care_circle_invite_pending), substring = true)
+        .assertDoesNotExist()
   }
 
   @Test

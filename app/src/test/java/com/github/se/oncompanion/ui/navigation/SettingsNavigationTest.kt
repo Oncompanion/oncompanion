@@ -16,6 +16,7 @@ import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.CareCircleRepositoryProvider
 import com.github.se.oncompanion.model.carecircle.FakeCareCircleRepository
+import com.github.se.oncompanion.model.medication.scan.ScanNoticeSettingsProvider
 import com.github.se.oncompanion.model.reminder.FakeNotificationPreferencesRepository
 import com.github.se.oncompanion.model.reminder.NotificationCategory
 import com.github.se.oncompanion.model.reminder.NotificationPreferences
@@ -37,6 +38,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -57,6 +59,72 @@ class SettingsNavigationTest {
     UserProfileRepositoryProvider.repository = originalProfiles
     NotificationPreferencesRepositoryProvider.repository = originalPreferences
     CareCircleRepositoryProvider.repository = originalCareCircle
+  }
+
+  @Test
+  fun aboutRereadsTheNoticeWithoutAccepting_andBackReturnsThroughSettings() {
+    SettingsRepositoryProvider.repository = FakeSettingsRepository()
+    val auth = FakeAuthRepository()
+    val user = runBlocking { auth.signInWithGoogle("notice-settings") }
+    AuthRepositoryProvider.repository = auth
+    UserProfileRepositoryProvider.repository =
+        FakeUserProfileRepository().apply { seed(UserProfile(user.uid, Role.PATIENT, "Alex")) }
+    val context = compose.activity.applicationContext
+    ScanNoticeSettingsProvider.install(context)
+    val preferences =
+        context.getSharedPreferences("scan_notice", android.content.Context.MODE_PRIVATE)
+    val hadValue = preferences.contains(user.uid)
+    val oldValue = preferences.getBoolean(user.uid, false)
+    lateinit var nav: TestNavHostController
+    compose.setContent {
+      val currentContext = LocalContext.current
+      nav = remember {
+        TestNavHostController(currentContext).apply {
+          navigatorProvider.addNavigator(ComposeNavigator())
+        }
+      }
+      OncompanionTheme {
+        AppNavHost(
+            navController = nav,
+            startRoute = Route.SETTINGS,
+            credentialProvider = FakeGoogleCredentialProvider(),
+        )
+      }
+    }
+    try {
+      for (accepted in listOf(false, true)) {
+        check(preferences.edit().putBoolean(user.uid, accepted).commit())
+        compose.onNodeWithTag(C.Tag.settings_about).performScrollTo().performClick()
+        compose.onNodeWithTag(C.Tag.settings_about_screen).assertIsDisplayed()
+        compose.onNodeWithTag(C.Tag.settings_scan_notice).performClick()
+        compose
+            .onNodeWithTag(C.Tag.prescription_scan_notice_body)
+            .assertTextEquals(context.getString(R.string.prescription_scan_notice_body))
+        compose.onNodeWithTag(C.Tag.prescription_scan_notice_accept).assertDoesNotExist()
+        compose.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(Screen.SCAN_NOTICE, nav.currentDestination?.route) }
+        org.junit.Assert.assertEquals(
+            accepted,
+            ScanNoticeSettingsProvider.forAccount(user.uid).accepted,
+        )
+        org.junit.Assert.assertNull(shadowOf(compose.activity).lastRequestedPermission)
+        if (accepted) compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        else
+            compose
+                .onNodeWithTag(C.Tag.prescription_scan_notice_back)
+                .performScrollTo()
+                .performClick()
+        compose.onNodeWithTag(C.Tag.settings_about_screen).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(Screen.ABOUT, nav.currentDestination?.route) }
+        compose.onNodeWithTag(C.Tag.settings_back).performClick()
+        compose.onNodeWithTag(C.Tag.settings_screen).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(Screen.SETTINGS, nav.currentDestination?.route) }
+      }
+    } finally {
+      val edit = preferences.edit()
+      if (hadValue) edit.putBoolean(user.uid, oldValue) else edit.remove(user.uid)
+      check(edit.commit())
+    }
   }
 
   @Test

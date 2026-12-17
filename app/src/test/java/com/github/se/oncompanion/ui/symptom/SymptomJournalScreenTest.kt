@@ -11,10 +11,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -46,6 +44,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
+import com.github.se.oncompanion.model.symptom.Severity
 import com.github.se.oncompanion.model.symptom.SymptomEntry
 import com.github.se.oncompanion.model.symptom.SymptomType
 import com.github.se.oncompanion.resources.C
@@ -55,6 +54,7 @@ import com.github.se.oncompanion.ui.assertDrawsIcon
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertIsWholeOnOneLine
 import com.github.se.oncompanion.ui.assertNoWordIsCut
+import com.github.se.oncompanion.ui.assertOpensAsAButton
 import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
 import com.github.se.oncompanion.ui.navigation.NavigationActions
@@ -218,7 +218,11 @@ class SymptomJournalScreenTest {
     composeTestRule.assertTextInside("2:30 PM", fatigueTag)
     composeTestRule.assertTextInside("Severe", fatigueTag)
     composeTestRule
-        .onNode(hasText("7/10") and hasAnyAncestor(hasTestTag(fatigueTag)), useUnmergedTree = true)
+        .onNode(
+            hasText(context.getString(R.string.symptom_intensity_value, 7)) and
+                hasAnyAncestor(hasTestTag(fatigueTag)),
+            useUnmergedTree = true,
+        )
         .assertDoesNotExist()
 
     val feverTag = C.Tag.symptomJournalItem("fever")
@@ -237,10 +241,10 @@ class SymptomJournalScreenTest {
     val fatigueTag = C.Tag.symptomJournalItem("fatigue")
     composeTestRule.assertTextInside("Fatigue", fatigueTag)
     composeTestRule.assertTextInside("2:30 PM", fatigueTag)
-    listOf("Mild", "Moderate", "Severe").forEach { severity ->
+    Severity.entries.forEach { severity ->
       composeTestRule
           .onNode(
-              hasText(severity) and hasAnyAncestor(hasTestTag(fatigueTag)),
+              hasText(context.getString(severity.label)) and hasAnyAncestor(hasTestTag(fatigueTag)),
               useUnmergedTree = true,
           )
           .assertDoesNotExist()
@@ -330,8 +334,12 @@ class SymptomJournalScreenTest {
     }
     composeTestRule
         .onNode(
-            hasText("Severe", substring = true) and
-                hasAnyAncestor(hasTestTag(C.Tag.symptomJournalItem("leftover"))),
+            // In lower case after the first symptom
+            hasText(
+                context.getString(Severity.SEVERE.label),
+                substring = true,
+                ignoreCase = true,
+            ) and hasAnyAncestor(hasTestTag(C.Tag.symptomJournalItem("leftover"))),
             useUnmergedTree = true,
         )
         .assertDoesNotExist()
@@ -465,12 +473,7 @@ class SymptomJournalScreenTest {
           .assertIsDisplayed()
       composeTestRule
           .onNodeWithTag(C.Tag.symptomJournalItem(id))
-          .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-          .assert(
-              SemanticsMatcher("click label is 'Open'") {
-                it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open"
-              }
-          )
+          .assertOpensAsAButton()
           .performSemanticsAction(SemanticsActions.OnClick)
     }
 
@@ -788,10 +791,10 @@ class SymptomJournalScreenTest {
     for ((next, message) in cases) {
       composeTestRule.runOnIdle { state = next }
       composeTestRule.onNodeWithText(message).assertIsDisplayed()
-      composeTestRule.onNodeWithText("Couldn't load your symptoms").assertDoesNotExist()
-      composeTestRule
-          .onNodeWithText("show them to your doctor", substring = true)
-          .assertDoesNotExist()
+      for (patientText in
+          listOf(R.string.symptom_journal_error_title, R.string.symptom_journal_empty_hint)) {
+        composeTestRule.onNodeWithText(context.getString(patientText)).assertDoesNotExist()
+      }
     }
   }
 
@@ -852,8 +855,8 @@ class SymptomJournalScreenTest {
   @Test
   fun weekCard_hint_namesThePatient_forTheirCaregiver_andSaysYourOwnWordsToThePatient() {
     val state = filled.copy(days = listOf(day(today, fatigue to "14:30")))
-    val patientHint = "Bar height = how hard the day felt, in your own words"
-    val caregiverHint = "Bar height = how hard the day felt for Anne"
+    val patientHint = context.getString(R.string.symptom_week_hint)
+    val caregiverHint = context.getString(R.string.symptom_week_hint_for, "Anne")
     val cases =
         listOf(null to (patientHint to caregiverHint), "Anne" to (caregiverHint to patientHint))
     var caregiverOf by mutableStateOf<String?>(null)
@@ -926,9 +929,11 @@ class SymptomJournalScreenTest {
     )
 
     composeTestRule.assertTextInside("2 entries", C.Tag.symptom_journal_week)
+    // Without a symptom's name, so whichever it would single out
+    val mostOften = context.resources.getQuantityString(R.plurals.symptom_week_summary, 2, 2, "")
     composeTestRule
         .onNode(
-            hasText("Most often", substring = true) and
+            hasText(mostOften, substring = true) and
                 hasAnyAncestor(hasTestTag(C.Tag.symptom_journal_week)),
             useUnmergedTree = true,
         )
@@ -979,7 +984,8 @@ class SymptomJournalScreenTest {
     composeTestRule.assertTextInside("2 entries", C.Tag.symptom_journal_week)
     composeTestRule
         .onNode(
-            hasText("This week") and hasAnyAncestor(hasTestTag(C.Tag.symptom_journal_week)),
+            hasText(context.getString(R.string.symptom_week_title)) and
+                hasAnyAncestor(hasTestTag(C.Tag.symptom_journal_week)),
             useUnmergedTree = true,
         )
         .assertDoesNotExist()
