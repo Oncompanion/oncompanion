@@ -164,7 +164,23 @@ class M1EndToEndTest {
       signInAndOnboard(firstName = "Sam")
       ui.open(Tab.PRESCRIPTIONS.testTag, hasTestTag(C.Tag.prescriptions_scan_button))
       runBlocking { FirebaseEmulator.firestore.disableNetwork().await() }
+      fun rereadFromSettings(accepted: Boolean) {
+        ui.open(Tab.OVERVIEW.testTag, hasTestTag(C.Tag.overview_shortcut_profile))
+        ui.open(C.Tag.overview_shortcut_profile, hasTestTag(C.Tag.profile_sign_out))
+        ui.open(C.Tag.profile_settings, hasTestTag(C.Tag.settings_screen))
+        ui.open(C.Tag.settings_about, hasTestTag(C.Tag.settings_about_screen))
+        ui.open(C.Tag.settings_scan_notice, hasTestTag(C.Tag.prescription_scan_notice))
+        compose.onNodeWithTag(C.Tag.prescription_scan_notice_accept).assertDoesNotExist()
+        val uid = FirebaseEmulator.auth.currentUser!!.uid
+        assertEquals(accepted, ScanNoticeSettingsProvider.forAccount(uid).accepted)
+        ui.open(C.Tag.prescription_scan_notice_back, hasTestTag(C.Tag.settings_about_screen))
+        ui.open(C.Tag.settings_back, hasTestTag(C.Tag.settings_screen))
+        ui.open(C.Tag.settings_back, hasTestTag(C.Tag.profile_screen))
+        ui.open(C.Tag.profile_back, hasTestTag(C.Tag.overview_shortcut_profile))
+        ui.open(Tab.PRESCRIPTIONS.testTag, hasTestTag(C.Tag.prescriptions_scan_button))
+      }
       try {
+        rereadFromSettings(false)
         ui.open(C.Tag.prescriptions_scan_button, hasTestTag(C.Tag.prescription_scan_notice))
         compose.onNodeWithTag(C.Tag.prescription_scan_tip).assertDoesNotExist()
         compose.onNodeWithTag(C.Tag.prescription_scan_screen).assertDoesNotExist()
@@ -174,6 +190,7 @@ class M1EndToEndTest {
         ui.open(C.Tag.prescription_scan_tip_got_it, hasTestTag(C.Tag.prescription_scan_screen))
         ui.waitFor(hasTestTag(C.Tag.prescription_scan_screen))
         ui.open(C.Tag.prescription_scan_close_button, hasTestTag(C.Tag.prescriptions_scan_button))
+        rereadFromSettings(true)
         ui.open(C.Tag.prescriptions_scan_button, hasTestTag(C.Tag.prescription_scan_tip))
         compose.onNodeWithTag(C.Tag.prescription_scan_notice).assertDoesNotExist()
       } finally {

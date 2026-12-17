@@ -929,6 +929,12 @@ The prescriptions list uses it for its Scan and Enter manually buttons: on compa
 the list instead of being pinned above the tab bar, so the prescriptions keep the room. Its loading,
 empty and error messages are short and scroll already, so they keep the buttons pinned.
 
+Settings → About opens the scan notice for rereading. Both entry points use `ScanNoticeContent`
+and the same localized `prescription_scan_notice_body` resource. The Settings route supplies no
+acceptance action: it reads no acknowledgment store, creates no scan ViewModel and never opens a
+camera. Back returns to About, then Settings. The notice's header, body and Back action share a
+saveable scroll state so large text and short windows remain usable.
+
 ## Reminders (device foundation)
 
 `model/reminder/ReminderScheduler` is the replaceable device-service contract. Its

@@ -42,7 +42,7 @@ import kotlin.math.roundToInt
  * Opens the device preferences; unfinished categories remain hidden. The Notifications row shows
  * only when [onNotifications] is given, the Care circle row only when [onCareCircle] is (a
  * patient), Help's "Take the tour" only when [onTour] is, and its "Help and contacts" only when
- * [onHelpContacts] is.
+ * [onHelpContacts] is. [onAbout] opens the app information and scan notice.
  */
 @Composable
 fun SettingsScreen(
@@ -56,6 +56,7 @@ fun SettingsScreen(
     onCareCircle: (() -> Unit)? = null,
     onTour: (() -> Unit)? = null,
     onHelpContacts: (() -> Unit)? = null,
+    onAbout: (() -> Unit)? = null,
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
@@ -81,6 +82,7 @@ fun SettingsScreen(
       onCareCircle = onCareCircle,
       onTour = onTour,
       onHelpContacts = onHelpContacts,
+      onAbout = onAbout,
   )
 }
 
@@ -101,6 +103,7 @@ internal fun SettingsContent(
     onCareCircle: (() -> Unit)? = null,
     onTour: (() -> Unit)? = null,
     onHelpContacts: (() -> Unit)? = null,
+    onAbout: (() -> Unit)? = null,
 ) {
   SettingsLayout(
       stringResource(R.string.settings_title),
@@ -231,6 +234,19 @@ internal fun SettingsContent(
             )
           }
         }
+      }
+    }
+    if (onAbout != null) {
+      Surface(
+          shape = MaterialTheme.shapes.large,
+          color = MaterialTheme.colorScheme.surfaceContainerLowest,
+      ) {
+        SettingsLinkRow(
+            stringResource(R.string.settings_about),
+            stringResource(R.string.settings_about_summary),
+            onAbout,
+            Modifier.testTag(C.Tag.settings_about),
+        )
       }
     }
   }

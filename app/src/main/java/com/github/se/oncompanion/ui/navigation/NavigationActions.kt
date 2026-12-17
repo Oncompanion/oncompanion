@@ -240,6 +240,12 @@ object Screen {
   const val NOTIFICATION_SETTINGS = "settings_notifications"
   const val HELP_CONTACTS = "settings_help_contacts"
 
+  /** App information reached from Settings. */
+  const val ABOUT = "settings_about"
+
+  /** Read-only scan explanation reached from About. */
+  const val SCAN_NOTICE = "settings_scan_notice"
+
   // Route.PROFILE
   const val PROFILE = "profile_home"
   const val EDIT_PROFILE = "edit_profile"

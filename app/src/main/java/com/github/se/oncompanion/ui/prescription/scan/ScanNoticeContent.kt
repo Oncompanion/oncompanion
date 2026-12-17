@@ -32,14 +32,16 @@ import com.github.se.oncompanion.ui.theme.Spacing
 
 /**
  * Explains the scan's limits before any camera access (design: M3, "Notice · English · Portrait").
- * [onAccept] saves acknowledgment; [onBack] leaves without it. [saveFailed] keeps retry available.
+ * [onAccept] saves acknowledgment, or is absent when rereading from Settings. [onBack] leaves
+ * without accepting. [saveFailed] keeps retry available; [title] names the rereading destination.
  */
 @Composable
 fun ScanNoticeContent(
-    onAccept: () -> Unit,
+    onAccept: (() -> Unit)?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     saveFailed: Boolean = false,
+    title: String? = null,
 ) {
   // The header and both actions scroll too, so large text never traps a short window.
   Column(
@@ -51,7 +53,7 @@ fun ScanNoticeContent(
           .verticalScroll(rememberScrollState()),
   ) {
     LakeTopAppBar(
-        stringResource(R.string.prescription_scan_notice_screen_title),
+        title ?: stringResource(R.string.prescription_scan_notice_screen_title),
         windowInsets = WindowInsets(0),
         navigationIcon = {
           IconButton(onClick = onBack) {
@@ -74,19 +76,21 @@ fun ScanNoticeContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
-      if (saveFailed)
+      if (saveFailed && onAccept != null)
           Text(
               stringResource(R.string.prescription_scan_notice_save_failed),
               color = MaterialTheme.colorScheme.error,
               style = MaterialTheme.typography.bodyMedium,
           )
-      LakeButton(
-          stringResource(R.string.prescription_scan_notice_accept),
-          onAccept,
-          Modifier.fillMaxWidth()
-              .padding(top = Spacing.lg)
-              .testTag(C.Tag.prescription_scan_notice_accept),
-      )
+      if (onAccept != null) {
+        LakeButton(
+            stringResource(R.string.prescription_scan_notice_accept),
+            onAccept,
+            Modifier.fillMaxWidth()
+                .padding(top = Spacing.lg)
+                .testTag(C.Tag.prescription_scan_notice_accept),
+        )
+      }
       LakeButton(
           stringResource(R.string.prescription_scan_notice_back),
           onBack,
