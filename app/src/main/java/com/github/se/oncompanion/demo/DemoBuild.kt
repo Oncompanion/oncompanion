@@ -7,6 +7,9 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 
 /**
  * The BOTA demo build's shortcuts, on the demo/bota branch only (never merged): one fixed invite
@@ -25,13 +28,13 @@ object DemoBuild {
   private const val PREFERENCES = "demo_build"
   private const val RESET_AT = "reset_at"
 
-  @Volatile private var resetAt: Instant? = null
+  private val resetAt = MutableStateFlow<Instant?>(null)
 
   /** Reads when the demo was last reset on this phone. Call once, as the app starts. */
   fun init(context: Context) {
     val millis =
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getLong(RESET_AT, 0)
-    resetAt = millis.takeIf { it > 0 }?.let(Instant::ofEpochMilli)
+    resetAt.value = millis.takeIf { it > 0 }?.let(Instant::ofEpochMilli)
   }
 
   /** Remembers [at] as the last reset: what the circle did before it no longer shows. */
@@ -41,14 +44,23 @@ object DemoBuild {
         .edit()
         .putLong(RESET_AT, at.toEpochMilli())
         .apply()
-    resetAt = at
+    resetAt.value = at
   }
 
   /**
    * When the circle's history starts on this phone: the last reset, `null` if none. The rules let
    * nobody delete the circle's news, so the reset can only hide what came before it.
    */
-  fun historyStart(): Instant? = resetAt
+  fun historyStart(): Instant? = resetAt.value
+
+  /**
+   * [news] without what the circle did before the last reset, again at each reset: a sheet already
+   * open when the demo is reset empties at once.
+   */
+  fun <T> sinceLastReset(news: Flow<List<T>>, createdAt: (T) -> Instant): Flow<List<T>> =
+      combine(news, resetAt) { all, start ->
+        if (start == null) all else all.filter { createdAt(it) > start }
+      }
 
   /**
    * Today's [items] without the seeded prescription's medications once another prescription's are

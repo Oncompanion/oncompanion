@@ -68,6 +68,8 @@ class NotificationRepositoryFirestore(
           }
           // The cutoff above is only read once: those that turn 7 days old while shown leave too
           .keepRecent(clock)
+          // Demo build: and those from before a reset made while shown
+          .let { DemoBuild.sinceLastReset(it) { notification -> notification.createdAt } }
 
   override suspend fun notify(recipientUid: String, notification: CircleNotification): Unit =
       SessionAccess.operation {
