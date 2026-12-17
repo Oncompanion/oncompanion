@@ -96,6 +96,7 @@ import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
 import com.github.se.oncompanion.ui.assertIsWholeOnOneLine
+import com.github.se.oncompanion.ui.assertKeepsOnOneLine
 import com.github.se.oncompanion.ui.assertSameColor
 import com.github.se.oncompanion.ui.assertTextInside
 import com.github.se.oncompanion.ui.auth.FakeAuthRepository
@@ -268,6 +269,34 @@ class OverviewScreenTest {
   private fun setCaregiverContent(shown: OverviewUiState = loaded) {
     caregiverOf = "Anne"
     setContent(shown)
+  }
+
+  /** Tomorrow at 2:30 PM, in Room 3. */
+  private val tomorrowAfternoon = LocalDateTime.of(2026, 10, 4, 14, 30)
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 1.3f)
+  fun theNextUpTime_isNeverSplitOverTwoLines_withLargeText() {
+    // Oct 24: the longer date is what pushes the time to the line's end
+    val dayBefore = LocalDateTime.of(2026, 10, 23, 9, 0)
+    val start = LocalDateTime.of(2026, 10, 24, 14, 30)
+    val next = NextUp(TodayItemKind.APPOINTMENT, "a", "Follow-up", start, "Room 3")
+    setContent(loaded.copy(now = dayBefore, nextUp = next))
+    composeTestRule
+        .onNodeWithText("2:30", substring = true, useUnmergedTree = true)
+        .assertKeepsOnOneLine("2:30 PM")
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 1.3f)
+  fun theCaregiversAppointmentTime_isNeverSplitOverTwoLines_withLargeText() {
+    val next = NextAppointment("a", "Follow-up", tomorrowAfternoon, "Room 3")
+    setCaregiverContent(loaded.copy(nextAppointment = next))
+    composeTestRule
+        .onNodeWithText("2:30", substring = true, useUnmergedTree = true)
+        .assertKeepsOnOneLine("2:30 PM")
   }
 
   /** Shows [shown] in the content already set, once it is drawn. */
@@ -473,11 +502,15 @@ class OverviewScreenTest {
     // The appointment to what its card says
     listOf(
             appointment to
-                listOf("Oncology check-up", "Tomorrow, Oct 4, 2026 · 9:30 AM", appointment.place!!),
+                listOf(
+                    "Oncology check-up",
+                    "Tomorrow, Oct 4, 2026 · 9:30\u00A0AM",
+                    appointment.place!!,
+                ),
             appointment.copy(dateTime = morning.withHour(15), place = null) to
-                listOf("Today, Oct 3, 2026 · 3:00 PM"),
+                listOf("Today, Oct 3, 2026 · 3:00\u00A0PM"),
             NextAppointment("check-up", "Oncology check-up", morning.plusDays(5)) to
-                listOf("Oct 8, 2026 · 9:00 AM"),
+                listOf("Oct 8, 2026 · 9:00\u00A0AM"),
         )
         .forEach { (next, shown) ->
           show(loaded.copy(nextAppointment = next))
@@ -624,7 +657,7 @@ class OverviewScreenTest {
         )
 
     composeTestRule.assertTextInside("Gentle yoga for patients", C.Tag.overview_next_up)
-    composeTestRule.assertTextInside("10:00 AM · Wellness center", C.Tag.overview_next_up)
+    composeTestRule.assertTextInside("10:00\u00A0AM · Wellness center", C.Tag.overview_next_up)
     val medication = C.Tag.overviewMedication(ondansetron.key)
     composeTestRule.assertTextInside("Ondansetron 8 mg", medication)
     composeTestRule.assertTextInside("Twice a day", medication)
@@ -650,11 +683,11 @@ class OverviewScreenTest {
     setContent()
     val checkUp = NextUp(TodayItemKind.APPOINTMENT, "check-up", "Check-up", morning.withHour(15))
     listOf(
-            checkUp.copy(place = "HUG") to "3:00 PM · HUG",
-            checkUp.copy(dateTime = appointment.dateTime) to "Tomorrow, Oct 4, 2026 · 9:30 AM",
+            checkUp.copy(place = "HUG") to "3:00\u00A0PM · HUG",
+            checkUp.copy(dateTime = appointment.dateTime) to "Tomorrow, Oct 4, 2026 · 9:30\u00A0AM",
             checkUp.copy(dateTime = morning.plusDays(5), place = "HUG") to
-                "Oct 8, 2026 · 9:00 AM · HUG",
-            checkUp.copy(kind = TodayItemKind.EVENT, id = "yoga", place = " ") to "3:00 PM",
+                "Oct 8, 2026 · 9:00\u00A0AM · HUG",
+            checkUp.copy(kind = TodayItemKind.EVENT, id = "yoga", place = " ") to "3:00\u00A0PM",
         )
         .forEach { (nextUp, shown) ->
           show(loaded.copy(nextUp = nextUp))
@@ -1581,7 +1614,7 @@ class OverviewScreenTest {
           val date =
               composeTestRule
                   .onNode(
-                      hasText("Tomorrow, Oct 4, 2026 · 9:30 AM") and
+                      hasText("Tomorrow, Oct 4, 2026 · 9:30\u00A0AM") and
                           hasAnyAncestor(hasTestTag(C.Tag.overview_next_appointment)),
                       useUnmergedTree = true,
                   )

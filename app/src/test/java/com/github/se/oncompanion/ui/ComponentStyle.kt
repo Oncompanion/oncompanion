@@ -60,6 +60,21 @@ fun SemanticsNodeInteraction.assertNoWordIsCut() {
 }
 
 /**
+ * Fails unless [part] of this text sits whole on one of its lines: the text may wrap, but never
+ * inside [part] ("2:30 / PM"). Find the text with `useUnmergedTree = true`.
+ */
+fun SemanticsNodeInteraction.assertKeepsOnOneLine(part: String) {
+  val layout = textLayout()
+  val text = layout.layoutInput.text.text
+  // A no-break space reads as a space, so a text without one fails on where it breaks
+  val start = text.replace('\u00A0', ' ').indexOf(part.replace('\u00A0', ' '))
+  assertTrue("\"$part\" isn't in \"$text\"", start >= 0)
+  val first = layout.getLineForOffset(start)
+  val last = layout.getLineForOffset(start + part.length - 1)
+  assertEquals("\"$part\" is split over lines in \"$text\"", first, last)
+}
+
+/**
  * The color drawn at ([x], [y]) from this node's top left corner. The test needs
  * `@GraphicsMode(GraphicsMode.Mode.NATIVE)` to draw real pixels.
  */

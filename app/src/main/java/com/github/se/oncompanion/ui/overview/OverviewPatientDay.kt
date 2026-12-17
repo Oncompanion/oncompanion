@@ -248,9 +248,10 @@ private fun nextUpWhen(nextUp: NextUp, today: LocalDate): String {
   val formats = displayDateTimeFormats()
   val time =
       when (start.toLocalDate()) {
-        today -> formats.time(start.toLocalTime())
-        today.plusDays(1) -> stringResource(R.string.overview_tomorrow_at, formats.dateTime(start))
-        else -> formats.dateTime(start)
+        today -> formats.timeUnbroken(start.toLocalTime())
+        today.plusDays(1) ->
+            stringResource(R.string.overview_tomorrow_at, formats.dateTimeUnbroken(start))
+        else -> formats.dateTimeUnbroken(start)
       }
   val place = nextUp.place?.takeIf { it.isNotBlank() } ?: return time
   return stringResource(R.string.overview_with_place, time, place)

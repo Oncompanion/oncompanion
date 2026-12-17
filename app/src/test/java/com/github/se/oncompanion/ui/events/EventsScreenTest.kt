@@ -47,6 +47,7 @@ import com.github.se.oncompanion.ui.navigation.Route
 import com.github.se.oncompanion.ui.navigation.Screen
 import com.github.se.oncompanion.ui.navigation.Tab
 import com.github.se.oncompanion.ui.navigation.TopLevelNavigation
+import com.github.se.oncompanion.ui.textLayout
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import com.github.se.oncompanion.ui.theme.lakeColors
 import com.github.se.oncompanion.ui.yOf
@@ -231,7 +232,7 @@ class EventsScreenTest {
 
     val card = C.Tag.eventCard(yoga.id)
     composeTestRule.onNodeWithTag(card).assertIsDisplayed()
-    assertTextInside("Oct 3, 2026 · 10:00 AM", card)
+    assertTextInside("Oct 3, 2026 · 10:00\u00A0AM", card)
     assertTextInside(yoga.place, card)
     assertTextInside(yoga.title, card)
     // The card stays short: what the event is about is for its detail
@@ -405,6 +406,29 @@ class EventsScreenTest {
       composeTestRule.onNodeWithTag(tag).assertIsDisplayed()
       composeTestRule.assertNoTextIsClipped()
     }
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = PHONE, fontScale = 2f)
+  fun aCardsTime_isNeverSplitOverTwoLines_withLargeText() {
+    setContent(EventsUiState(events = listOf(yoga), isLoading = false))
+
+    val layout =
+        composeTestRule
+            .onNode(
+                hasText("10:00", substring = true) and
+                    hasAnyAncestor(hasTestTag(C.Tag.eventCard(yoga.id))),
+                useUnmergedTree = true,
+            )
+            .textLayout()
+    val text = layout.layoutInput.text.text
+    val lines =
+        (0 until layout.lineCount).map {
+          text.substring(layout.getLineStart(it), layout.getLineEnd(it)).trim()
+        }
+    // The line wraps at this size: the break goes before the time, never inside it
+    assertEquals(listOf("Oct 3, 2026 ·", "10:00\u00A0AM"), lines)
   }
 
   @Test

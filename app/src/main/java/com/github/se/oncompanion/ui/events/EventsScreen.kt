@@ -218,7 +218,7 @@ private fun EventCard(event: Event, onClick: () -> Unit) {
       }
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         Text(
-            text = displayDateTimeFormats().dateTime(event.startDateTime),
+            text = displayDateTimeFormats().dateTimeUnbroken(event.startDateTime),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.lakeColors.primaryText,
         )
