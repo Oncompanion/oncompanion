@@ -480,22 +480,30 @@ private fun spokenNumberAt(
   // Only a tens word from 20 on takes units after it: "quinze deux fois" is 15 and a count, and
   // "ten five pm" two numbers
   if (tens < 20 || tens % 10 != 0) return length to tens
-  val join = anyAt(words, i + length, vocabulary.numberJoins)
-  val start = i + length + join
-  // Digits never join words: "vingt 2 fois" is 20 and a count
-  if (words.getOrNull(start)?.toIntOrNull() != null) return length to tens
-  val (unitsLength, units) = spokenNumberAt(words, start, vocabulary) ?: return length to tens
-  val end = start + unitsLength
   // "soixante-dix" and "quatre-vingt-douze" take 10 to 19, other tens 1 to 9 ("vingt dix fois")
   val limit = if (tens in vocabulary.teensAfterTens) 20 else 10
-  // "trente et une migraine", "vingt et un peu de fièvre": "un" starts what is said next
-  val startsNext =
-      join > 0 &&
-          (anyAt(words, start, vocabulary.fillers) > 0 ||
-              symptomAt(words, end, vocabulary) != null ||
-              anyAt(words, end, vocabulary.quantities) > 0)
-  return if (units in 1 until limit && !startsNext) end - i to tens + units else length to tens
+  // "vingt et une": only where the number can end, as "une" may start what is said next ("trente
+  // et une migraine", "à 9h trente et une heure après")
+  longestAt(words, i + length, vocabulary.joinedUnits)?.let { (joined, units) ->
+    val end = i + length + joined
+    return if (units < limit && endsNumber(words, end, vocabulary)) end - i to tens + units
+    else length to tens
+  }
+  // Digits never join words: "vingt 2 fois" is 20 and a count
+  if (words.getOrNull(i + length)?.toIntOrNull() != null) return length to tens
+  val (unitsLength, units) = spokenNumberAt(words, i + length, vocabulary) ?: return length to tens
+  return if (units in 1 until limit) length + unitsLength to tens + units else length to tens
 }
+
+/**
+ * Whether a number may end just before word [i]: at the end, a clause break,
+ * [SpokenVocabulary.strengthEnds] ("je", "voilà") or [SpokenVocabulary.joinedNumberEnds]
+ * ("minutes", "du soir").
+ */
+private fun endsNumber(words: List<String>, i: Int, vocabulary: SpokenVocabulary): Boolean =
+    i == words.size ||
+        words[i] in vocabulary.clauseBreaks ||
+        anyAt(words, i, vocabulary.strengthEnds + vocabulary.joinedNumberEnds) > 0
 
 /** [spokenNumberAt], for minutes: `null` above 59. */
 private fun minutesNumberAt(words: List<String>, i: Int, vocabulary: SpokenVocabulary) =

@@ -35,7 +35,10 @@ internal typealias Phrase = List<String>
  * @property numbers numbers said as one word; digits are always understood
  * @param numberPhrases numbers said as several words that aren't a tens word and its units
  *   ("dix-sept", "quatre-vingts")
- * @param numberJoins what may join a tens word to its units ("vingt et une")
+ * @param joinedUnits the units a word joins to a tens word, with that word ("vingt et une",
+ *   "soixante et onze")
+ * @param joinedNumberEnds what may follow units joined to a tens word, besides the end, a clause
+ *   break or [strengthEnds]: the units may also start what is said next ("trente et une migraine")
  * @property teensAfterTens the tens followed by 10 to 19 rather than 1 to 9 ("soixante-dix",
  *   "quatre-vingt-douze")
  * @param outOf what joins an intensity and its scale ("7 out of 10")
@@ -103,7 +106,8 @@ internal class SpokenVocabulary(
     fillers: List<String>,
     val numbers: Map<String, Int>,
     numberPhrases: Map<String, Int>,
-    numberJoins: List<String>,
+    joinedUnits: Map<String, Int>,
+    joinedNumberEnds: List<String>,
     val teensAfterTens: Set<Int>,
     outOf: List<String>,
     rangeJoins: List<String>,
@@ -145,7 +149,8 @@ internal class SpokenVocabulary(
   val fillers: List<Phrase> = phrases(fillers)
   /** [numbers] and [numberPhrases], for reading a number that may take several words. */
   val numberWords: List<Pair<Phrase, Int>> = withValues(numbers + numberPhrases)
-  val numberJoins: List<Phrase> = phrases(numberJoins)
+  val joinedUnits: List<Pair<Phrase, Int>> = withValues(joinedUnits)
+  val joinedNumberEnds: List<Phrase> = phrases(joinedNumberEnds)
   val outOf: List<Phrase> = phrases(outOf)
   val rangeJoins: List<Phrase> = phrases(rangeJoins)
   val strengthLinks: List<Phrase> = phrases(strengthLinks)
@@ -329,7 +334,8 @@ internal class SpokenVocabulary(
                     "ninety" to 90,
                 ),
             numberPhrases = emptyMap(),
-            numberJoins = emptyList(),
+            joinedUnits = emptyMap(),
+            joinedNumberEnds = emptyList(),
             teensAfterTens = emptySet(),
             outOf = listOf("out of", "on", "over", "/"),
             // "and" for "between 7 and 8"
@@ -510,7 +516,16 @@ internal class SpokenVocabulary(
                     "quatre-vingt" to 80,
                     "quatre-vingts" to 80,
                 ),
-            numberJoins = listOf("et"),
+            joinedUnits = mapOf("et un" to 1, "et une" to 1, "et onze" to 11),
+            // A unit, the other end of a range, a half of the day or a day. Not "heure": in "à 9h
+            // trente et une heure après", "une heure" is a duration
+            joinedNumberEnds =
+                phraseList(
+                    """
+                minutes, min, heures, h, à, ou, jusqu'à, du matin, de l'après-midi, du soir,
+                ce matin, cet après-midi, ce soir, hier, avant-hier
+                """
+                ),
             teensAfterTens = setOf(60, 80),
             outOf = listOf("sur", "/"),
             // "et" for "entre 7 et 8"

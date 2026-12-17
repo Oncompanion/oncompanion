@@ -317,6 +317,22 @@ class SpokenSymptomParserTest {
                 listOf(NAUSEA, FEVER),
                 time = at(9, 20),
             ),
+            // "et" joins only "un(e)" or "onze", and only where the number can end
+            Case("vomi à 9h trente et deux heures après de la fièvre", listOf(NAUSEA, FEVER)),
+            Case("vomi à 9h trente et une heure après de la fièvre", listOf(NAUSEA, FEVER)),
+            Case("vomi à 9h vingt et trois verres d'eau", listOf(NAUSEA), time = at(9, 20)),
+            Case(
+                "nausées à 9h trente et une grosse migraine",
+                listOf(NAUSEA, HEADACHE),
+                time = at(9, 30),
+            ),
+            Case("nausées à 9h vingt et une je crois", listOf(NAUSEA), time = at(9, 21)),
+            // Not guessed when "une" could start what follows, even if it is the minutes
+            Case(
+                "nausées à 9h vingt et une avec de la fièvre",
+                listOf(NAUSEA, FEVER),
+                time = at(9, 20),
+            ),
             Case("vomi à 9 heures vingt dix fois", listOf(NAUSEA), time = at(9, 20)),
             // "moins" without minutes after it says something else
             Case("nausées à 10h moins fortes", listOf(NAUSEA), time = at(10)),
