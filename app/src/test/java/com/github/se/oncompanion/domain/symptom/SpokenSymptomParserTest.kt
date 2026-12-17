@@ -84,7 +84,10 @@ class SpokenSymptomParserTest {
             Case("20 minutes ago", date = today, time = at(13, 40)),
             Case("twenty minutes ago", date = today, time = at(13, 40)),
             Case("twenty five minutes ago", date = today, time = at(13, 35)),
+            Case("sixty minutes ago", date = today, time = at(13)),
             Case("seventy minutes ago", date = today, time = at(12, 50)),
+            Case("eighty minutes ago", date = today, time = at(12, 40)),
+            Case("ninety minutes ago", date = today, time = at(12, 30)),
             Case("90 minutes ago", date = today, time = at(12, 30)),
             Case("twenty five hours ago", date = yesterday, time = at(13)),
             Case("headache at eleven am", listOf(HEADACHE), time = at(11)),
@@ -111,6 +114,7 @@ class SpokenSymptomParserTest {
             // Minutes said after the hour, in words, before "am" or "pm"
             Case("headache at nine fifteen am", listOf(HEADACHE), time = at(9, 15)),
             Case("headache at ten forty five am", listOf(HEADACHE), time = at(10, 45)),
+            Case("headache at ten ten am", listOf(HEADACHE), time = at(10, 10)),
             Case(
                 "headache yesterday at nine twenty five pm",
                 listOf(HEADACHE),
@@ -121,6 +125,8 @@ class SpokenSymptomParserTest {
             // Without "am" or "pm", in digits or under 10, they could be two numbers
             Case("headache at nine fifteen", listOf(HEADACHE)),
             Case("nausea 6 10 am", listOf(NAUSEA)),
+            Case("headache at 9 fifteen am", listOf(HEADACHE)),
+            Case("headache at nine 15 am", listOf(HEADACHE)),
             Case("headache at nine five am", listOf(HEADACHE)),
             // "ten" takes no units: "ten five pm" is two numbers too
             Case("headache yesterday at ten five pm", listOf(HEADACHE), date = yesterday),
@@ -459,6 +465,7 @@ class SpokenSymptomParserTest {
             Case("il y a quatre-vingts minutes", date = today, time = at(12, 40)),
             Case("il y a quatre-vingt-dix minutes", date = today, time = at(12, 30)),
             Case("il y a septante minutes", date = today, time = at(12, 50)),
+            Case("il y a huitante minutes", date = today, time = at(12, 40)),
             Case("il y a nonante minutes", date = today, time = at(12, 30)),
             Case("il y a dix-sept minutes", date = today, time = at(13, 43)),
             Case("il y a une heure quarante-cinq", date = today, time = at(12, 15)),
