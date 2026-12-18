@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -50,6 +51,7 @@ import com.github.se.oncompanion.ui.common.LakeTextField
 import com.github.se.oncompanion.ui.common.SavePhase
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isCompactHeight
+import com.github.se.oncompanion.ui.common.keepScrollPosition
 import com.github.se.oncompanion.ui.symptom.AddSymptomUiState
 import com.github.se.oncompanion.ui.symptom.AddSymptomViewModel
 import com.github.se.oncompanion.ui.symptom.FormHint
@@ -165,8 +167,9 @@ internal fun CheckInSheet(uiState: AddSymptomUiState, actions: CheckInActions) {
 
 /**
  * Under the handle: the title and ✕, every symptom, how strong each picked one is, when, a note,
- * then Speak instead, when the phone can listen, and Save. It scrolls, and stays above the
- * keyboard, with a large font or a phone held sideways.
+ * then Speak instead, when the phone can listen, and Save at the bottom. It fills the screen
+ * whatever is picked, so the sheet and its tiles stay still as symptoms are picked and unpicked:
+ * only what is under the tiles changes. What doesn't fit scrolls, and stays above the keyboard.
  */
 @Composable
 private fun CheckInSheetBody(
@@ -174,12 +177,24 @@ private fun CheckInSheetBody(
     actions: CheckInActions,
     canClose: Boolean,
 ) {
+  val scroll = rememberScrollState()
   Column(
       // The sheet's window keeps it above the keyboard: no padding of its own for it
-      Modifier.verticalScroll(rememberScrollState())
+      Modifier.fillMaxHeight()
+          .verticalScroll(scroll)
+          .keepScrollPosition(scroll)
           .padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl),
-      verticalArrangement = Arrangement.spacedBy(Spacing.md),
+      verticalArrangement = Arrangement.SpaceBetween,
   ) {
+    CheckInFields(uiState, actions, canClose)
+    CheckInButtons(uiState, actions, Modifier.padding(top = Spacing.md))
+  }
+}
+
+/** The sheet's title, its tiles and everything the patient fills in, then why a save failed. */
+@Composable
+private fun CheckInFields(uiState: AddSymptomUiState, actions: CheckInActions, canClose: Boolean) {
+  Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
     SheetTitle(canClose, actions.onClose)
     SymptomTiles(
         tiles = sheetTiles,
@@ -210,6 +225,17 @@ private fun CheckInSheetBody(
           modifier = Modifier.testTag(C.Tag.overview_check_in_sheet_error),
       )
     }
+  }
+}
+
+/** Speak instead, when the phone can listen, above Save. */
+@Composable
+private fun CheckInButtons(
+    uiState: AddSymptomUiState,
+    actions: CheckInActions,
+    modifier: Modifier,
+) {
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
     // As in the symptom form, above Save; as wide as the fields, like Save
     if (uiState.canDictate) {
       LakeButton(
