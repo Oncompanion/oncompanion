@@ -14,6 +14,8 @@ import com.github.se.oncompanion.model.medication.Prescription
 import com.github.se.oncompanion.model.note.FakeNoteRepository
 import com.github.se.oncompanion.model.note.Note
 import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.ClearedNotifications
+import com.github.se.oncompanion.model.notification.ClearedNotificationsInMemory
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
@@ -31,7 +33,7 @@ internal const val CIRCLE_PATIENT = "alex"
  * A "Your circle" ViewModel on fakes, for [CIRCLE_PATIENT] signed in: [members] in the circle, and
  * each prescription in [added] added by Marc, each symptom entry in [logged] logged by Sophie and
  * each note in [sent] sent by Marc, a minute before [now], not seen yet; [notes] holds the notes.
- * Read on a [clock] at [now] unless given.
+ * Read on a [clock] at [now] unless given, with the cards cleared in [cleared], empty unless given.
  */
 internal fun circleSheetViewModel(
     now: Instant,
@@ -42,6 +44,7 @@ internal fun circleSheetViewModel(
     logged: List<SymptomEntry> = emptyList(),
     sent: List<Note> = emptyList(),
     notes: FakeNoteRepository = FakeNoteRepository(),
+    cleared: ClearedNotifications = ClearedNotificationsInMemory(),
 ): CircleSheetViewModel {
   val auth = FakeAuthRepository(onSignIn = { AuthUser(uid = it) })
   runBlocking { auth.signInWithGoogle(CIRCLE_PATIENT) }
@@ -101,5 +104,6 @@ internal fun circleSheetViewModel(
       ),
       auth,
       clock,
+      cleared,
   )
 }

@@ -23,6 +23,8 @@ import com.github.se.oncompanion.model.medication.PrescriptionConfirmation
 import com.github.se.oncompanion.model.note.FakeNoteRepository
 import com.github.se.oncompanion.model.note.Note
 import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.ClearedNotifications
+import com.github.se.oncompanion.model.notification.ClearedNotificationsInMemory
 import com.github.se.oncompanion.model.notification.FakeNotificationRepository
 import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.symptom.FakeSymptomRepository
@@ -42,6 +44,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -136,6 +139,7 @@ class CircleSheetViewModelTest {
       )
 
   private val created = mutableListOf<CircleSheetViewModel>()
+  private val cleared = ClearedNotificationsInMemory()
 
   private fun viewModel(clock: Clock = this.clock) =
       CircleSheetViewModel(
@@ -151,6 +155,7 @@ class CircleSheetViewModelTest {
                       notes,
                   ),
               authRepository = auth,
+              cleared = cleared,
               clock = clock,
           )
           .also { created += it }
@@ -854,5 +859,135 @@ class CircleSheetViewModelTest {
   fun defaultRepositories_canBeCreatedWithoutFirebase() {
     // The providers' Firestore repositories only reach Firebase when first used
     CircleSheetViewModel(authRepository = FakeAuthRepository())
+  }
+
+  /** The IDs of the notifications the sheet shows, newest first. */
+  private val CircleSheetViewModel.shownIds: List<String>
+    get() = circleState.days.flatMap { day -> day.cards.map { it.notification.id } }
+
+  @Test
+  fun aClearedCard_leavesTheSheet_andItsDot_withoutMarkingItSeen() = runViewModelTest {
+    val first = added("p1", at(today, 8, 5))
+    val second = added("p2", at(today, 9, 0))
+    medications.seed(uid, prescription("p2"))
+    notifications.deliver(uid, first)
+    notifications.deliver(uid, second)
+    val vm = viewModel()
+    runCurrent()
+
+    vm.clear(listOf(second))
+    runCurrent()
+
+    assertEquals(listOf(first.id), vm.shownIds)
+    assertEquals(setOf(first.id), vm.circleState.unseenIds)
+    // Its prescription stays, still waiting for the patient's review
+    assertEquals(
+        PrescriptionConfirmation.PENDING,
+        medications.observePrescription(uid, "p2").first()?.confirmation,
+    )
+    vm.clear(listOf(first))
+    runCurrent()
+    assertTrue(vm.circleState.nothingToday)
+    assertFalse("no dot for what was cleared", vm.uiState.value.hasUnseen)
+    // Kept unseen in the database: the patient's other phones still show it
+    assertFalse(notifications.notificationsOf(uid).any { it.seen })
+  }
+
+  @Test
+  fun clearingAll_clearsTheCardsShown_notADeletionStillHidden() = runViewModelTest {
+    appointments.seed(
+        uid,
+        Appointment(
+            id = "appt-1",
+            title = "Blood test",
+            scheduledAt = at(today.plusDays(5), 10, 0),
+            type = AppointmentType.CONSULTATION,
+        ),
+    )
+    notifications.deliver(uid, added("p1", at(today, 8, 5)))
+    notifications.deliver(uid, added("p2", at(today.minusDays(1), 18, 0)))
+    val deletion =
+        added("appt-1", at(today, 9, 0))
+            .copy(kind = NotificationKind.APPOINTMENT_DELETED, title = listOf("Blood test"))
+    notifications.deliver(uid, deletion)
+    val vm = viewModel()
+    runCurrent()
+
+    vm.clear(vm.circleState.days.flatMap { day -> day.cards.map { it.notification } })
+    runCurrent()
+    assertEquals(emptyList<String>(), vm.shownIds)
+
+    // The deletion wasn't on screen: it still shows once it reaches the phone
+    appointments.deleteAppointment(uid, "appt-1")
+    runCurrent()
+    assertEquals(listOf(deletion.id), vm.shownIds)
+  }
+
+  @Test
+  fun theSameItemSentAgain_afterAClear_showsAgain() = runViewModelTest {
+    val edited = added("p1", at(today, 8, 5)).copy(kind = NotificationKind.PRESCRIPTION_EDITED)
+    notifications.deliver(uid, edited)
+    val vm = viewModel()
+    runCurrent()
+    vm.clear(listOf(edited))
+    runCurrent()
+    assertEquals(emptyList<String>(), vm.shownIds)
+
+    // Changed again: the same notification, sent anew
+    notifications.deliver(uid, edited.copy(createdAt = at(today, 9, 0)))
+    runCurrent()
+    assertEquals(listOf(edited.id), vm.shownIds)
+  }
+
+  @Test
+  fun clears_areEachAccountsOwn() = runViewModelTest {
+    val news = added("p1", at(today, 8, 5))
+    notifications.deliver(uid, news)
+    notifications.deliver("sam", news)
+    circle.setMembers("sam", listOf(member("lea", "Léa")))
+    val vm = viewModel()
+    runCurrent()
+    vm.clear(listOf(news))
+    runCurrent()
+
+    auth.signOut()
+    runCurrent()
+    auth.signInWithGoogle("sam")
+    runCurrent()
+    assertEquals(listOf(news.id), vm.shownIds)
+
+    // Sam's clear is Sam's: Alex's card stays cleared, Sam's goes
+    vm.clear(listOf(news))
+    runCurrent()
+    assertEquals(emptyList<String>(), vm.shownIds)
+    assertEquals(setOf(ClearedNotifications.key(news)), cleared.observe(uid).first())
+  }
+
+  @Test
+  fun aClear_whileNothingShows_clearsNothing() = runViewModelTest {
+    val news = added("p1", at(today, 8, 5))
+    notifications.deliver(uid, news)
+    auth.signOut()
+    val vm = viewModel()
+    runCurrent()
+
+    vm.clear(listOf(news))
+
+    assertEquals(emptySet<String>(), cleared.observe(uid).first())
+  }
+
+  @Test
+  fun aClear_afterSignOut_writesNothingForTheAccountThatLeft() = runViewModelTest {
+    val news = added("p1", at(today, 8, 5))
+    notifications.deliver(uid, news)
+    val vm = viewModel()
+    runCurrent()
+    assertEquals(listOf(news.id), vm.shownIds)
+
+    auth.signOut()
+    runCurrent()
+    vm.clear(listOf(news))
+
+    assertEquals(emptySet<String>(), cleared.observe(uid).first())
   }
 }

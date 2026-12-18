@@ -9,6 +9,11 @@ import com.github.se.oncompanion.model.auth.AuthUser
 import com.github.se.oncompanion.model.carecircle.FakeLastOpened
 import com.github.se.oncompanion.model.carecircle.LastOpenedProvider
 import com.github.se.oncompanion.model.medication.*
+import com.github.se.oncompanion.model.notification.CircleNotification
+import com.github.se.oncompanion.model.notification.ClearedNotifications
+import com.github.se.oncompanion.model.notification.ClearedNotificationsInMemory
+import com.github.se.oncompanion.model.notification.ClearedNotificationsProvider
+import com.github.se.oncompanion.model.notification.NotificationKind
 import com.github.se.oncompanion.model.reminder.FakeReminderCleanup
 import com.github.se.oncompanion.model.session.FakeCleanupJournal
 import com.github.se.oncompanion.model.session.FakeLocalSessionRepository
@@ -31,6 +36,17 @@ import org.robolectric.RobolectricTestRunner
 class SignOutCaregiverCacheTest {
   private val originalOpened = LastOpenedProvider.store
   private val originalSeen = SeenPrescriptionsProvider.store
+  private val originalCleared = ClearedNotificationsProvider.store
+  private val cleared = ClearedNotificationsInMemory()
+  // The "Your circle" notification each account cleared
+  private val news =
+      CircleNotification(
+          kind = NotificationKind.PRESCRIPTION_ADDED,
+          itemId = "rx",
+          actorUid = "marc",
+          actorFirstName = "Marc",
+          createdAt = Instant.parse("2026-01-01T09:00:00Z"),
+      )
   private val opened = FakeLastOpened()
   private val preferences =
       ApplicationProvider.getApplicationContext<Context>()
@@ -43,9 +59,12 @@ class SignOutCaregiverCacheTest {
     preferences.edit().clear().commit()
     LastOpenedProvider.store = opened
     SeenPrescriptionsProvider.store = SeenPrescriptionsPreferences(preferences)
+    ClearedNotificationsProvider.store = cleared
+    cleared.forget(null)
     for (owner in listOf("sam", "sam-other")) {
       opened.markOpened(owner, "patient", at)
       SeenPrescriptionsProvider.store.markSeen(owner, "patient", "rx")
+      cleared.clear(owner, listOf(news))
     }
   }
 
@@ -53,6 +72,7 @@ class SignOutCaregiverCacheTest {
   fun restore() {
     LastOpenedProvider.store = originalOpened
     SeenPrescriptionsProvider.store = originalSeen
+    ClearedNotificationsProvider.store = originalCleared
     SessionAccess.reopen()
   }
 
@@ -84,6 +104,8 @@ class SignOutCaregiverCacheTest {
       val restarted = SeenPrescriptionsPreferences(preferences)
       assertTrue(restarted.observe("sam").first().isEmpty())
       assertEquals(setOf("patient/rx"), restarted.observe("sam-other").first())
+      assertTrue(cleared.observe("sam").first().isEmpty())
+      assertEquals(setOf(ClearedNotifications.key(news)), cleared.observe("sam-other").first())
     }
   }
 
@@ -100,6 +122,7 @@ class SignOutCaregiverCacheTest {
     assertEquals(SignOutState.IDLE, signOut.state.value)
     assertEquals(mapOf("patient" to at), opened.observe("sam").first())
     assertEquals(setOf("patient/rx"), SeenPrescriptionsProvider.store.observe("sam").first())
+    assertEquals(setOf(ClearedNotifications.key(news)), cleared.observe("sam").first())
   }
 
   @Test
@@ -156,6 +179,8 @@ class SignOutCaregiverCacheTest {
     assertTrue(preferences.all.isEmpty())
     assertTrue(opened.observe("sam").first().isEmpty())
     assertTrue(opened.observe("sam-other").first().isEmpty())
+    assertTrue(cleared.observe("sam").first().isEmpty())
+    assertTrue(cleared.observe("sam-other").first().isEmpty())
   }
 
   @Test

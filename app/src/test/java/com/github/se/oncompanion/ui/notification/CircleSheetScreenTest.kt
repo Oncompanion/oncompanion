@@ -16,12 +16,19 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -151,6 +158,7 @@ class CircleSheetScreenTest {
   private var added = 0
   private var retried = 0
   private val opened = mutableListOf<String>()
+  private val cleared = mutableListOf<List<CircleNotification>>()
 
   private var shown: CircleSheetUiState by mutableStateOf(CircleSheetUiState.Loading)
   private var contentSet = false
@@ -168,6 +176,7 @@ class CircleSheetScreenTest {
             onAddSomeone = { added++ },
             onOpen = { opened += it },
             onRetry = { retried++ },
+            onClear = { cleared += it },
         )
       }
     }
@@ -208,7 +217,7 @@ class CircleSheetScreenTest {
     compose.setContent {
       OncompanionTheme {
         outline = MaterialTheme.colorScheme.outline
-        CircleSheetContent(CircleSheetUiState.NobodyYet, {}, {}, {}, {})
+        CircleSheetContent(CircleSheetUiState.NobodyYet, {}, {}, {}, {}, onClear = {})
       }
     }
     // Only the seats are captured: their dashes are the only outline-colored pixels there
@@ -231,7 +240,7 @@ class CircleSheetScreenTest {
     compose.setContent {
       OncompanionTheme {
         onSurface = MaterialTheme.colorScheme.onSurface
-        CircleSheetContent(circle, {}, {}, {}, {})
+        CircleSheetContent(circle, {}, {}, {}, {}, onClear = {})
       }
     }
     for (heading in listOf(R.string.circle_sheet_title, R.string.circle_sheet_today)) {
@@ -422,8 +431,18 @@ class CircleSheetScreenTest {
           "walk by the lake",
       )
 
-  /** Every kind's open action, and the text of its item, can be reached and are whole. */
+  /**
+   * Every kind's open action and ✕, the text of its item, and "Clear all" can be reached and are
+   * whole.
+   */
   private fun assertEveryKindIsWhole() {
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all).performScrollTo().assertIsFullyVisible()
+    for (card in everyKind.days.flatMap { it.cards }) {
+      compose
+          .onNodeWithTag(C.Tag.circleSheetClear(card.notification.id))
+          .performScrollTo()
+          .assertIsFullyVisible()
+    }
     for ((kind, itemId) in everyOpenAction) {
       compose
           .onNodeWithTag(C.Tag.circleSheetOpen(CircleNotification.idOf(kind, itemId)))
@@ -604,5 +623,232 @@ class CircleSheetScreenTest {
         .assertExists()
     // And a note, whole
     compose.onNodeWithText(note.text).performScrollTo().assertIsDisplayed()
+  }
+
+  /** All the notifications [state] shows, as "Clear all" clears them. */
+  private fun shownIn(state: CircleSheetUiState.Circle) =
+      state.days.flatMap { day -> day.cards.map { it.notification } }
+
+  @Test
+  fun eachCard_hasAClearButton_namedForTalkBack_thatClearsThatCardAlone() {
+    show(circle)
+    val p1 = circle.days[0].cards.single().notification
+    // The card's line of who and when, in the phone's time format
+    val who =
+        compose
+            .onNode(
+                hasText("Marc · ", substring = true) and
+                    hasAnyAncestor(hasTestTag(C.Tag.circleSheetCard(p1.id))),
+                useUnmergedTree = true,
+            )
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+            .single()
+            .text
+    compose
+        .onNodeWithTag(C.Tag.circleSheetClear(p1.id))
+        // Without a swipe, and named after the card, as every card has one
+        .assert(hasContentDescription(string(R.string.circle_sheet_clear_one, who)))
+        .assertHeightIsAtLeast(48.dp)
+        .performClick()
+    assertEquals(listOf(listOf(p1)), cleared)
+  }
+
+  @Test
+  fun clearAll_isOnTheFirstDayOnly_asksFirst_andClearsTheCardsShown() {
+    show(circle)
+    compose.onAllNodesWithText(string(R.string.circle_sheet_clear_all)).assertCountEquals(1)
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all).assertHeightIsAtLeast(48.dp).performClick()
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all_dialog).assertIsDisplayed()
+    compose.onNodeWithText(string(R.string.circle_sheet_clear_all_title)).assertIsDisplayed()
+
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all_cancel).performClick()
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all_dialog).assertDoesNotExist()
+    assertTrue("cancel clears nothing", cleared.isEmpty())
+
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all).performClick()
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all_confirm).performClick()
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all_dialog).assertDoesNotExist()
+    assertEquals(listOf(shownIn(circle)), cleared)
+  }
+
+  @Test
+  fun theClearButton_isCenteredOnTheLineOfWhoAndWhen() {
+    assertTheClearButtonIsOnItsLine()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(fontScale = 2f)
+  fun theClearButton_staysOnTheLineOfWhoAndWhen_atTheLargestFont() {
+    assertTheClearButtonIsOnItsLine()
+  }
+
+  private fun assertTheClearButtonIsOnItsLine() {
+    show(circle)
+    val p1 = circle.days[0].cards.single().notification
+    val button = compose.onNodeWithTag(C.Tag.circleSheetClear(p1.id)).getBoundsInRoot()
+    val text =
+        compose.onNode(
+            hasText("Marc · ", substring = true) and
+                hasAnyAncestor(hasTestTag(C.Tag.circleSheetCard(p1.id))),
+            useUnmergedTree = true,
+        )
+    // Its first line: at a large font, the text wraps
+    val layout = text.textLayout()
+    val firstLine =
+        with(compose.density) { ((layout.getLineTop(0) + layout.getLineBottom(0)) / 2).toDp() }
+    val lineCenter = text.getBoundsInRoot().top + firstLine
+    val buttonCenter = (button.top + button.bottom) / 2
+    assertTrue(
+        "the ✕ is centered on its line: $buttonCenter, $lineCenter",
+        abs((buttonCenter - lineCenter).value) <= 2f,
+    )
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w320dp-h640dp-xhdpi")
+  fun onANarrowPhone_theLineOfWhoAndWhen_endsBeforeItsClearButton() {
+    assertTheLineOfWhoAndWhenEndsBeforeTheClearButton()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 2f)
+  fun onANarrowPhone_atTheLargestFont_theLineOfWhoAndWhen_endsBeforeItsClearButton() {
+    assertTheLineOfWhoAndWhenEndsBeforeTheClearButton()
+  }
+
+  private fun assertTheLineOfWhoAndWhenEndsBeforeTheClearButton() {
+    show(circle)
+    val p1 = circle.days[0].cards.single().notification
+    compose.onNodeWithTag(C.Tag.circleSheetCard(p1.id)).performScrollTo()
+    val button = compose.onNodeWithTag(C.Tag.circleSheetClear(p1.id)).getBoundsInRoot()
+    val line =
+        compose
+            .onNode(
+                hasText("Marc · ", substring = true) and
+                    hasAnyAncestor(hasTestTag(C.Tag.circleSheetCard(p1.id))),
+                useUnmergedTree = true,
+            )
+            .getBoundsInRoot()
+    assertTrue(
+        "the line ends before the ✕: ${line.right}, ${button.left}",
+        line.right <= button.left,
+    )
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscape_theClearAllDialog_showsBothButtonsWhole() {
+    assertTheClearAllDialogShowsBothButtonsWhole()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun smallLandscape_theClearAllDialog_showsBothButtonsWhole() {
+    assertTheClearAllDialogShowsBothButtonsWhole()
+  }
+
+  private fun assertTheClearAllDialogShowsBothButtonsWhole() {
+    show(circle)
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all_confirm).assertIsFullyVisible()
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all_cancel).assertIsFullyVisible()
+  }
+
+  /**
+   * Clears Alex's three cards one by one with their ✕, down to the last: each leaves at once, and
+   * the sheet then says nothing new arrived today.
+   */
+  private fun clearEveryCardDownToTheLast() {
+    val ids = listOf("p1", "p2", "p3")
+    val vm =
+        circleSheetViewModel(
+            today.atTime(9, 30).atZone(ZoneId.systemDefault()).toInstant(),
+            added = ids.map { prescription(it) },
+        )
+    compose.setContent {
+      OncompanionTheme { CircleSheetScreen(vm, onManage = {}, onAddSomeone = {}, onOpen = {}) }
+    }
+    for ((cleared, itemId) in ids.withIndex()) {
+      compose.onNodeWithTag(C.Tag.circleSheetClear(id(itemId))).performScrollTo().performClick()
+      compose.onNodeWithTag(C.Tag.circleSheetCard(id(itemId))).assertDoesNotExist()
+      for (left in ids.drop(cleared + 1)) {
+        compose.onNodeWithTag(C.Tag.circleSheetCard(id(left))).assertExists()
+      }
+    }
+    compose.onNodeWithTag(C.Tag.circle_sheet_nothing_today).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all).assertDoesNotExist()
+  }
+
+  @Test
+  fun everyCard_canBeCleared_downToTheLast() {
+    clearEveryCardDownToTheLast()
+  }
+
+  @Test
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun sideways_everyCard_canBeCleared_downToTheLast() {
+    clearEveryCardDownToTheLast()
+  }
+
+  @Test
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun sideways_clearAll_clearsEveryCard() {
+    val vm =
+        circleSheetViewModel(
+            today.atTime(9, 30).atZone(ZoneId.systemDefault()).toInstant(),
+            added = listOf(prescription("p1"), prescription("p2")),
+        )
+    compose.setContent {
+      OncompanionTheme { CircleSheetScreen(vm, onManage = {}, onAddSomeone = {}, onOpen = {}) }
+    }
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all_confirm).performClick()
+    compose.onNodeWithTag(C.Tag.circleSheetCard(id("p1"))).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.circleSheetCard(id("p2"))).assertDoesNotExist()
+    compose.onNodeWithTag(C.Tag.circle_sheet_nothing_today).assertExists()
+  }
+
+  @Test
+  fun clearAll_clearsOnlyTheCardsShownWhenItAsked_notOneArrivingDuringTheDialog() {
+    show(circle)
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all).performClick()
+    // While the dialog is open, Sophie adds a prescription; one shown before has gone
+    val arriving = card("p9", LocalTime.of(9, 20), prescription("p9"), by = "Sophie")
+    val today = circle.days[0]
+    val gone = circle.days[1].cards.last()
+    show(
+        circle.copy(
+            days =
+                listOf(
+                    today.copy(cards = listOf(arriving) + today.cards),
+                    circle.days[1].copy(cards = circle.days[1].cards - gone),
+                )
+        )
+    )
+
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all_confirm).performClick()
+
+    assertEquals(listOf(shownIn(circle) - gone.notification), cleared)
+  }
+
+  @Test
+  fun theClearAllDialog_staysOpenWhenThePhoneTurns() {
+    val restoration = StateRestorationTester(compose)
+    restoration.setContent {
+      OncompanionTheme { CircleSheetContent(circle, {}, {}, {}, {}, onClear = { cleared += it }) }
+    }
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all).performClick()
+
+    restoration.emulateSavedInstanceStateRestore()
+
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all_dialog).assertIsDisplayed()
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all_confirm).performClick()
+    assertEquals(listOf(shownIn(circle)), cleared)
   }
 }

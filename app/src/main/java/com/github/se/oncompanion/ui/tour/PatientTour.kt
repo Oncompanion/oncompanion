@@ -99,7 +99,7 @@ fun PatientTour(
           circleButton = CareCircleButtonState(newsKey = SAMPLE),
       )
       if (PATIENT_TOUR[uiState.step].target == C.Tag.circle_sheet_header) {
-        SheetPicture { CircleSheetContent(sampleCircle(today), {}, {}, {}, {}) }
+        SheetPicture { CircleSheetContent(sampleCircle(today), {}, {}, {}, {}, onClear = {}) }
       }
     }
   }

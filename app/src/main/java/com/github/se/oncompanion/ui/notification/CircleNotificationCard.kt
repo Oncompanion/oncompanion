@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -78,11 +79,14 @@ import java.time.ZoneId
  * @param onOpen opens this route, picked when the card is tapped by
  *   [com.github.se.oncompanion.ui.navigation.route]: for a prescription, the review form while it
  *   waits, its page otherwise; the item's page for any other kind
+ * @param onClear clears the card from the sheet, from its ✕ on the line of who and when (design:
+ *   M3, "Overview · Patient · Care circle · Many · Clear")
  */
 @Composable
 fun CircleNotificationCard(
     card: CircleCard,
     onOpen: (String) -> Unit,
+    onClear: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colorScheme
@@ -98,6 +102,12 @@ fun CircleNotificationCard(
   // A note's badge sits on a Dawn disc, as Figma draws it (DESIGN.md, the patient's Overview)
   val note = notification.section == null
   val openTag = C.Tag.circleSheetOpen(notification.id)
+  val who =
+      stringResource(
+          notification.kind.who,
+          notification.actorFirstName,
+          displayDateTimeFormats().time(card.time),
+      )
   Surface(
       shape = MaterialTheme.shapes.large,
       color = stone.card,
@@ -107,44 +117,79 @@ fun CircleNotificationCard(
           else BorderStroke(CARD_BORDER, stone.cardBorder),
       modifier = modifier.fillMaxWidth().testTag(C.Tag.circleSheetCard(notification.id)),
   ) {
-    Row(Modifier.padding(Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-      Box(
-          Modifier.size(BADGE)
-              .background(
-                  if (note) colors.secondaryContainer else stone.badge,
-                  MaterialTheme.shapes.full,
-              ),
-          contentAlignment = Alignment.Center,
+    Box {
+      Row(
+          Modifier.padding(
+              start = Spacing.lg,
+              top = Spacing.lg,
+              end = CLEAR_ROOM,
+              bottom = Spacing.lg,
+          ),
+          horizontalArrangement = Arrangement.spacedBy(Spacing.md),
       ) {
-        Icon(
-            painterResource(notification.section.icon),
-            contentDescription = null,
-            tint = if (note) colors.onSecondaryContainer else stone.onBadge,
-        )
-      }
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        Box(
+            Modifier.size(BADGE)
+                .background(
+                    if (note) colors.secondaryContainer else stone.badge,
+                    MaterialTheme.shapes.full,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-          Initial(notification.actorFirstName)
-          Text(
-              text =
-                  stringResource(
-                      notification.kind.who,
-                      notification.actorFirstName,
-                      displayDateTimeFormats().time(card.time),
-                  ),
-              style = MaterialTheme.typography.cardEyebrow,
-              color = colors.onSurfaceVariant,
+          Icon(
+              painterResource(notification.section.icon),
+              contentDescription = null,
+              tint = if (note) colors.onSecondaryContainer else stone.onBadge,
           )
         }
-        when {
-          deleted -> DeletedLines(notification)
-          else -> CurrentItemLines(notification, item, open, openTag)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+          Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+          ) {
+            Initial(notification.actorFirstName)
+            Text(
+                text = who,
+                style = MaterialTheme.typography.cardEyebrow,
+                color = colors.onSurfaceVariant,
+            )
+          }
+          when {
+            deleted -> DeletedLines(notification)
+            else -> CurrentItemLines(notification, item, open, openTag)
+          }
         }
       }
+      ClearButton(who, onClear, notification.id, Modifier.align(Alignment.TopEnd))
     }
+  }
+}
+
+/**
+ * The card's ✕, centered on the line of [who] and when, whose height grows with the font: the
+ * initial's disc or the text, whichever is taller.
+ */
+@Composable
+private fun ClearButton(who: String, onClear: () -> Unit, id: String, modifier: Modifier) {
+  val line =
+      with(LocalDensity.current) {
+        maxOf(INITIAL.toDp(), MaterialTheme.typography.cardEyebrow.lineHeight.toDp())
+      }
+  IconButton(
+      onClick = onClear,
+      modifier =
+          modifier
+              .padding(
+                  top = (Spacing.lg + line / 2 - CLEAR / 2).coerceAtLeast(0.dp),
+                  end = Spacing.xs,
+              )
+              .size(CLEAR)
+              .testTag(C.Tag.circleSheetClear(id)),
+  ) {
+    Icon(
+        painterResource(R.drawable.ic_close),
+        contentDescription = stringResource(R.string.circle_sheet_clear_one, who),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
   }
 }
 
@@ -454,3 +499,6 @@ private val BADGE = 40.dp
 private val INITIAL = 20.sp
 private val CARD_BORDER = 1.dp
 private val WAITING_BORDER = 1.5.dp
+private val CLEAR = 48.dp
+// The text's room from the card's end: the ✕ and its 4 dp from the edge
+private val CLEAR_ROOM = CLEAR + Spacing.xs
