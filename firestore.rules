@@ -559,9 +559,9 @@ service cloud.firestore {
 
       // ---------- Care circles joined ----------
       // /users/{uid}/patients/{patientUid}: the circles this caregiver joined, created with the
-      // member doc when redeeming an invite, then holding the caregiver's reminder choices. The patient deletes it when removing the caregiver:
-      // the only write a patient makes into another user's data, so no link to a circle the
-      // caregiver can no longer read is left behind.
+      // member doc when redeeming an invite, then holding the caregiver's reminder choices. The patient deletes it when removing the caregiver,
+      // so no link to a circle the caregiver can no longer read is left behind, and keeps their own
+      // first name up to date in it: the only writes a patient makes into another user's data.
       match /patients/{patientUid} {
         allow read: if isOwner(uid);
         allow create: if isOwner(uid)
@@ -583,6 +583,14 @@ service cloud.firestore {
                           || request.resource.data.remindEvents is bool)
                       && (!('remindMedications' in request.resource.data)
                           || request.resource.data.remindMedications is bool);
+        // The patient's new first name, and nothing else: only the one their profile has now, which
+        // their phone saves just before
+        allow update: if isOwner(patientUid)
+                      && request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['patientFirstName'])
+                      && request.resource.data.patientFirstName is string
+                      && request.resource.data.patientFirstName.size() <= 50
+                      && request.resource.data.patientFirstName == get(userPath(patientUid)).data.firstName;
         allow delete: if isOwner(patientUid);
       }
 
@@ -857,11 +865,17 @@ service cloud.firestore {
                     && request.resource.data.redeemerUid == null
                     && request.resource.data.createdAt == request.time
                     && isValidCareCircleMemberDetails(request.resource.data);
-      // The patient edits an invite that hasn't been used
+      // The patient edits an invite that hasn't been used. Their own name in it can only become the
+      // one their profile has now
       allow update: if isOwner(resource.data.ownerUid)
                     && resource.data.redeemerUid == null
                     && request.resource.data.diff(resource.data).affectedKeys()
-                           .hasOnly(detailKeys().concat(['email']))
+                           .hasOnly(detailKeys().concat(['email', 'ownerFirstName']))
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerFirstName'])
+                        || (request.resource.data.ownerFirstName is string
+                            && request.resource.data.ownerFirstName.size() <= 50
+                            && request.resource.data.ownerFirstName
+                                   == get(userPath(request.auth.uid)).data.firstName))
                     && optionalString(request.resource.data, 'email', 254)
                     && isValidCareCircleMemberDetails(request.resource.data);
       allow delete: if

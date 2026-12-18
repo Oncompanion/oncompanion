@@ -194,6 +194,18 @@ class ReconcileCaregiverMedicationRemindersTest {
       }
 
   @Test
+  fun thePatientsNewFirstName_replacesTheOldOneInThePlannedReminders() = runTest {
+    signIn()
+    follow()
+    save(medication())
+    watch()
+    circles.updateOwnerFirstName("patient", "Alexa")
+    runCurrent()
+    val titles = scheduler.reminders.values.map { it.title }
+    assertEquals(List(3) { "Alexa · Ondansetron" }, titles)
+  }
+
+  @Test
   fun noTimeChosen_aStartLater_aWaitingPrescription_orAnotherSection_remindsOfNothing() = runTest {
     signIn()
     val cases =

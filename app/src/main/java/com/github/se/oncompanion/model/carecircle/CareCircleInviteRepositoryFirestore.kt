@@ -42,8 +42,9 @@ import kotlinx.coroutines.tasks.await
  * access), it is rolled back on the device and reported through [RejectedWrites], which tells the
  * user; [CareCircleMemberDetails.isValid] mirrors the rules so this shouldn't happen. [redeem] is
  * the exception: it is a transaction, which needs the server, so its failure is returned to the
- * join screen and never reported. The detail fields have the same names as on a [CareCircleMember],
- * so the rules can check a member copies its invite.
+ * join screen and never reported. A refused [updateOwnerFirstName] is only logged: the user's own
+ * profile is saved, and there is nothing for them to redo. The detail fields have the same names as
+ * on a [CareCircleMember], so the rules can check a member copies its invite.
  */
 class CareCircleInviteRepositoryFirestore(
     private val dbProvider: () -> FirebaseFirestore = SessionAccess::firestore,
@@ -144,6 +145,35 @@ class CareCircleInviteRepositoryFirestore(
         .update(detailFields(details) + (FIELD_EMAIL to email))
         .addOnFailureListener { e -> reportRejected(RejectedWrite.UPDATE, e) }
   }
+
+  override suspend fun updateOwnerFirstName(ownerUid: String, firstName: String): Unit =
+      SessionAccess.operation {
+        // From the phone's copy, so a slow connection never holds back the save that calls this
+        val members =
+            users()
+                .document(ownerUid)
+                .collection(CareCircleRepositoryFirestore.COLLECTION)
+                .get(Source.CACHE)
+                .await()
+        val pending =
+            invites()
+                .whereEqualTo(FIELD_OWNER_UID, ownerUid)
+                .whereEqualTo(FIELD_REDEEMER_UID, null)
+                .get(Source.CACHE)
+                .await()
+        // Firestore sends writes in the order they were queued, so the server already has the
+        // profile's new name when the rules compare these with it. update, never set: a link the
+        // patient deleted or an invite used meanwhile must not come back
+        val copies =
+            members.documents.map {
+              patients(it.id).document(ownerUid) to FIELD_PATIENT_FIRST_NAME
+            } + pending.documents.map { it.reference to FIELD_OWNER_FIRST_NAME }
+        for ((copy, field) in copies) {
+          copy.update(field, firstName).addOnFailureListener { e ->
+            logRejected(RejectedWrite.OWNER_NAME, e)
+          }
+        }
+      }
 
   override suspend fun cancelInvite(inviteCode: String): Unit = SessionAccess.operation {
     invites().document(inviteCode).delete().addOnFailureListener { e ->
@@ -398,7 +428,7 @@ class CareCircleInviteRepositoryFirestore(
      */
     internal fun logRejected(write: RejectedWrite, e: Exception) {
       val reason = (e as? FirebaseFirestoreException)?.code ?: e.javaClass.simpleName
-      Log.e(TAG, "The server rejected the ${write.label} of an invite; rolled back ($reason)")
+      Log.e(TAG, "The server rejected the ${write.label}; rolled back ($reason)")
     }
 
     /** Logs a damaged invite without its ID, which is its invite code (see [logRejected]). */
@@ -409,9 +439,10 @@ class CareCircleInviteRepositoryFirestore(
 
   /** The writes [logRejected] can log: an enum, so an invite code can't be passed by mistake. */
   internal enum class RejectedWrite(val label: String) {
-    CREATION("creation"),
-    UPDATE("update"),
-    CANCELLATION("cancellation"),
-    RENEWAL("renewal"),
+    CREATION("creation of an invite"),
+    UPDATE("update of an invite"),
+    CANCELLATION("cancellation of an invite"),
+    RENEWAL("renewal of an invite"),
+    OWNER_NAME("patient's name for a caregiver or an invite"),
   }
 }

@@ -6,6 +6,11 @@ package com.github.se.oncompanion.ui.profile
 
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthUser
+import com.github.se.oncompanion.model.carecircle.CareCircleInvite
+import com.github.se.oncompanion.model.carecircle.CareCircleInviteRepository
+import com.github.se.oncompanion.model.carecircle.CareCircleMemberDetails
+import com.github.se.oncompanion.model.carecircle.FakeCareCircleInviteRepository
+import com.github.se.oncompanion.model.carecircle.JoinedCareCircle
 import com.github.se.oncompanion.model.session.RejectedWrites
 import com.github.se.oncompanion.model.user.FakeUserProfileRepository
 import com.github.se.oncompanion.model.user.Role
@@ -22,6 +27,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -45,6 +51,7 @@ class EditProfileViewModelTest {
   private lateinit var auth: FakeAuthRepository
   private lateinit var profiles: FakeUserProfileRepository
   private val rejectedWrites = RejectedWrites()
+  private val invites = FakeCareCircleInviteRepository()
   private val writes = mutableListOf<UserProfile>()
   private var gate: CompletableDeferred<Unit>? = null
   private var ignoreCancellation = false
@@ -78,7 +85,7 @@ class EditProfileViewModelTest {
       Clock.fixed(Instant.parse("2026-11-16T22:00:00Z"), ZoneId.of("Australia/Sydney"))
   private val today = LocalDate.of(2026, 11, 17)
 
-  private fun vm() = EditProfileViewModel(auth, repository, clock)
+  private fun vm() = EditProfileViewModel(auth, repository, clock, invites)
 
   private suspend fun signIn(uid: String = original.uid) {
     auth.signInWithGoogle(uid)
@@ -164,6 +171,88 @@ class EditProfileViewModelTest {
     assertEquals(1, writes.size)
     vm.consumeSaved()
     assertEquals(SavePhase.EDITING, vm.uiState.value.save)
+  }
+
+  /** "sam" follows "uid-1", who also has an unused invitation, both with [name] as their name. */
+  private fun circleKnows(name: String) {
+    invites.setJoinedCircles("sam", listOf(JoinedCareCircle(original.uid, name)))
+    invites.setInvites(
+        listOf(CareCircleInvite("CODE", original.uid, name, CareCircleMemberDetails("Julie")))
+    )
+  }
+
+  /** The patient's name as their caregiver sees it, then on the unused invitation. */
+  private fun nameInCircle() =
+      invites.joinedCircles("sam").single().patientFirstName to
+          invites.invite("CODE")?.ownerFirstName
+
+  @Test
+  fun savingGivesThePatientsFirstNameToTheirCircle_alsoWhenItDidNotChange() = runTest {
+    signIn()
+    val vm = vm()
+    advanceUntilIdle()
+    circleKnows("Alex")
+    vm.onFirstNameChange("  Alexa ")
+    vm.saveProfile()
+    advanceUntilIdle()
+    assertEquals("Alexa" to "Alexa", nameInCircle())
+
+    // A name already out of date is repaired by the next save, whatever changed
+    vm.consumeSaved()
+    circleKnows("Old")
+    vm.saveProfile()
+    advanceUntilIdle()
+    assertEquals("Alexa" to "Alexa", nameInCircle())
+  }
+
+  @Test
+  fun aCircleThatCantBeUpdated_leavesTheProfileSaved() = runTest {
+    signIn()
+    val vm = vm()
+    advanceUntilIdle()
+    invites.updateError = IllegalStateException("failure")
+    vm.onFirstNameChange("Alexa")
+    vm.saveProfile()
+    advanceUntilIdle()
+    assertEquals("Alexa", profiles.profiles[original.uid]?.firstName)
+    assertEquals(SavePhase.SAVED, vm.uiState.value.save)
+    assertFalse(vm.uiState.value.saveFailed)
+  }
+
+  @Test
+  fun anAccountChangeWhileTheCircleIsUpdated_isNotAFailedSave() = runTest {
+    signIn()
+    val stuck =
+        object : CareCircleInviteRepository by invites {
+          override suspend fun updateOwnerFirstName(ownerUid: String, firstName: String) =
+              awaitCancellation()
+        }
+    val vm = EditProfileViewModel(auth, repository, clock, stuck)
+    advanceUntilIdle()
+    vm.onFirstNameChange("Alexa")
+    vm.saveProfile()
+    advanceUntilIdle()
+    assertEquals(SavePhase.SAVING, vm.uiState.value.save)
+
+    auth.signOut()
+    advanceUntilIdle()
+
+    assertEquals("Alexa", profiles.profiles[original.uid]?.firstName)
+    assertEquals(EditProfileStatus.SIGNED_OUT, vm.uiState.value.status)
+    assertFalse(vm.uiState.value.saveFailed)
+  }
+
+  @Test
+  fun aNameThatWasNotSaved_isNotGivenToTheCircle() = runTest {
+    signIn()
+    val vm = vm()
+    advanceUntilIdle()
+    circleKnows("Alex")
+    profiles.writeError = IllegalStateException("failure")
+    vm.onFirstNameChange("Alexa")
+    vm.saveProfile()
+    advanceUntilIdle()
+    assertEquals("Alex" to "Alex", nameInCircle())
   }
 
   @Test
@@ -580,6 +669,7 @@ class EditProfileViewModelTest {
     signIn()
     val caregiver = original.copy(role = Role.CAREGIVER, hospital = "Existing")
     profiles.seed(caregiver)
+    circleKnows("Alex")
     val model = vm()
     advanceUntilIdle()
     assertFalse(model.uiState.value.isPatient)
@@ -588,6 +678,8 @@ class EditProfileViewModelTest {
     model.saveProfile()
     advanceUntilIdle()
     assertEquals(caregiver.copy(firstName = "Updated"), profiles.profiles[original.uid])
+    // A caregiver has no circle of their own: their name goes to no copy
+    assertEquals("Alex" to "Alex", nameInCircle())
   }
 
   @Test

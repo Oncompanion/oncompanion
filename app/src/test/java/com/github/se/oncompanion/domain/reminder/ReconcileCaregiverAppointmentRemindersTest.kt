@@ -163,6 +163,18 @@ class ReconcileCaregiverAppointmentRemindersTest {
   }
 
   @Test
+  fun thePatientsNewFirstName_replacesTheOldOneInAPlannedReminder() = runTest {
+    signIn()
+    follow()
+    appointments.seed("patient", appointment())
+    watch()
+    circles.updateOwnerFirstName("patient", "Alexa")
+    runCurrent()
+    val title = scheduler.reminders.values.single().title
+    assertTrue(title, title.startsWith("Alexa"))
+  }
+
+  @Test
   fun sameAppointmentIdAcrossPatientsAndRepeatedSnapshotsDoNotCollideOrDuplicate() = runTest {
     signIn()
     for (patient in listOf("first", "second")) {

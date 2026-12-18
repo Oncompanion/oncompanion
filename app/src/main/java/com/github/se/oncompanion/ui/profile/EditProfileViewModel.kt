@@ -4,10 +4,13 @@
 
 package com.github.se.oncompanion.ui.profile
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.se.oncompanion.model.auth.AuthRepository
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.carecircle.CareCircleInviteRepository
+import com.github.se.oncompanion.model.carecircle.CareCircleInviteRepositoryProvider
 import com.github.se.oncompanion.model.user.Role
 import com.github.se.oncompanion.model.user.UserProfile
 import com.github.se.oncompanion.model.user.UserProfileRepository
@@ -95,11 +98,14 @@ data class EditProfileUiState(
  * An existing profile's draft. Observation refreshes untouched fields and preserves local edits.
  *
  * @param clock the phone's clock and time zone: a date of birth after its today is refused
+ * @param inviteRepository gives the patient's new first name to their care circle
  */
 class EditProfileViewModel(
     private val authRepository: AuthRepository = AuthRepositoryProvider.repository,
     private val profileRepository: UserProfileRepository = UserProfileRepositoryProvider.repository,
     private val clock: Clock = Clock.systemDefaultZone(),
+    private val inviteRepository: CareCircleInviteRepository =
+        CareCircleInviteRepositoryProvider.repository,
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(EditProfileUiState())
   val uiState = _uiState.asStateFlow()
@@ -247,7 +253,9 @@ class EditProfileViewModel(
     _uiState.value = state.copy(save = SavePhase.SAVING, saveFailed = false)
     saving = viewModelScope.launch {
       try {
-        profileRepository.updateProfile(updatedProfile(original, state))
+        val updated = updatedProfile(original, state)
+        profileRepository.updateProfile(updated)
+        updateNameInCircle(updated)
         if (attempt == generation && authRepository.currentUser?.uid == original.uid) {
           _uiState.value = _uiState.value.copy(save = SavePhase.SAVED)
         }
@@ -258,6 +266,23 @@ class EditProfileViewModel(
         if (attempt == generation)
             _uiState.value = _uiState.value.copy(save = SavePhase.EDITING, saveFailed = true)
       }
+    }
+  }
+
+  /**
+   * Gives [saved]'s first name to their caregivers and invitations, after the profile and on every
+   * save, so saving again repairs a copy that is out of date. The profile is already saved: a
+   * failure here doesn't undo it, nor show as a failed save.
+   */
+  private suspend fun updateNameInCircle(saved: UserProfile) {
+    // A caregiver has no circle of their own
+    if (saved.role != Role.PATIENT) return
+    try {
+      inviteRepository.updateOwnerFirstName(saved.uid, saved.firstName)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      Log.w(TAG, "Couldn't update the name in the care circle: ${e.javaClass.simpleName}")
     }
   }
 
@@ -290,5 +315,9 @@ class EditProfileViewModel(
     hospitalEdited = false
     dateOfBirthEdited = false
     _uiState.value = EditProfileUiState(status = status, today = LocalDate.now(clock))
+  }
+
+  private companion object {
+    const val TAG = "EditProfileViewModel"
   }
 }

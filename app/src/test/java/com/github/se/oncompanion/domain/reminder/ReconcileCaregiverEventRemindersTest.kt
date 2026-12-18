@@ -153,6 +153,18 @@ class ReconcileCaregiverEventRemindersTest {
   }
 
   @Test
+  fun thePatientsNewFirstName_replacesTheOldOneInAPlannedReminder() = runTest {
+    signIn()
+    follow()
+    events.seed(event())
+    registrations.confirm("patient", "yoga")
+    watch()
+    circles.updateOwnerFirstName("patient", "Alexa")
+    runCurrent()
+    assertEquals("Alexa · Gentle yoga", scheduler.reminders.getValue(key()).title)
+  }
+
+  @Test
   fun sameCatalogueEventForTwoPatientsIsIndependentAndSnapshotsDoNotDuplicate() = runTest {
     signIn()
     follow("ann")
