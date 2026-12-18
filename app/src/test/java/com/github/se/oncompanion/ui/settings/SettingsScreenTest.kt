@@ -25,7 +25,9 @@ import com.github.se.oncompanion.R
 import com.github.se.oncompanion.model.settings.*
 import com.github.se.oncompanion.resources.C
 import com.github.se.oncompanion.ui.LANDSCAPE_PHONE
+import com.github.se.oncompanion.ui.SMALL_LANDSCAPE_PHONE
 import com.github.se.oncompanion.ui.assertIsFullyVisible
+import com.github.se.oncompanion.ui.assertTextIsNotClipped
 import com.github.se.oncompanion.ui.theme.OncompanionTheme
 import org.junit.*
 import org.junit.Assert.*
@@ -214,14 +216,14 @@ class SettingsScreenTest {
       }
     }
     val textSize = compose.onNodeWithTag(C.Tag.settings_text_size)
-    textSize.performScrollTo().assertTextContains("100% · Phone setting")
+    textSize.performScrollTo().assertTextContains("100% · Phone font size")
     textSize.performClick()
     assertEquals(
         "android.settings.TEXT_READING_SETTINGS",
         shadowOf(compose.activity).nextStartedActivity.action,
     )
     compose.runOnIdle { fontScale.floatValue = 1.5f }
-    textSize.performScrollTo().assertTextContains("150% · Phone setting")
+    textSize.performScrollTo().assertTextContains("150% · Phone font size")
   }
 
   @Test
@@ -286,5 +288,30 @@ class SettingsScreenTest {
     compose.onNodeWithTag(C.Tag.settings_care_circle).performScrollTo().assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.settings_tour).performScrollTo().assertIsFullyVisible()
     compose.onNodeWithTag(C.Tag.settings_back).assertIsFullyVisible()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-$SMALL_LANDSCAPE_PHONE", fontScale = 2f)
+  fun smallFrenchLandscapeAt200PercentShowsTheWholeFontSizeHint() {
+    val vm = SettingsViewModel(FakeSettingsRepository(DeviceSettings()))
+    compose.setContent { OncompanionTheme { SettingsScreen(vm, {}, {}, {}) } }
+    compose
+        .onNodeWithTag(C.Tag.settings_text_size)
+        .performScrollTo()
+        .assertTextContains("200% · Taille de police du téléphone")
+        .assertIsFullyVisible()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "fr-w320dp-h640dp-xhdpi", fontScale = 2f)
+  fun smallFrenchPhoneAt200PercentWrapsTheWholeFontSizeHint() {
+    val vm = SettingsViewModel(FakeSettingsRepository(DeviceSettings()))
+    compose.setContent { OncompanionTheme { SettingsScreen(vm, {}, {}, {}) } }
+    compose.onNodeWithTag(C.Tag.settings_text_size).performScrollTo().assertIsFullyVisible()
+    compose
+        .onNodeWithText("200% · Taille de police du téléphone", useUnmergedTree = true)
+        .assertTextIsNotClipped()
   }
 }

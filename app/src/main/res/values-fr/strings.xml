@@ -1223,7 +1223,7 @@
     <string name="reminder_open_symptoms_summary">Ouvrir le résumé des symptômes</string>
     <string name="settings_accessibility">Accessibilité</string>
     <string name="settings_text_size">Taille du texte</string>
-    <string name="settings_text_size_percent">%1$d%% · Réglage du téléphone</string>
+    <string name="settings_text_size_percent">%1$d%% · Taille de police du téléphone</string>
     <string name="settings_text_size_unavailable">Impossible d’ouvrir les réglages de taille du texte du téléphone.</string>
     <string name="settings_help">Aide</string>
     <string name="settings_tour">Faire la visite</string>

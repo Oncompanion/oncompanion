@@ -1410,7 +1410,8 @@
     <string name="reminder_open_symptoms_summary">Open symptoms summary</string>
     <string name="settings_accessibility">Accessibility</string>
     <string name="settings_text_size">Text size</string>
-    <string name="settings_text_size_percent">%1$d%% · Phone setting</string>
+    <!-- Under Text size in Settings: the phone's Font size setting as a percentage (Display size isn't included) -->
+    <string name="settings_text_size_percent">%1$d%% · Phone font size</string>
     <string name="settings_text_size_unavailable">Couldn\'t open your phone\'s text size settings.</string>
     <string name="settings_help">Help</string>
     <string name="settings_tour">Take the tour</string>
