@@ -1867,6 +1867,7 @@ class OverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w320dp-h640dp")
   fun aLongCircleSheet_stopsBelowTheTop_keepsItsTitle_andScrollsToItsEndWithoutMoving() {
     openALongCircleSheet()
@@ -1908,6 +1909,7 @@ class OverviewScreenTest {
   }
 
   @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   @Config(qualifiers = "w640dp-h360dp")
   fun aLongCircleSheet_sideways_usesTheWholeHeight_andScrollsWithItsTitle() {
     openALongCircleSheet()
@@ -1926,6 +1928,19 @@ class OverviewScreenTest {
     openALongCircleSheet()
     assertTheLastCardShowsWhole()
     composeTestRule.onNodeWithTag(C.Tag.circle_sheet_header).assertIsDisplayed()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w320dp-h480dp", fontScale = 2f)
+  fun aLongCircleSheet_inTheShortestUprightWindowAtTheLargestFont_scrollsWithItsTitle() {
+    openALongCircleSheet()
+    // Under the fixed title, a card wouldn't fit whole: the sheet rises past 80 %, and all of it
+    // scrolls
+    val top = composeTestRule.onNodeWithTag(C.Tag.circle_sheet).getUnclippedBoundsInRoot().top
+    assertTrue("rises past 80 %: $top", top < 96.dp)
+    assertTheLastCardShowsWhole()
+    composeTestRule.onNodeWithTag(C.Tag.circle_sheet_header).assertIsNotDisplayed()
   }
 
   @Test
