@@ -25,6 +25,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.se.oncompanion.domain.auth.SignOut
 import com.github.se.oncompanion.domain.auth.SignOutProvider
 import com.github.se.oncompanion.model.auth.AuthRepositoryProvider
+import com.github.se.oncompanion.model.notification.ClearedNotificationsPreferences
+import com.github.se.oncompanion.model.notification.ClearedNotificationsProvider
 import com.github.se.oncompanion.model.planning.PlanningViewRepositoryPreferences
 import com.github.se.oncompanion.model.planning.PlanningViewRepositoryProvider
 import com.github.se.oncompanion.model.reminder.ReminderCleanupProvider
@@ -69,6 +71,7 @@ class MainActivityTest {
   private val originalAuth = AuthRepositoryProvider.repository
   private val originalSignOut = SignOutProvider.signOut
   private val originalPlanningViews = PlanningViewRepositoryProvider.repository
+  private val originalClearedNotifications = ClearedNotificationsProvider.store
 
   @get:Rule(order = 0)
   val providers =
@@ -88,6 +91,7 @@ class MainActivityTest {
           SignOutProvider.signOut = originalSignOut
           // The activity installs the phone's: the next tests keep their own
           PlanningViewRepositoryProvider.repository = originalPlanningViews
+          ClearedNotificationsProvider.store = originalClearedNotifications
           SpeechRecognizerProvider.reset()
           ReminderCleanupProvider.reset()
         }
@@ -98,6 +102,11 @@ class MainActivityTest {
   @Test
   fun launch_keepsThePlanningViewOnThePhone() {
     assertTrue(PlanningViewRepositoryProvider.repository is PlanningViewRepositoryPreferences)
+  }
+
+  @Test
+  fun launch_keepsTheClearedNotificationsOnThePhone() {
+    assertTrue(ClearedNotificationsProvider.store is ClearedNotificationsPreferences)
   }
 
   @Test

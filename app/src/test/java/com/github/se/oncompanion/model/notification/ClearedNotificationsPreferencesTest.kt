@@ -10,8 +10,11 @@ import com.github.se.oncompanion.model.session.SessionAccess
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,6 +61,23 @@ class ClearedNotificationsPreferencesTest {
     )
     assertEquals(setOf(ClearedNotifications.key(added("p3"))), restarted.observe("sam").first())
     assertEquals(emptySet<String>(), restarted.observe("lea").first())
+  }
+
+  @Test
+  fun aClear_reachesTheSheetAlreadyReadingIt(): Unit = runBlocking {
+    val store = store()
+    val seen = Channel<Set<String>>(Channel.UNLIMITED)
+    val reading = launch { store.observe("alex").collect { seen.send(it) } }
+    try {
+      assertEquals(emptySet<String>(), withTimeout(5_000) { seen.receive() })
+      store.clear("alex", listOf(added("p1")))
+      assertEquals(
+          setOf(ClearedNotifications.key(added("p1"))),
+          withTimeout(5_000) { seen.receive() },
+      )
+    } finally {
+      reading.cancel()
+    }
   }
 
   @Test

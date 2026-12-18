@@ -706,6 +706,60 @@ class CircleSheetScreenTest {
     )
   }
 
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w320dp-h640dp-xhdpi")
+  fun onANarrowPhone_theLineOfWhoAndWhen_endsBeforeItsClearButton() {
+    assertTheLineOfWhoAndWhenEndsBeforeTheClearButton()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 2f)
+  fun onANarrowPhone_atTheLargestFont_theLineOfWhoAndWhen_endsBeforeItsClearButton() {
+    assertTheLineOfWhoAndWhenEndsBeforeTheClearButton()
+  }
+
+  private fun assertTheLineOfWhoAndWhenEndsBeforeTheClearButton() {
+    show(circle)
+    val p1 = circle.days[0].cards.single().notification
+    compose.onNodeWithTag(C.Tag.circleSheetCard(p1.id)).performScrollTo()
+    val button = compose.onNodeWithTag(C.Tag.circleSheetClear(p1.id)).getBoundsInRoot()
+    val line =
+        compose
+            .onNode(
+                hasText("Marc · ", substring = true) and
+                    hasAnyAncestor(hasTestTag(C.Tag.circleSheetCard(p1.id))),
+                useUnmergedTree = true,
+            )
+            .getBoundsInRoot()
+    assertTrue(
+        "the line ends before the ✕: ${line.right}, ${button.left}",
+        line.right <= button.left,
+    )
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = LANDSCAPE_PHONE)
+  fun landscape_theClearAllDialog_showsBothButtonsWhole() {
+    assertTheClearAllDialogShowsBothButtonsWhole()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_LANDSCAPE_PHONE)
+  fun smallLandscape_theClearAllDialog_showsBothButtonsWhole() {
+    assertTheClearAllDialogShowsBothButtonsWhole()
+  }
+
+  private fun assertTheClearAllDialogShowsBothButtonsWhole() {
+    show(circle)
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all).performScrollTo().performClick()
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all_confirm).assertIsFullyVisible()
+    compose.onNodeWithTag(C.Tag.circle_sheet_clear_all_cancel).assertIsFullyVisible()
+  }
+
   /**
    * Clears Alex's three cards one by one with their ✕, down to the last: each leaves at once, and
    * the sheet then says nothing new arrived today.

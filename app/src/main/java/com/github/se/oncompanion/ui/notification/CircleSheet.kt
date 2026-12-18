@@ -4,7 +4,6 @@
 package com.github.se.oncompanion.ui.notification
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,7 +27,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -38,7 +35,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +52,7 @@ import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeDialog
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeSheet
+import com.github.se.oncompanion.ui.common.LinkAction
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
 import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.theme.Spacing
@@ -211,7 +208,7 @@ private fun TitleAndManage(onManage: () -> Unit) {
 /**
  * The circle's members, then its notifications by day (design: M3, "Care circle · Note and
  * prescription"). Each card clears with its ✕, and all the cards shown with "Clear all", after the
- * patient confirms (design: M3, "Overview · Patient · Care circle · Many · Clear all?").
+ * patient confirms (design: M3, "Overview · Patient · Care circle · Clear all?").
  */
 @Composable
 private fun Circle(
@@ -265,19 +262,11 @@ private fun Circle(
       )
       if (index == 0) {
         // An action, not a link to another screen: its text alone, without a chevron
-        Text(
-            text = stringResource(R.string.circle_sheet_clear_all),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.lakeColors.primaryText,
-            modifier =
-                Modifier.clip(MaterialTheme.shapes.medium)
-                    .clickable(role = Role.Button) {
-                      clearing = shown.map(ClearedNotifications::key)
-                    }
-                    .heightIn(min = LINK_HEIGHT)
-                    .wrapContentHeight()
-                    .padding(horizontal = Spacing.xs)
-                    .testTag(C.Tag.circle_sheet_clear_all),
+        LinkAction(
+            stringResource(R.string.circle_sheet_clear_all),
+            MaterialTheme.lakeColors.primaryText,
+            { clearing = shown.map(ClearedNotifications::key) },
+            Modifier.testTag(C.Tag.circle_sheet_clear_all),
         )
       }
     }
@@ -386,5 +375,5 @@ private const val MAX_SHARE = 0.8f
 // The height of Material's drag handle above the content: a 4 dp bar with 22 dp above and below
 private val DRAG_HANDLE = 48.dp
 // The window height the fixed title needs, times the font scale: 580 dp at 200 %, where a card is
-// about 310 dp tall, so a whole card shows under the title
+// about 345 dp tall, so a whole card shows under the title
 private val HEIGHT_PER_FONT_SCALE = 290.dp
