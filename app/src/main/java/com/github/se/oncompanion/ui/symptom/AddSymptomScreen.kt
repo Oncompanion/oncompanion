@@ -64,6 +64,7 @@ import com.github.se.oncompanion.ui.common.appSettingsIntent
 import com.github.se.oncompanion.ui.common.clearFocusOnTapOutside
 import com.github.se.oncompanion.ui.common.hasPermission
 import com.github.se.oncompanion.ui.common.isCompactHeight
+import com.github.se.oncompanion.ui.common.keepScrollPosition
 import com.github.se.oncompanion.ui.theme.Spacing
 import java.time.LocalDate
 import java.time.LocalTime
@@ -397,7 +398,8 @@ private fun SymptomFields(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-  Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+  val scroll = rememberScrollState()
+  Column(modifier.fillMaxSize().verticalScroll(scroll).keepScrollPosition(scroll)) {
     // The Scaffold already keeps the content clear of the status bar
     if (scrollsEverything) FormTopBar(uiState, caregiverOf, onBack, WindowInsets(0))
     // The form groups, 24 dp apart; each is its question over its control

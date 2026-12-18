@@ -321,6 +321,41 @@ class M2EndToEndTest {
     ui.waitFor(hasTestTag(C.Tag.circle_sheet), gone = true)
   }
 
+  /**
+   * The patient changes their first name offline: the caregiver sees the new one once it synced,
+   * then the next one live, while the patient's day is open.
+   */
+  @Test
+  fun patientsNewFirstName_reachesTheCaregiver() {
+    fun dayOf(name: String) =
+        hasTestTag(C.Tag.caregiver_overview_day_title) and
+            journey.text(compose.activity.getString(R.string.caregiver_overview_day, name))
+    journey.inviteAndJoin()
+    journey.signOutThroughProfile()
+
+    journey.signIn(patient, journey.patientGreeting())
+    ui.open(C.Tag.overview_shortcut_profile, hasTestTag(C.Tag.profile_edit))
+    ui.open(C.Tag.profile_edit, hasTestTag(C.Tag.edit_profile_first_name)).replaceText("Samuel")
+    runBlocking {
+      assertReturnsOffline(FirebaseEmulator.firestore, "Renaming the patient") {
+        ui.open(C.Tag.edit_profile_save, hasTestTag(C.Tag.profile_screen))
+      }
+    }
+    ui.open(C.Tag.profile_sign_out, hasTestTag(C.Tag.profile_sign_out_confirm))
+    ui.open(C.Tag.profile_sign_out_confirm, hasTestTag(C.Tag.sign_in_screen))
+
+    journey.signIn(caregiver, dayOf("Samuel"))
+    // As the patient's phone writes it on another rename
+    runBlocking {
+      EmulatorTestData.updateRawFields(
+          "users/${caregiver.uid}/patients/${patient.uid}",
+          """{"patientFirstName": {"stringValue": "Sammy"}}""",
+          "patientFirstName",
+      )
+    }
+    ui.waitFor(dayOf("Sammy")).assertIsDisplayed()
+  }
+
   @Test
   fun openCaregiverAddForms_followRevocationAndRegrant() {
     journey.inviteAndJoin(addPlanning = true)

@@ -108,6 +108,14 @@ class CareCircleInviteSecurityRulesTest {
   }
 
   @Test
+  fun ownerCanGiveTheirProfilesNewFirstName(): Unit = runBlocking {
+    val invite = aliceInvite()
+    EmulatorTestData.createProfile("PATIENT", "Alicia")
+    allowed(invite.update("ownerFirstName", "Alicia"))
+    assertEquals("Alicia", allowed(invite.get(Source.SERVER)).getString("ownerFirstName"))
+  }
+
+  @Test
   fun ownerCanLetTheInvitedPersonAddSymptoms(): Unit = runBlocking {
     allowed(aliceInvite().update("canAdd", listOf("SYMPTOMS")))
   }
@@ -220,10 +228,16 @@ class CareCircleInviteSecurityRulesTest {
   // ---- denied: owner ----
 
   @Test
-  fun ownerCannotChangeTheOwnerOrTheirName(): Unit = runBlocking {
+  fun ownerCannotChangeTheOwner_orGiveANameOtherThanTheirProfiles(): Unit = runBlocking {
     val invite = aliceInvite()
     denied(invite.update("ownerUid", bobUid))
-    denied(invite.update("ownerFirstName", "Alicia"))
+    denied(invite.update("ownerFirstName", "Alicia"), "a name without a profile")
+    EmulatorTestData.createProfile("PATIENT", "Alice")
+    for (name in listOf("Alicia", "", null, 1)) denied(
+        invite.update("ownerFirstName", name),
+        "$name",
+    )
+    denied(invite.update("ownerFirstName", FieldValue.delete()), "no name")
     denied(invite.update("createdAt", forgedTime))
   }
 

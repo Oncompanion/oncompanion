@@ -1301,6 +1301,23 @@ class AddSymptomScreenTest {
 
   @Test
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = SMALL_PHONE)
+  fun scrolledDown_unpickingTheLastSymptom_doesntMoveTheChips() {
+    val other = SymptomType.OTHER
+    setContent(empty.copy(types = listOf(other), strengthOf = other))
+    // As far down as the last chip can still be tapped
+    scrolledTo(C.Tag.symptom_add_notes)
+    val chip = scrolledTo(C.Tag.symptomAddType(other.name))
+    val before = chip.getBoundsInRoot()
+
+    show(empty)
+
+    assertEquals(before, chip.getBoundsInRoot())
+    scrolledTo(C.Tag.symptom_add_notes).assertIsFullyVisible()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
   fun intensityScale_isMildModerateSevere_acrossTheTrack_withOnlyItsEndsNumbered() {
     // The same set or not, so the scale reads the same before and after rating
     setContent(filled)

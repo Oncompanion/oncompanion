@@ -108,6 +108,18 @@ class CareCircleInviteLogsTest {
   }
 
   @Test
+  fun rejectedNameOfThePatient_logsNeitherTheCodeNorTheName(): Unit = runBlocking {
+    val invite = repository.createInvite(aliceUid, "Alice", julie, null)
+    FirebaseEmulator.firestore.waitForPendingWrites().await()
+    // Not the first name of alice's profile: she has none here
+    repository.updateOwnerFirstName(aliceUid, "Alicia")
+
+    val logs = awaitLog("rejected the patient's name")
+    assertTrue(logs, logs.contains("PERMISSION_DENIED"))
+    assertFalse(logs, logs.contains(invite.inviteCode) || logs.contains("Alicia"))
+  }
+
+  @Test
   fun rejectedCancellation_logsNoCode(): Unit = runBlocking {
     repository.cancelInvite(unknownCode)
 

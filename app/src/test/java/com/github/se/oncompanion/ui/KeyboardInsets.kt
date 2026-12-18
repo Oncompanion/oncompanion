@@ -26,14 +26,18 @@ const val PHONE = "w390dp-h844dp-xxhdpi"
 
 /**
  * Tells the screen under test that the keyboard is open and covers [heightPx] at the bottom of the
- * window, as Android does with `adjustResize`. Robolectric has no keyboard of its own.
+ * window, as Android does with `adjustResize`; 0 closes it. Robolectric has no keyboard of its own.
+ * For a sheet or a dialog, which has a window of its own, [inWindowOf] is any node in it.
  */
-fun ComposeTestRule.showKeyboard(heightPx: Int) {
-  val view = (onRoot().fetchSemanticsNode().root as ViewRootForTest).view
+fun ComposeTestRule.showKeyboard(
+    heightPx: Int,
+    inWindowOf: SemanticsNodeInteraction = onRoot(),
+) {
+  val view = (inWindowOf.fetchSemanticsNode().root as ViewRootForTest).view
   val insets =
       WindowInsetsCompat.Builder()
           .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, heightPx))
-          .setVisible(WindowInsetsCompat.Type.ime(), true)
+          .setVisible(WindowInsetsCompat.Type.ime(), heightPx > 0)
           .build()
   runOnUiThread { ViewCompat.dispatchApplyWindowInsets(view, insets) }
   waitForIdle()

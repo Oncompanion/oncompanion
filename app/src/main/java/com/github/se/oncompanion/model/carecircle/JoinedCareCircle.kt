@@ -10,7 +10,8 @@ import java.time.Instant
  * profiles, which only the patients can read.
  *
  * @property patientUid the patient whose circle they joined, also the document ID
- * @property patientFirstName the patient's first name, copied from the invite when joining
+ * @property patientFirstName the patient's first name, copied from the invite when joining, then
+ *   kept up to date by the patient's phone ([CareCircleInviteRepository.updateOwnerFirstName])
  * @property joinedAt when the server received the join, or null until it has
  */
 data class JoinedCareCircle(
