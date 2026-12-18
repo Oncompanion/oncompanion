@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -44,6 +46,7 @@ import com.github.se.oncompanion.ui.common.LakeButton
 import com.github.se.oncompanion.ui.common.LakeMessageState
 import com.github.se.oncompanion.ui.common.LakeSheet
 import com.github.se.oncompanion.ui.common.displayDateTimeFormats
+import com.github.se.oncompanion.ui.common.isCompactHeight
 import com.github.se.oncompanion.ui.theme.Spacing
 import com.github.se.oncompanion.ui.theme.lakeColors
 import com.github.se.oncompanion.ui.tour.tourTarget
@@ -64,13 +67,24 @@ fun CircleSheet(
     onAddSomeone: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
+  // Stops below the top, so the Overview still shows above a long week; where a limit would leave
+  // the cards too little room, the sheet may rise to the top. The limit is on the content: on the
+  // sheet itself, Material would take it for the screen's height and open the sheet at its top
+  val limit =
+      if (titleScrollsWithCards()) Modifier
+      else {
+        val window = LocalWindowInfo.current.containerSize.height
+        Modifier.heightIn(
+            max = with(LocalDensity.current) { (window * MAX_SHARE).toDp() } - DRAG_HANDLE
+        )
+      }
   LakeSheet(
       onDismissRequest = onDismiss,
       // Opens as tall as its content, so all of it shows without scrolling when it fits
       sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
       containerColor = MaterialTheme.lakeColors.stone.page,
   ) {
-    CircleSheetScreen(viewModel, onManage, onAddSomeone, onOpen)
+    Box(limit) { CircleSheetScreen(viewModel, onManage, onAddSomeone, onOpen) }
   }
 }
 
@@ -97,8 +111,9 @@ internal fun CircleSheetScreen(
 }
 
 /**
- * What the sheet shows in [uiState], without a ViewModel, so tests can check every state: one under
- * the other in a column that scrolls whole.
+ * What the sheet shows in [uiState], without a ViewModel, so tests can check every state: its title
+ * row, then the rest under it, which scrolls on its own so the title and "Manage" stay in view. In
+ * a window too short for that ([titleScrollsWithCards]), all of it scrolls together.
  */
 @Composable
 internal fun CircleSheetContent(
@@ -109,51 +124,61 @@ internal fun CircleSheetContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-  // Scrolls whole, so a long week or a large font still reaches every action, also sideways
+  val scroll = rememberScrollState()
+  val titleScrolls = titleScrollsWithCards()
+  // A long week or a large font still reaches every action, also sideways
   Column(
       modifier =
           modifier
               .fillMaxWidth()
-              .verticalScroll(rememberScrollState())
-              .padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl)
+              .then(if (titleScrolls) Modifier.verticalScroll(scroll) else Modifier)
+              .padding(horizontal = Spacing.lg)
               .testTag(C.Tag.circle_sheet),
       verticalArrangement = Arrangement.spacedBy(Spacing.md),
   ) {
-    when (uiState) {
-      // The title stays while loading or after an error (DESIGN.md: the screen keeps its header)
-      CircleSheetUiState.Loading -> {
-        Title()
-        Box(Modifier.fillMaxWidth().padding(Spacing.xl), contentAlignment = Alignment.Center) {
-          CircularProgressIndicator(Modifier.size(PROGRESS).testTag(C.Tag.circle_sheet_loading))
-        }
+    // The title stays while loading or after an error (DESIGN.md: the screen keeps its header)
+    if (uiState is CircleSheetUiState.Circle) TitleAndManage(onManage) else Title()
+    Column(
+        modifier =
+            Modifier.then(if (titleScrolls) Modifier else Modifier.verticalScroll(scroll))
+                .padding(bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+      when (uiState) {
+        CircleSheetUiState.Loading ->
+            Box(Modifier.fillMaxWidth().padding(Spacing.xl), contentAlignment = Alignment.Center) {
+              CircularProgressIndicator(Modifier.size(PROGRESS).testTag(C.Tag.circle_sheet_loading))
+            }
+        CircleSheetUiState.Error ->
+            LakeMessageState(
+                title = stringResource(R.string.care_circle_error),
+                actionLabel = stringResource(R.string.care_circle_retry),
+                onAction = onRetry,
+                actionTestTag = C.Tag.circle_sheet_retry,
+                modifier = Modifier.testTag(C.Tag.circle_sheet_error),
+            )
+        CircleSheetUiState.NobodyYet -> NobodyYet(onAddSomeone)
+        is CircleSheetUiState.Circle -> Circle(uiState, onOpen)
       }
-      CircleSheetUiState.Error -> {
-        Title()
-        LakeMessageState(
-            title = stringResource(R.string.care_circle_error),
-            actionLabel = stringResource(R.string.care_circle_retry),
-            onAction = onRetry,
-            actionTestTag = C.Tag.circle_sheet_retry,
-            modifier = Modifier.testTag(C.Tag.circle_sheet_error),
-        )
-      }
-      CircleSheetUiState.NobodyYet -> NobodyYet(onAddSomeone)
-      is CircleSheetUiState.Circle -> Circle(uiState, onManage, onOpen)
     }
   }
 }
 
 /**
- * The circle's members, then its notifications by day (design: M3, "Care circle · Note and
- * prescription").
+ * Whether the window is too short to keep the title fixed above the cards and still show a whole
+ * card under it: a phone held sideways, or a large font in a short window (e.g. split screen). The
+ * sheet then has no limit and its title scrolls with the cards.
  */
 @Composable
-private fun Circle(
-    circle: CircleSheetUiState.Circle,
-    onManage: () -> Unit,
-    onOpen: (String) -> Unit,
-) {
-  val colors = MaterialTheme.colorScheme
+private fun titleScrollsWithCards(): Boolean {
+  val density = LocalDensity.current
+  val window = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+  return isCompactHeight() || window < HEIGHT_PER_FONT_SCALE * density.fontScale
+}
+
+/** "Your circle", and "Manage" at its end, which opens the Care circle page. */
+@Composable
+private fun TitleAndManage(onManage: () -> Unit) {
   val manageDescription = stringResource(R.string.circle_sheet_manage_description)
   Row(
       Modifier.testTag(C.Tag.circle_sheet_header).tourTarget(C.Tag.circle_sheet_header),
@@ -169,6 +194,15 @@ private fun Circle(
             .testTag(C.Tag.circle_sheet_manage),
     )
   }
+}
+
+/**
+ * The circle's members, then its notifications by day (design: M3, "Care circle · Note and
+ * prescription").
+ */
+@Composable
+private fun Circle(circle: CircleSheetUiState.Circle, onOpen: (String) -> Unit) {
+  val colors = MaterialTheme.colorScheme
   // "Marc, Sophie · Julie invited": who can follow the patient's care
   val invited =
       circle.invited
@@ -217,7 +251,6 @@ private fun Circle(
  */
 @Composable
 private fun NobodyYet(onAddSomeone: () -> Unit) {
-  Title()
   Surface(
       shape = MaterialTheme.shapes.large,
       color = MaterialTheme.lakeColors.stone.card,
@@ -284,3 +317,12 @@ private const val SEATS = 3
 // How far each seat is from the one before, as a share of its width
 private const val SEAT_STEP = 0.55f
 private val DASH = 3.dp
+// The share of the window the sheet's drag handle and content may take, the navigation bar's
+// inset below them aside: Figma's sheet is 675 dp of an 844 dp screen (design: M3, "Overview ·
+// Patient · Care circle · Many · Clear")
+private const val MAX_SHARE = 0.8f
+// The height of Material's drag handle above the content: a 4 dp bar with 22 dp above and below
+private val DRAG_HANDLE = 48.dp
+// The window height the fixed title needs, times the font scale: 580 dp at 200 %, where a card is
+// about 310 dp tall, so a whole card shows under the title
+private val HEIGHT_PER_FONT_SCALE = 290.dp

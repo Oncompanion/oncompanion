@@ -23,8 +23,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
@@ -472,9 +470,6 @@ class M2EndToEndTest {
     ui.open(C.Tag.circle_button, opensIt)
     ui.waitFor(hasText(title) and hasAnyAncestor(cardOf(NotificationKind.EVENT_CONFIRMED)))
         .assertIsDisplayed()
-    // A small screen opens the sheet half expanded, the card's link below its edge: drag it up,
-    // as a user would
-    ui.tag(C.Tag.circle_sheet).performTouchInput { swipeUp() }
     ui.open(opensIt, hasTestTag(C.Tag.event_detail_registration_confirmed))
     ui.open(C.Tag.event_detail_back, journey.patientGreeting())
 

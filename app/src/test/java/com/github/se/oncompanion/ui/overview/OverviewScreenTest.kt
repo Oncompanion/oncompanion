@@ -57,6 +57,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
@@ -1829,9 +1830,9 @@ class OverviewScreenTest {
   }
 
   @Test
-  @Config(qualifiers = "w360dp-h640dp")
   fun circleSheet_opensAsTallAsItsContent_soAllOfItShows() {
-    // More than half the screen, less than all of it: half open would cut the last cards
+    // More than half the 720 dp screen, less than the sheet's limit: half open would cut the last
+    // cards
     val added = listOf("p1", "p2").map { id -> waitingPrescription.copy(id = id) }
     val members = listOf("Marc", "Léa", "Paul").map { CareCircleMember(it.lowercase(), it) }
     setOverviewScreen(circle = circle(added = added, members = members))
@@ -1843,24 +1844,111 @@ class OverviewScreenTest {
     }
   }
 
-  @Test
-  @Config(qualifiers = "w320dp-h640dp")
-  fun aLongCircleSheet_opensToTheTop_andScrollsToItsEnd_withoutMoving() {
-    // More cards than the screen holds, on a small phone
-    val added = (1..6).map { waitingPrescription.copy(id = "p$it") }
-    setOverviewScreen(circle = circle(added = added))
+  /** Opens "Your circle" with ten prescriptions added by Marc: more than any screen holds. */
+  private fun openALongCircleSheet() {
+    setOverviewScreen(
+        circle = circle(added = (1..10).map { waitingPrescription.copy(id = "p$it") })
+    )
     composeTestRule.onNodeWithTag(C.Tag.circle_button).performClick()
-    val sheet = composeTestRule.onNodeWithTag(C.Tag.circle_sheet)
-    val top = sheet.getUnclippedBoundsInRoot().top
+  }
 
-    val last = CircleNotification.idOf(NotificationKind.PRESCRIPTION_ADDED, "p6")
-    composeTestRule.onNodeWithTag(C.Tag.circleSheetOpen(last)).assertIsNotDisplayed()
-    composeTestRule.onNodeWithTag(C.Tag.circleSheetOpen(last)).performScrollTo().assertIsDisplayed()
+  /** The card of the last prescription [openALongCircleSheet] shows. */
+  private fun lastCard() =
+      composeTestRule.onNodeWithTag(
+          C.Tag.circleSheetCard(CircleNotification.idOf(NotificationKind.PRESCRIPTION_ADDED, "p10"))
+      )
+
+  /** Scrolls to the last card and checks all of it shows, none of it cut by the sheet's edges. */
+  private fun assertTheLastCardShowsWhole() {
+    lastCard().performScrollTo()
+    val shown = lastCard().getBoundsInRoot()
+    val whole = lastCard().getUnclippedBoundsInRoot()
+    assertEquals("all of the last card shows", whole.height, shown.height)
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w320dp-h640dp")
+  fun aLongCircleSheet_stopsBelowTheTop_keepsItsTitle_andScrollsToItsEndWithoutMoving() {
+    openALongCircleSheet()
+    val sheet = composeTestRule.onNodeWithTag(C.Tag.circle_sheet)
+    val header = composeTestRule.onNodeWithTag(C.Tag.circle_sheet_header)
+    val top = sheet.getUnclippedBoundsInRoot().top
+    val headerTop = header.getUnclippedBoundsInRoot().top
+    // 80 % of the 640 dp screen, the 48 dp drag handle included: part of the Overview shows
+    assertEquals(128.dp + 48.dp, top)
+
+    lastCard().assertIsNotDisplayed()
+    assertTheLastCardShowsWhole()
+    // Only the cards scrolled: the title and Manage stay where they were
+    header.assertIsDisplayed()
+    composeTestRule.onNodeWithTag(C.Tag.circle_sheet_manage).assertIsDisplayed()
+    assertEquals(headerTop, header.getUnclippedBoundsInRoot().top)
     // At its end, a swipe up moves neither the sheet nor its content
     sheet.performTouchInput { swipeUp() }
     composeTestRule.waitForIdle()
     assertEquals(top, sheet.getUnclippedBoundsInRoot().top)
-    composeTestRule.onNodeWithTag(C.Tag.circleSheetOpen(last)).assertIsDisplayed()
+    lastCard().assertIsDisplayed()
+  }
+
+  @Test
+  @Config(qualifiers = "w320dp-h640dp")
+  fun aLongCircleSheet_closesWithASwipeDown_onItsCards_orOnItsTitle() {
+    openALongCircleSheet()
+    val sheet = composeTestRule.onNodeWithTag(C.Tag.circle_sheet)
+    // From the middle, on the cards: their list is at its top, so the sheet takes the swipe
+    sheet.performTouchInput { swipeDown(startY = centerY, endY = bottom) }
+    composeTestRule.waitForIdle()
+    sheet.assertDoesNotExist()
+
+    composeTestRule.onNodeWithTag(C.Tag.circle_button).performClick()
+    // From its top, on the title, which doesn't scroll
+    sheet.performTouchInput { swipeDown() }
+    composeTestRule.waitForIdle()
+    sheet.assertDoesNotExist()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w640dp-h360dp")
+  fun aLongCircleSheet_sideways_usesTheWholeHeight_andScrollsWithItsTitle() {
+    openALongCircleSheet()
+    // A fixed title would leave the cards a sliver: the sheet rises to the top, and all of it
+    // scrolls
+    val top = composeTestRule.onNodeWithTag(C.Tag.circle_sheet).getUnclippedBoundsInRoot().top
+    assertTrue("rises past 80 %: $top", top < 72.dp)
+    assertTheLastCardShowsWhole()
+    composeTestRule.onNodeWithTag(C.Tag.circle_sheet_header).assertIsNotDisplayed()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
+  fun aLongCircleSheet_atTheLargestFont_stillShowsAWholeCardUnderItsTitle() {
+    openALongCircleSheet()
+    assertTheLastCardShowsWhole()
+    composeTestRule.onNodeWithTag(C.Tag.circle_sheet_header).assertIsDisplayed()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w320dp-h480dp", fontScale = 2f)
+  fun aLongCircleSheet_inTheShortestUprightWindowAtTheLargestFont_scrollsWithItsTitle() {
+    openALongCircleSheet()
+    // Under the fixed title, a card wouldn't fit whole: the sheet rises past 80 %, and all of it
+    // scrolls
+    val top = composeTestRule.onNodeWithTag(C.Tag.circle_sheet).getUnclippedBoundsInRoot().top
+    assertTrue("rises past 80 %: $top", top < 96.dp)
+    assertTheLastCardShowsWhole()
+    composeTestRule.onNodeWithTag(C.Tag.circle_sheet_header).assertIsNotDisplayed()
+  }
+
+  @Test
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  @Config(qualifiers = "w640dp-h360dp", fontScale = 2f)
+  fun aLongCircleSheet_sidewaysAtTheLargestFont_stillShowsAWholeCard() {
+    openALongCircleSheet()
+    assertTheLastCardShowsWhole()
   }
 
   @Test
