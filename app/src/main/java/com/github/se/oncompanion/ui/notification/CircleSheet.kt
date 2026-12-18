@@ -67,12 +67,11 @@ fun CircleSheet(
     onAddSomeone: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
-  // Stops below the top, so the Overview still shows above a long week; sideways, a limit would
-  // leave the cards a sliver, so the sheet may rise to the top there. The limit is on the content:
-  // on the sheet itself, Material would take it for the screen's height and open the sheet at its
-  // top
+  // Stops below the top, so the Overview still shows above a long week; where a limit would leave
+  // the cards too little room, the sheet may rise to the top. The limit is on the content: on the
+  // sheet itself, Material would take it for the screen's height and open the sheet at its top
   val limit =
-      if (isCompactHeight()) Modifier
+      if (titleScrollsWithCards()) Modifier
       else {
         val window = LocalWindowInfo.current.containerSize.height
         Modifier.heightIn(
@@ -114,7 +113,7 @@ internal fun CircleSheetScreen(
 /**
  * What the sheet shows in [uiState], without a ViewModel, so tests can check every state: its title
  * row, then the rest under it, which scrolls on its own so the title and "Manage" stay in view. In
- * a window too short for that (a phone held sideways), all of it scrolls together.
+ * a window too short for that ([titleScrollsWithCards]), all of it scrolls together.
  */
 @Composable
 internal fun CircleSheetContent(
@@ -126,7 +125,7 @@ internal fun CircleSheetContent(
     modifier: Modifier = Modifier,
 ) {
   val scroll = rememberScrollState()
-  val titleScrolls = isCompactHeight()
+  val titleScrolls = titleScrollsWithCards()
   // A long week or a large font still reaches every action, also sideways
   Column(
       modifier =
@@ -163,6 +162,18 @@ internal fun CircleSheetContent(
       }
     }
   }
+}
+
+/**
+ * Whether the window is too short to keep the title fixed above the cards and still show a whole
+ * card under it: a phone held sideways, or a large font in a short window (e.g. split screen). The
+ * sheet then has no limit and its title scrolls with the cards.
+ */
+@Composable
+private fun titleScrollsWithCards(): Boolean {
+  val density = LocalDensity.current
+  val window = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+  return isCompactHeight() || window < HEIGHT_PER_FONT_SCALE * density.fontScale
 }
 
 /** "Your circle", and "Manage" at its end, which opens the Care circle page. */
@@ -312,3 +323,6 @@ private val DASH = 3.dp
 private const val MAX_SHARE = 0.8f
 // The height of Material's drag handle above the content: a 4 dp bar with 22 dp above and below
 private val DRAG_HANDLE = 48.dp
+// The window height the fixed title needs, times the font scale: 580 dp at 200 %, where a card is
+// about 310 dp tall, so a whole card shows under the title
+private val HEIGHT_PER_FONT_SCALE = 290.dp
